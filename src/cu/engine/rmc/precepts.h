@@ -30,16 +30,15 @@
                                    sign in, and ROL and ROR carry the bit that left back in at the other end */        \
         precept_(MOV, "mov", 1u) precept_(SHL, "shl", 2u) precept_(SHR, "shr", 2u) precept_(ASR, "asr", 2u)            \
             precept_(ROL, "rol", 2u) precept_(                                                                         \
-                ROR, "ror",                                                                                            \
-                2u) /* the arithmetic nodes. A subtract is an add of the negation. It is a precept all the same,       \
-                       because a compare is a subtract that discards its difference, and every part has one. A         \
-                       multiply is an adder for each bit again, a tree whose count of nodes is the width of the        \
-                       register. It is a precept because every part has one, and a rewrite over gates counts the       \
-                       width */                                                                                        \
-        precept_(ADD, "add", 2u) precept_(SUB, "sub", 2u) precept_(                                                    \
-            MUL, "mul", 2u) /* the two branches, and no others. Each reason for a branch in a lane is a tree over      \
-                               these two, and not a precept of its own. An error, the top of a loop and the            \
-                               next state are such reasons */                                                          \
+                ROR, "ror", 2u) /* the arithmetic nodes. A subtract is an add of the negation. It is a precept all the \
+                                   same, because a compare is a subtract that discards its difference, and every part  \
+                                   has one. A multiply is an adder for each bit again, a tree whose count of nodes is  \
+                                   the width of the register. It is a precept because every part has one, and a        \
+                                   rewrite over gates counts the width */                                              \
+        precept_(ADD, "add", 2u) precept_(SUB, "sub", 2u)                                                              \
+            precept_(MUL, "mul", 2u) /* the two branches, and no others. Each reason for a branch in a lane is a tree  \
+                                        over these two, and not a precept of its own. An error, the top of a loop and  \
+                                        the next state are such reasons */                                             \
         precept_(BRA, "bra", 1u) precept_(JCC, "jcc", 2u)
 
 #define PRECEPT_NAMED(name_, text_, arity_) PRECEPT_##name_,
@@ -87,7 +86,7 @@ typedef struct
     PreceptNode node[8];
 } PreceptRewrite;
 
-// What this does not yet hold is the edge of the design, not an omission: ADD, SUB and MUL over gates. An adder is a
+// What this does not yet hold is the edge of the design, and no omission: ADD, SUB and MUL over gates. An adder is a
 // rank of gates for each bit, and a multiply is an adder for each bit again. Their size is the width of the register,
 // where a rewrite below has a fixed count of nodes. A rewrite that counts the width is a second type of node, and its
 // design is still open. Every rewrite below has a fixed arity and reads without a width

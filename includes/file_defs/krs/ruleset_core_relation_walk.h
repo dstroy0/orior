@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ruleset_core_relation_walk.h: the entries of any files of rulesets, device maps and classifications read together,
-// each line's type and its relation to the others named on it, and the walk over them (ruleset_core_relation.h
+// ruleset_core_relation_walk.h: the entries of any files of rulesets, device maps and classifications, read together.
+// The type of each line and its relation to the others that it names. Also the walk over them (ruleset_core_relation.h
 // includes the parts in order)
 #ifndef RULESET_CORE_RELATION_WALK_H
 #define RULESET_CORE_RELATION_WALK_H
@@ -42,7 +42,8 @@
 // lists are 0 forms, 1 banks and 2 fixed registers.
 //
 //     - GIVEN_TWICE          an earlier entry of the same type gives the name.
-//     - SAME_TEXT            the text of a form is the text of an earlier form, each parameter as its place in its head.
+//     - SAME_TEXT            the text of a form is the text of an earlier form, each parameter as its place in its
+//     head.
 //     - RENAMED              a construct of one line writes its own parameters, in order, to the form `other`.
 //     - MODIFIERS            names one word apart, with the same texts after each dot and the characters after it go.
 //     - OPENED               a form is the form `other`, with literal operands opened as parameters of its own.
@@ -87,8 +88,8 @@
 // undoes it. It is a verdict on any part of a set that the walk reads.
 //
 // A relation of absence, a name that no entry gives, is true only of a whole set. The walk does not know whether a set
-// is whole: the file that gives the name undoes it. Such a relation is open. The walk keeps it for a later read to close
-// or keep, and it is never a verdict.
+// is whole: the file that gives the name undoes it. Such a relation is open. The walk keeps it for a later read to
+// close or keep, and it is never a verdict.
 //
 // One file holds the counts and classes of a classification. The walk reads that file whole, and the file witnesses
 // them
@@ -416,8 +417,8 @@ CODEGEN_CORE unsigned int ruleset_core_relation_struck(const RulesetCoreRelation
 CODEGEN_CORE int ruleset_core_relation_ends(unsigned char character)
 {
     return (character == ' ') || (character == ',') || (character == ';') || (character == '[') || (character == ']') ||
-           (character == '(') || (character == ')') || (character == '+') || (character == '\\') || (character == '\t') ||
-           (character == '{');
+           (character == '(') || (character == ')') || (character == '+') || (character == '\\') ||
+           (character == '\t') || (character == '{');
 }
 
 // The texts of forms `one` and `other`, walked together, each parameter as its place in its own head. With `struck`,

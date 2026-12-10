@@ -7,6 +7,7 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/lights.h"
+#include "../../cli/src/notebooks/notebook_cells.h"
 
 // the close mark's text, and its text while the close waits on a second
 static const char s_close[] = "\xc3\x97";
@@ -98,12 +99,13 @@ EMBED_INLINE const char *tabs_close_text(const TabsCtx *args)
     return closing ? s_close_waiting : s_close;
 }
 
-// whether the tab `tab`'s text has changes not saved
+// whether the tab `tab` has changes not saved, in its text or in the notebook open under its key
 EMBED_INLINE int tabs_changed(const TabsCtx *args)
 {
     char key[CLI_NAME_MAX_LEN];
     return cli_view_key(&(CliViewAtCfg){.at = args->tab, .key_out = key}) &&
-           EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key);
+           (EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key) ||
+            EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = key));
 }
 
 // the width the dot of changes not saved and the gap after it take before the tab `tab`'s name, 0 where it has none

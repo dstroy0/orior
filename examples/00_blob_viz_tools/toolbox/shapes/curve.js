@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 //
-// Two orders that position a line of cells into a square, each cell's index to its (x, y): Hilbert's, which retains
-// neighbors in the line neighbors in the square, and Morton's, which interleaves the index's bits.
+// Two orders that lay a line of cells into a square, from the index of each cell to its (x, y). Hilbert's keeps
+// neighbors in the line as neighbors in the square, and Morton's interleaves the bits of the index.
 
 /** Hilbert's curve, index to point. Its locality is the reason binary files are read this way:
   bytes near each other in the file stay near each other on the surface. Cortesi 2011. */

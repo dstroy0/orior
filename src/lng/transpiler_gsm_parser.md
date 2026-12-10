@@ -1,10 +1,14 @@
 # The `.gsm` parser
 
-**Purpose:** What a parser of gnascor's assembly face (`.gsm`) wants. The face is relational: a statement is a pair's state and the transition between two of them, and a mnemonic is the label that transition is read off as. Each want is stated beside the language table its words come from and what is open.
-**Scope:** `.gsm` source, the text of a `__gsm__(...)__gsm__` block inside `.g`, and a `.gsm` file `.g` brings in by `use`, as [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes them: the branch pair, the shifts, the environmental base states, and both transition matrices. The `.g` parser is [transpiler_g_parser.md](transpiler_g_parser.md). The words are rows of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv), checked by [lng_check.c](lng_check.c).
-**Status:** Every row is a want. No `.gsm` parser is built.
+**Purpose:** What a parser of gnascor's assembly face (`.gsm`) wants. The face is relational. A statement is the state of a pair and the transition between two of them, and a mnemonic is the label of that transition. Each want stands beside the language table of its words, and what is open.
 
-`.gsm` asks a part how it does math, in the basic questions there are: `1,1->2` asks whether the part answers 2 for 1 and 1. The answers, satisfied or refused inside the bound, are the sides of a pair, and the states and mnemonics below read them. `.gsm` follows no rule of C's syntax. Inside `.g` it is written only in a `__gsm__(...)__gsm__` block, and nowhere else. Its identifiers are only the states and the mnemonics of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv). A transition is the state it left and the state it reached, and the parser retains that pair beside every mnemonic it reads: a label shared by many transitions then loses none of them (gnascor, Open 4).
+**Scope:** `.gsm` source, the text of a `__gsm__(...)__gsm__` block inside `.g`, and a `.gsm` file that `.g` brings in by `use`. The page [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes them: the branch pair, the shifts, the environmental base states, and both transition matrices. The `.g` parser is [transpiler_g_parser.md](transpiler_g_parser.md). The words are rows of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv), checked by [lng_check.c](lng_check.c).
+
+**Status:** Each row is a want. No `.gsm` parser exists yet.
+
+`.gsm` asks a part how it does math, in the basic questions there are: `1,1->2` asks whether the part answers 2 for 1 and 1. The answers, satisfied or refused inside the bound, are the sides of a pair, and the states and mnemonics below read them. `.gsm` follows no rule of C's syntax.
+
+Inside `.g` it goes only in a `__gsm__(...)__gsm__` block, and nowhere else. Its identifiers are only the states and the mnemonics of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv). A transition is the state that it left and the state that it reached. The parser keeps that pair beside each mnemonic that it reads, and a label that many transitions share then loses none of them (gnascor, Open 4).
 
 ## Tokens
 

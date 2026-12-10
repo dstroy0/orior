@@ -1,8 +1,10 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py window: the released window started, ended, watched, pictured and measured, on Windows.
+"""harness.py window: the released window started, ended, watched, pictured and measured. On Windows the calls go
+through harness_win32.py, and on an X11 display through harness_x11.py, which has the same calls (screen()).
 
-- `harness.py window start [--display \\\\.\\DISPLAY1] [--id N]`: one window alone, placed on the display.
+- `harness.py window start [--display NAME] [--id N]`: one window alone, placed on the display. With no name, that
+  is the system's first: \\\\.\\DISPLAY1 on Windows, the X server's first monitor elsewhere.
 - `harness.py window ended`: every window of the release program ended.
 - `harness.py window watch [--seconds 25]`: started alone with its output kept, ended after.
 - `harness.py window shot [--id N] [--width 480] [--height 320]`: its top-left pictured to
@@ -16,9 +18,10 @@
   was still as the scrollbar's thumb moved, to build/harness/frames.tsv (harness_record.py).
 - `harness.py window scroll X Y [--wheel] [--moves N]`: a drag or a wheel at a pace, and the frame times over it.
 - `harness.py window typing [--count N] [--spacing MS]`: characters typed at a pace, and the frame times over them.
-- `harness.py window dump [--path FILE]`: the newest crash dump read under cdb, the faulting stack.
+- `harness.py window dump [--path FILE]`: the newest crash dump read under cdb, or core file under gdb on Linux,
+  the faulting stack.
 - `harness.py window regions [--id N] [--count 12]`: committed bytes by type and the largest allocations.
-- `harness.py window debug [--seconds 45]`: run under cdb, the stack where it faults.
+- `harness.py window debug [--seconds 45]`: run under cdb, or gdb on Linux, the stack where it faults.
 - `harness.py window memory [--id N]`: its process tree's working set, private working set and commit.
 - `harness.py window luminance [--floor 78] [--plugins P...]`: the palette's colors and the plugins' tokens by
   lightness, the chrome off the ladder marked.
@@ -30,13 +33,13 @@
   working set, commit, reserve and MMgr's telemetry each step, to build/harness/window_poll.tsv.
 - `harness.py window wiggle [--rounds 40] [--seed 1]`: the system's cursor over the edges with a wobble. It counts
   activations, almost, near misses, passes and leaves.
-- `harness.py window in-job --id N`: whether a process sits in a job.
+- `harness.py window in-job --id N`: whether a process sits in a job, or on POSIX in a process group of its own.
 - `harness.py window check [NAME...] [--on HOST | --docker]`: the window's C checked here, or on a Linux host over ssh
   or in the harness's Linux image (harness_window_host.py).
 - `harness.py window test [arg...]`: the command line's commands swept over a window of its own
   (harness_window_test.py).
 
-The window's program is build/cli/<target>/<gui>.exe as ui/cli/build.sh window writes it, gui as bin_names.tsv
+The window's program is build/cli/<target>/<gui>, .exe on Windows, as ui/cli/build.sh window writes it, gui as bin_names.tsv
 names it. Every start ends the windows of that program first. One window therefore runs at a time. Its process id
 goes into build/harness/window.pid for the commands that read it back."""
 
@@ -44,7 +47,6 @@ import os
 import re
 import subprocess
 import sys
-import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -55,7 +57,9 @@ from utils.tools import toolchain_where  # noqa: E402
 ROOT = findroot.root()
 HARNESS_BUILD = os.path.join(ROOT, "build", "harness")
 PID_FILE = os.path.join(HARNESS_BUILD, "window.pid")
-DISPLAY = r"\\.\DISPLAY1"
+# the first display by Windows' device name. Elsewhere the first display is the first monitor that the X server names
+# (display_numbered)
+DISPLAY = r"\\.\DISPLAY1" if os.name == "nt" else ""
 PLACE_TRIES = 100
 PLACE_POLL_S = 0.1
 MIB = 1048576.0
@@ -89,11 +93,27 @@ def program():
     return os.path.join(ROOT, "build", "cli", host_target(), gui_name() + (".exe" if os.name == "nt" else ""))
 
 
-def windows_only():
-    if os.name != "nt":
-        print("the window commands run on Windows alone")
-        return False
-    return True
+def screen():
+    """The module that reads and drives this system's windows: harness_win32 on Windows, harness_x11 on an X display.
+    The two have the same calls."""
+    if os.name == "nt":
+        import harness_win32
+
+        return harness_win32
+    import harness_x11
+
+    return harness_x11
+
+
+def display_numbered(number):
+    """The name of display `number` as the system's settings count them from 1, the first where `number` is 0."""
+    if os.name == "nt":
+        return "\\\\.\\DISPLAY%d" % (number or 1)
+    names = screen().display_names()
+    if not 1 <= (number or 1) <= len(names):
+        raise SystemExit("no display %d: the X server names %s" % (number, ", ".join(names)))
+    return names[(number or 1) - 1]
+
 
 
 def pid_written(process_id):
@@ -112,10 +132,9 @@ def pid_read():
 
 def windows_ended():
     """Every window running from the release program ended, whatever started it; how many were."""
-    import harness_win32 as win
-
+    win = screen()
     wanted = program().lower()
-    name = (gui_name() + ".exe").lower()
+    name = (gui_name() + (".exe" if os.name == "nt" else "")).lower()
     running = [process_id for process_id, _, exe in win.processes() if exe.lower() == name and win.image_path(process_id).lower() == wanted]
     for process_id in running:
         win.ended(process_id)
@@ -124,10 +143,10 @@ def windows_ended():
 
 
 def window_placed(process_id, display):
-    """The process's window waited for, moved onto the display's working area and raised above the windows there;
-    True once it is there."""
-    import harness_win32 as win
-
+    """The process's window waited for and moved onto the display's working area. It stays above every other window
+    there, the telemetry's windows too. True once it is there."""
+    win = screen()
+    display = display or display_numbered(1)
     areas = win.displays()
     if display not in areas:
         print("no display %s (attached: %s)" % (display, " ".join(sorted(areas))))
@@ -143,7 +162,7 @@ def window_placed(process_id, display):
         centre_x = (rect[0] + rect[2]) // 2
         centre_y = (rect[1] + rect[3]) // 2
         if left <= centre_x < right and top <= centre_y < bottom:
-            win.window_raised(handle)
+            win.window_topmost(handle)
             print("window %d on %s at %d,%d" % (process_id, display, rect[0], rect[1]))
             return True
         win.window_moved(handle, left, top)
@@ -154,21 +173,30 @@ def window_placed(process_id, display):
 WINDOW_ERRORS = os.path.join(HARNESS_BUILD, "window_errors.txt")
 
 
+def core_limit_lifted():
+    """In the child before it runs the window: its core file's size limit raised to the hard limit."""
+    import resource
+
+    _, hard = resource.getrlimit(resource.RLIMIT_CORE)
+    resource.setrlimit(resource.RLIMIT_CORE, (hard, hard))
+
+
 def window_started(stdout=None, stderr=None):
     """The release window started alone, from the repository's top, its id retained. Its error stream, which carries
     the cells' log, goes to build/harness/window_errors.txt where the caller names none."""
     windows_ended()
     env = dict(os.environ)
     errors = stderr or open(WINDOW_ERRORS, "wb")
-    process = subprocess.Popen([program()], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=stdout or subprocess.DEVNULL, stderr=errors)
+    # on POSIX the window may write its core as it faults, up to the hard limit, for harness.py window dump
+    lifted = None if os.name == "nt" else core_limit_lifted
+    process = subprocess.Popen([program()], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=stdout or subprocess.DEVNULL, stderr=errors,
+                               preexec_fn=lifted)
     pid_written(process.pid)
     return process
 
 
 def cmd_start(a):
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     if a.id:
         if not win.alive(a.id):
@@ -190,17 +218,13 @@ def telemetry_on():
 
 
 def cmd_ended(a):
-    if not windows_only():
-        return 1
     print("ended %d" % windows_ended())
     return 0
 
 
 def cmd_keys(a):
     """The keys named sent to the window as real input, in order."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, a.title)
     if not found:
@@ -226,9 +250,7 @@ def cmd_ask(a):
 def cmd_chars(a):
     """Every character of the texts posted to the window as characters typed, one past the basic plane as its two
     surrogates, with no key pressed."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, a.title)
     if not found:
@@ -242,9 +264,7 @@ def cmd_chars(a):
 
 def cmd_wheel(a):
     """The wheel turned at x, y of the window's client, by notches toward the reader where positive."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id)
     if not found:
@@ -264,11 +284,9 @@ def cmd_scroll(a):
     pixels down, or across with --across, a --spacing of milliseconds between moves. With --wheel, the wheel turns
     --moves times by --units of 120 a notch instead. Then the frames' telemetry lines the window wrote over the run,
     as frames_lines_print gives them."""
-    if not windows_only():
-        return 1
     import time
 
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, None)
     if not found:
@@ -319,11 +337,9 @@ def cmd_typing(a):
     """Characters typed into the window at a pace, and its frame times over the run. The run types --count characters
     of --text in turn, --spacing milliseconds apart, each posted as the character typed. Then the frames' telemetry
     lines the window wrote over the run."""
-    if not windows_only():
-        return 1
     import time
 
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, None)
     if not found:
@@ -336,7 +352,7 @@ def cmd_typing(a):
         offset = 0
     pause = a.spacing / 1000.0
     for at in range(a.count):
-        win.user32.PostMessageW(handle, win.WM_CHAR, ord(a.text[at % len(a.text)]), 1)
+        win.chars_sent(handle, a.text[at % len(a.text)])
         time.sleep(pause)
     time.sleep(2.5)
     print("window %d typed %d characters, %d ms apart" % (process_id, a.count, a.spacing))
@@ -346,9 +362,7 @@ def cmd_typing(a):
 
 def cmd_keymap(a):
     """Every key the harness presses by name, with its virtual key, and the modifiers a chord names before it."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     for name, (key, extended) in sorted(win.KEY_NAMES.items(), key=lambda item: (item[1][0], item[0])):
         print("%-18s 0x%02X%s" % (name, key, "  extended" if extended else ""))
@@ -360,9 +374,7 @@ def cmd_keymap(a):
 def cmd_click(a):
     """A press of --button at x, y of the window's client posted to its queue, dragged to --to where the caller names
     one, and released."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, a.title)
     if not found:
@@ -379,10 +391,6 @@ def cmd_click(a):
 def cmd_move(a):
     """The pointer moved to x, y of the window's client with no button down, through the places --via on its way. A
     --pause lies between the moves. A move that ends in an edge's band and rests there reveals the edge's part."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
-
     found = window_of(a.id, a.title)
     if not found:
         return 1
@@ -416,29 +424,19 @@ def cmd_mouse(a):
     A move goes at each of --rate reports a second while the hand moves, and none while it rests. The hand goes along a
     person's path between places of the client, with a rest after each. The system's cursor does not move. Then the
     processor seconds the window used over the run, and the frames' telemetry lines it wrote."""
-    if not windows_only():
-        return 1
-    import ctypes
     import random
     import time
-    from ctypes import wintypes
 
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id, None)
     if not found:
         return 1
     process_id, handle, _ = found
-    client = wintypes.RECT()
-    win.user32.GetClientRect(handle, ctypes.byref(client))
-    width, height = client.right - client.left, client.bottom - client.top
+    width, height = win.client_size(handle)
     if (width < 40) or (height < 40):
         print("window %d has no client to move over" % process_id)
         return 1
-    # the client's top left on the screen, where the hit test's places start
-    origin = wintypes.POINT(0, 0)
-    win.user32.ClientToScreen(handle, ctypes.byref(origin))
-    WM_NCHITTEST, WM_SETCURSOR, HTCLIENT = 0x0084, 0x0020, 1
     telemetry_on()
     try:
         offset = os.path.getsize(WINDOW_ERRORS)
@@ -472,10 +470,7 @@ def cmd_mouse(a):
             x = round(before[1] + (reached[step][1] - before[1]) * share)
             y = round(before[2] + (reached[step][2] - before[2]) * share)
             if (x, y) != last:
-                # The system asks the hit test and sets the cursor before each move. Both go to the window first
-                win.user32.PostMessageW(handle, WM_NCHITTEST, 0, ((origin.y + y) << 16) | ((origin.x + x) & 0xFFFF))
-                win.user32.PostMessageW(handle, WM_SETCURSOR, handle, (win.WM_MOUSEMOVE << 16) | HTCLIENT)
-                win.user32.PostMessageW(handle, win.WM_MOUSEMOVE, 0, (y << 16) | (x & 0xFFFF))
+                win.mouse_reported(handle, x, y)
                 posted += 1
                 last = (x, y)
             if now >= reached[-1][0]:
@@ -528,17 +523,30 @@ class WindowPipe:
     message's body is '1' where the command ran and '0' where it did not, then its text."""
 
     def __init__(self, process_id):
-        home = os.environ.get("APPDATA") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".local", "share")
-        with open(os.path.join(home, "orior", "windows", "%d.window" % process_id), "rb") as named:
+        with open(os.path.join(orior_home(), "windows", "%d.window" % process_id), "rb") as named:
             fields = named.read().split(b"\0")
-        self.end = open(fields[2].decode(), "r+b", buffering=0)
+        # Windows names a pipe that a file opens. POSIX names a Unix socket, which a file cannot open
+        # (posix_interface.c)
+        self.sock = None
+        if os.name == "nt":
+            self.end = open(fields[2].decode(), "r+b", buffering=0)
+        else:
+            import socket
+
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.connect(fields[2].decode())
+            self.end = self.sock.makefile("rb", buffering=0)
         self.id = b"harness%d" % os.getpid()
         self.messages = []
         self.request(b"J" + fields[3] + b"\0")
         self.request(b"L" + b"answer/" + self.id + b"\0")
 
     def frame_write(self, data):
-        self.end.write(len(data).to_bytes(4, "little") + data)
+        frame = len(data).to_bytes(4, "little") + data
+        if self.sock is not None:
+            self.sock.sendall(frame)
+        else:
+            self.end.write(frame)
 
     def frame_read(self):
         head = self.whole(4)
@@ -610,9 +618,7 @@ def cmd_raw(a):
     process_id = found[0]
     words = a.words
     if words[0] == "nudge":
-        if not windows_only():
-            return 1
-        import harness_win32 as win
+        win = screen()
 
         dx, dy = int(words[1]), int(words[2])
         count = int(words[3]) if len(words) > 3 else 1
@@ -783,13 +789,13 @@ def cmd_icon(a):
 
 
 def orior_home():
-    """orior's own folder, where it retains its state: ORIOR_HOME where set, else the user's APPDATA folder on Windows
-    and ~/.orior elsewhere."""
+    """orior's own folder, where it retains its state, as home.c finds it. That is ORIOR_HOME where set. Else it is
+    orior in the user's APPDATA folder on Windows, and in $XDG_CONFIG_HOME or ~/.config elsewhere."""
     if os.environ.get("ORIOR_HOME"):
         return os.environ["ORIOR_HOME"]
     if os.name == "nt":
         return os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "orior")
-    return os.path.join(os.path.expanduser("~"), ".orior")
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "orior")
 
 
 def cmd_session(a):
@@ -817,9 +823,7 @@ def cmd_session(a):
 
 
 def cmd_watch(a):
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     out_path = os.path.join(HARNESS_BUILD, "window_watch.out")
     err_path = os.path.join(HARNESS_BUILD, "window_watch.err")
@@ -842,7 +846,7 @@ def cmd_watch(a):
 def window_of(process_id, title=""):
     """(id, handle, rect) of the window of a process, the one window.pid names where the caller names none. With a
     title, the process's window of that title, as Preferences."""
-    import harness_win32 as win
+    win = screen()
 
     process_id = process_id or pid_read()
     if not process_id or not win.alive(process_id):
@@ -859,9 +863,7 @@ def window_of(process_id, title=""):
 
 
 def cmd_shot(a):
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id)
     if not found:
@@ -888,7 +890,7 @@ def frames_window_started():
     build/harness/frames_run. It goes on the harness's display, for frames from its first moment. Returns the process."""
     import shutil
 
-    import harness_win32 as win
+    win = screen()
     import harness_window_test as suite
 
     run = os.path.join(HARNESS_BUILD, "frames_run")
@@ -908,9 +910,7 @@ def frames_window_started():
 
 
 def cmd_zoom(a):
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id)
     if not found:
@@ -927,9 +927,10 @@ def cmd_zoom(a):
 
 def cmd_dump(a):
     """The newest crash dump under build/harness/dumps, or the one --path names, read under cdb with the suite build's
-    symbols. The faulting stack with its lines goes to build/harness/window_dump.txt and the screen."""
-    if not windows_only():
-        return 1
+    symbols. The faulting stack with its lines goes to build/harness/window_dump.txt and the screen. On Linux the dump
+    is a core file, read under gdb."""
+    if os.name != "nt":
+        return dump_read_posix(a)
     folder = os.path.join(HARNESS_BUILD, "dumps")
     dumps = sorted((os.path.join(folder, name) for name in os.listdir(folder) if name.endswith(".dmp")), key=os.path.getmtime) if os.path.isdir(folder) else []
     path = a.path or (dumps[-1] if dumps else "")
@@ -950,8 +951,8 @@ def cmd_dump(a):
 
 
 def cmd_debug(a):
-    if not windows_only():
-        return 1
+    if os.name != "nt":
+        return debug_posix(a)
     debugger = toolchain_where.where("cdb")
     if debugger is None:
         return 1
@@ -977,9 +978,7 @@ def cmd_regions(a):
     """The window's own process's committed bytes by type: private, mapped and image. Then its largest committed
     allocations of each type, every region of one allocation summed. Where the process grows outside the cellblock
     and the Rust allocator, this tells private heaps from mapped files."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id)
     if not found:
@@ -1004,17 +1003,29 @@ def cmd_regions(a):
 
 
 POOL_RECORD = re.compile(r"^[0-9a-f`]+\s+([0-9a-f]{8})`([0-9a-f]{8}) ([0-9a-f]{8})`([0-9a-f]{8})\s*$", re.M)
+# gdb's x/2gx of the record: its address, then the cellblock's base and its size
+POOL_RECORD_GDB = re.compile(r"^0x[0-9a-f]+.*?:\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s*$", re.M)
 REGION_WORD = re.compile(r"-DMMGR_CARCER_(REGIONS|REGION_BYTES|LARGE_REGION_BYTES)=(\d+)u")
 
 
 def pool_record(process_id):
     """(base, size) of the window's cellblock, read off its record through the debugger while the process runs on.
     Returns None where the debugger cannot read the record."""
+    if os.name != "nt":
+        debugger = toolchain_where.where("gdb")
+        if debugger is None:
+            return None
+        # the link renames the record, a static of platform_pool.c. Thus gdb names it through its source file
+        words = [debugger, "-p", str(process_id), "-batch", "-ex",
+                 "x/2gx &'platform_pool.c'::platform_site_platform_pool_ctx"]
+        answered = subprocess.run(words, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        found = POOL_RECORD_GDB.search(answered.stdout)
+        return (int(found.group(1), 16), int(found.group(2), 16)) if found else None
     debugger = toolchain_where.where("cdb")
     if debugger is None:
         return None
     words = [debugger, "-pv", "-p", str(process_id), "-y", os.path.dirname(program()), "-c",
-             ".reload /f %s; dq %s!cli_pool_site_cli_pool_ctx L2; q" % (gui_name() + ".exe", gui_name())]
+             ".reload /f %s; dq %s!platform_site_platform_pool_ctx L2; q" % (gui_name() + ".exe", gui_name())]
     answered = subprocess.run(words, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     found = POOL_RECORD.search(answered.stdout)
     if not found:
@@ -1033,9 +1044,7 @@ def cmd_pool(a):
     """The pages of the window's cellblock the process has resident, by area. The areas are the persistent tier and
     the gap under the regions, each thread's region and the large region. A region's resident pages are those its
     takes touched since the window started. The pages stay resident after the cells go back."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     found = window_of(a.id)
     if not found:
@@ -1066,9 +1075,7 @@ def cmd_pool(a):
 
 
 def cmd_memory(a):
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     types = {}
     wanted = program().lower()
@@ -1095,8 +1102,8 @@ def cmd_memory(a):
 
 
 def cmd_cpu(a):
-    if not windows_only():
-        return 1
+    if os.name != "nt":
+        return cpu_watch_posix(a)
     script = os.path.join(ROOT, "utils", "test", "window_cpu.ps1")
     log = os.path.join(ROOT, "build", "harness", "window_cpu.txt")
     words = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Minutes", str(a.minutes),
@@ -1135,7 +1142,7 @@ def telemetry_read(offset):
 
 def reserved_bytes(process_id):
     """The bytes of a process's address space reserved and not committed."""
-    import harness_win32 as win
+    win = screen()
 
     return sum(size for _, _, size, state, _, _ in win.regions(process_id) if state == win.MEM_RESERVE)
 
@@ -1145,9 +1152,7 @@ def cmd_poll(a):
     the window's, its threads and handles, its working set, private working set, commit and reserve. Then MMgr's
     telemetry from its memory tick: the pool, the bytes in use, the two peaks, the turnstiles' queue and the lane
     passes. A row each step goes to build/harness/window_poll.tsv, and each owner whose in-use count moved."""
-    if not windows_only():
-        return 1
-    import harness_win32 as win
+    win = screen()
 
     process_id = a.id or pid_read()
     if not process_id or not win.alive(process_id):
@@ -1248,11 +1253,9 @@ def cmd_wiggle(a):
     with a wobble and does one of five things. It rests there long enough to bring its part in, or rests just under the
     delay. Else it stops short, passes through fast, or leaves the window and comes back. Every round goes to
     build/harness/wiggle.tsv with its times, beside the frames' lines in window_errors.txt."""
-    if not windows_only():
-        return 1
     import random
 
-    import harness_win32 as win
+    win = screen()
 
     process_id = a.id or pid_read()
     if not process_id or not win.alive(process_id):
@@ -1312,11 +1315,12 @@ def cmd_wiggle(a):
 def cmd_gpu(a):
     """The released window's process tree over --seconds: the processor time its processes used. Each second, the
     share of the GPU's 3D engine they kept busy, as typeperf reads the GPU Engine counters. Then their mean and their
-    max, to build/harness/window_gpu.txt."""
-    if not windows_only():
-        return 1
+    max, to build/harness/window_gpu.txt. On Linux the GPU's driver counts its 3D engine's time for each process
+    (gpu_engine_seconds)."""
+    if os.name != "nt":
+        return gpu_posix(a)
     import csv
-    import harness_win32 as win
+    win = screen()
 
     process_id = a.id or pid_read()
     if not process_id or not win.alive(process_id):
@@ -1352,10 +1356,155 @@ def cmd_gpu(a):
     return 0
 
 
-def cmd_in_job(a):
-    if not windows_only():
+def core_files():
+    """The core files of the window, newest last. They are those under build/harness/dumps, and those that a fault
+    left at the tree's top, where the window starts. The kernel's core_pattern of `core` writes core.<pid> in the working folder."""
+    folders = [os.path.join(HARNESS_BUILD, "dumps"), ROOT]
+    found = []
+    for folder in folders:
+        if os.path.isdir(folder):
+            found += [os.path.join(folder, name) for name in os.listdir(folder) if name == "core" or name.startswith("core.")]
+    return sorted(found, key=os.path.getmtime)
+
+
+def dump_read_posix(a):
+    """harness.py window dump on Linux: the newest core file, or the one --path names, read under gdb against the
+    window's program. The faulting stack and each thread's go to build/harness/window_dump.txt and the screen."""
+    cores = core_files()
+    path = a.path or (cores[-1] if cores else "")
+    if not path:
+        print("no core file under %s or at %s: a window that harness.py window start starts may dump its core there"
+              % (os.path.join(HARNESS_BUILD, "dumps"), ROOT))
         return 1
-    import harness_win32 as win
+    debugger = toolchain_where.where("gdb")
+    if debugger is None:
+        return 1
+    log = os.path.join(HARNESS_BUILD, "window_dump.txt")
+    with open(log, "wb") as out:
+        subprocess.run([debugger, "-batch", "-ex", "bt 40", "-ex", "thread apply all bt 12", program(), path], cwd=ROOT,
+                       stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+    with open(log, "r", encoding="utf-8", errors="replace") as read:
+        text = read.read()
+    print("%s read under gdb: %s" % (path, log))
+    print(text[text.find("Program terminated") if "Program terminated" in text else 0 :][:6000])
+    return 0
+
+
+def debug_posix(a):
+    """harness.py window debug on Linux: the window run under gdb, the stack where it faults written. The call ends a
+    window that runs --seconds with no fault."""
+    debugger = toolchain_where.where("gdb")
+    if debugger is None:
+        return 1
+    log = os.path.join(HARNESS_BUILD, "window_debug.txt")
+    windows_ended()
+    with open(log, "wb") as out:
+        process = subprocess.Popen([debugger, "-batch", "-ex", "run", "-ex", "bt 25", "--args", program()], cwd=ROOT,
+                                   stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            process.wait(a.seconds)
+        except subprocess.TimeoutExpired:
+            # gdb and the window it runs share the session that the start made, and the end reaches both
+            os.killpg(process.pid, 9)
+            process.wait()
+            windows_ended()
+            print("no fault within %d s" % a.seconds)
+    decisive = re.compile(r"received signal|^#\d+ |orior")
+    with open(log, encoding="utf-8", errors="replace") as retained:
+        lines = [line.rstrip("\n") for line in retained if decisive.search(line)]
+    print("\n".join(lines[:40]))
+    return 0
+
+
+def cpu_watch_posix(a):
+    """harness.py window cpu on Linux, as window_cpu.ps1 does it on Windows. Each --step seconds over --minutes, the
+    milliseconds that the window used and its four busiest threads go to build/harness/window_cpu.txt. On a step at
+    --spike milliseconds or more, gdb writes the busiest thread's stack too, and the thread runs on."""
+    import time
+
+    win = screen()
+    log = os.path.join(HARNESS_BUILD, "window_cpu.txt")
+    os.makedirs(HARNESS_BUILD, exist_ok=True)
+    process_id = a.id or pid_read()
+    if not process_id or not win.alive(process_id):
+        with open(log, "w", encoding="utf-8", newline="\n") as out:
+            out.write("no window running\n")
+        print("no window running")
+        return 1
+    debugger = toolchain_where.where("gdb", quiet=True)
+    lines = ["watch began %s pid %d" % (time.strftime("%Y-%m-%dT%H:%M:%S"), process_id)]
+    before = {tid: spent for tid, (_, spent) in win.thread_seconds(process_id).items()}
+    whole = win.processor_seconds(process_id) or 0.0
+    until = time.time() + a.minutes * 60
+    while time.time() < until:
+        time.sleep(a.step)
+        if not win.alive(process_id):
+            lines.append("window ended")
+            break
+        now = win.processor_seconds(process_id) or whole
+        used = int((now - whole) * 1000)
+        whole = now
+        hot = []
+        for tid, (_, spent) in win.thread_seconds(process_id).items():
+            delta = int((spent - before.get(tid, 0.0)) * 1000)
+            before[tid] = spent
+            if delta > 0:
+                hot.append((delta, tid))
+        hot.sort(reverse=True)
+        line = "%s used_ms=%d " % (time.strftime("%H:%M:%S"), used) + "".join("t%d=%dms " % (tid, ms) for ms, tid in hot[:4])
+        lines.append(line)
+        print(line, flush=True)
+        if used >= a.spike and hot and debugger:
+            # gdb stops every thread until it detaches at its batch's end, and each thread runs on after
+            read = subprocess.run([debugger, "-p", str(process_id), "-batch", "-ex", "thread apply all bt 40"], cwd=ROOT,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout
+            block = re.search(r"^Thread \d+ \([^\n]*?LWP %d\b.*?(?=^Thread |\Z)" % hot[0][1], read, re.M | re.S)
+            lines.append("  stack of %d :" % hot[0][1])
+            lines += ["    " + one.strip() for one in (block.group(0).splitlines() if block else [])][:40]
+    with open(log, "w", encoding="utf-8", newline="\n") as out:
+        out.write("\n".join(lines) + "\n")
+    return 0
+
+
+def gpu_posix(a):
+    """harness.py window gpu on Linux. Over --seconds, the window's process tree's processor time. Each second, the
+    share of the GPU's 3D engine that its processes kept busy, as the driver counts it (gpu_engine_seconds). Then
+    their mean and their max, to build/harness/window_gpu.txt."""
+    import time
+
+    win = screen()
+    process_id = a.id or pid_read()
+    if not process_id or not win.alive(process_id):
+        print("no window running: harness.py window start")
+        return 1
+    tree = win.process_tree(process_id)
+    before = {one: win.processor_seconds(one) or 0.0 for one in tree}
+
+    def engine():
+        return sum(win.gpu_engine_seconds(one) or 0.0 for one in win.process_tree(process_id))
+
+    seconds = []
+    was = engine()
+    for _ in range(a.seconds):
+        time.sleep(1.0)
+        now = engine()
+        seconds.append(100.0 * (now - was))
+        was = now
+    each = {one: (win.processor_seconds(one) or 0.0) - before.get(one, 0.0) for one in win.process_tree(process_id)}
+    used = sum(each.values())
+    names = {one: exe for one, _, exe in win.processes()}
+    lines = ["window %d, %d processes, %d s" % (process_id, len(tree), len(seconds)),
+             "3D engine busy: mean %.2f%%, max %.2f%%" % (sum(seconds) / len(seconds), max(seconds)),
+             "processor: %.2f s over %d s, %.1f%% of one core" % (used, a.seconds, 100.0 * used / a.seconds)]
+    lines += ["  %7d %-28s %7.2f s" % (one, names.get(one, "?"), spent) for one, spent in sorted(each.items(), key=lambda kept: -kept[1]) if spent > 0.0]
+    with open(os.path.join(HARNESS_BUILD, "window_gpu.txt"), "w", encoding="utf-8", newline="\n") as out:
+        out.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return 0
+
+
+def cmd_in_job(a):
+    win = screen()
 
     asked, inside = win.in_job(a.id)
     print("process %d asked %s in a job %s" % (a.id, asked, inside))
@@ -1422,6 +1571,16 @@ def palette_colors():
     return colors
 
 
+def glare_lightness(ground):
+    """The CIE lightness of the glare cap of the dark scheme: the luminance with a contrast of PALETTE_GLARE, from
+    palette.c, with `ground`. The dark helix puts no token past it."""
+    with open(PALETTE_SOURCE, encoding="utf-8") as retained:
+        ratio = float(re.search(r"#define PALETTE_GLARE ([0-9.]+)f", retained.read()).group(1))
+    y = ratio * (0.2126 * srgb_channel(ground[0]) + 0.7152 * srgb_channel(ground[1]) + 0.0722 * srgb_channel(ground[2])
+                 + 0.05) - 0.05
+    return 116.0 * (y ** (1.0 / 3.0)) - 16.0 if y > 0.008856 else 903.3 * y
+
+
 def palette_names():
     """Each palette field's name as Colors shows it, from the named table of palette.c: {field or field[at]: name}."""
     with open(PALETTE_SOURCE, encoding="utf-8") as retained:
@@ -1459,13 +1618,17 @@ def plugin_tokens():
 def cmd_luminance(a):
     """The window's colors on the luminance ladder. Every color of the dark palette and every token of the grammar
     plugins' palettes goes in, ranked by CIE lightness from --floor down. Each carries the field and the name Colors
-    shows. The two rungs the ladder holds the chrome under come first, the operators' and the editor text's. A color of
-    the chrome at or above the operators' rung, or above the text's, goes in the list as off the ladder."""
+    shows. The two rungs the ladder holds the chrome under come first, the operators' and the editor text's.
+
+    The operators' rung is the glare cap where the plugins' operators are past it, as the dark helix puts them there. A
+    color of the chrome at or above the operators' rung, or above the text's, goes in the list as off the ladder. The
+    editor text above the operators' rung is off the ladder too."""
     colors = palette_colors()
     names = palette_names()
     text_light = lightness(*colors["editor_text"][:3])
     operators = [token for token in plugin_tokens() if token[1] == "operator"]
-    operator_light = max((lightness(*token[2][:3]) for token in operators), default=100.0)
+    operator_light = min(max((lightness(*token[2][:3]) for token in operators), default=100.0),
+                         glare_lightness(colors["background_fill"]))
     print("rungs: operators %.1f, editor text %.1f" % (operator_light, text_light))
     # a translucent color shows over the chrome's surface: its lightness is the composite's
     surface = colors["surface"][:3]
@@ -1476,6 +1639,9 @@ def cmd_luminance(a):
 
     ranked = [(lightness(*seen(color)), field, names.get(field, ""), color) for field, color in colors.items()]
     off = []
+    if round(text_light) >= round(operator_light):
+        off.append("editor_text")
+        print("editor text %.1f off the ladder: at or above the operators' rung %.1f" % (text_light, operator_light))
     for light, field, name, color in sorted(ranked, key=lambda one: -one[0]):
         if light < a.floor:
             break

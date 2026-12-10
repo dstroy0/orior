@@ -284,7 +284,7 @@ typedef struct
 static void cli_report_file_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliFilingJobReportFile *const call = (CliFilingJobReportFile *)context;
+    const CliFilingJobReportFile *const call = (const CliFilingJobReportFile *)context;
     cli_report_file_run(call->args);
 }
 

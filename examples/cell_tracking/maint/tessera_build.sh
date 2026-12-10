@@ -60,8 +60,9 @@ tessera_build()
             fi
             ;;
     esac
-    # the two clients, then the three that the clients and the daemon both link, then the daemon's own
-    local words
+    # the two clients, then the three that the clients and the daemon both link, then the daemon's own.
+    local words # NOSONAR
+    # The function tessera_words fills the array by its name, and shared_objects_built reads it by that name.
     tessera_words words
     shared_objects_built words "$daemon_directory"/tessera_client_{socket,jobs}.c \
         "$daemon_directory"/tessera_{paths,frame,self,ledger,measure}.c \
@@ -114,7 +115,8 @@ tessera_run_build()
             ;;
     esac
     rm -f "$run"
-    local words
+    local words # NOSONAR
+    # The function tessera_words fills the array by its name, and shared_objects_built reads it by that name.
     tessera_words words
     shared_objects_built words "$ENGINE/runtime/daemon"/tessera_run_{common,child,main}.c \
         "${PLATFORM_TESSERA_RUN_OWN[@]}" || return 1

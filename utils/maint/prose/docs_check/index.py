@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# A literal index over the ban table, so a file is not matched against every pattern.
+# A literal index over the ban table. With it, a file does not meet each pattern.
 #
 
 import re
@@ -11,28 +11,29 @@ from .bans import BANNED
 
 
 
-# A quoted passage in a page: an opening double quote, a run of text, a closing one. Somebody
-# else's words, and never this project's prose to repair. Jaynes is quoted twice in the ledger and
-# once in an engine README, and joining wrapped lines put his wording in front of the scanner.
-# Bounded to markdown, because a docstring's own """ marker would otherwise open a span that
+# A quoted passage in a page: an opening double quote, a run of text, a closing one. The words of
+# somebody else, and never the prose of this project to repair. The ledger quotes Jaynes twice, and an
+# engine README once, and the join of wrapped lines put his words in front of the scanner. Bounded to
+# markdown, because the own triple-quote marker of a docstring would otherwise open a span that
 # swallowed the rest of the file.
 PASSAGE = re.compile(r"[\"“][^\"“”]{16,600}[\"”]")
 
 
-# THE LITERAL INDEX. Running every BANNED pattern over every run is 394 patterns against about
-# 14,000 runs over this tree, 5.5 million regex scans and 96 percent of a 29 second hook, nearly
-# all of them over text that cannot hold a match. So each pattern is parsed once for literal text
-# that every match of it must contain, and a run is scanned only by the patterns whose literal it
-# holds. `\bdelve` needs "delve"; `\bis (what|why|the)\b` needs "is ".
+# THE LITERAL INDEX. Each BANNED pattern over each run is 394 patterns against about 14,000
+# runs over this tree: 5.5 million regex scans and 96 percent of a 29 second hook. Nearly all of them
+# go over text that cannot hold a match. Thus the call parses each pattern once for literal text that
+# each match of it must contain. Only the patterns whose literal a run holds scan that run.
+# `\bdelve` needs "delve"; `\bis (what|why|the)\b` needs "is ".
 #
-# It is a necessary condition and never a sufficient one, so it cannot add a hit or lose one. The
-# regex still decides every finding. A pattern the parser cannot name a literal for goes into the
-# always-run list and is scanned against every run. The patterns are matched with
-# IGNORECASE, and so the run is folded the way re folds it: ASCII lowercased, and a non-ASCII
-# character mapped to the ASCII character re would let it match (the long s matches `s`, the Kelvin
-# sign `k`, dotted capital I `i`). str.lower() is not that fold. It turns the dotted capital I
-# into two characters and leaves the long s alone, and a prefilter built on it would drop a match
-# re makes.
+# It is a necessary condition and never a sufficient one: it cannot add a hit or lose one, and the
+# regex still decides each finding. A pattern with no literal from the parser goes into the
+# always-run list, and scans each run.
+#
+# The patterns match with IGNORECASE, and thus the run folds as re folds it. ASCII goes to lower
+# case. A non-ASCII character goes to the ASCII character that re lets it match: the long s matches
+# `s`, the Kelvin sign `k`, dotted capital I `i`. The call str.lower() is
+# not that fold. It turns the dotted capital I into two characters, and leaves the long s alone. A
+# prefilter built on it would drop a match of re.
 #
 # test_docs_check_index.py holds the index to the brute force scan, hit for hit and in order.
 _PARSER = re._parser if hasattr(re, "_parser") else __import__("sre_parse")
@@ -79,7 +80,7 @@ def _required(parsed):
 
 
 def literal_index(patterns):
-    """(literal, patterns needing it) pairs, and the patterns no literal could be named for."""
+    """(literal, patterns that need it) pairs, and the patterns with no literal."""
     needing = {}
     always = []
     for pattern in patterns:
@@ -98,7 +99,7 @@ _FOLDS = {}
 
 
 def _fold(character):
-    """The character a literal in the index is compared against, the way IGNORECASE compares."""
+    """The character that a literal in the index meets, as IGNORECASE compares."""
     if character not in _FOLDS:
         # A character with no ASCII letter to match keeps its own lower case, where that is one
         # character. A lower case of two characters would move every offset after it.
@@ -122,9 +123,9 @@ def folded(text):
 def present(text, needing=None):
     """The index entries whose literal text holds.
 
-    banned_hits asks this once of the whole file and then once of each run, against only what the
-    file held. Max files hold a few dozen of the 596 literals, so a run is compared against those
-    and not against all of them.
+    The call banned_hits asks this once of the whole file, and then once of each run, against only
+    what the file had. The majority of files hold a few dozen of the 596 literals. Thus a run meets
+    those, and not all of them.
     """
     text = folded(text)
     return [(literal, patterns) for literal, patterns in (_INDEX[0] if needing is None else needing)

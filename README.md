@@ -71,7 +71,7 @@ The checks of the build:
 | [Why the count is exact](docs/ENGINE_PROOF.md) | the proofs that every probe set returns the exact count |
 | [What those proofs license](docs/ENGINE_DIRECTIONS.md) | a search of an encoded corpus, a search by equality pattern, and a plan from the census alone |
 | [Areas of research](docs/research.md) | what came back from each subject, and every row that failed |
-| [Where to start reading](docs/research_papers.md) | the twenty-six research papers, each with what it holds |
+| [Where to start reading](docs/research_papers.md) | the twenty-seven research papers, each with what it holds |
 | [The conditions of use](docs/condition_of_use.md) | language, closed material, naming a writer, the scan of a patient, systems you do not own |
 | [Contributing](CONTRIBUTING.md) and [security](SECURITY.md) | how to send a change, and how to report a weakness |
 

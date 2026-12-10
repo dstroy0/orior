@@ -56,6 +56,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->preference_values.zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     args->window->raster = &args->window->framebuffer.raster[0];
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
+    args->window->editor.hints = cli_servers_panels_hints();
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
     EMBED_CALL(gui_side_menu_table.init, GuiSideMenuInitCfg, .side_menu = &args->window->side_menu);
     args->window->top_menu_tool_pointed = GUI_TOP_MENU_TOOL_NONE;
@@ -278,7 +279,38 @@ const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
     // the tool is among the tools
     const GuiPaneTable *const table =
         (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[at].name) : NULL;
-    return ((table != NULL) && table->foot) ? table : NULL;
+    return ((table != NULL) &&
+            (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)at) == GUI_TOOL_DOCK_BOTTOM))
+               ? table
+               : NULL;
+}
+
+// The tool whose pane is in the side at the right of the work, NULL where none is. Then its pane
+const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
+{
+    const int at = args->window_read->side_menu.right;
+    // the tool is among the tools
+    const GuiPaneTable *const table =
+        (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[at].name) : NULL;
+    return ((table != NULL) &&
+            (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)at) == GUI_TOOL_DOCK_RIGHT))
+               ? table
+               : NULL;
+}
+
+GuiPane *window_right_pane(const GuiWindowCtx *args)
+{
+    // the tool is among the tools
+    return &args->window->panes[(args->window->side_menu.right >= 0) ? (unsigned int)args->window->side_menu.right
+                                                                     : 0u];
+}
+
+const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
+{
+    // the tool is among the tools
+    return &args->window_read
+                ->panes[(args->window_read->side_menu.right >= 0) ? (unsigned int)args->window_read->side_menu.right
+                                                                  : 0u];
 }
 
 GuiPane *window_foot_pane(const GuiWindowCtx *args)
@@ -357,11 +389,11 @@ void window_definitions_toggle(const GuiWindowCtx *args)
 }
 
 // Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is
-// also where its tool's pane is in the panel at the foot
+// also where its tool's pane is in the panel at the foot, or in the side at the right
 int window_table_displayed(const GuiWindowCtx *args)
 {
     return ((window_pane_table(args) == args->table_read) && !args->window_read->side_menu.collapsed) ||
-           (window_foot_table(args) == args->table_read);
+           (window_foot_table(args) == args->table_read) || (window_right_table(args) == args->table_read);
 }
 
 // the rows the editor shows, and the columns
@@ -566,11 +598,12 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
 // the last read left them
 void window_pane_read_event(const GuiWindowCtx *args)
 {
-    const GuiPaneTable *const tables[4] = {
+    const GuiPaneTable *const tables[5] = {
         EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
         EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window),
         EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = args->window)};
+        EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = args->window),
+        EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window)};
     const int displayed = cli_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
     char displayed_key[CLI_NAME_MAX_LEN];
@@ -580,7 +613,7 @@ void window_pane_read_event(const GuiWindowCtx *args)
                       cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     const char *const key = named ? displayed_key : NULL;
     const char *const path = named ? displayed_path : NULL;
-    for (unsigned int at = 0u; at < 4u; at += 1u)
+    for (unsigned int at = 0u; at < sizeof(tables) / sizeof(tables[0]); at += 1u)
     {
         if (tables[at] == NULL)
         {
@@ -698,6 +731,8 @@ void window_tokens_load(const GuiWindowCtx *args)
     {
         (void)EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = window->tokens_id,
                          .each = window_token_each, .context = &window->palette_own);
+        // the language's tokens, one concern, put in the colors of the scheme once each token is in
+        EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = &window->palette_own);
     }
     else
     {
@@ -1582,6 +1617,19 @@ void gui_window_motion_wish(const GuiWindowReducedCfg *args)
 {
     args->window->motion_system = args->reduced;
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = args->window);
+}
+
+void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
+{
+    window_frames_taken();
+    GuiWindow *const window = args->window;
+    const int changed = (window->scheme_system_light != 0) != (args->light != 0);
+    window->scheme_system_light = args->light != 0;
+    if (changed && window->scheme_follows)
+    {
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+    }
+    window_frames_given();
 }
 
 static void window_show_called(const GuiWindowDisplayedCfg *args)

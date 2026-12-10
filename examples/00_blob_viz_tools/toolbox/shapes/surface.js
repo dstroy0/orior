@@ -40,8 +40,9 @@ EV.surface = (f) => (u, v, ctx) => {
   const du = [(alongU[0] - here[0]) * signU, (alongU[1] - here[1]) * signU, (alongU[2] - here[2]) * signU];
   const dv = [(alongV[0] - here[0]) * signV, (alongV[1] - here[1]) * signV, (alongV[2] - here[2]) * signV];
   let n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
-  const len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-  if (!len || !isFinite(len)) {
+  // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+  const len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); // NOSONAR
+  if (!len || !Number.isFinite(len)) {
     return { p: here, n: [0, 1, 0] };
   }
   n = [n[0] / len, n[1] / len, n[2] / len];
@@ -58,10 +59,11 @@ EV.superRadius = (angle, m, n1, n2, n3) => {
   let one = Math.pow(Math.abs(Math.cos(t)), n2);
   let two = Math.pow(Math.abs(Math.sin(t)), n3);
   let r = Math.pow(one + two, -1 / n1);
-  return isFinite(r) ? r : 0;
+  return Number.isFinite(r) ? r : 0;
 };
 
-EV.superAt = (u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) => {
+// the two superformulas, each by its m, a, b and c, as the superformula itself names them
+EV.superAt = (u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) => { // NOSONAR
   let theta = (v - 0.5) * EV.TAU;
   let phi = (u - 0.5) * Math.PI;
   let r1 = EV.superRadius(theta, m1, a1, b1, c1);
@@ -461,7 +463,8 @@ EV.SURFACES = [
 // shapes: anything that survives a transform is in the data, anything that appears under one is
 // in the map.
 EV.unit = (n) => {
-  let len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+  let len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); // NOSONAR
   return len ? [n[0] / len, n[1] / len, n[2] / len] : [0, 1, 0];
 };
 
@@ -522,7 +525,8 @@ EV.SURFACE_TRANSFORMS = [
     label: "Log radius",
     note: "radius compressed: six decades of extent on one axis",
     go: (p, n, ctx) => {
-      let d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+      let d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); // NOSONAR
       if (d < 0.0001) {
         return { p: p, n: n };
       }

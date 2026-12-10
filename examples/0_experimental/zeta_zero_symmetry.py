@@ -82,7 +82,8 @@ def main():
     for point in points:
         elements = orbit(point)
         for element in elements:
-            if not orbit(element) <= elements:
+            # sets order in part: a set that is no subset need not be a superset
+            if not orbit(element) <= elements:  # NOSONAR
                 closes = False
 
     out.write("  the two maps and their composition are involutions (twice is the identity): %s\n"

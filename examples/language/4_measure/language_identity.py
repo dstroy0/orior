@@ -104,14 +104,16 @@ def leave_one_out(rows, columns):
         scale = numpy.std(numpy.stack([row[2][columns] for row in rows]), axis=0)
         scale[scale <= 0.0] = 1.0
         picked = min(middles, key=lambda name: float(
-            numpy.linalg.norm((values[columns] - middles[name]) / scale)))
+            # the lambda runs in this pass of the loop, and it reads the values of this pass
+            numpy.linalg.norm((values[columns] - middles[name]) / scale)))  # NOSONAR
         correct += 1 if picked == language else 0
         if picked != language:
             confused[(language, picked)] = confused.get((language, picked), 0) + 1
     return correct, len(rows), confused
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     rows = []

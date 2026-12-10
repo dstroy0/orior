@@ -64,6 +64,8 @@ import sys
 
 import numpy
 
+READ_THE_TABLE = "  READ THE TABLE INSTEAD OF THIS SENTENCE."
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -202,7 +204,7 @@ def _report():
                   % (dimensions, size, sparsity, kappa, classical, quantum, winner))
         print("")
 
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     return 0
 
 
@@ -232,7 +234,6 @@ def _crossover():
             print("  %6d %8d %10.1f %16s %26s" % (dimensions, sparsity, kappa, "none under 2^60", ""))
             continue
 
-        bytes_each = 4 * 8 + (crossing - 1) / 8.0      # four float64 terms plus the chain's edges
         note = "%.2f MB of qubits" % (crossing * 32.0 / 1048576.0)
         print("  %6d %8d %10.1f %16.3e %26s" % (dimensions, sparsity, kappa, crossing, note))
 
@@ -312,10 +313,11 @@ def _field():
 
     spike = numpy.full(size, 0.25)
     spike[generator.choice(size, size=8, replace=False)] = 8.0
-    cases.append(("spikeball", spike))
-
-    cases.append(("fuzzball", 1.0 + 0.1 * generator.standard_normal(size)))
-    cases.append(("fuzzball wide", 1.0 + 0.5 * generator.standard_normal(size)))
+    cases.extend([
+        ("spikeball", spike),
+        ("fuzzball", 1.0 + 0.1 * generator.standard_normal(size)),
+        ("fuzzball wide", 1.0 + 0.5 * generator.standard_normal(size)),
+    ])
 
     for name, field in cases:
         if field.min() <= 0.0:
@@ -331,7 +333,7 @@ def _field():
                  ("%.3e" % crossing) if crossing else "none"))
 
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     print("")
     print("  The bound is set by the SMALLEST field term, an uneven map is carried by its")
     print("  weakest qubit and not by its strongest. A spikeball pays for it: the spikes")
@@ -377,15 +379,17 @@ def _arrange(size=256):
         return field
 
     arrangements = []
-    arrangements.append(("clustered", range(spikes)))
-    arrangements.append(("clustered middle", range(size // 2, size // 2 + spikes)))
-    arrangements.append(("spread evenly", [int(round(at * size / float(spikes))) % size
-                                           for at in range(spikes)]))
-    arrangements.append(("both ends", list(range(spikes // 2)) + list(range(size - spikes // 2, size))))
+    arrangements.extend([
+        ("clustered", range(spikes)),
+        ("clustered middle", range(size // 2, size // 2 + spikes)),
+        ("spread evenly", [int(round(at * size / float(spikes))) % size
+            for at in range(spikes)]),
+        ("both ends", list(range(spikes // 2)) + list(range(size - spikes // 2, size))),
+    ])
 
     generator = numpy.random.default_rng(20260912)
     randoms = []
-    for seed in range(40):
+    for _seed in range(40):
         randoms.append(sorted(generator.choice(size, size=spikes, replace=False).tolist()))
 
     print("  %-18s %14s %14s %16s" % ("arrangement", "bound", "measured", "crossover N"))
@@ -438,7 +442,7 @@ def _arrange(size=256):
         print("  same field strength placed differently. That is free, and the bound would have")
         print("  told you the arrangements were identical.")
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     return 0
 
 

@@ -1,11 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// work.c: the host of the views over the editor: the open table reached for each draw and input in the frame's editor
-// rectangle, the map's taken with it so that nothing under the view moves, and the view closed by Escape or by its own
-// answer
+// work.c: the host of the views over the editor. Each draw and input in the editor rectangle of the frame reaches the
+// open table. The input of the map goes with it, and thus nothing under the view moves. The view's own answer closes
+// the view, and Escape closes it where the view passes Escape
 #include "work.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-
 
 typedef struct
 {
@@ -143,17 +142,19 @@ int gui_work_key(const GuiWorkCfg *args)
     {
         return 0;
     }
+    // the view sees the key first, and Escape closes the view only where the view passes it
+    const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
+    if ((open->key != NULL) &&
+        EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->key(&positioned)))
+    {
+        return 1;
+    }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
         gui_work_close(args);
         return 1;
     }
-    if (open->key == NULL)
-    {
-        return 0;
-    }
-    const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    return EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->key(&positioned));
+    return 0;
 }
 
 int gui_work_text(const GuiWorkCfg *args)

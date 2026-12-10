@@ -1,30 +1,49 @@
 # The query protocol table
 
-**Purpose:** The query protocol step by step: what each step asks, the algebra it holds to, what it does, what it wants, what was tried and what it gave, its status, and the next move.
-**Scope:** every step between a question put to a target and a branch consuming the answer: the ask, the unbound and bound passes, the gate, the order of asks, the contention read, cross-branch comparison and the record. Its inputs are the entries of `Lstar.klq`, the bridge between languages, and of each language's `.klm`, and every step gives back entries of them. The protocol's form and its mnemonics are in [gnascor.md](../../../src/cu/transpiler/gnascor.md), and its open work is in this table: each step's next move, the protocol and its open work after the algebra, and the run as a database after them. Statuses follow [README.md](../engine/README.md), and every status names the run behind it.
+**Purpose:** The query protocol step by step. For each step: what it asks, the algebra it holds to, what it does and what it wants. Also what we tried, what that gave, its status, and the next move.
+**Scope:** each step between a question put to a target and a branch that consumes the answer. That is the ask, the unbound and bound passes, the gate, the order of asks, the contention read, cross-branch comparison and the record.
+
+Its inputs are the entries of `Lstar.klq`, the bridge between languages, and of each language's `.klm`. Each step gives back entries of them. The protocol's form and its mnemonics are in [gnascor.md](../../../src/cu/transpiler/gnascor.md). Its open work is in this table. That is each step's next move, then the protocol and its open work, then the run as a database. Statuses follow [README.md](../engine/README.md), and each status names the run behind it.
 
 ## The rule the protocol must satisfy
 
-**Gate, then rank. Never one score.** A relation holds or it does not, and that answer carries no noise. A cost is measured and every cost carries noise. The gate decides which candidates are admissible and the rank orders whatever survives, and the two are never added together. Retained apart, a noisy cost can cost speed and can never cost correctness. The engine already holds this rule in its own descent: survival is a conjunction, order cannot change a conjunction, and a planner that steers badly costs speed and never a wrong survivor (`src/cu/engine/nbody/orior/orior_descent.h`).
+**Gate, then rank. Never one score.** A relation holds or it does not, and that answer carries no noise. A cost is a measurement, and each cost carries noise. The gate decides which candidates are admissible, and the rank orders the survivors; nothing ever adds the two together. Kept apart, a noisy cost can cost speed, and can never cost correctness.
 
-**Steer on what is known to be true.** Every relation the ladder holds is arithmetic every system that computes agrees about, and the host computes it. The gate is planned against that ground truth on the host, and a target is asked only the cases the plan placed.
+The engine already holds this rule in its own descent (`src/cu/engine/nbody/orior/orior_descent.h`). Survival is a conjunction, and order cannot change a conjunction. A planner that steers badly costs speed, and never a wrong survivor.
+
+**Steer on what we know to be true.** Each relation of the ladder is arithmetic that each system that computes agrees about, and the host computes it. The host plans the gate against that ground truth.
+
+A target gets only the cases that the plan placed.
 
 ## The inputs
 
-**The inputs are entries.** `Lstar.klq` is keyed by the schema's form names, which are gnascor's and no target's. For each key it holds the pairs of forms whose sameness the text leaves open, the cases put to them, and the verdict: closed as two operations with the case that witnessed it, or open with its count of cases alike. A language's `.klm`, `cu.klm` or `sass.klm`, keys that language's names to the bridge, each entry naming its relation on its own line. An address is a key of the bridge read through a language's map, and a map from one language to another is read through the bridge, `cu.klm` to `Lstar.klq` to `sass.klm`. `orior_klq_write` (`src/cu/transpiler/lstar/protocol`, run by `orior protocol write bridge`) writes `Lstar.klq` and each given language's `.klm` beside the rulesets, the forms of each line in `includes/file_defs/klq` and `klm`, and no step reads one.
+**The inputs are entries.** The form names of the schema are the keys of `Lstar.klq`. They belong to gnascor, and to no target. For each key it holds:
+   - the pairs of forms whose sameness the text leaves open;
+   - the cases put to them;
+   - the verdict: closed as two operations with the witness case, or open with its count of cases alike.
 
-**A reading of a part of a set is 1, 0 or gray.** No set of entries is known to be whole. A witnessed relation that holds of a part holds of every set holding that part, and its 1 is a verdict; where it does not hold, a file added can make it hold, and the reading is gray. A relation of absence reads the other way: a name given is given in every set holding it, and that 0 is a verdict, and a name not given is gray. gray is gnascor's state: no answer, and not void, which is an answer of no (P1, P10).
+A language's `.klm`, as `cu.klm` or `sass.klm`, keys that language's names to the bridge. Each entry names its relation on its own line. An address is a key of the bridge, read through a language's map. A map from one language to another goes through the bridge: `cu.klm` to `Lstar.klq` to `sass.klm`.
+
+`orior_klq_write` (`src/cu/transpiler/lstar/protocol`, run by `imp protocol write bridge`) writes `Lstar.klq` and each given language's `.klm` beside the rulesets. The forms of each line are in `includes/file_defs/klq` and `klm`. No step reads one.
+
+**A reading of a part of a set is 1, 0 or gray.** We know of no whole set of entries.
+- A relation with a witness that holds of a part holds of each set with that part. Its 1 is a verdict.
+- Where it does not hold, an added file can make it hold, and the reading is gray.
+- A relation of absence reads the other way. Each set with a given name gives it, and that 0 is a verdict.
+- A name not given is gray.
+
+The state gray is gnascor's: no answer. It is not void, which is an answer of no (P1, P10).
 
 ## The files
 
-Every file the protocol is made of, by what it holds. Paths are from the root of the tree.
+Each file of the protocol, by what it holds. Paths are from the root of the tree.
 
 **The ask and the bus.** `src/cu/transpiler/lstar/protocol/query/`
 
 | file | holds |
 |---|---|
 | `host_entry.h` | the two relations a host is reached by, a word put and a word read at an address, and the type an address shows and the width a sizing register names |
-| `query_ask.h`, `query_ask.c` | one ask: an address, a qualifier, the cost read off a clock found by asking, and the bit with its type (Q1, P1) |
+| `query_put.h`, `query_put.c` | one ask: an address, a qualifier, the cost read off a clock found by asking, and the bit with its type (Q1, P1) |
 | `query_interface.h`, `query_interface.c` | asks put from inside the interface in probes it can lose, an ending retained as the answer of the address that caused it (Q1) |
 | `query_walk.c` | the program a walk of asks runs as, inside the cell |
 | `classify_walk.c` | the program a classify walk runs as: the type ask at each address of a span |
@@ -61,7 +80,7 @@ Every file the protocol is made of, by what it holds. Paths are from the root of
 
 | file | holds |
 |---|---|
-| `ask_order.h`, `ask_order.c` | the known order of asks, its solve, and the read of whether the links contend (Q5, Q7, P3, P4) |
+| `hadamard_order.h`, `hadamard_order.c` | the known order of asks, its solve, and the read of whether the links contend (Q5, Q7, P3, P4) |
 | `query_order.h`, `query_order.c` | the known order put through the protocol, each cost an exact rational (Q5) |
 | `stem_group.h`, `stem_group.c` | members grouped on anchors by a rule the members alone fix (Q13) |
 | `scheduler.h`, `scheduler.c` | the gray entries of every set as a queue, the ask that settles the max put first, carried in rounds through the channel (P13) |
@@ -70,7 +89,7 @@ Every file the protocol is made of, by what it holds. Paths are from the root of
 
 | file | holds |
 |---|---|
-| `kqr.h`, `kqr.c` | R: every ask with its answer, the part and the size it was read on, read whole when opened and written whole when closed, an ask it holds not put again (Q9, Q10, P13) |
+| `kqr.h`, `kqr_record.h`, `kqr_record/` | R: every ask with its answer, the part and the size it was read on, read whole when opened and written whole when closed, an ask it holds not put again (Q9, Q10, P13) |
 
 **The interface.** `src/cu/transpiler/lstar/interface/`
 
@@ -79,14 +98,14 @@ Every file the protocol is made of, by what it holds. Paths are from the root of
 | `interface.h`, `lstar_interface.c` | the probe runner: a probe asks the target one question in a process the interface can lose, and its ending is read, exited, signaled, faulted or out of time, the fault named the same on every host |
 | `interface_names.c` | the name of each ending and each fault |
 
-**The machine files, written.** `includes/parsers/`
+**The machine files, written.** `src/cu/transpiler/lstar/protocol/khw_learn/` learns; `includes/file_defs/` writes.
 
 | file | holds |
 |---|---|
-| `khw_write.c`, `khw_write/` | a part's forms learned by asking the part and its `.khw` written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) |
-| `krs_write.c`, `krs_write/` | the part's ruleset written from the forms the part answered for, each word's forms ranked by P6 off the costs the `.ksc` retains, the head, the fixed lines and the frame forms from the `.ksc` rows (Step 11) |
-| `ksc_write.c`, `gsm_write.c` | the part's `.ksc` and the `.gsm` written from the verdicts |
-| `kdm_write.c` | a part's `.kdm`, the arrangements of primitives that produce each operator, found from the relations alone, costs carried forward across a rewrite (Q2) |
+| `khw_learn/`, `khw/khw_write/` | a part's forms learned by asking the part and its `.khw` written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) |
+| `krs/krs_write.c`, `krs/krs_write/` | the part's ruleset written from the forms the part answered for, each word's forms ranked by P6 off the costs the `.ksc` keeps, the head, the fixed lines and the frame forms from the `.ksc` rows (Step 11) |
+| `ksc/ksc.c`, `gsm/gsm_write.c` | the part's `.ksc` and the `.gsm` written from the verdicts |
+| `kdm/kdm_write.c` | a part's `.kdm`, the arrangements of primitives that produce each operator, found from the relations alone, costs carried forward across a rewrite (Q2) |
 
 **The part.** `src/cu/transpiler/vendor_bin_layouts/nvidia/`
 
@@ -99,33 +118,40 @@ Every file the protocol is made of, by what it holds. Paths are from the root of
 | file | holds |
 |---|---|
 | `ruleset_core_relation.h` | the absurd relations among the entries of any files read together, and the map from one set to another (Q19, P10) |
-| `ruleset_flat.h`, `ruleset_flat.cu` | the files a ruleset is read from, read into the caller's memory, and what each relation says |
+| `ruleset_flat.h`, `ruleset_flat/` | the files a ruleset is read from, read into the caller's memory, and what each relation says |
 
 **The bridge.** `src/cu/transpiler/lstar/protocol/table/`
 
 | file | holds |
 |---|---|
-| `klq_write.cu` | the bridge written: `Lstar.klq` and each language's `.klm`, run by `orior protocol write bridge` |
+| `klq_write.cu` | the bridge written: `Lstar.klq` and each language's `.klm`, run by `imp protocol write bridge` |
 | `klq_identity.cu` | a candidate chain sifted through the identities of nvcc's writing of the stick before any of it is put to the part (Q19) |
 | `klq_decoder.cu` | a pair's verdict read back to its set and its concept, written beneath the pair |
 | `carrier_flow.h` | a carrier's links read as what each writes, reads and loads, each register followed back to the operands of a case (P13) |
 | `concept_product.h` | a pair's product, what its two forms make of what they read, accumulated put by put and named a concept once it is whole (P13) |
 
-The rulesets `c.krs`, `cu.krs`, `pcie.krs`, `vhdl.krs` and `yosys.krs` are tracked here, and of the `.klm` `cu.klm` and `openqasm2_0.klm`; `Lstar.klq`, `sass.klm` and `sass.krs` the bridge writes as the SASS forms are learned. `orior protocol pairs pair` writes each pair's verdict beneath it.
+Git tracks the rulesets `c.krs`, `cu.krs`, `pcie.krs`, `vhdl.krs` and `yosys.krs` here, and of the `.klm`, `cu.klm` and `openqasm2_0.klm`. The bridge writes `Lstar.klq`, `sass.klm` and `sass.krs` as it learns the SASS forms. `imp protocol pairs pair` writes each pair's verdict beneath it.
 
-**The query.** The crate `orior-query` at `ui/query` (the section "The query, a crate" below), `ui/cli/src/query.rs` its face on the command line, and an item of the Protocol menu in `ui/cli/commands.json`, the one list the command line and the window both read: `orior protocol query --<from> --<to> [--<part>]` names the language a program is written in, the language it is to be written in and the part it is to run on, each one the bridge's folder holds whole, a language its `.klm` and `.krs` and a part its `.khw`, `.kqr` and `.ksc`. It is one job of the catalog: the bridge written over the two rulesets (`write bridge`), then, where a part is named, the bridge's pairs put to the part (`pairs pair --part <part> --to <language>`). A name the folder does not hold whole is answered with each file missing, and nothing runs.
+**The query.** It has three parts:
+- the query, in C at `ui/query/src` (the section "The query" below);
+- `ui/cli/src/runs/query_jobs.c`, its face on the command line;
+- an item of the Protocol menu in `ui/cli/commands.json`, the one list that the command line and the window both read.
+
+`imp protocol query --<from> --<to> [--<part>]` names three things. They are the language of the program, the target language, and the part where it runs. The bridge's folder must hold each whole: a language as its `.klm` and `.krs`, and a part as its `.khw`, `.kqr` and `.ksc`.
+
+It is one job of the catalog. First it writes the bridge over the two rulesets (`write bridge`). Then, where it names a part, it puts the bridge's pairs to the part (`pairs pair --part <part> --to <language>`). For a name that the folder does not hold whole, the answer lists each absent file, and nothing runs.
 
 **The checks.** `utils/test/src/cu/transpiler/lstar/protocol/`, built and run by `utils/maint/engine/chain_check.sh`
 
 | file | holds |
 |---|---|
-| `query_ask_check.c` | the ask checked against addresses whose answers are known (Q1) |
+| `query_put_check.c` | the ask checked against addresses whose answers are known (Q1) |
 | `query_interface_check.c` | walks of asks from inside the interface checked against known addresses (Q1) |
 | `host_entry_check.c` | the type and the width read from words put and given back |
 | `bus_enum_check.c` | the classify and width asks, the region found, and the walk in probes |
 | `gate_descent.c` | the gate run as the engine's own descent (Q4, Q15) |
 | `chain_check.c` | how much of a relation the ladder's own cases decide (Q4) |
-| `ask_order_check.c` | the known order checked against its exact claims at every size (Q5, Q7) |
+| `hadamard_order_check.c` | the known order checked against its exact claims at every size (Q5, Q7) |
 | `query_order_check.c`, `query_descent.h` | the known order put to the host, its run size and passes steered by the part (Q5) |
 | `branch_side_check.c` | whether the side a branch is asked from leaves a mark (gnascor Open 4) |
 | `stem_group_check.c` | the stem rule checked against what it says (Q13) |
@@ -135,7 +161,7 @@ The rulesets `c.krs`, `cu.krs`, `pcie.krs`, `vhdl.krs` and `yosys.krs` are track
 | `overseer_check.c`, `overseer_carrier.c` | the conference checked against its consensus and its lessons, on a carrier of the check's own |
 | `frame_check.c` | the halving walk, the frame's rows written and read back, the head and the fixed lines of the ruleset (Open 6.2, 6.3) |
 | `../parser/frame_relation_check.c`, `../parser/turning_check.c` | the frame relations' host answers; a ladder form's turning case and whether its runs are whole (Open 6.4) |
-| `../../../vendor_bin_layouts/nvidia/naming_check.c`, `cubin_listing_check.c` | the vendor's writer's texts on forms written by hand (Open 6.4); a cubin's listing cut into each kernel's as the vendor prints it read alone |
+| `../../vendor_bin_layouts/nvidia/naming_check.c`, `../../vendor_bin_layouts/nvidia/cubin_listing_check.c` | the vendor's writer's texts on forms written by hand (Open 6.4); a cubin's listing cut into each kernel's as the vendor prints it read alone |
 
 **The record, checked.** `utils/test/src/cu/types/file_defs/kqr/kqr_check.c`, built and run by `chain_check.sh`: R read whole and written whole, an ask it holds not put again (Q9).
 
@@ -149,32 +175,37 @@ The rulesets `c.krs`, `cu.krs`, `pcie.krs`, `vhdl.krs` and `yosys.krs` are track
 
 | step | the algebra it holds to | does | wants | tried, and what it gave | status | next |
 |---|---|---|---|---|---|---|
-| **Q1. The ask** | `[address] -> (qualifier) -> [cost] -> bit`. The qualifier asks for a state validation and never a data payload. Over the bridge the address is a key of `Lstar.klq` read through a language's `.klm`, `[key] -> (relation) -> [cost] -> bit`, and the qualifier asks one relation of the entries the key names. A relation of the text carries no cost, and its bit is 1, 0 or gray (P1). | `src/cu/transpiler/lstar/protocol/teacher/run_channel.h` declares the channel and `run_channel/` implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; `run_channel_ask` and `run_channel_ask_many` are what the teacher (`khw_write`) and the identity (`orior_klq_identity`) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, `clock address <offset>`. Where the part names none or the BAR0 driver is not reached the launches are timed on the driver's event timer, which ticks about every half microsecond and is the driver's word on a launch. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4). | Every ask put with `host_put` and read with `host_read` (`src/cu/transpiler/lstar/protocol/query/host_entry.h`) and nothing between them and the part: no compiler, assembler, disassembler, object reader, vendor runtime or driver library. Where a part's addresses lie is itself asked, an address holding, fixed, live or answering nothing. The SASS probe under `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/` runs through the toolkit and is scaffolding, an answer key and never this channel. An ask at a key carries the key and the language it is read through, and its answer is written to the key's entry in `Lstar.klq`. | **Proved** on the host (`utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c`, run by `utils/maint/engine/chain_check.sh`, 16 checks, 0 failed): `query_ask` (`src/cu/transpiler/lstar/protocol/query/query_ask.{h,c}`) finds memory the test owns holding and leaves it as it was, reads a written word as that word and no other, reads a register nothing writes as not advancing, and reads a bound with no clock as past the bound. **Measured**: the host's interrupt time at a fixed address advances under the ask, in steps of half a millisecond to a millisecond, and an ask clocked on it reads a cost of a whole step or nothing. A bound from it judges a run of asks. **Proved** from inside the interface (`utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c`, 8 checks, 0 failed): `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`) runs `query_walk` in a probe and retains an ending as the answer of the address that caused it. A read at address 0 ends the asker on an address fault, the page every Windows process shares answers 64 reads in one child and ends the asker on a put at each word, and of its first sixteen words the walk finds the two its layout names as counters, at 0x8 and 0x14. | **proved** (the ask on the host, the walk from the interface), **measured** (the host clock's step) | The run channel made of asks of this form (Open 1, after the algebra): the enumeration space found not by a written address but by its answer, a FIXED identifier beside a LIVE sizing register repeating at one stride, the type from `host_address_ask` and the stride from `period_read`; a region's width read from the mask a LIVE register gives back when written all ones, the part setting it. |
+| **Q1. The ask** | `[address] -> (qualifier) -> [cost] -> bit`. The qualifier asks for a state validation and never a data payload. Over the bridge the address is a key of `Lstar.klq` read through a language's `.klm`, `[key] -> (relation) -> [cost] -> bit`, and the qualifier asks one relation of the entries the key names. A relation of the text carries no cost, and its bit is 1, 0 or gray (P1). | `src/cu/transpiler/lstar/protocol/teacher/run_channel.h` declares the channel and `run_channel/` implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; `run_channel_ask` and `run_channel_ask_many` are what the teacher (`orior_khw_learn`) and the identity (`orior_klq_identity`) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, `clock address <offset>`. Where the part names none or the BAR0 driver is not reached the launches are timed on the driver's event timer, which ticks about every half microsecond and is the driver's word on a launch. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4). | Every ask put with `host_put` and read with `host_read` (`src/cu/transpiler/lstar/protocol/query/host_entry.h`) and nothing between them and the part: no compiler, assembler, disassembler, object reader, vendor runtime or driver library. Where a part's addresses lie is itself asked, an address holding, fixed, live or answering nothing. The SASS probe under `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/` runs through the toolkit and is scaffolding, an answer key and never this channel. An ask at a key carries the key and the language it is read through, and its answer is written to the key's entry in `Lstar.klq`. | **Proved** on the host (`utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c`, run by `utils/maint/engine/chain_check.sh`, 16 checks, 0 failed): `query_put` (`src/cu/transpiler/lstar/protocol/query/query_put.{h,c}`) finds memory the test owns holding and leaves it as it was, reads a written word as that word and no other, reads a register nothing writes as not advancing, and reads a bound with no clock as past the bound. **Measured**: the host's interrupt time at a fixed address advances under the ask, in steps of half a millisecond to a millisecond, and an ask clocked on it reads a cost of a whole step or nothing. A bound from it judges a run of asks. **Proved** from inside the interface (`utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c`, 8 checks, 0 failed): `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`) runs `query_walk` in a probe and retains an ending as the answer of the address that caused it. A read at address 0 ends the asker on an address fault, the page every Windows process shares answers 64 reads in one child and ends the asker on a put at each word, and of its first sixteen words the walk finds the two its layout names as counters, at 0x8 and 0x14. | **proved** (the ask on the host, the walk from the interface), **measured** (the host clock's step) | The run channel made of asks of this form (Open 1, after the algebra): the enumeration space found not by a written address but by its answer, a FIXED identifier beside a LIVE sizing register repeating at one stride, the type from `host_address_ask` and the stride from `period_read`; a region's width read from the mask a LIVE register gives back when written all ones, the part setting it. |
 | **Q2. The unbound pass and the baseline** | An ask with no bound returns its cost in place of a bit. The spread of those costs is `.knf`, and every bound after is expressed against it. Over the bridge a cost is retained at the key it was read at, its spread beside it, and a cost read in one language is read at the same key in another. | `monolith_cost` (`src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu`) reads the part's clock (`CS2R SR_CLOCKLO`) before and after a chain of each base precept, 100 steps a turn and `turns` turns, every step one PTX instruction under a predicate read from a parameter the assembler cannot see, and each precept again interleaved with every other. `monolith_run` puts it `cost runs` times and reads each section's least m, its spread s and its mean, and holds every chain's last word to `precept_applied` on the host. | A watchdog stop marked as a censored sample and not a cost. A reference ask put alongside each real one, in the same conditions. | **Measured** on the RTX 3070, sm_86 (`monolith_run`, 10000 turns of 100 steps, 16 runs, 315 checks, 0 failed): every single-instruction precept reads m = 4.05 to 4.06 cycles a step, NAND and NOR 8.05, NOP and MOV 0. The spread s reaches 2.22 cycles a step alone and 2.53 interleaved, and the means, 4.14 to 4.45, sit inside it. A chain written plainly comes out of the assembler as one instruction a turn, an empty fence after each step notwithstanding; predicated, every step is retained. | **measured** | The spread written to `.knf` as the part's floor, and the bound Q3 reads off it. |
 | **Q3. The bound pass** | The same ask with a bound returns 1 or 0. A missing address, a false qualifier, a timeout, an error and too many cycles all read 0, and what separates them is retained in the baseline and not in the bit. Over the bridge the bound of an ask at a key is read off the spread retained at that key. | Nothing. | The bound read off Q2 and never written by hand. | Nothing has run. | **theory** | Follows Q2. |
-| **Q4. The gate, as the engine's own descent** | Each candidate arrangement is an alignment, the relation's cases are the needle, and the oracle answers whether arrangement (`corpus_at - needle_at`) gives case `needle_at` the relation's word. `orior_steer_spawn_coarms` places the case that prunes max, stops where the best case prunes nothing, and leaves the survivors as its output. Over the bridge the candidates are the forms a language's `.klm` and the part's machine file give for a key, the cases are the key's in `Lstar.klq`, and the survivors are written back to the key. The reader's relations are a gate of the same form over a set of files: a set holding a witnessed absurd relation is refused, and no order of the files or of their lines changes which sets are refused (P2). | `utils/test/src/cu/transpiler/lstar/protocol/gate_descent.c`, built and run by `utils/maint/engine/chain_check.sh`, over every relation the ladder holds, against `chain_build`'s candidates and its own 512 sweep words. | The descent run on the host before any target is asked, and only the cases it placed put to the target. | **Proved**, every relation: the descent's survivors equal every candidate asked every case, and both equal what `chain_build` retains with its sweep on (add 1,202 of 1,227, take 1,047 of 1,083, up 411 of 698, down 408 of 559, same 0 of 8), 0 lost. A descent with the destroy rule off leaves the same count as one with it on. **Measured**, what decides each relation: one full-width sweep word decides add, take and same, and up and down need a second whose count reads zero (`0x43f96f40`, `0x3ef25a20`). No case the ladder holds is among them. Every impostor the ladder lets through, 507 in all, dies at the first or second case placed. **Measured**, the planning: a level reads every case against every survivor, 924,931 to 1,888,145 questions per relation. It runs on the host for that reason. **Measured** on the part (`descent.txt` of `orior protocol pairs writings`): the cases `gate_descent` places for each relation, one or two, are put to every arrangement it descends over, 3575 of them, on the part alone. What is on the part is on the host for every relation, and no verdict differs. | **proved** (survivors), **measured** (deciding cases, planning cost, the placed cases on the part) | Put the descent ahead of every ask in the loop, and read its survivor count as the reading it is (Q11). |
-| **Q5. The order of asks for slicing** | A chain of `n` links measured by asks that each cover half the links, any two overlapping on a quarter: ask `r` covers link `c` where `(r + 1) & (c + 1)` has an odd count of ones, the rows of a Hadamard matrix of order `n + 1` with its first row and column dropped. One ask informs every link at once. The per-link solve is `(n + 1)·x = 4·Sᵀb - 2·(Σb)·1`, integer adds and a division by a power of two. Over the bridge a link is a key: a construct's lines, each read through a language's `.klm` to its key, and each link's solved cost is retained at that key. | `src/cu/transpiler/lstar/protocol/order/ask_order.{h,c}`: `ask_order_covers` gives the order from the link count alone and stores nothing, and `ask_order_solve` gives every link's cost scaled by `n + 1`. A count one short of a power of two, 3 to 63, has a known order, and every other count is refused and writes nothing. | A chain composed to a length a known order holds, and its asks emitted to a target (Q1). | **Proved** (`utils/test/src/cu/transpiler/lstar/protocol/hadamard_order_check.c`, run by `utils/maint/engine/chain_check.sh`, 1,231 checks, 0 failed, at 3, 7, 15, 31 and 63 links): `4·Sᵀ - 2·J` times `S` is `(n + 1)` times the identity entry by entry; every ask covers `(n + 1)/2` links and any two share `(n + 1)/4`; integer link costs solve back exactly at 1 to 8 passes; a fixed cost on every ask, and a cost growing with the square of the count an ask covers, each move every link by one amount and leave their order as it was; every count 0 to 127 without a known order is refused. **Measured**, against one ask per link at one budget (`python utils/maint/engine/measure_check.py`, check 4): the gain is (n + 1)/(2·√n), 1.09x at 3 links, 2.07x at 15, 8.16x at 255, against 1.15, 2.07 and 8.02 predicted. **Measured**, against a drawn order at the budget with nothing spare (check 5): the known order wins by 5.5x at the median worst-link error, 33.7x at the 95th and 125.1x at the worst of 400, and 17 of 400 drawn orders do not come apart at all. **Measured** on the host through the protocol (`utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c`, run by `utils/maint/engine/chain_check.sh`): `query_order_put` (`src/cu/transpiler/lstar/protocol/order/query_order.{h,c}`) puts seven links, each a QUERY_ADVANCES ask at a register nothing writes and link k reading it 1 + 64·k times, on the clock the protocol finds by asking, read finely by counting reads of it between turns: each run's cost an exact rational, each of 64 passes solved on its own in exact integers, nothing rounded, summed or cut to a least. The run size is read off the part, the size whose weakest neighbor pair leans hardest; the floor against size has a least between the counting's spread and the interference long runs gather, and the size named moves from run to run (2^10 to 2^14 puts). Every neighbor pair reads dearer in 44 to 54 of 64 passes, past twice the spread. One read against five, QUERY_EQUALS against QUERY_HOLDS, does not order: an ask's own overhead is larger than four reads. | **proved** (the order, the solve and what the count's square does to it), **measured** (gain, known against drawn; the order put to the host) | Emit the order to the device once the run channel reaches its addresses. |
+| **Q4. The gate, as the engine's own descent** | Each candidate arrangement is an alignment, the relation's cases are the needle, and the oracle answers whether arrangement (`corpus_at - needle_at`) gives case `needle_at` the relation's word. `orior_steer_spawn_coarms` places the case that prunes max, stops where the best case prunes nothing, and leaves the survivors as its output. Over the bridge the candidates are the forms a language's `.klm` and the part's machine file give for a key, the cases are the key's in `Lstar.klq`, and the survivors are written back to the key. The reader's relations are a gate of the same form over a set of files: a set holding a witnessed absurd relation is refused, and no order of the files or of their lines changes which sets are refused (P2). | `utils/test/src/cu/transpiler/lstar/protocol/gate_descent.c`, built and run by `utils/maint/engine/chain_check.sh`, over every relation the ladder holds, against `chain_build`'s candidates and its own 512 sweep words. | The descent run on the host before any target is asked, and only the cases it placed put to the target. | **Proved**, every relation: the descent's survivors equal every candidate asked every case, and both equal what `chain_build` retains with its sweep on (add 1,202 of 1,227, take 1,047 of 1,083, up 411 of 698, down 408 of 559, same 0 of 8), 0 lost. A descent with the destroy rule off leaves the same count as one with it on. **Measured**, what decides each relation: one full-width sweep word decides add, take and same, and up and down need a second whose count reads zero (`0x43f96f40`, `0x3ef25a20`). No case the ladder holds is among them. Every impostor the ladder lets through, 507 in all, dies at the first or second case placed. **Measured**, the planning: a level reads every case against every survivor, 924,931 to 1,888,145 questions per relation. It runs on the host for that reason. **Measured** on the part (`descent.txt` of `imp protocol pairs writings`): the cases `gate_descent` places for each relation, one or two, are put to every arrangement it descends over, 3575 of them, on the part alone. What is on the part is on the host for every relation, and no verdict differs. | **proved** (survivors), **measured** (deciding cases, planning cost, the placed cases on the part) | Put the descent ahead of every ask in the loop, and read its survivor count as the reading it is (Q11). |
+| **Q5. The order of asks for slicing** | A chain of `n` links measured by asks that each cover half the links, any two overlapping on a quarter: ask `r` covers link `c` where `(r + 1) & (c + 1)` has an odd count of ones, the rows of a Hadamard matrix of order `n + 1` with its first row and column dropped. One ask informs every link at once. The per-link solve is `(n + 1)·x = 4·Sᵀb - 2·(Σb)·1`, integer adds and a division by a power of two. Over the bridge a link is a key: a construct's lines, each read through a language's `.klm` to its key, and each link's solved cost is retained at that key. | `src/cu/transpiler/lstar/protocol/order/hadamard_order.{h,c}`: `hadamard_order_covers` gives the order from the link count alone and stores nothing, and `hadamard_order_solve` gives every link's cost scaled by `n + 1`. A count one short of a power of two, 3 to 63, has a known order, and every other count is refused and writes nothing. | A chain composed to a length a known order holds, and its asks emitted to a target (Q1). | **Proved** (`utils/test/src/cu/transpiler/lstar/protocol/hadamard_order_check.c`, run by `utils/maint/engine/chain_check.sh`, 1,231 checks, 0 failed, at 3, 7, 15, 31 and 63 links): `4·Sᵀ - 2·J` times `S` is `(n + 1)` times the identity entry by entry; every ask covers `(n + 1)/2` links and any two share `(n + 1)/4`; integer link costs solve back exactly at 1 to 8 passes; a fixed cost on every ask, and a cost growing with the square of the count an ask covers, each move every link by one amount and leave their order as it was; every count 0 to 127 without a known order is refused. **Measured**, against one ask per link at one budget (`python utils/maint/engine/measure_check.py`, check 4): the gain is (n + 1)/(2·√n), 1.09x at 3 links, 2.07x at 15, 8.16x at 255, against 1.15, 2.07 and 8.02 predicted. **Measured**, against a drawn order at the budget with nothing spare (check 5): the known order wins by 5.5x at the median worst-link error, 33.7x at the 95th and 125.1x at the worst of 400, and 17 of 400 drawn orders do not come apart at all. **Measured** on the host through the protocol (`utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c`, run by `utils/maint/engine/chain_check.sh`): `query_order_put` (`src/cu/transpiler/lstar/protocol/order/query_order.{h,c}`) puts seven links, each a QUERY_ADVANCES ask at a register nothing writes and link k reading it 1 + 64·k times, on the clock the protocol finds by asking, read finely by counting reads of it between turns: each run's cost an exact rational, each of 64 passes solved on its own in exact integers, nothing rounded, summed or cut to a least. The run size is read off the part, the size whose weakest neighbor pair leans hardest; the floor against size has a least between the counting's spread and the interference long runs gather, and the size named moves from run to run (2^10 to 2^14 puts). Every neighbor pair reads dearer in 44 to 54 of 64 passes, past twice the spread. One read against five, QUERY_EQUALS against QUERY_HOLDS, does not order: an ask's own overhead is larger than four reads. | **proved** (the order, the solve and what the count's square does to it), **measured** (gain, known against drawn; the order put to the host) | Emit the order to the device once the run channel reaches its addresses. |
 | **Q6. Slicing by adjacent cuts** | A chain's per-link cost read as the difference between neighboring prefix cuts. | Nothing uses it. | Nothing: it is retained as the number that failed it. | **Refuted** (`measure_check.py`, checks 1 and 2): a recovered link carries 1.43 floors of noise against a signal of 1.00 and orders 56% of link pairs correctly, where a coin orders 50%. 1,600 repeats of every cut order 95%. | **refuted** | Never tried again blind. Q5 replaces it. |
-| **Q7. The contention read** | Where links contend the cost of a set is not the sum of its parts. Contention grows as the square of how many links an ask covers. What is left of a sweep ask's cost once the known order's links are taken out is read against a constant, the count and the square of the count, and contention is read where the square's slope clears twice its own spread: `Puy²·(N + 1) > 4·Pyy·Puu` with the count taken out, every term an exact integer. Over the bridge the links that contend are named by their keys, and a contention read is retained with the keys of the asks it was read over. | `ask_links_read` in `src/cu/transpiler/lstar/protocol/order/hadamard_order.c`. The sweep asks cover one link, half plus one and every link, in turn, each a prefix of an order of the links drawn from a seed. | Sweep asks emitted beside the known order's (Q1). | **Measured** (`ask_order_check.c`, 15 links, 4 passes of the known order, 45 sweep asks, 300 trials, costs in integers around an overhead with a spread of 1000 a pass): contention found on 3.0% with none, 83.6% with up to 80 a pair, 100% with up to 200. **Measured**, the two terms beside the square: every ask pays an overhead, and the known order spreads it evenly over every link, which reaches a sweep ask in proportion to the count it covers. Read against the square alone the read found contention on 0% at every amount; with the constant and the count taken out it reads as above. **Measured**, where the sweep asks sit: covering every count from 1 to 15 found 54.0% at up to 80 a pair, and the two ends and the middle found 83.6% from the same 45 asks, the false alarms 2.0% and 3.0%. **Measured** in floating point (`measure_check.py`, check 6): an additive solve's per-link answers are 1.27x as far off at 0.08 a pair, and the square's term carried in the solve brings them back to 1.01x. On the host the sweep asks are put and timed as exact rationals (`query_order_sweep`), and the read itself takes integer costs: it is not yet put over exact rationals, and no host reading of it is. **Measured** on the part (`monolith_run`, Q2): two chains with no link between them, interleaved a step at a time, cost the dearer of the two alone, in all 91 pairs of precepts that each cost a cycle a step or more. Chains that share no link do not contend. | **measured** | Emit the sweep asks to the device beside Q5's. |
+| **Q7. The contention read** | Where links contend the cost of a set is not the sum of its parts. Contention grows as the square of how many links an ask covers. What is left of a sweep ask's cost once the known order's links are taken out is read against a constant, the count and the square of the count, and contention is read where the square's slope clears twice its own spread: `Puy²·(N + 1) > 4·Pyy·Puu` with the count taken out, every term an exact integer. Over the bridge the links that contend are named by their keys, and a contention read is retained with the keys of the asks it was read over. | `ask_links_read` in `src/cu/transpiler/lstar/protocol/order/hadamard_order.c`. The sweep asks cover one link, half plus one and every link, in turn, each a prefix of an order of the links drawn from a seed. | Sweep asks emitted beside the known order's (Q1). | **Measured** (`hadamard_order_check.c`, 15 links, 4 passes of the known order, 45 sweep asks, 300 trials, costs in integers around an overhead with a spread of 1000 a pass): contention found on 3.0% with none, 83.6% with up to 80 a pair, 100% with up to 200. **Measured**, the two terms beside the square: every ask pays an overhead, and the known order spreads it evenly over every link, which reaches a sweep ask in proportion to the count it covers. Read against the square alone the read found contention on 0% at every amount; with the constant and the count taken out it reads as above. **Measured**, where the sweep asks sit: covering every count from 1 to 15 found 54.0% at up to 80 a pair, and the two ends and the middle found 83.6% from the same 45 asks, the false alarms 2.0% and 3.0%. **Measured** in floating point (`measure_check.py`, check 6): an additive solve's per-link answers are 1.27x as far off at 0.08 a pair, and the square's term carried in the solve brings them back to 1.01x. On the host the sweep asks are put and timed as exact rationals (`query_order_sweep`), and the read itself takes integer costs: it is not yet put over exact rationals, and no host reading of it is. **Measured** on the part (`monolith_run`, Q2): two chains with no link between them, interleaved a step at a time, cost the dearer of the two alone, in all 91 pairs of precepts that each cost a cycle a step or more. Chains that share no link do not contend. | **measured** | Emit the sweep asks to the device beside Q5's. |
 | **Q8. Cross-branch comparison** | Two branches over one relation compared link by link through the signed per-link difference. The totals are even under swapping the branches and the question of which branch holds a link is odd under it. A total cannot answer it. The sign at each link is lead or rite, a difference inside the floor is dual, a link neither branch passes the gate on is void, and pass marks where the sign changes along the chain. Over the bridge two branches written in two languages are compared at the keys they share, each read through its own `.klm`, and a key one branch reaches and the other does not is gray at that link. | Nothing. | A crossing at a pass costed as its own link, because a path that switches branches pays for the switch. | Nothing has run. The rule that a symmetric magnitude cannot see an odd question is displayed on the first move in chess (`examples/game_theory/6_oracle/first_move_advantage.py`). | **theory** | Follows Q5. |
-| **Q9. The record** | A known order is a carrier and a shuffle is not: the same asks reach the part either way, and only the record of the order makes the answers decodable. The record holds every ask, its order and its seed, every answer with its cost, refusals and censored samples each marked, and then the winning path per problem over those same asks. | `chain_shuffle` takes a seed. Every mode of `orior protocol pairs` writes the part's query record, `sm_86.kqr` (`includes/file_defs/kqr`, `kqr.c`), beside R: every untimed ask and what came back, each case's word or the refusal, timed_out where the watchdog ended it and censored where the gate withheld it from the part to protect the whole, or the carrier would not write its container or give each case a thread; every timed ask a sample of its own with the nanoseconds its launches took; then each pair and its verdict. A cycle reads it first and asks the part only what no cycle asked, a timed ask excepted and an ask that timed out asked again until an answer resolves it. An ask the part answered illegal, timed or not, is censored every time after without a process, the part's answer retained as it gave it. The asks and samples are in the order they were put, each cycle that put a new one before them as `cycle <number> <mode>`, with `seed <seed>` where its mode draws one and `round <number>` in the pair mode; a cycle the record answers whole writes no line. | The query record, `.kqr`, under the member's stem beside `.kdm` and `.knf`, holding the order, the seed and the costs beside the asks (Open 3, after the algebra). The record stores what the host cannot reproduce and nothing it can. The known order follows from `n`, the sweep from its seed, the candidates from the ladder's cases and the descent's placement from those. The record holds those few numbers and the target's answers, and the file is small for that reason. `Lstar.klq` holds the questions put across languages and their verdicts; the record holds one member's asks and their costs. | **Measured** (`pairs pair`, seed 1): the first cycle puts 384 asks and writes them to `sm_86.kqr`; the second answers all 384 from it, starts no process, and writes the same bridge and the same record. The curve of task 1006 (`pairs curve 1006`) writes 293 samples, 278 with the nanoseconds its launches took and 15 refused. The six loads the stall walk read too soon after `IMAD.WIDE.U32` wrote their address are answered illegal, and are censored in every cycle after. | **measured** (the asks, the costs, the order and the seed) | Follows Q1. |
+| **Q9. The record** | A known order is a carrier and a shuffle is not: the same asks reach the part either way, and only the record of the order makes the answers decodable. The record holds every ask, its order and its seed, every answer with its cost, refusals and censored samples each marked, and then the winning path per problem over those same asks. | `chain_shuffle` takes a seed. Every mode of `imp protocol pairs` writes the part's query record, `sm_86.kqr` (`includes/file_defs/kqr`, `kqr_record/`), beside R: every untimed ask and what came back, each case's word or the refusal, timed_out where the watchdog ended it and censored where the gate withheld it from the part to protect the whole, or the carrier would not write its container or give each case a thread; every timed ask a sample of its own with the nanoseconds its launches took; then each pair and its verdict. A cycle reads it first and asks the part only what no cycle asked, a timed ask excepted and an ask that timed out asked again until an answer resolves it. An ask the part answered illegal, timed or not, is censored every time after without a process, the part's answer retained as it gave it. The asks and samples are in the order they were put, each cycle that put a new one before them as `cycle <number> <mode>`, with `seed <seed>` where its mode draws one and `round <number>` in the pair mode; a cycle the record answers whole writes no line. | The query record, `.kqr`, under the member's stem beside `.kdm` and `.knf`, holding the order, the seed and the costs beside the asks (Open 3, after the algebra). The record stores what the host cannot reproduce and nothing it can. The known order follows from `n`, the sweep from its seed, the candidates from the ladder's cases and the descent's placement from those. The record holds those few numbers and the target's answers, and the file is small for that reason. `Lstar.klq` holds the questions put across languages and their verdicts; the record holds one member's asks and their costs. | **Measured** (`pairs pair`, seed 1): the first cycle puts 384 asks and writes them to `sm_86.kqr`; the second answers all 384 from it, starts no process, and writes the same bridge and the same record. The curve of task 1006 (`pairs curve 1006`) writes 293 samples, 278 with the nanoseconds its launches took and 15 refused. The six loads the stall walk read too soon after `IMAD.WIDE.U32` wrote their address are answered illegal, and are censored in every cycle after. | **measured** (the asks, the costs, the order and the seed) | Follows Q1. |
 | **Q10. What an answer holds for** | A reading answers for the part it was taken on and the size it was taken at, and for nothing else by default. Over the bridge the part and the size are carried in the key's entry beside each answer, and a verdict of the text, which no part gave, carries neither. | Nothing records either. | The part and the size carried beside every answer. A generic block is the fallback for a member with nothing measured, never a result borrowed from one that has. | **Measured**, on modeled costs (`python utils/maint/engine/order_check.py`, check 11): the arrangement winning at size 3 costs 79.4x the best at size 300, a winner carried to another part costs 3.06x that part's best, and the two penalties multiply. | **measured** | Carry both in Q9's record. |
 | **Q11. The survivor count** | How many candidates survive the gate is itself a reading. One survivor decides the operator, and many say the cases do not, which another relation answers and no measurement can. Over the bridge the count is retained at the key, and an open pair's count of cases alike is the same reading (P10). | Q4 reports it per relation. | Read in the loop and retained. | **Measured** (`order_check.py`, check 8): 32 candidates over add fall to 11, 5 and 1 as cases are put. Q4 gives the same reading on the ladder's real candidates. | **measured** | Read it where Q4 runs. |
 | **Q12. One combined score** | Precepts satisfied and cost folded into one number at some exchange rate. | Nothing uses it. | Nothing: it is retained with the numbers that failed it. | **Not so** (`order_check.py`, checks 7 and 9): one score ships a wrong program at 2 of 5 exchange rates. A count of precepts satisfied is not a count of independent facts either: 1 of 5 cases decides add on its own, and every case is then implied by the rest. | **not so** | Never one score. The rule at the top of this table holds it. |
 | **Q13. Membership by agreement inside a floor** | Two members share a stem where their readings agree inside a floor. | Nothing uses it. | Nothing: it is retained with the reason it fails. | **Not so** (`order_check.py`, check 10): asked from one member's floor, agreement is not symmetric, and taken at the coarser floor it is not transitive. sm_86 agrees with sm_87 and sm_87 with sm_89, and sm_86 does not agree with sm_89. | **not so** | A representative per group, or a rule that builds the group and names its anchor (Open 5, after the algebra). |
 | **Q14. The readout** | The bits a branch consumes resolve to a four-character mnemonic per transition. Over the bridge a verdict reads 1 or 0 and an open reading reads gray, no answer, and a branch over keys reads gray where the bridge holds no verdict. | `gnascor.md` holds the two transition tables. | Each name covering more than one transition says where its distinctions are retained, as the bound pass retains them in the baseline. | **Measured** (`order_check.py`, check 12, read from `gnascor.md`): of 49 transitions in the state table, 12 resolve to a name nothing else uses, and sync covers 22. | **measured** | sync split, or its distinctions retained in the baseline (gnascor Open 4). |
 | **Q15. One ask, many answers** | An ask can carry many checks and its answer one bit for each. The channel answers in `RUN_OUT_WORDS` words of 32 bits, 128 bits an ask. A single bit over a set, 1 where every check in it holds and the set halved on a 0, carries less: it pays only where checks seldom fail, and past a failing share of (3 - √5)/2, about 38%, asking one at a time costs fewer asks. Over the bridge a check is a pair of a key and one case, and a pair a case has closed as two operations is closed on every set of cases holding that case and is not asked again (P5). | Nothing emits a pooled ask. | A container that runs many checks in one launch and writes one bit each into its answer words. | **Measured** (`gate_descent.c`, every arrangement against the cases Q4 placed): add, 1,227 checks with 25 failing: 1,227 asks at one a check, 10 at one bit a check, 129 at one bit a set halved on a 0 and 299 with the checks in a drawn order; take, 1,083 checks with 36 failing: 1,083, 9, 145 and 367; up, 1,396 checks with 538 failing: 1,396, 11, 1,593 and 2,141; down, 1,118 checks with 263 failing: 1,118, 9, 927 and 1,389. One bit a check takes the fewest on every relation. One bit a set takes more than one a check on up, where 38.5% fail, and its count turns on how the failing checks sit together. | **measured** | The answer carries a bit a check, and Q1's container is built to write one. |
-| **Q16. A form asked of the part** | A position of a ruleset is asked the way an operator is (P7). Every form the part's machine file holds is put in the position with its operands filled by their types, the cases of the position are put, and the forms that answer every case are timed and walked. The ruleset's form for the position is the part's answer. Over the bridge the position is a key of `Lstar.klq`, its candidates the machine file's forms, and the part's answer is written to the language's `.klm` at that key. | `loop_back_if` is asked so: `interface_sass_probe` given `loop` and a machine file (`src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_ask.c`), run alone against the cubins of an earlier run through `SASS_PATTERN` in `interface_sass_test.sh`. **Measured** on the RTX 3070, sm_86, in two runs: 2533 of the 2927 forms assemble, 1715 fall through and 8 come back on every count, every one a `BRA`. No form answers 2 without answering every count. `sass_loop_walk` agrees with all 8. The 8 cost 33.7 to 34.7 ns a turn, and the next costs 0.0525 ns a turn more than the least against a spread of 0.9260: no form costs less (P6), and `sass.krs` retains its `BRA`. **Measured** on the part (`orior protocol pairs writings`, `writings.txt` of its run): every form of the machine file that writes a register from registers, predicates and numbers alone, 745 of 2928, is put in place of the kernel's IADD3, each through the gate, and run over 256 cases at once: 5685 cubins, 5394 run and the part refuses 291. Every precept that carries a word holds under at least one form, and every ladder relation but same. Every arrangement of `machines/sm_86.kdm`, written node by node from the writings found, answers its relation on every case (`chains.txt`): add 1202, take 1047, up 411 and down 408. Of `sass.krs`'s forms for the word web's eight words of one precept, six are writings the part gives, and `word_shl` and `word_shr` are not (`krs.txt`). | Every other position a `.krs` writes by hand asked the same way, each with its own relation's cases, on every part with a machine file. | The least cost read alone from one run: `BRA.CONV` in one run and `BRA` with a number in the next. Inside the spread the order is noise, and P6 reads it. | **proved** (the 8 forms, the walk), **measured** (their cost on sm_86, the writings and arrangements on the part) | Q17 says which positions to ask next. |
+| **Q16. A form asked of the part** | A position of a ruleset is asked the way an operator is (P7). Every form the part's machine file holds is put in the position with its operands filled by their types, the cases of the position are put, and the forms that answer every case are timed and walked. The ruleset's form for the position is the part's answer. Over the bridge the position is a key of `Lstar.klq`, its candidates the machine file's forms, and the part's answer is written to the language's `.klm` at that key. | `loop_back_if` is asked so: `interface_sass_probe` given `loop` and a machine file (`src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_query/loops.c`), run alone against the cubins of an earlier run through `SASS_PATTERN` in `interface_sass_test.sh`. **Measured** on the RTX 3070, sm_86, in two runs: 2533 of the 2927 forms assemble, 1715 fall through and 8 come back on every count, every one a `BRA`. No form answers 2 without answering every count. `sass_loop_walk` agrees with all 8. The 8 cost 33.7 to 34.7 ns a turn, and the next costs 0.0525 ns a turn more than the least against a spread of 0.9260: no form costs less (P6), and `sass.krs` retains its `BRA`. **Measured** on the part (`imp protocol pairs writings`, `writings.txt` of its run): every form of the machine file that writes a register from registers, predicates and numbers alone, 745 of 2928, is put in place of the kernel's IADD3, each through the gate, and run over 256 cases at once: 5685 cubins, 5394 run and the part refuses 291. Every precept that carries a word holds under at least one form, and every ladder relation but same. Every arrangement of `sm_86.kdm`, written node by node from the writings found, answers its relation on every case (`chains.txt`): add 1202, take 1047, up 411 and down 408. Of `sass.krs`'s forms for the word web's eight words of one precept, six are writings the part gives, and `word_shl` and `word_shr` are not (`krs.txt`). | Every other position a `.krs` writes by hand asked the same way, each with its own relation's cases, on every part with a machine file. | The least cost read alone from one run: `BRA.CONV` in one run and `BRA` with a number in the next. Inside the spread the order is noise, and P6 reads it. | **proved** (the 8 forms, the walk), **measured** (their cost on sm_86, the writings and arrangements on the part) | Q17 says which positions to ask next. |
 | **Q17. Checked against NVIDIA's compiler** | A program written as C source and as the part's own code answers the same on every lane and costs no more than what NVIDIA's compiler writes for the C (P8). Where it costs more, the forms NVIDIA's compiler wrote over that run are the next positions Q16 asks. Its listing is a reading of what the part can do and never a rule: a form enters a ruleset once the part answers for it. Over the bridge the program's lane is read `cu.klm` to `Lstar.klq` to `sass.klm`, and a relation the map holds is a line the lane cannot be read through as it is (P8). | The monolith (`src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu`): one program holding every base precept between tags, built once by NVIDIA's compiler, its listing the answer key. `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.sh` holds every block against our reader, our assembler and the word our compiler writes the block's precept with through `sass.krs`, and writes `monolith_differences.md` whole on every run. `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_lane_needs.sh` decides the 8 record programs the host oracle runs for SASS: 16 lane programs written, 84 of the schema's 99 forms asked, every instruction assembled against sm_86's machine file (936 for arithmetic, 1110 for division, 0 refused), and no lane run on the part. The same programs run as C source on the record tests ([engine_table.md](../engine/engine_table.md), item 11). | Each lane assembled into a cubin and run where its C route runs; both read word for word against the host; both timed (P6) and their instructions counted; every program where ours costs more read form by form against NVIDIA's listing. | **Measured** (`monolith_differences.md`, 98 of NVIDIA's instructions over 18 blocks): where the machine file holds a form, our reader gives NVIDIA's text and our assembler its operation bits on every instruction. 1 has operation bits apart and 85 scheduler bits apart. **Measured**, each field the disassembler hides put to the disassembler a bit at a time: a field whose value renames the operation (`IMAD`'s multiplier at bits 32 to 63, `.MOV` at 0 and `.IADD` at 1), one whose 0 drops the operand (`BPT.TRAP`'s code from bit 34), the descriptor register a `term[URn]` address does not name, and an operand a form holds and does not print, whose run a sibling one bit away prints (`IMAD`'s carry-in at 87 to 90, in 685 forms). **Measured** on the part (`interface_sass_unprinted.md`: every value of each field written into a question's instruction and run over one case, no disassembler asked): `IMAD`'s carry-in without `.X` and `ISETP`'s predicate at 68 to 71 without `.EX` answer as printed at all 16 values. The 1 instruction still apart, `IMAD.IADD` with P2 at 87 to 90 where NVIDIA writes !PT, is apart only at bits the part does not read there. The load's bits 64 to 67 are one predicate, its index inverted at 64 to 66 with 000 for PT and bit 67 negating it, and a load whose predicate is false writes 0. Our assembler writes a printed load predicate there inverted, and the part answers P1, P2, !P1, !P2 and !PT as written. The descriptor register of the load (32 to 37) and of the store (64 to 69) is read whether bit 101 is set or clear: an odd register or UR62 is refused as an illegal instruction, and every even one below answers as printed whatever it holds. Bits 38 and 39 of the load and 70 and 71 of the store answer as printed at every value. **Measured** on the part over every form holding an unprinted operand (`interface_sass_unprinted_forms.md`, each form written with its operands filled by their types, four copies to a run): of 437 forms, 368 are asked, and 375 of their 379 runs answer alike at every value asked, every `ISETP`, `IMAD`, `LEA`, `HFMA2`, `F2FP`, `UIMAD` and `ULEA` among them. A kernel refuses a register number past the count it declares: `F2FP`'s run at 64 to 72 is refused at bits 68 to 71 under the 10 the pattern declares and answers alike at every bit under 255. None of the 40 atomics holding an unprinted register at 64 to 71 runs at its own bits: 22 are refused as illegal instructions, and 18 take a 32-bit or shared address nothing in the question backs. Every one was reached by turning bits; NVIDIA's compiler writes an atomic only for an atomic on `.global` through a 64-bit pointer, `ATOMG.E.ADD.64.STRONG.GPU` for `atom.global.add.u64`, `ATOMG.E.CAS.64.STRONG.GPU` for `atom.global.cas.b64` and `RED.E.ADD.STRONG.GPU` for `red.global.add.u32`. On its 64-bit add, run at every value of bits 64 to 71: 64 to 69 are the descriptor register, an odd one or UR62 refused and every other answering as printed whatever it holds; bit 70 clear is refused as an illegal address, and bit 71 set beside it as an illegal instruction. The pair R100 and R101 named there answers as printed at 0, at 4 and at 1 in its high word: no register is read from those bits. Asked of the part by `learn turns` and `learn registers` (`src/cu/transpiler/lstar/protocol/khw_learn/relation_turns.c`, `relation_registers.c`), each operation bit of every form turned and run, no disassembler asked, and the runs it reads kept in the machine file: a turned bit whose opcode holds a control transfer, a wait or no form is not run (P9). Our compiler writes AND, OR and XOR bit for bit, and JCC's guard and operation; SHL and SHR one bit apart, NVIDIA's `.W` against a clamp that answers 0 for a count of 32 or more where the precept wraps it; ADD and SUB as `IADD3` where NVIDIA writes `IMAD.IADD`; and for NOT, NAND, NOR, ASR, ROL, ROR and BRA it has no word. **Measured**, cost (P6): NVIDIA writes NAND and NOR as two `LOP3`, 8.05 cycles a step, where one `LOP3` is the gate, and ROL and ROR with the source's guard in front of the one `SHF` the part needs. | **measured** (the monolith and its record), **built** (the 16 lanes), **theory** (the lanes beside their C route) | Fix from the root up, each fix read off the record (Open 1, after the algebra): the machine file's missing forms, then `sass.krs`, then the word web. |
 | **Q18. A register's width** | A register of the part holds w bits. A value of b bits past w is stored in as many registers as it takes to cover b, its words in an order the part sets, and a value of fewer bits is stored in the low bits of one. The width and the order are the part's own and differ from part to part, and the system classification routine asks both before any value is given a register. Over the bridge the width and the order are the part's `.kdm` entries, and a language's `.klm` keys a value to them and holds no width of its own. | Nothing asks them. The measuring stick's reader holds 32 bits to a register and a value of 64 bits in an even register and the one past it, its low word in the even register (`src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_engine.cpp`). | Each asked on the run channel and stored in the part's `.kdm`, by several questions that must agree: a register written 0xFF, 0xFFFF and 0xFFFFFFFF and one past each, read back for where the word is cut; 1 shifted left until it reads 0, the count of shifts the width; a sum carried past the top, read for where it comes back to 0; and a value of one bit, such as 0b1, put where a register is taken, which the part refuses and names the full width. | Nothing has run. | **theory** | Asked in the system classification routine on the run channel; the reader then takes the width and the order from the part's `.kdm`. |
-| **Q19. Absurdity from a part of a set** | A relation among entries is witnessed where every set holding its entries holds it, and open where it is a relation of absence (P10). No set is known to be whole: a witnessed relation is a verdict on any part of a set holding its entries, and an open one never is. Sameness read off the part is a relation of absence over cases: one case apart witnesses two operations, and alike on every case asked leaves the two names open, as P2's survivors are. A map from one language to another is read through `Lstar.klq`, and of its relations a name one text with another on one side and two on the other, and a name given as another type, are witnessed, and a name the other language does not give is open. | `ruleset_core_relation.h` (`includes/parsers`) reads any files of rulesets, device maps and classifications together, each line an entry that names its relation on its own line, and retains 18 types of absurd relation with the entries each names. `RULESET_CORE_RELATION_OPEN` marks the two of absence: a construct's line writing a name no entry gives, and a schema name no entry gives. `ruleset_read_test.cu` fails a set on a witnessed relation and writes an open one. `klq_identity.cu` (`src/cu/transpiler/lstar/protocol`, run by `orior protocol pairs`) reads nvcc's writing of the measuring stick: two questions apart in one link a side are a slice whose two links are its identity, the carriers of an identity are gathered by their context in their own chains, each chain and each window of it is an identity at the first address it occurs at, and a candidate chain is sifted through those identities before any of it is put to the part. | Every word a language's parts make, put together by their categories with no part's meaning known, read through the language's `.klm` into the bridge's keys and checked against these relations first: a word that holds a witnessed one is thrown out and asked nothing. Each word left is asked one case at a time in the descent's order (Q4), of nvcc's writing of the measuring stick's question whose C the word is, with the host computing that C on the case, until the part is asked through the run channel (Q1). The first case apart closes a pair as two operations, and a pair alike on every case asked is retained with its count of cases (Q11). A test and the select that reads it are one word, a part's operands are parts of their own category, and a word no question compiles to stays gray. Each verdict is written to `Lstar.klq` at the pair's key, each case in the case form of `.gsm`, and each language's operations read off the verdicts to its `.klm`. A text the same as another's and a construct that is one form renamed are witnessed by the text and put to nothing. | **Measured** on the host (`ruleset_read_test.sh`, every target's files against its schema): sass 262 witnessed, ptx 65, c 25, cu 25, vhdl 9, yosys 0, and 0 open, every name a construct writes and every name a schema holds being given by a file its target reads. Files given on the command line are read the same way against no schema. **Measured**, the map read directly between two sets with no `.klm` written: cu's files to sass's hold 32 witnessed relations and 0 open, and sass's to cu's 32 and 0. **Measured** on the measuring stick (`orior protocol stick` and `orior protocol stick engine`, 1006 kernels, no device): of the 44 open pairs in sass's files, 15 are two forms writing the same operations apart in their operands, and 29 write different operations. nvcc writes both forms of each of the 29 in a question of the stick, and the engine both of 15. **Measured** on the stick's 1006 questions (`orior protocol pairs`, no device): 2972 slices carry 1007 identities in 1113 contexts. The host computes the 325 integer questions over 648 cases each, 351 contexts close on a case apart, 762 are asked of nothing, and rule 2 retains 4 links off the part. The 1006 chains hold 679 whole identities and 2029 primitives and read as 12492 constituents. nvcc's listing sifted through its own identities is known whole 1006 of 1006. Of the engine's 320 chains none is known whole: 63 of their links nvcc never writes, and 1832 of their pairs side by side nvcc never writes so. | **measured** (the relations on the host, the identities, contexts, chains and sift on the stick), **theory** (the questions put to the part) | Put the primitives together by their categories, sift each through the chain identities, and add those nvcc has never written to the stick as questions, each marked with the rule that retains it off the part where one does. |
-| **Q20. The run, a database** | A run is a table for each area of it: the teacher's asks, the carrier's launches, the gate's verdicts, the overseer's conferences, the cross's pairs, the writers' files and the traces. A row is fixed numbers: its key, the run's sequence; its who, the source, the line, the program and the time; and the columns its table names. A text is stored once and a row names it by its number. A row names the rows it follows from by their keys, every relation one column cannot hold a row of the links table, and a question about a run is a walk over keys. A trace is rows: each carries the source and the line of the code that made it, and an area's trace is its rows in the order of their keys. A file is a view of the run, written in its place as the run ends. | A run's `.qry` is one table of blobs, a row a blob (`qry.h`). Each process of a run passes its ordinary blobs into a ring of its own and the writer moves each ring into the run in turn, a panic and a critical blob going in ahead of every member (`qry_buffer.h`). A file passed to the run is written in its place once the run ends (`qry_filed`), and while the run runs every file is read from memory: a file the run reads from the disk is taken into the run the first time it is read (`qry_file_read`). `.kqr` holds the teacher's asks as records of numbers and their texts once each (`krep_records.h`, Q9). A k-file a run is to write is a view of a table of the run: its head, each text and each record it holds a row, every record put, given other words or let go after a row, and the file written as its rows put it together (`krep_tabled_by`); the teacher's R and `orior_klq_identity`'s record are each a view of the table of asks (`kqr_tabled_by`). | A launch row and a pair row made on a run that reaches the part, and a tool outside the run pointed at a stream (The run, a database, after the algebra). | A ring for each member against the one lock (`build/harness/qry/hand_time.sh`, 1, 4 and 16 processes): a hand of 256 bytes a median of 0.1 µs against 1.2 to 1.4, its 99th hundredth 1.4 to 2.3 µs against 5.5 to 18; a hand of 64 KiB a median of 31 to 41 µs against 30 to 50 and its 99th hundredth 170 to 2491 µs against 56 to 341; every byte in the run as passed. The rows of a record put together the record as stored, every text and every record, on `kqr_check`'s own record before and after what a run puts and on the part's three records; the largest, 15023 records, is made a view in 77 ms and put together in 142 ms (`build/harness/kqr/table_time.sh`). | **measured** (the rings, the table of asks), **built** (files written as the run ends, every file read from memory while it runs, `.kqr` a view of the table of asks, the gate's verdicts, the carrier's launches, the overseer's accounts, conferences and lessons, the cross's pairs, the writers' files, the links and the table of texts, `orior_kdecode` the select over the tables) | A launch row and a pair row made on a run that reaches the part. |
+| **Q19. Absurdity from a part of a set** | A relation among entries is witnessed where every set holding its entries holds it, and open where it is a relation of absence (P10). No set is known to be whole: a witnessed relation is a verdict on any part of a set holding its entries, and an open one never is. Sameness read off the part is a relation of absence over cases: one case apart witnesses two operations, and alike on every case asked leaves the two names open, as P2's survivors are. A map from one language to another is read through `Lstar.klq`, and of its relations a name one text with another on one side and two on the other, and a name given as another type, are witnessed, and a name the other language does not give is open. | `ruleset_core_relation.h` (`includes/parsers`) reads any files of rulesets, device maps and classifications together, each line an entry that names its relation on its own line, and retains 18 types of absurd relation with the entries each names. `RULESET_CORE_RELATION_OPEN` marks the two of absence: a construct's line writing a name no entry gives, and a schema name no entry gives. `ruleset_read_test.cu` fails a set on a witnessed relation and writes an open one. `klq_identity.cu` (`src/cu/transpiler/lstar/protocol`, run by `imp protocol pairs`) reads nvcc's writing of the measuring stick: two questions apart in one link a side are a slice whose two links are its identity, the carriers of an identity are gathered by their context in their own chains, each chain and each window of it is an identity at the first address it occurs at, and a candidate chain is sifted through those identities before any of it is put to the part. | Every word a language's parts make, put together by their categories with no part's meaning known, read through the language's `.klm` into the bridge's keys and checked against these relations first: a word that holds a witnessed one is thrown out and asked nothing. Each word left is asked one case at a time in the descent's order (Q4), of nvcc's writing of the measuring stick's question whose C the word is, with the host computing that C on the case, until the part is asked through the run channel (Q1). The first case apart closes a pair as two operations, and a pair alike on every case asked is retained with its count of cases (Q11). A test and the select that reads it are one word, a part's operands are parts of their own category, and a word no question compiles to stays gray. Each verdict is written to `Lstar.klq` at the pair's key, each case in the case form of `.gsm`, and each language's operations read off the verdicts to its `.klm`. A text the same as another's and a construct that is one form renamed are witnessed by the text and put to nothing. | **Measured** on the host (`ruleset_read_test.sh`, every target's files against its schema): sass 262 witnessed, ptx 65, c 25, cu 25, vhdl 9, yosys 0, and 0 open, every name a construct writes and every name a schema holds being given by a file its target reads. Files given on the command line are read the same way against no schema. **Measured**, the map read directly between two sets with no `.klm` written: cu's files to sass's hold 32 witnessed relations and 0 open, and sass's to cu's 32 and 0. **Measured** on the measuring stick (`imp protocol stick` and `imp protocol stick engine`, 1006 kernels, no device): of the 44 open pairs in sass's files, 15 are two forms writing the same operations apart in their operands, and 29 write different operations. nvcc writes both forms of each of the 29 in a question of the stick, and the engine both of 15. **Measured** on the stick's 1006 questions (`imp protocol pairs`, no device): 2972 slices carry 1007 identities in 1113 contexts. The host computes the 325 integer questions over 648 cases each, 351 contexts close on a case apart, 762 are asked of nothing, and rule 2 retains 4 links off the part. The 1006 chains hold 679 whole identities and 2029 primitives and read as 12492 constituents. nvcc's listing sifted through its own identities is known whole 1006 of 1006. Of the engine's 320 chains none is known whole: 63 of their links nvcc never writes, and 1832 of their pairs side by side nvcc never writes so. | **measured** (the relations on the host, the identities, contexts, chains and sift on the stick), **theory** (the questions put to the part) | Put the primitives together by their categories, sift each through the chain identities, and add those nvcc has never written to the stick as questions, each marked with the rule that retains it off the part where one does. |
+| **Q20. The run, a database** | A run is a table for each area of it: the teacher's asks, the carrier's launches, the gate's verdicts, the overseer's conferences, the cross's pairs, the writers' files and the traces. A row is fixed numbers: its key, the run's sequence; its who, the source, the line, the program and the time; and the columns its table names. A text is stored once and a row names it by its number. A row names the rows it follows from by their keys, every relation one column cannot hold a row of the links table, and a question about a run is a walk over keys. A trace is rows: each carries the source and the line of the code that made it, and an area's trace is its rows in the order of their keys. A file is a view of the run, written in its place as the run ends. | A run's `.qry` is one table of blobs, a row a blob (`qry.h`). Each process of a run passes its ordinary blobs into a ring of its own and the writer moves each ring into the run in turn, a panic and a critical blob going in ahead of every member (`qry_member.h`). A file passed to the run is written in its place once the run ends (`qry_filed`), and while the run runs every file is read from memory: a file the run reads from the disk is taken into the run the first time it is read (`qry_file_read`). `.kqr` holds the teacher's asks as records of numbers and their texts once each (`krep_records.h`, Q9). A k-file a run is to write is a view of a table of the run: its head, each text and each record it holds a row, every record put, given other words or let go after a row, and the file written as its rows put it together (`krep_tabled_by`); the teacher's R and `orior_klq_identity`'s record are each a view of the table of asks (`kqr_tabled_by`). | A launch row and a pair row made on a run that reaches the part, and a tool outside the run pointed at a stream (The run, a database, after the algebra). | A ring for each member against the one lock (`build/harness/qry/hand_time.sh`, 1, 4 and 16 processes): a hand of 256 bytes a median of 0.1 µs against 1.2 to 1.4, its 99th hundredth 1.4 to 2.3 µs against 5.5 to 18; a hand of 64 KiB a median of 31 to 41 µs against 30 to 50 and its 99th hundredth 170 to 2491 µs against 56 to 341; every byte in the run as passed. The rows of a record put together the record as stored, every text and every record, on `kqr_check`'s own record before and after what a run puts and on the part's three records; the largest, 15023 records, is made a view in 77 ms and put together in 142 ms (`build/harness/kqr/table_time.sh`). | **measured** (the rings, the table of asks), **built** (files written as the run ends, every file read from memory while it runs, `.kqr` a view of the table of asks, the gate's verdicts, the carrier's launches, the overseer's accounts, conferences and lessons, the cross's pairs, the writers' files, the links and the table of texts, `orior_kdecode` the select over the tables) | A launch row and a pair row made on a run that reaches the part. |
 
 ## The algebra of the protocol
 
 Every line is exact. A cost is a reading and carries a spread; a relation is arithmetic and carries none.
 
-Every line takes the entries of the bridge as its inputs (The inputs, above). An address is a key σ of `Lstar.klq`, M_L is language L's `.klm`, which gives each name of L its key, and K(σ) is the key's cases. A candidate is a form a language's map or the part's machine file gives for σ, and what a step finds is written back to σ.
+Each line takes the entries of the bridge as its inputs (The inputs, above).
+- An address is a key σ of `Lstar.klq`.
+- M_L is language L's `.klm`, which gives each name of L its key.
+- K(σ) is the key's cases.
+- A candidate is a form that a language's map, or the part's machine file, gives for σ.
+- What a step finds goes back to σ.
 
 ### P1. The ask and its bound (Q1, Q2, Q3)
 
@@ -182,43 +213,47 @@ An ask a = (address, qualifier) returns, unbound, its cost t(a). Bound by β it 
 
   bit(a) = [qualifier holds] · [t(a) ≤ β]
 
-A missing address, a false qualifier, a timeout, an error and too many cycles all read 0. What tells them apart is the baseline, the spread of unbound costs, and the bound is read off it (Q2) and never written by hand. A run that never returns is apart from all of these, a reset and not a reading, and P9 holds it.
+An address that is not there, a false qualifier, a timeout, an error and too many cycles all read 0. The baseline tells them apart: the spread of unbound costs. The bound comes off it (Q2), and nobody writes it by hand. A run that never returns is apart from all of these. It is a reset, and not a reading, and P9 holds it.
 
-Over the bridge an ask is a = (σ, L, r): a key, the language whose map it is read through, and a relation r of the entries M_L gives at σ. A relation of the text carries no cost and no bound enters it. On a part E of a set of entries:
+Over the bridge an ask is a = (σ, L, r). That is a key, the language of the map that it reads through, and a relation r of the entries that M_L gives at σ. A relation of the text carries no cost, and no bound enters it. On a part E of a set of entries:
 
-  read(a, E) = 1 where r is witnessed and r(E); 0 where r is a relation of absence and not r(E); gray otherwise
+  read(a, E) = 1 where r has a witness and r(E); 0 where r is a relation of absence and not r(E); gray otherwise
 
-A relation the part answers, forms f and g on the cases K(σ), reads as P1 reads each answer, its type with it, so that a refusal from one where the other answers is a case apart:
+A relation that the part answers is forms f and g on the cases K(σ). It reads as P1 reads each answer, with its type. Thus a refusal from one where the other answers is a case apart:
 
-  read(a, K) = 1 where f(k) ≠ g(k) for some k ∈ K; gray where f(k) = g(k) for every k ∈ K, and |K| its reading
+  read(a, K) = 1 where f(k) ≠ g(k) for some k in K.
+  It is gray where f(k) = g(k) for each k ∈ K, and |K| is its reading.
 
 Neither ever reads 0: no answer of the part confirms two names one operation (P10).
 
 ### P2. The gate (Q4)
 
-A relation r is checked on cases K = {k_1, …, k_m}. A candidate c survives when
+The gate checks a relation r on cases K = {k_1, …, k_m}. A candidate c survives when
 
   c(k) = r(k) for every k ∈ K
 
-- **The survivors are a conjunction.** S = {c : c(k) = r(k) for every k ∈ K} does not depend on the order of K, and no order of the cases changes which candidates survive.
-- **The order is the price.** Putting K in order π costs Σ_c f_π(c) evaluations, f_π(c) the place of the first case c fails (m for a survivor). The descent puts first the case the max remaining candidates fail.
-- **No cost enters S.** A candidate that fails a case is wrong on every part, and no part is asked about it.
-- **Proved** (Q4): the descent's survivors equal `chain_build`'s on every relation the ladder holds.
-- **Over the bridge.** With C(σ) the candidates of a key and r_σ its relation, S(σ) = {c ∈ C(σ) : c(k) = r_σ(k) for every k ∈ K(σ)}, written back to σ. The reader's gate over a set of files is the same conjunction: a set E is refused where R(E) for a witnessed absurd relation R, and is then refused in every set holding it. No order of the files or of their lines changes which sets are refused: no entry waits on another. A set not refused is open, as a survivor of the gate does.
+- **The survivors are a conjunction.** S = {c : c(k) = r(k) for each k ∈ K} does not depend on the order of K. No order of the cases changes which candidates survive.
+- **The order is the price.** K in order π costs Σ_c f_π(c) evaluations. f_π(c) is the place of the first case that c fails, m for a survivor. The descent puts first the case that most of the candidates left fail.
+- **No cost enters S.** A candidate that fails a case is wrong on each part, and no part gets an ask about it.
+- **Proved** (Q4): the descent's survivors equal `chain_build`'s on each relation of the ladder.
+- **Over the bridge.** C(σ) is the candidates of a key, and r_σ its relation. S(σ) = {c ∈ C(σ) : c(k) = r_σ(k) for each k ∈ K(σ)}, written back to σ.
+- **The reader's gate over a set of files is the same conjunction.** It refuses a set E where R(E) for an absurd relation R with a witness. It then refuses it in each set that holds it. No order of the files, or of their lines, changes which sets it refuses: no entry waits on another. A set not refused is open, as a survivor of the gate is.
 
 ### P3. The order of asks (Q5)
 
-For a chain of n links, n + 1 a power of two, ask r covers link c where (r + 1) & (c + 1) has an odd count of ones: the rows of a Hadamard matrix of order n + 1 with its first row and column dropped, read as 0 and 1. With b_r the cost ask r returns and x the per-link costs:
+Take a chain of n links, with n + 1 a power of two. Ask r covers link c where (r + 1) & (c + 1) has an odd count of ones. Those are the rows of a Hadamard matrix of order n + 1, with its first row and column dropped, read as 0 and 1. Let b_r be the cost that ask r returns, and x the per-link costs:
 
   (n + 1)·x = 4·Sᵀb − 2·(Σb)·1
 
-- Every link is covered by (n + 1)/2 asks and any two links share (n + 1)/4, and that is the identity 4·SᵀS − (n + 1)·J = (n + 1)·I, with Σb = ((n + 1)/2)·Σx (**proved** here for n = 3, 7, 15, 31 and 63). The solve is integer adds and one division by a power of two (**proved**, Q5).
-- Against one ask a link, the gain is (n + 1)/(2·√n), which √(n + 1)/2 approaches as n grows: each x_c takes every b_r at a weight of ±2/(n + 1), and its squared spread is 4·n/(n + 1)² of one ask's (derived; **measured** 1.09, 2.07 and 8.16 at 3, 15 and 255 links against 1.15, 2.07 and 8.02, Q5).
-- **Over the bridge.** The n links are keys σ_1, …, σ_n: a chain written in language L, each of its lines taken to its key by M_L. x_c is retained at σ_c, and two chains written in two languages compare at the keys they share (Q8).
+- (n + 1)/2 asks cover each link, and any two links share (n + 1)/4. That is the identity 4·SᵀS − (n + 1)·J = (n + 1)·I, with Σb = ((n + 1)/2)·Σx. This page **proves** it for n = 3, 7, 15, 31 and 63.
+- The solve is integer adds, and one division by a power of two (**proved**, Q5).
+- Against one ask a link, the gain is (n + 1)/(2·√n), which approaches √(n + 1)/2 as n grows. Each x_c takes each b_r at a weight of ±2/(n + 1). Its squared spread is 4·n/(n + 1)² of one ask's.
+- That is a derivation. **Measured**: 1.09, 2.07 and 8.16 at 3, 15 and 255 links, against 1.15, 2.07 and 8.02 (Q5).
+- **Over the bridge.** The n links are keys σ_1, …, σ_n: a chain written in language L, with M_L to take each line to its key. x_c stays at σ_c. Two chains in two languages compare at the keys that they share (Q8).
 
 ### P4. Contention (Q7)
 
-Each of N sweep asks covers a count u of links, and y is what is left of its cost once the known order's links are taken out. The model is y = α + γ·u + δ·u² + noise, and contention is δ > 0. With every sum centered and scaled by N,
+Each of N sweep asks covers a count u of links. Let y be the rest of its cost, once the known order's links come out. The model is y = α + γ·u + δ·u² + noise, and contention is δ > 0. With each sum centered and scaled by N,
 
   C_pq = N·Σpq − Σp·Σq
 
@@ -226,23 +261,25 @@ and the count taken out of the square s = u² and of the leftover y,
 
   P_ss = C_uu·C_ss − C_us²,  P_sy = C_uu·C_sy − C_us·C_uy,  P_yy = C_uu·C_yy − C_uy²
 
-the square's slope P_sy/P_ss has squared spread (P_yy − P_sy²/P_ss)/((N − 3)·P_ss), with N − 3 left over past the three unknowns. The slope is above twice its spread exactly when
+the square's slope P_sy/P_ss has a squared spread of (P_yy − P_sy²/P_ss)/((N − 3)·P_ss). That leaves N − 3 past the three unknowns. The slope is above twice its spread exactly when
 
   P_sy²·(N + 1) > 4·P_yy·P_ss
 
-which is every term an exact integer and no division (`ask_links_read`, `src/cu/transpiler/lstar/protocol/order/hadamard_order.c`). Fewer than three counts covered leaves P_ss = 0 and nothing to read; P_sy ≤ 0 reads as adding.
+where each term is an exact integer, with no division (`ask_links_read`, `src/cu/transpiler/lstar/protocol/order/hadamard_order.c`). Fewer than three covered counts leave P_ss = 0, and nothing to read. P_sy ≤ 0 reads as an add.
 
-Over the bridge the u links an ask covers are keys, and a contention read is retained with the keys of the asks it was read over.
+Over the bridge, the u links that an ask covers are keys. A contention read stays with the keys of the asks that it read over.
 
 ### P5. One ask, many answers (Q15)
 
-A set of checks each failing with share p is asked as one bit, 1 where every check holds and the set halved on a 0. Past p = (3 − √5)/2, about 0.382, asking one check at a time costs no more than any scheme that asks a set as one bit (cited from knowledge: P. Ungar, "The cutoff point for group testing", Comm. Pure Appl. Math. 13 (1960) 49–54). The channel's answer of 128 bits carries one bit a check, which pays on every relation (**measured**, Q15).
+Take a set of checks, each of which fails with share p. The ask puts them as one bit: 1 where each check holds. A 0 halves the set.
 
-Over the bridge a check is a pair (f, g) at a key and one case k, and its bit is [f(k) ≠ g(k)]. A pair closed by k is closed on every K′ holding k (P10) and is not asked again: the checks still put at a key are its open pairs, each against the cases not yet asked of it.
+Past p = (3 − √5)/2, about 0.382, one check at a time costs no more than any scheme that asks a set as one bit. (Cited from knowledge: P. Ungar, "The cutoff point for group testing", Comm. Pure Appl. Math. 13 (1960) 49–54.) The channel's answer of 128 bits carries one bit a check, and that pays on each relation (**measured**, Q15).
+
+Over the bridge, a check is a pair (f, g) at a key and one case k, and its bit is [f(k) ≠ g(k)]. A pair that k closes stays closed on each K′ that holds k (P10), and gets no second ask. The checks still put at a key are its open pairs, each against the cases that it has not met yet.
 
 ### P6. The rank, read against its own spread (Q16, Q17)
 
-Each survivor c is run T times and its runs t_c,1, …, t_c,T taken. A run is lengthened by whatever else the host does and never shortened by it:
+Each survivor c runs T times, with runs t_c,1, …, t_c,T. Anything else that the host does makes a run longer, and never shorter:
 
   m_c = min_j t_c,j,  s_c = max_j t_c,j − m_c,  s = max_c s_c
 
@@ -250,13 +287,18 @@ With the survivors ordered by m, c_1 the least and c_2 the next, c_1 is the part
 
   m_c2 − m_c1 > s
 
-and otherwise the survivors are one cost and the ruleset retains its form; where it gave the word no form yet, the survivors being one answer of the part's, the one of the fewest operands is written, and the first seen among those. The gate (P2) decides which candidates hold and this rule orders the survivors, and the two are never added together.
+Otherwise the survivors are one cost, and the ruleset keeps its form. Where it gave the word no form yet, the survivors are one answer of the part's. The app then writes the one with the fewest operands, the first seen among those. The gate (P2) decides which candidates hold, and this rule orders the survivors. Nothing ever adds the two together.
 
-Over the bridge the survivors are S(σ), and the rank is retained at σ with the part and the size it was read on (Q10): the language's `.klm` gives σ the form c_1 where m_c2 − m_c1 > s, and otherwise retains its form.
+Over the bridge the survivors are S(σ). The rank stays at σ, with the part and the size of its read (Q10). The language's `.klm` gives σ the form c_1 where m_c2 − m_c1 > s. Otherwise it keeps its form.
 
-- **Measured** (Q16): 8 survivors in `loop_back_if`'s place on sm_86, m_c2 − m_c1 = 0.0525 ns a turn against s = 0.9260. The least of one run, `BRA.CONV`, is not the least of the next, `BRA` with a number, as a difference inside the spread gives.
-- **Measured** (Q2, the monolith): 15 precepts alone, a million steps a chain, 16 runs. The eleven single-instruction precepts sit within 0.006 cycles of each other in m against s = 2.22, one cost. The two deltas that are are 0 to 4.05, no instruction against one, and 4.06 to 8.05, one against two. `monolith_run` reads a delta inside s as dual or gray and one past it as lead (gnascor).
-- **Measured** (the costs pass, sm_86, query135): the 19 forms the machine file names, each timed over 100 launches of the kernel with the form at its position, read on the driver's event timer. The least launch of every form falls on a few ticks of 512 ns, 4095, 5119, 10239 and 17408, and the spread of 100 launches runs 58 to 267 µs: a launch whole, where a form costs a few cycles under it. Two of the six take forms share the least and every pair sits inside the spread, and the rule gives `word_sub` no form. The reading is the driver's clock and not the ask's (Q1), and the rows it left in `sm_86.ksc` are in the driver's ticks; `orior_krs_write` separates no two forms off them. A cost P6 can rank a form by is read in the part's clock over many turns of the form: the monolith and `pairs cost` read `SR_CLOCKLO` around sixteen repeats and separate single instructions at 4 cycles, and the ask's own clock (Q1, Open 4) is the timer register.
+- **Measured** (Q16): 8 survivors in `loop_back_if`'s place on sm_86, m_c2 − m_c1 = 0.0525 ns a turn, against s = 0.9260. The least of one run, `BRA.CONV`, is not the least of the next, `BRA` with a number. A difference inside the spread gives that.
+- **Measured** (Q2, the monolith): 15 precepts alone, a million steps a chain, 16 runs. The eleven single-instruction precepts sit within 0.006 cycles of each other in m, against s = 2.22: one cost. The two deltas that stand are 0 to 4.05, no instruction against one, and 4.06 to 8.05, one against two. `monolith_run` reads a delta inside s as dual or gray, and one past it as lead (gnascor).
+- **Measured** (the costs pass, sm_86, query135): the 19 forms that the machine file names. Each got a time over 100 launches of the kernel, with the form at its position, on the driver's event timer.
+  - The least launch of each form falls on a few ticks of 512 ns: 4095, 5119, 10239 and 17408.
+  - The spread of 100 launches runs 58 to 267 µs. That is a whole launch, where a form costs a few cycles under it.
+  - Two of the six take forms share the least, and each pair sits inside the spread. The rule gives `word_sub` no form.
+  - The reading is the driver's clock, and not the ask's (Q1). Its rows in `sm_86.ksc` are in the driver's ticks. `orior_krs_write` separates no two forms off them.
+  - A cost that P6 can rank a form by comes from the part's clock over many turns of the form. The monolith and `pairs cost` read `SR_CLOCKLO` around sixteen repeats, and separate single instructions at 4 cycles. The ask's own clock (Q1, Open 4) is the timer register.
 
 ### P7. A form asked of the part (Q16)
 
@@ -266,87 +308,203 @@ The position is `loop_back_if loop where`. The question is a body the position c
 
 - A candidate that takes the way back on P0 runs N turns and answers R7 = N.
 - A candidate that falls through runs one turn and answers 1.
-- N = 2 separates the two, 2 against 1. The counts after it, 1, 3, 5 and 64, hold the answer to N: a form that came back a fixed number of times answers that number and not N.
-- The candidates are every form in the part's machine file, with every register made R8 and every uniform one UR8, which the body does not retain, a predicate made P0 (PT, RZ and URZ retained), a label the body's and a number the distance back to it, 0x40 bytes over four instructions. Nothing decides beforehand which forms jump.
-- A survivor is walked: `sass_loop_walk` reads its encoding back through the forms of the machine file and checks it as a loop's way back, the flag, the distance, and every register the body retains left as it was.
-- **Proved** (Q16): 8 of the 2927 forms answer every count, every one a `BRA`, and the walk agrees with all 8. No form answers N = 2 without answering every count.
-- **Over the bridge** the position is the key `loop_back_if`, its cases the counts, and the 8 forms that answer every count are S(σ), retained at it.
+- N = 2 separates the two, 2 against 1.
+- The counts after it, 1, 3, 5 and 64, hold the answer to N. A form that came back a fixed number of times answers that number, and not N.
+- The candidates are each form in the part's machine file, changed as follows:
+  - each register becomes R8, and each uniform one UR8, which the body does not keep;
+  - a predicate becomes P0, with PT, RZ and URZ kept;
+  - a label becomes the body's, and a number the distance back to it, 0x40 bytes over four instructions.
+- Nothing decides beforehand which forms jump.
+- `sass_loop_walk` walks a survivor. It reads its encoding back through the forms of the machine file. It checks it as a loop's way back: the flag, the distance, and each register that the body keeps as it was.
+- **Proved** (Q16): 8 of the 2927 forms answer each count, each one a `BRA`, and the walk agrees with all 8. No form answers N = 2 without each count.
+- **Over the bridge** the position is the key `loop_back_if`, and its cases are the counts. The 8 forms that answer each count are S(σ), kept at it.
 
 ### P8. Checked against NVIDIA's compiler (Q17)
 
-For a program p, C(p) is its text through `c.krs` and E(p) its lane through `sass.krs`. V(p) is what NVIDIA's compiler writes for C(p) and h(p) what the host oracle answers.
+For a program p, C(p) is its text through `c.krs`, and E(p) its lane through `sass.krs`. V(p) is what NVIDIA's compiler writes for C(p), and h(p) the host oracle's answer.
 
   E(p)(k) = V(p)(k) = h(p)(k) on every lane k
 
-is the gate, and the rank is P6 between E(p) and V(p), with |E(p)| and |V(p)| their instruction counts as a second reading. E(p) holds NVIDIA's line where m_E(p) − m_V(p) ≤ s.
+is the gate. The rank is P6 between E(p) and V(p), with |E(p)| and |V(p)|, their instruction counts, as a second reading. E(p) holds NVIDIA's line where m_E(p) − m_V(p) ≤ s.
 
-- Where E(p) costs more, V(p)'s instructions over that part name forms, each in a position. Each position is a question for Q16: the forms of the machine file in that position, the cases of the position, and the survivors ranked by P6. NVIDIA's listing names the question and the part answers it.
-- The loop closes when E(p) holds NVIDIA's line on every program p, and every form in every ruleset was answered by the part.
-- **Over the bridge** E(p) is read through `Lstar.klq`: each line of p, written in cu's names, is taken to its key by M_cu and from the key to sass's names by M_sass, E(p) = M_sass⁻¹ ∘ M_cu applied to p. A line whose key the map breaks, collapses or gives as another type cannot be read through as it is, and those are the map's witnessed relations (P10). A key sass gives no name for is open, and E(p) is gray at that line and not refused. **Measured** (Q19), the map read directly between cu's set and sass's with no `.klm` written: 32 witnessed relations each way, 0 open.
-- **Built:** E(p) for the 8 record programs the host oracle runs, 16 lane programs, every instruction assembled against sm_86's machine file (Q17). **Measured:** V(p) for the monolith's 18 blocks, one base precept each, checked against our reader, our assembler and E(p) instruction by instruction (`monolith_differences.md`, Q17). **Theory:** the rest.
+- Where E(p) costs more, V(p)'s instructions over that part name forms, each in a position.
+- Each position is a question for Q16. That is the forms of the machine file in that position, the cases of the position, and the survivors that P6 ranks.
+- NVIDIA's listing names the question, and the part answers it.
+- The loop closes when E(p) holds NVIDIA's line on each program p, and the part answered each form in each ruleset.
+- **Over the bridge**, E(p) reads through `Lstar.klq`. M_cu takes each line of p, in cu's names, to its key. M_sass takes the key to sass's names. Thus E(p) = M_sass⁻¹ ∘ M_cu, applied to p.
+  - A line whose key the map breaks, collapses or gives as another type does not read through as it is. Those are the map's relations with a witness (P10).
+  - A key that sass gives no name for is open. E(p) is gray at that line, and not refused.
+  - **Measured** (Q19): the map read directly between cu's set and sass's, with no `.klm` written. It has 32 relations with a witness each way, and 0 open.
+- **Built:** E(p) for the 8 record programs that the host oracle runs: 16 lane programs, with each instruction assembled against sm_86's machine file (Q17).
+- **Measured:** V(p) for the monolith's 18 blocks, one base precept each. The check holds it against our reader, our assembler and E(p), instruction by instruction (`monolith_differences.md`, Q17).
+- **Theory:** the rest.
 
 ### P9. The part's own bound (Q1, Q16, Q17)
 
-P1 counts a timeout among the readings of 0, which holds only where the run returns. A run that never returns is a reading apart: the part's display watchdog ends it with a reset, and across a run of asks that reset can hold a kernel's own watchdog past its bound and stop the host with a DPC_WATCHDOG_VIOLATION.
+P1 counts a timeout among the readings of 0, and that holds only where the run returns. A run that never returns is a reading apart. The part's display watchdog ends it with a reset. Across a run of asks, that reset can hold a kernel's own watchdog past its bound. It then stops the host with a DPC_WATCHDOG_VIOLATION.
 
-A body runs without end only where control reaches a line it has passed and the way back never closes. Four contexts reach it:
+A body runs with no end only where control reaches a line that it passed, and the way back never closes. Four contexts reach it:
 
-- A turned bit makes the instruction a branch to itself or a line before it. An isolated instruction turned this way is usually an illegal encoding the part refuses as a clean 0; a turned branch is not refused.
-- The body holds a read it waits on, a register or a word read again until it carries a mark, and the turned bit closes the wait: the register the read names, the value it is compared against, or the step that moves it. loop_back_if (P7) is such a body, its way back taken on P0 = [R0 ≠ 0]; a bit that stalls the step or frees the branch leaves it turning without end.
-- A barrier every lane is waited at, where a turned bit sends a lane down a path that never reaches it, and the lanes that waited do not return.
-- The scheduler word waits on a scoreboard barrier a late result sets and that result never clears it. Above the operation the encoding holds a stall, a write and a read barrier and a wait over six barriers, none of it printed. A result ready after a fixed count carries that count as its stall; a result that comes back late, a load or a memory read, sets a barrier instead, and whatever reads the register it writes waits on that barrier. A barrier no instruction sets is at rest and a wait on it resolves at once; a wait on a barrier whose setter a turned bit sends a lane past never resolves, and the lane does not return.
+- A turned bit makes the instruction a branch to itself, or to a line before it. An isolated instruction turned this way is usually an illegal encoding. The part refuses it as a clean 0. The part does not refuse a turned branch.
+- The body holds a read that it waits on: a register or a word read again until it carries a mark. The turned bit closes the wait. It hits the register that the read names, the value of the comparison, or the step that moves it.
+  - loop_back_if (P7) is such a body, with its way back taken on P0 = [R0 ≠ 0].
+  - A bit that stalls the step, or frees the branch, leaves it in a turn with no end.
+- A barrier where each lane waits. A turned bit sends a lane down a path that never reaches it. The lanes that waited do not return.
+- The scheduler word waits on a scoreboard barrier that a late result sets, and that result never clears it.
+  - Above the operation, the encoding holds a stall, a write and a read barrier, and a wait over six barriers. The listing prints none of it.
+  - A result ready after a fixed count carries that count as its stall.
+  - A result that comes back late, a load or a memory read, sets a barrier instead. Whatever reads the register that it writes waits on that barrier.
+  - A barrier that no instruction sets is at rest, and a wait on it resolves at once.
+  - Take a barrier whose setter a turned bit sends a lane past. A wait on it never resolves, and the lane does not return.
 
-The local absurdity, an isolated instruction turned illegal, the part refuses and the ask reads. The waited read is where a turned bit writes a lawful instruction that breaks the wait, and a lawful instruction runs where an illegal one refuses. An ask that holds a waited read carries its own bound in the body, a turn count past which no turned bit runs, and retains that count in registers the turned bits do not reach: loop_back_if holds its candidate off the counter R0, every register in the candidate made R8. The host's patience and the display watchdog are a reset, never the bound.
+The part refuses the local absurdity, an isolated instruction turned illegal, and the ask reads it. The read with a wait is where a turned bit writes a lawful instruction that breaks the wait. A lawful instruction runs where an illegal one refuses.
 
-An ask that turns an instruction's bits is checked before it is put. The opcode, the low word's bits 0 to 11, names the operation, and a turned instruction is put to the part only where its key holds forms in the machine file and no control transfer or wait among them. Such an instruction falls through whatever its other bits hold. A turn past the key leaves the operation as it was. Every other turn is marked skipped and run on nothing, which closes the first context above for every key the machine file holds (`src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/rules.c`, Q17).
+An ask that holds a read with a wait carries its own bound in the body. That is a turn count past which no turned bit runs. It keeps that count in registers out of reach of the turned bits. The form `loop_back_if` holds its candidate off the counter R0, with each register in the candidate made R8. The host's patience and the display watchdog are a reset, never the bound.
 
-The scheduler word is set once for a run and no turned bit reaches it. The assembler writes every instruction to wait on all six barriers and to stall the soonest its operation's result is read, the longest where the krs measures no count, and to set a write barrier where the operation's result comes back late and a read barrier where it is a store (`sass_control_safe`). `cubin_safe` holds every instruction it reads to that stall. Which those are is the operation's schedule, a property of the operation the krs holds beside the scheduler's fields (`sass_operation_schedule`, `sass_machine`), and not of the one encoding the machine file first saw it with: that encoding sets no write barrier on `LDS` and no read barrier on any store. A turned bit lies at 0 to 104 and leaves 105 and up as they were: the safe word is on every flip, and no flip opens a path around a barrier's setter. This closes the scheduler context for a flip probe, where the body is straight-line and every barrier set is cleared by the instruction that set it.
+A check runs on an ask that turns an instruction's bits, before the ask goes out. The opcode, the low word's bits 0 to 11, names the operation. A turned instruction goes to the part only where its key holds forms in the machine file, with no control transfer or wait among them. Such an instruction falls through, whatever its other bits hold. A turn past the key leaves the operation as it was.
 
-- **Measured** over the tree's CUDA sources built by NVIDIA's compiler for sm_86 (`monolith_scheduler.md`, 72 cubins, 96976 instructions, each named by our reader and its bits 105 to 127 read through the krs's fields, no listing read): NVIDIA gives a write barrier at every place to `LDG`, `LDS.64`, `LDS.128`, `S2R`, `S2UR`, `F2I`, `I2F` and `ATOMG`, and at max places to `LDS`, `MUFU.RCP` and `F2I.FTZ`; to 94 other operations at none. A barrier counts its producers, and a wait on it holds until every one of them is back: of 1716 first reads of a late result with its own barrier, a wait on that barrier is before all 1716, at the reader or at an instruction before it. A late result NVIDIA gives no barrier is ordered behind another of the same operation out of the same unit: 20 first reads, 16 of `LDS` and 4 of `MUFU.RCP`, are behind a wait on a later one's barrier, the results coming back in the order they were put; 6 of `MUFU.RCP` are behind a wait on an earlier one's barrier and at least 16 cycles past it. No first read of a late result is behind no wait. Every `STG`, `STL`, `ST`, `STS` and `RED` takes a read barrier at max or every place. A fixed result is first read no sooner than 4 cycles on all 21 integer operations timed over 67443 reads, 5 on `IMAD.U32`, `IMAD.WIDE` and `IMAD.WIDE.U32.X`, and 6 on `CS2R`. The safe word waits on all six barriers at every instruction, which holds every one of these. Six barriers on every part from SM75 on, each a count its producers raise and a wait drains, and loads that retain their order sharing one barrier, are as the published reverse engineering of the scheduling word gives them (cited from knowledge: the ptxas execution model at gh.evko.io/crucible-notes, and the control codes of the maxas assembler, github.com/NervanaSystems/maxas/wiki/Control-Codes).
-- **Measured** on the part: a barrier set by an operation whose result is back in a measured count is never released, and a wait on it does not return. `sass_control_safe` sets none on such an operation, and `cubin_safe` refuses one that does (its rule 5). A pair a link writes and the next link loads through, read too soon, is read before it is back, and the load ends on an illegal address: the early read is legal, and the address it reads is none of the question's. Written by `IMAD.WIDE.U32`, the part refuses the load at stalls 1 and 2 and answers it from 3; written last by `IADD3.X` (`wide_add`) or `MOV` (`wide_pack`), at 1 to 4 and from 5 (`pairs stall`, every load the stick holds, 18 probes a writer). Every other pair read too soon answers apart and is never refused.
+Each other turn gets a skipped mark, and runs on nothing. That closes the first context above for each key that the machine file holds (`src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/rules.c`, Q17).
 
-The gate (`cubin_safe`) reads a turn by its key, and a straight key is not a legal instruction: the key names the operation at bits 0 to 11, and the operation's own layout can refuse what the other bits hold. Where the machine file holds no form of a key, the gate passes a turn of it on the key alone, and an encoding only the operation's layout refuses falls through. Before a round reaches the part, each question is read against NVIDIA's disassembler off the part (`orior protocol cross`, `src/cu/transpiler/vendor_bin_layouts/nvidia`): the carrier (`orior_cubin_run`) writes each container with the part taken out, the disassembler reads it back, and a question it calls an illegal instruction, or a control transfer at the position, is withheld from the part on the live run however the gate read it. The disassembler names no operation and nothing it says enters a form: the gated list is only the exact encodings not to ask. A round's forms are read in two passes, the turns of each form and then the register-runs its turns find, and neither reaches the part before the disassembler has read it (`orior protocol learn`). The turned bits are gathered into runs cut where the fields the part's `.ksc` names end: two adjacent turned bits are one run where one field holds both, the narrowest where fields nest, or none holds either: a guard's bits and a destination's are two runs, and the register pass reads each as its own (`khw_runs_gathered`, checked by `turning_check`). Each round is read as it is made, a round made from the answers before it as much as the first, and a question withheld only for a register past the count its kernel allots is put again with the count that clears it, which changes how it is put and not what it asks; each hold and each count given is a line of the teacher's trace (`run_channel.h`). Where the part's tables are pulled (the vendor's tables), the gate reads each instruction through the vendor's own instruction set as rule 13: an instruction of a class that reads the constant bank is withheld where it reads a bank other than 0, the parameters' bank, the one bank a container of ours carries a section for, or a word ending past that section's size. The offset operand is an immediate of the width the `FORMAT` gives it, `SImm(17)`, its sign bit counted, and the class's field holds the operand's upper bits: the bits the field leaves below it scale the field's value: a field of fourteen bits holds the offset in words of four, and one of sixteen, the loads' `LDC` and `ULDC`, holds the bytes. The read is as many bytes as the class's size operand says, `/SZ_U8_S8_U16_S16_32_64("32"):sz` in the `FORMAT` with the field choosing among them, and four where the class names none. The section is read off the container beside the code section, `.nv.constant0.<kernel>`, the pattern container's as the vendor's compiler sized it, the parameters' words inside it (`cubin_safe/constant.c`, `tables/nvidia_read.c`, checked by `constant_check` and `tables_read_check`). A turn of a constant operand's offset bits is so withheld before the part in place of faulting it with an address. Where the tables are pulled, rules 2 and 3 read each encoding's class off them as well and hold an operation named as a control transfer or a wait whatever the machine file's form calls the encoding (`class.c`): the kernel's own places are passed to the gate as forms with no operation of their own, and its self-branch put at the position, a loop that never ends, is so withheld in place of timing out and faulting the part. Rule 14 reads each class's own conditions on its registers off the tables, `OOR_REG_ERROR` and `MISALIGNED_REG_ERROR`, and holds an encoding that fails one, a register out of range for its width or a 64-bit pair on an odd register: `IMAD.WIDE.U32 R7` and `ULDC.64 UR7`, which the disassembler reads without complaint and the part faults on. The reader judges a condition over the class's fields by operand, the registers' own constants, the register counts and the size operand's choices, and passes over one naming anything else (`tables_class_legal`, checked by `tables_read_check`). These two are the vendor's pipe, its text read before the part is asked; ours is what the part answered as the learned files hold it, the forms of the `.khw`, the answers and the refusals of the `.ksc`, the ruleset of the `.krs`, the record of the `.kqr` and R over them. The verdict's rule names which pipe withheld a question, so that the two are compared. **Measured** on the RTX 3070, sm_86: of the add's 93 turns one is withheld, the flip of bit 91, an illegal encoding the gate's key passed; the part learns the form with that one withheld and no reset (`khw_write`, retained in `sm_86.khw`).
+The assembler sets the scheduler word once for a run, and no turned bit reaches it (`sass_control_safe`). It writes each instruction:
+- to wait on all six barriers;
+- to stall until the soonest read of its operation's result, and the longest where the krs measures no count;
+- to set a write barrier where the operation's result comes back late, and a read barrier where it is a store.
+
+`cubin_safe` holds each instruction that it reads to that stall. The operation's schedule says which those are. It is a property of the operation, which the krs holds beside the scheduler's fields (`sass_operation_schedule`, `sass_machine`). It is not a property of the one encoding that the machine file first saw it with. That encoding sets no write barrier on `LDS`, and no read barrier on any store.
+
+A turned bit lies at 0 to 104, and leaves 105 and up as they were. The safe word is on each flip, and no flip opens a path around a barrier's setter. This closes the scheduler context for a flip probe. There the body is straight-line, and the instruction that set each barrier clears it.
+
+- **Measured** over the tree's CUDA sources, built by NVIDIA's compiler for sm_86 (`monolith_scheduler.md`). That is 72 cubins and 96976 instructions. Our reader named each, and read its bits 105 to 127 through the krs's fields, with no listing.
+  - NVIDIA gives a write barrier at each place to `LDG`, `LDS.64`, `LDS.128`, `S2R`, `S2UR`, `F2I`, `I2F` and `ATOMG`.
+  - It gives one at most places to `LDS`, `MUFU.RCP` and `F2I.FTZ`, and at none to 94 other operations.
+  - A barrier counts its producers, and a wait on it holds until each of them is back. Of 1716 first reads of a late result with its own barrier, a wait on that barrier comes before all 1716. It sits at the reader, or at an instruction before it.
+  - A late result with no barrier from NVIDIA sits behind another of the same operation, out of the same unit. 20 first reads, 16 of `LDS` and 4 of `MUFU.RCP`, sit behind a wait on a later one's barrier. The results come back in the order of their issue.
+  - 6 of `MUFU.RCP` sit behind a wait on an earlier one's barrier, and at least 16 cycles past it.
+  - No first read of a late result is behind no wait.
+  - Each `STG`, `STL`, `ST`, `STS` and `RED` takes a read barrier at most places or each place.
+  - The first read of a fixed result comes no sooner than 4 cycles on all 21 integer operations, timed over 67443 reads. It is 5 on `IMAD.U32`, `IMAD.WIDE` and `IMAD.WIDE.U32.X`, and 6 on `CS2R`.
+  - The safe word waits on all six barriers at each instruction, and that holds each of these.
+  - The published reverse engineering of the scheduler word agrees. Each part from SM75 on has six barriers. Each is a count that its producers raise and a wait drains. Loads that keep their order share one barrier. (Cited from knowledge: the ptxas execution model at gh.evko.io/crucible-notes. Also the control codes of the maxas assembler, github.com/NervanaSystems/maxas/wiki/Control-Codes.)
+- **Measured** on the part. Take a barrier set by an operation whose result is back in a measured count. Nothing ever releases it, and a wait on it does not return. `sass_control_safe` sets none on such an operation. `cubin_safe` refuses one that does (its rule 5).
+  - Take a pair that a link writes and the next link loads through. A read too soon reads it before it is back, and the load ends on an illegal address. The early read is legal, and the address that it reads is none of the question's.
+  - Written by `IMAD.WIDE.U32`, the part refuses the load at stalls 1 and 2, and answers it from 3.
+  - Written last by `IADD3.X` (`wide_add`) or `MOV` (`wide_pack`), it refuses at 1 to 4, and answers from 5. That is `pairs stall`, over each load that the stick holds, with 18 probes a writer.
+  - Each other pair read too soon answers apart, and the part never refuses it.
+
+The gate (`cubin_safe`) reads a turn by its key, and a straight key is not a legal instruction. The key names the operation at bits 0 to 11. The operation's own layout can refuse what the other bits hold. Where the machine file holds no form of a key, the gate passes a turn of it on the key alone. An encoding that only the operation's layout refuses then falls through.
+
+**The disassembler reads each question first.** Before a round reaches the part, NVIDIA's disassembler reads each question, off the part (`imp protocol cross`, `src/cu/transpiler/vendor_bin_layouts/nvidia`).
+- The carrier (`orior_cubin_run`) writes each container with the part taken out, and the disassembler reads it back.
+- On the live run, the app keeps from the part a question that it calls an illegal instruction, or a control transfer at the position. That holds whatever the gate read.
+- The disassembler names no operation, and nothing that it says enters a form. The gated list is only the exact encodings not to ask.
+- The app reads a round's forms in two passes: the turns of each form, then the register-runs that its turns find. Neither reaches the part before the disassembler reads it (`imp protocol learn`).
+
+**Runs follow the fields.** The app gathers the turned bits into runs, cut where the fields that the part's `.ksc` names end.
+- Two adjacent turned bits are one run where one field holds both. Where fields nest, the narrowest counts.
+- They are also one run where no field holds either.
+- A guard's bits and a destination's are two runs, and the register pass reads each as its own (`khw_runs_gathered`, checked by `turning_check`).
+
+**Each round reads as the app makes it.** A round made from the answers before it reads as the first does. A question withheld only for a register past its kernel's count goes again, with the count that clears it. That changes how it goes out, and not what it asks. Each hold and each count is a line of the teacher's trace (`run_channel.h`).
+
+**Rule 13: the constant bank.** Where the app pulls the part's tables (the vendor's tables), the gate reads each instruction through the vendor's own instruction set. It holds back an instruction of a class that reads the constant bank where it reads:
+- a bank other than 0, the parameters' bank. A container of ours carries a section for that bank alone;
+- or a word that ends past that section's size.
+
+The offset operand is an immediate of the width that the `FORMAT` gives it, `SImm(17)`, with its sign bit counted. The class's field holds the operand's upper bits. The bits that the field leaves below it scale the field's value.
+- A field of fourteen bits holds the offset in words of four.
+- One of sixteen, the loads' `LDC` and `ULDC`, holds the bytes.
+
+The read is as many bytes as the class's size operand says. That is `/SZ_U8_S8_U16_S16_32_64("32"):sz` in the `FORMAT`, where the field chooses among them. It is four where the class names none.
+
+The app reads the section off the container beside the code section, `.nv.constant0.<kernel>`. That is the pattern container's, as the vendor's compiler sized it, with the parameters' words inside it (`cubin_safe/constant.c`, `tables/nvidia_read.c`, checked by `constant_check` and `tables_read_check`). Thus the app holds back a turn of a constant operand's offset bits before the part. It does not let it fault the part with an address.
+
+**Rules 2 and 3: control from the tables.** Where the app pulls the tables, rules 2 and 3 read each encoding's class off them as well. They hold back an operation named as a control transfer or a wait, whatever the machine file's form calls the encoding (`class.c`). The kernel's own places go to the gate as forms with no operation of their own. Its self-branch at the position, a loop with no end, is thus withheld. It does not time out, and does not fault the part.
+
+**Rule 14: register conditions.** Rule 14 reads each class's own conditions on its registers off the tables: `OOR_REG_ERROR` and `MISALIGNED_REG_ERROR`. It holds back an encoding that fails one: a register out of range for its width, or a 64-bit pair on an odd register. Examples are `IMAD.WIDE.U32 R7` and `ULDC.64 UR7`. The disassembler reads them with no complaint, and the part faults on them.
+
+The reader judges a condition over the class's fields by operand. It uses the registers' own constants, the register counts and the size operand's choices. It passes over one that names anything else (`tables_class_legal`, checked by `tables_read_check`).
+
+**Two pipes.** These two are the vendor's pipe: its text, read before the app asks the part. Ours is what the part answered, as the learned files hold it:
+- the forms of the `.khw`;
+- the answers and the refusals of the `.ksc`;
+- the ruleset of the `.krs`, the record of the `.kqr`, and R over them.
+
+The verdict's rule names which pipe withheld a question, for a comparison of the two. **Measured** on the RTX 3070, sm_86: of the add's 93 turns, the app holds one back. That is the flip of bit 91, an illegal encoding that the gate's key passed. The part learns the form with that one withheld, and no reset (`orior_khw_learn`, kept in `sm_86.khw`).
 
 ### P10. Absurdity from a part of a set (Q19)
 
-A set of files E holds entries, and a relation R over entries holds of E or does not. R is witnessed where
+A set of files E holds entries, and a relation R over entries holds of E or does not. R has a witness where
 
   R(E) ⇒ R(E′) for every E′ ⊇ E
 
-and it is then a verdict on any part of a set that holds the entries it names. A relation of absence, that no entry of E gives the name x, holds of E and of no E′ holding a file that gives x. Read on a part of a set it is open: no read of a part decides it, and no set is known to be whole.
+and it is then a verdict on any part of a set that holds the entries that it names. Take a relation of absence: no entry of E gives the name x. It holds of E, and of no E′ with a file that gives x. Read on a part of a set, it is open. No read of a part decides it, and we know of no whole set.
 
-- **Witnessed:** a name given twice, the same text under two names, a construct that is one form renamed, names one word apart with texts the same but for their modifiers, a form opening another's literal operands, a construct that reaches itself, a parameter never written, a place no parameter takes, a form with no text, a register's numeric name where a fixed register gives it a name, a row given twice, a name the schema does not name, and a form taking another count of parameters than the schema says. Each is witnessed by the one or two entries it names. A classification's counts and classes are retained within the file they are written in, which is read whole, and that file witnesses them.
-- **Open:** a construct's line writing a name no entry gives, and a name of the schema no entry gives.
-- **Asked of the part:** forms f and g put on cases K are two operations where f(k) ≠ g(k) for some k ∈ K, and that k witnesses it on every K′ ⊇ K. Where f(k) = g(k) for every k ∈ K, their sameness is a relation of absence over the cases, open on every K short of every case, and |K| is its reading, as the survivor count is (Q11). The text witnesses sameness and the part witnesses difference: no answer of the part confirms two names one operation, and no difference of texts confirms two operations.
-- **The reading of a part:** a witnessed R reads 1 where R(E) and gray where not; a relation of absence reads 0 where the name is given and gray where it is not. A set known whole would leave no gray, and no set is known whole.
-- **Maps:** the map from language L to L′ holds, for each name L gives, whether it is one text with another name in L and two in L′ (breaks), two texts in L and one in L′ (collapses), or given in L′ as another type of form, nop, err or construct (type). Each is witnessed by the entries it names. A name L′ does not give is open (absent). **Measured** (Q19): 32 witnessed and 0 open each way between cu's set and sass's.
-- **The bridge:** each language is mapped once, to `Lstar.klq`, and a map between two languages is read through it, M_L′⁻¹ ∘ M_L: n languages take n maps, where read pairwise they take n·(n − 1). **Measured** (`orior protocol write bridge`, `cu.klm` and `sass.klm` with 151 keys each): every name of the 41 the map read directly between cu's set and sass's names is found on the two maps through the bridge, each way. Through the bridge 6 names more each way are one text with another on one side and two on the other, where the other side gives one of the two as another type, which the direct map reads as type alone.
+- **With a witness:** these relations have one. The one or two entries that each names are its witness.
+  - a name given twice, or the same text under two names;
+  - a construct that is one form under a new name;
+  - names one word apart, with texts the same but for their modifiers;
+  - a form that opens another's literal operands, or a construct that reaches itself;
+  - a parameter never written, or a place that no parameter takes;
+  - a form with no text;
+  - a register's numeric name where a fixed register gives it a name;
+  - a row given twice, or a name that the schema does not name;
+  - a form that takes another count of parameters than the schema says.
+- A classification's counts and classes stay within their file. The app reads that file whole, and it is their witness.
+- **Open:** a construct's line that writes a name that no entry gives, and a name of the schema that no entry gives.
+- **Asked of the part:** forms f and g put on cases K are two operations where f(k) ≠ g(k) for some k in K. That k is the witness on each K′ ⊇ K.
+  - Where f(k) = g(k) for each k in K, their sameness is a relation of absence over the cases. It is open on each K short of each case. |K| is its reading, as the survivor count is (Q11).
+  - The text witnesses sameness, and the part witnesses difference. No answer of the part confirms two names as one operation. No difference of texts confirms two operations.
+- **The reading of a part:** an R with a witness reads 1 where R(E), and gray where not. A relation of absence reads 0 where the set gives the name, and gray where it does not. A whole set would leave no gray, and we know of no whole set.
+- **Maps:** for each name that L gives, the map from language L to L′ holds one of three:
+  - one text with another name in L, and two in L′ (breaks);
+  - two texts in L, and one in L′ (collapses);
+  - given in L′ as another type of form: nop, err or construct (type).
+
+  The entries that each names are its witness. A name that L′ does not give is open (absent). **Measured** (Q19): 32 with a witness, and 0 open, each way between cu's set and sass's.
+- **The bridge:** each language maps once, to `Lstar.klq`. A map between two languages reads through it: M_L′⁻¹ ∘ M_L. Thus n languages take n maps, where pairwise they take n·(n − 1).
+  - **Measured** (`imp protocol write bridge`, `cu.klm` and `sass.klm` with 151 keys each). Take the 41 names of the direct map between cu's set and sass's. The two maps find each of them through the bridge, each way.
+  - Through the bridge, 6 more names each way are one text with another on one side, and two on the other. The other side gives one of the two as another type. The direct map reads that as type alone.
 
 ### P11. The ruleset, derived ask by ask (Q4, Q11, Q18, Q19)
 
-A ruleset gives each position σ one form, and each fact of the part one number. Both are derived by putting relations to the part whose right side the host computes, one case at a time, each answer read as P1 reads it. No value is written by hand: a number enters as the answer of the host to a case or as the part's answer to an ask, and every walk over a number runs until the part says no.
+A ruleset gives each position σ one form, and each fact of the part one number. Both come from relations put to the part, whose right side the host computes. They go one case at a time, and P1 reads each answer. Nobody writes a value by hand. A number enters as the host's answer to a case, or as the part's answer to an ask. Each walk over a number runs until the part says no.
 
-**The ask.** A form f is put on a case k beside the answer of the host, h(k):
+**The ask.** A form f goes on a case k, beside the host's answer, h(k):
 
   `f(k) = h(k) ?`
 
-The part gives one of four answers. Alike, where f(k) = h(k). Apart, where it gives another word. Refused, where it ends the run as an illegal instruction, an illegal address or a launch out of resources. Nothing, where no answer comes back. Alike is truthy and the other three are falsy.
+The part gives one of four answers:
+- Alike, where f(k) = h(k).
+- Apart, where it gives another word.
+- Refused, where it ends the run as an illegal instruction, an illegal address, or a launch out of resources.
+- Nothing, where no answer comes back.
 
-A case on which the C of the host traps or is undefined carries no h(k): a divisor of 0, the least value over −1, and a shift by the width or past it. The part's answer to such a case is read and retained, and gates nothing (`refused_<n>` in the host program `orior_klq_identity` writes). Each is judged in the operand's own type: a `signed char` divisor put 0x100 is a divisor of 0.
+Alike is truthy, and the other three are falsy.
 
-**What the host computes.** Every integer question a slice holds, every task of register pressure, and every question the engine writes a chain for: each chain the part is asked is checked against h on every case.
+A case where the C of the host traps, or has no definition, carries no h(k). That is a divisor of 0, the least value over −1, and a shift by the width or past it. The app reads and keeps the part's answer to such a case, and it gates nothing (`refused_<n>` in the host program that `orior_klq_identity` writes). The app judges each in the operand's own type: a `signed char` divisor put 0x100 is a divisor of 0.
 
-**The cases.** Each operand is put through 18 values: 0, 1, 2, 3, and the edges of every width, 0x7F, 0x80, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x100000000 and the three edges of 64 bits. With a third operand of two values, a two-operand form meets 18 · 18 · 2 = 648 cases.
+**What the host computes.** Each integer question that a slice holds, each task of register pressure, and each question that the engine writes a chain for. A check holds each chain asked of the part against h, on each case.
+
+**The cases.** Each operand goes through 18 values:
+- 0, 1, 2 and 3;
+- the edges of each width: 0x7F, 0x80, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF;
+- 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x100000000, and the three edges of 64 bits.
+
+With a third operand of two values, a two-operand form meets 18 · 18 · 2 = 648 cases.
 
 The steps run in order, and each takes what the steps before it found.
 
-**Step 1. The width (Q18).** Before any value is given a register:
+**Step 1. The width (Q18).** Before any value gets a register:
 
   `read(put(0xFF)) = 0xFF ?`  `read(put(0xFFFF)) = 0xFFFF ?`  `read(put(0xFFFFFFFF)) = 0xFFFFFFFF ?`  `read(put(0x1FFFFFFFF)) = 0x1FFFFFFFF ?`
 
-The width w is the widest put that comes back whole, and the next one comes back cut at w. Once add is (Step 2), two more asks must agree with it: x doubled from 1, `x ← x + x`, reads 0 at the w-th doubling and at no doubling before it, and `0xFFFFFFFF + 1 = 0 ?` is alike where w = 32. Where the three do not agree, nothing past this step is asked. **Theory.**
+The width w is the widest put that comes back whole. The next one comes back cut at w. Once add stands (Step 2), two more asks must agree with it:
+- x doubled from 1, `x ← x + x`, reads 0 at the w-th double, and at no double before it;
+- `0xFFFFFFFF + 1 = 0 ?` is alike where w = 32.
 
-**Step 2. Add, by the descent (P2).** The candidates are every form the machine file holds in a two-operand position, operands filled by their types. The descent puts first the case the max candidates fail. Five candidates and add, on four cases:
+Where the three do not agree, no ask goes past this step. **Theory.**
+
+**Step 2. Add, by the descent (P2).** The candidates are each form that the machine file holds in a two-operand position, with operands filled by their types. The descent puts first the case that the most candidates fail. Five candidates and add, on four cases:
 
 | case | h = add | or | xor | and | take | mul |
 |---|---|---|---|---|---|---|
@@ -355,38 +513,49 @@ The width w is the widest put that comes back whole, and the next one comes back
 | `1, 0 → 1 ?` | 1 | 1 | 1 | 0 | 1 | 0 |
 | `0xFFFFFFFF, 1 → 0 ?` | 0 | 0xFFFFFFFF | 0xFFFFFFFE | 1 | 0xFFFFFFFE | 0xFFFFFFFF |
 
-- `1, 1 → 2 ?` fails all five, and it is placed first: the carry out of the low bit is what add holds and no bitwise form holds.
+- `1, 1 → 2 ?` fails all five, and it goes first. The carry out of the low bit is what add holds, and no bitwise form holds.
 - `0, 1 → 1 ?` and `1, 0 → 1 ?` fail a form that drops an operand.
 - `0xFFFFFFFF, 1 → 0 ?` fails a form that saturates at the top, or carries into a 33rd bit.
-- On the ladder's candidates the descent places one or two cases a relation, and every impostor fails at the first or second (**proved**, Q4). The survivors are S(add), and their count is a reading (Q11).
-- At 2w a value is two words, and a form of 2w is a pair of forms of w. `0xFFFFFFFF, 1 → 0x100000000 ?` fails a pair whose two words are added apart (0): the high word takes the carry out of the low.
+- On the ladder's candidates, the descent places one or two cases a relation. Each impostor fails at the first or second (**proved**, Q4). The survivors are S(add), and their count is a reading (Q11).
+- At 2w a value is two words, and a form of 2w is a pair of forms of w. `0xFFFFFFFF, 1 → 0x100000000 ?` fails a pair that adds its two words apart (0). The high word takes the carry out of the low.
 
 **Step 3. Take.** `1, 1 → 0 ?`, `0, 1 → 0xFFFFFFFF ?`, `1, 0 → 1 ?`.
 
-- `1, 1 → 0 ?` fails add (2) and or (1); xor answers 0 and is.
+- `1, 1 → 0 ?` fails add (2) and or (1). xor answers 0, and stands.
 - `0, 1 → 0xFFFFFFFF ?` fails xor and or (1), a form that takes the operands swapped (1), and one that saturates at 0 (0).
-- f(0, 1) ≠ f(1, 0) witnesses that the form does not commute, which add and every bitwise form do.
-- At 2w, `0x100000000, 1 → 0xFFFFFFFF ?` fails a pair whose two words are taken apart (0x1FFFFFFFF): the high word takes the borrow out of the low.
-- −a is 0 − a in a's type, put to take as `0, a`, and no form of its own is asked for it.
+- f(0, 1) ≠ f(1, 0) witnesses that the form does not commute. Add and each bitwise form commute.
+- At 2w, `0x100000000, 1 → 0xFFFFFFFF ?` fails a pair that takes its two words apart (0x1FFFFFFFF). The high word takes the borrow out of the low.
+- −a is 0 − a in a's type, put to take as `0, a`. No form of its own gets an ask for it.
 
 **Step 4. Divide.** `0, 1 → 0 ?`, `1, 1 → 1 ?`, `3, 2 → 1 ?`, `0xFFFFFFFF, 2 → ?`, `1, 0 → ?`.
 
 - `3, 2 → 1 ?` fails a form that rounds (2).
-- `0xFFFFFFFF, 2` is 0 signed, −1 over 2 cut toward 0, and 0x7FFFFFFF unsigned; a form that rounds down gives 0xFFFFFFFF. One case separates the three.
-- `1, 0` and `0x80000000, 0xFFFFFFFF` signed carry no h(k). The part's word on each is retained at the key with the form that gave it. Two forms that give two words there are two operations (P10), and since C leaves the case undefined, either holds as the position's form.
+- `0xFFFFFFFF, 2` is 0 as a signed divide, with −1 over 2 cut toward 0. It is 0x7FFFFFFF as an unsigned divide. A form that rounds down gives 0xFFFFFFFF. One case separates the three.
+- `1, 0` and `0x80000000, 0xFFFFFFFF` signed carry no h(k). The part's word on each stays at the key, with the form that gave it.
+- Two forms that give two words there are two operations (P10). C leaves the case with no definition, and thus either holds as the position's form.
 
 **Step 5. Shift.** `1, 31 → 0x80000000 ?`, `0x80000000, 31 → 1 ?` right, `1, 32 → ?`.
 
-- `0x80000000, 31` right is 1 unsigned and 0xFFFFFFFF signed, which separates the logical shift from the arithmetic one.
-- `1, 32` carries no h(k). A form that clamps answers 0, and a form that wraps answers 1. The case retains the two apart as operations without gating either (Q17: NVIDIA's `.W` wraps, where the precept wraps too).
-- Every case with an h(k) has a count under w, and its low word holds the count. A count stored in two words is put as its low word, and every case with an h(k) answers the same.
-- At 2w, `0x100000000, 1 → 0x80000000 ?` right fails a pair whose two words are shifted apart (0): the low word takes the bits the high word lets go.
+- `0x80000000, 31` right is 1 as an unsigned shift, and 0xFFFFFFFF as a signed one. That separates the logical shift from the arithmetic one.
+- `1, 32` carries no h(k). A form that clamps answers 0, and a form that wraps answers 1. The case keeps the two apart as operations, and gates neither (Q17: NVIDIA's `.W` wraps, where the precept wraps too).
+- Each case with an h(k) has a count under w, and its low word holds the count. A count stored in two words goes as its low word, and each case with an h(k) answers the same.
+- At 2w, `0x100000000, 1 → 0x80000000 ?` right fails a pair that shifts its two words apart (0). The low word takes the bits that the high word lets go.
 
 **Step 6. Compare, and the select that reads it.** `0, 1 → 1 ?`, `1, 0 → 0 ?`, `1, 1 → 0 ?`, `0xFFFFFFFF, 0 → ?` for less-than.
 
 - `1, 1 → 0 ?` fails less-or-equal (1).
-- `0xFFFFFFFF, 0` is 1 signed and 0 unsigned.
-- A test and the select that reads it are one word, asked as one (Q19). The select is the kernel's own store: the store after the position guarded by the predicate the position writes, `@P0 ST [R4.64], R7`, stores the second word where the test holds and leaves the record's fill word where it does not, and P0 is false at the position for every lane that reaches it. A question is put plain and read against the register relations; one that answers none and leaves the second word located on every case, the register the kernel stores untouched, is put again with the store guarded and read against the predicate relations, `same`, `less`, `at_max`, `more`, `at_least` and `apart` (`ladder_predicate`, `khw_round_related`). A predicate form's turns and register pass are put in the guarded kernel, and its runs are read off its own encoding with no question: the predicate field holding P0 is the answer's place, the register fields holding the position's registers the words' places, in the order the form reads them. The vendor's writer names it by the test the relation reads, `LT` `LE` `GT` `GE` `EQ` `NE`, `U32` where it reads the words unsigned, and the join `AND`, its predicate operands in the vendor's order (`mnemonic_nvidia.tsv`), and the ruleset writer writes it as the schema's test word, `test_word_ge` and the rest, `test_signed_word_ge` where it reads the words signed (`frame_forms.tsv`).
+- `0xFFFFFFFF, 0` is 1 as a signed compare, and 0 as an unsigned one.
+- A test and the select that reads it are one word, asked as one (Q19). The select is the kernel's own store: the store after the position, guarded by the predicate that the position writes, `@P0 ST [R4.64], R7`.
+  - It stores the second word where the test holds. It leaves the record's fill word where it does not.
+  - P0 is false at the position for each lane that reaches it.
+- A question goes out plain, and reads against the register relations.
+  - One that answers none, and leaves the second word in place on each case, leaves the stored register untouched.
+  - It goes again with the store guarded, and reads against the predicate relations: `same`, `less`, `at_max`, `more`, `at_least` and `apart` (`ladder_predicate`, `khw_round_related`).
+- A predicate form's turns and register pass go in the guarded kernel. The app reads its runs off its own encoding, with no question.
+  - The predicate field that holds P0 is the answer's place.
+  - The register fields that hold the position's registers are the words' places, in the order that the form reads them.
+- The vendor's writer names it by the test that the relation reads (`mnemonic_nvidia.tsv`). That is `LT` `LE` `GT` `GE` `EQ` `NE`, `U32` where it reads the words as unsigned, and the join `AND`. Its predicate operands come in the vendor's order.
+- The ruleset writer writes it as the schema's test word: `test_word_ge` and the rest, and `test_signed_word_ge` where it reads the words as signed (`frame_forms.tsv`).
 - ISETP joins its test to a second predicate, and the join is part of the form. On sm_86 the test goes to bits 81 to 83 and the joined predicate to bits 87 to 89. Bit 90 is the not of that predicate, and bit 74 is the join: AND at 0, OR at 1. The guarded read reads the test alone only where the join keeps the test as it is: PT under AND, !PT under OR.
 - A seed put with the store guarded takes its predicates from a form of its key in the machine file (`khw_predicates_listed`). P0 goes to the answer's place, and the form's bits go to the predicate with no place. PT in 87 to 89 alone keeps the seed's bit 90 and bit 74. A seed with the join `AND !P3` then reads `AND !PT`, which is never true, and it answers no relation.
 - NVIDIA's listing writes 305 seeds `.AND`, 21 `.OR`, 3 `.AND.EX`, 3 `.OR.EX` and 8 `.U32.AND`. `05f02270`, `ISETP.EQ.AND P0, PT, R8, R3, !P3`, and `06f22270`, `ISETP.EQ.AND P1, PT, …, !P5`, answered none. `04702670`, `ISETP.EQ.OR P0, PT, …, !P0`, settled. The `.EX` seeds `04702710` and `00702310` read the high half of a wide compare and stay `copy`, which is right.
@@ -403,57 +572,90 @@ The width w is the widest put that comes back whole, and the next one comes back
 - **Measured** on sm_86, the seed pass from query190 over the ISETP seeds of NVIDIA's listing (`learn seed isetp_eq.sass --leave none`, query191). The pass asked 100 seeds, and 20 answered a relation and entered the working set. `04702670` settled as `07f02670`, `same`. `05f02270` and `06f22270` answered `copy`, because no form of their key had a tie yet. The `.EX` seeds `04702710` and `00702310` answered `copy`.
 - **Measured** on sm_86, the turns, registers and seed passes, each `--leave all`. The turns pass (query195) turned 18 forms in 13162 queries. The registers pass (query196) wrote 51 forms over the 47 that it found, and tied no form that an earlier pass classified. With `khw_forms_untied`, the registers pass (query197) tied bits 74 and 90 of `07f02670` under the predicate at 87 to 89, in 128 queries. The seed pass (query198) put 12 seeds again with the store guarded, and all 12 answered a predicate relation. Over that machine file, `khw_predicates_listed` puts `05f02270` and `06f22270` as `03f02270`, as `relation_check` holds against the part's `.khw`.
 - **Measured**, `write krs --leave all` over that machine file: `sm_86.krs` holds `test_word_eq where left right = ISETP.EQ.AND {left}, {right}, {lane_number}, P1, {where}, PT`. It comes from the `same` form of key `820c`, and no other line changes. The assembler writes PT in the guard of a line with no guard. The join bit of that form is in the run at 74 to 76. `{lane_number}` writes 0 there, and that is AND.
-- A bool is a relation and no narrowing: `(bool)v` is [v ≠ 0] over the whole of v. `0x100000000 → 1 ?` fails a flag of the low word alone (0), which a byte or a halfword is right to read.
-- A flag read as a word and tested against 0 is the flag: [select(p, 1, 0) ≠ 0] = p on every case. The round trip is a cost to rank (P6) and never a gate, and a reader that does not hold it reads each conditional nested in another again for every reading of the one around it.
+- A bool is a relation, and no narrow cast: `(bool)v` is [v ≠ 0] over the whole of v. `0x100000000 → 1 ?` fails a flag of the low word alone (0). A byte or a halfword is right to read that.
+- A flag read as a word and tested against 0 is the flag: [select(p, 1, 0) ≠ 0] = p on each case. The round trip is a cost to rank (P6), and never a gate. A reader that does not hold it reads each nested conditional again, for each reading of the one around it.
 
-**Measured**, Steps 2 to 6 on sm_86: the engine's chain for every question the host computes, 441 of them, answers alike on all 648 cases and none apart. The 64-bit add, take, bitwise forms, not, negation and both shifts right are among them, each in the two words of NVIDIA's listing, every comparison glued to a second test by `&&` or `||`, and every select over a bool.
+**Measured**, Steps 2 to 6 on sm_86: the engine's chain for each question that the host computes, 441 of them, answers alike on all 648 cases. None answers apart. Among them are:
+- the 64-bit add, take, bitwise forms, not, negation, and both shifts right, each in the two words of NVIDIA's listing;
+- each comparison glued to a second test by `&&` or `||`;
+- each select over a bool.
 
-**Step 7. Two forms, one position (P10).** Forms f and g in one position are put on K. The first k with f(k) ≠ g(k) closes the pair as two operations, and k is retained at the key as its witness. A pair alike on every k ∈ K stays gray, with |K| its reading. A case closes a pair once, and a closed pair is not asked again (P5).
+**Step 7. Two forms, one position (P10).** Forms f and g in one position go on K. The first k with f(k) ≠ g(k) closes the pair as two operations. That k stays at the key as its witness.
 
-**Step 8. The bound in place of a counterexample.** An L* learner asks whether a conjecture is the machine and is given a case apart when it is not. The part gives no such case: K is in for it, as a test suite does ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md)). An operation on words holds no state, and so the bound is on cases and not on states: a form is exact on K and gray past it. A two-operand form of 32 bits has 2^64 cases, and a form apart on a case outside K is found only by adding that case to K. **Measured** at 16 bits: 55 forms on all 65,536 cases against the integers of the host ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md), Status).
+A pair alike on each k in K stays gray, with |K| its reading. A case closes a pair once, and a closed pair gets no second ask (P5).
 
-**Where the questions are bounded.** Each step asks only what the step before it can hold, and each bound is a place the ruleset is gray. Read off the stick's 1016 questions:
+**Step 8. The bound in place of a counterexample.** An L* learner asks whether a conjecture is the machine. When it is not, the learner gets a case apart. The part gives no such case. K stands in for it, as a test suite does ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md)).
 
-- **The cases.** An operand meets 18 values and no other. Between 0x100000000 and 0x7FFFFFFFFFFFFFFF none is put, and a form apart only there is found by no case (Step 8).
-- **The C of the host.** A case it traps on or leaves undefined carries no h(k), and the part's answer there is checked against nothing (Steps 4 and 5).
-- **The types of the host.** The host computes integers alone: 436 questions, and float and double, 398 of the 1016, are asked of nothing. No form of a floating position is derived.
-- **The reading of the engine.** A question the engine cannot write through cu.krs is asked of nothing: 166 besides the floating ones. 35 have no reading, 33 of them a quotient or a remainder, which sm_86's ruleset gives no form for (`err word_div`). 66 are calls or elements cu.krs gives no form for, 30 atomics and 34 statements.
-- **The run channel.** A question carries as many cases as a launch gives threads, up to the 2^20 the host fills, and the run tool gives every case a thread. Every ask of the protocol puts all 648 cases the host computes: the register walk holds each probe to every one of them and reads the last register R252 over 35 asks, 9 alike, 20 refused and 6 withheld by the gate (`KLQ_TRACE` writes each ask and its answer).
-- **The slices.** A context no two questions of the host hold is asked of nothing: 762 of 1113.
-- **Two words.** A 64-bit form is put as two forms of 32 bits as NVIDIA's listing writes it, and the width that would ask it is Step 1, theory.
-- **The walks.** The register walk starts below the top of the field, 255, and the threads stop at the 2^20 the host fills cases for (Step 9).
+An operation on words holds no state, and so the bound is on cases, and not on states. A form is exact on K, and gray past it. A two-operand form of 32 bits has 2^64 cases. Only an added case finds a form apart on a case outside K. **Measured** at 16 bits: 55 forms on all 65,536 cases, against the integers of the host ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md), Status).
 
-**Step 9. The part's numbers, walked until it says no.** These relations are over a number n and not a word. Each holds below a bound and is refused past it:
+**Where the questions have bounds.** Each step asks only what the step before it can hold. Each bound is a place where the ruleset is gray. Read off the stick's 1016 questions:
+
+- **The cases.** An operand meets 18 values, and no other. None goes between 0x100000000 and 0x7FFFFFFFFFFFFFFF. No case finds a form that is apart only there (Step 8).
+- **The C of the host.** A case where it traps, or that it leaves with no definition, carries no h(k). Nothing checks the part's answer there (Steps 4 and 5).
+- **The types of the host.** The host computes integers alone: 436 questions. Float and double, 398 of the 1016, go to nothing. No form of a float position comes out.
+- **The reading of the engine.** A question that the engine cannot write through cu.krs goes to nothing: 166, besides the float ones.
+  - 35 have no reading. 33 of them are a quotient or a remainder, which sm_86's ruleset gives no form for (`err word_div`).
+  - 66 are calls or elements that cu.krs gives no form for: 30 atomics and 34 statements.
+- **The run channel.** A question carries as many cases as a launch gives threads, up to the 2^20 that the host fills. The run tool gives each case a thread.
+  - Each ask of the protocol puts all 648 cases that the host computes.
+  - The register walk holds each probe to each of them. It reads the last register, R252, over 35 asks: 9 alike, 20 refused, and 6 that the gate withheld.
+  - `KLQ_TRACE` writes each ask and its answer.
+- **The slices.** A context that no two questions of the host hold goes to nothing: 762 of 1113.
+- **Two words.** A 64-bit form goes as two forms of 32 bits, as NVIDIA's listing writes it. The width that would ask it is Step 1, theory.
+- **The walks.** The register walk starts below the top of the field, 255. The threads stop at the 2^20 that the host fills cases for (Step 9).
+
+**Step 9. The part's numbers, walked until it says no.** These relations are over a number n, and not a word. Each holds below a bound, and the part refuses it past it:
 
   holds(n) ⇒ holds(m) for every m < n
 
 and the walk reads one bound, the greatest n that holds.
 
-- **The last register.** `holds(R_n) ?`: a chain register written and read back, renamed R_n, in a kernel declaring 255, and the control renames it to the least number nothing uses. The walk goes down from the top of the field below RZ, the name the field's top gives the register that reads 0. n = 254 and 253 are refused as illegal instructions, and 252 is alike: last = 252. **Measured** on the RTX 3070, sm_86 (`orior_klq_identity register`, retained in `sm_86.ksc` as `run answers 000000fc register last`).
-- **The launch.** `run(r, t) ?`: t threads a block, doubled from 1, with r registers declared. The part refuses past a bound at each t, and the walk reads it: on sm_86, task 1006 answers at every count of registers the walk put, up to 255, in blocks of up to 256 threads, at 128 and is refused as out of resources at 129 in blocks of 512, at 64 and is refused at 65 in blocks of 1024, and a block of 2048 threads is refused as an invalid value at every count (`orior_klq_identity curve`, `curve.txt`). That bound is the part's answer and is written nowhere. The host bounds only the threads it fills cases for, 2^20 in all (`CUBIN_RUN_THREADS_MAX`, `cubin_run.c`). **Measured.**
-- **The soonest read.** `alike(w, s) ?`: a chain where writer w's result is read by the very next link, every stall the longest and w's stall s. The stall runs the other way, holds(s) ⇒ holds(t) for every t > s, and holds at 0 on every pair the part answers: stall 0 is no zero cycles. Every stall from 0 to 15 of every pair is put in one round on up to three probes, and the soonest is the least s from which every longer stall answers alike. **Measured** on sm_86 (`pairs stall`, retained in `sm_86.ksc` as `run answers <s> stall <writer> <reader>`): integer, logic, compare and select pairs 4; `IMAD` into `LOP3.LUT`, `PRMT` and `SHF.R.S32.HI` 5; `IMAD.WIDE.U32` into `IADD3` 5 and into a load 3; `ISETP.GE.U32.AND` into `EXIT` 13; `IMAD.WIDE.U32` into `STG.E.64` and `IMAD` into `ISETP.GE.U32.AND` alike at every stall. A pair no chain of ours holds is probed in the arrangements of the `.kdm` that hold it, written at their operator's link: both rotates, `SHF.L.W.U32.HI` and `SHF.R.W.U32`, 4.
-- **The fewest registers.** `alike(T, r) ?`: task T run with r registers declared. r is walked up from the count of registers the chain names until alike, and halved down until not, at one thread a block. A container declaring d gives code R0 to R(d − 3), as the last register gives at d = 255. **Measured** on sm_86: chains naming up to R21, R69 and R197 are refused at 22, 70 and 198 declared, and answer at 24, 72 and 200. A chain naming up to R13 answers at 8 and at 1: under some count the part gives a container more than it declares.
+- **The last register.** `holds(R_n) ?`: a chain register, written and read back, with the new name R_n, in a kernel that declares 255. The control gives it the least number that nothing uses.
+  - The walk goes down from the top of the field below RZ. RZ is the name that the field's top gives the register that reads 0.
+  - The part refuses n = 254 and 253 as illegal instructions, and 252 is alike: last = 252.
+  - **Measured** on the RTX 3070, sm_86 (`orior_klq_identity register`, kept in `sm_86.ksc` as `run answers 000000fc register last`).
+- **The launch.** `run(r, t) ?`: t threads a block, doubled from 1, with r registers declared. The part refuses past a bound at each t, and the walk reads it. On sm_86, task 1006:
+  - answers at each count of registers that the walk put, up to 255, in blocks of up to 256 threads;
+  - answers at 128 in blocks of 512, and gets an out-of-resources refusal at 129;
+  - answers at 64 in blocks of 1024, and gets a refusal at 65;
+  - gets an invalid-value refusal for a block of 2048 threads at each count (`orior_klq_identity curve`, `curve.txt`).
 
-**Step 10. The cost of a task, by the bounced sustain.** c(r, t) is task T's cost, read over 100 launches, at r registers and t threads; the carrier reads it on the driver's event timer, a tick of about half a microsecond, which a task of milliseconds is well above and a form of a few cycles does not (P6). The ask is
+  That bound is the part's answer, and nobody writes it anywhere. The host bounds only the threads that it fills cases for, 2^20 in all (`CUBIN_RUN_THREADS_MAX`, `cubin_run.c`). **Measured.**
+- **The soonest read.** `alike(w, s) ?`: a chain where the very next link reads writer w's result. Each stall is the longest, and w's stall is s.
+  - The stall runs the other way: holds(s) ⇒ holds(t) for each t > s. It holds at 0 on each pair that the part answers. Stall 0 is not zero cycles.
+  - Each stall from 0 to 15 of each pair goes in one round, on up to three probes. The soonest is the least s from which each longer stall answers alike.
+  - **Measured** on sm_86 (`pairs stall`, kept in `sm_86.ksc` as `run answers <s> stall <writer> <reader>`):
+    - integer, logic, compare and select pairs: 4;
+    - `IMAD` into `LOP3.LUT`, `PRMT` and `SHF.R.S32.HI`: 5;
+    - `IMAD.WIDE.U32` into `IADD3`: 5, and into a load: 3;
+    - `ISETP.GE.U32.AND` into `EXIT`: 13;
+    - `IMAD.WIDE.U32` into `STG.E.64`, and `IMAD` into `ISETP.GE.U32.AND`: alike at each stall.
+  - A pair that no chain of ours holds gets a probe in the arrangements of the `.kdm` that hold it, written at their operator's link. Both rotates, `SHF.L.W.U32.HI` and `SHF.R.W.U32`: 4.
+- **The fewest registers.** `alike(T, r) ?`: task T run with r registers declared. The walk takes r up from the count of registers that the chain names until alike. It halves it down until not, at one thread a block.
+  - A container that declares d gives code R0 to R(d − 3), as the last register gives at d = 255.
+  - **Measured** on sm_86: the part refuses chains that name up to R21, R69 and R197 at 22, 70 and 198 declared. They answer at 24, 72 and 200.
+  - A chain that names up to R13 answers at 8 and at 1. Under some count, the part gives a container more than it declares.
+
+**Step 10. The cost of a task, by the bounced sustain.** c(r, t) is task T's cost, read over 100 launches, at r registers and t threads. The carrier reads it on the driver's event timer, a tick of about half a microsecond. A task of milliseconds is well above that, and a form of a few cycles is not (P6). The ask is
 
   `c(r, t) ≤ hi ?`
 
 against a band B = [lo, hi] read at the fewest registers:
 
-- An ask inside B sustains it. B holds after 5 asks in a row land inside it without widening it.
-- An ask past B is falsy only where it lands past B twice with the baseline asked between them landing inside B. Where the baseline strays, B widens to hold it and the count starts again.
-- knee(t) = the least r with c(r, t) past B, found by bisection over r, which reads one bound where c(·, t) past B holds of every r above it.
-- Each t is walked, doubled from 1 until the launch is refused (Step 9), and the curve of a task is its knees against t. **Measured** on task 1006 at one thread: 1.80 ms up to r = 128, 2.11 ms at r = 129, 3.04 ms at r = 192.
+- An ask inside B sustains it. B holds after 5 asks in a row land inside it, with no widen.
+- An ask past B is falsy only where it lands past B twice, with a baseline ask between them that lands inside B. Where the baseline strays, B widens to hold it, and the count starts again.
+- knee(t) is the least r with c(r, t) past B. A bisection over r finds it. That reads one bound, where c(·, t) past B holds of each r above it.
+- The walk takes each t, doubled from 1 until the part refuses the launch (Step 9). The curve of a task is its knees against t. **Measured** on task 1006 at one thread: 1.80 ms up to r = 128, 2.11 ms at r = 129, 3.04 ms at r = 192.
 
-**Step 11. The ruleset.** For each position σ the survivors S(σ) of Steps 2 to 7 are ranked by P6, and the position is given c_1 where m_c2 − m_c1 > s and retains its form where not. Steps 1, 9 and 10 give the part's numbers: the width, the last register, the bound on a launch, and each task's knees. Each is retained with the part and the size it was read on (Q10), in the part's `.ksc`.
+**Step 11. The ruleset.** For each position σ, P6 ranks the survivors S(σ) of Steps 2 to 7. The position gets c_1 where m_c2 − m_c1 > s, and keeps its form where not. Steps 1, 9 and 10 give the part's numbers: the width, the last register, the bound on a launch, and each task's knees. Each stays with the part and the size of its read (Q10), in the part's `.ksc`.
 
 ### P12. Categories, and the coherence set C* (P10, P11)
 
-The ruleset L* of one known language is finite: the language holds finitely many forms, and P11 decides each on finitely many cases. The set of all of them is not finite:
+The ruleset L* of one known language is finite. The language holds finitely many forms, and P11 decides each on finitely many cases. The set of all of them is not finite:
 
   L_all = {C*, L_1, L_2, …}
 
-C* is our coherence. It is made of the categories we understand, each a pool of questions split from the others by what its questions ask. Our coherence has limits, and C* runs past them toward the edge of human coherence. Where we have no category, the system answers for itself.
+C* is our coherence. It holds the categories that we understand. Each is a pool of questions, split from the others by what its questions ask. Our coherence has limits, and C* runs past them toward the edge of human coherence. Where we have no category, the system answers for itself.
 
 | set | category | meta |
 |---|---|---|
@@ -490,21 +692,26 @@ C* is our coherence. It is made of the categories we understand, each a pool of 
 | E_Lγ | evaluation | interaction & context management |
 | EM_Lγ | emphasis | interaction & context management |
 
-**A category.** A category c is a pool of questions Q_c with its own cases K_c, its own answerer h_c, and its own bounds. h_c is the host where the host computes c, and nothing where it does not. The pools split the questions, each question in one pool:
+**A category.** A category c is a pool of questions Q_c. It has its own cases K_c, its own answerer h_c, and its own bounds. The answerer h_c is the host where the host computes c, and nothing where it does not.
+
+The pools split the questions, with each question in one pool:
 
   Q = ⋃_c Q_c,  Q_c ∩ Q_d = ∅ for c ≠ d
 
-Each pool is learned as L* learns a language (P11): an ask a case, and K_c in place of a counterexample.
+The app learns each pool as L* learns a language (P11): an ask a case, and K_c in place of a counterexample.
 
-**Open-ended.** No set of categories is known whole (P10). A category added is a pool asked as the others are, and a question no category holds is retained gray, never thrown out. The flow retains the unknown.
+**Open-ended.** We know of no whole set of categories (P10). An added category is a pool, asked as the others are. A question that no category holds stays gray, and never goes away. The flow keeps the unknown.
 
-**Relational: never wrong, never whole.** Every question at its root is a relation over forms and cases. A witnessed answer holds on every set holding the entries it names (P10). A category, a case or a language added never undoes it, and a concept read so is never wrong. A relation of absence stays gray on every part, and no reading is whole, ever.
+**Relational: never wrong, never whole.** Each question at its root is a relation over forms and cases. An answer with a witness holds on each set with the entries that it names (P10). An added category, case or language never undoes it, and a concept read so is never wrong. A relation of absence stays gray on each part, and no reading is ever whole.
 
-**The language bounds itself to the answerer's rules.** A form enters a ruleset only where the part answers it (P7, P8). What the part refuses, what it never answers and what no category asks stay gray. The ruleset is the answerer's rules as far as the questions reach.
+**The language bounds itself to the answerer's rules.** A form enters a ruleset only where the part answers it (P7, P8). What the part refuses, what it never answers, and what no category asks stay gray. The ruleset is the answerer's rules, as far as the questions reach.
 
-**We fill part of C*.** The filled part is every category with an answerer and a reading. We build to fill more: each form the part answers is a form to build the next question with (P8).
+**We fill part of C*.** The filled part is each category with an answerer and a reading. We build to fill more. Each form that the part answers is a form to build the next question with (P8).
 
-**Measured**, the stick's categories on sm_86. Each category is a pool. A question is written where the engine reads it through cu.krs, checked where the host computes it, and alike where the part answers it as the host does on all 648 cases:
+**Measured**, the stick's categories on sm_86. Each category is a pool. A question counts as:
+- written where the engine reads it through cu.krs;
+- checked where the host computes it;
+- alike where the part answers it as the host does, on all 648 cases.
 
 | category | questions | written | checked | alike |
 |---|---|---|---|---|
@@ -530,24 +737,46 @@ Each pool is learned as L* learns a language (P11): an ask a case, and K_c in pl
 | call | 4 | 0 | 0 | 0 |
 | all | 1016 | 452 | 441 | 441 |
 
-Every bound of P11 is a row of this table. A category with no answerer, the floating ones and the intrinsics, holds nothing. built-in is written and not checked: the host computes no built-in. None is apart. Every question checked answers without error, and every other question stays gray.
+Each bound of P11 is a row of this table. A category with no answerer, the float ones and the intrinsics, holds nothing. The category built-in has its writes, and no check: the host computes no built-in. None is apart. Each question checked answers with no error, and each other question stays gray.
 
-**A floating category's answerer.** The host gives a floating question no single answer, only what exact arithmetic gives. For two operands of width w, the exact value v of the operation is computed on exact numbers, and its two neighbors of width w bracket it, down(k) ≤ v ≤ up(k). The ask is a relation over the bracket:
+**A float category's answerer.** The host gives a float question no single answer, only what exact arithmetic gives. For two operands of width w, the host computes the exact value v of the operation on exact numbers. Its two neighbors of width w bracket it: down(k) ≤ v ≤ up(k). The ask is a relation over the bracket:
 
   `f(k) ∈ {down(k), up(k)} ?`
 
-- A part's answer outside the bracket is apart, a wrong operation on every part.
-- Inside it, which end the part takes is the part's own rule. Read across the cases, the ends it takes give its rounding, to the nearer with ties to even or toward 0, and no rounding is written by hand.
-- A v the bracket holds exactly, down(k) = up(k), is a case with one answer and gates as an integer case does.
-- The exact double is a mantissa and an exponent, m · 2^e, each lane its own exponent. Its sum, difference and product are exact, and its cut to width w retains both ends (`edouble_record`, `includes/exact_types/integerfloats/edouble`).
-- **Theory.** The floating categories hold nothing until the stick's floating questions are put this way.
+- A part's answer outside the bracket is apart: a wrong operation on each part.
+- Inside it, the part's own rule chooses the end. Read across the cases, the ends that it takes give its round: to the nearer with ties to even, or toward 0. Nobody writes a round by hand.
+- A v that the bracket holds exactly, down(k) = up(k), is a case with one answer. It gates as an integer case does.
+- The exact double is a mantissa and an exponent, m · 2^e, with each lane its own exponent. Its sum, difference and product are exact. Its cut to width w keeps both ends (`edouble_record`, `includes/exact_types/integerfloats/edouble`).
+- **Theory.** The float categories hold nothing until the stick's float questions go out this way.
 
 ### P13. The sets, open-ended, and what they collapse (P2, P5, P10, P11, P12)
 
-Every set below is open. No set is known whole (P10), and an entry added is asked as the others are.
+Each set below is open. We know of no whole set (P10). An added entry gets the same asks as the others.
 
-- **The categories.** C* = ⋃_c c, and a category is a pair c = (asked, answerer). The asked side is gnascor's thing and doing words, the tables of [gnascor.md](../../../src/cu/transpiler/gnascor.md), and the sets of our coherence below, which those tables file among their thing, doing and gluing words. Each such set is named `<n>_coherence`, its stem what it holds. The answerer side is one of the types below. Each category has a clear operational line, and where two categories blur, the blur is another category.
-- **The tree.** The sets are nodes of one tree of linked nodes. Each node is one equality test, and each set is the node of everything beneath it, a set of sets where it holds others. A node with more than two members is a binary tree in the first-child, next-sibling form: the first link goes down into the set, and the next goes to the member beside it. A sibling link between two members is their negation. A fact one node holds and several parents read, the statement, is one node linked from each, and its answer is written there once. A fact of more than one part is a set of its own, each part a member: a set that holds two types of thing is a clump, and it splits into a set for each. A set needs no name: its relation is its identity, the concept below. The metas are internal nodes: each says why an entry sits where it does, a pair hangs from every meta its tests read, and each is written above the set the pair is read into. The sets are our coherence, and a language is read through them by its relational map to them alone. `unknown_coherence` ends every set: an entry no answer has read further down stays there, a member of every set beneath. Read on this tree, the 25 pairs one text but for a modifier are 15 edges of the statement, 6 edges across the line from an equality to an order, 2 edges within order, swap and strict against inclusive, and 2 duals. The decoder reads all 15 into `statement_coherence`: two readings of the same bits under two statements agree wherever every value the link reads fits every statement, below the top of a byte read signed, and a pair alike on every such case and apart past them is the statement's. The values are those the part holds at the link, and a put with no read of them is read into no set.
+- **The categories.** C* = ⋃_c c, and a category is a pair c = (asked, answerer).
+  - The asked side is gnascor's thing and doing words, the tables of [gnascor.md](../../../src/cu/transpiler/gnascor.md). It is also the sets of our coherence below, which those tables file among their thing, doing and gluing words.
+  - Each such set has the name `<n>_coherence`, with a stem that says what it holds.
+  - The answerer side is one of the types below.
+  - Each category has a clear operational line. Where two categories blur, the blur is another category.
+- **The tree.** The sets are nodes of one tree of linked nodes. Each node is one equality test. Each set is the node of all beneath it, a set of sets where it holds others.
+  - A node with more than two members is a binary tree in the first-child, next-sibling form. The first link goes down into the set, and the next goes to the member beside it.
+  - A sibling link between two members is their negation.
+  - The statement is a fact that one node holds and several parents read. It is one node, with a link from each, and the tree writes its answer there once.
+  - A fact of more than one part is a set of its own, with each part a member. A set that holds two types of thing is a clump, and it splits into a set for each.
+  - A set needs no name. Its relation is its identity, the concept below.
+- **The metas.** The metas are internal nodes. Each says why an entry sits where it does.
+  - A pair hangs from each meta that its tests read.
+  - The tree writes each meta above the set that the pair reads into.
+  - The sets are our coherence. A language reads through them by its relational map to them alone.
+  - `unknown_coherence` ends each set. An entry that no answer read further down stays there, as a member of each set beneath.
+- **The 25 pairs.** Read on this tree, the 25 pairs that are one text but for a modifier fall as follows:
+  - 15 edges of the statement;
+  - 6 edges across the line from an equality to an order;
+  - 2 edges within order: swap, and strict against inclusive;
+  - 2 duals.
+- **The decoder.** It reads all 15 into `statement_coherence`. Two readings of the same bits under two statements agree wherever each value that the link reads fits each statement. That is below the top of a byte read as signed. A pair alike on each such case, and apart past them, is the statement's.
+
+  The values are those that the part holds at the link. A put with no read of them reads into no set.
 
 ```
 equality_coherence                every ask: f = g over K
@@ -637,40 +866,190 @@ equality_coherence                every ask: f = g over K
 └─ unknown_coherence
 ```
 
-- **When a language is read.** A language is read through our coherence where its program builds: written from the rules the query has read, it answers alike with the host on every case. `unknown_coherence` empty at every node the program's path passes is the same condition. Where the program does not build, either the question was malformed, the part refusing the ask as it was written, or an entry the program needs is still in `unknown_coherence`, and the query runs another cycle. L* stays open: no set is known whole (P10), a language added brings its entries in at `unknown_coherence`, and a program built closes the path it reads and no other.
-- **Every cycle ends.** A cycle ends in one of three ways, and each is bounded. An entry moves down a node, and a path of the tree is finite. A question comes back malformed, refused, nothing or withheld, and its path stops with the part's reason. A built program answers apart at a case, and that case moves an entry: R holds every ask, and no ask is put twice. The cases K_c grow to test our coherence, each added by the descent (Collapse 4), and a run grows only by the cases added. Where a program does not build, the query says which of the three stopped its path: the question to put otherwise, the node still in `unknown_coherence` to ask next, or the case and the link the program answered apart at.
-- **Folding.** `folding_coherence` is internal: our coherence checked against itself. Where the tests grow past what the cycles settle, the tree is read for tests that answer one another, and each is factored out and asked once. One ask at a node answers both members a sibling link joins, its negation the other. `lt` answers `gt` across the swap. The statement is asked once at its node, and every parent linking it reads that answer. `zero` is `eq` at 0. What folds is the testing across nodes, and no entry and no answer is lost to it. The decoder writes `folding_coherence` above every pair whose concept another pair shares: one ask answers both.
-- **Every set.** Our coherence is these sets, `equality_coherence` the root of all of them. The decoder writes `qualifier_coherence`, `modifier_coherence`, `statement_coherence`, `negation_coherence`, `witness_coherence` and `unknown_coherence` as the sets a pair's answers read it into, and `comparison_coherence`, `equality_coherence`, `order_coherence`, `operation_coherence`, `commutative_coherence`, `verb_coherence`, `range_coherence`, `vector_coherence`, `control_coherence` and `switch_coherence` as the categories its two texts read it into before any ask, all beneath its verdict in the order of the tree. `concept_coherence <hash>` and `intent_coherence <value>...` come beneath them, and `structural_coherence`, `syntactic_coherence`, `pragmatic_coherence`, `data_quality_coherence`, `noise_coherence` and `folding_coherence` above them as its metas. A text settles nothing: a pair the texts read into a category and no answer reads into a set is in that category's `unknown_coherence`, and is written with both. `timing_coherence` is named, with its line below, and no test writes it yet: its tests are the timed asks. A set grown from answers and named by no word is keyed by its concept. An entry is a member of every set and every meta a test reads it into, each membership a light of its own on the switchboard: a pair read into two sets is written beneath both, never folded into `unknown_coherence`, and is in that set only where no test reads it into any.
-- **The concepts.** `concept_coherence` holds the concepts, each a product: whether the two forms write one value or two on each case, as a function of the values the form reads there, alike, apart or both at each combination of them, written beneath the pair as `concept_coherence <hash>` (`concept_product.h`). The values are the part's own, read at the form: the carrier is cut just before the form for each value it reads, and just after it for each form's product, and the value stored in place of its answer. A concept cares for nothing that made it. The links of a carrier before the form and after it are deltas of their own, and a product read through any carrier is the same where the values are those the cases are made of. A product is a concept once it is whole, a row at every combination of those values, a register and its `.hi` one wide value: a part of a product is not yet any one concept, and the query puts the pair on past its first case apart, at each link that reads the form in a shape no link read before, until the product is whole or every branch is put or steered off. The links are walked in bands of one delta, the nearest first, and each band is a steer: truthy where a put in it adds a row that came back one way, signal, and falsy where its puts add none or only rows that came back both ways, noise. A truthy band steers on to the next, and a falsy band past the first case apart steers off every farther one. The cycle loops while the product is not whole and a branch is left, and ends where it is whole, where the question is malformed, or with every branch put. A product the question's cases leave short of whole is put at each new shape over every combination of the values the cases are made of, all three operands through them, run by run. The form's reads are taken in the order it names its parameters, a parameter the chain binds to a literal read as that literal, so that every carrier of the form reads one set of values; a parameter inside `[` and `]` says where the form reads and is none of them. Two pairs of one product are one concept whatever names them and whatever language wrote them, and a word, where one is given, is a key on the identity as a language's `.klm` keys its names to the bridge. `signed_word_shr` is one such: shifting a signed word right is a concept, whatever chain holds it.
-- **The rounds.** Each pair is put in a thread of its own, and the pairs take turns in the order of the bridge, each running until it asks or is put. Once every pair left has asked, the round's asks go to the part together (`run_channel_ask_many`): the mundane in one process, and each dangerous one, a stand-in that reads or writes memory through an address or sends control elsewhere, in a process of its own. A mundane ask the part refuses ends its process, its ending is its answer, and the asks after it are carried again. No ask of a round waits on another's answer, since a pair asks its next only once its last is answered, and what depends on an answer is asked in a round after it. A round is a pass, and the rounds loop while a pair is left to put. Every mode plans its questions in tiers the same way: each question that waits on no answer but the tier's before it is written before any is put, and a tier is one round. `cost` is one round, every arrangement's check and its clock and each link's clock alone (6140 questions); `stall` is two, every chain at the longest stalls, then every stall of every probe of every pair (5058 questions, 43 s with the record answering what it holds). A round is carried 1024 questions to a process, for the memory each holds while it is put. Every answer is keyed by its question's identity, its code, registers, shape, launches and cases, in the part's query record, `sm_86.kqr`, and an ask of an identity stored is answered from there, in this cycle or any later one: the earliest identity of a chain is asked once and read from then on. The record ends with each pair and its verdict, and an open pair is the question a further pass takes up.
-- **The choices.** Every choice a put makes at a link is written to the log as `choice <flags> <link>`, the flags of the trace's table (`includes/file_defs/klq/query_trace.tsv`) that hold there ORed into one word: a link nothing reads after, the carrier's own, written as it was, not assembled, steered off, of a shape read before, alike, apart or refused, and the put's own end, a const stop, a parameter of the stand-in with no argument, a stand-in the ruleset cannot write, or a form at no link. The table is the only place a flag is named: `orior_klq_identity` and `orior_klq_decoder` both read it, and the decoder writes the choices of every put and, for each pair the part answered nothing of, how many of its links carried each flag, the question a further pass takes up. **Measured**, seed 1, the twelve pairs asked nothing: `thread_idx_x` and `block_idx_x` are at 441 links, every one the carrier's own, and their `y` and `z` forms and every extent at no link; `wide_pack` and `wide_from_word` at 22, all the carrier's own; `wide_mul_word_add` against `wide_mul_word` at 882 of the carrier's own and 10 the stand-in writes as they was; and `test_wide_ne` against `test_word_nonzero` gives a parameter no argument either way round.
-- **The lower witness.** A pair whose puts asked nothing either way round, neither form located at a link that carries the cases, is put at the links of a third form: the first of the bridge's keys whose parameters name every parameter of both and that is at such a link (`witness <form> <form> <third>` in the log). Both forms are in at each of its links with the arguments its link gives by name, the part answers both over the cases, and the two answers are checked against each other: f and g on K are two operations where f(k) ≠ g(k) for some k (P10). A pair the lower witness answered, alike or apart, is known: the decoder reads it out of `unknown_coherence` into `witness_coherence`. The first case apart closes the pair, written `closed <link> <case>-><first>/<second>`; alike on every case leaves it open with its count of cases. A link of a shape read before is passed over, and so is one whose writing reaches nothing the part answers, where both stand-ins answer as the chain did as it was. Two forms that read nothing but the register they write answer the same at every link, and the first link left answers them. A parameter the third form's link gives no argument takes one through the pair's binding, what the other form writes in its place, and two stand-ins the binding writes as one text ask nothing. **Measured**, seed 1: ten of the twelve pairs asked nothing are put at `word_add` or `word_mul_add`, nine close and one stays open alike. `wide_pack` against `wide_from_word` is put at `word_copy`'s links through its binding, `low` the other's `from` and `high` `RZ`: at the 4 links that reach what the part answers it writes as `wide_from_word` writes, and it stays open, since only a link that gives a `high` other than `RZ` parts them. `test_wide_ne` against `test_word_nonzero` names parameters no third form gives, and no binding joins them.
-- **The intents.** `intent_coherence`, a meta: our intent, imposed. We know the patterns we write in, and a value a form writes of its own says what the form is for: `MOV R12, 0x20` writes the warp's size. The carrier's own links, the thread's index, the case's index, the bound and the addresses, are read off the shape every carrier of ours has, and are intent of the same type. The values a pair's two forms write as the ruleset gives them are written beneath it, `intent_coherence <value>...`, and each is put to the pair's product with every case value: the warp's size against a copied word agrees only where the word is 0x20, and the pair is a qualifier's, 0x20 its qualifier. A value the chain binds into a form's parameters is the chain's and enters no concept. Intent steers where the query looks and settles nothing: an entry stays in `unknown_coherence` until an answer reads it down, and since that set is a member of every set, intent imposed never poisons it.
-- **The structures.** `structural_coherence`, a meta: one form is the other with a parameter bound. The two texts are read token for token, each parameter a marker, and where one writes a literal in place of a parameter of the other and every other token is the same, the two are one structure: `test_word_zero` is `test_word_eq` with its right operand `RZ`, `test_signed_word_negative` is `test_signed_word_lt` at `RZ`, `wide_from_word` is `wide_pack` with its high word `RZ`, `word_from_byte` is `word_bitand` at `0xff`. The query puts such a pair with the parameter bound, each of the stand-in's parameters given by what the form writes in its place, and writes the binding beneath the put in the log, `binds <parameter>=<literal>`.
-- **The syntaxes.** `syntactic_coherence`, a meta: the two forms are two operations, their first words apart up to the first `.`, one meaning written twice. `thread_idx_x` is `S2R` and `word_copy` is `MOV`.
-- **The pragmatics.** `pragmatic_coherence`, a meta: both forms read what the launch gives, a thread's or a block's number from a special register or an extent from the constant bank below the parameters, and each means what the launch makes it. Our launches have one axis and no question reads `y` or `z`: no form across axes is at a link of its own that carries the cases, and the lower witness puts each pair at a third form's link instead, and in a launch of one axis `y` and `z` read 0 and 1. Their meaning is the launch's, and `vector_coherence` holds them once launches of more axes are put.
-- **The data's quality.** `data_quality_coherence`, a meta: the pair was answered and the cases could not make its product whole, a value the product needs that no case reaches as it was loaded. `word_mul_add` against `word_mul` reads its addend off the third operand of a case, which holds two values.
-- **The noise.** `noise_coherence`, a meta: a row of the product came back both alike and apart, decided by something outside the values the form reads. `thread_idx_x` against `word_copy` agrees where the word read is the lane's own index, and which case a lane holds is the carrier's. Signal is the small part and noise the large: the decoder writes, for every set, its pairs, those a whole product names, and the rows of their products that came back one way against those that came back both ways.
-- **The qualifiers.** `qualifier_coherence`, a category of C*: a statement x that qualifies the result of a statement y, the condition under which y's result is. Each is asked as y with x against y alone. On every case where x holds the two answer alike, and on a case where x fails y's result does not hold: a pair of them closes only at a case where x fails. `LDG.E.CONSTANT` against `LDG.E`, `ld.global.nc` against `ld.global` in PTX, qualifies a load by nothing writing the memory it reads while the kernel runs, and the C of both is one text. Every carrier holds that, the two answer alike and the pair stays open, and it closes only on a carrier that breaks it, which the C leaves undefined. Whether a load may be const is read off its chain, a store to the memory it reads, and once the chains are ordered each load's slice settles it. The put stops at its first link alike and the question stays open: where the rest of a chain fails, the pair is asked again for a lower identity to witness it. A flag glued to a test qualifies it the same way, `test_word_nonzero_and` against `test_word_nonzero` closing at a case where the flag fails, and so do `if` and `unless` on a doing word and `atomic`, no other thread coming between. The statement x is a condition, a flag: an operand one form names and the other does not that carries a value, the value `word_copy` copies or the addend of `word_mul_add`, is what the result is made of, and qualifies nothing.
-- **The modifiers.** `modifier_coherence`, a category of C*: a word that changes what a form reads, writes or does, asked as the form with it against the form without it. Where the two differ both results are, and a pair of them closes at its first case apart: `global_load_signed_byte` against `global_load_byte` closes at `0080:00a0`, and `signed_byte` is the thing it reads. A modifier qualifies nothing. Each pair of `Lstar.klq` whose two forms are one text but for their modifiers is an entry of `qualifier_coherence` or of `modifier_coherence`, and the case it closes at sorts it: a case where x fails is a qualifier's, and a case where both results are is a modifier's. A pair open on every carrier is a qualifier's.
-- **The vectors.** `vector_coherence`, a category of C*: a word whose answer changes with where a lane sits and the shape of its launch, and never with the case it is given: `thread`, `block`, `grid`, `idx`, `dim` and `warp`, each taken at `x`, `y` or `z`. It is asked over launch shapes and not over K. The texts read a pair into it where either form reads a thread's or a block's number or an extent, and into `pragmatic_coherence` as well where both do. Put by the lower witness at a link of `word_add` in launches of blocks of 256 threads, `block_idx_z` and `block_idx_y` answer alike on every case, both 0 in a launch of one axis, and stay open; every other pair across axes closes at its first case apart: `thread_idx_y` and `thread_idx_z` against `thread_idx_x` at the second lane, `block_idx_y` and `block_idx_z` against `block_idx_x` in the second block, `block_dim_y` and `block_dim_z` against `block_dim_x`, 1 against 256, and `grid_dim_y` and `grid_dim_z` against `grid_dim_x`, 1 against 3.
-- **The ranges.** `range_coherence`, a category of C*: a part or a place, a description of range, which piece of one whole a form gives: `low`, `high`, `first`, `middle`, `last`, `left` and `right`. The parts of one whole put together give the whole, an entry of I (Collapse 3): `word_mul_low` with `word_mul_high` is `wide_mul`, and `word_add_first`, `word_add_middle` and `word_add_last` are a chain of one add. The texts read a pair into it where either form names a parameter at its `.hi`, working a wide value in its pieces, the low word first and the high after it.
-- **The comparisons.** `comparison_coherence`, a category of C*: a relation between operands that gives a flag, `lt`, `le`, `gt`, `ge`, `eq`, `ne`, and against 0 `zero`, `nonzero` and `negative`. Each is tied to the others by entries of I: lt(a, b) = gt(b, a), ne = ¬eq, and `zero` is `eq` against 0. The pairs `test_word_ne` and `test_word_nonzero`, `test_word_eq` and `test_word_zero`, `test_signed_word_lt` and `test_signed_word_negative`, `test_wide_eq` and `test_wide_zero`, and `test_wide_ne` and `test_word_nonzero` are each a comparison against an operand beside the same comparison against 0. The first four are `structural_coherence`, put with the operand bound to `RZ`, and each closes at a case whose operand is not 0: `eq` against `zero` and `ne` against `nonzero` of a word are one concept. The last is a wide against a word, two lines against one, and no token reading joins them. It holds two sets, and the statement is the line between them. The texts read a pair into `comparison_coherence` where both forms set a flag by a `SETP`, into `equality_coherence` beneath it where every condition the two test is `EQ` or `NE`, and into `order_coherence` where one is `LT`, `LE`, `GT` or `GE`.
-- **The equalities.** `equality_coherence`, a part of `comparison_coherence`: a distance from n of 0 or not 0, n any value, `eq` and `ne` at the other operand and `zero` and `nonzero` at 0. It needs no statement of reference: two words are equal under every reading of their bits, and gnascor's tests have no signed row for any of them. Equality is purely relational, and maps directly to the relational assembly: every verdict of the protocol is an equality over cases, alike or apart, and Collapse 1's integer case is f(k) = h(k).
-- **The orders.** `order_coherence`, a part of `comparison_coherence`: `lt`, `le`, `gt` and `ge` at the other operand and `negative` at 0. Each needs a statement of reference for one thing to be less than another, a sign and a width, and no answer has given one. Its entries are `unknown_coherence` until the part reads the statement out. The statement is the delta between the two parts: `test_signed_word_lt` against `test_word_lt` is apart in the statement alone, `ISETP.LT` against `ISETP.LT.U32`, and the decoder reads the pairs apart in a statement, or across the line from an equality to an order, into `modifier_coherence`, where the statement is what moved. The floating bracket of Collapse 1 is order as well, the end the part takes its rounding.
-- **The operations.** `operation_coherence`, a category of C*: a form that computes a value from its operands, a shift, an add, a multiply, a bitwise or a floating operation. An operation is one whatever its scale: a shift of a bit, of a word and of many words is a shift, and `signed_word_shr`, `word_shr`, `signed_wide_shr` and `wide_shr` are all of it. The texts read a pair into it where either form's opcode computes, `IMAD.MOV`, which moves a value, apart.
-- **The commutations.** `commutative_coherence`, a category of C*: a form that gives one value with its first two sources taken either way round, an add, a multiply, a least or a max, an equality, and a bitwise table whose bits at a = 1, b = 0 and at a = 0, b = 1 agree: `LOP3.LUT` at `0xc0` is an and, and commutes. The texts read a pair into it where either form's every instruction commutes. One ask answers a form with its sources in both orders, a fold.
-- **The verbs.** `verb_coherence`, a category of C*: a doing word that computes no value, tests nothing and sends control nowhere, a load, a store, a move, a copy or a read of a special register. The texts read a pair into it where either form does one: `global_load_word` against `global_load_constant_word` is two loads.
-- **The negations.** `negation_coherence`, a category of C*: a word that, taken twice, gives back what it was given, x(x(y)) = y on every case: `neg`, `not`, a predicate's `!`, and `unless`, which is `if` negated. On the tree a negation is the sibling link between the two members of one node, and the decoder reads it off a pair of forms of a flag that name the same operands and answer apart whatever the link reads: every case apart, or apart only where words the link does not read decide it.
-- **The timings.** `timing_coherence`, a category of C*: every time the part gives, retained in one place. The stall is the soonest a result is read, walked down on the part (Step 9) with the barriers and the waits that hold a read until its result is back (P9). An operation's time is read off the curve of a task, its knees against the registers and the threads (Step 10). A vector's time is the delta of one step along it: the simplest asks put in orders drawn from a seed, one register, one lane or one operand of a case more, and the delta between the orders the cost of the step. No time is written in: each is read as a delta between orders or between steps, and a time no answer has given is `unknown_coherence`.
-- **The vectors of an ask.** An ask enters the part through its vectors, a register, an address, a lane: the registers it declares, the operands of a case its code loads, and the lanes it is put over, a case a lane. Its magnitude is how much of each it takes. The query asks the simplest first, at the least magnitude, the registers its chain names, and walks up only where the part refuses the least and answers the max. Carriers of one magnitude are put in an order drawn from a seed, and the delta between the orders is the cost `timing_coherence` holds.
-- **The controls.** `control_coherence`, a category of C*: what decides which form runs next, in its parts. The transfer is what is done, `exit`, `return`, a branch; the loop is the way back and the label it goes back to; the condition is what it is done under, `if` and `unless`, one node that the qualifiers' guard links to, since a guard qualifies a result and conditions a transfer; the target is where it goes, a `label`; and the dispatch is a state's next, `state_dispatch` and `state_next` where a target clocks a lane a state at a time. The texts read a pair into it where either form exits, returns, branches, calls or sets a convergence.
-- **The switches.** `switch_coherence`, a category of C*: a word no case reads that places the forms a case does read, `open`, `body`, `close`, `note`, `declare` and `start`. Taken out, one changes no answer or refuses the whole program, and never moves one case. The texts read a pair into it where either form holds no instruction, nothing ending at a `;`.
-- **The unknowns.** `unknown_coherence`, a member of every set of our coherence: an entry no answer has read into a set. It can be anything, and it is therefore a member of all of them until an answer reads it into one. It is the gray of P1. A pair of `Lstar.klq` the decoder reads into no set is written `unknown_coherence` beneath its verdict.
+- **When a language reads.** A language reads through our coherence where its program builds. Written from the rules that the query read, it answers alike with the host on each case. `unknown_coherence` empty at each node of the program's path is the same condition.
+  - Where the program does not build, one of two things holds. The question had a malformed shape, and the part refused the ask as written. Or an entry that the program needs is still in `unknown_coherence`. The query then runs another cycle.
+  - L* stays open. We know of no whole set (P10). An added language brings its entries in at `unknown_coherence`. A built program closes the path that it reads, and no other.
+- **Each cycle ends.** A cycle ends in one of three ways, and each has a bound:
+  - An entry moves down a node, and a path of the tree is finite.
+  - A question comes back malformed, refused, nothing or withheld. Its path stops with the part's reason.
+  - A built program answers apart at a case, and that case moves an entry. R holds each ask, and no ask goes twice.
+
+  The cases K_c grow to test our coherence, each added by the descent (Collapse 4). A run grows only by the added cases. Where a program does not build, the query says which of the three stopped its path. It names the question to put otherwise, the node still in `unknown_coherence` to ask next, or the case and the link where the program answered apart.
+- **Folds.** `folding_coherence` is internal: our coherence checked against itself. Where the tests grow past what the cycles settle, the app reads the tree for tests that answer one another. It factors out each, and asks it once.
+  - One ask at a node answers both members that a sibling link joins. Its negation is the other.
+  - `lt` answers `gt` across the swap.
+  - The statement gets one ask at its node, and each parent that links it reads that answer.
+  - `zero` is `eq` at 0.
+
+  What folds is the tests across nodes. No entry and no answer goes away. The decoder writes `folding_coherence` above each pair whose concept another pair shares: one ask answers both.
+- **Each set.** Our coherence is these sets, with `equality_coherence` the root of all of them. The decoder writes:
+  - as the sets that a pair's answers read it into: `qualifier_coherence`, `modifier_coherence`, `statement_coherence`, `negation_coherence`, `witness_coherence` and `unknown_coherence`;
+  - as the categories that its two texts read it into before any ask: `comparison_coherence`, `equality_coherence`, `order_coherence`, `operation_coherence`, `commutative_coherence`, `verb_coherence`, `range_coherence`, `vector_coherence`, `control_coherence` and `switch_coherence`. All sit beneath its verdict, in the order of the tree.
+  - beneath them, `concept_coherence <hash>` and `intent_coherence <value>...`;
+  - above them, as its metas: `structural_coherence`, `syntactic_coherence`, `pragmatic_coherence`, `data_quality_coherence`, `noise_coherence` and `folding_coherence`.
+
+  A text settles nothing. A pair that the texts read into a category, and that no answer reads into a set, is in that category's `unknown_coherence`. The decoder writes it with both. `timing_coherence` has a name and its line below, and no test writes it yet: its tests are the timed asks. A set grown from answers, and named by no word, has its concept as its key.
+
+  An entry is a member of each set and each meta that a test reads it into. Each membership is a light of its own on the switchboard. A pair read into two sets goes beneath both, and never folds into `unknown_coherence`. It is in that set only where no test reads it into any.
+- **The concepts.** `concept_coherence` holds the concepts. Each is a product: whether the two forms write one value or two on each case. It is a function of the values that the form reads there: alike, apart or both, at each combination of them. The decoder writes it beneath the pair as `concept_coherence <hash>` (`concept_product.h`).
+  - The values are the part's own, read at the form. The app cuts the carrier just before the form for each value that it reads. It cuts it just after it for each form's product, and stores the value in place of its answer.
+  - A concept cares for nothing that made it. The links of a carrier before the form and after it are deltas of their own. A product read through any carrier is the same, where the values are those of the cases.
+  - A product is a concept once it is whole: a row at each combination of those values. A register and its `.hi` count as one wide value. A part of a product is not yet any one concept.
+  - The query puts the pair on, past its first case apart, at each link that reads the form in a new shape. It goes until the product is whole, or the query puts or steers off each branch.
+  - The walk takes the links in bands of one delta, the nearest first, and each band is a steer. It is truthy where a put in it adds a row that came back one way: signal. It is falsy where its puts add none, or only rows that came back both ways: noise.
+  - A truthy band steers on to the next. A falsy band past the first case apart steers off each farther one.
+  - The cycle loops while the product is not whole and a branch stays. It ends where it is whole, where the question has a malformed shape, or with each branch put.
+  - A product that the question's cases leave short of whole goes again at each new shape. It goes over each combination of the values of the cases, with all three operands through them, run by run.
+  - The app takes the form's reads in the order that it names its parameters. A parameter that the chain binds to a literal reads as that literal. Thus each carrier of the form reads one set of values. A parameter inside `[` and `]` says where the form reads, and is none of them.
+  - Two pairs of one product are one concept, whatever names them and whatever language wrote them. A word, where one exists, is a key on the identity, as a language's `.klm` keys its names to the bridge.
+  - `signed_word_shr` is one such. A right shift of a signed word is a concept, whatever chain holds it.
+- **The rounds.** Each pair goes in a thread of its own. The pairs take turns in the order of the bridge. Each runs until it asks, or until the app puts it.
+  - Once each pair left asked, the round's asks go to the part together (`run_channel_ask_many`).
+  - The mundane ones go in one process. Each dangerous one goes in a process of its own. That is a stand-in that reads or writes memory through an address, or sends control elsewhere.
+  - A mundane ask that the part refuses ends its process, and its end is its answer. The asks after it go again.
+  - No ask of a round waits on another's answer. A pair asks its next only once its last has an answer. What depends on an answer goes in a later round.
+  - A round is a pass, and the rounds loop while a pair stays to put.
+
+  Each mode plans its questions in tiers the same way. Each question that waits on no answer but the tier's before it goes to writing before any goes out. A tier is one round.
+  - `cost` is one round: each arrangement's check and its clock, and each link's clock alone (6140 questions).
+  - `stall` is two: each chain at the longest stalls, then each stall of each probe of each pair. That is 5058 questions, 43 s, with the record that answers what it holds.
+  - A round goes 1024 questions to a process, for the memory that each holds while it goes.
+
+  The part's query record, `sm_86.kqr`, keys each answer by its question's identity. That is its code, registers, shape, launches and cases. An ask of a stored identity gets its answer from there, in this cycle or any later one. The earliest identity of a chain gets one ask, and reads from the record after that. The record ends with each pair and its verdict. An open pair is the question for a further pass.
+- **The choices.** The log gets each choice that a put makes at a link, as `choice <flags> <link>`. The flags come from the trace's table (`includes/file_defs/klq/query_trace.tsv`). An OR joins those that hold there into one word:
+  - a link that nothing reads after, or the carrier's own;
+  - written as it was, with no assembly, steered off, or of a known shape;
+  - alike, apart or refused;
+  - the put's own end: a const stop, or a stand-in parameter with no argument;
+  - also the put's end: a stand-in that the ruleset cannot write, or a form at no link.
+
+  The table is the only place that names a flag. `orior_klq_identity` and `orior_klq_decoder` both read it. The decoder writes the choices of each put. For each pair that the part answered nothing of, it writes how many of its links carried each flag: the question for a further pass.
+
+  **Measured**, seed 1, for the twelve pairs that asked nothing:
+  - `thread_idx_x` and `block_idx_x` are at 441 links, each the carrier's own. Their `y` and `z` forms, and each extent, are at no link.
+  - `wide_pack` and `wide_from_word` are at 22, all the carrier's own.
+  - `wide_mul_word_add` against `wide_mul_word` is at 882 of the carrier's own, and 10 that the stand-in writes as they were.
+  - `test_wide_ne` against `test_word_nonzero` gives a parameter no argument, either way round.
+- **The lower witness.** Take a pair whose puts asked nothing either way round, with neither form at a link that carries the cases. It goes at the links of a third form. That is the first of the bridge's keys whose parameters name each parameter of both, and that is at such a link (`witness <form> <form> <third>` in the log).
+  - Both forms go in at each of its links, with the arguments that its link gives by name. The part answers both over the cases. A check holds the two answers against each other. Thus f and g on K are two operations where f(k) ≠ g(k) for some k (P10).
+  - A pair that the lower witness answered, alike or apart, has an answer. The decoder reads it out of `unknown_coherence` into `witness_coherence`.
+  - The first case apart closes the pair, written `closed <link> <case>-><first>/<second>`. Alike on each case leaves it open, with its count of cases.
+  - The walk passes over a link of a known shape. It also passes over one whose write reaches nothing that the part answers, where both stand-ins answer as the chain did.
+  - Two forms that read nothing but the register that they write answer the same at each link. The first link left answers them.
+  - A parameter that gets no argument at the third form's link takes one through the pair's binding: what the other form writes in its place. Two stand-ins that the binding writes as one text ask nothing.
+
+  **Measured**, seed 1:
+  - Ten of the twelve pairs that asked nothing go at `word_add` or `word_mul_add`. Nine close, and one stays open, alike.
+  - `wide_pack` against `wide_from_word` goes at `word_copy`'s links through its binding: `low` is the other's `from`, and `high` is `RZ`. At the 4 links that reach what the part answers, it writes as `wide_from_word` writes. It stays open, since only a link with a `high` other than `RZ` parts them.
+  - `test_wide_ne` against `test_word_nonzero` names parameters that no third form gives, and no binding joins them.
+- **The intents.** `intent_coherence`, a meta: our intent, imposed. We know the patterns that we write in. A value that a form writes of its own says what the form is for: `MOV R12, 0x20` writes the warp's size.
+  - The carrier's own links are intent of the same type. They are the thread's index, the case's index, the bound and the addresses. The app reads them off the shape that each carrier of ours has.
+  - The decoder writes the values that a pair's two forms write, as the ruleset gives them, beneath it: `intent_coherence <value>...`.
+  - Each goes to the pair's product with each case value. The warp's size against a copied word agrees only where the word is 0x20. The pair is then a qualifier's, with 0x20 its qualifier.
+  - A value that the chain binds into a form's parameters is the chain's, and enters no concept.
+
+  Intent steers where the query looks, and settles nothing. An entry stays in `unknown_coherence` until an answer reads it down. That set is a member of each set, and thus imposed intent never poisons it.
+- **The structures.** `structural_coherence`, a meta: one form is the other with a parameter bound.
+  - The app reads the two texts token for token, with each parameter a marker.
+  - Where one writes a literal in place of a parameter of the other, and each other token is the same, the two are one structure.
+  - `test_word_zero` is `test_word_eq` with its right operand `RZ`, and `test_signed_word_negative` is `test_signed_word_lt` at `RZ`.
+  - `wide_from_word` is `wide_pack` with its high word `RZ`, and `word_from_byte` is `word_bitand` at `0xff`.
+
+  The query puts such a pair with the parameter bound. Each of the stand-in's parameters takes what the form writes in its place. The log gets the binding beneath the put: `binds <parameter>=<literal>`.
+- **The syntaxes.** `syntactic_coherence`, a meta: the two forms are two operations, with first words apart up to the first `.`. It is one sense written twice. `thread_idx_x` is `S2R`, and `word_copy` is `MOV`.
+- **The pragmatics.** `pragmatic_coherence`, a meta: both forms read what the launch gives. That is a thread's or a block's number from a special register, or an extent from the constant bank below the parameters. Each means what the launch makes it.
+  - Our launches have one axis, and no question reads `y` or `z`. No form across axes is at a link of its own that carries the cases.
+  - The lower witness puts each pair at a third form's link instead. In a launch of one axis, `y` and `z` read 0 and 1.
+  - Their sense is the launch's. `vector_coherence` holds them once launches of more axes go out.
+- **The data's quality.** `data_quality_coherence`, a meta: the part answered the pair, and the cases could not make its product whole. The product needs a value that no case reaches as loaded. `word_mul_add` against `word_mul` reads its addend off the third operand of a case, which holds two values.
+- **The noise.** `noise_coherence`, a meta: a row of the product came back both alike and apart. Something outside the values that the form reads decided it.
+
+  `thread_idx_x` against `word_copy` agrees where the word read is the lane's own index. Which case a lane holds is the carrier's choice. Signal is the small part, and noise the large. For each set, the decoder writes:
+  - its pairs, and those that a whole product names;
+  - the rows of their products that came back one way, against those that came back both ways.
+- **The qualifiers.** `qualifier_coherence`, a category of C*: a statement x that qualifies the result of a statement y. It is the condition under which y's result holds. The ask puts y with x against y alone.
+  - On each case where x holds, the two answer alike. On a case where x fails, y's result does not hold. A pair of them closes only at a case where x fails.
+  - `LDG.E.CONSTANT` against `LDG.E`, as `ld.global.nc` against `ld.global` in PTX, qualifies a load. The qualifier is that nothing writes the memory it reads while the kernel runs. The C of both is one text.
+  - Each carrier holds that. Thus the two answer alike, and the pair stays open. It closes only on a carrier that breaks it, which the C leaves with no definition.
+  - A load's chain says whether it may be const: a store to the memory that it reads. Once the chains have their order, each load's slice settles it.
+  - The put stops at its first link alike, and the question stays open. Where the rest of a chain fails, the pair goes again, for a lower identity to witness it.
+  - A flag glued to a test qualifies it the same way. `test_word_nonzero_and` against `test_word_nonzero` closes at a case where the flag fails. So do `if` and `unless` on a doing word, and `atomic`, where no other thread comes between.
+  - The statement x is a condition, a flag. Take an operand that one form names and the other does not, which carries a value. Examples are the value that `word_copy` copies, or the addend of `word_mul_add`. The result comes from it, and it qualifies nothing.
+- **The modifiers.** `modifier_coherence`, a category of C*: a word that changes what a form reads, writes or does. The ask puts the form with it against the form without it.
+  - Where the two differ, both results hold, and a pair of them closes at its first case apart.
+  - `global_load_signed_byte` against `global_load_byte` closes at `0080:00a0`, and `signed_byte` is the thing that it reads.
+  - A modifier qualifies nothing.
+
+  Take each pair of `Lstar.klq` whose two forms are one text but for their modifiers. It is an entry of `qualifier_coherence` or of `modifier_coherence`, and its close case sorts it. A case where x fails is a qualifier's. A case where both results hold is a modifier's. A pair open on each carrier is a qualifier's.
+- **The vectors.** `vector_coherence`, a category of C*: a word whose answer changes with where a lane sits, and the shape of its launch. It never changes with the case. The words are `thread`, `block`, `grid`, `idx`, `dim` and `warp`, each taken at `x`, `y` or `z`. The ask goes over launch shapes, and not over K.
+  - The texts read a pair into it where either form reads a thread's or a block's number, or an extent. They read it into `pragmatic_coherence` as well, where both do.
+  - The lower witness put them at a link of `word_add`, in launches of blocks of 256 threads.
+  - `block_idx_z` and `block_idx_y` answer alike on each case, both 0 in a launch of one axis, and stay open.
+  - Each other pair across axes closes at its first case apart:
+    - `thread_idx_y` and `thread_idx_z` against `thread_idx_x`, at the second lane;
+    - `block_idx_y` and `block_idx_z` against `block_idx_x`, in the second block;
+    - `block_dim_y` and `block_dim_z` against `block_dim_x`, 1 against 256;
+    - `grid_dim_y` and `grid_dim_z` against `grid_dim_x`, 1 against 3.
+- **The ranges.** `range_coherence`, a category of C*: a part or a place, a description of range. It says which piece of one whole a form gives: `low`, `high`, `first`, `middle`, `last`, `left` and `right`.
+  - The parts of one whole put together give the whole, an entry of I (Collapse 3).
+  - `word_mul_low` with `word_mul_high` is `wide_mul`. `word_add_first`, `word_add_middle` and `word_add_last` are a chain of one add.
+  - The texts read a pair into it where either form names a parameter at its `.hi`. That works a wide value in its pieces, the low word first and the high after it.
+- **The comparisons.** `comparison_coherence`, a category of C*: a relation between operands that gives a flag. The words are `lt`, `le`, `gt`, `ge`, `eq`, `ne`, and against 0, `zero`, `nonzero` and `negative`.
+  - Entries of I tie each to the others: lt(a, b) = gt(b, a), ne = ¬eq, and `zero` is `eq` against 0.
+  - Five pairs are each a comparison against an operand, beside the same comparison against 0. They are `test_word_ne` and `test_word_nonzero`, `test_word_eq` and `test_word_zero`, `test_signed_word_lt` and `test_signed_word_negative`, `test_wide_eq` and `test_wide_zero`, and `test_wide_ne` and `test_word_nonzero`.
+  - The first four are `structural_coherence`, put with the operand bound to `RZ`. Each closes at a case whose operand is not 0. `eq` against `zero`, and `ne` against `nonzero`, of a word are one concept.
+  - The last is a wide against a word, two lines against one, and no token read joins them. It holds two sets, and the statement is the line between them.
+  - The texts read a pair into `comparison_coherence` where both forms set a flag by a `SETP`. They read it into `equality_coherence` beneath it where each tested condition is `EQ` or `NE`. They read it into `order_coherence` where one is `LT`, `LE`, `GT` or `GE`.
+- **The equalities.** `equality_coherence`, a part of `comparison_coherence`: a distance from n of 0 or not 0, with n any value. That is `eq` and `ne` at the other operand, and `zero` and `nonzero` at 0.
+  - It needs no statement of reference. Two words are equal under each reading of their bits, and gnascor's tests have no signed row for any of them.
+  - Equality is purely relational, and maps directly to the relational assembly.
+  - Each verdict of the protocol is an equality over cases, alike or apart. Collapse 1's integer case is f(k) = h(k).
+- **The orders.** `order_coherence`, a part of `comparison_coherence`: `lt`, `le`, `gt` and `ge` at the other operand, and `negative` at 0.
+  - Each needs a statement of reference for one thing to be less than another: a sign and a width. No answer gave one yet. Its entries are `unknown_coherence` until the part reads the statement out.
+  - The statement is the delta between the two parts. `test_signed_word_lt` against `test_word_lt` is apart in the statement alone: `ISETP.LT` against `ISETP.LT.U32`.
+  - The decoder reads the pairs apart in a statement, or across the line from an equality to an order, into `modifier_coherence`. There the statement is what moved.
+  - The float bracket of Collapse 1 is order as well. The end that the part takes is its round.
+- **The operations.** `operation_coherence`, a category of C*: a form that computes a value from its operands. That is a shift, an add, a multiply, a bitwise or a float operation.
+  - An operation is one, whatever its scale. A shift of a bit, of a word and of many words is a shift. `signed_word_shr`, `word_shr`, `signed_wide_shr` and `wide_shr` are all of it.
+  - The texts read a pair into it where either form's opcode computes. `IMAD.MOV`, which moves a value, stays apart.
+- **The commutations.** `commutative_coherence`, a category of C*: a form that gives one value with its first two sources taken either way round. That is an add, a multiply, a least or a max, and an equality. It is also a bitwise table whose bits at a = 1, b = 0 and at a = 0, b = 1 agree.
+
+  `LOP3.LUT` at `0xc0` is an and, and commutes. The texts read a pair into it where each instruction of either form commutes. One ask answers a form with its sources in both orders: a fold.
+- **The verbs.** `verb_coherence`, a category of C*: a doing word that computes no value, tests nothing and sends control nowhere. That is a load, a store, a move, a copy, or a read of a special register. The texts read a pair into it where either form does one: `global_load_word` against `global_load_constant_word` is two loads.
+- **The negations.** `negation_coherence`, a category of C*: a word that, taken twice, gives back what it got: x(x(y)) = y on each case. That is `neg`, `not`, a predicate's `!`, and `unless`, which is `if` negated.
+  - On the tree, a negation is the sibling link between the two members of one node.
+  - The decoder reads it off a pair of forms of a flag that name the same operands, and answer apart whatever the link reads.
+  - That is each case apart, or apart only where words that the link does not read decide it.
+- **The timings.** `timing_coherence`, a category of C*: each time that the part gives, kept in one place.
+  - The stall is the soonest read of a result. The walk takes it down on the part (Step 9), with the barriers and the waits that hold a read until its result is back (P9).
+  - The app reads an operation's time off the curve of a task: its knees against the registers and the threads (Step 10).
+  - A vector's time is the delta of one step along it. The simplest asks go in orders drawn from a seed, with one more register, lane, or operand of a case. The delta between the orders is the cost of the step.
+  - Nobody writes a time in. Each is a delta between orders or between steps. A time that no answer gave yet is `unknown_coherence`.
+- **The vectors of an ask.** An ask enters the part through its vectors: a register, an address, a lane. That is the registers that it declares, and the operands of a case that its code loads. It is also the lanes that it goes over, a case a lane.
+  - Its magnitude is how much of each it takes.
+  - The query asks the simplest first, at the least magnitude: the registers that its chain names. It walks up only where the part refuses the least, and answers the most.
+  - Carriers of one magnitude go in an order drawn from a seed. The delta between the orders is the cost that `timing_coherence` holds.
+- **The controls.** `control_coherence`, a category of C*: what decides which form runs next, in its parts.
+  - The transfer is the action: `exit`, `return`, a branch.
+  - The loop is the way back, and the label that it goes back to.
+  - The condition is what the action depends on: `if` and `unless`. It is one node that the qualifiers' guard links to, since a guard qualifies a result and conditions a transfer.
+  - The target is where it goes: a `label`.
+  - The dispatch is a state's next: `state_dispatch` and `state_next`, where a target clocks a lane a state at a time.
+
+  The texts read a pair into it where either form exits, returns, branches, calls or sets a convergence.
+- **The switches.** `switch_coherence`, a category of C*: a word that no case reads, which places the forms that a case does read. That is `open`, `body`, `close`, `note`, `declare` and `start`. Taken out, one changes no answer, or refuses the whole program. It never moves one case. The texts read a pair into it where either form holds no instruction, with nothing that ends at a `;`.
+- **The unknowns.** `unknown_coherence`, a member of each set of our coherence: an entry that no answer read into a set. It can be anything. Thus it is a member of all of them until an answer reads it into one. It is the gray of P1. A pair of `Lstar.klq` that the decoder reads into no set goes as `unknown_coherence` beneath its verdict.
 - **The cases.** K_c for each category, grown by the descent (Collapse 4).
-- **The identities.** I, relations between texts. Each is witnessed by the text, and both its sides are checked against each other on the part over K (P10). Each is an entry of `Lstar.klq`, `text_identity <text> = <text>`, its sides functions as the stick's manifest writes them, and its verdict beneath it: closed at the first case the host or the part answers its sides apart, open with its count of cases where both answer them alike on every case. A name of the bridge carries its stem and then what it is, an identity or an address: the identities a slice of two questions carries are `slice_identity <address>`.
+- **The identities.** I, relations between texts. The text is the witness of each. A check holds both its sides against each other on the part over K (P10). Each is an entry of `Lstar.klq`: `text_identity <text> = <text>`.
+  - Its sides are functions, as the stick's manifest writes them.
+  - Its verdict sits beneath it. It closes at the first case where the host or the part answers its sides apart. It stays open, with its count of cases, where both answer them alike on each case.
+  - A name of the bridge carries its stem, then what it is: an identity or an address. The identities that a slice of two questions carries are `slice_identity <address>`.
 - **The compositions.** Chains of forms, a category whose cases are its links' cases (Q19).
-- **The record.** R, every ask with its answer, the part and the size it was read on (Q9, Q10). An ask R holds is not put again. Its rows sit in the part's `.ksc` (`ksc.oracle.tsv`), each keyed by the hashes of its code, its cases and the host's answers to them, and the registers and shape it is put with. Its word is the host's place of the first case apart, `ffffffff` where every case is alike. A timed ask is a sample of its own and put every time. An ask the gate holds never reaches the part; R retains it censored with the gate's reason, and puts it again under every rule of the gate's own, which reads it afresh as its rules are, holding it only where the vendor's reader called the encoding illegal, a verdict that is the vendor's and is (`run_channel_recorded`).
+- **The record.** R: each ask with its answer, and the part and the size of its read (Q9, Q10). An ask that R holds gets no second put.
+  - Its rows sit in the part's `.ksc` (`ksc.oracle.tsv`). The keys are the hashes of its code, its cases and the host's answers to them, and its registers and shape.
+  - Its word is the host's place of the first case apart, `ffffffff` where each case is alike.
+  - A timed ask is a sample of its own, and goes each time.
+  - An ask that the gate holds never reaches the part. R keeps it censored, with the gate's reason. It puts it again under each rule of the gate's own, which reads it afresh as its rules stand. It holds it only where the vendor's reader called the encoding illegal. That verdict is the vendor's, and stays (`run_channel_recorded`).
 
 | answerer | relation | read by |
 |---|---|---|
@@ -679,13 +1058,23 @@ equality_coherence                every ask: f = g over K
 | the part's clock | c(r, t) ≤ hi | the bounced sustain, Step 10 |
 | a model holding state | f(k_1 … k_n) over sequences, a stated bound on states | none yet |
 
-The last row is the stick's memory, atomic, warp and sync questions, 72 of them. A per-lane relation does not reach them: they ask a sequence of an answerer holding state, and are exact only up to a stated bound on its states ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md)).
+The last row is the stick's memory, atomic, warp and sync questions, 72 of them. A per-lane relation does not reach them. They ask a sequence of an answerer that holds state. They are exact only up to a stated bound on its states ([learning_a_ruleset.md](../../thought_experiments/engine/learning_a_ruleset.md)).
 
-**Collapse 1. One relation for every exact answer.** The host gives an exact value bracketed at the result's width w, and every ask of it is f(k) ∈ [down(k), up(k)]. An integer case is a bracket of one word, down = up, and the ask is f(k) = h(k). A floating case is a bracket of two ends, and the end the part takes is its rounding (P12). A case the C of the host leaves undefined has no bracket and gates nothing. Equality, the bracket and the refused case are one relation at three widths.
+**Collapse 1. One relation for each exact answer.** The host gives an exact value, bracketed at the result's width w. Each ask of it is f(k) ∈ [down(k), up(k)].
+- An integer case is a bracket of one word, down = up, and the ask is f(k) = h(k).
+- A float case is a bracket of two ends. The end that the part takes is its round (P12).
+- A case that the C of the host leaves with no definition has no bracket, and gates nothing.
 
-**Collapse 2. One walk.** A relation over an ordered set that holds below a bound and not past it is read by one walk: the last register, the launch, the fewest registers and each knee. The walk steps or bisects to the bound, with the bounced sustain where the reading carries noise and a band of 0 where it carries none.
+Equality, the bracket and the refused case are one relation at three widths.
 
-**Collapse 3. Forms read through identities.** A form of 2w is a pair of forms of w joined by an entry of I: add and take by the carry and the borrow, the bitwise forms word by word, a shift right through both words. The wide row of gnascor's table is then read off the word row and I, and asked of the part as a composition, in place of a form written by hand into every ruleset. The reader's own rules are entries of I as well, and the reader consults I in place of carrying them:
+**Collapse 2. One walk.** Take a relation over an ordered set that holds below a bound, and not past it. One walk reads it: the last register, the launch, the fewest registers and each knee. The walk steps or bisects to the bound. It uses the bounced sustain where the reading carries noise, and a band of 0 where it carries none.
+
+**Collapse 3. Forms read through identities.** A form of 2w is a pair of forms of w, joined by an entry of I:
+- add and take, by the carry and the borrow;
+- the bitwise forms, word by word;
+- a shift right through both words.
+
+The app then reads the wide row of gnascor's table off the word row and I. It asks it of the part as a composition, in place of a form written by hand into each ruleset. The reader's own rules are entries of I as well. The reader looks them up in I, and does not carry them:
 
 - [select(p, 1, 0) ≠ 0] = p
 - −a = 0 − a
@@ -695,333 +1084,1144 @@ The last row is the stick's memory, atomic, warp and sync questions, 72 of them.
 - select(p, a, b) = select(¬p, b, a)
 - a test glued to a flag is the test and a join, `test_*_and` and `test_*_or`
 
-**Collapse 4. Cases and checks are one pool.** With K_c open, the descent that orders the cases (P2) also chooses the case to add. The open pairs of c are its candidates (P5), and the case added is a case the max of them fail.
+**Collapse 4. Cases and checks are one pool.** With K_c open, the descent that orders the cases (P2) also chooses the case to add. The open pairs of c are its candidates (P5). The added case is a case that most of them fail.
 
-**The scheduler.** The gray entries of every set are its queue, and P11's bounds are that queue written out. Each turn:
+**The scheduler.** The gray entries of each set are its queue. P11's bounds are that queue, written out. Each turn:
 
 1. R gives the gray entries.
-2. The ask that settles the max of them is chosen, the descent of P2 taken across categories.
-3. It is put through the asker of its answerer: the part through the device daemon's admission, one ask at a time.
-4. Its answer is written to R and to every entry it settles.
+2. The scheduler chooses the ask that settles the most of them, with the descent of P2 taken across categories.
+3. The asker of its answerer puts it: the part, through the device daemon's admission, one ask at a time.
+4. Its answer goes to R, and to each entry that it settles.
 
-A process runs again only where an entry it reads has changed. A new category, case or identity is one more pool on the queue.
+A process runs again only where an entry that it reads changed. A new category, case or identity is one more pool on the queue.
 
-While the stick's questions share no case, an ask settles its own entry and no other, and every order of the queue settles as many entries. The descent across categories chooses among asks once an ask settles more than one entry: a case added to K_c, an entry of I, or a composition.
+While the stick's questions share no case, an ask settles its own entry and no other. Each order of the queue settles as many entries. Once an ask settles more than one entry, the descent across categories chooses among asks. That entry can be a case added to K_c, an entry of I, or a composition.
 
-- **Built**, the pairs' queue (`pairs pair`): the query record holds each pair's path with the hash of what its put reads, its two forms' texts, the engine's chains and the host's answers. A pair closed on its path whose reads are as they were is settled: its verdict is the record's and it is put no more. Every other pair, open, with no path, or reading what changed, is gray, and the rounds put the gray pairs alone. Within a round the ask the max pairs wait on is carried first. Each put draws the order of its links of one magnitude from the seed and its own two forms, so that no pair, put or settled, moves another's. **Measured**, seed 1: the first cycle has no hash on the record's paths and puts all 54 pairs, 123 asks the record did not hold among them; the second settles 41, puts the 13 gray pairs in 3 rounds, asks nothing new, and writes the bridge the first did.
+- **Built**, the pairs' queue (`pairs pair`). The query record holds each pair's path, with the hash of what its put reads. It also holds its two forms' texts, the engine's chains and the host's answers.
+  - A pair closed on its path, whose reads are as they were, counts as settled. Its verdict is the record's, and it gets no more puts.
+  - Each other pair is gray: open, with no path, or with a read that changed. The rounds put the gray pairs alone.
+  - Within a round, the ask that the most pairs wait on goes first.
+  - Each put draws the order of its links of one magnitude from the seed and its own two forms. Thus no pair, put or settled, moves another's.
+  - **Measured**, seed 1. The first cycle has no hash on the record's paths, and puts all 54 pairs. Among them are 123 asks that the record did not hold. The second settles 41, and puts the 13 gray pairs in 3 rounds. It asks nothing new, and writes the same bridge as the first.
 
-**Cost, a curve in the answerer's unit.** What a writing costs is what the answerer spends to give it, read off its curve (P6, Step 10), and never its count of symbols. I gives the writings that mean the same, and the curve chooses among them: of two writings I holds alike, the part spends less on the one written. The cost falls on the step between neighboring forms. Two forms that retain their registers and their unit and differ in a modifier alone step more cheaply than two that move them, and the curve is fitted over pairs of adjacent forms. The context entries of `Lstar.klq`, the nearest link before and after that names a register a link names, are the pairs it is fitted over.
+**Cost, a curve in the answerer's unit.** The cost of a written form is what the answerer spends to give it, read off its curve (P6, Step 10). It is never its count of symbols. I gives the written forms that mean the same, and the curve chooses among them. Of two forms that I holds alike, the part spends less on the one written.
 
-- **Built**, an arrangement's cost (`pairs cost`): each arrangement of the `.kdm` whose nodes are words `sass.krs` writes is put at a link of its operator's word in a chain of ours and checked against the host, and the part's clock is read before and after it written 16 times over its own result, the clock read twice with nothing between taken off: cycles, read from `SR_CLOCKLO` by the question itself, and no launch's time. **Measured** on sm_86: all 2857 arrangements alike with the host, at 4 cycles a node. The safe word stalls each link its writer's soonest whether the next reads it or not, and every operation they use is soonest at 4: the cost counts nodes until a word stalls only where a link reads the one before it.
-- **Measured**, R (`orior protocol pairs queue`, every chain the engine writes and the host computes put over all 648 cases): 441 chains, 441 alike, 0 apart, stored in 282 rows of `sm_86.ksc`, a row for each distinct ask. Put again, all 441 asks are read from R and none reaches the part. The register walk's 29 asks that reach the part are read from R the same way.
-- **Built**, Collapse 1: every host answer is read as a bracket, one word or `down:up`, and every case as f(k) ∈ [down, up]. The host gives every integer question one word, and over all 648 cases with no ask taken from R the 441 chains answer alike as before.
+The cost falls on the step between adjacent forms. Two forms that keep their registers and their unit, and differ in a modifier alone, step more cheaply than two that move them. The fit of the curve is over pairs of adjacent forms. Those pairs are the context entries of `Lstar.klq`: the nearest link before and after that names a register that a link names.
+
+- **Built**, an arrangement's cost (`pairs cost`). Take each arrangement of the `.kdm` whose nodes are words that `sass.krs` writes.
+  - It goes at a link of its operator's word, in a chain of ours, with a check against the host.
+  - The part's clock reads before and after it, with it written 16 times over its own result.
+  - Two reads of the clock with nothing between come off. The unit is cycles, read from `SR_CLOCKLO` by the question itself, and no launch's time.
+  - **Measured** on sm_86: all 2857 arrangements alike with the host, at 4 cycles a node.
+  - The safe word stalls each link by its writer's soonest, whether the next reads it or not. Each operation that they use is soonest at 4. The cost counts nodes until a word stalls only where a link reads the one before it.
+- **Measured**, R (`imp protocol pairs queue`): each chain that the engine writes and the host computes, put over all 648 cases.
+  - 441 chains: 441 alike, 0 apart, stored in 282 rows of `sm_86.ksc`, a row for each distinct ask.
+  - Put again, all 441 asks come from R, and none reaches the part.
+  - The register walk's 29 asks that reach the part come from R the same way.
+- **Built**, Collapse 1: the app reads each host answer as a bracket, one word or `down:up`, and each case as f(k) ∈ [down, up]. The host gives each integer question one word. Over all 648 cases, with no ask taken from R, the 441 chains answer alike as before.
 - **Built**, Collapse 2: `walk_step` and `walk_halved` in `klq_identity.cu` read the last register (R252 over 35 asks), the fewest registers and each knee. Task 1006, walked again, gives the fewest at 1 register and its knees inside the spread of its times.
-- **Measured**, the queue (`pairs queue`, the stick's manifest and R): 1016 entries, 441 reading 1, 0 reading 0, 575 gray, P12's table row for row. Of the gray: 399 hold a floating value, 92 a call or element nothing types and 4 a name nothing types, 34 a statement nothing reads, 33 a quotient or remainder with no reading, 11 a built-in the host computes no answer to, and 2 a form of `sass.krs` assembled with no reading of its operands. `<folder>/queue.txt` holds each entry and what retains it gray.
-- **Measured**, I (`pairs text_identity`: each side a kernel of a stick of its own, listed by nvcc, written by the engine, computed on the host and put to the part through R): 164 identities of Collapse 3 over the stick's integer types and tests, 280 sides. All 164 are open: 160 on all 648 cases, and the 4 shift identities on 144, the cases whose count is under the width, the rest left undefined by the host's C. A shift identity is therefore witnessed only where its count's high word is 0. Two false identities put beside them, `int a + b = int a - b` and `unsigned int a ^ b = unsigned int a | b`, close at their first case apart. No side the engine writes answers apart from the host, and no identity has closed on the part.
-- **Measured**, the pairs (`pairs pair`: each pair of `Lstar.klq` put to the part through R, one form located in for the other at every link of the engine's chains that holds it and carries the cases (`carrier_flow.h`), where a later link reads what it writes, and its verdict written beneath it): of 54 pairs, 36 close at their first case apart, over 620 asks, each put at its carrier's least vector, the registers its chain names, and walked up where the part refused that and answered declaring every register, its carriers of one magnitude in an order drawn from seed 1. A link of the carrier's own, the thread's index, the case's index, the bound and the addresses, carries no case, and nothing is put there. `global_load_constant_word` in place of `global_load_word`, the two apart in a qualifier alone, answers alike at 416 links over 259776 cases, and is open: the first entry of `qualifier_coherence`. The other 17 are asked nothing: no link that carries the cases holds them where the other form can be written in. `orior_klq_decoder` reads the log out of the query's `.qry`, where it sits beside the trace, and writes each pair's set beneath its verdict: 4 in `qualifier_coherence`, `.CONSTANT` and the three tests glued to a flag by `and`, 15 in `statement_coherence`, the width and sign of a load and the sign of a shift and of a test, and 10 in `modifier_coherence`, the comparison a test makes and `and` against `or`. With the product read at the form, each closed pair put on at the links of delta 0 until its product is whole, and each value a pair's forms write of their own put to its product, 1649 asks at seed 1 and 1673 at seed 2, the pairs carry 27 concepts and the two seeds read every set and every concept alike but one. The four signed comparisons of a word against their unsigned forms, `ge`, `gt`, `le` and `lt`, are one concept, and the four of a wide another: signed and unsigned order part exactly where the operands' signs part, whichever comparison reads them. The warp's size against a copied word and against a word of a wide are one concept, alike only where the word is 0x20, and both are `qualifier_coherence` with 0x20 their qualifier, 6 qualifiers in all and 19 unknown. The thread's index against a copied word is whole at both seeds and two concepts: the thread's index is a value of each lane, and which case a lane holds is the carrier's. With the metas read and each structure put with its parameter bound, 1702 asks at seed 1, 41 pairs close, 1 is open, 12 are asked nothing, and the pairs carry 33 concepts. 18 of the 19 in `unknown_coherence` hang from at least one meta: 13 pairs in all are `structural_coherence`, 3 `syntactic_coherence`, `thread_idx_x` against `word_copy` and the block's `y` and `z` read through a uniform register, 9 `pragmatic_coherence`, 1 `data_quality_coherence`, `word_mul_add` against `word_mul`, and 1 `noise_coherence`, the thread's index again. `test_wide_ne` against `test_word_nonzero` lights none, and stays in `unknown_coherence` alone. 4 are `negation_coherence`, the complements `zero` and `nonzero` of a word and of a wide, `eq` and `ne` of a wide, and `ge` and `lt` of a word. The other 21 are `unknown_coherence`: the 17 asked nothing, among them the indices of a thread and a block no question reads as a value, and 4 pairs of two operations: 3 a value the chain computes against one the launch gives, the warp's size or the thread's index, and a multiply-add against its product alone.
-- **Theory.** The reader consulting I in place of carrying its rules, the wide row read off the word row and I, K_c, the cost curve over pairs, and the floating brackets.
+- **Measured**, the queue (`pairs queue`, the stick's manifest and R): 1016 entries. 441 read 1, 0 read 0, and 575 are gray, P12's table row for row. Of the gray:
+  - 399 hold a float value;
+  - 92 hold a call or element that nothing types, and 4 a name that nothing types;
+  - 34 hold a statement that nothing reads;
+  - 33 hold a quotient or remainder with no reading;
+  - 11 hold a built-in that the host computes no answer to;
+  - 2 hold a form of `sass.krs`, assembled with no reading of its operands.
+
+  `<folder>/queue.txt` holds each entry, and what keeps it gray.
+- **Measured**, I (`pairs text_identity`). Each side is a kernel of a stick of its own. nvcc lists it, and the engine writes it. The host computes it, and it goes to the part through R.
+  - 164 identities of Collapse 3, over the stick's integer types and tests, with 280 sides.
+  - All 164 are open: 160 on all 648 cases, and the 4 shift identities on 144.
+  - Those 144 are the cases whose count is under the width. The host's C leaves the rest with no definition. Thus a shift identity has a witness only where its count's high word is 0.
+  - Two false identities beside them, `int a + b = int a - b` and `unsigned int a ^ b = unsigned int a | b`, close at their first case apart.
+  - No side that the engine writes answers apart from the host, and no identity closed on the part.
+- **Measured**, the pairs (`pairs pair`). Each pair of `Lstar.klq` goes to the part through R. One form stands in for the other at each link of the engine's chains that holds it and carries the cases (`carrier_flow.h`). That is a link where a later link reads what it writes. The log writes its verdict beneath it.
+  - Of 54 pairs, 36 close at their first case apart, over 620 asks.
+  - Each goes at its carrier's least vector: the registers that its chain names. The walk goes up where the part refused that, and answered with each register declared.
+  - Its carriers of one magnitude go in an order drawn from seed 1.
+  - A link of the carrier's own carries no case, and nothing goes there. That is the thread's index, the case's index, the bound and the addresses.
+- `global_load_constant_word` in place of `global_load_word`, the two apart in a qualifier alone, answers alike at 416 links over 259776 cases. It is open: the first entry of `qualifier_coherence`.
+- The other 17 get no ask. No link that carries the cases holds them where the other form fits.
+- `orior_klq_decoder` reads the log out of the query's `.qry`, where it sits beside the trace. It writes each pair's set beneath its verdict:
+  - 4 in `qualifier_coherence`: `.CONSTANT`, and the three tests glued to a flag by `and`;
+  - 15 in `statement_coherence`: the width and sign of a load, and the sign of a shift and of a test;
+  - 10 in `modifier_coherence`: the comparison that a test makes, and `and` against `or`.
+- **The product at the form.** Each closed pair goes on at the links of delta 0 until its product is whole. Each value that a pair's forms write of their own goes to its product.
+  - That is 1649 asks at seed 1, and 1673 at seed 2.
+  - The pairs carry 27 concepts. The two seeds read each set and each concept alike but one.
+  - The four signed comparisons of a word against their unsigned forms, `ge`, `gt`, `le` and `lt`, are one concept. The four of a wide are another. Signed and unsigned order part exactly where the operands' signs part, whatever comparison reads them.
+  - The warp's size against a copied word, and against a word of a wide, are one concept. They are alike only where the word is 0x20. Both are `qualifier_coherence`, with 0x20 their qualifier. That makes 6 qualifiers in all, and 19 unknown.
+  - The thread's index against a copied word is whole at both seeds, and two concepts. The thread's index is a value of each lane, and which case a lane holds is the carrier's choice.
+- **The metas.** With the metas read, and each structure put with its parameter bound, the run takes 1702 asks at seed 1. 41 pairs close, 1 is open, 12 get no ask, and the pairs carry 33 concepts.
+  - 18 of the 19 in `unknown_coherence` hang from at least one meta.
+  - 13 pairs in all are `structural_coherence`.
+  - 3 are `syntactic_coherence`: `thread_idx_x` against `word_copy`, and the block's `y` and `z` read through a uniform register.
+  - 9 are `pragmatic_coherence`.
+  - 1 is `data_quality_coherence`: `word_mul_add` against `word_mul`.
+  - 1 is `noise_coherence`: the thread's index again.
+  - `test_wide_ne` against `test_word_nonzero` lights none, and stays in `unknown_coherence` alone.
+  - 4 are `negation_coherence`: the complements `zero` and `nonzero` of a word and of a wide, `eq` and `ne` of a wide, and `ge` and `lt` of a word.
+- The other 21 are `unknown_coherence`. That is the 17 with no ask, among them the indices of a thread and a block that no question reads as a value. It is also 4 pairs of two operations:
+  - 3 are a value that the chain computes, against one that the launch gives: the warp's size or the thread's index;
+  - 1 is a multiply-add against its product alone.
+- **Theory.** These stay theory:
+  - the reader that looks its rules up in I, and does not carry them;
+  - the wide row read off the word row and I;
+  - K_c, the cost curve over pairs, and the float brackets.
 
 ### P14. A system learned, and the writers that read it (P8, P9, P11, Step 9)
 
-**The goal. The query protocol learns a system by asking it, and holds nothing about that system it did not ask.** Every fact a ruleset or a machine file states of a part is the part's answer to an ask: the forms it holds, what each answers, where each form's operands lie, and when a result can be read. The protocol is the interface from the transpiler to any system. It is the same for every system, and nothing in it names a vendor.
+**The goal. The query protocol learns a system by its asks, and holds nothing about that system that it did not ask.** Each fact that a ruleset or a machine file states of a part is the part's answer to an ask. That is the forms that it holds, what each answers, where each form's operands lie, and when a result is ready to read. The protocol is the interface from the transpiler to any system. It is the same for each system, and nothing in it names a vendor.
 
 **The split.**
 
-- **The protocol asks.** Its code is `src/cu/transpiler/lstar`. The position, the relations over the cases, the fields of each form, widening and the part's scheduler are all asks, and each answer is written to R and to the part's files.
-- **A vendor's writer reads.** Its code is `src/cu/transpiler/vendor_bin_layouts/<vendor>`. It takes what the protocol learned and writes it in the vendor's container and vocabulary: the container the system accepted, the file a part's forms are retained in, and the names its compiler prints (`elf64_nvidia.tsv`, `mnemonic_nvidia.tsv`). Each writer is a thin switch or a table it picks from, and it asks nothing.
-- **A fact a writer holds that the protocol can ask is a value written by hand (P11)**, and it moves to the protocol as an ask.
+- **The protocol asks.** Its code is `src/cu/transpiler/lstar`. The position, the relations over the cases, the fields of each form, the widen and the part's scheduler are all asks. Each answer goes to R, and to the part's files.
+- **A vendor's writer reads.** Its code is `src/cu/transpiler/vendor_bin_layouts/<vendor>`. It takes what the protocol learned, and writes it in the vendor's container and vocabulary (`elf64_nvidia.tsv`, `mnemonic_nvidia.tsv`). That is the container that the system accepted, the file that keeps a part's forms, and the names that its compiler prints. Each writer is a thin switch, or a table that it picks from, and it asks nothing.
+- **A fact that a writer holds and the protocol can ask is a value written by hand (P11).** It moves to the protocol as an ask.
 
-**The part's scheduler is learned, and has nothing to do with writing.** When a result can be read, what holds an instruction back until then, and for how long, are facts of the part. Its timing is part of the system being learned as much as its forms are (`timing_coherence`).
+**The app learns the part's scheduler, and that has nothing to do with the writers.** When a result is ready to read, what holds an instruction back until then, and for how long, are facts of the part. Its time is part of the system under study, as much as its forms are (`timing_coherence`).
 
-- It is asked as P9 and Step 9 ask the soonest read: an ask over forms the part has already answered, each answer retained in R and in the part's `.ksc`.
-- The places in an instruction the part's scheduler reads are asked as the places of a form's operands are, and retained in the machine file beside them. So are the instruction's size and where its operation key lies. No constant names any of them.
-- Every ask that learns the scheduler holds to P9's bound. It is checked against what the part has already answered before it is put, and an ask that could hold a wait the part never releases is not put.
-- The gate (`cubin_safe`) holds a question to what the part has answered of its scheduler. Where the part has answered nothing, it holds it to the scheduler as the kernel the system accepted holds it.
+- The ask for it is as P9 and Step 9 ask the soonest read. It is an ask over forms that the part already answered. R and the part's `.ksc` keep each answer.
+- The app asks the places in an instruction that the part's scheduler reads, as it asks the places of a form's operands. The machine file keeps them beside those. So does it keep the instruction's size, and where its operation key lies. No constant names any of them.
+- Each ask that learns the scheduler holds to P9's bound. A check holds it against what the part already answered, before it goes out. An ask that could hold a wait that the part never releases does not go out.
+- The gate (`cubin_safe`) holds a question to what the part answered of its scheduler. Where the part answered nothing, it holds it to the scheduler as the kernel that the system accepted holds it.
 
-**What is to do.**
+**Work to do.**
 
-1. `khw_write.c` (`includes/parsers`) asks the part where its scheduler and its operation key lie, and retains each answer in the machine file. It reads none of `SASS_STALL_FIRST`, `SASS_WAIT_FIRST`, `SASS_WRITE_BARRIER_FIRST`, `SASS_READ_BARRIER_FIRST`, `SASS_STALL_LONGEST`, `SASS_WAIT_EVERY`, `SASS_BARRIER_NONE` or `SASS_OPERATION_MASK` (`sass_machine.h`), and none of the instruction's size.
-2. Reading the kernel, its endings and its registers out of the container, retention a form and writing the `.khw`, and composing a form's name from the vendor's table move from `khw_write.c` to `vendor_bin_layouts/nvidia`, each a picker over what the protocol learned.
-3. `klq_identity.cu` (`src/cu/transpiler/lstar/protocol`) splits the same way: its asks stay in the protocol, and every `sass_*` and `cubin_*` call it makes moves behind a vendor's writer.
+1. `khw_learn.c` (`src/cu/transpiler/lstar/protocol/khw_learn`) asks the part where its scheduler and its operation key lie. The machine file keeps each answer. It reads none of `SASS_STALL_FIRST`, `SASS_WAIT_FIRST`, `SASS_WRITE_BARRIER_FIRST`, `SASS_READ_BARRIER_FIRST`, `SASS_STALL_LONGEST`, `SASS_WAIT_EVERY`, `SASS_BARRIER_NONE` or `SASS_OPERATION_MASK` (`sass_machine.h`). It reads none of the instruction's size.
+2. Three jobs move from `khw_learn/` and `khw_write/` to `vendor_bin_layouts/nvidia`, each a picker over what the protocol learned:
+   - the read of the kernel, its endings and its registers out of the container;
+   - the keep of a form, and the write of the `.khw`;
+   - the build of a form's name from the vendor's table.
+3. `klq_identity.cu` (`src/cu/transpiler/lstar/protocol`) splits the same way. Its asks stay in the protocol. Each `sass_*` and `cubin_*` call that it makes moves behind a vendor's writer.
 4. `cubin_safe` reads its rules on the scheduler from the part's answers in the machine file and the `.ksc`.
 
-- **Theory.** Nothing of P14 is built.
+- **Theory.** No part of P14 exists yet.
 
 ## The protocol
 
-**the query protocol** is the form every ask takes, and it is what derivation is made of. A question put to a target is an address, a qualifier and a cost bound:
+**the query protocol** is the form of each ask, and derivation consists of it. A question put to a target is an address, a qualifier and a cost bound:
 
     [ ADDRESS ] -> ( QUALIFIER ) -> [ MEASURED COST ] -> BINARY RESULT (1 or 0)
 
-The address names the target: a memory address, a URI, an API endpoint, an LLM context key, a register. The qualifier is a binary question asked at it, phrased to demand a state validation and never a data payload. One loop can therefore ask a part and a service the same question. The cost bound is the max the target may spend to answer, and no hand writes that field.
+The address names the target: a memory address, a URI, an API endpoint, an LLM context key, a register. The qualifier is a binary question asked at it, phrased to demand a state validation and never a data payload. Thus one loop can ask a part and a service the same question. The cost bound is the most that the target may spend to answer. No hand writes that field.
 
-**The bound is unbound first.** An ask carrying no bound returns the cost instead of a bit: a measurement, never a verdict. The spread of those costs is the baseline, and the baseline is `.knf`. Every bound after that is expressed against it. No absolute figure is ever written into the machine. Binding a query to `$10ms` by hand is a scale written into the machine, which the engine is optimized against at every other point; the unbound pass derives the figure in place of choosing it.
+**The bound is unbound first.** An ask with no bound returns the cost instead of a bit: a measurement, never a verdict. The spread of those costs is the baseline, and the baseline is `.knf`. Each bound after that is relative to it. No absolute figure ever enters the machine.
 
-So the protocol is two passes of one ask. The unbound pass returns a cost and tells us where to go: a cheap address is worth expanding and an expensive one is worth chaining or pruning. The bound pass returns the bit, and the bit is what a branch consumes. A missing address, a false qualifier, a timeout, an error and too many cycles all read 0 at that point, and the distinction between them survives in the baseline instead of in the bit.
+Bind a query to `$10ms` by hand, and you write a scale into the machine. At each other point, the engine has an optimization against any scale. The unbound pass derives the figure, and does not choose it.
 
-Two things the unbound pass has to record. A watchdog stop is not a cost reading, it is a censored sample, and a baseline built without marking them reads low. And a baseline taken once goes stale the moment the host's load changes. The reference ask is therefore put alongside the real one and measured in the same conditions, the same way the emission order is shuffled to leave nothing to tell measurement from work by.
+So the protocol is two passes of one ask.
+- The unbound pass returns a cost, and tells us where to go. Expand a cheap address. Chain or prune an expensive one.
+- The bound pass returns the bit, and a branch consumes the bit.
 
-**The baseline buys chain slicing.** A chain carries a cost and one number for a whole chain names no part of it. Put the unbound ask at many cuts of the chain and the per-link costs come out of the readings together, each one measured in the same conditions as the rest. A chain is then a profile and not a total, and the expensive link is named instead of inferred.
+An address that is not there, a false qualifier, a timeout, an error and too many cycles all read 0 at that point. What separates them survives in the baseline, and not in the bit.
 
-How the asks are ordered decides whether that works at all, and the arithmetic is measured in `utils/maint/engine/measure_check.py`. Subtracting neighboring cuts puts the noise of two measurements on a quantity the size of one link, and one link is the quantity sitting under the floor: the recovered cost carries 1 + 12543/12800 floors squared of noise against a signal of 1, which orders 56 + 9692/41993% of link pairs correctly where a coin orders 50%. Repetition, descended level by level, still orders more pairs at 6400 repeats of every cut, 97 + 143/181%, and the order of asking fixes it for far less than that.
+The unbound pass has to record two things.
+- A watchdog stop is not a cost reading. It is a censored sample. A baseline built with no mark on them reads low.
+- A baseline taken once goes stale the moment the host's load changes. Thus the reference ask goes beside the real one, with a measurement in the same conditions. That is the same way the shuffled emission order leaves nothing to tell measurement from work.
 
-**The emission order is not a shuffle, it is a carrier.** A shuffle throws away what it scrambled. This order is known to the asker and tells the part nothing: the part has no way to separate a measurement from work, and every answer is still decodable, because the order is in the record. Build it so every ask covers half the links and any two asks overlap on a quarter, and the answers come apart exactly. One ask then informs every link at once in place of one link. The squared gain over asking a link at a time is (links + 1) over four: 1 + 15541/35219 at 3 links, 4 + 31188/189499 at 15, 60.2291 + r/d at 255, and growing with the chain. Nothing beats the bound on what one answer can carry. A known order reaches that bound and asking one at a time does not, and the whole gain is that difference.
+**The baseline buys chain slices.** A chain carries a cost, and one number for a whole chain names no part of it. Put the unbound ask at many cuts of the chain. The per-link costs come out of the readings together, each measured in the same conditions as the rest. A chain is then a profile and not a total, and the expensive link gets a name instead of an inference.
 
-A known order also beats a drawn one, and by more the further out the reading is: 4 + 883/1053 times at the median worst-link error, 31 + 37/135 at the 95th, 145 + 5/6 at the worst of 400. 18 of 400 drawn orders do not come apart at all and cost their whole pass. An engine answering every time is bounded by its worst case, and a known order has the same worst case every pass by construction.
+The order of the asks decides whether that works at all. `utils/maint/engine/measure_check.py` measures the arithmetic.
+- A subtraction of adjacent cuts puts the noise of two measurements on a quantity the size of one link. One link is the quantity under the floor.
+- The recovered cost carries 1 + 12543/12800 floors squared of noise, against a signal of 1. That orders 56 + 9692/41993% of link pairs correctly, where a coin orders 50%.
+- Repetition, descended level by level, orders more pairs at 6400 repeats of each cut: 97 + 143/181%.
+- The order of the asks fixes it for far less than that.
 
-**Where links contend the costs stop adding, and the solve does not say so.** It returns plausible per-link numbers with the contention folded into them, and what the fit could not account for stays flat while the answers go wrong by a factor of two. What catches it is a term for contention's own shape. Contention grows as the square of how many links an ask covers and the links themselves grow as the count. An order sweeping that count therefore separates the two, and an order holding it at half gives the difference nowhere to appear. The term notices at 88% where the leftover notices none of it, and the same solve then takes the damage back out. It costs one more unknown and not one more ask.
+**The emission order is not a shuffle. It is a carrier.** A shuffle throws away what it scrambled. The asker knows this order, and it tells the part nothing. The part has no way to separate a measurement from work. Each answer still decodes, because the order is in the record.
 
-Cross-branch comparison follows from that, and it is the reason the arrangements are all retained. Every arrangement that produces an operator is a branch, each branch slices into the same relation, and comparing them link by link gives the winning path for a given problem instead of one arrangement that suits nothing in particular. A chain reading worse as a total can hold the cheapest link for the job, and only a sliced reading can see it.
+Build it so that each ask covers half the links, and any two asks overlap on a quarter. The answers then come apart exactly. One ask then informs each link at once, in place of one link.
+- The squared gain over one link at a time is (links + 1) over four.
+- That is 1 + 15541/35219 at 3 links, 4 + 31188/189499 at 15, and 60.2291 + r/d at 255. It grows with the chain.
+- Nothing beats the bound on what one answer can carry. A known order reaches that bound, and one ask at a time does not. The whole gain is that difference.
 
-The rest of the protocol, the pair states and the mnemonics the bits resolve to, is in [gnascor.md](../../../src/cu/transpiler/gnascor.md). Every step of it, what backs it and the run behind its status is in the table above, and a step changes status there and nowhere else.
+A known order also beats a drawn one, and by more the further out the reading is:
+- 4 + 883/1053 times at the median worst-link error;
+- 31 + 37/135 at the 95th, and 145 + 5/6 at the worst of 400.
 
-**The gate is the engine's own descent.** Each candidate arrangement is an alignment and a relation's cases are the needle, and orior's descent places the case that prunes the max, stops where the best case prunes nothing, and leaves the survivors as its answer. The descent is planned on the host against arithmetic every system that computes agrees about, and a target is asked only the cases it placed. That is steering on what is known to be true. Survival is a conjunction, and order cannot change a conjunction. A plan that steers badly costs speed and never a wrong survivor: gate then rank, in the engine's own words.
+18 of 400 drawn orders do not come apart at all, and cost their whole pass. An engine that answers each time has its worst case as its bound. By construction, a known order has the same worst case each pass.
 
-Cost is measured by chaining, never alone: one operation sits under the noise floor and a chain clears it by fifteen times. Chaining is also what takes the bias out. A primitive that reads worse by itself and is right for a job is then chosen for that job.
+**Where links contend, the costs stop their sum, and the solve does not say so.** It returns plausible per-link numbers with the contention folded into them. What the fit could not account for stays flat, while the answers go wrong by a factor of two. A term for contention's own shape catches it.
+- Contention grows as the square of how many links an ask covers. The links themselves grow as the count.
+- Thus an order that sweeps that count separates the two. An order that holds it at half gives the difference nowhere to appear.
+- The term notices at 88%, where the leftover notices none of it. The same solve then takes the damage back out.
+- It costs one more unknown, and not one more ask.
 
-An operator is a chain of primitives and the chain can be rearranged. Every arrangement that produces the operator is retained with its cost, and a job takes the one that suits it, in place of one arrangement that suits nothing in particular. A person writing a compiler by hand affords one arrangement for each operator, because a person has to write it. Nobody writes these, and the best for an application is therefore always available.
+Cross-branch comparison follows from that, and it is the reason why the app keeps all the arrangements. Each arrangement that produces an operator is a branch, and each branch slices into the same relation. A comparison of them link by link gives the best path for a given problem. It replaces one arrangement that suits nothing in particular. A chain that reads worse as a total can hold the cheapest link for the job. Only a sliced reading can see it.
+
+The rest of the protocol, the pair states and the mnemonics that the bits resolve to, is in [gnascor.md](../../../src/cu/transpiler/gnascor.md). The table above holds each step of it, what backs it, and the run behind its status. A step changes status there and nowhere else.
+
+**The gate is the engine's own descent.** Each candidate arrangement is an alignment, and a relation's cases are the needle.
+
+orior's descent places the case that prunes the most, and stops where the best case prunes nothing. The survivors are its answer. The host plans the descent against arithmetic that each system that computes agrees about. A target gets only the cases that it placed.
+- That is a steer on what we know to be true.
+- Survival is a conjunction, and order cannot change a conjunction.
+- A plan that steers badly costs speed, and never a wrong survivor: gate then rank, in the engine's own words.
+
+A chain measures cost, never a single operation. One operation sits under the noise floor, and a chain clears it by fifteen times. The chain also takes the bias out. A primitive that reads worse by itself, and is right for a job, then wins that job.
+
+An operator is a chain of primitives, and the chain can change its arrangement. The app keeps each arrangement that produces the operator, with its cost. A job takes the one that suits it, in place of one arrangement that suits nothing in particular. A person who writes a compiler by hand affords one arrangement for each operator, because a person has to write it. Nobody writes these, and thus the best for an application is always available.
 
 ## Open
 
-1. **The writings the part gives are read into nothing.** A writing of one instruction is searched for on the part for every precept and every ladder relation, and every arrangement of the `.kdm` is written from them, run and read back (the writings searched, below). `L*` is still written by hand. `sass.krs` and `ptx.krs` are read off NVIDIA's compiler: `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.sh` asks every form the record programs' lanes decide in one program between tags, a question holding a number asked again with another, builds it once and reads each block back into a form. `ptx.krs` is read off the PTX of questions in `c.krs`'s text; `sass.krs` is read off the listing of questions in `ptx.krs`'s own text, put to `ptxas` as inline PTX, a carry in through `add.cc` and out through `addc`, a predicate in through `setp` and out through `selp`. A form every question of which reads whole and alike, assembles against the machine file and is no longer than the ruleset's is written into the ruleset; every other retains its text and `monolith_forms.md` says why. Nothing is run on the part. Where the compiler stores a test's predicate as its negation and every instruction left is an ISETP anded with PT, each comparison is turned over, a chain through .EX whole; and a reading that drops a `.hi` the ruleset names is retained. A question holding a number outside an address is asked a third time with the number loaded, which the compiler cannot fold; that reading, assembled with the number in its place, is where the two written-in ones do not settle. Where the written-in questions read apart only between sets of banks, a register added as IMAD.IADD and a number as IADD3, the reading that assembles for every set is. A number in a 64-bit position is asked whole, its high word the alternate of its low. A probe classifies a form only where the number it varies shows in the answer: a numbered probe whose number the answer does not carry is one the system folded, and it settles nothing, a value the system cannot fold deciding instead. The test names no value; which numbers a system folds is the system's own, written to the part's `.ksc` on the compile channel. A settled form must still assemble for every number it was asked, folded probes counted, or a reading drawn from register operands alone is no form of an operator a literal is asked of in a position it cannot encode. Where a reading differs from the ruleset only in an operation's signedness and the SASS reads the same word, the system compiles the two writings to one machine code: the reading is the ruleset's form, `word_mul`'s `mul.lo.s32` the ruleset's `mul.lo.u32`, and the writing the system answers alike is written to the `.ksc` beside its folds. Of 55 forms over 440 questions, 43 of `sass.krs` and 18 of `ptx.krs` are the reading. What retains the rest: no question reads a copy, as in a straight run the allocator names a copy's two words one register, which leaves `word_copy`, `word_set`, `sign_set` and `wide_unpack` nothing to read; `sign_select` and `wide_select` take a number in either of two positions and `SEL` takes one only in its second, and no one text assembles for every number asked; `ptx.krs` reaches `launch_load_wide` through a generic `ld`; `global_load_word_if` reads as a branch, `global_add_atomic_word` and `wide_mul` read longer than the ruleset's, `wide_mul` reads `mul.lo.s` where the ruleset holds `mul.lo.u` and is folded with nothing to prove the two one word here, and the ruleset holds no `predicate_bitand` or `predicate_bitxor`. It is the loop and it is the work. The query protocol above gives the loop its shape and nothing emits one yet. The cost bound is the open part of it: static, written into the query as `$10ms`, or dynamic, measured against a running average. The chain clock already reads a cost in the part's own time, and that reading is what a bound would be set from. That clock runs inside the SASS probe, through the toolkit, and is scaffolding (the method of [the engine plan](../../../src/engine_plan.md)): the loop's clock is read by an ask put through `host_entry.h` like every other answer. That ask is `query_ask` (`src/cu/transpiler/lstar/protocol/query/query_ask.{h,c}`): an address and a qualifier, fixed, equal or advancing, returning a cost unbound and a bit bound, the cost read off a clock that is itself an address. `query_ask_check.c` holds it to memory the test owns and to the host's interrupt time at a fixed address, found advancing by the ask itself. That counter steps once a clock interrupt, half a millisecond to a millisecond, and an ask is far shorter: a cost read from it is a step or nothing. A bound set from it judges a run of asks and never one. Asks at addresses nothing has said are safe go through `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`): the interface runs `query_walk` in a probe, one address after another, and an address that ends the probe is answered by the ending, the walk going on from the next address in a fresh probe. `query_interface_check.c` holds it to address 0, which ends the asker on an address fault, and to the page every Windows process shares, which answers reads and ends the asker on a put. Of that page's first sixteen words the walk finds two that advance, at 0x8 and 0x14, the interrupt time and the system time of the page's own layout. The run channel finds the part's bus the way firmware enumerates one, and never the way firmware is told to. Firmware is passed its enumeration space, the configuration address and the register offsets read from a bus standard by hand, and that is a scale written into the machine and forbidden here. The channel is given no address and no offset, and finds the enumeration space by how it answers. `host_address_ask` (`host_entry.h`) writes two words that share no bits and reads each back, sorting an address into four types: HOLDS gave back what it was written, plain memory; FIXED gave back one word whatever it was written, a constant such as an identifier; LIVE gave back a word the part decided, a register the part drives; NOTHING gave back all ones, nothing drove the line. A sizing register answers LIVE, since written all ones it gives back the mask of the bits it decodes, which is neither the memory that would hold all ones nor the empty line that reads all ones. An enumeration space is a region where a FIXED identifier and a LIVE sizing register repeat at one stride, and both halves are already measured with nothing told: the type from `host_address_ask`, the stride from `period_read` (M18) or shift agreement over the sequence of types. The channel samples the range coarse with the classifying ask, the gate's descent steers toward where the types stop being flat HOLDS or flat NOTHING and start repeating a FIXED then a LIVE, one struck record gives the stride, and the rest is read one record at a time and not one address at a time. The width of a decoded region is read last, from the mask a LIVE register gives back when it is written all ones: the part sets the width and no hand writes it. On that the part's run channel is, the records found this way with the known order, its solve and the descent running over them, and NVRTC, nvJitLink and the CUDA runtime leave the loop once a writing is put to a record and its bit read back.
+1. **Nothing reads the written forms that the part gives.** The app searches the part for a one-instruction form of each precept and each ladder relation. It writes each arrangement of the `.kdm` from them, runs it, and reads it back (the forms searched, below). `L*` is still written by hand.
 
-   The monolith (`src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu`) is what our compiler is checked against: one program, built once by NVIDIA's compiler, holding every base precept between tags, its listing the answer key and its costs read on the part by `monolith_run`. `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.sh` holds every block against our reader, our assembler and the word our compiler writes it with, and writes `monolith_differences.md` whole on every run. Wherever the machine file holds a form, our reader and assembler give NVIDIA's operation bits exactly. What is between our compiler and NVIDIA's writing is a state error that compounds layer on layer, and it is fixed from the root up, each fix read off the record:
-   - Machine file. The fields the disassembler hides are in it: the descriptor register, the field that renames the operation, the field whose 0 drops the operand, and the operand a form holds and does not print, which retains the bits its form was seen with. `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted.sh` asks the part what each value of such a field does and writes `interface_sass_unprinted.md` whole. A predicate the same operation leaves out of its text at PT, as a load's at bits 64 to 67, is that operand's run and its form's own bits where the text drops it; the load's holds its number inverted, and the part answers each printed predicate as written. Our reader names a form a value renames by that value: a multiplier of 0 or RZ reads IMAD.MOV, of 1 IMAD.IADD and of any other IMAD. The probe reads a relative branch target, which the disassembler prints as the address it lands on, as its distance from the instruction after it, and every branch form holds its distance at bits 34 to 81 and a predicate it prints at 87 to 90. A bit one value of which leaves an operand out of the text under another name, as BAR.SYNCALL is BAR.SYNC with its barrier left out, is the operation's; a field printed twice, as BAR.SYNC R0, R0 prints its one register, is both operands', and the assembler refuses two values for it. All 2928 forms read back under their own operation from their own encoding. With `--forms` the script asks every form holding an unprinted operand, its operands filled by their types, and writes `interface_sass_unprinted_forms.md`: of 437 such forms 368 are asked, and 375 of their 379 runs answer alike at every value asked. Every cubin it writes declares 255 registers a thread: a kernel refuses a register number past the count it declares, and F2FP's run at 64 to 72, refused at bits 68 to 71 under the pattern's 10, answers alike at every bit under 255. BAR.SYNC's and NANOSLEEP's runs are refused at every turned bit. A form that takes an address is asked through the word it writes, and none of the 40 atomics holding an unprinted register at 64 to 71 runs at its own bits: 22 are refused as illegal instructions, and 18 take a 32-bit or shared address that nothing the question holds backs. All 40 were reached by turning bits. NVIDIA's compiler writes an atomic for an atomic on `.global` through a 64-bit pointer, and its 64-bit add holds the descriptor register at 64 to 69 and two bits it refuses otherwise at 70 and 71, no register. The forms with no result to read are not asked. `orior protocol learn turns` turns bits 12 to 104 of every form one at a time over its turn case and runs each on the part, and `learn registers` reads which operand each run it found carries; both keep what the part answers in the machine file (`src/cu/transpiler/lstar/protocol/khw_learn/relation_turns.c`, `relation_registers.c`). A turned bit is put to the part only where its operation key holds forms in the machine file and no control transfer or wait among them; any other is marked skipped and run on nothing.
-   - Scheduler bits. NVIDIA sets them an instruction at a time. A late result sits behind a write barrier and a store behind a read barrier, read from what NVIDIA's compiler writes over the tree (`monolith_scheduler.md`). The soonest a fixed result is read is the part's answer on the run channel, walked down by `pairs stall` and stored in `sm_86.ksc` as `run answers <stall> stall <writer> <reader>`. Our safe word stalls each instruction the largest soonest its operation answered, the longest where it answered none (`sass_operation_schedule`). `sm_86.ksc` holds none until the stick answers whole at the longest stalls: that run is the baseline each stall is timed against, and a stall is retained at the longest whose time matches the shortest. `cubin_safe` asks no stall of an instruction a form holds: a short one gives a wrong answer and never a kernel that does not return.
-   - Writings searched on the part. `orior protocol pairs writings` (`src/cu/transpiler/lstar/protocol/table/identity/writings.cu`) puts every form of the machine file that writes a register from registers, predicates and numbers alone, 745 of 2928, in place of the kernel's IADD3, each through the gate, and runs it on the part over 256 cases at once: the ladder's two-word cases, the words a width turns on against the counts a shift turns on, and words drawn as `chain_build` draws its sweep. A form is put with every assignment of the two words and RZ to its register sources that gives both, and a number whose field is eight bits wide, a truth table, with each of its 256 values. It writes `writings.txt` into its run: 5685 cubins, 5394 run and the part refuses 291. Every precept that carries a word holds under at least one form, asr, rol and ror each as a `.W` funnel given the word on both halves, and every ladder relation but same. On the ladder's cases alone a dot product of bytes holds product and every shift holds up or down: the drawn words take them out. Up and down hold only under `.W`, since the precept wraps a count of 32 and more and the forms without `.W` answer 0 there.
-   - Arrangements run on the part. The same mode writes every arrangement of `machines/sm_86.kdm` node by node, each node the first writing the search found for its precept, runs all 3068 over the same cases and writes `chains.txt` into its run: every one answers its relation on every case, add 1202, take 1047, up 411 and down 408. Then the cases `gate_descent` places for each relation, one or two, are put to every arrangement it descends over, 3575 of them, on the part alone, and `descent.txt` holds the part's verdicts to the descent's: what is on the part is on the host for every relation, and no verdict differs.
-   - `sass.krs`. `word_shl` and `word_shr` carry no `.W`, and a count of 32 or more answers 0 where the precept wraps it. The machine file holds no `.W` form with a number for the count, and the code generator writes number counts of 1 to 31 alone, where both forms agree. `word_funnel_right` carries no `.W` and has no left form; there is no arithmetic shift form; NOT, NAND and NOR have no form, each one `LOP3` (0x33, 0x3f, 0x03); add and subtract write `IADD3` alone.
-   - Word web and alphabet web. On this part every gate is one `LOP3` node and ASR, ROL and ROR are each one `SHF` node, where the webs hold gates as separate precepts, NOT and NAND written from each other, and the rotates and the sign spread as trees the width counts. `word_shl` and `word_shr` are the precept by the word web and not by its form.
-   - Candidates the part's clock chooses between: ERR as a trap in place or a branch to a handler; MOV as the passage or `word_copy`; ADD and SUB as `IADD3` or `IMAD.IADD`; MUL as `IMUL` or `IMAD`.
-   - Past the monolith: NAND and NOR in one `LOP3` where NVIDIA writes two, and ROL and ROR in one `SHF` without the guard NVIDIA retains from the source.
+   **The rulesets come off NVIDIA's compiler.** `sass.krs` and `ptx.krs` come from it. `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.sh` asks each form that the record programs' lanes decide, in one program between tags. A question with a number goes again with another. It builds the program once, and reads each block back into a form.
+   - `ptx.krs` comes from the PTX of questions in `c.krs`'s text.
+   - `sass.krs` comes from the listing of questions in `ptx.krs`'s own text, put to `ptxas` as inline PTX.
+   - A carry goes in through `add.cc` and out through `addc`. A predicate goes in through `setp` and out through `selp`.
+
+   **Which form a ruleset takes.** A form goes into the ruleset when each question of it reads whole and alike. It must also assemble against the machine file, and be no longer than the ruleset's. Each other form keeps its text, and `monolith_forms.md` says why. Nothing runs on the part.
+   - The compiler can store a test's predicate as its negation, with each instruction left an ISETP anded with PT. There the app turns each comparison over, and keeps a chain through .EX whole.
+   - A reading that drops a `.hi` that the ruleset names stays as it is.
+   - A question with a number outside an address goes a third time, with the number loaded, which the compiler cannot fold. That reading, assembled with the number in its place, decides where the two written-in ones do not.
+   - The written-in questions can read apart only between sets of banks: a register added as IMAD.IADD, and a number as IADD3. There the reading that assembles for each set stands.
+   - A number in a 64-bit position goes whole, with its high word the alternate of its low.
+
+   **Folded probes.** A probe classifies a form only where the number that it varies shows in the answer.
+   - A numbered probe whose number the answer does not carry is one that the system folded. It settles nothing, and a value that the system cannot fold decides instead.
+   - The test names no value. The system decides which numbers it folds. The part's `.ksc` keeps them, on the compile channel.
+   - A settled form must still assemble for each number of its asks, folded probes counted. Else a reading drawn from register operands alone is no form of an operator. That holds where the ask puts a literal in a position that it cannot encode.
+
+   **Signedness.** A reading can differ from the ruleset only in an operation's signedness, with the SASS on the same word. There the system compiles both to one machine code. The reading is the ruleset's form: `word_mul`'s `mul.lo.s32` is the ruleset's `mul.lo.u32`. The `.ksc` keeps the form that the system answers alike, beside its folds.
+
+   **The count.** Of 55 forms over 440 questions, 43 of `sass.krs` and 18 of `ptx.krs` are the reading. These keep the rest out:
+   - No question reads a copy. In a straight run, the allocator names a copy's two words as one register. That leaves `word_copy`, `word_set`, `sign_set` and `wide_unpack` nothing to read.
+   - `sign_select` and `wide_select` take a number in either of two positions, and `SEL` takes one only in its second. No one text assembles for each number asked.
+   - `ptx.krs` reaches `launch_load_wide` through a generic `ld`.
+   - `global_load_word_if` reads as a branch.
+   - `global_add_atomic_word` and `wide_mul` read longer than the ruleset's.
+   - `wide_mul` reads `mul.lo.s` where the ruleset holds `mul.lo.u`, and folds with nothing to prove the two one word here.
+   - The ruleset holds no `predicate_bitand` or `predicate_bitxor`.
+
+   **The loop.** It is the loop, and it is the work. The query protocol above gives the loop its shape, and nothing emits one yet.
+   - The cost bound is the open part of it. It can be static, written into the query as `$10ms`. Or it can be dynamic, measured against a running average.
+   - The chain clock already reads a cost in the part's own time. A bound would come from that reading.
+   - That clock runs inside the SASS probe, through the toolkit, and is scaffolding (the method of [the engine plan](../../../src/engine_plan.md)).
+   - The loop's clock reads by an ask put through `host_entry.h`, as each other answer does.
+
+   **The ask.** That ask is `query_put` (`src/cu/transpiler/lstar/protocol/query/query_put.{h,c}`). It takes an address and a qualifier: `QUERY_RETAINS`, `QUERY_EQUALS` or `QUERY_ADVANCES`. It returns a cost unbound, and a bit bound. It reads the cost off a clock that is itself an address.
+   - `query_put_check.c` holds it to memory that the test owns. It also holds it to the host's interrupt time at a fixed address, which the ask itself finds to advance.
+   - That counter steps once a clock interrupt: half a millisecond to a millisecond. An ask is far shorter. A cost read from it is a step or nothing.
+   - A bound set from it judges a run of asks, and never one.
+
+   **Asks at unknown addresses.** Asks at addresses that nothing called safe go through `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`).
+   - The interface runs `query_walk` in a probe, one address after another.
+   - The end of the probe answers an address that ends it. The walk goes on from the next address in a fresh probe.
+   - `query_interface_check.c` holds it to address 0, which ends the asker on an address fault.
+   - It also holds it to the page that each Windows process shares. That page answers reads, and ends the asker on a put.
+   - Of that page's first sixteen words, the walk finds two that advance, at 0x8 and 0x14. They are the interrupt time and the system time of the page's own layout.
+
+   **The run channel finds the part's bus as firmware enumerates one.** It never finds it the way that firmware gets told. Firmware gets its enumeration space: the configuration address, and the register offsets read from a bus standard by hand. That is a scale written into the machine, and forbidden here. The channel gets no address and no offset. It finds the enumeration space by how it answers.
+
+   `host_address_ask` (`host_entry.h`) writes two words that share no bits, and reads each back. It sorts an address into four types:
+   - HOLDS gave back what it got: plain memory.
+   - FIXED gave back one word whatever it got: a constant, such as an identifier.
+   - LIVE gave back a word that the part decided: a register that the part drives.
+   - NOTHING gave back all ones: nothing drove the line.
+
+   A sizing register answers LIVE. Written all ones, it gives back the mask of the bits that it decodes. That is neither the memory that would hold all ones, nor the empty line that reads all ones.
+
+   **Where the space is.** An enumeration space is a region where a FIXED identifier and a LIVE sizing register repeat at one stride. Both halves are already measured, with nothing told:
+   - the type, from `host_address_ask`;
+   - the stride, from `period_read` (M18), or shift agreement over the sequence of types.
+
+   The channel samples the range coarse with the classify ask. The gate's descent steers toward where the types are no longer flat HOLDS or flat NOTHING. That is where they start to repeat a FIXED, then a LIVE. One struck record gives the stride. The channel then reads the rest one record at a time, and not one address at a time.
+
+   The width of a decoded region reads last, from the mask that a LIVE register gives back when written all ones. The part sets the width, and no hand writes it. On that rests the part's run channel: the records found this way, with the known order, its solve and the descent over them. NVRTC, nvJitLink and the CUDA runtime leave the loop once a written form goes to a record, and its bit reads back.
+
+   **The monolith.** Our compiler gets its check against the monolith (`src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu`).
+   - It is one program, built once by NVIDIA's compiler, with each base precept between tags.
+   - Its listing is the answer key. `monolith_run` reads its costs on the part.
+   - `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.sh` holds each block against our reader, our assembler, and the word that our compiler writes it with. It writes `monolith_differences.md` whole on each run.
+   - Wherever the machine file holds a form, our reader and assembler give NVIDIA's operation bits exactly.
+
+   The gap between our compiler and NVIDIA's output is a state error that compounds layer on layer. The fix goes from the root up, each fix read off the record:
+   - **Machine file.** It holds the fields that the disassembler hides:
+     - the descriptor register;
+     - the field that renames the operation;
+     - the field whose 0 drops the operand;
+     - the operand that a form holds and does not print. It keeps the bits of the form where the reader first saw it.
+
+     `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted.sh` asks the part what each value of such a field does. It writes `interface_sass_unprinted.md` whole.
+     - **Predicates left out.** The same operation can leave a predicate out of its text at PT, as a load's at bits 64 to 67. That is the run of that operand, and its form's own bits where the text drops it. The load's holds its number inverted. The part answers each printed predicate as written.
+     - **Renames.** Our reader names a form that a value renames by that value. A multiplier of 0 or RZ reads IMAD.MOV, of 1 IMAD.IADD, and of any other IMAD.
+     - **Branch targets.** The disassembler prints a relative branch target as the address that it lands on. The probe reads it as its distance from the instruction after it. Each branch form holds its distance at bits 34 to 81, and a predicate that it prints at 87 to 90.
+     - **Hidden operands.** A bit can have a value that leaves an operand out of the text, under another name. BAR.SYNCALL is BAR.SYNC with its barrier left out. That bit is the operation's.
+     - **Fields printed twice.** BAR.SYNC R0, R0 prints its one register twice. That field is both operands', and the assembler refuses two values for it.
+     - All 2928 forms read back under their own operation, from their own encoding.
+
+     **With `--forms`**, the script asks each form that holds an unprinted operand, with its operands filled by their types. It writes `interface_sass_unprinted_forms.md`.
+     - Of 437 such forms, 368 get an ask. 375 of their 379 runs answer alike at each value asked.
+     - Each cubin that it writes declares 255 registers a thread. A kernel refuses a register number past the count that it declares.
+     - F2FP's run at 64 to 72 fails at bits 68 to 71 under the pattern's 10. It answers alike at each bit under 255.
+     - The part refuses BAR.SYNC's and NANOSLEEP's runs at each turned bit.
+
+     **Atomics.** A form that takes an address gets its ask through the word that it writes. None of the 40 atomics that hold an unprinted register at 64 to 71 runs at its own bits.
+     - 22 fail as illegal instructions.
+     - 18 take a 32-bit or shared address that nothing in the question backs.
+     - Turned bits reached all 40.
+     - NVIDIA's compiler writes an atomic for an atomic on `.global`, through a 64-bit pointer. Its 64-bit add holds the descriptor register at 64 to 69. It holds two bits at 70 and 71, no register, and refuses other values there.
+     - The forms with no result to read get no ask.
+
+     **Turns.** `imp protocol learn turns` turns bits 12 to 104 of each form, one at a time, over its turn case. It runs each on the part. `learn registers` reads which operand each run that it found carries. Both keep what the part answers in the machine file (`src/cu/transpiler/lstar/protocol/khw_learn/relation_turns.c`, `relation_registers.c`).
+     - A turned bit goes to the part only where its operation key holds forms in the machine file.
+     - None of those forms may be a control transfer or a wait.
+     - Each other bit gets the mark "skipped", and runs on nothing.
+   - **Scheduler bits.** NVIDIA sets them an instruction at a time.
+     - A late result sits behind a write barrier, and a store behind a read barrier. The app reads them from what NVIDIA's compiler writes over the tree (`monolith_scheduler.md`).
+     - The soonest read of a fixed result is the part's answer on the run channel. `pairs stall` walks it down. `sm_86.ksc` stores it as `run answers <stall> stall <writer> <reader>`.
+     - Our safe word stalls each instruction by the largest soonest that its operation answered. Where it answered none, it uses the longest (`sass_operation_schedule`).
+     - `sm_86.ksc` holds none until the stick answers whole at the longest stalls. That run is the baseline for the time of each stall. A stall stays at the longest whose time matches the shortest.
+     - `cubin_safe` asks no stall of an instruction that a form holds. A short one gives a wrong answer, and never a kernel that does not return.
+   - **Written forms searched on the part.** `imp protocol pairs writings` (`src/cu/transpiler/lstar/protocol/table/identity/writings.cu`) does the search.
+     - It takes each form of the machine file that writes a register from registers, predicates and numbers alone: 745 of 2928.
+     - It puts each in place of the kernel's IADD3, through the gate. It runs it on the part over 256 cases at once.
+     - The cases are the ladder's two-word cases, and the words that a width turns on against the counts that a shift turns on. They also hold words drawn as `chain_build` draws its sweep.
+     - A form goes with each assignment of the two words and RZ to its register sources that gives both.
+     - A number whose field is eight bits wide, a truth table, goes with each of its 256 values.
+     - It writes `writings.txt` into its run: 5685 cubins. 5394 run, and the part refuses 291.
+     - Each precept that carries a word holds under at least one form. asr, rol and ror each hold as a `.W` funnel, given the word on both halves. Each ladder relation but same holds.
+     - On the ladder's cases alone, a dot product of bytes holds product, and each shift holds up or down. The drawn words take them out.
+     - Up and down hold only under `.W`. The precept wraps a count of 32 and more, and the forms without `.W` answer 0 there.
+   - **Arrangements run on the part.** The same mode writes each arrangement of `sm_86.kdm`, node by node. Each node is the first form that the search found for its precept.
+     - It runs all 3068 over the same cases, and writes `chains.txt` into its run.
+     - Each one answers its relation on each case: add 1202, take 1047, up 411 and down 408.
+     - Then `gate_descent` places one or two cases for each relation. They go to each arrangement that it descends over, 3575 of them, on the part alone.
+     - `descent.txt` holds the part's verdicts beside the descent's. What is on the part is on the host for each relation, and no verdict differs.
+   - **`sass.krs`.**
+     - `word_shl` and `word_shr` carry no `.W`. A count of 32 or more answers 0, where the precept wraps it.
+     - The machine file holds no `.W` form with a number for the count. The code generator writes number counts of 1 to 31 alone, where both forms agree.
+     - `word_funnel_right` carries no `.W`, and has no left form.
+     - There is no arithmetic shift form.
+     - NOT, NAND and NOR have no form. Each is one `LOP3` (0x33, 0x3f, 0x03).
+     - Add and subtract write `IADD3` alone.
+   - **Word web and alphabet web.** On this part, each gate is one `LOP3` node. ASR, ROL and ROR are each one `SHF` node.
+     - The webs hold gates as separate precepts, with NOT and NAND written from each other.
+     - The webs hold the rotates and the sign spread as trees that the width counts.
+     - `word_shl` and `word_shr` are the precept by the word web, and not by its form.
+   - **Candidates for the part's clock to choose between:**
+     - ERR, as a trap in place or a branch to a handler;
+     - MOV, as the passage or `word_copy`;
+     - ADD and SUB, as `IADD3` or `IMAD.IADD`;
+     - MUL, as `IMUL` or `IMAD`.
+   - **Past the monolith:** NAND and NOR in one `LOP3`, where NVIDIA writes two. ROL and ROR in one `SHF`, without the guard that NVIDIA keeps from the source.
    - The harness walks the alphabet tree one level where a precept has no word.
 
-2. **`.kdm` costs count nodes.** `utils/maint/engine/chain_check.sh` writes 2857 arrangements over 27.6M tried, add 1140, take 904, up 409, down 404, each once, and nothing for same, places or product at three nodes. `orior protocol pairs cost` puts each one whose nodes are words `sass.krs` writes at a link of its operator's word in a chain of ours, holds it to the host, and reads the part's clock over it, every question in one round: all 2857 are costed, every one alike with the host, at 4 clocks a node. `word_nand`, `word_nor`, `word_rol` and `word_ror` are written from the forms the part answers each precept for (`writings.txt` of `orior protocol pairs writings`), and the stall walk reads each rotate's soonest in the arrangements that hold it. The safe word stalls each link the soonest its writer's result is read whether the next link reads it or not, and every operation the arrangements use is read soonest at 4: a cost counts nodes. Arrangements of one count of nodes are told apart only by a word that stalls where a link reads the one before it.
+2. **`.kdm` costs count nodes.** `utils/maint/engine/chain_check.sh` writes 2857 arrangements over 27.6M tried. That is add 1140, take 904, up 409, down 404, each once. It writes nothing for same, places or product at three nodes.
+   - `imp protocol pairs cost` takes each one whose nodes are words that `sass.krs` writes. It puts it at a link of its operator's word, in a chain of ours, and holds it to the host.
+   - It reads the part's clock over it, with each question in one round. All 2857 get a cost, each alike with the host, at 4 clocks a node.
+   - `word_nand`, `word_nor`, `word_rol` and `word_ror` come from the forms that the part answers for each precept (`writings.txt` of `imp protocol pairs writings`).
+   - The stall walk reads each rotate's soonest in the arrangements that hold it.
+   - The safe word stalls each link by the soonest read of its writer's result, whether the next link reads it or not. Each operation that the arrangements use reads soonest at 4. Thus a cost counts nodes.
+   - Only a word that stalls where a link reads the one before it can tell apart arrangements of one count of nodes.
 
-3. **The query record holds its asks and their costs, and not yet the paths over them.** `.kqr`, the query record, holds the asks put to a member and the paths read off them, in that order: every probe and what came back, with costs, refusals and censored samples each marked, then the winning path per problem over those same asks. It takes the stem the rest of the set takes. That face, `.kdm` and `.knf` under one stem are a member's coherence map and fingerprint it exactly. It carries the general and specific split `.kdm` carries: a generic block good for any member of a class, and a specific block holding the best combination available for one section of one member. Retention the asks beside the paths leaves the fingerprint independent of `.kdm` in place of a cache of it. A refused or censored probe appears nowhere in a table of chain costs, and it separates two parts that cost the same. Every mode of `orior protocol pairs` writes `sm_86.kqr` (read and written by `kqr.c` in `includes/file_defs/kqr`) beside R: every untimed ask and what came back, each case's word or the refusal, timed_out where the watchdog ended it and censored where the gate withheld it from the part to protect the whole; every timed ask a sample of its own with the nanoseconds its launches took; then each pair and its verdict. A cycle reads it first and asks the part only what no cycle asked, a timed ask excepted and an ask that timed out asked again until an answer resolves it, and an open pair is the question a further pass takes up. The curve of task 1006 writes 293 samples, 278 with their cost and 15 refused. The asks and samples are in the order they were put, each cycle that put a new one before them with its mode, its seed where it draws one and its rounds, and a cycle the record answers whole writes no line. The winning path over chain costs and the general and specific split are not written yet.
+3. **The query record holds its asks and their costs, and not yet the paths over them.** `.kqr`, the query record, holds the asks put to a member and the paths read off them, in that order.
+   - First comes each probe and what came back. It marks each cost, refusal and censored sample.
+   - Then comes the best path per problem, over those same asks.
 
-4. **The order of asks is built on the host and nothing emits it to a target.** The order, its solve and the contention read are proved on the host (M24 in the engine table, Q5, Q7). The device half is open: a container that runs a chain's covered links and reads the part's clock around them, put through the channel in Open 1, with the censored-sample mark and the reference ask alongside. Its answer carries one bit a check, 128 an ask, and never one bit over a set (Q15). The costs of the part's forms wait on this half: the cost the protocol names is the advance of the word on the bus across the ask (Q1), and every cost read on the part so far is a clock read by hand, the monolith's and the identity's `SR_CLOCKLO`, or the driver's event timer, which reads a launch and not a form (P6, measured).
+   It takes the stem that the rest of the set takes. That face, `.kdm` and `.knf` under one stem are a member's coherence map. Together they fingerprint it exactly. It carries the general and specific split that `.kdm` carries:
+   - a generic block, good for any member of a class;
+   - a specific block, with the best combination available for one section of one member.
 
-5. **Stem membership has a written rule and nothing reads it.** Two members sharing a stem is the whole basis of a set, and pairwise agreement inside a floor cannot decide it. `src/cu/transpiler/lstar/protocol/order/stem_group.{h,c}` holds an anchored group rule: the members in an order fixed by what they are, the finest floor first, the first member with no group anchoring one, and every member with no group that agrees with that anchor joining it. Agreement is a conjunction over rows at the coarser floor, and a row one member refused and the other measured separates them. `stem_group_check.c` (run by `utils/maint/engine/chain_check.sh`) holds it: the three members `order_check.py` breaks pairwise agreement with group the same way in all six orders, and over 400 drawn sets every member agrees with its anchor, no two anchors agree, and every set groups alike under 24 shuffles. A group is a function of the whole set, and a block written for one is written again when the set changes. The open part is the general block in `.kdm` keyed to a group, which nothing writes yet.
+   Keep the asks beside the paths, and the fingerprint stays independent of `.kdm`, not a cache of it. A refused or censored probe appears nowhere in a table of chain costs. Yet it separates two parts that cost the same.
 
-6. **The part's ruleset is read with its open forms.** The code generator reads a ruleset whole (`ruleset_core_read.h`): a bank of each of the nine its schema names (`machine_ir_types.h`), each of its fourteen fixed registers, a toolchain and a header, each given; and each of its 165 forms given, `nop`, `err` or open. A form no entry gives is open (P10), and a lane that decides an open form is refused as one that decides an `err` is: the question is asked of nothing, and nothing is written with a hole in it. `orior_krs_write` writes `sass.krs` and `sm_86.krs` from what the part answered alone, a form for each word answered; the banks, the fixed registers, the toolchain and the header are as given until item 1 and Open 6.2 replace them. **Measured** on the tree's files (`ruleset_read_test`): `sass.krs` reads with 10 forms given and 155 open, a lane through `program_note` is refused and one through `word_add` is written. Each is a fact of the part and is asked of the part (P11, P14), every round dry through the airlock first, crossed against the vendor's disassembler, and then put:
-   1. The banks, by P11's Step 1 and Step 9: the width; the last register, R252, walked already; the predicates walked the same way; a wide value read back from an even pair of registers; a store and a load through the lane's address read back; and the widest number a form's number field holds. Each bank takes the cheapest place the part answers holds it (P6).
-   2. The fixed registers: the register that reads 0 whatever is written to it, and the lane's number, the record and the index where the kernel the system accepted holds each at its position; the ten others the banks' asks place. **Measured** on sm_86 (`orior protocol pairs fixed`, retained in `sm_86.ksc` as `run answers 00000010 probe place`, `run answers 000000ff fixed zero`, `run answers 00000004 fixed record`, `run answers 00000002 fixed index`, `run answers 00000000 case word 0` and `run answers 00000007 case word 1`): the position at place 16 of the kernel's 32, zero RZ, the record in R4 and the index in R2, the case's words left in R0 and R7, and no register holding the lane's number at the position.
-   3. The toolchain and the header: a container the vendor's writer makes, loaded and returned from, and the least opening a kernel runs with. **Measured** on sm_86 (`orior protocol pairs frame`, retained in `sm_86.ksc` as `run answers 00000001 container returned` and `run answers 00000001 opening least`): the container returned over 648 cases, and the least opening begins at place 1 of the kernel's 32.
-   4. Every form the schema names: by P11's Steps 2 to 7 where the ladder holds its relation, and by a walk of its own where it holds none, as P7 asks `loop_back_if`. **Measured** on sm_86, the frame's forms (Open 6.4): `thread_idx_x`, `block_idx_x`, `block_dim_x`, `word_set`, `global_load_constant_word`, `record_store_word`, `return` and `exit_if` are in `sm_86.krs` beside `word_add`; `word_sub`, `word_mul`, `word_shl` and `word_shr` beside them from the seeded forms; and from Step 6's comparison `test_word_ne`, `test_word_lt`, `test_word_le`, `test_word_gt`, `test_word_ge` and the signed four, `test_word_eq` not yet written. `parameter_load_word` waits on the parameters' base and the offset's unit asked of the part.
-   5. `orior_krs_write` writing every answer, the code generator reading the part's ruleset whole, and the bridge's pairs put: dry, crossed against the vendor's disassembler, then on the part.
-   6. Every instrument that writes a chain of ours reads the part's ruleset and writes the chains whose forms are given: a chain that decides an open form is not written. **The lane's structure is written `nop`.** The schema gives each of its forms a type (`schema_forms.h`): an operation, a form with a relation of its own, the ladder's, the frame's, the host's questions' or a walk of its own; or the lane's structure, the 34 forms the word web names as the kernel a lane is written into, the notes, the declarations, the lane's and the kernel's opening and close, the launch's and the shared memory's, the states, the asks, `cast_global` and the unit. A structure form names no operation and has no tree; a position whose relation holds of nothing has every form and the empty text as survivors, and P6 retains the cheapest, the empty text, which `orior_krs_write` writes as `nop` with the parameters `cu.krs` names. On the part the kernel the system accepted is the lane's frame (Open 6.3): nothing is where a C ruleset writes a declaration. **Measured** on the tree's files: `sm_86.krs` holds 10 forms and 34 `nop` lines, a lane through `program_note` is written, through `word_div`, open, refused; the stick's engine writes `kernel_open` into every one of its 1016 kernels and goes on to the kernel's own places, which are item 4's next cut. **Measured**, the course (`orior protocol course --leave all`): it runs to `pairs past` and stops there, the walk having no chain of ours, every one of the stick's 1016 kernels stopping at `blockDim.x`.
+   **What the record holds now.** Each mode of `imp protocol pairs` writes `sm_86.kqr` beside R. `kqr_record/` in `includes/file_defs/kqr` reads and writes it.
+   - Each untimed ask and what came back: each case's word, or the refusal.
+   - The mark timed_out, where the watchdog ended it.
+   - The mark censored, where the gate withheld it from the part to protect the whole.
+   - Each timed ask, a sample of its own, with the nanoseconds that its launches took.
+   - Then each pair and its verdict.
+
+   **How a cycle uses it.** A cycle reads it first, and asks the part only what no cycle asked.
+   - A timed ask is the exception, and goes each time.
+   - An ask that timed out goes again, until an answer resolves it.
+   - An open pair is the question that a further pass takes up.
+   - The curve of task 1006 writes 293 samples: 278 with their cost, and 15 refused.
+   - The asks and samples are in the order of their puts.
+   - Before them stands each cycle that put a new one, with its mode, its seed where it draws one, and its rounds.
+   - A cycle that the record answers whole writes no line.
+
+   Nothing writes the best path over chain costs, or the general and specific split, yet.
+
+4. **The order of asks exists on the host, and nothing emits it to a target.** The host proves the order, its solve and the contention read (M24 in the engine table, Q5, Q7).
+   - The device half is open. It is a container that runs a chain's covered links, and reads the part's clock around them.
+   - It goes through the channel in Open 1, with the censored-sample mark and the reference ask beside it.
+   - Its answer carries one bit a check, 128 an ask, and never one bit over a set (Q15).
+   - The costs of the part's forms wait on this half. The cost that the protocol names is the advance of the word on the bus across the ask (Q1).
+   - Each cost read on the part so far is a clock read by hand. That is the monolith's and the identity's `SR_CLOCKLO`, or the driver's event timer. The event timer reads a launch, and not a form (P6, measured).
+
+5. **Stem membership has a written rule, and nothing reads it.** A set rests on two members that share a stem. Pairwise agreement inside a floor cannot decide it.
+
+   `src/cu/transpiler/lstar/protocol/order/stem_group.{h,c}` holds an anchored group rule:
+   - the members go in an order fixed by what they are, the finest floor first;
+   - the first member with no group anchors one;
+   - each member with no group that agrees with that anchor joins it.
+
+   Agreement is a conjunction over rows at the coarser floor. A row that one member refused and the other measured separates them.
+
+   `stem_group_check.c` holds it, and `utils/maint/engine/chain_check.sh` runs it.
+   - `order_check.py` breaks pairwise agreement with three members. They group the same way in all six orders.
+   - Over 400 drawn sets, each member agrees with its anchor, and no two anchors agree.
+   - Each set groups alike under 24 shuffles.
+
+   A group is a function of the whole set. A block written for one gets a new write when the set changes. The open part is the general block in `.kdm`, keyed to a group, which nothing writes yet.
+
+6. **The code generator reads the part's ruleset with its open forms.** It reads a ruleset whole (`ruleset_core_read.h`):
+   - a bank of each of the nine that its schema names (`machine_ir_types.h`);
+   - each of its fourteen fixed registers, a toolchain and a header, each given;
+   - each of its 165 forms: given, `nop`, `err` or open.
+
+   A form that no entry gives is open (P10). The reader refuses a lane that decides an open form, as it refuses one that decides an `err`. The question goes to nothing, and nothing gets written with a hole in it.
+
+   `orior_krs_write` writes `sass.krs` and `sm_86.krs` from what the part answered alone, a form for each word answered. The banks, the fixed registers, the toolchain and the header stay as given, until item 1 and Open 6.2 replace them.
+
+   **Measured** on the tree's files (`ruleset_read_test`): `sass.krs` reads with 10 forms given and 155 open. A lane through `program_note` fails, and one through `word_add` gets its write.
+
+   Each is a fact of the part, and goes to the part as an ask (P11, P14). Each round goes dry through the airlock first, then gets a cross-check against the vendor's disassembler, then goes out:
+   1. The banks, by P11's Step 1 and Step 9:
+      - the width;
+      - the last register, R252, walked already;
+      - the predicates, walked the same way;
+      - a wide value read back from an even pair of registers;
+      - a store and a load through the lane's address, read back;
+      - the widest number that a form's number field holds.
+
+      Each bank takes the cheapest place where the part answers that it holds (P6).
+   2. The fixed registers. One is the register that reads 0 whatever you write to it. Others are the lane's number, the record and the index. They sit where the kernel that the system accepted holds each at its position. The banks' asks place the ten others.
+
+      **Measured** on sm_86 (`imp protocol pairs fixed`). `sm_86.ksc` keeps the answers:
+      - `run answers 00000010 probe place`: the position at place 16 of the kernel's 32;
+      - `run answers 000000ff fixed zero`: zero is RZ;
+      - `run answers 00000004 fixed record`: the record in R4;
+      - `run answers 00000002 fixed index`: the index in R2;
+      - `run answers 00000000 case word 0` and `run answers 00000007 case word 1`: the case's words left in R0 and R7.
+
+      No register holds the lane's number at the position.
+   3. The toolchain and the header. One is a container that the vendor's writer makes, loaded and returned from. The other is the least opening that a kernel runs with.
+
+      **Measured** on sm_86 (`imp protocol pairs frame`). `sm_86.ksc` keeps `run answers 00000001 container returned` and `run answers 00000001 opening least`. The container returned over 648 cases. The least opening begins at place 1 of the kernel's 32.
+   4. Each form that the schema names. P11's Steps 2 to 7 ask it where the ladder holds its relation. A walk of its own asks it where the ladder holds none, as P7 asks `loop_back_if`.
+
+      **Measured** on sm_86, the frame's forms (Open 6.4):
+      - `thread_idx_x`, `block_idx_x`, `block_dim_x`, `word_set`, `global_load_constant_word`, `record_store_word`, `return` and `exit_if` are in `sm_86.krs`, beside `word_add`;
+      - `word_sub`, `word_mul`, `word_shl` and `word_shr` sit beside them, from the seeded forms;
+      - from Step 6's comparison: `test_word_ne`, `test_word_lt`, `test_word_le`, `test_word_gt`, `test_word_ge` and the signed four;
+      - `test_word_eq` is not written yet.
+
+      `parameter_load_word` waits on the parameters' base, and the offset's unit, asked of the part.
+   5. `orior_krs_write` writes each answer. The code generator reads the part's ruleset whole. The bridge's pairs go out: dry, then crossed against the vendor's disassembler, then on the part.
+   6. Each instrument that writes a chain of ours reads the part's ruleset. It writes the chains whose forms the ruleset gives. It does not write a chain that decides an open form.
+
+      **The lane's structure is written `nop`.** The schema gives each of its forms a type (`schema_forms.h`):
+      - an operation;
+      - a form with a relation of its own: the ladder's, the frame's, the host's questions', or a walk of its own;
+      - the lane's structure.
+
+      The lane's structure is the 34 forms that the word web names as the kernel that a lane goes into. That is the notes, the declarations, the lane's and the kernel's opening and close, and the launch's and the shared memory's. It is also the states, the asks, `cast_global` and the unit.
+      - A structure form names no operation, and has no tree.
+      - A position whose relation holds of nothing has each form, and the empty text, as survivors.
+      - P6 keeps the cheapest, the empty text. `orior_krs_write` writes it as `nop`, with the parameters that `cu.krs` names.
+      - On the part, the kernel that the system accepted is the lane's frame (Open 6.3). Nothing is where a C ruleset writes a declaration.
+
+      **Measured** on the tree's files: `sm_86.krs` holds 10 forms and 34 `nop` lines.
+      - A lane through `program_note` gets its write. One through `word_div`, open, fails.
+      - The stick's engine writes `kernel_open` into each of its 1016 kernels. It goes on to the kernel's own places, which are item 4's next cut.
+
+      **Measured**, the course (`imp protocol course --leave all`). It runs to `pairs past` and stops there, since the walk has no chain of ours. Each of the stick's 1016 kernels stops at `blockDim.x`.
 
 ## The run, a database (Q20)
 
-**A run is one table of blobs, and is to be a database of its own, a table for each area of it.** A run's `.qry` holds every blob passed to it and a table of them, a row a blob: its name's hash, its sequence, its time, its priority and where its bytes sit (`qry.h`). Each process of the run passes into a ring of its own, which the writer moves into the run in turn; a file passed to the run is written in its place once the run ends (`qry_filed`), and while the run runs every file is read from memory (`qry_file_read`). A `.kqr` a run retains is a view of the run's table of asks, a row each record (`kqr_tabled_by`). The run as planned:
+**A run is one table of blobs. The plan makes it a database of its own, with a table for each area of it.** A run's `.qry` holds each blob passed to it, and a table of them, a row a blob (`qry.h`). A row holds its name's hash, its sequence, its time, its priority, and where its bytes sit.
+- Each process of the run passes into a ring of its own. The writer moves each ring into the run in turn.
+- A file passed to the run goes to its place once the run ends (`qry_filed`). While the run runs, each file reads from memory (`qry_file_read`).
+- A `.kqr` that a run keeps is a view of the run's table of asks, a row each record (`kqr_tabled_by`).
 
-- **A table for each area.** The teacher's asks, the carrier's launches, the gate's verdicts, the overseer's conferences and lessons, the cross's pairs, the writers' files and every trace each own a table. A row is fixed numbers: its key, the run's sequence; its who (`QryWho`), the source, the line, the program and the time; and the columns its table names, each a number. A text is stored once, in the run's table of texts, and a row names it by its number, as a `.kqr` names its texts (`krep_records.h`). A table's columns and codes are in its oracle, `<area>.oracle.tsv`, and its reader and the decoder read them from there.
-- **The tables.** Past the key and the who, each row holds these columns, every one a number, a text by its number and bytes of a length a row cannot fix by the key of their blob:
+The run as planned:
+
+- **A table for each area.** Each of these owns a table:
+  - the teacher's asks, the carrier's launches, and the gate's verdicts;
+  - the overseer's conferences and lessons, and the cross's pairs;
+  - the writers' files, and each trace.
+
+  A row holds fixed numbers:
+  - its key, the run's sequence;
+  - its who (`QryWho`): the source, the line, the program and the time;
+  - the columns that its table names, each a number.
+
+  A text goes once into the run's table of texts. A row names it by its number, as a `.kqr` names its texts (`krep_records.h`). A table's columns and codes are in its oracle, `<area>.oracle.tsv`. Its reader and the decoder read them from there.
+- **The tables.** Past the key and the who, each row holds these columns. Each is a number. A text goes by its number. Bytes of a length that a row cannot fix go by the key of their blob:
   - texts: the text's bytes, each text once for each process that numbers it.
   - blobs: the blob's name, its bytes and its priority, as the `.qry`'s table holds them (`qry.h`).
-  - links: the key a link is from, the key it is to and the link's code: every relation between rows that one column cannot hold, the launches a verdict read, the accounts a conference heard, the rows a file was written from.
-  - asks, the teacher's: the records `.kqr` holds, a row each (`kqr.h`). An ask its identity, the hash of its code, its registers, threads, blocks and launches, its count of cases and the hash of its cases, then its answer's code, the blob of its words and the text of its refusal; a sample its identity, its answer's code, its nanoseconds and the least and the max one launch took; a cycle, a seed and a round each its number; a pair its two forms' texts, the hash of what its put reads and its verdict's text.
-  - launches, the carrier's: the ask's key, the blobs of its code and its container, the outcome's code, answered, refused, timed out or faulted, its nanoseconds, the least and the max one launch took, and the text of what the carrier said.
+  - links: the key that a link is from, the key that it is to, and the link's code. That is each relation between rows that one column cannot hold. It covers the launches that a verdict read, the accounts that a conference heard, and the rows that a file came from.
+  - asks, the teacher's: the records that `.kqr` holds, a row each (`kqr.h`).
+    - An ask: its identity, the hash of its code, and its registers, threads, blocks and launches. Then its count of cases and the hash of its cases. Then its answer's code, the blob of its words, and the text of its refusal.
+    - A sample: its identity, its answer's code, its nanoseconds, and the least and the most that one launch took.
+    - A cycle, a seed and a round: each its number.
+    - A pair: its two forms' texts, the hash of what its put reads, and its verdict's text.
+  - launches, the carrier's: the ask's key, and the blobs of its code and its container. Then the outcome's code: answered, refused, timed out or faulted. Then its nanoseconds, the least and the most that one launch took, and the text of what the carrier said.
   - verdicts, the gate's: the ask's key, the rule's number, withheld or put, and the text of its reason.
-  - accounts, conferences and lessons, the overseer's: an account the expert's code and the text it gave; a conference the question's key, the cause's code and its ruling's code, consensus or none, the accounts it heard its links; a lesson the conference's key, the cause's code, the text of its carrier or every carrier, and the text of the stand-in as written.
-  - pairs, the cross's: the texts of its two forms, the verdict's code, closed or open, its count of cases alike and the key of the case that closed it.
-  - files, the writers': the text of its path and the blob of its bytes, the rows it was written from its links.
-- **A trace is rows.** Every row carries its who, the source and the line of the code that made it; an area's trace is its rows in the order of their keys. A decision that makes no row of its own, an ask the gate puts past a rule, is a row of its area's table with the decision's code.
-- **A buffer for each member.** Each process of a run is a member and passes its ordinary blobs into a ring of its own in the run's shared memory, at the ring's tail, with no lock another member takes (`qry_buffer.h`). The writer takes the members in turn and on a member's turn moves everything from the ring's head to its tail into the run's buffer in one go, each blob given its sequence as it goes in; a ring that holds nothing has a turn that does nothing, and the member retains adding past what is taken. A panic and a critical blob go in at the tail as they are passed, ahead of every member. A process moves its own ring before another reads what it passed (`qry_moved`) and settles every ring once a process it started has ended (`qry_settled`). Every blob is CRC-64/XZ'd by the member that passes it, as it passes it: the ring blob's head carries the CRC, written in one copy with the rest of the head before the tail is published, so that nothing is inserted after the fact; the writer holds the bytes to it as it moves them, steps over a blob that does not hold and counts it in its account, and the row carries the CRC from there to the finished file's table, whose dump copies the rows and passes over no blob's bytes again. A blob's bytes are passed over twice in all, by the member and by the writer.
-- **One writer.** The pressure buffer drains every area's buffer into the `.qry`: panics first, then critical, then the ordinary rows in stretches, as it writes blobs. As the run ends it dumps each table's rows and its index beside the blobs, and the blobs stay a table of their own for raw bytes, a cubin or a listing.
-- **The run is read where it is written.** A module passes its blobs to its own buffer, a ring with each blob's CRC, and the writer takes every module's ring in its turn, the one schedule of a run, placing each blob in the run's database in that order. A reader reads the run where it is written, the buffer in shared memory, from where its last read stopped (`qry_read`), and nothing orders it again: the writer says nothing of a blob it places, and no event carries one. The protocol panel reads the run this way, the disassembler's readings, the carrier's launches, the gate's verdicts, the conferences and the teacher's rounds among them, in the order the writer placed them.
-- **The plan.** A pass of the teacher passes `plan.txt` as it starts, the count of questions it is to put: the turns pass the forms' bits, the register pass the runs' settings over the stages, the costs pass the forms timed. The panel positions the pass out as a line of nodes before it runs, one a round from that count, a costs pass one form a round and every other pass 8192 questions a round, and the fire walks the line as the rounds are put and answered.
-- **The panel.** The protocol is one job of the app, the course: `orior protocol course [--from <step>] [--leave all|none]` runs the passes in order, vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, each a run of its own, and says each step on its console as it begins, `course: step <k> of <n>: <name>`, where it stops and that it ended. The app's protocol panel (`ui/README.md`, the protocol panel) shows the course as one line: a circle for each step holding its name, the fuse between them, burnt behind the step under way and afire at it, part way to the next by how far the step's own pass has come, a step the course stopped at in the error's color; under the line one line of words, the step and its round, the time gone and the errors where there are any; and the console as a second tab. A pass run alone from the command line shows its own line the same way, Tools, Run, Carried in, Plan, its rounds, Written and Leave, a plan of more than twelve rounds one stretch of it. The strip's Protocol button opens the job, the Protocol menu holds the one entry, and the Run view lists the protocol once. A pass is launched from the window and the window shows it.
-- **Rows keyed to rows.** A row names the rows it follows from by their keys: a launch the ask it carried, a verdict the launches it read, a conference the refusals it heard, a file the rows it was written from. A question about a run is a walk over keys, and the decoder (`orior_kdecode`) is its select: a table, a range of keys, raw or decoded.
-- **Files as views.** Nothing writes a file in its place while the run runs. A file passed to the run is a row of the files table and its bytes, every program of the run reads the latest of it from the run (`qry_file_read`), and the writer writes each file in its place as the run ends. A file the run reads from the disk is taken into the run the first time it is read, and read from memory after: while the run runs, it reads from memory and not the disk. A tool outside the run that reads a file from the disk while the run runs, nvcc, nvdisasm or a script's `cmp`, is pointed at a stream the run puts out for it (`qry_streamed`), as `measuring_stick_query.c` points nvdisasm.
+  - accounts, conferences and lessons, the overseer's:
+    - an account: the expert's code, and the text that it gave;
+    - a conference: the question's key, the cause's code, and its ruling's code, consensus or none. The accounts that it heard are its links.
+    - a lesson: the conference's key, the cause's code, the text of its carrier or each carrier, and the text of the stand-in as written.
+  - pairs, the cross's: the texts of its two forms, and the verdict's code, closed or open. Then its count of cases alike, and the key of the case that closed it.
+  - files, the writers': the text of its path, and the blob of its bytes. The rows that it came from are its links.
+- **A trace is rows.** Each row carries its who: the source and the line of the code that made it. An area's trace is its rows in the order of their keys. A decision can make no row of its own, such as an ask that the gate puts past a rule. That decision is a row of its area's table, with the decision's code.
+- **A buffer for each member.** Each process of a run is a member. It passes its ordinary blobs into a ring of its own in the run's shared memory, at the ring's tail (`qry_member.h`). No other member takes a lock on it.
+  - The writer takes the members in turn. On a member's turn, it moves all from the ring's head to its tail into the run's buffer, in one go. Each blob gets its sequence as it goes in.
+  - The turn of a ring that holds nothing does nothing. The member keeps on, past what the writer takes.
+  - A panic and a critical blob go in at the tail as they pass, ahead of each member.
+  - A process moves its own ring before another reads what it passed (`qry_moved`). It settles each ring once a process that it started ends (`qry_settled`).
 
-It is built in this order, each step verified by the checks that hold the run now (`chain_check.sh`, the overseer's check, the writers' bytes):
+  **The CRC.** The member that passes a blob computes its CRC-64/XZ as it passes it.
+  - The ring blob's head carries the CRC. One copy writes it with the rest of the head, before the tail goes public. Thus nothing gets in after the fact.
+  - The writer holds the bytes to it as it moves them. It steps over a blob that does not hold, and counts it in its account.
+  - The row carries the CRC from there to the finished file's table. That table's dump copies the rows, and passes over no blob's bytes again.
+  - In all, two passes go over a blob's bytes: the member's and the writer's.
+- **One writer.** The pressure buffer drains each area's buffer into the `.qry`, as it writes blobs. Panics go first, then critical, then the ordinary rows in stretches. As the run ends, it dumps each table's rows and its index beside the blobs. The blobs stay a table of their own for raw bytes, such as a cubin or a listing.
+- **Readers read the run where the writer writes it.** A module passes its blobs to its own buffer: a ring, with each blob's CRC.
+  - The writer takes each module's ring in its turn, the one schedule of a run. It places each blob in the run's database in that order.
+  - A reader reads the run where the writer writes it, the buffer in shared memory, from where its last read stopped (`qry_read`). Nothing orders it again.
+  - The writer says nothing of a blob that it places, and no event carries one.
+  - The protocol panel reads the run this way, in the order that the writer placed them. That includes the disassembler's readings, the carrier's launches, the gate's verdicts, the conferences and the teacher's rounds.
+- **The plan.** A pass of the teacher passes `plan.txt` as it starts: the count of questions that it will put.
+  - The turns pass counts the forms' bits.
+  - The register pass counts the runs' settings over the stages.
+  - The costs pass counts the forms timed.
 
-1. A buffer for each member under the blob calls as they are, and the time of a hand measured under contention before and after. Built and measured (`build/harness/qry/hand_time.sh`, 2000 passes of 256 bytes or 200 of 64 KiB a process): a hand of 256 bytes takes a median of 0.1 µs at 1, 4 and 16 processes against 1.2 to 1.4 µs under the one lock, and its 99th hundredth 1.4 to 2.3 µs against 5.5 to 18; a hand of 64 KiB takes a median of 31 to 41 µs against 30 to 50, its 99th hundredth 170 to 2491 µs against 56 to 341, and 16 processes hand theirs in 15.4 ms against 25.0. Every byte reaches the run as passed.
-2. Files written as the run ends, and every step that reads a filed file from the disk while the run runs found and pointed at a stream. Built: the writer writes each file's latest passed bytes in its place once the `.qry` is dumped and before it says it has stopped; a file the run reads from the disk is taken into the run and read from memory after; the engine's ruleset reader reads every ruleset, `.kdm` and `.ksc` as the run holds it, a program built without the run's buffer linked to stand-ins that read the disk (`ruleset_flat.cu`); and every other read of a file the run writes, `orior_klq_identity`'s pipe rows, the descent's cases and `sass.krs` in the scaffolding and the monolith, goes through the run. `kdm_check` holds a file the run writes to be read from the run and not the disk while the run runs, and `chain_check.sh` holds it in its place once the run has ended.
-3. Rows: the head and the records of `krep_records.h` made a table of the run, the teacher's asks first, which `.kqr` holds, and `.kqr` then a view of that table. Built: a k-file a run is to write is a view of a table of the run (`krep_tabled_by`), its head a critical row whose sequence is the file's key, then a row of each text and each record it holds, and a row of every text it takes and every record put, given other words or let go after, each record's row of the who in force over it; the file written is the file its rows put together in the order the run holds them (`krep_viewed`), its rows and their numbers in `krep_records.oracle.tsv`. The teacher's R and `orior_klq_identity`'s record are each a view of the table of asks (`kqr_tabled_by`), a text a row of the file's table as the file numbers it. `kqr_check` holds the rows to put together the record as stored, every text and every record, on its own record before and after what a run puts and on the part's three records; the largest, 15023 records, is made a view in 77 ms and put together in 142 ms, the tracked one in 6.4 ms and 2.5 ms (`build/harness/kqr/table_time.sh`).
-4. The carrier's launches, the gate's verdicts, the overseer, the cross and the writers, a table each, and the table of texts every table names its texts from. A row of these is passed by one call (`qry_buffer.h`): a blob of the table's name, the who's two words, then the table's columns, each a 64-bit word, in the order the table's oracle gives (`<table>.oracle.tsv` beside `qry_buffer.h`). A text's number is the 64-bit FNV-1a hash of its bytes: each process passes a text to the table of texts the first time it numbers it, so that a text two processes number is in the table once for each, under one number. An ask's key is the sequence of its code's blob, `question<n>.bin`, which the teacher passes and the carrier reads before it puts the question. In this order:
-   1. The rows and the table of texts, and the carrier's launches and the gate's verdicts (`cubin_run.c`): a launch row for every launch the carrier makes, its ask's key, its outcome's code, answered, refused, faulted or timed out, its count of timed launches, its nanoseconds, the least and the max one launch took and the text of what the carrier said; a verdict row for every question the gate reads, put or withheld, its ask's key, the rule's number, withheld or put, the byte it stopped at and the text of its reason. Built: `qry_buffer.h` passes a row and numbers a text, and `qry_rows_check` holds a row to its who and its columns as passed and a text to its number and its one row a process; the carrier passes a verdict row for every question its gate reads, the airlock's pop with the part taken out and the carrier live, and a launch row for every launch, the tables' columns and codes in `verdicts.oracle.tsv`, `launches.oracle.tsv` and `texts.oracle.tsv`. The overseer's check, given the real carrier and cross, holds each verdict row of the pop to be keyed to its ask, withheld where a rule broke and its reason a text of the table of texts, and an ask read again with the count that clears it a second row of it. A launch row is made only where a launch reaches the part, and none has yet.
-   2. The overseer's accounts, conferences and lessons (`overseer.c`). Built: every account the overseer hears is a row of the run's accounts, its expert's text, its own text and the cause it reads; every conference it holds a row of its conferences, its ruling, the accounts it heard, the lesson where one was taught and its words; and every lesson it teaches a row of its lessons, its cause, its carrier and the stand-in as written (`accounts.oracle.tsv`, `conferences.oracle.tsv`, `lessons.oracle.tsv`). The overseer knows a question by its identity and not by its code's blob, and each row names its conference by the identity's number in the table of texts. The overseer's check holds a conference's row, each of its seven accounts' rows and its lesson's row to its ruling.
-   3. The cross's pairs (`klq_identity.cu`), the writers' files (`qry_filed_by`), and the links between rows. Built: every pair the pair mode retains is a row of the run's pairs, its two forms' texts, closed or open, its count of cases alike, the case that closed it, the hash of what its put reads and its verdict's text (`pairs.oracle.tsv`); every file written is a row of the run's files, passed critical after its bytes in place of the blob that followed them, its who, its bytes' blob and its path (`files.oracle.tsv`); and a k-file written as a view of its table has its bytes' blob linked to the head row of its rows, the one link a column of a row cannot hold so far (`links.oracle.tsv`). `who_check` holds a file's row to its who, its sequence and its path, and `kqr_check` holds the link. No pair row has been made: the pair mode has not run since.
-5. `orior_kdecode` reading the tables. Built: `orior_kdecode --table <table> <run.qry>` reads every blob of the run in the order of their sequences (`qry_file_each`) and gives the rows of the table from `--from` through `--to`, `--count` of them at max: raw, a line of each row's key and its words in hex; decoded, a line of its key, the row's type and each column as its oracle gives it, a key with its blob's name, a text by its number and its bytes, a code by its name in the oracle or in the oracle its gloss names, and the who named. The table of texts is given as its texts; a table with no oracle is a k-file's where the run holds its head, each row its change as `krep_records.oracle.tsv` names it and a record put named through its format's oracle, and is given raw where the run holds none. As the run ends, the writer puts into it the oracle of every table it holds, read from the tree where the run holds none of the oracle's name: a table of the run's own its `<table>.oracle.tsv` beside `qry_buffer.h`, and a k-file's table `krep_records.oracle.tsv` and its type's oracle (`qry_write_until_stopped`). An oracle a program of the run passed as a current file is in the run, and is written in its place. `orior_kdecode` reads an oracle as the run holds it, the latest blob of its name, and from the tree where the run holds none. `kdecode_check.sh`, run by `chain_check.sh` on the run the checks of R, the who and the rows wrote, holds the select to what the run holds and the run decoded through its own oracles with no tree to read one from (12 checks).
-6. The plan blob of the teacher's passes and the app's protocol panel (`ui/README.md`, the protocol panel), which reads a live run through `qry_read` from where its last read stopped. **Built**: the plan and the panel. **Measured** dry: a register pass passes `registers 7872`, and the panel's reading holds in the app's harness. **Theory**: the panel reading the run through `qry_read` alone; the window reads a line the writer prints for each blob, which the run's design has no place for.
+  The panel lays the pass out as a line of nodes before it runs, one a round, from that count. A costs pass is one form a round. Each other pass is 8192 questions a round. The fire walks the line as the rounds go out and come back.
+- **The panel.** The protocol is one job of the app: the course. `imp protocol course [--from <step>] [--leave all|none]` runs the passes in order, each a run of its own:
+  - vendor tables, discover, turns, registers, write krs;
+  - stick engine, pairs stick, pairs past, costs, write krs.
 
-## The query, a crate
+  It says each step on its console as it begins, `course: step <k> of <n>: <name>`. It says where it stops, and that it ended.
 
-**The run's lifecycle and every loop of the protocol are one Rust crate.** The writer, the carrier, the cross and the teacher stay the C programs they are: the run is a database of processes, a carrier's fault takes its process alone, and one writer owns the buffer. The crate holds starting, joining, carrying into, reading, leaving, stopping and retention a run; building each program when its sources are newer; and the order each loop runs its programs in, with the words it gives them. The crate is `orior-query` at `ui/query`, library `orior_query`, the same edition, license and Rust version as `orior_cli`, no dependency but the standard library. `orior_cli` depends on it and it depends on nothing of `orior_cli`: the crate gives a plain list of its commands, each its id, title, what it is for, its params and the words that run it, and the command line's catalog makes a job of each whose one step runs orior itself with those words, which the window runs and streams as it runs any job. The terminal runs the same code in its own process.
+  The app's protocol panel (`ui/README.md`, the protocol panel) shows the course as one line.
+  - A circle for each step holds its name, with the fuse between them.
+  - The fuse is burnt behind the step under way, and afire at it. The fire is part way to the next, by how far the step's own pass got.
+  - A step where the course stopped shows in the error's color.
+  - Under the line sits one line of words: the step and its round, the time gone, and the errors where there are any.
+  - The console is a second tab.
 
-**The modules.** Each is one thing:
+  A pass run alone from the command line shows its own line the same way: Tools, Run, Carried in, Plan, its rounds, Written and Leave. A plan of more than twelve rounds shows one stretch of it.
+  - The strip's Protocol button opens the job.
+  - The Protocol menu holds the one entry.
+  - The Run view lists the protocol once.
+  - The window launches a pass, and the window shows it.
+- **Rows keyed to rows.** A row names the rows that it follows from by their keys:
+  - a launch names the ask that it carried;
+  - a verdict names the launches that it read;
+  - a conference names the refusals that it heard;
+  - a file names the rows that it came from.
 
-| module | holds |
+  A question about a run is a walk over keys. The decoder (`orior_kdecode`) is its select: a table, a range of keys, raw or decoded.
+- **Files as views.** Nothing writes a file in its place while the run runs.
+  - A file passed to the run is a row of the files table, with its bytes. Each program of the run reads the latest of it from the run (`qry_file_read`).
+  - The writer writes each file in its place as the run ends.
+  - A file that the run reads from the disk goes into the run on its first read. Later reads come from memory. While the run runs, it reads from memory, and not the disk.
+  - A tool outside the run can read a file from the disk while the run runs: nvcc, nvdisasm, or a script's `cmp`. It gets a stream that the run puts out for it (`qry_streamed`), as `measuring_stick_query.c` points nvdisasm.
+
+The build goes in this order. The checks that hold the run now verify each step (`chain_check.sh`, the overseer's check, the writers' bytes):
+
+1. A buffer for each member, under the blob calls as they are. The time of a hand, measured under contention, before and after.
+   - **Built and measured** (`build/harness/qry/hand_time.sh`): 2000 passes of 256 bytes, or 200 of 64 KiB, a process.
+   - A hand of 256 bytes takes a median of 0.1 µs at 1, 4 and 16 processes. Under the one lock it took 1.2 to 1.4 µs.
+   - Its 99th hundredth is 1.4 to 2.3 µs, against 5.5 to 18.
+   - A hand of 64 KiB takes a median of 31 to 41 µs, against 30 to 50. Its 99th hundredth is 170 to 2491 µs, against 56 to 341.
+   - 16 processes hand theirs in 15.4 ms, against 25.0.
+   - Each byte reaches the run as passed.
+2. Files written as the run ends. The build finds each step that reads a filed file from the disk while the run runs. It points each at a stream.
+   - **Built.** The writer writes each file's latest passed bytes in its place. It does so once it dumps the `.qry`, and before it says that it stopped.
+   - A file that the run reads from the disk goes into the run, and reads from memory after.
+   - The engine's ruleset reader reads each ruleset, `.kdm` and `.ksc` as the run holds it. A program built without the run's buffer links to stand-ins that read the disk (`ruleset_flat/`).
+   - Each other read of a file that the run writes goes through the run. That is `orior_klq_identity`'s pipe rows, the descent's cases, and `sass.krs` in the scaffolding and the monolith.
+   - `kdm_check` holds that, while the run runs, a file that the run writes reads from the run and not the disk. `chain_check.sh` holds it in its place once the run ends.
+3. Rows. The head and the records of `krep_records.h` become a table of the run. The teacher's asks come first, which `.kqr` holds. `.kqr` then becomes a view of that table.
+   - **Built.** A k-file that a run will write is a view of a table of the run (`krep_tabled_by`).
+   - Its head is a critical row, whose sequence is the file's key.
+   - Then comes a row of each text and each record that it holds.
+   - Then comes a row of each text that it takes, and each record put, given other words, or let go after. Each record has its row of the who in force over it.
+   - The file written is the file that its rows put together, in the order that the run holds them (`krep_viewed`). Its rows and their numbers are in `krep_records.oracle.tsv`.
+   - The teacher's R, and `orior_klq_identity`'s record, are each a view of the table of asks (`kqr_tabled_by`). A text is a row of the file's table, as the file numbers it.
+   - `kqr_check` holds that the rows put together the record as stored, each text and each record. It does so on its own record, before and after what a run puts, and on the part's three records.
+   - The largest, 15023 records, becomes a view in 77 ms, and goes back together in 142 ms. The tracked one takes 6.4 ms and 2.5 ms (`build/harness/kqr/table_time.sh`).
+4. The carrier's launches, the gate's verdicts, the overseer, the cross and the writers, a table each. Also the table of texts that each table names its texts from.
+   - One call passes a row of these (`table_text.h`). It passes a blob of the table's name, the who's two words, then the table's columns. Each column is a 64-bit word, in the order that the table's oracle gives (`<table>.oracle.tsv` beside `table_text.h`).
+   - A text's number is the 64-bit FNV-1a hash of its bytes. Each process passes a text to the table of texts the first time that it numbers it. Thus a text that two processes number is in the table once for each, under one number.
+   - An ask's key is the sequence of its code's blob, `question<n>.bin`. The teacher passes it, and the carrier reads it before it puts the question.
+
+   In this order:
+   1. The rows and the table of texts, and the carrier's launches and the gate's verdicts (`cubin_run.c`).
+      - A launch row for each launch that the carrier makes. It holds its ask's key, and its outcome's code: answered, refused, faulted or timed out. It also holds its count of timed launches and its nanoseconds. Then come the least and the most that one launch took, and the text of what the carrier said.
+      - A verdict row for each question that the gate reads, put or withheld. It holds its ask's key, the rule's number, withheld or put, the byte that it stopped at, and the text of its reason.
+
+      **Built.** `table_text.h` passes a row and numbers a text. `qry_rows_check` holds a row to its who and its columns as passed. It holds a text to its number, and its one row a process.
+      - The carrier passes a verdict row for each question that its gate reads. That is the airlock's pop, with the part taken out and the carrier live.
+      - It passes a launch row for each launch. The tables' columns and codes are in `verdicts.oracle.tsv`, `launches.oracle.tsv` and `texts.oracle.tsv`.
+      - The overseer's check uses the real carrier and cross. It holds that each verdict row of the pop has the key of its ask.
+      - A row is "withheld" where a rule broke, and its reason is a text of the table of texts.
+      - An ask read again, with the count that clears it, makes a second row of it.
+      - A launch row goes in only where a launch reaches the part, and none did yet.
+   2. The overseer's accounts, conferences and lessons (`overseer.c`). **Built:**
+      - each account that the overseer hears is a row of the run's accounts: its expert's text, its own text, and the cause that it reads;
+      - each conference that it holds is a row of its conferences: its ruling, the accounts that it heard, the lesson where it taught one, and its words;
+      - each lesson that it teaches is a row of its lessons: its cause, its carrier, and the stand-in as written.
+
+      The oracles are `accounts.oracle.tsv`, `conferences.oracle.tsv` and `lessons.oracle.tsv`. The overseer knows a question by its identity, and not by its code's blob. Each row names its conference by the identity's number in the table of texts. The overseer's check holds a conference's row, each of its seven accounts' rows, and its lesson's row to its ruling.
+   3. The cross's pairs (`klq_identity.cu`), the writers' files (`qry_filed_by`), and the links between rows. **Built:**
+      - Each pair that the pair mode keeps is a row of the run's pairs (`pairs.oracle.tsv`). It holds its two forms' texts, closed or open, and its count of cases alike. It also holds the case that closed it, the hash of what its put reads, and its verdict's text.
+      - Each file written is a row of the run's files (`files.oracle.tsv`). It goes critical after its bytes, in place of the blob that followed them. It holds its who, its bytes' blob and its path.
+      - A k-file written as a view of its table has its bytes' blob linked to the head row of its rows (`links.oracle.tsv`). No other link so far lies outside what a column of a row can hold.
+
+      `who_check` holds a file's row to its who, its sequence and its path. `kqr_check` holds the link. No pair row exists yet: the pair mode did not run since.
+5. `orior_kdecode` reads the tables. **Built:** `orior_kdecode --table <table> <run.qry>` reads each blob of the run in the order of their sequences (`qry_file_each`). It gives the rows of the table from `--from` through `--to`, `--count` of them at most.
+   - Raw: a line of each row's key, and its words in hex.
+   - Decoded: a line of its key, the row's type, and each column as its oracle gives it. A key comes with its blob's name. A text comes by its number and its bytes. A code comes by its name in the oracle, or in the oracle that its gloss names. The who comes named.
+
+   **Texts and k-files.** The table of texts comes as its texts. A table with no oracle is a k-file's, where the run holds its head. Each row is its change, as `krep_records.oracle.tsv` names it. A record put goes named through its format's oracle. Where the run holds no head, the table comes raw.
+
+   **Oracles in the run.** As the run ends, the writer puts into it the oracle of each table that it holds (`qry_write_until_stopped`). It reads it from the tree, where the run holds none of the oracle's name:
+   - for a table of the run's own, its `<table>.oracle.tsv` beside `table_text.h`;
+   - for a k-file's table, `krep_records.oracle.tsv` and its type's oracle.
+
+   An oracle that a program of the run passed as a current file is in the run, and goes to its place. `orior_kdecode` reads an oracle as the run holds it, the latest blob of its name. Where the run holds none, it reads it from the tree.
+
+   `kdecode_check.sh` runs from `chain_check.sh`, on the run that the checks of R, the who and the rows wrote. It holds the select to what the run holds. It decodes the run through its own oracles, with no tree to read one from (12 checks).
+6. The plan blob of the teacher's passes, and the app's protocol panel (`ui/README.md`, the protocol panel). The panel reads a live run through `qry_read`, from where its last read stopped.
+   - **Built**: the plan and the panel.
+   - **Measured** dry: a register pass passes `registers 7872`, and the panel's reading holds in the app's harness.
+   - **Theory**: the panel reads the run through `qry_read` alone. Now the window reads a line that the writer prints for each blob. The run's design has no place for that line.
+
+## The query
+
+**The run's lifecycle and each loop of the protocol are one C module, `ui/query/src`.** The writer, the carrier, the cross and the teacher are C programs of their own.
+- The run is a database of processes.
+- A carrier's fault takes its process alone.
+- One writer owns the buffer.
+
+The query starts, joins, carries into, reads, leaves, stops and keeps a run. It builds each program where its sources are newer. It holds the order that each loop runs its programs in, with the words that it gives them.
+
+**Where it lives.** `ui/cli/build.sh` compiles `ui/query/src` into `imp`, the command line, beside `ui/cli/src`. `query.h` is its face. `query_jobs.c` (`ui/cli/src/runs`) reads its command list.
+- The query gives a plain list of its commands. Each has its id, title, what it is for, its params, and the words that run it (`commands_list.c`).
+- The catalog makes a job of each, in the protocol group. The job's one step runs `imp` itself with those words.
+- The window runs and streams that job as it runs any job.
+- The terminal runs the same code, in its own process (`imp protocol <command> <words>`).
+
+**The files.** Each holds one thing:
+
+| file | holds |
 |---|---|
-| `run` | a query run: its folder, its `.qry`, its writer's process, whether it was joined, and the files it read and may leave |
-| `writer` | the writer's words as functions over its process: `start`, `ready`, `stop`, `runs`, `hand`, `latest`, `read`, `first`, `current`, `file`, `left`, `carry`, `tee`, `who` (`qry_writer.c`) |
-| `programs` | the trait the crate names the programs it needs through, by role: the C compiler, the C++ compiler, `nvcc` with `nvdisasm` and `cuobjdump` beside it, `cl` for nvcc's host compiler on Windows, `python`; and the PATH every program it starts runs with. The crate's own implementation finds each on the PATH alone |
-| `tools` | every C program a loop runs, a row each: its name, its sources, its includes, its language and flags, how it links; built into `build/engine/<name>` where the binary is missing or a source or a header of a folder it reads is newer, objects compiled as many at once as the host has processors |
-| `learn` | the part passes: discover, seed, turns, registers, costs, rounds, dry, enumerate; the carrier's words, `--gated`, `--lessons`, `--pop` and `--cross` |
-| `cross` | the cross alone over the latest listed questions, carried into a run of its own, reaching no part |
-| `pairs` | the bridge's pairs put to the part and the other modes of `orior_klq_identity`: `stall`, `register`, `past`, `queue`, `cost`, `curve`, `text_identity` and the stick's slice, read, permute, known and broken; the decoder read over a pair run |
-| `write` | the writers: `orior_klq_write`, `Lstar.klq` and each language's `.klm` over rulesets; `orior_krs_write` and `orior_gsm_write`, each over the part's files |
-| `stick` | the vendor's reading of the stick: the generator, nvcc where the text changed, `cuobjdump`, the read against `sass.krs`; the engine's stick checked against it, every kernel's encodings put into one cubin of the stick's kernels and read back through `nvdisasm` at one start (`orior_cubin_listing`), a code that stops it read alone |
-| `retention` | the keepers: the writers' accounts of every run, crystals where the part is free, the newest runs retained, the host swept and `qry_host.h` written from the sweeps' median |
-| `leaves` | what a run leaves compared against what the tree holds, displayed and asked before the writer writes it in place |
-| `commands` | the command list, and the dispatch: words in, lines out through a sink, the code back |
+| `query.h` | the face: the roles, the sink, the leave choice, the prompter, the command list and `query_run` |
+| `query_commands.c` | the dispatch: words in, lines out through a sink, the code back. Each loop runs under a context: the tree, the programs, the sink and the `--leave` choice |
+| `commands_list.c` | the commands, the one list that the command line and the window read, each with its params and words; the dispatch of a command's name to its loop |
+| `query_loops.h`, `query_internal.h` | what the loops and the files share |
+| `query_calls.c` | the query's calls of the system that the platform makes, under the query's own argument records |
+| `runs/query_run.c` | a query run: its folder, its `.qry`, its writer's process, whether it joined, and the files that it read and may leave |
+| `runs/writer.c`, `runs/writer_records.c` | the run's writer from this process, and the run's records read |
+| `runs/run_folder.c` | a folder's runs, each numbered newest first; the next one's name with the clock's stamp; a run read back out of its crystal |
+| `runs/leaves.c` | what a run leaves, compared with the tree, shown and confirmed before the writer writes it in place |
+| `runs/query_write.c` | the writers over the part's files and the rulesets; the query: the bridge written over two languages' rulesets, then its pairs put to a part |
+| `runs/retention.c`, `runs/retention_part.c` | the keepers: the writers' accounts of each run, crystals where the part is free, the newest runs kept |
+| `runs/sweep.c` | the host swept; `qry_host.h` and `files_host.js` written from the sweeps' median |
+| `tools/tools_table.c` | each C program that a loop runs, a row each: its sources, its includes, its language and flags, how it links, and the folders whose headers make it stale |
+| `tools/tools.c`, `tools/tools_build.c` | a stale tool built into `build/engine/<name>`, the compilers all at once, and the stamp of the last link |
+| `tools/query_programs.c` | the programs, named by role and never by path |
+| `learn/learn.c`, `learn/learn_steps.c`, `learn/learn_files.c` | the part passes: discover, seed, turns, registers, costs, clock, rounds, dry and enumerate |
+| `learn/course.c` | the course: the whole protocol as one job and one run |
+| `learn/cross.c` | the cross alone, over the latest listed questions, carried into a run of its own; it reaches no part |
+| `learn/pairs.c`, `learn/pairs_modes.c`, `learn/pairs_judged.c` | the bridge's pairs put to the part, and the other modes of `orior_klq_identity` |
+| `learn/stick.c` | the vendor's reading of the stick, and the engine's stick checked against it |
+| `learn/tables.c`, `learn/tables_pull.c` | the vendor's tables, pulled off its disassembler, and their two readings |
+| `learn/decode.c` | a run's tables and blobs, read through the decoder |
 
-**The programs it needs.** The crate names a program by its role and never by a path, through `programs`. `orior_cli` implements the trait over its toolchains: the gcc toolchain's `gcc` and `g++`, or the llvm toolchain's `clang` and `clang++`, whichever is chosen under File, Toolchains; the cuda toolchain's `nvcc` and the programs beside it; the msvc toolchain's `cl`; the python toolchain's program; and the PATH the toolchains give every job. Where no toolchain is chosen the PATH is read as the crate's own implementation reads it. A program not found is said as the toolchains say it, the tool's name and that File, Toolchains opens its install page or takes its folder, and the loop that needs it does not start. The vendor's programs are found and never built.
+**The programs it needs.** The query names a program by its role, and never by a path (`QueryPrograms`). The roles are the C compiler, the C++ compiler, `nvcc` with `nvdisasm` and `cuobjdump` beside it, `cl` for nvcc's host on Windows, Python, `nvidia-smi`, `docker`, `curl` and `tar`.
+- The command line gives each role over its toolchains (`query_jobs.c`): the one chosen under File, Toolchains.
+- Where the reader chose no toolchain, it falls back to the PATH alone (`query_on_path`).
+- A program that it cannot find stops the loop that needs it, before the loop starts. The message names the tool. It says that File, Toolchains opens its install page, or takes its folder.
+- The query finds the vendor's programs, and never builds them.
 
-**The run.** `Run::started(folder)`: where `QRY` names a `.qry` whose writer runs, the run is joined; else `query<n>-<datetime>.qry` is made in the folder, `n` one past the highest there, `orior_qry_writer start` spawned in the background and `ready` waited for, and the run's buffer opened in the loop's own process, which is a member of the run from then on: the buffer's library (`qry_buffer.h`) is compiled into the query crate by its `build.rs`, so that a blob passed is one write into the process's own ring, which puts the process on the writer's turn, and a blob read is read where it is in the buffer, with no process between the loop and the writer. Every line a loop says of its own goes to the sink and, as it is said, to the run as `<loop>.console`. Every program a loop starts is given `QRY` and `QRY_TOP`, the rest of its environment as it was. `carried(names)`: each run of the folder newest first, `carry` of the names it still lacks, then any name no run holds passed from the disk where the file is there. `read(paths)`: each passed under its path from the top of the tree. `teed(program, name)`: the program's standard output and error piped straight into `orior_qry_writer tee <name>`, which writes each piece to the loop's standard output and passes it to the run as `<name>.console` as it comes; nothing of the program's output is buffered in the loop. `passed(program, name)`: a program run for what it writes out, its whole output passed as the one blob `name` for the run's programs to read by that name. A finished run's `.qry` is read through the same library, mapped. The end, in order: `left` for each file the loop named, the leaves displayed and asked, `stop` and the writer waited for, then only the newest `QRY_RETAINED` runs of the folder retained, 64 where it is not set. A run started and not joined stops its writer however the loop ends. A run retained as its crystal is read back beside it through `qry_crystal` where that program is built; `qry_crystal` retains its build against the engine in `build/qry_crystal/engine` through `src/build_engine.sh`, a build script, which stays.
+**The tools.** `tools_table.c` holds a row for each tool: `orior_qry_writer`, `orior_cubin_run`, `orior_cubin_listing`, `orior_bus_clock`, `orior_measuring_stick_query`, `orior_khw_learn`, `orior_khw_machine_write` and `orior_sass_listing_seeds`. It also holds `orior_krs_write`, `orior_gsm_write`, `orior_klq_write`, `orior_klq_decoder`, `orior_klq_identity`, `orior_kdecode`, `orior_measuring_stick_read`, `orior_measuring_stick_engine`, `orior_tables_funnel` and `orior_tables_read`.
+- Each row has its sources, includes and flags.
+- `g_query_file_defs` lists, in one place, the file definitions that each of them links: `qry`, `krep_records`, `kfile_lines`, `kqr_record`, `ksc`, `kdm` and `krf`.
+- `file_defs.sh` and `qry_run.sh` stay for the scripts that source them: the scaffolding's and the checks'. They are no loop of the query.
 
-**The tools.** The rows of `tools`: `orior_qry_writer`, `orior_cubin_run`, `orior_measuring_stick_query`, `khw_write`, `orior_khw_machine_write`, `orior_sass_listing_seeds`, `orior_krs_write`, `orior_gsm_write`, `orior_klq_write`, `orior_klq_decoder`, `orior_klq_identity`, `orior_measuring_stick_read`, `orior_measuring_stick_engine` and `qry_sweep`, each with its sources, includes and flags, and the file definitions every one of them links, `qry/buffer`, `krep_records`, `kfile_lines`, `kqr/record`, `ksc`, `kdm` and `krf`, one list in the table. `file_defs.sh` and `qry_run.sh` stay for the scripts that source them and are no loop of the query, the scaffolding's and the checks'.
+**The run.** `query_context_start` joins the run where `QRY` names a `.qry` whose writer runs. Else it makes `query<n>-<datetime>.qry` in the folder, with `n` one past the highest there.
+- It starts `orior_qry_writer start` in the background, and waits for `ready`.
+- It opens the run's buffer in the loop's own process. That process is a member of the run from then on (`qry_member.h`).
+- A blob passed is one write into the process's own ring, which puts the process on the writer's turn. A read takes a blob where it sits in the buffer. No process stands between the loop and the writer.
 
-**The loops.** Each runs its programs with the words below, in the folder below, carrying, reading and leaving what its row holds.
+Each line that a loop says of its own goes to the sink, and to the run as `<loop>.console`. Each program that a loop starts gets `QRY` and `QRY_TOP`, with the rest of its environment as it was.
+- A carry takes each run of the folder newest first, and carries the names that it still lacks. It then passes any name that no run holds from the disk, where the file is there.
+- A read passes each path under its path, from the top of the tree.
+- A tee pipes the program's standard output and error into `orior_qry_writer tee <name>`. That writes each piece to the loop's output, and passes it to the run as `<name>.console` as it comes. The loop buffers nothing of the program's output.
+- A pass runs a program for what it writes out. Its whole output goes as the one blob `name`, for the run's programs to read by that name.
+
+The query reads a finished run's `.qry` through the same library. The end goes in order:
+1. `left` for each file that the loop named;
+2. the leaves, shown and confirmed;
+3. `stop`, and a wait for the writer;
+4. only the newest `QRY_RETAINED` runs of the folder stay, 64 where it names none.
+
+A run that the loop started, and did not join, stops its writer however the loop ends. Where `qry_crystal` builds, the keepers store a run as its crystal, and read it back from there. `qry_crystal` keeps its build against the engine in `build/qry_crystal/engine`, through `src/build_engine.sh`, a build script, which stays.
+
+**The loops.** Each runs its programs with the words below, in the folder below. It carries, reads and leaves what its row holds.
+
 
 | command | builds | run in | carries, reads, leaves | runs |
 |---|---|---|---|---|
 | `tables read <arch> [--bank <size>] <low> <high>...` | `orior_tables_read` | `build/vendor/nvidia/qry` | nothing | `orior_tables_read`, teed as `orior_tables_read.console`: each encoding's class, its constant operand's bank, byte offset and bytes read, and rule 13's verdict against the bank size given |
-| `tables fields <arch>` | `orior_tables_read` | `build/vendor/nvidia/qry` | nothing | `orior_tables_read`, teed as `orior_tables_read.console`: the spans of the bank and offset fields the architecture's classes position a constant operand in, each with its count of classes |
+| `tables fields <arch>` | `orior_tables_read` | `build/vendor/nvidia/qry` | nothing | `orior_tables_read`, teed as `orior_tables_read.console`: the spans of the bank and offset fields that the architecture's classes put a constant operand in, each with its count of classes |
 | `decode --table <table> <run.qry>`, `decode [--latest] --blob <name> <run.qry>` | `orior_kdecode` | none | nothing | a run's table as `orior_kdecode` selects it, or a blob of the run by its name printed whole |
 | `tables [<arch>...]` | `orior_tables_funnel` | `build/vendor/nvidia/qry` | the key cubins, the vendor's disassembler for Linux and the captures under `build/vendor/nvidia`; leaves the two tables of each architecture under `build/vendor/nvidia/tables` | nvcc over the key kernel for each architecture it lists, the disassembler in the harness's Ubuntu image with `tables_intercept.so` loaded before the C library, `tables_capture.sh`, and the funnel over each capture, each teed through the writer, the capture as `tables_capture.console` and the funnel as `orior_tables_funnel.console`; the step's own lines go to the run as `tables.console` as each is said |
-| `course [--from <step>]` | each step's own | each step's own | each step's own; `--leave` holds for every step | the steps in order, vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, stopping at the first that does not end with 0 |
-| `learn discover`, `seed`, `turns`, `registers`, `costs`, each `[--base <cu>]` | the writer, the carrier, the cross, `khw_write`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `faulted.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc` and `.kqr` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `khw_write --<step>` with the carrier's words, teed as `khw_write.console` |
-| `learn clock [<from> [<words>]]` | `orior_bus_clock` | `build/engine/khw/qry` | the part's .ksc | the ADVANCES qualifier at each register of the span through the BAR0 driver, the first that advances retained as `run answers <offset> clock address` (the timer register, found by asking) |
-| `learn rounds <n>`, `learn dry [<n>]`, `learn enumerate <place>` | the same | the same | the same, the machine file under `build/engine/khw` for `dry` and `enumerate` | `khw_write` with the rounds; for `dry`, `-- dry`, then the carrier `--dry --list questions.txt` and the gate's counts read off `dry.txt` |
+| `course [--from <step>]` | each step's own | each step's own | each step's own; `--leave` holds for every step | the steps in order: vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, and it stops at the first that does not end with 0 |
+| `learn discover`, `seed`, `turns`, `registers`, `costs`, each `[--base <cu>]` | the writer, the carrier, the cross, `orior_khw_learn`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `faulted.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc` and `.kqr` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `orior_khw_learn` with the pass's words and the carrier's, teed as `orior_khw_learn.console` |
+| `learn clock [<from> [<words>]]` | `orior_bus_clock` | `build/engine/khw/qry` | the part's .ksc | the ADVANCES qualifier at each register of the span through the BAR0 driver, the first that advances kept as `run answers <offset> clock address` (the timer register, found by asking) |
+| `learn rounds <n>`, `learn dry [<n>]`, `learn enumerate <place>` | the same | the same | the same, the machine file under `build/engine/khw` for `dry` and `enumerate` | `orior_khw_learn` with the rounds; for `dry`, `-- dry`, then the carrier `--dry --list questions.txt` and the gate's counts read off `dry.txt` |
 | `cross [--base <cu>]` | the writer, the carrier, the cross | `build/engine/khw/qry` | the latest run holding `questions.txt` carried in with every code and cases it lists; `forms_work.txt`, `forms.txt`, `gated.txt` | the carrier `--dry --full --list`, then the cross over it |
 | `write bridge [<ruleset>...]` | `orior_klq_write` | `build/engine/klq/qry` | reads each ruleset and `Lstar.klq` | `orior_klq_write`, teed |
 | `pairs <mode> [<words>] --part <part> --to <language> [--dry] [--seed <n>] [--trace <folder>]` | `orior_klq_identity`, the carrier, the cross; `orior_klq_decoder` after `pair`; the engine's stick for `text_identity` | the trace folder, else `build/engine/qry` | `host_answers.txt`, `overseer.txt`, `faulted.txt`; the part's files, the bridge, the rulesets and the stick's tsv; the `.kdm` for `cost` | every mode, traced |
 | `write krs`, `write gsm` | `orior_krs_write` or `orior_gsm_write`, `orior_khw_machine_write` | `build/engine/krs/qry`, `build/engine/gsm/qry` | reads the part's files and the rulesets | the writer, teed |
 | `stick`, `stick engine`, `stick read <words>` | `orior_measuring_stick_read`; the engine's stick | `build/measuring_stick/qry`, `build/measuring_stick/engine/qry` | the generator's `.cu` and tsv; nvcc only where the text changed; cuobjdump; leaves `sass.krs`, `measuring_stick.md` and `engine.tsv` | the read; the engine, its readings read back at one start of nvdisasm |
-| `retention`, `sweep` | `qry_sweep`; `qry_crystal` where it can be | `build/qry_retention/qry`, `build/qry_sweep/qry` | the writers' accounts, the crystals, the retained and the sweep, each passed under its name | as the keepers do |
+| `retention`, `sweep` | `qry_crystal` where it can be; the sweep runs in the query's own process | `build/qry_retention/qry`, `build/qry_sweep/qry` | the writers' accounts, the crystals, the runs kept and the sweep, each passed under its name | as the keepers do |
 | `query --<from> --<to> [--<part>] [--dry]` | what `write bridge` and `pairs` build | theirs | theirs | `write bridge` over the two rulesets, then `pairs pair` where a part is named |
 
-**The leaves.** What a run leaves is every file it may write in its place: each path it read and each the loop named as left. Before the writer stops, `orior_qry_writer current <path>` gives each as the run holds it, compared against the tree's file. A file the same is passed over. A text file apart, `.khw`, `.krs`, `.klq`, `.klm`, `.md` or `.tsv`, is displayed as a line diff; a record file apart, `.kqr` or `.ksc`, as its byte counts before and after. Then the ask, a file at a time: `y`, `n`, `all` or `none` at the terminal. A loop's `--leave all|none|ask` names the answer where no one is at the terminal: `ask` where the standard input is a terminal and `all` where it is not; the window's job takes `all` unless its form says `none`. A refused file is passed back as the tree holds it with the writer's `file` word before `stop`: the one writer still writes every current file, and the tree's copy comes out unchanged. Nothing of this touches the disk from Rust.
 
-**The command line and the catalog.** `orior protocol <command> <words>` for every command above. `cli.rs` dispatches every `protocol` word into `commands::run`, the lines to the terminal and the code as its exit. The catalog's `protocol` group is read off the crate's command list, a job a command, its params the command's, its one step orior itself with the words `protocol <command> ...` filled from the form. The Protocol menu of `commands.json` lists each. The window's own binary takes the command line's words as `orior_cli` does.
+**The leaves.** What a run leaves is each file that it may write in its place. That is each path that it read, and each that the loop named as left. Before the writer stops, `orior_qry_writer current <path>` gives each as the run holds it. The query compares that with the tree's file.
+- It passes over a file that is the same.
+- A text file that differs, `.khw`, `.krs`, `.klq`, `.klm`, `.md` or `.tsv`, shows as a line diff.
+- A record file that differs, `.kqr` or `.ksc`, shows as its byte counts before and after.
 
-**Errors.** A program's exit code is the loop's. A program not found is said by name and nothing starts. A writer that does not come ready ends the loop before any program runs. A loop that fails stops its writer and retains only the newest runs. A job stopped from the window is ended as every job is, the whole process tree, the writer with it, the `.qry` as the writer left it. The overseer's panics and conferences stay on the C side of the channel.
+Then comes the prompt, a file at a time: `y`, `n`, `all` or `none` at the terminal. A loop's `--leave all|none|prompt` names the answer.
+- With no `--leave`, it is `prompt` where the standard input is a terminal, and `all` where it is not.
+- The window's job takes `all`, unless its form says `none`.
+- The writer's `file` word passes a refused file back, as the tree holds it, before `stop`. Thus the one writer still writes each current file, and the tree's copy comes out the same.
+- Nothing of this touches the disk from the query.
 
-**The checks.** Unit tests in the crate against trees under `build/`: a run's naming and numbering and what `retention` removes; the tools table, every source glob of every row reaching at least one file of the tree, and the staleness rule; the words of each command; the leaves, a diff displayed and a refused file passed back. One test builds the real writer and starts, passes, reads and stops a run. The command line's catalog test takes the `protocol` group from the crate, and the harness runs the crate's tests with the others. No shell script drives a loop: every place in a source's comment and in this table that names a loop names its command. `build_stamp.sh` stays with the engine's build and the examples that source it, `file_defs.sh` and `qry_run.sh` with the scaffolding and the checks.
+**The command line and the catalog.** `imp protocol <command> <words>` runs each command above. `query_jobs.c` takes each `protocol` word into `query_run`, with the lines to the terminal and the code as its exit. The catalog's `protocol` group comes off the query's command list:
+- a job a command, with the command's params;
+- its one step `imp` itself, with the words `protocol <command> ...` filled from the form.
 
-- **Built.** `cd ui/query && cargo test`, 51 tests, and the catalog test of `orior_cli`, the harness running both. **Measured**, `learn turns` on sm_86: a round of 8184 questions, airlock 6.0 s (pop 1.0 s, cross 4.6 s), carrier 2.2 s; the carrier 7342 questions in 115 readings, 5424 distinct position encodings.
+The Protocol menu of `ui/cli/commands.json` lists each.
 
-- **Deferred.** A run's name stamps universal time where the scripts stamped local time. `crystal_built` says nothing where `cl` is not found on Windows and no crystal is built. `tools.rs` and `retained.rs` run past 500 lines, mostly the tools table and its tests.
+**Errors.** A program's exit code is the loop's.
+- A program that the query cannot find gets its name in the message, and nothing starts.
+- A writer that does not come ready ends the loop before any program runs.
+- A loop that fails stops its writer, and keeps only the newest runs.
+- A job stopped from the window ends as each job does: the whole process tree, with the writer in it. The `.qry` stays as the writer left it.
+- The overseer's panics and conferences stay on the C side of the channel.
+
+**The checks.** Each file of the query has a Unity suite that mirrors it, under `utils/test/ui/query/src`. That covers:
+- a run's names and numbers, and what the keepers remove;
+- the tools table, the stamp and the stale rule;
+- the words of each command, and the dispatch;
+- the leaves: a diff shown, and a refused file passed back;
+- each loop's words, under `learn` and `runs`.
+
+No shell script drives a loop. Each place in a source's comment, and in this table, that names a loop names its command. `build_stamp.sh` stays with the engine's build, and with the examples that source it. `file_defs.sh` and `qry_run.sh` stay with the scaffolding and the checks.
+
+- **Built.** The query in C (`ui/query/src`), compiled into `imp`, with its suites under `utils/test/ui/query/src`.
+- **Measured**, `learn turns` on sm_86: a round of 8184 questions. The airlock took 6.0 s (pop 1.0 s, cross 4.6 s), and the carrier 2.2 s. The carrier read 7342 questions in 115 readings, with 5424 distinct position encodings.
+- **Deferred.** A run's name stamps universal time, where the old scripts stamped local time.
 
 ## The frame asked (Open 6.3)
 
-**The two lines of a SASS ruleset's head are the part's answers.** `toolchain cubin_write` says what turns the text into a program the part loads, and `header container` where the text's opening lines come from. Each is asked of the part on the run channel through the airlock and retained in the part's `.ksc` as a row, and `orior_krs_write` writes the line only where the row is.
+**The two lines of a SASS ruleset's head are the part's answers.** `toolchain cubin_write` says what turns the text into a program that the part loads. `header container` says where the text's opening lines come from. Each goes to the part as an ask, on the run channel, through the airlock. The part's `.ksc` keeps each answer as a row. `orior_krs_write` writes the line only where the row is.
 
-**The kernel asked.** Both asks put the kernel the system accepted, `interface_probe`, the one every question is positioned into (`elf64_nvidia.tsv`, the container rows). It loads the case's eight words, holds the ladder's relation at its position, stores its two answer words and exits. The kernel's places come from the vendor's writer in its `kernel` mode (`orior_khw_machine_write`), which reads them out of the container and passes them to the run as `kernel.txt`, a head of the places, the registers a thread holds and the place the least opening begins at, then one line a place; the frame asks read that blob as the teacher does and start from the whole kernel.
+**The kernel asked.** Both asks put the kernel that the system accepted, `interface_probe` (`elf64_nvidia.tsv`, the container rows). Each question goes into that kernel. It loads the case's eight words, and holds the ladder's relation at its position. It stores its two answer words, and exits.
 
-**The container.** The kernel's own code, positioned into the container by the vendor's writer and put over the 648 cases with no host value checked against it. An answer on every case means the part loaded the container, ran the kernel and returned, and writes `run answers 00000001 container returned`; the answers are retained as the kernel's own. Refused, nothing or withheld writes nothing, and the toolchain stays unanswered.
+The kernel's places come from the vendor's writer, in its `kernel` mode (`orior_khw_machine_write`). It reads them out of the container, and passes them to the run as `kernel.txt`:
+- a head of the places, the registers that a thread holds, and the place where the least opening begins;
+- then one line a place.
 
-**The least opening.** The kernel's places before its closing are its opening. A variant drops the kernel's first k places and puts what is left, checked against the whole kernel's own answers case by case; dropping fewer always holds, holds(k) ⇒ holds(j) for every j < k, and the walk reads the greatest k that still answers every case as the whole kernel does, by Step 9's halving between 0 and the kernel's count of places, a variant refused, apart or withheld by the gate being falsy. The answer is `run answers <k> opening least`: the place the least opening begins at, 0 where every place is needed. Each variant and its verdict is a line of the run's blob `frame.txt`.
+The frame asks read that blob as the teacher does, and start from the whole kernel.
 
-**Where.** One mode of `orior_klq_identity`, `frame` (`identity/frame.cu`), first in the pair run's opening before the register walk, each row written and its record closed before the next, and on its own as `orior protocol pairs frame`. The query crate's pairs loop runs the vendor writer's `kernel` mode into the run before `orior_klq_identity`. Every ask goes into R as every mode's does.
+**The container.** The vendor's writer puts the kernel's own code into the container. It goes over the 648 cases, with no host value to check against it.
+- An answer on each case means that the part loaded the container, ran the kernel, and returned. That writes `run answers 00000001 container returned`.
+- The app keeps the answers as the kernel's own.
+- Refused, nothing or withheld writes nothing, and the toolchain stays with no answer.
+
+**The least opening.** The kernel's places before its close are its opening. A variant drops the kernel's first k places, and puts the rest. A check holds it against the whole kernel's own answers, case by case.
+- A drop of fewer always holds: holds(k) ⇒ holds(j) for each j < k.
+- The walk reads the greatest k that still answers each case as the whole kernel does. It uses Step 9's halves, between 0 and the kernel's count of places.
+- A variant that the part refuses, that answers apart, or that the gate withholds counts as false.
+- The answer is `run answers <k> opening least`: the place where the least opening begins. It is 0 where each place is necessary.
+- Each variant and its verdict is a line of the run's blob `frame.txt`.
+
+**Where.** It is one mode of `orior_klq_identity`, `frame` (`identity/frame.cu`).
+- It runs first in the pair run's opening, before the register walk. Each row gets its write, and its record closes, before the next.
+- It also runs on its own as `imp protocol pairs frame`.
+- The query's pairs loop runs the vendor writer's `kernel` mode into the run before `orior_klq_identity`.
+- Each ask goes into R, as each mode's does.
 
 **What reads the rows.**
 
-- `orior_krs_write` writes `toolchain cubin_write` where `container returned` is and `header container` where `opening least` is, leaves a line out where its row is missing, and says which fact the part has not answered. The reader refuses a ruleset without the two: `sass.krs` is written from a live run's rows and committed with them.
-- The vendor writer's `kernel` mode passes every place and names the place `opening least` gives where the part's `.ksc` beside the machine file holds the row, 0 where it does not, and the teacher retains the places from there: every question it puts after is as lean as the part allows, and the gate reads the places it passes. The frame asks themselves start from the whole kernel.
+- `orior_krs_write` writes `toolchain cubin_write` where `container returned` is, and `header container` where `opening least` is. It leaves a line out where its row is not there. It says which fact the part did not answer yet. The reader refuses a ruleset without the two. `sass.krs` comes from a live run's rows, and goes in the same commit as them.
+- The vendor writer's `kernel` mode passes each place. It names the place that `opening least` gives, where the part's `.ksc` beside the machine file holds the row. Where it does not, it names 0.
+  - The teacher keeps the places from there. Each question that it puts after is as lean as the part allows.
+  - The gate reads the places that it passes.
+  - The frame asks themselves start from the whole kernel.
 - The engine's SASS writing takes the opening a listing carries, the one the vendor writer passes.
 
-**The checks.** `frame_check` beside the protocol's checks, built and run by `chain_check.sh`: the walk over a counted `holds`; the two rows written and read back as `orior_krs_write` reads them; `orior_krs_write`'s head from a `.ksc` with both rows, with one and with none; the kernel passed from k. Dry: `orior protocol pairs frame --dry` through the airlock exits 0 with its dry record, and `pairs pair --dry` still exits 0 with frame in its opening. Live on sm_86: the two rows in `sm_86.ksc`, `sass.krs` written from them by `orior protocol write krs`, both committed.
+**The checks.** `frame_check` sits beside the protocol's checks. `chain_check.sh` builds and runs it. It covers:
+- the walk over a counted `holds`;
+- the two rows written, and read back as `orior_krs_write` reads them;
+- `orior_krs_write`'s head from a `.ksc` with both rows, with one, and with none;
+- the kernel passed from k.
 
-- **Built.** `frame_check`, 18 checks, under `chain_check.sh`; the frame mode first in the pair run and as `orior protocol pairs frame`. **Measured** on sm_86: the container returned over 648 cases, and the least opening begins at place 1 of the kernel's 32, the place before it a load the kernel never reads, over 6 asks.
+Dry: `imp protocol pairs frame --dry` goes through the airlock, and exits 0 with its dry record. `pairs pair --dry` still exits 0, with frame in its opening. Live on sm_86: the two rows are in `sm_86.ksc`. `imp protocol write krs` writes `sass.krs` from them. Both went in a commit.
 
-- **Deferred.** A frame run put dry after a live one is answered from R for every ask and reports the live reading, the record's own rule. `sass.krs` came out byte for byte the same from the rows as it was with the hand lines. `ksc_check` fails on the tree's `sm_86.ksc` and the CLI's bridge reading test on the tree's `sass.krs`, both located.
+- **Built.** `frame_check`, 18 checks, under `chain_check.sh`. The frame mode runs first in the pair run, and as `imp protocol pairs frame`.
+- **Measured** on sm_86, over 6 asks. The container returned over 648 cases. The least opening begins at place 1 of the kernel's 32. The place before it is a load that the kernel never reads.
+
+- **Deferred.** A frame run put dry after a live one gets each answer from R, and reports the live reading. That is the record's own rule. `sass.krs` came out byte for byte the same from the rows as it was with the hand lines. `ksc_check` fails on the tree's `sm_86.ksc`, and the CLI's bridge reading test fails on the tree's `sass.krs`. Both still stand.
 
 ## The fixed registers asked (Open 6.2)
 
-**Four of the fourteen fixed registers are what the kernel the system accepted leaves at its position, and each is the part's answer.** `zero`, the register that reads 0 whatever is written to it; `lane_number`, the lane's number; `record`, the address the lane's answer is stored at; and `index`, the address its case's words are read from. The ten others, `carry`, `body`, `bodies`, `tables`, `threads`, `sign_base`, `indexed`, `one`, `ok` and `launch`, the frame never sets and no row names; each is placed by the banks' asks.
+**Four of the fourteen fixed registers are what the kernel that the system accepted leaves at its position. Each is the part's answer.**
+- `zero`: the register that reads 0, whatever you write to it.
+- `lane_number`: the lane's number.
+- `record`: the address where the lane's answer goes.
+- `index`: the address that its case's words come from.
 
-**The position.** Each place after the opening's beginning is put with the encoding the kernel's unreached places hold; the place whose kernel then answers the case's second word on every case is the position, nothing having written the register the kernel stores. `run answers <s> probe place`. The vendor's writer names the position in the kernel listing's header from that row, as it names the opening, and `khw_write`'s first round takes it from there, putting the places only where no row is: a place put with the unreached encoding runs the kernel without that place, and a place the addresses depend on faults the part.
+The frame never sets the ten others, and no row names them: `carry`, `body`, `bodies`, `tables`, `threads`, `sign_base`, `indexed`, `one`, `ok` and `launch`. The banks' asks place each.
 
-**Zero.** The position's own instruction is put writing the top of the register field, that place alone changed, and the kernel's own closing stores, which read that register, read it back in the record's second word. The register the kernel stores is then left as the position found it, the case's second word, and the top reads 0 where the record is that word alone on every case, whatever the position wrote: `run answers <n> fixed zero`. No other register is asked for it: a question changes one place no form of the machine holds, the gate's bound (`cubin_safe.h`: one instruction at max is matched by no form), and the kernel's closing store, an exact form of the machine, is matched by no form once changed.
+**The position.** Each place after the start of the opening goes out with the encoding that the kernel's unreached places hold.
+- The position is the place whose kernel then answers the case's second word on each case. Nothing wrote the register that the kernel stores. The row is `run answers <s> probe place`.
+- The vendor's writer names the position in the kernel listing's header from that row, as it names the opening.
+- The teacher's first round takes it from there. It puts the places only where no row is.
+- A place put with the unreached encoding runs the kernel without that place. A place that the addresses depend on faults the part.
 
-**What each register holds at the position.** For each register n the kernel holds, the position's instruction is put with n as its first source and zero as its second, and the stored answer is n's value, over the 648 cases, case t on thread t. The readings are checked against the host's thread number: equal to t on every case, the lane's number; stepping 16 a thread, the record's low word, and the register pair it begins the record; stepping 32, the index; equal to the case's first or second word, where the words are left; 0 or one constant on every case, nothing fixed. Rows `run answers <n> fixed lane_number`, `fixed record`, `fixed index`, `case word 0` and `case word 1`. A fixed register no register holds at the position gets no row. Each register's reading is a line of the run's blob `fixed.txt`. The register field's bounds come from the `.ksc`'s field rows, `rd`, `ra` and `rb`, as the register walk takes them, and the stall field beside them: the place a variant changes is put with its stall the longest and its yield bit clear, the scheduling the gate lets an instruction no form holds through with and the vendor's reader takes, as the walks' chains are put.
+**Zero.** The position's own instruction goes out with a write to the top of the register field. That place alone changes.
+- The kernel's own closing stores read that register, and read it back in the record's second word.
+- The register that the kernel stores then stays as the position found it: the case's second word.
+- The top reads 0 where the record is that word alone on each case, whatever the position wrote. The row is `run answers <n> fixed zero`.
 
-**Where.** One mode of `orior_klq_identity`, `fixed` (`identity/fixed.cu`), after `frame` in the pair run's opening and on its own as `orior protocol pairs fixed`. It reads the kernel whole from the run's `kernel.txt` as `frame` does, and every ask goes through the airlock and into R. Dry, it says so, writes nothing and exits 0.
+No other register gets this ask. A question changes one place that no form of the machine holds: the gate's bound (`cubin_safe.h`: no form matches one instruction at most). The kernel's closing store is an exact form of the machine. Once changed, no form matches it.
+
+**What each register holds at the position.** For each register n that the kernel holds, the position's instruction goes out with n as its first source and zero as its second. The stored answer is n's value over the 648 cases, case t on thread t.
+
+A check holds the readings against the host's thread number:
+- equal to t on each case: the lane's number;
+- a step of 16 a thread: the record's low word, and the register pair that it begins is the record;
+- a step of 32: the index;
+- equal to the case's first or second word: where the words stay;
+- 0 or one constant on each case: nothing fixed.
+
+The rows are `run answers <n> fixed lane_number`, `fixed record`, `fixed index`, `case word 0` and `case word 1`. A fixed register that no register holds at the position gets no row. Each register's reading is a line of the run's blob `fixed.txt`.
+
+The register field's bounds come from the `.ksc`'s field rows, `rd`, `ra` and `rb`, as the register walk takes them. The stall field beside them also counts. The place that a variant changes goes out with its stall the longest, and its yield bit clear. That is the schedule that the gate lets through for an instruction that no form holds, and that the vendor's reader takes. The walks' chains go out the same way.
+
+**Where.** It is one mode of `orior_klq_identity`, `fixed` (`identity/fixed.cu`). It runs after `frame` in the pair run's opening, and on its own as `imp protocol pairs fixed`. It reads the kernel whole from the run's `kernel.txt`, as `frame` does. Each ask goes through the airlock and into R. Dry, it says so, writes nothing, and exits 0.
 
 **What reads the rows.**
 
-- `orior_krs_write` writes each fixed line from its row, `fixed <name> = R<n>`, and `RZ` for the register that reads 0, the vendor's name for the field's top. A fixed register with no row retains the line the ruleset gave it before the run, a hand line among them, since a line gives way only to the part's row for its register; the ten the banks' asks place are so until then, and a user may edit them. A form is never dropped either: a word no form of the run writes retains the form the ruleset gave it, and a form the part refuses is moved where it belongs. A register with neither is left out and named, as the head's two lines are.
+- `orior_krs_write` writes each fixed line from its row, `fixed <name> = R<n>`. It writes `RZ` for the register that reads 0, the vendor's name for the field's top.
+  - A fixed register with no row keeps the line that the ruleset gave it before the run, a hand line among them. A line gives way only to the part's row for its register.
+  - The ten that the banks' asks place stay so until then, and a user may edit them.
+  - A form never drops either. A word that no form of the run writes keeps the form that the ruleset gave it. A form that the part refuses moves where it belongs.
+  - A register with neither stays out, with its name given, as the head's two lines are.
 - The `case word` rows are the banks' asks' to read.
-- A row a run lets go without putting it back is retained in the part's `.krf` beside its `.ksc` (`krf.oracle.tsv`), a k-file of removals read and written through the run's writer like the others: `removed <type> <query> <reason> <row>`, the k-file's type the row left, the run's name as the writer names it, `replaced` or `refused`, and the row's own text whole. A `.ksc` row another row replaces under its question (`ksc_rows_replaced_traced_by`) and a fixed line a row replaces in `sass.krs` go there with `replaced`; a form the part refuses goes there with `refused` when Open 6.4 first refuses one. `krf_check`, 13 checks, holds the file under `chain_check.sh`.
+- A row that a run lets go, and does not put back, stays in the part's `.krf` beside its `.ksc` (`krf.oracle.tsv`). That is a k-file of removals. The run's writer reads and writes it, like the others.
+  - Its line is `removed <type> <query> <reason> <row>`.
+  - That is the k-file's type that the row left, the run's name as the writer names it, `replaced` or `refused`, and the row's own text whole.
+  - A `.ksc` row that another row replaces under its question goes there with `replaced` (`ksc_rows_replaced_traced_by`). So does a fixed line that a row replaces in `sass.krs`.
+  - A form that the part refuses goes there with `refused`, when Open 6.4 first refuses one.
+  - `krf_check`, 13 checks, holds the file under `chain_check.sh`.
 
-**The checks.** `frame_check` grows a `fixed` part: a register's reading classified from a counted sequence of values, each type once (`fixed_read.h`, shared with the mode); the rows written and read back as `orior_krs_write` reads them; `orior_krs_write`'s fixed lines from a `.ksc` with four rows, with one and with none, `RZ` for the top. Dry: `orior protocol pairs fixed --dry` exits 0 with its dry record. Live on sm_86: the position, zero, record, index and case word rows in `sm_86.ksc`, `sass.krs`'s fixed lines written from them, both committed.
+**The checks.** `frame_check` grows a `fixed` part:
+- a register's reading, classified from a counted sequence of values, each type once (`fixed_read.h`, shared with the mode);
+- the rows written, and read back as `orior_krs_write` reads them;
+- `orior_krs_write`'s fixed lines from a `.ksc` with four rows, with one and with none, with `RZ` for the top.
 
-- **Built.** `frame_check`, 43 checks, under `chain_check.sh`; the fixed mode after the frame in the pair run and as `orior protocol pairs fixed`. **Measured** on sm_86 over 27 asks: the position at place 16 of 32, zero RZ, the record in R4, the index in R2, the case's words in R0 and R7, and no register holding the lane's number at the position; `sass.krs`'s zero, record and index lines are written from the rows, and the eleven others retain their hand lines until rows replace them.
+Dry: `imp protocol pairs fixed --dry` exits 0 with its dry record. Live on sm_86: the position, zero, record, index and case word rows are in `sm_86.ksc`. `sass.krs`'s fixed lines come from them. Both went in a commit.
 
-- **Deferred.** `fixed_opening_read` in `fixed.cu` and `khw_opening_read` in C read the opening row apart, two readers of one row. A fixed line the ruleset gave longer than 255 bytes is cut by `fixed_given_read`. A second live fixed run answers the position and zero asks from R and puts the ten readings again, since a reading's values are not stored in R. The ten fixed registers the banks' asks place retain hand values that collide with the rows, bodies and record both R4, until Open 6.1 replaces them.
+- **Built.** `frame_check`, 43 checks, under `chain_check.sh`. The fixed mode runs after the frame in the pair run, and as `imp protocol pairs fixed`.
+- **Measured** on sm_86, over 27 asks:
+  - the position at place 16 of 32, zero RZ, the record in R4, the index in R2;
+  - the case's words in R0 and R7;
+  - no register that holds the lane's number at the position.
+
+  `sass.krs`'s zero, record and index lines come from the rows. The eleven others keep their hand lines until rows replace them.
+
+- **Deferred.**
+  - `fixed_opening_read` in `fixed.cu` and `khw_opening_read` in C read the opening row apart: two readers of one row.
+  - `fixed_given_read` cuts a fixed line that the ruleset gave if it is longer than 255 bytes.
+  - A second live fixed run answers the position and zero asks from R. It puts the ten readings again, since R does not store a reading's values.
+  - The ten fixed registers that the banks' asks place keep hand values that collide with the rows: bodies and record are both R4. That holds until Open 6.1 replaces them.
 
 ## The frame forms asked (Open 6.4, the frame)
 
-**The kernel the system accepted holds the frame's forms, and each is the part's answer.** The first cut of Open 6.4 is the forms the kernel's own places are: `thread_idx_x` and `block_idx_x`, which S2R reads; `word_set`, which MOV writes from a number; `global_load_constant_word`, the loads; `record_store_word`, the stores; `return` and `exit_if`, EXIT bare and guarded. The kernel's arithmetic places, IMAD, IMAD.WIDE and ISETP, are the ladder's and Step 6's, and answer nothing here. The ladder's relations are the host's arithmetic; a frame relation is what the host computes for a case from the launch and the case alone.
+**The kernel that the system accepted holds the frame's forms, and each is the part's answer.** The first cut of Open 6.4 is the forms that the kernel's own places are:
+- `thread_idx_x` and `block_idx_x`, which S2R reads;
+- `word_set`, which MOV writes from a number;
+- `global_load_constant_word`, the loads, and `record_store_word`, the stores;
+- `return` and `exit_if`: EXIT bare and guarded.
 
-**The frame round.** `khw_write` puts it after the first round. Each place of the kernel from the opening on, the position and the unreached ones apart, is put at the position, that place alone changed, over the union's cases, every question of the round pooled and carried together through the airlock as every round is: as it is, and with the field of the instruction word that holds each operand run of the position's own form, as the part's `.ksc` gives the fields, set to the register the kernel stores, the field of the relation's first word set to the record's register instead, since a load or a store reads that field as an address and the record's register holds one. A `number` candidate reads only where the instruction holds the constant in its bits: a constant the place computes from the launch is no number. A place whose guard field holds a predicate is put twice, as it is and with the guard at PT. The unreached encoding is put at the position as one more question of the round, nothing, and a candidate whose answers are nothing's on every case is not read. The kernel loads the case's second word into the register it stores before the position: a place that leaves that register alone answers as a load of the second word would, and answers no relation. The question fixes its launch shape, 32 threads a block, and the blocks the cases need, so that the host knows each case's lane and block. Nothing names a place beforehand: what it answers decides.
+The kernel's arithmetic places, IMAD, IMAD.WIDE and ISETP, are the ladder's and Step 6's, and answer nothing here. The ladder's relations are the host's arithmetic. A frame relation is what the host computes for a case from the launch and the case alone.
 
-**The frame relations.** The candidates are what the host computes for case t: `lane`, t within its block; `block`, t's block; `load`, the case's first word or its second; `store`, a register's word located in the record's second word, the first left as the position found it; `exit`, the fill word the carrier leaves in a record no lane wrote, which the run channel names; `number`, one constant on every case; `dim`, the threads a block, which the launch alone sets and the part reads from the constant bank's first word; and `parameter`, the count the launch passes the kernel among its parameters, the threads it gives a case each, read at the count's place among them, past the cases' address and the records'. The kernel's own places read the count from the constant bank, and the opening's places are put with the field the `.ksc` names `immediate` set to each immediate a retained place holds as well as to 0: a place that then answers the count on every case is the parameter's form. Its register pass retains the offset run as the constant bank's operand with a place, the parameter's place among the parameters. Where the parameters begin in the bank and the unit the offset counts in are facts of where an operand lies, and are asked of the part (P14); the vendor's writer prints the operand from the part's answers alone. A place that answers the block size and holds it in the field the `.ksc` names `immediate` is a number and names no dim. The round's candidates are the kernel's retained places and the opening's own before them, which the part ran as well and every question drops; each is put as it is and, past the variants above, with the field the `.ksc` names `immediate` set to 0, the constant bank's first word. The register pass retains the offset run of a `dim` form as a constant run, no parameter's, and the vendor's writer prints the constant bank's operand from it, `c[0x<bank>][0x<offset>]`, the bank from a second constant run where the walks found one. The gate reads them as it reads the ladder's candidates, a conjunction over the cases, and the first survivor is the form's relation. A place answering none enters no form. The accepted kernel's places then answer S2R lane and block, MOV number twice, LDG load twice, STG store four times, and EXIT exit bare and guarded.
+**The frame round.** The teacher (`khw_learn/frame_round.c`) puts it after the first round. Each place of the kernel from the opening on, apart from the position and the unreached ones, goes at the position. That place alone changes, over the union's cases. The round's questions go pooled, and carried together through the airlock, as each round does. Each goes two ways:
+- as it stands;
+- with the field of the instruction word that holds each operand run of the position's own form set to the register that the kernel stores. The part's `.ksc` gives the fields. The field of the relation's first word goes to the record's register instead. A load or a store reads that field as an address, and the record's register holds one.
 
-**A frame form.** A place that answered is a form of the working set under `frame.<relation>`, beside the ladder's `ladder.<relation>`, the two written alike in the answers and the working set, and goes through the turns, the register pass, the widening, the costs and the vendor's naming as the ladder's forms do. Its tuple's places are the relation's: the destination; the address; the offset or the number; the guard; the register stored.
+The rules of the round:
+- A `number` candidate reads only where the instruction holds the constant in its bits. A constant that the place computes from the launch is no number.
+- A place whose guard field holds a predicate goes twice: as it stands, and with the guard at PT.
+- The unreached encoding goes at the position as one more question of the round, named nothing. A candidate whose answers are nothing's on each case gets no reading.
+- The kernel loads the case's second word into the register that it stores, before the position. A place that leaves that register alone answers as a load of the second word would, and answers no relation.
+- The question fixes its launch shape: 32 threads a block, and the blocks that the cases need. Thus the host knows each case's lane and block.
 
-**The fields.** A frame form's turning case is four cases, the threads 0, 1, 33 and 34 at 32 a block, whose lanes and blocks differ, and a turn counts where any of the four answers changes. The register runs are asked in two rounds. First each field of the instruction word that holds an operand run of the position's own form, as the part's `.ksc` gives the fields, is set whole to the index's register and then to the record's, the two the `.ksc` names in its fixed rows, both holding addresses: a field whose two answers differ, one of them the relation's, is the address, a load's a place of its tuple and a store's an operand the form holds and does not print as a place, since the record is where a store writes, and the runs the turns found inside it give way to the field. The turns alone find no address field, since each bit of it turned reads through a register that holds no address. No run is read as an address through such a register, which faults the part. Then each run left is set to 0 and to one more setting: a run inside the field the `.ksc` names `immediate` to 4, the aligned offset of the record's second word, which a load and a store answer apart and a number answers as itself, so that no load or store is put at an offset the part refuses; every other run to the register the kernel stores, and read as the ladder's are. A form that then holds no run at a place of its relation's tuple, exit's guard apart, answered no relation it holds a field of: it is void, retained in the working set so that it is not put again, asked by no pass and arranged nowhere. A run that answers two ways and takes no place is an operand the form holds and does not print, retention the bits it was seen with: S2R's special register. The guard is found on the variant put with PT: its turns bring the lane back, and the run that does is the guard, a predicate operand.
+Nothing names a place beforehand: what it answers decides.
 
-**The naming.** The vendor's writer names a frame form as it names the ladder's, from its table and names only: each operation row's reads gains the frame relations it answers for, S2R `frame.lane frame.block`, MOV `frame.number`, LD `frame.load`, ST `frame.store`, EXIT `frame.exit`; and the type row reads the relations that take a type, so that a relation no type row reads takes no prefix. A predicate run prints as the vendor writes a guard, before the operation. The qualifiers a load or a store carries are as open as they do for the ladder's forms.
+**The frame relations.** The candidates are what the host computes for case t:
+- `lane`: t within its block;
+- `block`: t's block;
+- `load`: the case's first word, or its second;
+- `store`: a register's word that stands in the record's second word, with the first left as the position found it;
+- `exit`: the fill word that the carrier leaves in a record that no lane wrote, which the run channel names;
+- `number`: one constant on each case;
+- `dim`: the threads a block, which the launch alone sets, and the part reads from the constant bank's first word;
+- `parameter`: the count that the launch hands the kernel among its parameters. That is the threads that it gives a case each, read at the count's place among them, past the cases' address and the records'.
 
-**`orior_krs_write`.** A table beside the word web, `frame_forms.tsv`, names only, maps each frame relation to its schema form and the order of its places: lane to `thread_idx_x to`, block to `block_idx_x to`, number to `word_set to value`, load to `global_load_constant_word to address offset`, store to `record_store_word offset from`, exit to `return` where the guard is PT and to `exit_if where` where it is a predicate; the one exit form, read with its guard, writes both rows, `return` with the guard struck, since the vendor writes a guard at every predicate as none. The forms land in `sm_86.krs` beside `word_add`, and a form the run passes none of retains its line.
+**The parameter.** The kernel's own places read the count from the constant bank.
+- The opening's places go with the field that the `.ksc` names `immediate` set to 0, and to each immediate that a kept place holds.
+- A place that then answers the count on each case is the parameter's form.
+- Its register pass keeps the offset run as the constant bank's operand, with a place: the parameter's place among the parameters.
+- Where the parameters begin in the bank, and the unit that the offset counts in, are facts of where an operand lies. They go to the part as asks (P14). The vendor's writer prints the operand from the part's answers alone.
+- A place that answers the block size, and holds it in the field that the `.ksc` names `immediate`, is a number, and names no dim.
 
-**The checks.** A C header of the frame relations' host answers, `frame_relation.h`, shared by the teacher and a check under `chain_check.sh`, holds each relation on cases of a known shape; `orior_krs_write`'s mapping is checked on a forms blob written by hand. Dry, `orior protocol learn dry 1 --leave none` puts the frame round through the airlock with nothing launched. Live on sm_86: the frame forms in `sm_86.khw` and `sm_86.krs`, both committed. The cross reads every frame question before the part does, as it reads every round.
+**The candidates of the round** are the kernel's kept places, and the opening's own before them. The part ran those as well, and each question drops them.
+- Each goes as it stands. Past the variants above, each also goes with the field that the `.ksc` names `immediate` set to 0: the constant bank's first word.
+- The register pass keeps the offset run of a `dim` form as a constant run, and not a parameter's.
+- The vendor's writer prints the constant bank's operand from it, `c[0x<bank>][0x<offset>]`. The bank comes from a second constant run, where the walks found one.
 
-- **Built.** `khw_write`'s frame round, read against nothing, its fields in two stages, and the vendor's naming by relation; `orior_krs_write`'s table of names, checked by `frame_check`; the relations by `frame_relation_check`. **Measured** on sm_86 (`orior protocol learn discover`, `turns` and `registers`, then `write krs`, each `--leave all`): the frame round puts 63 questions with nothing, and 7 places answer, S2R `lane` and `block`, MOV `number` 0x20 and 0x10, LDG `load` of the first word, STG `store` of the second, and EXIT `exit`, the guarded place's PT variant and the bare EXIT one form; the register pass classifies all 7 in 96 asks, the load's and the store's address each found through the index and the record, the store's an operand with no place. `sm_86.khw` names S2R, MOV, LD, ST and EXIT, and `sm_86.krs` holds `thread_idx_x`, `block_idx_x`, `word_set`, `global_load_constant_word`, `record_store_word`, `return` and `exit_if` beside `word_add`. The first live round, before nothing and the two stages, put 62 questions, 12 of 13 answering `load` of the second word, and the part refused 22; after, 35 of 63 are withheld by the vendor's reading before the part and 7 refused. **Measured**, the course (`orior protocol course --leave all`): the frame round retains the opening's `MOV R7, c[0x0][0x0]` as `dim`; its turns of the constant offset's bits past the bank are withheld by rule 13 before the part, the guard's bits 12 to 14 are a run of their own, a predicate with no place, bit 16 is the destination's, 40 to 46 the constant's, no parameter's; the register pass classifies it, `sm_86.khw` names MOV `frame.dim`, and `sm_86.krs` holds `block_dim_x to = MOV {to}, c[0x0][0x0]`. The course retains an opening MOV that answers the count the launch passes the kernel as `parameter`, its offset's run at bits 42 to 44 with the parameter's place; `parameter_load_word` waits on the parameters' base and the offset's unit asked of the part.
+The gate reads them as it reads the ladder's candidates: a conjunction over the cases. The first survivor is the form's relation. A place that answers none enters no form. The accepted kernel's places then answer:
+- S2R: lane and block;
+- MOV: number twice;
+- LDG: load twice;
+- STG: store four times;
+- EXIT: exit, bare and guarded.
 
-- **Deferred.** The destination runs are a bit wide, 18 to 18, as the ladder's are, and a form's text reads R1 for R7; the field positions from the operand runs cover it for ladder and frame alike. The store's address field, bits 24 to 31, answers the index and the record alike in the register pass and stays a no-place register run.
+**A frame form.** A place that answered is a form of the working set, under `frame.<relation>`. It sits beside the ladder's `ladder.<relation>`, the two written alike in the answers and the working set. It goes through the turns, the register pass, the widen, the costs and the vendor's names, as the ladder's forms do. Its tuple's places are the relation's: the destination, the address, the offset or the number, the guard, and the register stored.
+
+**The fields.** A frame form's turning case is four cases: the threads 0, 1, 33 and 34, at 32 a block, whose lanes and blocks differ. A turn counts where any of the four answers changes. The register runs go in two rounds.
+
+**Round one: the address.** Take each field of the instruction word that holds an operand run of the position's own form. It goes whole to the index's register, then to the record's. The part's `.ksc` gives the fields, and names those two registers in its fixed rows. Both hold addresses.
+- A field whose two answers differ, one of them the relation's, is the address.
+- A load's address is a place of its tuple.
+- A store's address is an operand that the form holds and does not print as a place, since the record is where a store writes.
+- The runs that the turns found inside it give way to the field.
+- The turns alone find no address field. Each bit of it, turned, reads through a register that holds no address.
+- No run reads as an address through such a register, which faults the part.
+
+**Round two: the rest.** Each run left goes to 0, and to one more value:
+- a run inside the field that the `.ksc` names `immediate` goes to 4, the aligned offset of the record's second word. A load and a store answer that apart, and a number answers as itself. Thus no load or store goes at an offset that the part refuses.
+- each other run goes to the register that the kernel stores, and reads as the ladder's do.
+
+**What the rounds leave.**
+- Take a form that then holds no run at a place of its relation's tuple, apart from exit's guard. It answered no relation that it holds a field of. It is void. The working set keeps it, so that it gets no second put. No pass asks it, and it is laid out nowhere.
+- A run that answers two ways, and takes no place, is an operand that the form holds and does not print. It keeps the bits it had when the reader saw it: S2R's special register.
+- The variant put with PT finds the guard. Its turns bring the lane back, and the run that does is the guard, a predicate operand.
+
+**The names.** The vendor's writer names a frame form as it names the ladder's, from its table and names only.
+- Each operation row's reads gains the frame relations that it answers for: S2R `frame.lane frame.block`, MOV `frame.number`, LD `frame.load`, ST `frame.store`, EXIT `frame.exit`.
+- The type row reads the relations that take a type. Thus a relation that no type row reads takes no prefix.
+- A predicate run prints as the vendor writes a guard, before the operation.
+- The qualifiers that a load or a store carries stand as open as they do for the ladder's forms.
+
+**`orior_krs_write`.** A table beside the word web, `frame_forms.tsv`, names only, maps each frame relation to its schema form, and the order of its places:
+- lane to `thread_idx_x to`;
+- block to `block_idx_x to`;
+- number to `word_set to value`;
+- load to `global_load_constant_word to address offset`;
+- store to `record_store_word offset from`;
+- exit to `return` where the guard is PT, and to `exit_if where` where it is a predicate.
+
+The one exit form, read with its guard, writes both rows: `return` with the guard struck. The vendor writes a guard at each predicate as none. The forms land in `sm_86.krs` beside `word_add`. A form that the run hands none of keeps its line.
+
+**The checks.** `frame_relation.h`, a C header of the frame relations' host answers, serves the teacher and a check under `chain_check.sh`. The check holds each relation on cases of a known shape. A forms blob written by hand checks `orior_krs_write`'s map.
+- Dry: `imp protocol learn dry 1 --leave none` puts the frame round through the airlock, with nothing launched.
+- Live on sm_86: the frame forms in `sm_86.khw` and `sm_86.krs`, both in a commit.
+- The cross reads each frame question before the part does, as it reads each round.
+
+- **Built.** The teacher's frame round, read against nothing, with its fields in two stages, and the vendor's names by relation. `orior_krs_write`'s table of names, checked by `frame_check`. The relations, checked by `frame_relation_check`.
+- **Measured** on sm_86 (`imp protocol learn discover`, `turns` and `registers`, then `write krs`, each `--leave all`):
+  - The frame round puts 63 questions with nothing, and 7 places answer.
+  - They are S2R `lane` and `block`, MOV `number` 0x20 and 0x10, LDG `load` of the first word, and STG `store` of the second. The last is EXIT `exit`: the guarded place's PT variant and the bare EXIT are one form.
+  - The register pass classifies all 7 in 96 asks. It finds the load's and the store's address each through the index and the record. The store's is an operand with no place.
+  - `sm_86.khw` names S2R, MOV, LD, ST and EXIT. `sm_86.krs` holds `thread_idx_x`, `block_idx_x`, `word_set`, `global_load_constant_word`, `record_store_word`, `return` and `exit_if` beside `word_add`.
+  - The first live round, before nothing and the two stages, put 62 questions. 12 of 13 answered `load` of the second word, and the part refused 22. After, the vendor's reading withholds 35 of 63 before the part, and the part refuses 7.
+- **Measured**, the course (`imp protocol course --leave all`):
+  - The frame round keeps the opening's `MOV R7, c[0x0][0x0]` as `dim`.
+  - Rule 13 withholds its turns of the constant offset's bits past the bank, before the part.
+  - The guard's bits 12 to 14 are a run of their own: a predicate with no place. Bit 16 is the destination's. 40 to 46 are the constant's, and no parameter's.
+  - The register pass classifies it. `sm_86.khw` names MOV `frame.dim`, and `sm_86.krs` holds `block_dim_x to = MOV {to}, c[0x0][0x0]`.
+  - The course keeps an opening MOV that answers the count that the launch hands the kernel, as `parameter`. Its offset's run is at bits 42 to 44, with the parameter's place.
+  - `parameter_load_word` waits on the parameters' base and the offset's unit, asked of the part.
+
+- **Deferred.** The destination runs are a bit wide, 18 to 18, as the ladder's are. A form's text reads R1 for R7. The field positions from the operand runs cover it, for ladder and frame alike. The store's address field, bits 24 to 31, answers the index and the record alike in the register pass. It stays a register run with no place.
 
 ## The ladder's words asked (Open 6.4, the second cut)
 
-**The take forms are named by a mark.** The vendor writes a word taken away as an operand negated, `-R7`, and no operation of its own. The working set holds the take forms the widening finds in IADD3, read as `ladder.take`, and the vendor's table names none of them, no operation row reading `ladder.take`. The table gains a type of piece, `mark`: `mark - ladder.take`, the mark the vendor puts on the operand at the relation's second word, the word taken away. The vendor's writer puts the mark on that operand, the machine file retains it as the form's (`sass_machine.h`), the placed text carries it before the place, `-{1}`, and `orior_krs_write` writes `word_sub to left right = IADD3 {to}, {left}, -{right}`.
+**A mark names the take forms.** The vendor writes a word taken away as an operand negated, `-R7`, and no operation of its own.
+- The working set holds the take forms that the widen finds in IADD3, read as `ladder.take`.
+- The vendor's table names none of them: no operation row reads `ladder.take`.
+- The table gains a type of piece, `mark`: `mark - ladder.take`. That is the mark that the vendor puts on the operand at the relation's second word, the word taken away.
+- The vendor's writer puts the mark on that operand. The machine file keeps it as the form's (`sass_machine.h`).
+- The placed text carries it before the place, `-{1}`. `orior_krs_write` writes `word_sub to left right = IADD3 {to}, {left}, -{right}`.
 
-**A flag prints as nothing.** A run of one bit with no place is a flag the form's encoding holds, IADD3's negate bits among them: it prints no operand, and the machine file retains it among the form's runs past the operand count, as it retains the guard. A wider run with no place prints as a register, as before.
+**A flag prints as nothing.** A run of one bit with no place is a flag that the form's encoding holds, IADD3's negate bits among them. It prints no operand. The machine file keeps it among the form's runs past the operand count, as it keeps the guard. A wider run with no place prints as a register, as before.
 
-**The vendor's tables.** The vendor's disassembler carries its own description of every architecture's instruction set and of the latencies between operations, packed, and unpacks the one architecture a cubin names as it runs. `tables` pulls both off it: nvcc compiles a three-line key kernel to a cubin for each architecture it lists; the disassembler for Linux, fetched once from the vendor's archive at nvcc's own version, runs over each cubin in the harness's Ubuntu image with a library of ours loaded before the C library that writes out every block the program lets go or still holds as it ends and every copy it makes (`tables_intercept.c`); and the funnel reads the two tables off that capture (`orior_tables_funnel`, `tables_funnel_check`). The instruction set is one block the disassembler holds packed: its first word its own byte count, then blocks each headed by its unpacked and packed byte counts, every block an LZ4 block whose matches reach back into the blocks before it, the first unpacking to 16 KiB; unpacked whole it is a few million bytes naming the architecture, its registers, parameters, constants and tables, then one `CLASS` for each form with its `FORMAT`, `CONDITIONS`, `PROPERTIES`, `PREDICATES`, `OPCODES` and `ENCODING`, the conditions naming what the vendor refuses, `OOR_REG_ERROR`, `MISALIGNED_REG_ERROR`, `INVALID_CONST_ADDR_ERROR`, `MISALIGNED_ADDR_ERROR` and `ILLEGAL_INSTR_ENCODING_ERROR` among them. The latencies, `OPERATION SETS` and the tables after it, are unpacked a block at a time into one buffer and copied out of it: the copies out of that buffer, in order, are the table. Both are the vendor's writing (P11) and are beside its other tables under `build/vendor/nvidia/tables`, `<arch>_instructions.txt` and `<arch>_latencies.txt`, the part's pulled once by the course's first step and retained, any other architecture's by `tables <arch>`. What they are for: the gate's reading of a constant-bank operand's bounds and of the register and address rules the vendor itself refuses, before the part; the seeds and the cross's reading of what is legal; the naming; the costs pass's cross-check, the vendor's latency a lower bound the measured cost does not fall under; and the writer that positions an instruction down from the `ENCODING` tables alone, for any architecture the disassembler names, without nvcc.
+**The vendor's tables.** The vendor's disassembler carries its own description of each architecture's instruction set, and of the latencies between operations, packed. As it runs, it unpacks the one architecture that a cubin names. `tables` pulls both off it:
+- nvcc compiles a three-line key kernel to a cubin for each architecture that it lists;
+- the disassembler for Linux comes once from the vendor's archive, at nvcc's own version;
+- it runs over each cubin in the harness's Ubuntu image, with a library of ours loaded before the C library (`tables_intercept.c`);
+- that library writes out each block that the program lets go or still holds as it ends, and each copy that it makes;
+- the funnel reads the two tables off that capture (`orior_tables_funnel`, `tables_funnel_check`).
 
-**The seeds.** The widening reaches no operation past IADD3 one bit at a time. `learn seed <listing>` reads one instruction of each operation key with each of its modifiers off a listing of the vendor's compiler (`orior_sass_listing_seeds --modifiers`), sets the register fields the position's form covers to the position's registers, and asks each at the position over the union's cases, the seeds pooled in rounds as the widening's questions are. Beside each seed it asks one variant for each register field of the layout the position's form does not cover, a third source or a shift's pair register, that field set to the zero register the part answered for: the part decides which variant is a form. A seed that answers a ladder relation enters the working set and goes through the turns, the register pass, the widening and the naming as every form does; one that answers none enters nothing (P8). The listing is the measuring stick's, `build/measuring_stick/measuring_stick_nvcc.sass`, the C of every question the host computes as the vendor's compiler writes it, holding SHF, IMAD, LOP3, ISETP, SEL, MOV, LEA and the memory operations; the cross holds a memory operand at the position before the part. The shifts answer `up` and `down` and the multiplies `product`; the bitwise operations, the comparisons and the selects answer no relation of the ladder and wait for the walk of their own (P11's Steps 4, 6 and 7).
+**The instruction set** is one block that the disassembler holds packed.
+- Its first word is its own byte count. Then come blocks, each headed by its unpacked and packed byte counts.
+- Each block is an LZ4 block whose matches reach back into the blocks before it. The first unpacks to 16 KiB.
+- Unpacked whole, it is a few million bytes. It names the architecture, its registers, parameters, constants and tables.
+- Then comes one `CLASS` for each form, with its `FORMAT`, `CONDITIONS`, `PROPERTIES`, `PREDICATES`, `OPCODES` and `ENCODING`.
+- The conditions name what the vendor refuses: `OOR_REG_ERROR`, `MISALIGNED_REG_ERROR`, `INVALID_CONST_ADDR_ERROR`, `MISALIGNED_ADDR_ERROR` and `ILLEGAL_INSTR_ENCODING_ERROR`, among others.
 
-**One form is for the encodings that answer as it does.** Two encodings the part answers alike for over every case are one form of the protocol, since nothing the protocol asks tells them apart. A turned encoding that answers the relation of the form it was turned off, differing from it only in bits of the turned range outside the form's placed runs, is that form and enters the working set nowhere; only a turn that answers another relation, the negate bits' take off an add, is a form of its own. The working set read in at a pass's start retains one form for each answer, the oldest of the forms that answer alike and hold the same runs, which the machine file and the part's `.ksc` name, and lets the rest go; a form holding no runs yet is for nothing, since which of its bits are its operands' is not known. The set so retained has room for the frame round's forms and the seeds' before the widening fills what is left of it (`located_check`).
+**The latencies**, `OPERATION SETS` and the tables after it, unpack a block at a time into one buffer, and copy out of it. The copies out of that buffer, in order, are the table.
 
-**The turning case.** The register pass reads a run of a ladder form three ways over one case of its relation: as the destination where the run set to either register leaves the answer at the second word, as the first source where it reads the second word twice, as the second source where it reads the first twice. The turning case is the first case of the relation whose readings are apart: its words differ, the answer differs from both, and the relation over each word taken twice differs from the second word and from the answer. A case whose readings coincide would place a run by a coincidence: the shift up over (1, 2) has 1 shifted by 1 equal to 2, and reads the amount's run as the destination; its case is (3, 4). A classified form two of whose runs carry one place was read over such a coincidence, and is asked its register pass again. `turning_check`, under `chain_check.sh`, holds the case of every relation to the rule and the shift up's to (3, 4).
+Both are the vendor's writing (P11). They stand beside its other tables under `build/vendor/nvidia/tables`, as `<arch>_instructions.txt` and `<arch>_latencies.txt`. The course's first step pulls the part's once, and keeps them. `tables <arch>` pulls any other architecture's. What they are for:
+- the gate's reading, before the part, of a constant-bank operand's bounds, and of the register and address rules that the vendor itself refuses;
+- the seeds, and the cross's reading of what is legal;
+- the names;
+- the costs pass's cross-check: the vendor's latency is a lower bound that the measured cost does not fall under;
+- the writer that lays an instruction out from the `ENCODING` tables alone, for any architecture that the disassembler names, without nvcc.
 
-**The costs.** A word with more than one form is ranked by cost (P6), and the costs pass asks the part once for each form the machine file names, one an operation and operand shape, the forms a word of the web is written by and ranked among; the working set's thousands of variants and fragments behind each write no word of their own and are not asked. The pass is the order's many links in one ask (Q5): each form is written KHW_COST_COPIES times over from the position on in a question of its own, the kernel's places before and after it as the part accepted them, over its relation's cases, and timed over KHW_LAUNCHES launches on the timer register, read through the BAR0 driver around each launch; the kernel alone is timed the same way first, the reference every form is read against (Q2). The gate holds a second instruction no form holds, and a costs question holds thousands of one: so before the questions the vendor's writer positions the gate's file out again in its `costs` mode, the kernel's places as its `gate` mode positions them and then the forms the part answered for as `final` does, and every copy reads as stored whole. A form's cost is the least launch's advance less the kernel's own, in the clock's count over the copies, and its spread the max launch's advance less the least; each is a row of the part's .ksc, `run answers <least> cost <low> <high> <spread>`, every cost row before let go to the .krf, since one reading is for every form. Where the part has named no clock the launches are the driver's reading, and the pass retains nothing and says to ask the clock first. `pairs cost` costs the vendor's placed forms the identity's own way, `SR_CLOCKLO` around sixteen repeats at a link of a chain of ours, and stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
+**The seeds.** The widen reaches no operation past IADD3 one bit at a time. `learn seed <listing>` reads one instruction of each operation key, with each of its modifiers, off a listing of the vendor's compiler (`orior_sass_listing_seeds --modifiers`).
+- It sets the register fields that the position's form covers to the position's registers.
+- It asks each at the position over the union's cases. The seeds go in pooled rounds, as the widen's questions do.
+- Beside each seed, it asks one variant for each register field of the layout that the position's form does not cover. That is a third source, or a shift's pair register. That field goes to the zero register that the part answered for. The part decides which variant is a form.
+- A seed that answers a ladder relation enters the working set. It goes through the turns, the register pass, the widen and the names, as each form does. One that answers none enters nothing (P8).
 
-**The words.** `orior_krs_write` writes `word_sub` from the take forms, `word_shl` and `word_shr` from the shift forms, and `signed_word_shr` where the part answers `down` read signed; `product` writes no word of the web and is in `sm_86.khw` as MUL or MAD.
+The listing is the measuring stick's, `build/measuring_stick/measuring_stick_nvcc.sass`. It is the C of each question that the host computes, as the vendor's compiler writes it. It holds SHF, IMAD, LOP3, ISETP, SEL, MOV, LEA and the memory operations. The cross holds a memory operand at the position before the part.
+- The shifts answer `up` and `down`, and the multiplies `product`.
+- The bitwise operations, the comparisons and the selects answer no relation of the ladder. They wait for the walk of their own (P11's Steps 4, 6 and 7).
 
-**The checks.** `naming_check`, under `chain_check.sh`, holds the vendor's writer's texts on forms written by hand: a take form with the mark on its second word, a flag bit printing nothing, and the frame forms' texts as the first cut measured them. `cubin_listing_check`, beside it, holds the cut of a cubin's listing into each kernel's, as the vendor prints a kernel's code read alone: its instruction lines, each label put as its offset, and a branch note put as the one space a raw read prints. Dry, `learn dry 1 --leave none`. Live on sm_86: `learn seed build/measuring_stick/measuring_stick_nvcc.sass`, `turns`, `registers` and `discover`, each `--leave all`, then `write krs --leave all`; `sm_86.khw`, `sm_86.krs` and the record committed.
+**One form stands for the encodings that answer as it does.** Two encodings that the part answers alike for, over each case, are one form of the protocol. Nothing that the protocol asks tells them apart.
+- Take a turned encoding that answers the relation of the form that it came from. It differs only in bits of the turned range outside the form's placed runs. It is that form, and enters the working set nowhere.
+- Only a turn that answers another relation is a form of its own: for example, the negate bits' take off an add.
+- The working set read in at a pass's start keeps one form for each answer. It keeps the oldest of the forms that answer alike and hold the same runs, which the machine file and the part's `.ksc` name. It lets the rest go.
+- A form that holds no runs yet stands for nothing. Nobody knows yet which of its bits are its operands'.
 
-- **Built.** The mark and the flag in the vendor's writer, checked by `naming_check`; the seeds from the listing with their modifiers and the zero register in each field the position's form does not cover; the widening walking the newest classified forms first. **Measured** on sm_86: the seed round asks 2280 seeds, the vendor holds 1355, and 18 answer a relation, product once, down once, add and take sixteen times, the part refusing about 210; the register pass classifies the 18, the discover pass widens 4565 forms, 58 product, 52 down, one up and 421 take among them, the turns pass turns them over 437304 asks with no fault, and the register pass classifies 943 of them. `sm_86.khw` names IMUL, ISHF.U32 and ISHF beside the IADD and IADD3 take forms, and `sm_86.krs` gains `word_shr` as `ISHF.U32 {to}, {from}, {bits}`. `word_sub` is written as `IADD {to}, -{right}, {left}` and `word_mul` as `IMUL {to}, {left}, {right}`: a word the ruleset gave no form, whose survivors' costs sit inside one spread (P6), is written by the survivor of the fewest operands whose text carries every word. `word_shl` is written as `ISHF {to}, {from}, {bits}` once the register pass reads the up form over a turning case whose readings are apart: 378 classified forms with a place claimed twice are asked again in one round of 6076 asks, no fault, and the shift amount's run takes the second source's place. The register pass's round of 7040 faulted the part on hundreds of launches with the stop acting at the round's end alone (the airlock section).
+The set so kept has room for the frame round's forms and the seeds', before the widen fills the rest of it (`standing_check`).
+
+**The turning case.** The register pass reads a run of a ladder form three ways, over one case of its relation:
+- as the destination, where the run set to either register leaves the answer at the second word;
+- as the first source, where it reads the second word twice;
+- as the second source, where it reads the first twice.
+
+The turning case is the first case of the relation whose readings stand apart. Its words differ, and the answer differs from both. The relation over each word taken twice differs from the second word, and from the answer.
+- A case whose readings coincide would place a run by a coincidence. The shift up over (1, 2) gives 1 shifted by 1, equal to 2, and reads the amount's run as the destination. Its case is (3, 4).
+- A classified form with two runs on one place came from such a coincidence. Its register pass runs again.
+- `turning_check`, under `chain_check.sh`, holds the case of each relation to the rule, and the shift up's to (3, 4).
+
+**The costs.** Cost ranks a word with more than one form (P6). The costs pass asks the part once for each form that the machine file names: one an operation and operand shape. Those are the forms that a word of the web comes from, and that cost ranks it among. The working set's thousands of variants and fragments behind each write no word of their own, and get no ask.
+
+The pass is the order's many links in one ask (Q5).
+- Each form goes KHW_COST_COPIES times over from the position on, in a question of its own. The kernel's places before and after it stay as the part accepted them, over its relation's cases.
+- The timer register times it over KHW_LAUNCHES launches, read through the BAR0 driver around each launch.
+- The kernel alone gets the same clock first: the reference for each form's reading (Q2).
+
+The gate holds a second instruction that no form holds, and a costs question holds thousands of one. So, before the questions, the vendor's writer lays the gate's file out again, in its `costs` mode.
+- The kernel's places go as its `gate` mode lays them, then the forms that the part answered for, as `final` does.
+- Each copy reads as stored whole.
+
+A form's cost is the least launch's advance less the kernel's own, in the clock's count over the copies. Its spread is the most launch's advance less the least.
+- Each is a row of the part's .ksc: `run answers <least> cost <low> <high> <spread>`.
+- Each cost row before goes to the .krf, since one reading stands for each form.
+- Where the part named no clock, the launches are the driver's reading. The pass then keeps nothing, and says to ask the clock first.
+
+`pairs cost` costs the vendor's placed forms the identity's own way: `SR_CLOCKLO` around sixteen repeats, at a link of a chain of ours. It stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
+
+**The words.** `orior_krs_write` writes `word_sub` from the take forms, and `word_shl` and `word_shr` from the shift forms. It writes `signed_word_shr` where the part answers `down` read signed. `product` writes no word of the web, and stands in `sm_86.khw` as MUL or MAD.
+
+**The checks.** `naming_check`, under `chain_check.sh`, holds the vendor's writer's texts on forms written by hand:
+- a take form with the mark on its second word;
+- a flag bit that prints nothing;
+- the frame forms' texts, as the first cut measured them.
+
+`cubin_listing_check`, beside it, holds the cut of a cubin's listing into each kernel's, as the vendor prints a kernel's code read alone. That is its instruction lines, each label put as its offset, and a branch note put as the one space that a raw read prints.
+
+Dry: `learn dry 1 --leave none`. Live on sm_86: `learn seed build/measuring_stick/measuring_stick_nvcc.sass`, `turns`, `registers` and `discover`, each `--leave all`. Then `write krs --leave all`. `sm_86.khw`, `sm_86.krs` and the record went in a commit.
+
+- **Built.** The mark and the flag in the vendor's writer, checked by `naming_check`. The seeds from the listing, with their modifiers, and the zero register in each field that the position's form does not cover. The widen walks the newest classified forms first.
+- **Measured** on sm_86:
+  - The seed round asks 2280 seeds, the vendor holds 1355, and the part refuses about 210.
+  - 18 answer a relation: product once, down once, add and take sixteen times. The register pass classifies the 18.
+  - The discover pass widens 4565 forms: 58 product, 52 down, one up and 421 take among them.
+  - The turns pass turns them over 437304 asks, with no fault. The register pass classifies 943 of them.
+  - `sm_86.khw` names IMUL, ISHF.U32 and ISHF, beside the IADD and IADD3 take forms. `sm_86.krs` gains `word_shr` as `ISHF.U32 {to}, {from}, {bits}`.
+  - `word_sub` goes as `IADD {to}, -{right}, {left}`, and `word_mul` as `IMUL {to}, {left}, {right}`. Take a word that the ruleset gave no form, whose survivors' costs sit inside one spread (P6). Its text comes from the survivor with the fewest operands whose text carries each word.
+  - `word_shl` goes as `ISHF {to}, {from}, {bits}`, once the register pass reads the up form over a turning case whose readings stand apart.
+  - 378 classified forms with a place claimed twice get a new ask, in one round of 6076 asks, with no fault. The shift amount's run takes the second source's place.
+  - The register pass's round of 7040 faulted the part on hundreds of launches. Then the stop acted only at the round's end (the airlock section).
 
 ## The timer register, found by asking (Q1, the device half)
 
-**The clock is a timer register.** The cost of an ask is the advance of a timer across it, and nothing assumes the timer's address: the ADVANCES qualifier is put at each register of a span of the part's BAR0 registers, and the first that advances is the clock (`query_ask.h`). The registers are read through the BAR0 driver (`src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/`), a kernel service that maps the part's 16 MiB of BAR0 registers read-only and answers bounded reads of them; nothing writes the part, and the vendor's driver is asked nothing.
+**The clock is a timer register.** The cost of an ask is the advance of a timer across it. Nothing assumes the timer's address.
+- The ADVANCES qualifier goes to each register of a span of the part's BAR0 registers. The first that advances is the clock (`query_put.h`).
+- The registers read through the BAR0 driver (`src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/`). That is a kernel service that maps the part's 16 MiB of BAR0 registers read-only, and answers bounded reads of them.
+- Nothing writes the part, and the vendor's driver gets no ask.
 
-**The ask.** `learn clock [<from> [<words>]]` runs `orior_bus_clock` (`src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c`) through the run: the span's first byte offset and its count of words in hex, 0x9000 and 0x400 where none are given, each register read once and read again up to ten times until it differs, and the step rule the ask's own (`query_advanced`). Each register asked is a line of the run's `clock.txt`, `<offset> <bit> <step>`, and the first register that advances is retained in the part's .ksc as `run answers <offset> clock address`, the row before it let go to the .krf. The span is where the asking starts and not an answer: the part answers which word advances.
+**The ask.** `learn clock [<from> [<words>]]` runs `orior_bus_clock` (`src/cu/transpiler/vendor_bin_layouts/nvidia/bus_clock.c`) through the run.
+- It takes the span's first byte offset, and its count of words, in hex: 0x9000 and 0x400 where the words give none.
+- It reads each register once, and again up to ten times until it differs. The step rule is the ask's own (`query_advanced`).
+- Each register asked is a line of the run's `clock.txt`: `<offset> <bit> <step>`.
+- The part's .ksc keeps the first register that advances as `run answers <offset> clock address`. The row before it goes to the .krf.
 
-**The carrier reads it.** With the clock named, the carrier opens the BAR0 driver as it reads the machine file and reads the word before and after each launch it times (`cubin_run/cubin_run_clock.c`): the launch's cost is the advance, in the clock's count, and the answer carries `clock address <offset>` after its `timed` line, which the channel retains as the question's `clock_address`. Where the part names none or the BAR0 driver is not reached the driver's event timer times the launches as before, and the answer carries no such line. The teacher says which clock timed the kernel's relation.
+The span is where the asks start, and not an answer. The part answers which word advances.
 
-**The BAR0 driver for the next person.** The crate reads the service controller before it asks, and where the service `GpuBar0` is not running it says the one command that installs it, elevated, with the machine in test-signing mode: `pwsh -File install_bar0.ps1 -Sign`, which finds BAR0 by the card's 16 MiB memory range, signs the built driver with a test certificate and starts the service. The reader `mmio_read_check` proves BAR0 live by the chip name at offset 0.
+**The carrier reads it.** With the clock named, the carrier opens the BAR0 driver as it reads the machine file. It reads the word before and after each launch that it times (`cubin_run/cubin_run_clock.c`).
+- The launch's cost is the advance, in the clock's count.
+- The answer carries `clock address <offset>` after its `timed` line. The channel keeps that as the question's `clock_address`.
+- Where the part names none, or the BAR0 driver is out of reach, the driver's event timer times the launches as before. The answer then carries no such line.
+- The teacher says which clock timed the kernel's relation.
 
-**The checks.** `query_ask_check` holds the step rule, a register nothing writes reading as not advancing and the host's interrupt time advancing. The BAR0 driver and the span are retained live alone, since no host without the part answers at BAR0.
+**The BAR0 driver for the next person.** The query reads the service controller before it asks (`QUERY_LISTENER`). Where the service `GpuBar0` is not running, it says the one command that installs it: `pwsh -File install_bar0.ps1 -Sign`. That runs elevated, with the machine in test-signing mode.
+- It finds BAR0 by the card's 16 MiB memory range.
+- It signs the built driver with a test certificate, and starts the service.
 
-- **Measured** on the RTX 3070, sm_86: the service installed and started on BAR0 at 0xFA000000; `PMC_BOOT_0` reads b74000a1, architecture 0x17, implementation 4, revision A1. `learn clock --leave all` from the window (query138): of the 1024 registers from 0x9000, two advance, and the first, at 0x9400, advances by 2016 between two reads; `sm_86.ksc` retains `run answers 00009400 clock address`. `learn registers --leave none` from the window (query140), the carrier reading that word around each launch: the kernel's relation over 100 launches reads 7097600 counts together, the least launch 42336 and the max 331744, the answer carrying `clock address 9400`; the register pass classifies 377 forms over 6066 asks with no fault. A launch read this way carries the BAR0 driver's two reads in its count, about forty microseconds, which the reference ask takes off (Q2).
+The reader `mmio_read_check` proves BAR0 live by the chip name at offset 0.
+
+**The checks.** `query_put_check` holds the step rule: a register that nothing writes reads as no advance, and the host's interrupt time advances. Only a live part checks the BAR0 driver and the span, since no host without the part answers at BAR0.
+
+- **Measured** on the RTX 3070, sm_86:
+  - The service installed and started on BAR0 at 0xFA000000.
+  - `PMC_BOOT_0` reads b74000a1: architecture 0x17, implementation 4, revision A1.
+  - `learn clock --leave all` from the window (query138): of the 1024 registers from 0x9000, two advance. The first, at 0x9400, advances by 2016 between two reads. `sm_86.ksc` keeps `run answers 00009400 clock address`.
+  - `learn registers --leave none` from the window (query140), with the carrier reading that word around each launch. The kernel's relation over 100 launches reads 7097600 counts together: the least launch 42336, and the most 331744. The answer carries `clock address 9400`.
+  - The register pass classifies 377 forms over 6066 asks, with no fault.
+  - A launch read this way carries the BAR0 driver's two reads in its count, about forty microseconds. The reference ask takes that off (Q2).
 
 ## The airlock holds the run (the pass stop)
 
-**A panic ends the pass.** A launch that faulted the part or hung is a panic: the carrier passes its answer as one, the line halts, and the conference the refusal calls rules on it. The ruling closes the line where every party reads the cause as the question's own, and R holds the encoding off the part for good. After the ruling the run carries no further question: every question put after it is withheld as the run stopped on a panic, in a dry run as in a live one, and each pass of the teacher ends with what the rounds before the panic left. One panic a run. A pass that stopped says so once on its console.
+**A panic ends the pass.** A launch that faulted the part, or hung, is a panic. The carrier hands its answer on as one. The line halts, and the conference that the refusal calls rules on it.
+- The ruling closes the line where each party reads the cause as the question's own. R then holds the encoding off the part for good.
+- After the ruling, the run carries no further question. Each question put after it is withheld, as the run stopped on a panic. That holds in a dry run as in a live one.
+- Each pass of the teacher ends with what the rounds before the panic left.
+- One panic a run. A pass that stopped says so once on its console.
 
-**The driver's errors are a panic.** The listener subscribes to the display driver's error events in the system log, nvlddmkm at the levels critical and error, and stamps the launch under way as faulted on any of them; the stamp is a panic as the part's own fault is. The rule is rule 8 of the gate (`cubin_safe.h`): the part's fault telemetry is the driver's word as well as the part's.
+**The driver's errors are a panic.** The listener subscribes to the display driver's error events in the system log: nvlddmkm, at the levels critical and error. It stamps the launch under way as faulted on any of them. The stamp is a panic, as the part's own fault is. The rule is rule 8 of the gate (`cubin_safe.h`): the part's fault telemetry is the driver's word as well as the part's.
 
-**The checks.** `scheduler_check` holds the stop at a round's end: a panic on the dry channel's line ruled, and every question of the round after it withheld with the stop's reason; and the round going on past a clean refusal, the carrier ended clean and the conference ruling the cause the question's own instruction, an encoding the part refused, where the line closes and the next panic ruled on stops the run. A dry channel reaches no part, and its rounds pass the airlock with no gated list. The stop between a round's carrier processes is verified by no check: a carrier of the check's own that panics would hold it. Dry, `learn dry 1 --leave none`: the kernel's round and the frame round through the airlock, the cross reading each, the position from the costs copied beside the dry machine file, exit 0. Every pass is launched from the window, which shows the run's line and its readings (the run, the panel).
+**The checks.** `scheduler_check` holds the stop at a round's end:
+- a panic on the dry channel's line, ruled, and each question of the round after it withheld with the stop's reason;
+- the round goes on past a clean refusal. The carrier ended clean, and the conference ruled the cause the question's own instruction: an encoding that the part refused. There the line closes, and the next panic ruled on stops the run.
 
-- **Built.** The stop in the run channel (`run_channel_panic_ruled`), checked by `scheduler_check`; rule 8 of the gate naming the driver's events. **Measured** dry: `learn dry 1 --leave none` puts its rounds through the airlock with nothing launched and exits 0. **Measured** live on sm_86 through the window: the costs pass of query134 and query135, 19 rounds of one question each through the cross and the carrier, no fault, the launches paced by the queue.
+A dry channel reaches no part, and its rounds pass the airlock with no gated list. No check verifies the stop between a round's carrier processes: only a carrier of the check's own that panics would hold it.
+
+Dry, `learn dry 1 --leave none`. The kernel's round and the frame round go through the airlock, with the cross reading each. The position comes from the costs copied beside the dry machine file. It exits 0. The window launches each pass, and shows the run's line and its readings (the run, the panel).
+
+- **Built.** The stop in the run channel (`run_channel_panic_ruled`), checked by `scheduler_check`. Rule 8 of the gate names the driver's events.
+- **Measured** dry: `learn dry 1 --leave none` puts its rounds through the airlock with nothing launched, and exits 0.
+- **Measured** live on sm_86, through the window: the costs pass of query134 and query135. That is 19 rounds of one question each, through the cross and the carrier, with no fault. The queue paced the launches.
 
 ## The round, a window at a bound
 

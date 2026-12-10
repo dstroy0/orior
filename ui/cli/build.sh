@@ -183,6 +183,10 @@ SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/
 for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
+# the exact integers that the palette places its colors with
+for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c; do
+    SOURCES+=("$source")
+done
 
 # the vector unit that the code of the target is for, into VECTOR_WORDS. ORIOR_VECTOR names one, `avx2` on x86_64, or
 # `none` for the word walks alone. Unset, it is the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which

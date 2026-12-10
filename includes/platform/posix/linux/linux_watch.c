@@ -311,7 +311,7 @@ static void inotify_alloc_off(const PosixWatchCtx *args)
 // one record of the system's answer reported by its path from the tree's top and what happened to it
 EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
 {
-    if ((args->record->mask & KERNEL_IN_Q_OVERFLOW) != 0u)
+    if ((args->record->events & KERNEL_IN_Q_OVERFLOW) != 0u)
     {
         EMBED_CALL(s_watch.emit, CliEachPathTypeCfg, .context = s_watch.context, .path = "", .type = CLI_CHANGE_LOST);
         return;
@@ -322,7 +322,7 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     {
         return;
     }
-    if ((args->record->mask & KERNEL_IN_IGNORED) != 0u)
+    if ((args->record->events & KERNEL_IN_IGNORED) != 0u)
     {
         s_watch.folder[at].used = 0;
         return;
@@ -338,8 +338,8 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     {
         return;
     }
-    const int is_folder = (args->record->mask & KERNEL_IN_ISDIR) != 0u;
-    if ((args->record->mask & (KERNEL_IN_CREATE | KERNEL_IN_MOVED_TO)) != 0u)
+    const int is_folder = (args->record->events & KERNEL_IN_ISDIR) != 0u;
+    if ((args->record->events & (KERNEL_IN_CREATE | KERNEL_IN_MOVED_TO)) != 0u)
     {
         EMBED_CALL(s_watch.emit, CliEachPathTypeCfg, .context = s_watch.context, .path = path,
                    .type = CLI_CHANGE_ADDED);
@@ -353,9 +353,9 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
             }
         }
     }
-    else if ((args->record->mask & (KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM)) != 0u)
+    else if ((args->record->events & (KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM)) != 0u)
     {
-        if (is_folder && ((args->record->mask & KERNEL_IN_MOVED_FROM) != 0u))
+        if (is_folder && ((args->record->events & KERNEL_IN_MOVED_FROM) != 0u))
         {
             EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = args->record->name);
         }

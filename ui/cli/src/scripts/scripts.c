@@ -84,6 +84,12 @@ static CliJobRing s_hosts_jobs = CLI_JOB_RING_INIT(s_hosts_jobs);
 static CliWake s_hosts_wake = CLI_WAKE_INIT;
 static CliThread s_watcher;
 
+// The time of each plugin's asks, in the order of each plugin's first ask, and their count. Then the asks of plugins
+// past the bound. Only a job of the hosts reads and writes them
+static CliScriptsTimed s_timed[CLI_SCRIPTS_TIMED];
+static unsigned int s_timed_count;
+static unsigned long long s_untimed;
+
 // What one look at the hosts found for an ask. That is its host to use, or a host that starts to wait out, or an ended
 // host that the look took out. Else the look named a free place for the ask to start, or found no place free
 #define SCRIPTS_ASK_USE 0u
@@ -107,8 +113,55 @@ typedef struct
     int quiet;
     char (*going)[CLI_NAME_MAX_LEN];
     char *id_out;
+    unsigned long long spent_ms;
+    CliScriptsTimed *timed_out;
+    unsigned long long untimed;
     unsigned int result;
 } ScriptsHostsJob;
+
+// the job of a timed ask: `spent_ms` added to the record of the plugin `id`. The plugin's first ask makes its record,
+// and an ask of a plugin past the bound adds to the count of untimed asks
+static void hosts_timed_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsHostsJob *const call = (const ScriptsHostsJob *)context;
+    unsigned int at = 0u;
+    while ((at < s_timed_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = s_timed[at].id, .other = call->id, .cap = CLI_NAME_MAX_LEN}))
+    {
+        at += 1u;
+    }
+    if (at == CLI_SCRIPTS_TIMED)
+    {
+        s_untimed += 1ULL;
+        return;
+    }
+    CliScriptsTimed *const timed = &s_timed[at];
+    if (at == s_timed_count)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = timed->id, .src = call->id, .cap = CLI_NAME_MAX_LEN});
+        timed->asks = 0ULL;
+        timed->spent_ms = 0ULL;
+        timed->most_ms = 0ULL;
+        s_timed_count += 1u;
+    }
+    timed->asks += 1ULL;
+    timed->spent_ms += call->spent_ms;
+    timed->most_ms = (call->spent_ms > timed->most_ms) ? call->spent_ms : timed->most_ms;
+}
+
+// the job of a read of the times: each record copied into `timed_out`, the count of records into `result`, and the
+// count of untimed asks into `untimed`
+static void hosts_timed_read_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    memor.cpy(&(MemoriaCfg){.dst = call->timed_out,
+                            .src = s_timed,
+                            .bytes = (embed_word)s_timed_count * (embed_word)sizeof(CliScriptsTimed)});
+    call->result = s_timed_count;
+    call->untimed = s_untimed;
+}
 
 // the job of a look for an ask of the plugin `id`. A running host that lives is kept for the ask, with its ask
 // counted. The job frees a running host whose process ended, and its server goes to the ask to give back. Where no
@@ -685,10 +738,14 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     CliLspAnswer answer = {NULL, NULL, 0ULL};
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_ASKED);
+    const unsigned long long asked_ms = cli_clock_milliseconds();
     const int answered =
         mmgr_line_ok(&params) && EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = lsp,
                                             .method = "orior/ask", .params = params.out, .length = params.at,
                                             .wait = resources.ask_ms, .answer = &answer, .err_msg = args->err_msg);
+    // the time of the plugin's code for this ask, the start of its host aside
+    ScriptsHostsJob timed = {.id = args->id, .spent_ms = cli_clock_milliseconds() - asked_ms};
+    cli_job_ring_run(&s_hosts_jobs, hosts_timed_job, &timed);
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_ANSWERED);
     // An ask past its seconds ends the host at once, as the overseer's tick ends a host past a limit. The tick cannot
@@ -729,6 +786,34 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     cli_job_ring_run(&s_hosts_jobs, hosts_answered_job, &ended);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
     return answered;
+}
+
+// the order of two records of time: the record whose code took more milliseconds comes first
+static int scripts_slower(const void *left, const void *right)
+{
+    // Explicit cast reads each element of the sort as a record of time
+    const CliScriptsTimed *const left_timed = (const CliScriptsTimed *)left;
+    // Explicit cast reads each element of the sort as a record of time
+    const CliScriptsTimed *const right_timed = (const CliScriptsTimed *)right;
+    return (left_timed->spent_ms < right_timed->spent_ms) ? 1
+                                                          : ((left_timed->spent_ms > right_timed->spent_ms) ? -1 : 0);
+}
+
+unsigned int cli_scripts_timed(const CliScriptsCfg *args)
+{
+    ScriptsHostsJob read = {.timed_out = args->timed_out};
+    cli_job_ring_run(&s_hosts_jobs, hosts_timed_read_job, &read);
+    *args->untimed_out = read.untimed;
+    // the merges of the sort write a temporary cell of the records' count, given back before the call returns
+    const unsigned long long bytes = (unsigned long long)read.result * sizeof(CliScriptsTimed);
+    void *const scratch = (read.result > 1u) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_scripts_owner) : NULL;
+    const int sorted = (read.result < 2u) || memor.sort(&(MemoriaCfg){.dst = args->timed_out,
+                                                                      .scratch = scratch,
+                                                                      .bytes = sizeof(CliScriptsTimed),
+                                                                      .count = read.result,
+                                                                      .order = scripts_slower});
+    g_platform_guard->buf_release(scratch, g_cli_scripts_owner);
+    return sorted ? read.result : 0u;
 }
 
 int cli_scripts_running(const CliScriptsCfg *args)

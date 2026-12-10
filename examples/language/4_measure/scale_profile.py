@@ -72,7 +72,8 @@ def gaps(text):
     return numpy.asarray(profile + steps, dtype=numpy.float64)
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     gathered = {}
@@ -88,7 +89,8 @@ def main():
 
     sources = [source for source, _, _ in SOURCES]
     counts = {}
-    for source, language in gathered:
+    # each key is the pair of a source and a language, and the loop reads no value
+    for source, language in gathered:  # NOSONAR
         counts.setdefault(language, []).append(source)
     several = sorted(language for language, held in counts.items() if len(held) >= 2)
     if len(several) < 5:
@@ -122,7 +124,8 @@ def main():
             continue
         total += 1
         nearest = min(others, key=lambda key: float(
-            numpy.linalg.norm(gathered[(source, language)] - gathered[key])))
+            # the lambda runs in this pass of the loop, and it reads the values of this pass
+            numpy.linalg.norm(gathered[(source, language)] - gathered[key])))  # NOSONAR
         correct += 1 if nearest[1] == language else 0
 
     one = statistics.fmean(same_language)

@@ -224,7 +224,7 @@ Hdf5Walk hdf5_group_message(Hdf5File *file, void *state, unsigned int type, unsi
 static int hdf5_name_after(const unsigned char *name, size_t length, const unsigned char *last, size_t last_length)
 {
     const size_t shared = (length < last_length) ? length : last_length;
-    const int order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = last, .bytes = shared);
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = last, .bytes = shared);
     return (order > 0) || ((order == 0) && (length > last_length));
 }
 

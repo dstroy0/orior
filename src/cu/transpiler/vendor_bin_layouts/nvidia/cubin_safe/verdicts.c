@@ -112,7 +112,9 @@ int cubin_safe_verdict_load(const char *path)
     size_t size = 0u;
     size_t room = 0u;
     int whole = 1;
-    while (whole)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && whole)
     {
         if (size == room)
         {
@@ -122,13 +124,15 @@ int cubin_safe_verdict_load(const char *path)
             bytes = (larger != NULL) ? larger : bytes;
             if (!whole)
             {
-                break;
+                going = 0;
+                continue;
             }
         }
         const size_t read = platform_file_read_items(bytes + size, 1u, room - size, file);
         if (read == 0u)
         {
-            break;
+            going = 0;
+            continue;
         }
         size += read;
     }

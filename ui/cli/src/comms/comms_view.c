@@ -390,15 +390,16 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 }
                 const CliCommsStoredMsg *const stored_msg =
                     &ring->last[MMGR_RING_WRAP(front + one, CLI_COMMS_STORED_RING)];
-                const unsigned long long bytes = stored_msg->from_size + stored_msg->size;
-                char *const text =
-                    (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_comms_owner) : NULL;
+                const unsigned long long stored_bytes = stored_msg->from_size + stored_msg->size;
+                char *const text = (stored_bytes != 0ULL)
+                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_cli_comms_owner)
+                                       : NULL;
                 unsigned long long read = 0ULL;
                 if ((text != NULL) && (stored_msg->cell != NULL))
                 {
-                    (void)g_platform_guard->movable_buf_read(
-                        &(CarcerMovableCfg){.cell = stored_msg->cell, .offset = 0ULL, .dst = text, .bytes = bytes});
-                    read = bytes;
+                    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                        .cell = stored_msg->cell, .offset = 0ULL, .dst = text, .bytes = stored_bytes});
+                    read = stored_bytes;
                 }
                 CommsMessage written = {0};
                 written.from = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
@@ -408,7 +409,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 }
                 written.from_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - written.from;
                 written.body = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-                if (read == bytes)
+                if (read == stored_bytes)
                 {
                     (void)mmgr_line_put_n(line, text + stored_msg->from_size, stored_msg->size);
                 }
@@ -826,7 +827,7 @@ typedef struct
 static void cli_comms_pane_toggle_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliCommsJobCommsPaneToggle *const call = (CliCommsJobCommsPaneToggle *)context;
+    const CliCommsJobCommsPaneToggle *const call = (const CliCommsJobCommsPaneToggle *)context;
     cli_comms_pane_toggle_run(call->args);
 }
 

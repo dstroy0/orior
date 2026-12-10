@@ -14,32 +14,32 @@ from .quoting import QUIET_CLOSE, quieted
 
 
 # The audit on the mechanism above, because the mechanism is easy to misuse. A marker pair protects
-# a quotation, and a quotation has edges: it opens and closes where a sentence does. A pair reached
-# for to silence a finding lands wherever the token sits, in the middle of a sentence. A correct
-# pair closes on a finished sentence; a misused one closes on a fragment.
+# a quotation, and a quotation has edges: it opens and closes where a sentence does. A pair that
+# somebody uses to silence a finding lands wherever the token sits, in the middle of a sentence. A
+# correct pair closes on a finished sentence; a misused one closes on a fragment.
 #
-# Only the closing marker is tested. An opening marker sits above the quoted material in both shapes
-# and tells them apart from nothing.
+# The test takes only the closing marker. An opening marker sits above the quoted material in both
+# shapes, and tells them apart from nothing.
 #
-# Both halves of the tell have to agree before anything is reported: no sentence-ending punctuation
-# before the marker, and a lowercase word after it. Either half alone fires on a table that ends in
-# a bracket, or on a paragraph that happens to open lowercase.
+# Both halves of the tell have to agree: no punctuation that ends a sentence before the
+# marker, and a lowercase word after it. Either half alone fires on a table that ends in a bracket,
+# or on a paragraph that happens to open lowercase.
 #
-# Reported and never errored. The evidence is six pairs, four correct against two misused, and the
-# failure mode is a legitimate quotation of a fragment, which is a real thing to want to write. The
-# one correct pair quoting two words closes cleanly because the sentence around it was written to
-# close cleanly, and that will not hold for every future one. Raising this to breaking wants more
-# pairs to have been right about, and not more confidence about six.
+# A report, and never an error. The evidence is six pairs, four correct against two misused. The
+# failure mode is a legitimate quotation of a fragment, which a writer can really want. The one
+# correct pair that quotes two words closes cleanly because its author wrote the sentence around it
+# to close cleanly. That will not hold for each future one. A rise of this to breaking needs more
+# pairs of proof, and not more confidence about six.
 SENTENCE_END = (".", "?", "!", ":", ";", '"', "'", ")", "`")
 CONTINUATION = re.compile(r"^[a-z]")
 
 
 def near_marker(lines, at, step):
-    """The nearest line carrying text on one side of a marker, without its comment marker.
+    """The nearest line with text on one side of a marker, without its comment marker.
 
-    Blank lines and bare comment markers are stepped over. A pair set off by an empty comment line
-    above and below is the shape that reads best, and stopping on one would report every block that
-    was arranged with any care.
+    The walk steps over blank lines and bare comment markers. A pair set off by an empty comment line
+    above and below is the shape that reads best. A stop on one would report each block that its
+    author laid out with any care.
     """
     walk = at + step
     while 0 <= walk < len(lines):
@@ -79,17 +79,17 @@ LISTING_CLOSE = re.compile(r"\\end\s*\{(Verbatim|BVerbatim|LVerbatim|verbatim|ls
 
 
 def tex_prose(lines):
-    """A LaTeX source with its markup blanked and its sentences left, line numbers preserved.
+    """A LaTeX source with its markup blanked and its sentences left, with the same line numbers.
 
-    A .tex file is prose all the way down, unlike a source file where prose sits in the comments.
-    What has to come out is the markup, and only the markup that is not language: a \\textbf or an
-    \\emph wraps a sentence somebody wrote and it stays, while a \\texttt wraps a path and a \\label
-    wraps an identifier, and reading either as prose reports findings against a filename.
+    A .tex file is prose all the way down, unlike a source file where prose sits in the comments. The
+    markup has to come out, and only the markup that is not language. A \\textbf or an \\emph wraps a
+    sentence that somebody wrote, and it stays. A \\texttt wraps a path and a \\label wraps an
+    identifier, and a read of either as prose reports findings against a filename.
 
-    Math is dropped whole. A displayed equation is symbols, and an inline $x$ carries no sentence.
+    The math goes whole. A displayed equation is symbols, and an inline $x$ carries no sentence.
 
-    Nothing here parses TeX. It removes the constructs that produce false findings and leaves the
-    rest, the same trade prose_only already makes about string literals in source.
+    Nothing here parses TeX. It removes the constructs that give false findings and leaves the rest,
+    the same trade as prose_only already makes about string literals in source.
     """
     retained = []
     # A code block typesets each of its lines as written. Its lines are code and no prose, and its
@@ -103,9 +103,9 @@ def tex_prose(lines):
             continue
         held = line
 
-        # Comment to end of line, on an unescaped percent. A note to a co-author is prose and would
-        # be worth checking, but it is also where a stray brace or a half sentence lives. It goes
-        # with the markup and is not reported against.
+        # Comment to end of line, on an unescaped percent. A note to a co-author is prose, worth a
+        # check. It is also where a stray brace or a half sentence lives. It goes with
+        # the markup, and the report does not count it.
         held = re.sub(r"(?<!\\)%.*$", "", held)
 
         # Math, inline and displayed. Done before commands, since a command inside math goes with
@@ -137,7 +137,7 @@ def tex_prose(lines):
             r"\\(begin|end)\s*\{[^{}]*\}(\[[^\]]*\])?(\{[^{}]*\})*", " ", held
         )
 
-        # Every remaining command retains its braces, since \textbf{a sentence} is a sentence. The
+        # Each other command keeps its content, since \textbf{a sentence} is a sentence. The
         # command name itself goes, and so do the braces around it.
         held = re.sub(r"\\[A-Za-z@]+\s*(\[[^\]]*\])?", " ", held)
         held = held.replace("{", " ").replace("}", " ")
@@ -149,8 +149,8 @@ def tex_prose(lines):
     return quieted(retained)
 
 
-# A quoted or apostrophized span, blanked before a `#` is looked for. A hash inside a string is
-# not read as a comment marker. Carried from ai_words.py, which this pass supersedes.
+# A quoted or apostrophized span, blanked before the search for a `#`. A hash inside a string does
+# not read as a comment marker. From ai_words.py, which this pass replaces.
 STRING_SPAN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'")
 
 
@@ -161,7 +161,7 @@ def marked_tail(line, mark):
     `$#` in a shell script and `${#name}` in shell and CMake read as comment markers. Then the check
     reads a run of argument arithmetic as prose.
 
-    Strings are masked first. `message("count: #1")` is not read as a comment either.
+    The call masks strings first. `message("count: #1")` does not read as a comment either.
     """
     masked = STRING_SPAN.sub(lambda hit: " " * len(hit.group(0)), line)
     for at, character in enumerate(masked):
@@ -250,19 +250,19 @@ def matlab_prose(lines):
 
 
 def comment_prose(lines):
-    """The comment text of a build file, with the rest blanked and line numbers preserved.
+    """The comment text of a build file, with the rest blanked, and with the same line numbers.
 
-    Blanked. A finding still names the line a reader has to open. Handles the
-    `#` form shell, CMake, YAML and make all share, and PowerShell's `<# ... #>` block.
+    Blanked, and thus a finding still names the line that a reader has to open. Handles the `#` form
+    that shell, CMake, YAML and make all share, and PowerShell's `<# ... #>` block.
 
-    A shebang is dropped. It is the only line of a shell script that is an instruction to the kernel
-    and not a sentence, and `#!/usr/bin/env python3` reported nothing but was read every time.
+    The call drops a shebang. It is the only line of a shell script that is an instruction to the
+    kernel and not a sentence. The line `#!/usr/bin/env python3` reported nothing, and the read took
+    it each time.
 
-    THE CMake STRING IS DELIBERATELY NOT READ. A CMakeLists.txt can put a banned phrase inside a
-    `set(... CACHE BOOL "...")` description, which is a string and reaches a person through
-    `ccmake`. Reading it wants a CMake parser, and guessing at one
-    would report every quoted path in every add_custom_command. Named here because it is a known
-    gap and not an oversight.
+    BY DESIGN, THE CHECK DOES NOT READ THE CMake STRING. A CMakeLists.txt can put a banned phrase
+    inside a `set(... CACHE BOOL "...")` description, which is a string that reaches a person through
+    `ccmake`. A read of it needs a CMake parser, and a guess at one would report each quoted path in
+    each add_custom_command. Named here because it is a known gap, and not an oversight.
     """
     retained = []
     in_block = False
@@ -286,10 +286,10 @@ def comment_prose(lines):
 def c_code_of(line):
     """The C line `line` with the text of each string and character literal turned to spaces.
 
-    The comment markers are found on this form. A `/*` inside a literal, as the `"%s/*"` of a
-    folder walk, does not open a block, and a `//` inside a literal does not open a comment. A
-    literal does not continue past the end of its line. The text of a comment on the line stays as
-    it is, and a quote inside a comment does not open a literal.
+    The search for the comment markers takes this form. A `/*` inside a literal, as the `"%s/*"` of a
+    folder walk, does not open a block, and a `//` inside a literal does not open a comment. A literal
+    does not go past the end of its line. The text of a comment on the line stays as it is, and a
+    quote inside a comment does not open a literal.
     """
     masked = []
     at = 0
@@ -323,21 +323,21 @@ def c_code_of(line):
 def prose_only(path, lines, ledger=None):
     """The comment and docstring lines of a source file, with the code blanked out.
 
-    Line numbers are preserved by replacing code with an empty string instead of dropping it, and a
-    finding still points at the line a reader has to open. Deliberately crude about string literals:
-    a banned word inside one is worth looking at anyway, since it is usually output text.
+    The line numbers stay, because the call replaces code with an empty string and does not drop it.
+    A finding still points at the line that a reader has to open. Crude about string literals by
+    design: a banned word inside one is worth a look, since it is usually output text.
 
-    THE LEGAL BLANKING HAPPENS HERE AND NOWHERE ELSE, on every branch, and that retains the four
-    stages from each carrying a skip of their own. em_dashes, markdown_leftovers and banned_tokens
-    all read what this returns. An em dash inside a copyright grant and a British form inside
-    one go quiet together and by one rule. empty_tables and dead_links read the raw lines instead,
-    because a table and a link are structure and a legal block holds neither.
+    THE LEGAL BLANK HAPPENS HERE AND NOWHERE ELSE, on each branch, and that keeps a skip out of each
+    of the four stages. The calls em_dashes, markdown_leftovers and banned_tokens all read what this
+    returns. An em dash inside a copyright grant and a British form inside one go quiet together, by
+    one rule. The calls empty_tables and dead_links read the raw lines. A table
+    and a link are structure, and a legal block holds neither.
     """
     if path.endswith(".md"):
         return legal_blank(quieted(lines), path, ledger)
     if path.endswith(".tex"):
         return legal_blank(tex_prose(lines), path, ledger)
-    # Tested before .py, because a build file can be named or extended and a .py never is.
+    # Tested before .py, because a build file can have a name or an extension, and a .py always has one.
     if build_file(path) or hash_file(path):
         return legal_blank(quieted(comment_prose(lines)), path, ledger)
     # A table or a word list: only a line that starts with `#` is a header comment.
@@ -356,12 +356,19 @@ def prose_only(path, lines, ledger=None):
     for line in lines:
         stripped = line.strip()
         if path.endswith(".py"):
-            # Count the markers on the line instead of testing how it starts and ends. The earlier
-            # form closed a block by testing that the line was longer than five characters. A
-            # closing triple quote on its own line measured three and reopened the block it was
-            # closing. Every code line after the first multi-line docstring in a file was then read
-            # as prose. EM_DASH = "-" then reported itself as an em dash, and a
+            # Count the markers on the line, and do not test its start and end. The earlier form
+            # closed a block on a test that the line was longer than five characters. A closing
+            # triple quote on its own line measured three, and opened again the block that it closed.
+            # The check then read each code line after the first multi-line docstring in a file as
+            # prose. The line EM_DASH = "-" then reported itself as an em dash, and a
             # `for row in summary` reported itself as the filler phrase.
+            #
+            # A comment line outside a docstring opens none, whatever its text names. A comment that
+            # names the marker as three literal quotes otherwise opened a block, and the check read
+            # the code after it as prose.
+            if not in_block and stripped.startswith("#"):
+                retained.append(line)
+                continue
             marks = stripped.count('"""') + stripped.count("'''")
             if marks:
                 retained.append(line)
@@ -372,7 +379,7 @@ def prose_only(path, lines, ledger=None):
             retained.append(line if (in_block or stripped.startswith("#")) else "")
             continue
 
-        # C and its headers. The markers are read off the line with its literals blanked, and the
+        # C and its headers. The read takes the markers off the line with its literals blanked. The
         # part of a line inside a block that is already open is comment text as it stands.
         if in_block:
             close = line.find("*/")

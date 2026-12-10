@@ -173,7 +173,7 @@
 <div class="box" id="clockBox" style="left: 14px; top: 14px; width: 290px">
   <h4>Clock</h4>
   <div class="row">
-    <label>round</label>
+    <label for="clock">round</label>
     <input
       type="range"
       id="clock"
@@ -185,7 +185,7 @@
     <span class="val" id="clockOut">1.00</span>
   </div>
   <div class="row">
-    <label>sweep</label>
+    <label for="speed">sweep</label>
     <button id="play" type="button">pause</button>
     <input
       type="range"
@@ -220,7 +220,7 @@
     </select>
   </div>
   <div class="row">
-    <label>relief</label>
+    <label for="relief">relief</label>
     <input
       type="range"
       id="relief"
@@ -491,7 +491,7 @@
       var px = positions.getX(v),
         py = positions.getY(v),
         pz = positions.getZ(v);
-      var length = Math.sqrt(px * px + py * py + pz * pz) || 1;
+      var length = Math.hypot(px, py, pz) || 1;
       unit[v * 3] = px / length;
       unit[v * 3 + 1] = py / length;
       unit[v * 3 + 2] = pz / length;
@@ -677,12 +677,14 @@
     var series =
       state.seed === "second" ? DATA.energy.second : DATA.energy.first;
     var value = series[round];
-    var where =
-      value > DATA.energy.high
-        ? "over"
-        : value < DATA.energy.low
-          ? "under"
-          : "in";
+    var where;
+    if (value > DATA.energy.high) {
+      where = "over";
+    } else if (value < DATA.energy.low) {
+      where = "under";
+    } else {
+      where = "in";
+    }
     return value.toExponential(2) + " " + where;
   }
 
@@ -715,12 +717,12 @@
       ["samples per seed", DATA.samples],
     ];
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      if (!rows[i][0]) {
+    for (var row of rows) {
+      if (!row[0]) {
         html += "<tr><td colspan=2 style='height:4px'></td></tr>";
         continue;
       }
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+      html += "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>";
     }
     document.getElementById("readout").tBodies[0].innerHTML = html;
   }
@@ -738,8 +740,8 @@
       ],
     ];
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+    for (var row of rows) {
+      html += "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>";
     }
     document.getElementById("checks").tBodies[0].innerHTML = html;
   }
@@ -926,7 +928,7 @@
 
   var opening = DATA.settings || {};
   if (opening.theme) {
-    document.documentElement.setAttribute("data-theme", opening.theme);
+    document.documentElement.dataset.theme = opening.theme;
   }
   if (typeof opening.step === "number" && opening.step > 0) {
     state.clock = Math.min(ROUNDS - 1, opening.step);

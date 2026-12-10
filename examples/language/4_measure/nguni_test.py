@@ -53,7 +53,8 @@ FAMILY = {
 NGUNI = ("zulu", "xhosa")
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     held = {}

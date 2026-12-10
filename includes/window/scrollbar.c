@@ -65,7 +65,7 @@ EMBED_INLINE void scrollbar_shape_make(const ScrollbarCtx *args)
 {
     const int across = args->bar_read->across;
     GuiMask *const mask = args->mask;
-    // a mask's sides are not negative and no more than GUI_SCROLLBAR_SIDE_MAX
+    // a mask's sides are not negative, and at most GUI_SCROLLBAR_SIDE_MAX
     mask->width = (unsigned int)(across ? args->length : args->thickness);
     mask->height = (unsigned int)(across ? args->thickness : args->length);
     mask->left = 0;
@@ -78,15 +78,16 @@ EMBED_INLINE void scrollbar_shape_make(const ScrollbarCtx *args)
             unsigned int inside = 0u;
             for (int sample = 0; sample < (SCROLLBAR_SAMPLES * SCROLLBAR_SAMPLES); sample += 1)
             {
-                const double at_along = (double)along + (((double)(sample % SCROLLBAR_SAMPLES) + 0.5) / SCROLLBAR_SAMPLES);
-                const double at_cross = (double)cross + (((double)(sample / SCROLLBAR_SAMPLES) + 0.5) / SCROLLBAR_SAMPLES);
+                const double at_along =
+                    (double)along + (((double)(sample % SCROLLBAR_SAMPLES) + 0.5) / SCROLLBAR_SAMPLES);
+                const double at_cross =
+                    (double)cross + (((double)(sample / SCROLLBAR_SAMPLES) + 0.5) / SCROLLBAR_SAMPLES);
                 inside += (unsigned int)EMBED_CALL(scrollbar_inside, ScrollbarCtx, .scale = args->scale,
                                                    .shape = args->shape, .length = args->length,
                                                    .thickness = args->thickness, .along = at_along, .cross = at_cross);
             }
-            const unsigned int at =
-                across ? ((unsigned int)cross * mask->width) + (unsigned int)along
-                       : ((unsigned int)along * mask->width) + (unsigned int)cross;
+            const unsigned int at = across ? ((unsigned int)cross * mask->width) + (unsigned int)along
+                                           : ((unsigned int)along * mask->width) + (unsigned int)cross;
             // the samples inside of the samples, a share of 255
             args->cover[at] = (unsigned char)((inside * 255u) / (unsigned int)(SCROLLBAR_SAMPLES * SCROLLBAR_SAMPLES));
         }
@@ -116,14 +117,14 @@ void gui_scrollbar_layout(const GuiScrollbarCfg *args)
                .shape = SCROLLBAR_ARROW_BEFORE, .mask = &bar->arrow_before, .cover = bar->arrow_cover[0],
                .length = arrow, .thickness = thickness);
     EMBED_CALL(scrollbar_shape_make, ScrollbarCtx, .bar_read = bar, .scale = args->scale,
-               .shape = SCROLLBAR_ARROW_AFTER, .mask = &bar->arrow_after, .cover = bar->arrow_cover[1],
-               .length = arrow, .thickness = thickness);
-    EMBED_CALL(scrollbar_shape_make, ScrollbarCtx, .bar_read = bar, .scale = args->scale,
-               .shape = SCROLLBAR_END_BEFORE, .mask = &bar->end_before, .cover = bar->end_cover[0],
-               .length = bar->thickness / 2, .thickness = bar->thickness);
-    EMBED_CALL(scrollbar_shape_make, ScrollbarCtx, .bar_read = bar, .scale = args->scale,
-               .shape = SCROLLBAR_END_AFTER, .mask = &bar->end_after, .cover = bar->end_cover[1],
-               .length = bar->thickness / 2, .thickness = bar->thickness);
+               .shape = SCROLLBAR_ARROW_AFTER, .mask = &bar->arrow_after, .cover = bar->arrow_cover[1], .length = arrow,
+               .thickness = thickness);
+    EMBED_CALL(scrollbar_shape_make, ScrollbarCtx, .bar_read = bar, .scale = args->scale, .shape = SCROLLBAR_END_BEFORE,
+               .mask = &bar->end_before, .cover = bar->end_cover[0], .length = bar->thickness / 2,
+               .thickness = bar->thickness);
+    EMBED_CALL(scrollbar_shape_make, ScrollbarCtx, .bar_read = bar, .scale = args->scale, .shape = SCROLLBAR_END_AFTER,
+               .mask = &bar->end_after, .cover = bar->end_cover[1], .length = bar->thickness / 2,
+               .thickness = bar->thickness);
 }
 
 int gui_scrollbar_needed(const GuiScrollbarCfg *args)

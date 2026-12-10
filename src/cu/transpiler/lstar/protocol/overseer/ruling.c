@@ -60,7 +60,7 @@ static void overseer_text_added(OverseerRuling *ruling, const char *text)
 static unsigned char s_conference[QRY_WRITER_RING_BYTES / 2ULL];
 static unsigned char s_call[QRY_WRITER_RING_BYTES / 2ULL];
 
-int overseer_convened(QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
+int overseer_convened(const QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
@@ -78,7 +78,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
     // the conference named in each row of it by the number of the question's identity
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, run, question);
+    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
     // a panic on the line: every party's account of it received too, those the conference already contains received
     // once
     if (qry_member_panicked() != 0ULL)
@@ -86,7 +86,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
         const unsigned long long call_size = qry_member_gathered(QRY_PANIC_CALL, s_call, sizeof(s_call));
         if (call_size != QRY_MEMBER_UNREAD)
         {
-            overseer_accounts_read(tally, s_call, call_size, conference, conference_size, run, question);
+            overseer_accounts_read(tally, s_call, call_size, conference, conference_size, question);
         }
     }
     ruling->accounts = tally->accounts;
@@ -255,7 +255,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
     return 1;
 }
 
-int overseer_admission(QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
+int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
@@ -271,7 +271,7 @@ int overseer_admission(QryShared *run, const char *identity, const char *encodin
     }
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, run, question);
+    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
     ruling->accounts = tally->accounts;
     if (tally->accounts == 0u)
     {
@@ -391,7 +391,7 @@ int overseer_blocks(const char *located, const char *carrier, char *why, size_t 
     return 0;
 }
 
-unsigned int overseer_lessons_read(QryShared *run)
+unsigned int overseer_lessons_read(const QryShared *run)
 {
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
@@ -427,7 +427,7 @@ unsigned int overseer_lessons_read(QryShared *run)
     return read;
 }
 
-int overseer_lessons_passed(QryShared *run)
+int overseer_lessons_passed(const QryShared *run)
 {
     if (run == NULL)
     {

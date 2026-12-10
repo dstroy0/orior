@@ -110,8 +110,7 @@ def pick(values, rank, total, displayed=DISPLAYED):
     for one in (live[:3] + live[-3:] if len(live) > 6 else live):
         if one not in take:
             take.append(one)
-    for one in null[:displayed - len(take)]:
-        take.append(one)
+    take.extend(null[:displayed - len(take)])
     return take[:displayed]
 
 
@@ -120,7 +119,7 @@ def build(top=8, count=256, into=None):
     angles = boundary_read.as_angles(places)
     matrix = reading_rank.reading_matrix(top, places)
 
-    left, values, right = numpy.linalg.svd(matrix, full_matrices=True)
+    _left, values, right = numpy.linalg.svd(matrix, full_matrices=True)
     floor = values[0] * len(values) * numpy.finfo(float).eps
     rank = int((values > floor).sum())
 
@@ -244,7 +243,8 @@ def _check():
     fine_worst = max(abs(one - 1.0) for one in fine[1:-1])
     lines.append("  interior rows against their true area pi/steps: worst error %.2e at 12, "
                  "%.2e at 24" % (coarse_worst, fine_worst))
-    if not fine_worst < coarse_worst:
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not fine_worst < coarse_worst:  # NOSONAR
         lines.append("    FAIL refining the grid did not reduce the interior error, so the map is")
         lines.append("         not equal area and the page's patch sizes do not mean solid angle")
         failed += 1

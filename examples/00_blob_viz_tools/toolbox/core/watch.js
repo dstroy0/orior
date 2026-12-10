@@ -35,8 +35,17 @@ EV.loopHealth = () => {
   const failed = loops.find((one) => one.ok === false);
   const waiting = loops.find((one) => one.ok === null);
   const deciding = failed || waiting || loops[0];
+  // no loop, or one that still waits, gives no answer yet
+  let ok = true;
+  if (loops.length === 0) {
+    ok = null;
+  } else if (failed) {
+    ok = false;
+  } else if (waiting) {
+    ok = null;
+  }
   return {
-    ok: loops.length === 0 ? null : failed ? false : waiting ? null : true,
+    ok,
     turns: loops.reduce((sum, one) => sum + one.turns, 0),
     why: deciding ? `${deciding.label}: ${deciding.why}` : "no frame loop on this page",
     detail: failed ? failed.detail : "",
@@ -125,12 +134,12 @@ EV.watchLoop = (label, step, options = {}) => {
     let more;
     try {
       more = step(now);
-    } catch (thrown) {
+    } catch (error_) {
       stopped = true;
       record.awake = false;
       fail(
-        `threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
-        String(thrown && thrown.stack ? thrown.stack : thrown),
+        `threw on turn ${record.turns + 1}: ${error_?.message ? error_.message : error_}`,
+        String(error_?.stack ? error_.stack : error_),
       );
       return;
     }

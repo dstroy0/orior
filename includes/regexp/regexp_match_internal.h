@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_match_internal.h: what matching shares across regexp_match.c and regexp_walk.c: a match's run, the frames
-// that hand a place on, and the steps of matching one calls in another
+// regexp_match_internal.h: what a match shares across regexp_match.c and regexp_walk.c. The run of a match, the frames
+// that hand a place on, and the steps of a match that one file calls in the other
 #ifndef REGEXP_MATCH_INTERNAL_H
 #define REGEXP_MATCH_INTERNAL_H
 #include "embed_dispatch_layout.h"

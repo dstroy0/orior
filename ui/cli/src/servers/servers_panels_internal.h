@@ -30,7 +30,7 @@
 // the answer. It stops when it takes the answer, or CLI_PANELS_HOVER_ANSWER_MS after the ask
 #define CLI_PANELS_HOVER_TAKE_MS 8ULL
 #define CLI_PANELS_HOVER_ANSWER_MS 1000ULL
-// how long Go to Definition waits on the tree's first reading before it answers that it knows no declaration
+// how long Go to Definition and the hints wait on the tree's first reading. Then each answers with what the walk read
 #define CLI_PANELS_DEFINITION_WAIT_MS 10000ULL
 // the max declarations the panels ask the tree for, and the max of them a hover shows. The bytes a word takes. The
 // lines above the cursor that a signature reads, and the bytes of the state they start in. The regions around a view's
@@ -152,6 +152,17 @@ typedef struct
     char sent_key[CLI_NAME_MAX_LEN];
     const char *root;
     unsigned int rows;
+    // The hints that the window asks for, as CLI_HINTS_TYPES and CLI_HINTS_PARAMETERS set them. The time of the ask
+    // once the view rests, 0 for none, and the number of the ask. Then the text's serial, the view's key and the lines
+    // of the last ask. Last, whether the hints shown changed since the last step
+    unsigned int hints_wanted;
+    unsigned long long hints_due_ms;
+    unsigned long long hints_ask;
+    unsigned long long hints_serial;
+    char hints_key[CLI_NAME_MAX_LEN];
+    unsigned long long hints_first;
+    unsigned long long hints_last;
+    int hints_changed;
 } Panels;
 
 // A hover ask: the ask it answers, the word and the tree, and the word's place. The asker's line for the Markdown, NULL
@@ -235,5 +246,10 @@ void panels_completion_rank(const PanelsCtx *args);
 void panels_completion_scrolled(const PanelsCtx *args);
 void panels_snippet_write(const PanelsCtx *args);
 int panels_item_put(const PanelsCtx *args);
+void panels_hints_follow(const PanelsCtx *args);
+void panels_hints_ask(const PanelsCtx *args);
+void panels_hints_answers_taken(const PanelsCtx *args);
+int panels_hints_step(const PanelsCtx *args);
+void panels_hints_ended(void);
 
 #endif

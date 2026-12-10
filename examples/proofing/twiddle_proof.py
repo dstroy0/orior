@@ -116,7 +116,7 @@ def proth_prime(value, tries=1000):
     1 proves compositeness outright, by Fermat. Both directions are certificates. The only inconclusive outcome is a run
     out of candidates. The function reports that as inconclusive, and does not round it to either verdict.
     """
-    odd, power, reachable = proth_form(value)
+    odd, _power, reachable = proth_form(value)
     if odd is None:
         return "not of the form", None
     if not reachable:
@@ -222,7 +222,7 @@ def search(bits, order, want=3):
             if value.bit_length() >= bits:
                 verdict, witness = proth_prime(value)
                 if verdict == "prime":
-                    root, why = twiddle_of(value, 1 << order)
+                    root, _why = twiddle_of(value, 1 << order)
                     if root is not None:
                         found.append((value, multiplier, power, witness, root))
             multiplier += 2
@@ -282,11 +282,12 @@ def _check():
             failed += 1
 
     # The one this tree used without checking. Its verdict is the finding, whichever way it falls.
-    lines.append("    %-12d the modulus taken on faith, proved %s"
-                 % (1610612737, verdicts.get(1610612737)))
-    lines.append("")
-
-    lines.append("  THE ORDER PROOF, on cases whose answers are known in advance")
+    lines.extend([
+        "    %-12d the modulus taken on faith, proved %s"
+            % (1610612737, verdicts.get(1610612737)),
+        "",
+        "  THE ORDER PROOF, on cases whose answers are known in advance",
+    ])
     trouble = 0
     prime = 2013265921
     generator, _ = generator_of(prime)

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_internal.h: what the compilation database sources share: the files a look reads, the folders a search
-// below a build finds, a command line's words, and a JSON file read into a tree
+// compile_db_internal.h: what the sources of the compilation database share. The files of a look, the folders below a
+// build, the words of a command line, and a JSON file in a tree
 #ifndef COMPILE_DB_INTERNAL_H
 #define COMPILE_DB_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -22,8 +22,8 @@ typedef struct CliCompileDbReplyCtx CliCompileDbReplyCtx;
 typedef struct CliCompileDbPathStampedCtx CliCompileDbPathStampedCtx;
 typedef struct CliCompileDbCtx CliCompileDbCtx;
 
-// how deep below build/cmake and build/meson a build is looked for; the max files a look reads; the max folders a
-// search below a build finds; and the files and folders their capacities are taken with
+// how deep below build/cmake and build/meson the search for a build goes, and the max files of a look. Also the max
+// folders that a search below a build finds, and the files and folders of their capacities
 #define CLI_COMPILE_DEPTH 6u
 #define CLI_COMPILE_INPUTS 1024u
 #define CLI_COMPILE_FOUND 1024u
@@ -37,8 +37,8 @@ typedef struct
     unsigned long long time;
 } CliStamped;
 
-// What a look reads: the tree's own database, where it has one, or each build impero configured, in a cell at their
-// max, released through buf_release
+// What a look reads: the tree's own database, where it has one, or each build that impero configured. A cell at their
+// max holds them, and buf_release gives it back
 typedef struct
 {
     int own;
@@ -55,34 +55,34 @@ typedef struct
     unsigned int capacity;
 } CliFoundFolders;
 
-// the cells of what a look read, and of the folders a search found, given back, each left empty; and the folders' cell
-// taken at their max, the list with no capacity where it is refused (compile_db.c)
+// the cells of what a look read and of the folders that a search found, given back, each empty. Also the cell of the
+// folders at their max, and a list with no capacity where the pool refuses it (compile_db.c)
 void cli_compile_found_alloc(const CliCompileDbFoundTopCtx *args);
 
-// the file at `path` with when it last changed into `stamped`: 1, or 0 where it is not there; each folder below `top`,
-// at max CLI_COMPILE_DEPTH down, that ends in the folders `tail`, `count` of them, into `found`; each file named
-// `name` below `top`, the same; and the newest file of a CMake reply folder whose name starts `index-` into `index`:
-// 1, or 0 where it contains none (compile_db.c)
+// the file at `path`, and when it last changed in `stamped`: 1, or 0 where it is not there. Each folder below `top`, at
+// max CLI_COMPILE_DEPTH down, that ends in the `count` folders `tail`, in `found`. Each file below `top` with the name
+// `name`, the same. The newest file of a CMake reply folder whose name starts `index-`, in `index`. 1, or 0 where the
+// folder holds none (compile_db.c)
 int cli_compile_stamp(const CliCompileDbPathStampedCtx *args);
 void cli_compile_folders_by_name(const CliCompileDbFoundCtx *args);
 void cli_compile_files_by_name(const CliCompileDbFoundTopCtx *args);
 int cli_compile_newest_index(const CliCompileDbReplyCtx *args);
 
-// whether a character is whitespace as a command line is read; the words of a command line, a word in double quotes
-// retained whole, the first into `first`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it has none; and each of them
-// passed to `each` (compile_db.c)
+// whether a character is whitespace to the read of a command line. The words of a command line, a word in double
+// quotes kept whole. The first goes into `first`, with room for CLI_PATH_MAX_LEN: 1, or 0 where it has none. Each
+// word goes to `each` (compile_db.c)
 int cli_compile_white(const CliCompileDbCtx *args);
 int cli_compile_first_word(const CliCompileDbTextLengthCtx *args);
 void cli_compile_words_each(const CliCompileDbTextCtx *args);
 
-// the JSON file at `path` read into `json`, a tree, its tokens a cell of their count given back as the read ends: its
-// root, or CLI_JSON_NONE where it is not there or is no JSON (compile_db.c)
+// the JSON file at `path`, as a tree in `json`. Its tokens take a cell of their count, which the read gives back as it
+// ends. The return is its root, or CLI_JSON_NONE where the file is not there or is no JSON (compile_db.c)
 unsigned int cli_compile_json_read(const CliCompileDbPathCtx *args);
 // what a look at the tree at `root` reads into `inputs` (compile_db_look.c)
 void cli_compile_inputs(const CliCompileDbInputsCtx *args);
 
-// the nodes and bytes the entries gathered are taken with, the max projects, languages and flags of one compile group,
-// and the bytes the database and a compile group's flags are written in
+// the nodes and bytes of the gathered entries, and the max projects, languages and flags of one compile group. Also
+// the bytes of the database and of the flags of a compile group
 #define CLI_GATHER_NODES_CAPACITY (1u << 18u)
 #define CLI_GATHER_TEXT_CAPACITY (16ULL << 20u)
 #define CLI_GATHER_PROJECTS 256u
@@ -90,7 +90,7 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args);
 #define CLI_GATHER_FLAGS 4096u
 #define CLI_GATHER_FLAGS_CAPACITY (1ULL << 20u)
 
-// A project's entries: its folder, when its configuration was written, and its entries in the gathered tree
+// The entries of a project: its folder, the time that its configuration last changed, and its entries in the tree
 typedef struct
 {
     char project[CLI_PATH_MAX_LEN];
@@ -106,8 +106,8 @@ typedef struct
     char id[CLI_NAME_MAX_LEN];
 } CliCompilerOf;
 
-// The gathering: the entries tree, in a cell of its own, the projects, and a compile group's flags, their text a line
-// grown to them, each one after another with its zero after it, begun for one gathering and ended as it ends
+// The gather: the tree of entries, in a cell of its own, the projects, and the flags of a compile group. Their text is
+// a line that grows to them, each after another with its zero after it. The line starts and ends with one gather
 typedef struct
 {
     CliJson json;
@@ -120,12 +120,12 @@ typedef struct
     unsigned int flags;
 } CliGathering;
 
-// the entries of the CMake build whose file API reply `index` is, made in the gathered tree, and the project's source
-// folder into `source`: the entries, or CLI_JSON_NONE where the reply does not read (compile_db_cmake.c)
+// the entries of the CMake build whose file API reply is `index`, in the gathered tree. The source folder of the
+// project goes into `source`. The entries, or CLI_JSON_NONE where the reply does not read (compile_db_cmake.c)
 unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args);
 
-// the database `inputs` make into `database`: the tree's own, read for its compilers, or the builds' written together,
-// a project configured more than once taking its configuration configured last (compile_db_gather.c)
+// the database that `inputs` make, in `database`: the tree's own, read for its compilers, or the builds' together. A
+// project with more than one configuration takes the last (compile_db_gather.c)
 void cli_compile_gather(const CliCompileDbRootCtx *args);
 
 struct CliCompileDbFoundCtx

@@ -265,20 +265,24 @@ static void calls_chrome_put_job(void *context)
     }
     const int none = (chrome->badge[0] == '\0') && (chrome->accent[0] == '\0');
     call->result = (found < s_chromed) || none || (s_chromed < CLI_SCRIPTS_CHROMES);
-    if (!call->result || (none && (found == s_chromed)))
+    if (!call->result)
     {
         return;
     }
+    // A chrome of no badge and no accent goes where the table holds it, the last in its place. The table holds it, and
+    // so holds one chrome at the least. One that the table does not hold changes nothing
     if (none)
     {
-        s_chromed -= 1u;
-        s_chromes[found] = s_chromes[s_chromed];
+        if (found < s_chromed)
+        {
+            s_chromed -= 1u;
+            s_chromes[found] = s_chromes[s_chromed];
+            s_chrome_moved = 1;
+        }
+        return;
     }
-    else
-    {
-        s_chromes[found] = *chrome;
-        s_chromed += (found == s_chromed) ? 1u : 0u;
-    }
+    s_chromes[found] = *chrome;
+    s_chromed += (found == s_chromed) ? 1u : 0u;
     s_chrome_moved = 1;
 }
 
@@ -1503,14 +1507,17 @@ static void calls_server_start(const ScriptsCallsCtx *args)
                                           .json_read = args->json, .array = args->args, .index = 1u);
     const char *first[CLI_SCRIPTS_SERVER_WORDS];
     unsigned int firsts = 0u;
-    while ((firsts < CLI_SCRIPTS_SERVER_WORDS) &&
-           ((first[firsts] =
-                 EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                               .json_read = args->json, .array = words, .index = firsts),
-                            .length_pointer = NULL)) != NULL))
+    int more = 1;
+    while (more && (firsts < CLI_SCRIPTS_SERVER_WORDS))
     {
-        firsts += 1u;
+        first[firsts] =
+            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                          .json_read = args->json, .array = words, .index = firsts),
+                       .length_pointer = NULL);
+        // the words end at the first item that is no string
+        more = first[firsts] != NULL;
+        firsts += more ? 1u : 0u;
     }
     CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = args->tree});
     sink.emit = cli_scripts_server_emit;

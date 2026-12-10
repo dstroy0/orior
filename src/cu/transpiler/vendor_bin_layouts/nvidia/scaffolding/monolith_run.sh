@@ -34,6 +34,7 @@ case "$(uname -s)" in
         [ -n "$MSVC_BIN" ] || { echo "  no host compiler nvcc accepts on this platform was found."; exit 1; }
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
         ;;
+    *) ;;
 esac
 
 # NVIDIA's compiler builds the monolith once. Its cubin is the answer key that the part reads back

@@ -4,6 +4,9 @@ import os
 import re
 import struct
 
+WRONG_LINK = "wrong link"
+NO_LINK = "no link made"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -53,23 +56,24 @@ def share(part, whole):
 
 
 def read_stages(path):
-    totals = {name: 0 for name, _, _, _ in STEPS}
+    totals = dict.fromkeys((name for name, _, _, _ in STEPS), 0)
     frames = 0
     samples = 0
     wall = 0
     pooled = {}
     with open(path, encoding="utf-8") as handle:
         for line in handle:
-            if re.match(r"^  [0-9a-f]{4}_[0-9a-f]{8} ", line):
+            if re.match(r"^ {2}[0-9a-f]{4}_[0-9a-f]{8} ", line):
                 samples += 1
-                frames += int(re.search(r"(\d+) frames", line).group(1))
+                # a line of the stage log, short and bounded, which keeps a walk back over its digits short
+                frames += int(re.search(r"(\d+) frames", line).group(1))  # NOSONAR
                 for name in totals:
                     found = re.search(r"\b%s (\d+)" % name, line)
                     totals[name] += int(found.group(1)) if found else 0
-            found = re.match(r"^    (correct link|wrong link|no link made|target among branches|endpoint undetected)\s+(\d+)", line)
+            found = re.match(r"^ {4}(correct link|wrong link|no link made|target among branches|endpoint undetected)\s+(\d+)", line)
             if found:
                 pooled[found.group(1)] = int(found.group(2))
-            found = re.match(r"^  (\d+) ms$", line)
+            found = re.match(r"^ {2}(\d+) ms$", line)
             if found:
                 wall = int(found.group(1))
     return totals, frames, samples, wall, pooled
@@ -117,7 +121,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(ROOT)), "build", "view", "infographic.svg"))
     options = parser.parse_args()
 
-    totals, frames, samples, wall, pooled = read_stages(options.stages)
+    totals, frames, samples, _wall, pooled = read_stages(options.stages)
     _, _, linux_samples, linux_wall, linux_pooled = read_stages(options.linux)
     objects, aberrant = read_objects(options.objects)
     whole = sum(totals.values())
@@ -125,7 +129,7 @@ def main():
     per_pair = whole - per_frame
     edges = sum(pooled.values())
     correct = pooled.get("correct link", 0)
-    first_name = sorted(objects)[0]
+    first_name = min(objects)
     object_bytes, header = objects[first_name]
     dense = header[2] * header[3] * header[4] * header[5] * 4
     all_object_bytes = sum(size for size, _ in objects.values())
@@ -154,28 +158,34 @@ def main():
         name, title, meaning, group = STEPS[at]
         color = FRAME if group == "frame" else PAIR
         length = max(2, (totals[name] * bar_room) // max(totals.values()))
-        parts.append('<circle cx="76" cy="%d" r="13" fill="%s"/>' % (row + 12, color))
-        parts.append(text(76, row + 17, "%d" % (at + 1), 14, PAGE, "700", "middle"))
-        parts.append(text(100, row + 17, title, 17, INK, "600"))
+        parts.extend([
+            '<circle cx="76" cy="%d" r="13" fill="%s"/>' % (row + 12, color),
+            text(76, row + 17, "%d" % (at + 1), 14, PAGE, "700", "middle"),
+            text(100, row + 17, title, 17, INK, "600"),
+        ])
         lines, _ = wrapped(100, row + 41, meaning, bar_left - 130)
         parts.extend(lines)
         parts.append('<rect x="%d" y="%d" width="%d" height="22" rx="4" fill="%s"/>' % (bar_left, row + 2, length, color))
         parts.append(text(bar_left + length + 10, row + 19, "%s ms" % grouped(totals[name]), 14, DIM))
         row += 78
-    parts.append('<rect x="64" y="%d" width="16" height="16" rx="3" fill="%s"/>' % (row - 4, FRAME))
-    parts.append(text(88, row + 9, "once per frame: %s ms, %s of the engine time"
-                      % (grouped(per_frame), share(per_frame, whole)), 16, INK))
-    parts.append('<rect x="620" y="%d" width="16" height="16" rx="3" fill="%s"/>' % (row - 4, PAIR))
-    parts.append(text(644, row + 9, "once per pair of frames: %s ms, %s"
-                      % (grouped(per_pair), share(per_pair, whole)), 16, INK))
+    parts.extend([
+        '<rect x="64" y="%d" width="16" height="16" rx="3" fill="%s"/>' % (row - 4, FRAME),
+        text(88, row + 9, "once per frame: %s ms, %s of the engine time"
+            % (grouped(per_frame), share(per_frame, whole)), 16, INK),
+        '<rect x="620" y="%d" width="16" height="16" rx="3" fill="%s"/>' % (row - 4, PAIR),
+        text(644, row + 9, "once per pair of frames: %s ms, %s"
+            % (grouped(per_pair), share(per_pair, whole)), 16, INK),
+    ])
     y += rows + 30
 
     panel(y, 250, "What it never does")
     row = y + 80
     for title, meaning in NEVER:
-        parts.append('<circle cx="76" cy="%d" r="10" fill="none" stroke="%s" stroke-width="3"/>' % (row - 5, BAD))
-        parts.append('<line x1="69" y1="%d" x2="83" y2="%d" stroke="%s" stroke-width="3"/>' % (row - 12, row + 2, BAD))
-        parts.append(text(100, row, title, 18, INK, "600"))
+        parts.extend([
+            '<circle cx="76" cy="%d" r="10" fill="none" stroke="%s" stroke-width="3"/>' % (row - 5, BAD),
+            '<line x1="69" y1="%d" x2="83" y2="%d" stroke="%s" stroke-width="3"/>' % (row - 12, row + 2, BAD),
+            text(100, row, title, 18, INK, "600"),
+        ])
         lines, _ = wrapped(100, row + 24, meaning, width - 240)
         parts.extend(lines)
         row += 62
@@ -187,14 +197,14 @@ def main():
     stack_left = 560
     stack_room = width - 80 - stack_left - 24
     cursor = stack_left
-    for label, color in (("correct link", GOOD), ("wrong link", BAD), ("no link made", PINK)):
+    for label, color in (("correct link", GOOD), (WRONG_LINK, BAD), (NO_LINK, PINK)):
         count = pooled.get(label, 0)
         length = (count * stack_room + edges - 1) // edges if count else 0
         parts.append('<rect x="%d" y="%d" width="%d" height="34" fill="%s"/>' % (cursor, y + 72, length, color))
         cursor += length
     parts.append(text(stack_left, y + 140, "wrong %s (%s), no link %s (%s), endpoint not detected %s" % (
-        grouped(pooled.get("wrong link", 0)), share(pooled.get("wrong link", 0), edges),
-        grouped(pooled.get("no link made", 0)), share(pooled.get("no link made", 0), edges),
+        grouped(pooled.get(WRONG_LINK, 0)), share(pooled.get(WRONG_LINK, 0), edges),
+        grouped(pooled.get(NO_LINK, 0)), share(pooled.get(NO_LINK, 0), edges),
         grouped(pooled.get("endpoint undetected", 0))), 15, DIM))
     parts.append(text(64, y + 196, "The same %s samples on the Linux build: %s, wall clock %s ms." % (
         linux_samples, "the same pooled score, edge rows byte for byte" if linux_pooled == pooled
@@ -206,11 +216,13 @@ def main():
                       " made it:" % (header[2], header[3], header[4], header[5]), 16, INK))
     dense_room = width - 80 - 64 - 240
     object_length = max(3, (object_bytes * dense_room) // dense)
-    parts.append('<rect x="64" y="%d" width="%d" height="30" rx="4" fill="%s"/>' % (y + 90, dense_room, EDGE))
-    parts.append(text(64 + dense_room + 12, y + 111, "%s bytes as labeled voxels" % grouped(dense), 15, DIM))
-    parts.append('<rect x="64" y="%d" width="%d" height="30" rx="4" fill="%s"/>' % (y + 130, object_length, FRAME))
-    parts.append(text(64 + object_length + 12, y + 151, "%s bytes as runs, %d times smaller"
-                      % (grouped(object_bytes), dense // object_bytes), 15, DIM))
+    parts.extend([
+        '<rect x="64" y="%d" width="%d" height="30" rx="4" fill="%s"/>' % (y + 90, dense_room, EDGE),
+        text(64 + dense_room + 12, y + 111, "%s bytes as labeled voxels" % grouped(dense), 15, DIM),
+        '<rect x="64" y="%d" width="%d" height="30" rx="4" fill="%s"/>' % (y + 130, object_length, FRAME),
+        text(64 + object_length + 12, y + 151, "%s bytes as runs, %d times smaller"
+            % (grouped(object_bytes), dense // object_bytes), 15, DIM),
+    ])
     lines, _ = wrapped(64, y + 196,
                        "All %d objects together are %s bytes. The viewer page streams one into a single buffer on the"
                        " graphics card and draws every cell from it: voxels, or smooth translucent cells lit by lights"
@@ -228,9 +240,11 @@ def main():
     ]
     row = y + 78
     for title, meaning in checks:
-        parts.append('<circle cx="76" cy="%d" r="9" fill="%s"/>' % (row - 6, GOOD))
-        parts.append(text(100, row, title, 17, INK, "600"))
-        parts.append(text(100, row + 24, meaning, 15, DIM))
+        parts.extend([
+            '<circle cx="76" cy="%d" r="9" fill="%s"/>' % (row - 6, GOOD),
+            text(100, row, title, 17, INK, "600"),
+            text(100, row + 24, meaning, 15, DIM),
+        ])
         row += 58
     limits = [
         "Every positive body is a cell here: about 1,000 a frame against a published estimate of a few hundred.",

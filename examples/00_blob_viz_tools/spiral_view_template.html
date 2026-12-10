@@ -62,6 +62,7 @@
   .lever>span var{font-style:normal;font-family:var(--mono);color:var(--ink);letter-spacing:0}
   input[type=range]{width:100%;accent-color:var(--high);height:20px}
   .seg{display:flex;border:1px solid var(--edge)}
+  fieldset.seg { margin: 0; padding: 0; min-width: 0; }
   .seg button{flex:1;background:transparent;border:0;border-right:1px solid var(--edge);
               color:var(--dim);font-family:var(--mono);font-size:11px;padding:5px 2px;cursor:pointer}
   .seg button:last-child{border-right:0}
@@ -109,23 +110,23 @@
 
   <div class="levers">
     <div class="lever"><span>Color by</span>
-      <div class="seg" role="group" id="segColor">
+      <fieldset class="seg" id="segColor">
         <button data-v="agree" aria-pressed="true">agreement</button>
         <button data-v="sign" aria-pressed="false">sign</button>
         <button data-v="word" aria-pressed="false">word</button>
-      </div>
+      </fieldset>
     </div>
     <div class="lever"><span>Spiral thread</span>
-      <div class="seg" role="group" id="segThread">
+      <fieldset class="seg" id="segThread">
         <button data-v="1" aria-pressed="true">show</button>
         <button data-v="0" aria-pressed="false">hide</button>
-      </div>
+      </fieldset>
     </div>
     <div class="lever"><span>Spin</span>
-      <div class="seg" role="group" id="segSpin">
+      <fieldset class="seg" id="segSpin">
         <button data-v="1" aria-pressed="true">on</button>
         <button data-v="0" aria-pressed="false">off</button>
-      </div>
+      </fieldset>
     </div>
     <div class="lever"><span id="lever-scale">Point scale <var id="vScale">100</var></span>
       <input aria-labelledby="lever-scale" type="range" id="scale" min="20" max="260" value="100" step="5">
@@ -172,7 +173,10 @@ function tint(p){
   if (state.color === "word") return wordHue(p.word);
   if (state.color === "sign") return p.high ? css("--high") : css("--low");
   const lean = (p.agree - half) / (DATA.arms - half);   // 0 at chance, 1 at unanimous
-  return lean > 0.55 ? css("--mark") : (p.high ? css("--high") : css("--low"));
+  if (lean > 0.55) {
+    return css("--mark");
+  }
+  return p.high ? css("--high") : css("--low");
 }
 function strength(p){
   const lean = (p.agree - half) / (DATA.arms - half);

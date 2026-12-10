@@ -67,18 +67,22 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
         const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
         size_t at = placed;
-        while (at > 0u)
+        // The loop ends on its condition, and each early end clears its flag.
+        int going = 1;
+        while (going && (at > 0u))
         {
             const size_t settled_offset = offsets[at - 1u];
             const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled > moving)
             {
-                break;
+                going = 0;
+                continue;
             }
             if (settled == moving)
             {
-                break;
+                going = 0;
+                continue;
             }
             offsets[at] = offsets[at - 1u];
             at -= 1u;
@@ -178,7 +182,7 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
 }
 
 /* ------------------------------------------------------------------------------------------------
- * The truthy and falsy steer. The signal is the survivor vector, not the symbol histogram.
+ * The truthy and falsy steer. The signal is the survivor vector. The symbol histogram is not the signal.
  *
  * EACH PERMUTATION OF THE ANCHORS IS A NULL, AND EACH NULL IS A STEER. An alignment survives only
  * when every anchor agrees, and a conjunction does not depend on the order of its terms. Every
@@ -186,11 +190,11 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
  * CANNOT change the answer, and this tree calls such a group a null. A steer is the choice of the
  * element of that group to apply.
  *
- * The safety argument for all below rests on this alone, and it is structural, not defensive. A
- * planner that samples badly, ranks wrongly, or is broken still lands on some element of the null
- * group. Every element gives the same count. The planner moves inside the null, and the null
- * has one value. Thus the planner cannot spend correctness, and speed is the only currency that
- * it uses.
+ * The safety argument for all below rests on this alone, and it comes from the structure. It needs
+ * no defense in code. A planner that samples badly, ranks wrongly, or is broken still lands on some
+ * element of the null group. Every element gives the same count. The planner moves inside the null,
+ * and the null has one value. Thus the planner cannot spend correctness, and speed is the only
+ * currency that it uses.
  * ---------------------------------------------------------------------------------------------- */
 
 /**
@@ -231,8 +235,8 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
     const embed_u8 wanted = needle[offset];
 
     // THE WIDEST ENGINE THAT THIS MACHINE CARRIES, QUERIED ONCE. The scan is where a planner spends
-    // its time. An engine graded against the portable one but never called is a measurement, not a
-    // speedup. The call resolves the engine once and caches it, because a query of the processor on
+    // its time. An engine graded against the portable one but never called gives a measurement and
+    // no speedup. The call resolves the engine once and caches it, because a query of the processor on
     // every candidate would cost more than the candidates do.
     //
     // Only at stride one. A sampled scan walks every Nth alignment, and the engines count every one.

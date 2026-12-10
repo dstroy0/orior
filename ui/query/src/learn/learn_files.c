@@ -199,7 +199,8 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
                   list_entries ? "  the vendor's compiler read " : "  the vendor's compiler did not read ");
     mmgr_line_put(&print_line, name);
     mmgr_line_put(&print_line, list_entries ? "; its listing is the blob base_nvcc.sass" : "");
-    if (mmgr_line_finish(&print_line) != 0ULL)
+    // the line always fits: its words take under 80 bytes, and the name is one part of a path, 255 bytes at most
+    if (mmgr_line_finish(&print_line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);
     }

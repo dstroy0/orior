@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_match.c: a pattern matched at one place by backtracking. Each node takes the text where it can and passes the
-// place it stops at to what comes after it, a chain of frames on the stack: the rest of a sequence, a group's end, a
-// lookahead's true, a repetition's next pass, or the match's end. A repeat over what takes the text one way at a place
-// or not at all steps along without going deeper, its passes' ends stored in the match's own arena, on its stack until
-// they outgrow it and then in a cell twice as large each time they fill theirs, given back as the match ends
+// regexp_match.c: a pattern that matches at one place. It backs up and tries again where a path fails. Each node takes
+// the text where it can. It passes the place where it stops to what comes after it, a chain of frames on the stack.
+// That is: rest of a sequence, end of a group, true of a lookahead, next pass of a repetition, or end of the match.
+//
+// A repeat over a node that takes the text one way at a place, or not at all, steps along and goes no deeper. The ends
+// of its passes lie in the arena of the match, on its stack until they outgrow it. Then they move to a cell twice as
+// large each time they fill theirs, and the match gives it back as it ends
 #include "regexp_match_internal.h"
 
 // The address sanitizer's check of a use after a return keeps each local in a frame off the stack. The depth that a
@@ -152,7 +154,7 @@ int regexp_one(const RegexpMatchCtx *args)
     const RegexpNode *const node = &args->regexp->node[args->index];
     if (node->ascii_known && (args->character < 128u))
     {
-        return (int)((node->ascii[args->character / 64u] >> (args->character % 64u)) & 1ULL);
+        return (int)((node->ascii_set[args->character / 64u] >> (args->character % 64u)) & 1ULL);
     }
     switch (node->type)
     {
@@ -172,7 +174,7 @@ int regexp_one(const RegexpMatchCtx *args)
 int regexp_allows(const RegexpCfg *args)
 {
     return (args->character < 128u)
-               ? (int)((args->first->ascii[args->character / 64u] >> (args->character % 64u)) & 1ULL)
+               ? (int)((args->first->ascii_set[args->character / 64u] >> (args->character % 64u)) & 1ULL)
                : args->first->other;
 }
 

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// rank_file.cu: a parquet file read for the ranker, every row group in order, its pages decoded by the engine's own
-// codecs through the CASMI parquet reader. Each double preserves the 64 bits it is stored as; each text column's
-// strings are merged over every row group of every file read into one table a column, each row's id read into it
+// rank_file.cu: a parquet file read for the ranker, every row group in order. The engine's own codecs decode its pages
+// through the CASMI parquet reader. Each double keeps the 64 bits that the file stores. Each text column's strings
+// over every row group of every file read go into one table a column, and each row's id goes into it
 #include "../../../../../includes/platform/platform.h"
 #include "rank_internal.h"
 
@@ -15,10 +15,20 @@
 static const char *const RANK_PRECURSOR_PATH = "precursor_mz";
 static const char *const RANK_MZ_PATH = "ms2_mzs.list.element";
 static const char *const RANK_INTENSITY_PATH = "ms2_normalized_intensities.list.element";
+static const char *const RANK_ENERGY_PATH = "collision_energy_ev.list.element";
+
+// the double columns: the precursor, the m/z, the intensities and the collision energies
+#define RANK_DOUBLES 4u
 static const char *const RANK_TEXT_PATH[RANK_TEXTS] = {
-    "ingest_lib", "ionization_mode", "adduct", "molecular_formula", "inchikey14", "normalized_smiles", "molecule_id"};
+    "ingest_lib", "ionization_mode",   "adduct",      "molecular_formula",
+    "inchikey14", "normalized_smiles", "molecule_id", "instrument_type"};
 
 static CasmiParquetFooter s_footer;
+
+// The reason that the last leaf of the load did not read, and the path of that leaf. The failure line of a row group
+// prints them
+static const char *s_load_reason = "";
+static const char *s_load_leaf = "";
 
 void rank_line_decimal(SimResults *results, const char *before, unsigned long long value)
 {
@@ -42,31 +52,38 @@ void rank_error_line(SimResults *results, const char *what, const EngineError *e
     rank_line_end(results);
 }
 
-// one leaf of one row group decoded: its values and row r's from row_start[r] up to row_start[r + 1]; a text leaf's
-// value v is value_length[v] bytes at value_bytes + value_offset[v]
+// one leaf of one row group decoded: its values and row r's from row_start[r] up to row_start[r + 1]. A text leaf's
+// value v is value_length[v] bytes at value_bytes + value_offset[v]. The caller copies the leaf out and gives it back
+// before it reads the next. Thus the cells are on the temporary tier, and rank_leaf_release gives them back newest
+// first
 static int rank_leaf_read(const char *path, unsigned int group, long long leaf, CasmiParquetColumn *column)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
     // the leaf is below CASMI_PARQUET_LEAVES_MAX
     const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, column};
     int ok = casmi_parquet_column_bound(&read) >= 0LL;
+    s_load_leaf = s_footer.leaf[leaf].path;
+    s_load_reason = ok ? "" : "the footer gives the leaf no bound";
     column->row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column->row_start_room * 8ULL) + 8u,
-                                                                       platform_place_g_program_owner, 0)
+                                                                       platform_place_g_program_owner, 1)
                            : NULL;
     column->value_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)column->value_bytes_room + 8u,
-                                                                    platform_place_g_program_owner, 0)
+                                                                    platform_place_g_program_owner, 1)
                              : NULL;
     column->value_offset = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 0)
+                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 1)
                               : NULL;
     column->value_length = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 0)
+                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 1)
                               : NULL;
     column->scratch =
-        ok ? (unsigned char *)platform_cell_taken((size_t)column->scratch_room + 8u, platform_place_g_program_owner, 0)
+        ok ? (unsigned char *)platform_cell_taken((size_t)column->scratch_room + 8u, platform_place_g_program_owner, 1)
            : NULL;
-    ok = ok && (column->row_start != NULL) && (column->value_bytes != NULL) && (column->value_offset != NULL) &&
-         (column->value_length != NULL) && (column->scratch != NULL) && (casmi_parquet_column_read(&read) >= 0LL);
+    const int taken = ok && (column->row_start != NULL) && (column->value_bytes != NULL) &&
+                      (column->value_offset != NULL) && (column->value_length != NULL) && (column->scratch != NULL);
+    s_load_reason = (ok && !taken) ? "the pool refused a cell of the leaf" : s_load_reason;
+    ok = taken && (casmi_parquet_column_read(&read) >= 0LL);
+    s_load_reason = (taken && !ok) ? "the leaf did not decode" : s_load_reason;
     if (ok)
     {
         column->row_start[column->rows] = column->values;
@@ -76,11 +93,11 @@ static int rank_leaf_read(const char *path, unsigned int group, long long leaf, 
 
 static void rank_leaf_release(CasmiParquetColumn *column)
 {
-    platform_cell_released(column->row_start, platform_place_g_program_owner);
-    platform_cell_released(column->value_bytes, platform_place_g_program_owner);
-    platform_cell_released(column->value_offset, platform_place_g_program_owner);
-    platform_cell_released(column->value_length, platform_place_g_program_owner);
     platform_cell_released(column->scratch, platform_place_g_program_owner);
+    platform_cell_released(column->value_length, platform_place_g_program_owner);
+    platform_cell_released(column->value_offset, platform_place_g_program_owner);
+    platform_cell_released(column->value_bytes, platform_place_g_program_owner);
+    platform_cell_released(column->row_start, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = column, .bytes = sizeof(*column), .val = 0);
 }
 
@@ -95,29 +112,6 @@ void *rank_cell(unsigned long long count, unsigned long long size, int ephemeral
         platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
     s_rank_refused += (cell == NULL) ? 1u : 0u;
     return cell;
-}
-
-int rank_host_room(void **cell, unsigned long long *room, unsigned long long count, unsigned long long held,
-                   unsigned long long size)
-{
-    if ((*cell != NULL) && (count <= *room))
-    {
-        return 1;
-    }
-    const unsigned long long doubled = 2ULL * *room;
-    const unsigned long long wanted = (count > doubled) ? count : doubled;
-    const unsigned long long grown_room = (wanted != 0ULL) ? wanted : 1ULL;
-    void *const grown =
-        (*cell == NULL) ? platform_cell_taken(grown_room * size, platform_place_g_program_owner, 0)
-                        : platform_cell_grown(*cell, held * size, grown_room * size, platform_place_g_program_owner, 0);
-    if (grown == NULL)
-    {
-        s_rank_refused += 1u;
-        return 0;
-    }
-    *cell = grown;
-    *room = grown_room;
-    return 1;
 }
 
 int rank_cells_refused(SimResults *results)
@@ -148,7 +142,7 @@ typedef struct
     unsigned int row;
 } RankEntry;
 
-// a run of equal strings among the settled entries: its first row, its first entry and its entries, and its place in
+// A run of equal strings among the settled entries. Its first row, its first entry and its entries, and its place in
 // the order of the bytes
 typedef struct
 {
@@ -158,7 +152,7 @@ typedef struct
     unsigned long long count;
 } RankRun;
 
-// The load's work on the temporary tier: each text column's bytes, the row groups' bytes put one after the other,
+// The load's work on the temporary tier. Each text column's bytes, the row groups' bytes put one after the other,
 // `bytes_used` of `bytes_room`, and its entries, `entry_count` of them
 typedef struct
 {
@@ -173,7 +167,7 @@ typedef struct
 typedef struct
 {
     unsigned long long rows;
-    unsigned long long values[3];
+    unsigned long long values[RANK_DOUBLES];
     unsigned long long bytes[RANK_TEXTS];
 } RankBounds;
 
@@ -243,7 +237,8 @@ static int rank_footer_read(SimResults *results, const char *path)
 // the first pass: each file's footer read and its row groups' rooms summed. 0 where a footer did not read
 static int rank_set_bounded(SimResults *results, const char *const *paths, unsigned int files, RankBounds *bounds)
 {
-    static const char *const s_double_path[3] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH};
+    static const char *const s_double_path[RANK_DOUBLES] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH,
+                                                            RANK_ENERGY_PATH};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bounds, .bytes = sizeof(*bounds), .val = 0);
     for (unsigned int file = 0u; file < files; file += 1u)
     {
@@ -254,7 +249,7 @@ static int rank_set_bounded(SimResults *results, const char *const *paths, unsig
         for (unsigned int group = 0u; group < s_footer.row_group_count; group += 1u)
         {
             bounds->rows += s_footer.row_group[group].rows;
-            for (unsigned int column = 0u; column < 3u; column += 1u)
+            for (unsigned int column = 0u; column < RANK_DOUBLES; column += 1u)
             {
                 const long long leaf = rank_leaf_of(s_double_path[column], CASMI_PARQUET_DOUBLE);
                 bounds->values[column] +=
@@ -271,20 +266,28 @@ static int rank_set_bounded(SimResults *results, const char *const *paths, unsig
     return 1;
 }
 
-// a double column's row group appended: each value's stored bits and each row's start; 0 where the leaf is not a
+// a double column's row group appended: each value's stored bits and each row's start. 0 where the leaf is not a
 // double, did not read, or passes the column's room
 static int rank_double_load(const char *path, unsigned int group, const char *leaf_path, RankColumn *out,
                             unsigned long long *rows)
 {
     const long long leaf = rank_leaf_of(leaf_path, CASMI_PARQUET_DOUBLE);
     CasmiParquetColumn column;
+    s_load_leaf = leaf_path;
+    s_load_reason = (leaf >= 0LL) ? "" : "the file has no double leaf at the path";
     const int read = (leaf >= 0LL) && rank_leaf_read(path, group, leaf, &column);
     if (!read)
     {
+        // a leaf that read in part gives back the cells that it took
+        if (leaf >= 0LL)
+        {
+            rank_leaf_release(&column);
+        }
         return 0;
     }
     const unsigned long long base = out->values;
     const int fits = ((base + column.values) <= out->values_room) && ((out->rows + column.rows) <= out->rows_room);
+    s_load_reason = fits ? s_load_reason : "the leaf passes its column's room of values or rows";
     if (fits)
     {
         // the values put block by block, each copy up to the end of the block it starts in
@@ -311,8 +314,8 @@ static int rank_double_load(const char *path, unsigned int group, const char *le
     return fits;
 }
 
-// A text column's row group: its bytes put after the bytes before it, and an entry for each row that has a string,
-// RANK_ABSENT for a row with none; a file without the column gives every row RANK_ABSENT. The rows start at `first`
+// A text column's row group: its bytes put after the bytes before it. An entry for each row that has a string, and
+// RANK_ABSENT for a row with none. A file without the column gives every row RANK_ABSENT. The rows start at `first`
 static int rank_text_load(const char *path, unsigned int group, unsigned int text, unsigned long long first,
                           unsigned long long rows, RankLoad *load, RankSet *out)
 {
@@ -324,7 +327,9 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
         return 1;
     }
     CasmiParquetColumn column;
-    int ok = rank_leaf_read(path, group, leaf, &column) && (column.rows == rows);
+    const int read = rank_leaf_read(path, group, leaf, &column);
+    int ok = read && (column.rows == rows);
+    s_load_reason = (read && !ok) ? "the text leaf's rows differ from the double leaves' rows" : s_load_reason;
     // the bytes the group's values reach to, from each value's place and length
     unsigned long long reach = 0ULL;
     for (unsigned long long value = 0ULL; ok && (value < column.values); value += 1ULL)
@@ -334,6 +339,9 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
     }
     const unsigned long long base = load->bytes_used[text];
     // the double columns of the group passed their rooms of rows first, and so the ids and the entries fit theirs
+    s_load_reason = (ok && ((base + reach) > load->bytes_room[text]))
+                        ? "the text leaf passes its column's room of bytes"
+                        : s_load_reason;
     ok = ok && ((base + reach) <= load->bytes_room[text]);
     if (ok && (reach != 0ULL))
     {
@@ -358,8 +366,8 @@ static int rank_text_load(const char *path, unsigned int group, unsigned int tex
     return ok;
 }
 
-// The strings of one text column settled: the entries sorted by their bytes, each run of equal bytes one string, the
-// strings given their ids in the order of their first rows, each row's id written, and the strings' order by their
+// The strings of one text column settled. The entries sorted by their bytes, each run of equal bytes one string. The
+// strings given their ids in the order of their first rows, and each row's id written. The strings' order by their
 // bytes kept for the search. 0 where the pool cannot meet a cell
 static int rank_strings_settled(RankLoad *load, unsigned int text, RankSet *out)
 {
@@ -469,6 +477,22 @@ static int rank_file_filled(SimResults *results, const char *path, RankLoad *loa
             ok = ((out->precursor.row_start[row + 1ULL] - out->precursor.row_start[row]) == 1ULL) &&
                  ((out->mz.row_start[row + 1ULL] - out->mz.row_start[row]) ==
                   (out->intensity.row_start[row + 1ULL] - out->intensity.row_start[row]));
+            s_load_reason = ok ? s_load_reason : "a row is not one precursor and as many intensities as m/z";
+        }
+        // Each row's collision energies, none or more. A file with no such leaf gives each row none
+        if (ok && (rank_leaf_of(RANK_ENERGY_PATH, CASMI_PARQUET_DOUBLE) < 0LL))
+        {
+            for (unsigned long long row = 0ULL; (row < rows) && ((out->energy.rows + 1ULL) <= out->energy.rows_room);
+                 row += 1ULL)
+            {
+                out->energy.row_start[out->energy.rows + 1ULL] = out->energy.values;
+                out->energy.rows += 1ULL;
+            }
+        }
+        else if (ok)
+        {
+            unsigned long long energy_rows = 0ULL;
+            ok = rank_double_load(path, group, RANK_ENERGY_PATH, &out->energy, &energy_rows) && (energy_rows == rows);
         }
         for (unsigned int text = 0u; ok && (text < RANK_TEXTS); text += 1u)
         {
@@ -479,8 +503,11 @@ static int rank_file_filled(SimResults *results, const char *path, RankLoad *loa
         if (!ok)
         {
             rank_line_decimal(results, "  row group ", group);
-            mmgr_line_put(&results->line,
-                          " did not read, or a row is not one precursor and as many intensities as m/z: ");
+            mmgr_line_put(&results->line, " did not read: ");
+            mmgr_line_put(&results->line, s_load_reason);
+            mmgr_line_put(&results->line, ", leaf ");
+            mmgr_line_put(&results->line, s_load_leaf);
+            mmgr_line_put(&results->line, ", file ");
             mmgr_line_put(&results->line, path);
             rank_line_end(results);
         }
@@ -496,8 +523,8 @@ int rank_set_load(SimResults *results, const char *const *paths, unsigned int fi
         return 0;
     }
     // the set's cells on the persistent tier, which the process keeps; the load's work on the temporary tier
-    RankColumn *const column[3] = {&out->precursor, &out->mz, &out->intensity};
-    for (unsigned int each = 0u; each < 3u; each += 1u)
+    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy};
+    for (unsigned int each = 0u; each < RANK_DOUBLES; each += 1u)
     {
         column[each]->values_room = bounds.values[each];
         column[each]->rows_room = bounds.rows;

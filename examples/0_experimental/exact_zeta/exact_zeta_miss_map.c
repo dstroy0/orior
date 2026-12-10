@@ -851,11 +851,11 @@ double *squares_of(embed_i64 nu, size_t count)
 {
     double *const values =
         (double *)map_memory(platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
-    for (size_t lane = 0u; lane < count; lane += 1u)
+    for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
     {
         // The numerator stays below 2^53, and the quotient rounds once.
-        const double part = (double)((embed_i64)lane * ((2 * nu) + 1)) / (double)count;
-        values[lane] = (double)(nu * nu) + part;
+        const double part = (double)((embed_i64)lane_index * ((2 * nu) + 1)) / (double)count;
+        values[lane_index] = (double)(nu * nu) + part;
     }
     return values;
 }
@@ -873,15 +873,15 @@ double *squares_of(embed_i64 nu, size_t count)
 void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certified)
 {
     Places retained = {NULL, 0u, 0u};
-    for (size_t lane = 0u; lane < count; lane += 1u)
+    for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
     {
-        if (points[lane].sign != 0)
+        if (points[lane_index].sign != 0)
         {
-            places_push(&retained, lane);
+            places_push(&retained, lane_index);
         }
     }
-    zeros->values =
-        (Zero *)map_memory(platform_cell_taken((retained.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
+    zeros->values = (Zero *)map_memory(
+        platform_cell_taken((retained.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
     zeros->count = 0u;
     for (size_t at = 0u; (at + 1u) < retained.count; at += 1u)
     {
@@ -1094,11 +1094,11 @@ void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Mi
 size_t dip_of(const MapPoint *fine, const Miss *miss)
 {
     size_t dip = miss->first.after;
-    for (size_t lane = miss->first.after; lane <= miss->second.before; lane += 1u)
+    for (size_t lane_index = miss->first.after; lane_index <= miss->second.before; lane_index += 1u)
     {
-        if (arith_abs(fine[lane].z) > arith_abs(fine[dip].z))
+        if (arith_abs(fine[lane_index].z) > arith_abs(fine[dip].z))
         {
-            dip = lane;
+            dip = lane_index;
         }
     }
     return dip;
@@ -1326,9 +1326,9 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
     double turned = 0.0;
     int has_prior = 0;
     Complex prior = cx(0.0, 0.0);
-    for (size_t lane = start * lift; lane < (finish * lift); lane += 1u)
+    for (size_t lane_index = start * lift; lane_index < (finish * lift); lane_index += 1u)
     {
-        const Complex tangent = c_sub(fine[lane + 1u].w, fine[lane].w);
+        const Complex tangent = c_sub(fine[lane_index + 1u].w, fine[lane_index].w);
         if (has_prior && (c_abs(prior) > 0.0) && (c_abs(tangent) > 0.0))
         {
             turned += c_angle(c_div(tangent, prior));
@@ -1339,15 +1339,15 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
     placed->curve_count = ((finish - start) * lift) + 1u;
     placed->curve = (double (*)[3])map_memory(
         platform_cell_taken(placed->curve_count * sizeof(double[3]), platform_place_g_program_owner, 0));
-    for (size_t lane = start * lift; lane <= (finish * lift); lane += 1u)
+    for (size_t lane_index = start * lift; lane_index <= (finish * lift); lane_index += 1u)
     {
-        const Complex shifted = in_frame(&frame, c_sub(fine[lane].w, frame.center));
+        const Complex shifted = in_frame(&frame, c_sub(fine[lane_index].w, frame.center));
         const Complex scaled = c_over(shifted, frame.radius);
-        double *const row = placed->curve[lane - (start * lift)];
+        double *const row = placed->curve[lane_index - (start * lift)];
         row[0] = scaled.re;
         row[1] = scaled.im;
         // The direction toward zero is 1 or -1, exact as a double.
-        row[2] = ((double)(-toward) * (fine[lane].z - coarse[start].z)) / (2.0 * frame.radius);
+        row[2] = ((double)(-toward) * (fine[lane_index].z - coarse[start].z)) / (2.0 * frame.radius);
     }
     placed->nu = nu;
     placed->dip_s = fine[dip].s;

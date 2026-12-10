@@ -3,7 +3,8 @@
 // work_test.c: the check of the work host: with none open nothing is drawn, hit or taken; a table opened is turned the
 // wheel of no rows, draws in the frame's editor rectangle alone, answers the hits on the editor with its index and on
 // the map with none, and takes the presses, the wheel, the keys and the text there, a press it answers closing closing
-// it; Escape closes it; and a second table opened closes the first
+// it; Escape closes it where it passes Escape, and a view that takes Escape stays; and a second table opened closes the
+// first
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/work.h"
 #include "../cli/cli_check.h"
@@ -98,6 +99,19 @@ static const GuiWorkTable s_second = {
     .hit = check_hit,
     .press = check_press,
     .wheel = check_wheel,
+    .close = check_close,
+};
+
+// the view takes every key, Escape too
+static unsigned int keeper_key(const GuiWorkCfg *args)
+{
+    s_seen[seen_at(args)].key = args->name;
+    return GUI_WORK_TAKEN;
+}
+
+static const GuiWorkTable s_keeper = {
+    .name = "keeper",
+    .key = keeper_key,
     .close = check_close,
 };
 
@@ -208,6 +222,11 @@ int program_main(int word_count, char **words)
                   (s_seen[0].closes == 2u) && !EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) &&
                   (work.scroll == 0u),
               "Escape closes the view");
+    EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &work, .table = &s_keeper, .frame = &frame);
+    cli_check(EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .name = "Escape") &&
+                  (s_seen[0].closes == 2u) && (work.open == &s_keeper),
+              "a view that takes Escape stays open");
+    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &work, .frame = &frame);
 
     raster.pixels = NULL;
     raster.width = 0u;

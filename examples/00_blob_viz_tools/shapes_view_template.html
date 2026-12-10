@@ -39,7 +39,7 @@ on any of them or raised from it. generate_template.py builds it through build_s
 <body>
 <canvas id="view"></canvas>
 <div class="glass" id="readout">
-  <h4 id="shapeLabel"></h4>
+  <h4 id="shapeLabel">Shape</h4>
   <p class="note" id="shapeNote"></p>
   <p class="note" id="refused" hidden></p>
   <div class="stats"><span id="samples"></span><span id="rate"></span></div>
@@ -179,7 +179,11 @@ EV.build = (app) => {
   }) } : base;
   const after = view.lift ? EV.SURFACE_TRANSFORMS[0] : transform;
   const color = shape === EV.FIELD ? "field" : view.color;
-  const valueOf = (u, v, p, n) => (color === "field" ? field(p) : color === "height" ? p[1] : color === "normal" ? n[1] : v * view.detail + u);
+  const valueOf = (u, v, p, n) => {
+    if (color === "field") return field(p);
+    if (color === "height") return p[1];
+    return color === "normal" ? n[1] : v * view.detail + u;
+  };
   const mesh = EV.sampleSurface(raised, after, ctx, view.detail, valueOf);
   return { mesh, samples: (view.detail + 1) * (view.detail + 1), bounds: EV.boundsOf(mesh.vertices, 9) };
 };
@@ -253,7 +257,14 @@ EV.bindControls = (app) => {
   for (const [id, name, type] of EV.CONTROLS) {
     const element = EV.$(id);
     element.addEventListener(element.type === "range" ? "input" : "change", () => {
-      const value = type === "switch" ? element.checked : type === "integer" ? Math.trunc(Number(element.value)) : element.value;
+      let value;
+      if (type === "switch") {
+        value = element.checked;
+      } else if (type === "integer") {
+        value = Math.trunc(Number(element.value));
+      } else {
+        value = element.value;
+      }
       if (!EV.errorValue(EV.VIEW_SCHEME[name], value)) {
         app.view[name] = value;
         if (name === "turn") {
@@ -367,7 +378,7 @@ EV.start = async () => {
   EV.startLoop(app);
   window.shapesView = {
     apply: (section) => EV.apply(app, section),
-    view: () => JSON.parse(JSON.stringify(app.view)),
+    view: () => structuredClone(app.view),
     internals: EV,
   };
 };

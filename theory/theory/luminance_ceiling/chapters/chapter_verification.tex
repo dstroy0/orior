@@ -1,0 +1,212 @@
+\chapter{Verification}
+\label{chap:verification}
+
+\section{The Lean 4 model}
+
+The model is in \texttt{theory/luminance\_ceiling}, a Lean 4 project~\cite{src:demoura2021}. It
+requires Mathlib~\cite{src:mathlib2020}. Each value of the helix is a whole number of units of
+\(2^{-16}\), as in the C source of the editor.
+
+The model has eight modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
+\texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses.
+\texttt{Weight} proves the bound of the hue weight. \texttt{Gamut} proves the validity of the gamut
+reach. \texttt{Refinement} proves that the integer functions of the C source give the values of the
+model. \texttt{ColorCheck} proves an integer check of a placed color sound over the real numbers,
+and proves that the search of the C code places a color that passes.
+\texttt{Cordic} proves the magnitude of an integer CORDIC exact, and \texttt{CordicAngle} bounds the
+error of its angle. The first five modules use whole
+numbers and the core of Lean alone. No proof uses \texttt{sorry}.
+
+\section{Theorems}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Theorem & Statement \\
+\midrule
+\texttt{rise\_strict} & Rises increase strictly with the rung. \\
+\texttt{depth\_strict} & Depths increase strictly under the ceiling. \\
+\texttt{hue\_distinct} & No two rungs of one turn share a hue. \\
+\texttt{weight\_within} & Each hue weight is at most one unit. \\
+\texttt{radius\_held} & The radius is at most the gamut reach. \\
+\texttt{luminance\_ceiling} & The effective luminance is at most the ceiling. \\
+\texttt{dark\_turn} & The dark order of rungs is an involution. \\
+\texttt{dark\_strict} & Dark depths decrease strictly with the rank. \\
+\texttt{dark\_luminance\_ceiling} & The ceiling holds in the dark order. \\
+\texttt{kept\_symm} & The light--dark relation is symmetric. \\
+\texttt{kept\_reverses} & The relation reverses the luminance order. \\
+\texttt{ladder\_inverse} & The two ladders are inverse. \\
+\texttt{effective\_ceiling\_monotone} & A lower ceiling never adds brightness. \\
+\texttt{unit\_bounds} & A unit bounds the hue factor of each color. \\
+\texttt{below\_unit\_fails} & No smaller constant bounds it. \\
+\texttt{gray\_inGamut} & Each gray from black to white is in sRGB. \\
+\texttt{reach\_valid} & The reach is in sRGB, and one step past it is not. \\
+\texttt{rise\_refines} & The C rise equals the model rise. \\
+\texttt{hue\_refines} & The C hue equals the model hue. \\
+\texttt{place\_ceiling} & The C helix meets the hypotheses of the ladder. \\
+\texttt{check\_sound} & A color that passes the check is under the ceiling. \\
+\texttt{black\_passes} & Black passes the check under each ceiling. \\
+\texttt{checked\_passes} & The color that the C search places passes the check. \\
+\texttt{run\_norm} & CORDIC multiplies the squared magnitude by the gain. \\
+\texttt{run\_quarter} & A quarter turn commutes with CORDIC. \\
+\texttt{gain\_not\_square} & The gain is not a square. \\
+\texttt{entry\_close} & Each angle entry is within half a unit. \\
+\texttt{direction\_angle} & Each hue direction is within \(39\pi/2^{32}\). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Hypotheses that hold}
+
+A theorem with a false hypothesis is true and says nothing. The model thus has witness theorems.
+Each witness evaluates a hypothesis on the values of the editor with \texttt{decide}, and the Lean
+kernel checks the result.
+
+The witnesses show these facts. The two helices of the C tokens meet each hypothesis of
+\texttt{ladder\_inverse}. The two grounds meet the \texttt{kept} relation at two points. A cap of
+10:1 changes the strongest dark rung and keeps the dimmest.
+
+A further witness shows that the ceiling does not hold through a zero chroma. With a gamut reach
+of 0.1 and a share of 0.9, each light rung has a positive radius, and so does each dark rung below
+the cap. The strongest dark rung is at the cap. Its room under the ceiling is zero, and thus it is
+a gray. A witness states this property too. The editor shows the dark operators as a soft white for
+this reason.
+
+\section{The bound of the hue weight}
+
+The half-angle formula gives \(\sin^2(h/2 - 45^\circ) = (1 - \sin h)/2\). A color with the opponent
+axes \(a\) and \(b\) and the chroma \(c\) has \(\sin h = b/c\). Thus the square of the hue factor is
+\((c - b)/(2c)\), and the bound of a weight \(w\) becomes an inequality on whole numbers:
+\[
+U^2\,(c - b) \;\le\; 2\,c\,w^2 .
+\]
+Theorem \texttt{unit\_bounds} proves this inequality for \(w = U\) from \(a^2 + b^2 = c^2\) and
+\(c \ge 0\) alone. Thus it holds in each space of opponent axes, and it needs no map between hue
+spaces. Theorem \texttt{below\_unit\_fails} proves that each constant below a unit fails at
+\(b = -c\).
+
+\section{The gamut boundary}
+
+The model states the map from OKLab to linear sRGB with the matrices of
+Ottosson~\cite{src:ottosson2020}. Each coefficient has ten decimal places, and thus \(10^{10}\) times
+it is a whole number. The map and the in-gamut test are exact on whole numbers at a common scale.
+Each row of the second matrix adds to one, and thus each gray from black to white is in sRGB
+(\texttt{gray\_inGamut}).
+
+The C code halves the chroma interval \([0, 0.5]\) twenty times. Each midpoint is a multiple of
+\(2^{-21}\) below 0.5, and a single-precision float holds each such value with no error. Thus the
+midpoints of the float search are those of an integer search over \(2^{20}\) steps. The model proves
+two facts about that search. The result is a step that the test accepts, since the search starts at
+a gray. The next step is the top of the interval, or the test rejects it. Theorem
+\texttt{reach\_valid} combines these facts with \texttt{gray\_inGamut}. On each ray from a gray, the
+reach is in sRGB, and one step of \(2^{-21}\) past it is out of sRGB or at the cap.
+
+\section{The C implementation}
+
+Module \texttt{Refinement} states each integer function of the helix as C computes it. An
+\texttt{unsigned int} is a whole number modulo \(2^{32}\), and an \texttt{unsigned long long} one
+modulo \(2^{64}\). Each sum, product and cast is a step with its wrap. The theorems prove that no
+step wraps within the bounds that the C code keeps. Thus \texttt{palette\_helix\_rise},
+\texttt{palette\_helix\_depth} and \texttt{palette\_helix\_hue} give the values of the model.
+
+The C code builds the helix from the depth of the ink, the depth of the dimmest color and the count
+of rungs. It grows the span to one unit for each step, and it moves the ink down where the last
+rung would pass a depth of one. Theorems \texttt{place\_span}, \texttt{place\_unit} and
+\texttt{place\_ceiling} prove that this helix meets the hypotheses of \texttt{depth\_strict}. The
+dimmest color of each scheme has a contrast of 3:1 or more with the ground. Thus the dimmest depth
+is under the ceiling, as \texttt{place\_ceiling} needs.
+
+\section{The check of a placed color}
+
+Module \texttt{ColorCheck} states a test on whole numbers for one byte color. The test takes a low
+and a high bracket of each of the three CIELAB cube roots at the scale \(2^{20}\), and a high
+bracket of the chroma. It passes where the high depth plus the high lift is at most the ceiling.
+The lift uses the hue factor of one, and \texttt{unit\_bounds} bounds each true factor by one.
+
+Theorem \texttt{check\_sound} works over the real numbers. Each bracket bounds its real cube root.
+The brackets bound the difference of two roots, and thus the chroma. Where the test passes, the
+true effective luminance of the color is at most the ceiling. The proof uses no float value.
+
+The C code checks each color that it places. Where a color fails, a binary search of the room
+finds the most room whose color passes, from the gray of the same depth. Where that gray fails too,
+a binary search of the depth finds the most depth whose gray passes, from black. Black passes under
+each ceiling (\texttt{black\_passes}). Each search keeps a color that passes
+(\texttt{search\_passes}), and thus the answer passes (\texttt{checked\_passes}). With
+\texttt{check\_sound}, each placed color has an effective luminance at the ceiling or under it.
+
+\section{The direction of a hue}
+
+The direction of a hue comes from CORDIC~\cite{src:volder1959}. Step \(i\) of the exact form takes
+\((x, y)\) to \((2^i x - \sigma y,\; 2^i y + \sigma x)\), with the sign \(\sigma\) from the angle
+that remains. No step shifts right, and thus no step loses a bit.
+
+The step is a product of Gaussian integers: \(x + yi\) times \(2^i + \sigma i\). The phase of the
+factor is the turn \(\sigma \arctan 2^{-i}\). Its norm \(4^i + 1\) is the lift. The two signs are
+conjugates with one norm. Thus \(n\) steps multiply the squared magnitude by
+\[
+G_n \;=\; \prod_{i<n} \left(4^i + 1\right)
+\]
+for each sequence of signs (\texttt{run\_norm}). A quarter turn is the product with \(i\), a phase
+with a norm of one. It commutes with each step (\texttt{run\_quarter}). Thus a hue in any quadrant
+runs as a hue in the first quadrant.
+
+The factor of step 0 is 2, and each other factor is odd. Thus \(G_n\) has exactly one factor of 2
+for \(n \ge 1\), and it is not a square (\texttt{gain\_not\_square}). The magnitude is the start
+times \(\sqrt{G_n}\), an irrational number. The exact closure is on the squared magnitude, and thus
+an exact test of a chroma compares squares. Each coordinate squared is at most \(G_n\)
+times the squared start. Thus a closed bound on \(n\) and the start gives the register width that
+holds each step with no wrap.
+
+\section{The angle error}
+
+Module \texttt{CordicAngle} proves the error of the angle. The angle is in units of \(2^{-32}\) of
+a turn. Step \(i\) turns by \(\sigma \arctan 2^{-i}\) exactly, since that is the phase of its
+factor. The angle register takes the table entry \(T_i\) with the sign \(\sigma\). Thus two terms
+give the error: the rest of the angle register after the last step, and the difference of each
+entry from its true angle.
+
+The rest is a whole number. From a start within a quarter turn, each step takes the bound \(B\) of
+the rest to \(\max(B - T_i, T_i)\). After 28 steps the bound is 6 units (\texttt{rest\_bound}). Some
+entries round so that \(T_{i-1} > 2 T_i\), and the bound grows by one unit at those steps.
+
+The partial sums of the series of \(\arctan\) bound it from both sides. An even count of terms
+gives a low bound, and an odd count a high bound (\texttt{arctan\_low}, \texttt{arctan\_high}). The
+proof uses the derivative \((-x^2)^n/(1 + x^2)\) of the rest of the series, which has a fixed
+sign. Bounds of \(\pi\) to 20 decimal places complete the check of each entry. The check is exact
+on rationals, and the kernel of Lean evaluates it. Each entry is within half a unit of its true
+angle (\texttt{entry\_close}). Entry 0 is exact, since \(\arctan 1\) is an eighth of a turn.
+
+Theorem \texttt{direction\_angle} combines these terms. For each hue, the direction is a positive
+magnitude times \(\exp(i(\theta + \delta))\), with \(\theta\) the angle of the hue and
+\[
+|\delta| \;\le\; \frac{39\,\pi}{2^{32}} .
+\]
+That is 19.5 units of \(2^{-32}\) of a turn, or 0.000298 of a unit of \(2^{-16}\) of a turn. Over
+all 65{,}536 hues, the largest error that the exact form gives is 9.27 units, or 0.000141 of a unit
+of hue. The form that shifts right and cuts bits gives 0.005 of a unit of hue.
+
+\section{What the model does not prove}
+
+The C code places each color in exact integers. The in-gamut test is \texttt{Gamut.inGamut} with
+no margin, and the direction of a hue is the exact CORDIC of \texttt{Cordic}. The model does not
+prove that the C functions of the shell, the room and the encoding compute the values of the model.
+Only the rise, the hue and the ends of the helix have proofs of refinement.
+
+Chapter~\ref{chap:helix} gives the gain of the Helmholtz--Kohlrausch term in units of depth as a
+measurement. The room uses that gain, and thus the size of the room has no proof. The exact check of
+each placed color does not use the gain, and thus each color that the editor draws is under the
+ceiling. The search finds a step where the ray leaves the gamut, but the proof does not make it
+the first such step. The scan in the next section finds no ray that leaves the gamut twice.
+
+\section{The gamut reach check}
+
+The check runs over a grid of 31 OKLab lightness values and 256 hue angles. On each ray the
+reference does a scan of 4096 steps and a bisection of 50 steps in double precision. The check
+passes when each exact reach is within \(10^{-4}\) of the reference. A step of the exact search is
+a chroma of \(\sqrt{G_{28}}\,2^{-400}\), near \(3.9 \times 10^{-7}\).
+
+A scan of 261{,}120 rays found no ray where the in-gamut part of the ray has a second segment. The
+corners of the sRGB cube agree with the reach, with one exception. The ray of blue, at the
+lightness and hue of blue, leaves the gamut at a chroma of 0.266. It comes back only at blue
+itself, at 0.313. The reach is thus the end of the segment from gray, and not the largest chroma
+of the ray.

@@ -275,7 +275,8 @@ EV.tick = (app, now) => {
 };
 
 EV.goTo = (app, frame) => {
-  app.frame = Math.max(0, Math.min(app.object.header.frames - 1, frame | 0));
+  // | 0 also turns undefined and NaN into 0, which Math.trunc does not
+  app.frame = Math.max(0, Math.min(app.object.header.frames - 1, frame | 0)); // NOSONAR
   app.progress = 0;
   app.heading = 0;
   app.dirty = true;

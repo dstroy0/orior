@@ -42,6 +42,8 @@
 import io
 import sys
 
+UNKNOWN_OPCODE = "unknown opcode %d at position %d"
+
 HALT = 0
 LITERAL = 1
 REPEAT = 2
@@ -174,7 +176,7 @@ def decode(tape):
             count, position = _read_count(tape, position)
             out.extend(unit * count)
         else:
-            raise ValueError("unknown opcode %d at position %d" % (opcode, position - 1))
+            raise ValueError(UNKNOWN_OPCODE % (opcode, position - 1))
     return bytes(out)
 
 
@@ -195,7 +197,7 @@ def output_length(tape):
             count, position = _read_count(tape, position)
             total += len(unit) * count
         else:
-            raise ValueError("unknown opcode %d at position %d" % (opcode, position - 1))
+            raise ValueError(UNKNOWN_OPCODE % (opcode, position - 1))
     return total
 
 
@@ -227,7 +229,7 @@ def byte_at(tape, index):
                 return unit[(index - cursor) % len(unit)]
             cursor += span
         else:
-            raise ValueError("unknown opcode %d at position %d" % (opcode, position - 1))
+            raise ValueError(UNKNOWN_OPCODE % (opcode, position - 1))
     raise IndexError(index)
 
 
@@ -249,7 +251,7 @@ def cells(tape):
             count, position = _read_count(tape, position)
             listing.append(("REPEAT", len(unit), count))
         else:
-            raise ValueError("unknown opcode %d at position %d" % (opcode, position - 1))
+            raise ValueError(UNKNOWN_OPCODE % (opcode, position - 1))
     return listing
 
 

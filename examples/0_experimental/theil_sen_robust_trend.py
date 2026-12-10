@@ -39,6 +39,8 @@ import random
 import sys
 from fractions import Fraction
 
+SLOPE_ROW = "  %-16s %-16s %s\n"
+
 
 def median(values):
     """The exact median of a list, the lower-and-upper average on an even count, retained rational."""
@@ -100,10 +102,10 @@ def main():
     out.write("  declared inputs: n=30, true slope 3, intercept 7\n\n")
 
     true_slope, true_intercept = 3, 7
-    xs, ys, clean = build(30, true_slope, true_intercept, outliers=6, seed=0x7E15)
+    xs, ys, _clean = build(30, true_slope, true_intercept, outliers=6, seed=0x7E15)
 
-    ts_slope, ts_intercept = theil_sen(xs, ys)
-    ls_slope, ls_intercept = least_squares(xs, ys)
+    ts_slope, _ts_intercept = theil_sen(xs, ys)
+    ls_slope, _ls_intercept = least_squares(xs, ys)
     out.write("  positive control: 30 points, 6 outliers\n")
     out.write("    Theil-Sen slope %s (true %d): exact: %s\n"
               % (ts_slope, true_slope, ts_slope == true_slope))
@@ -113,8 +115,8 @@ def main():
 
     # no noise: both routes recover exactly and agree
     xc, yc, _ = build(30, true_slope, true_intercept, outliers=0, seed=0)
-    cs, ci = theil_sen(xc, yc)
-    ls2, li2 = least_squares(xc, yc)
+    cs, _ci = theil_sen(xc, yc)
+    ls2, _li2 = least_squares(xc, yc)
     out.write("  no noise: Theil-Sen %s and least-squares %s both equal the true slope: %s\n\n"
               % (cs, ls2, cs == true_slope and ls2 == true_slope))
 
@@ -128,21 +130,21 @@ def main():
     # two floors. First: scattered outliers cancel. The median holds well past a third -- a real
     # robustness, since a value from nowhere is a different nowhere each time.
     out.write("  floor A, scattered outliers (pull each way, they cancel):\n")
-    out.write("  %-16s %-16s %s\n" % ("outlier share", "Theil-Sen slope", "still exact"))
+    out.write(SLOPE_ROW % ("outlier share", "Theil-Sen slope", "still exact"))
     for outliers in (6, 12, 15):
         xf, yf, _ = build(30, true_slope, true_intercept, outliers=outliers, seed=0x100 + outliers)
         fs, _ = theil_sen(xf, yf)
-        out.write("  %-16s %-16s %s\n"
+        out.write(SLOPE_ROW
                   % ("%d/30 = %d%%" % (outliers, outliers * 100 // 30), str(fs), fs == true_slope))
 
     # Second: an ADVERSARIAL conspiracy on a competing line. When its pairs outnumber the clean ones
     # the median follows the wrong slope -- the breakdown, the majority of pairs agreeing on a lie.
     out.write("  floor B, a conspiracy faking a competing slope of -2:\n")
-    out.write("  %-16s %-16s %s\n" % ("conspiracy share", "Theil-Sen slope", "still exact"))
+    out.write(SLOPE_ROW % ("conspiracy share", "Theil-Sen slope", "still exact"))
     for competitors in (10, 14, 16, 18):
         xf, yf = build_competing(30, true_slope, true_intercept, competitors, -2, 500, seed=0x200 + competitors)
         fs, _ = theil_sen(xf, yf)
-        out.write("  %-16s %-16s %s\n"
+        out.write(SLOPE_ROW
                   % ("%d/30 = %d%%" % (competitors, competitors * 100 // 30), str(fs), fs == true_slope))
 
     out.write("\n  the clean pairs all agree on the true slope and scattered outliers cancel. The\n")

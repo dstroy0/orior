@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_clipboard.c: the system's clipboard on Linux, the X server's CLIPBOARD selection, spoken over the display's
-// socket in X11's own protocol, which Wayland desktops share through XWayland: its text read as UTF8_STRING, and text
-// and files put by owning the selection, a thread of the clipboard's own answering each program that asks for what it
-// holds, a content past one request's capacity sent in pieces as INCR sends it; files go as the file manager puts
-// them, a list of file URIs, a cut said in GNOME's copied-files target
+// linux_clipboard.c: the clipboard of the system on Linux, the CLIPBOARD selection of the X server. The call speaks to
+// it over the socket of the display in X11's own protocol, which Wayland desktops share through XWayland. It reads the
+// text as UTF8_STRING. It puts text and files as the owner of the selection, with its own thread to answer each program
+// that asks for the content. A content past the capacity of one request goes in pieces, as INCR sends it. Files go as
+// the file manager puts them: a list of file URIs, with a cut marked in the copied-files target of GNOME
 #if defined(__linux__)
 // sockets, poll, gethostname and the descriptor flags are POSIX, outside strict C11
 #endif

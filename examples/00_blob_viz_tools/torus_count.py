@@ -91,7 +91,12 @@ def _check():
 
     worst = 0.0
     for dims in (2, 3, 4, 5, 8, 12, 19):
-        top = 900 if dims <= 5 else (400 if dims <= 12 else 200)
+        if dims <= 5:
+            top = 900
+        elif dims <= 12:
+            top = 400
+        else:
+            top = 200
         got = points_within(dims, top)
         want = ball_volume(dims) * math.pow(top, dims / 2.0)
         ratio = got / want

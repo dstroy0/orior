@@ -80,12 +80,12 @@ def keyed_null(sentences, rng):
     pool = {}
     for sentence in sentences:
         for place, entry in enumerate(sentence):
-            folded, written, reading = entry
+            folded, written, _reading = entry
             pool.setdefault(folded, []).append(folded if place == 0 else written)
     for folded in pool:
         rng.shuffle(pool[folded])
 
-    reached = {folded: 0 for folded in pool}
+    reached = dict.fromkeys(pool, 0)
     keyed = []
     for sentence in sentences:
         row = []
@@ -150,7 +150,7 @@ def main():
     out.write("  folded, written and null are readings per word from the second word on\n")
     out.write("  spread is the scatter across %d draws of the null\n" % DRAWS)
     out.write("  left over is the null minus the written count, negative where\n")
-    out.write("  retention the capitals bought nothing a random split would not\n")
+    out.write("  the kept capitals bought nothing that a random split would not\n")
 
     out.write("\n  every corpus cut to %d tokens, on whole sentences\n" % TOKEN_CAP)
     for language, used in sorted(short):

@@ -51,7 +51,7 @@ int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
         }
     }
     parsed->longest = (args->size - line_from > parsed->longest) ? args->size - line_from : parsed->longest;
-    // each capacity is under its max, so it fits an unsigned int
+    // each capacity is under its max. Thus it fits an unsigned int
     parsed->sections_capacity = (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
                                                          .count = opens, .max = CLI_VERSIONS_SECTIONS);
     parsed->fields_capacity = (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
@@ -68,7 +68,7 @@ int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
                                  .count = args->size + capacities_total +
                                           ((unsigned long long)parsed->errors_capacity * CLI_VERSIONS_MSG_MAX_LEN),
                                  .max = CLI_VERSIONS_POOL);
-    // a part of none is a cell of one, so every part is a cell
+    // a part of none is a cell of one. Thus every part is a cell
     parsed->section = g_platform_guard->temporary_buf_alloc(
         (parsed->sections_capacity + 1ULL) * sizeof(CliVersionsSection), g_cli_versions_owner);
     parsed->field = g_platform_guard->temporary_buf_alloc((parsed->fields_capacity + 1ULL) * sizeof(CliVersionsField),

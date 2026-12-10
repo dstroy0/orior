@@ -73,7 +73,13 @@ EV.showView = (app) => {
     }
     const out = EV.$(`${id}Out`);
     if (out) {
-      out.textContent = type === "power" ? EV.grouped(value) : type === "switch" ? "" : String(element.value);
+      if (type === "power") {
+        out.textContent = EV.grouped(value);
+      } else if (type === "switch") {
+        out.textContent = "";
+      } else {
+        out.textContent = String(element.value);
+      }
     }
   }
   const root = document.documentElement;
@@ -100,20 +106,20 @@ EV.showView = (app) => {
 
 EV.readControl = (app, id, name, type) => {
   const element = EV.$(id);
-  const value =
-    type === "switch"
-      ? element.checked
-      : type === "body"
-        ? EV.BODY_WORDS[Number(element.value)]
-        : type === "palette"
-          ? EV.PALETTE_WORDS[element.value]
-          : type === "power"
-            ? Number(element.value)
-              ? 2 ** (Number(element.value) - 1)
-              : 0
-            : type === "word"
-              ? element.value
-              : Math.trunc(Number(element.value));
+  let value;
+  if (type === "switch") {
+    value = element.checked;
+  } else if (type === "body") {
+    value = EV.BODY_WORDS[Number(element.value)];
+  } else if (type === "palette") {
+    value = EV.PALETTE_WORDS[element.value];
+  } else if (type === "power") {
+    value = Number(element.value) ? 2 ** (Number(element.value) - 1) : 0;
+  } else if (type === "word") {
+    value = element.value;
+  } else {
+    value = Math.trunc(Number(element.value));
+  }
   const error = EV.errorValue(EV.VIEW_SCHEME[name], value);
   if (!error) {
     app.view[name] = value;
@@ -265,7 +271,7 @@ EV.choose = (app, cells, mode) => {
 // The raw voxels of the slice, when the server gives the page beside the stacks. A file opened from disk has none.
 // Its callers start it and go on, `void` marking it: it catches its own failures and marks the view dirty at its end.
 EV.fetchRaw = async (app) => {
-  const header = app.object && app.object.header;
+  const header = app.object?.header;
   const note = EV.$("rawNote");
   if (!header || !app.sample || !app.view.slice || app.fromFile) {
     note.textContent = app.fromFile
@@ -289,7 +295,8 @@ EV.fetchRaw = async (app) => {
     const voxels = new Uint16Array(await response.arrayBuffer());
     EV.setRaw(app.gpu, voxels, header.width, header.height, header.depth);
     note.textContent = "";
-  } catch (error) {
+  } catch {
+    // with no image served, the frame draws without it, and the note says so
     EV.setRaw(app.gpu, null, 1, 1, 1);
     note.textContent = "No microscope image is served for this frame; cells are drawn without it.";
   }
@@ -462,12 +469,13 @@ EV.bindControls = (app) => {
       const every = ["counts", "dims", "lineage", "legend", "review"].concat(
         app.view.face === "machine" ? ["machine"] : [],
       );
-      app.view.panels =
-        name === "all"
-          ? every
-          : app.view.panels.includes(name)
-            ? app.view.panels.filter((one) => one !== name)
-            : [...app.view.panels, name];
+      if (name === "all") {
+        app.view.panels = every;
+      } else if (app.view.panels.includes(name)) {
+        app.view.panels = app.view.panels.filter((one) => one !== name);
+      } else {
+        app.view.panels = [...app.view.panels, name];
+      }
       EV.showView(app);
       EV.paintReview(app);
     });
@@ -535,7 +543,8 @@ EV.bindControls = (app) => {
     try {
       await navigator.clipboard.writeText(EV.$("configText").value);
       said.textContent = "Copied.";
-    } catch (error) {
+    } catch {
+      // with no clipboard, the page selects the text for a copy by hand, and the note says so
       EV.$("configText").select();
       said.textContent = "The clipboard errored; the text is selected.";
     }
@@ -719,8 +728,20 @@ EV.bindKeys = (app) => {
     const key = event.key;
     const header = app.object.header;
     const actions = {
-      ArrowRight: () => (event.shiftKey ? (view.ghosts = Math.min(8, view.ghosts + 1)) : EV.stepFrames(app, view.step)),
-      ArrowLeft: () => (event.shiftKey ? (view.ghosts = Math.max(0, view.ghosts - 1)) : EV.stepFrames(app, -view.step)),
+      ArrowRight: () => {
+        if (event.shiftKey) {
+          view.ghosts = Math.min(8, view.ghosts + 1);
+        } else {
+          EV.stepFrames(app, view.step);
+        }
+      },
+      ArrowLeft: () => {
+        if (event.shiftKey) {
+          view.ghosts = Math.max(0, view.ghosts - 1);
+        } else {
+          EV.stepFrames(app, -view.step);
+        }
+      },
       Home: () => EV.goTo(app, 0),
       End: () => EV.goTo(app, header.frames - 1),
       " ": () => {
@@ -906,7 +927,8 @@ EV.start = async () => {
   try {
     const listed = await fetch("/objects", { cache: "no-store" });
     samples = listed.ok ? await listed.json() : [];
-  } catch (error) {
+  } catch {
+    // with no list served, the page has no samples to offer
     samples = [];
   }
   app.samples = samples;

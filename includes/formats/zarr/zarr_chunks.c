@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// zarr_chunks.c: checksums, keys, codecs and placing a chunk
+// zarr_chunks.c: checksums, keys, codecs and the place of a chunk
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "zarr_internal.h"
@@ -135,8 +135,8 @@ long long zarr_file_read(const ZarrWalk *walk, const char *path, unsigned long l
     return walk->request->tools->read(&range);
 }
 
-long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, unsigned char *raw, unsigned long long raw_bytes,
-                       unsigned char *out, unsigned long long expected)
+long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, const unsigned char *raw,
+                       unsigned long long raw_bytes, unsigned char *out, unsigned long long expected)
 {
     unsigned long long data_bytes = raw_bytes;
     if (chain->crc32c != 0u)

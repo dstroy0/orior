@@ -73,7 +73,7 @@ int cubin_run_clock_open(const char *machine_path)
     return s_clock_read;
 }
 
-int cubin_run_clock_read(unsigned int *word)
+int cubin_run_clock_read(unsigned const int *word)
 {
     return s_clock_read && mmio_read(s_bus, s_clock_offset, 1u, word);
 }
@@ -101,7 +101,7 @@ int cubin_run_clock_open(const char *machine_path)
     return 0;
 }
 
-int cubin_run_clock_read(unsigned int *word)
+int cubin_run_clock_read(unsigned const int *word)
 {
     (void)word;
     return 0;
@@ -114,6 +114,7 @@ unsigned int cubin_run_clock_offset(void)
 
 void cubin_run_clock_close(void)
 {
+    // the clock holds nothing to release on this platform; the call keeps the interface of each platform
 }
 
 #endif

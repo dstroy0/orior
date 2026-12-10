@@ -69,7 +69,9 @@ typedef struct
 // `length` bytes put in the spec's texts: their place, CLI_KERNEL_NONE where they do not fit
 EMBED_INLINE unsigned int jupyter_append(const JupyterSpecsCtx *args)
 {
-    if ((args->spec->used + args->length + 1ULL > CLI_KERNEL_TEXT) ||
+    // Each caller measures its text up to its first NUL, and the JSON reader refuses a \u0000. No text here holds a
+    // NUL, and the check keeps a spec's texts whole for a caller that would pass one
+    if ((args->spec->used + args->length + 1ULL > CLI_KERNEL_TEXT) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         (memor.chr(&(MemoriaCfg){.src = args->text, .val = '\0', .bytes = args->length}) != NULL))
     {
         args->spec->full = 1;

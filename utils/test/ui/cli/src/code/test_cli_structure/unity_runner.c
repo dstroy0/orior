@@ -11,6 +11,15 @@ extern void tearDown(void);
 extern void test_tokens_are_names_numbers_strings_and_signs(void);
 extern void test_the_names_of_many_tokens_and_lines_hold_through_the_merges(void);
 extern void test_each_token_is_positioned_in_utf16_on_its_line(void);
+extern void test_characters_of_three_and_four_bytes_count_their_units_and_bad_bytes_are_each_a_sign(void);
+extern void test_every_white_space_of_unicode_parts_tokens_and_the_bytes_next_to_it_do_not(void);
+extern void test_names_numbers_and_strings_take_what_follows_them_to_their_end(void);
+extern void test_a_text_past_a_sides_lines_or_tokens_is_refused(void);
+extern void test_the_shortest_edit_keeps_the_same_ends_and_takes_out_and_puts_in_the_middle(void);
+extern void test_names_of_one_hash_whose_texts_or_lines_differ_are_not_the_same(void);
+extern void test_past_half_the_names_a_side_has_no_more(void);
+extern void test_the_edit_of_a_shared_head_and_a_capacity_too_small_for_its_steps(void);
+extern void test_tokens_of_other_lengths_are_not_the_same_and_a_name_may_start_with_an_underscore(void);
 
 
 /*=======Mock Management=====*/
@@ -86,15 +95,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_token_is_positioned_in_utf16_on_its_line");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_of_three_and_four_bytes_count_their_units_and_bad_bytes_are_each_a_sign");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_white_space_of_unicode_parts_tokens_and_the_bytes_next_to_it_do_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_names_numbers_and_strings_take_what_follows_them_to_their_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_past_a_sides_lines_or_tokens_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_shortest_edit_keeps_the_same_ends_and_takes_out_and_puts_in_the_middle");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_names_of_one_hash_whose_texts_or_lines_differ_are_not_the_same");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_past_half_the_names_a_side_has_no_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_edit_of_a_shared_head_and_a_capacity_too_small_for_its_steps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tokens_of_other_lengths_are_not_the_same_and_a_name_may_start_with_an_underscore");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/code/test_cli_structure/test_cli_structure.c");
-  run_test(test_tokens_are_names_numbers_strings_and_signs, "test_tokens_are_names_numbers_strings_and_signs", 30);
-  run_test(test_the_names_of_many_tokens_and_lines_hold_through_the_merges, "test_the_names_of_many_tokens_and_lines_hold_through_the_merges", 47);
-  run_test(test_each_token_is_positioned_in_utf16_on_its_line, "test_each_token_is_positioned_in_utf16_on_its_line", 89);
+  run_test(test_tokens_are_names_numbers_strings_and_signs, "test_tokens_are_names_numbers_strings_and_signs", 33);
+  run_test(test_the_names_of_many_tokens_and_lines_hold_through_the_merges, "test_the_names_of_many_tokens_and_lines_hold_through_the_merges", 50);
+  run_test(test_each_token_is_positioned_in_utf16_on_its_line, "test_each_token_is_positioned_in_utf16_on_its_line", 92);
+  run_test(test_characters_of_three_and_four_bytes_count_their_units_and_bad_bytes_are_each_a_sign, "test_characters_of_three_and_four_bytes_count_their_units_and_bad_bytes_are_each_a_sign", 112);
+  run_test(test_every_white_space_of_unicode_parts_tokens_and_the_bytes_next_to_it_do_not, "test_every_white_space_of_unicode_parts_tokens_and_the_bytes_next_to_it_do_not", 129);
+  run_test(test_names_numbers_and_strings_take_what_follows_them_to_their_end, "test_names_numbers_and_strings_take_what_follows_them_to_their_end", 143);
+  run_test(test_a_text_past_a_sides_lines_or_tokens_is_refused, "test_a_text_past_a_sides_lines_or_tokens_is_refused", 162);
+  run_test(test_the_shortest_edit_keeps_the_same_ends_and_takes_out_and_puts_in_the_middle, "test_the_shortest_edit_keeps_the_same_ends_and_takes_out_and_puts_in_the_middle", 180);
+  run_test(test_names_of_one_hash_whose_texts_or_lines_differ_are_not_the_same, "test_names_of_one_hash_whose_texts_or_lines_differ_are_not_the_same", 217);
+  run_test(test_past_half_the_names_a_side_has_no_more, "test_past_half_the_names_a_side_has_no_more", 244);
+  run_test(test_the_edit_of_a_shared_head_and_a_capacity_too_small_for_its_steps, "test_the_edit_of_a_shared_head_and_a_capacity_too_small_for_its_steps", 274);
+  run_test(test_tokens_of_other_lengths_are_not_the_same_and_a_name_may_start_with_an_underscore, "test_tokens_of_other_lengths_are_not_the_same_and_a_name_may_start_with_an_underscore", 299);
 
   return UNITY_END();
 }

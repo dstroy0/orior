@@ -45,8 +45,8 @@ unsigned int cli_wake_read(const CliWakeCtx *args)
 
 void cli_wake_wait_seen(const CliWakeCtx *args)
 {
-    // The word's wait compares the word with seen before it sleeps, so a wake that lands first ends it at once. The
-    // sleep ends only when the word moves, and so no timer checks it again.
+    // The word's wait compares the word with seen before it sleeps. Thus a wake that lands first ends it at once. The
+    // sleep ends only when the word moves, and thus no timer checks it again.
     while (!EMBED_CALL(wake_sleep, ThreadsSleepCtx, .wake = args->wake, .seen = args->seen,
                        .milliseconds = EMBED_WAIT_INFINITE))
     {

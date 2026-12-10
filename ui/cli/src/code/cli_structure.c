@@ -61,7 +61,9 @@ EMBED_INLINE unsigned int cli_character(const StructureCtx *args)
     if ((length == 0u) || ((unsigned long long)(args->end - args->at) < length))
     {
         *bytes = 1u;
-        return (length == 1u) ? lead : 0xfffdu;
+        // The call reads a byte before the end, and a character of one byte fits there. Thus a byte that comes here
+        // starts no whole character
+        return (length == 1u) ? lead : 0xfffdu; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     }
     static const unsigned int s_prefix_bits[5] = {0x00u, 0x7fu, 0x1fu, 0x0fu, 0x07u};
     unsigned int character = lead & s_prefix_bits[length];
@@ -170,7 +172,7 @@ int cli_structure_lex(const CliStructureTextCtx *args)
             take = CLI_ALLOC_NAME;
         }
         // Explicit cast reads the byte as its code point
-        else if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)}))
+        else if ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
         {
             take = CLI_ALLOC_NUMBER;
         }
@@ -307,7 +309,9 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
         }
         count += 1u;
     }
-    while ((x > 0) && (y > 0) && (count < args->capacity))
+    // The walk back ends on the diagonal through the start, where the two places are the same. Thus y is above 0
+    // where x is
+    while ((x > 0) && (y > 0) && (count < args->capacity)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         x -= 1;
         y -= 1;
@@ -550,8 +554,10 @@ int cli_structure_by_name(const CliStructureOldCtx *args)
     args->state->line_names.run_count = 0u;
     unsigned int names = 0u;
     unsigned int line_names = 0u;
+    // A side holds CLI_STRUCTURE_TOKENS tokens and CLI_STRUCTURE_LINES lines, each below half the names. Thus the first
+    // side always finds its names, and only the second can pass half of them
     return EMBED_CALL(cli_side_by_name, StructureCtx, .state = args->state, .side = args->old, .names = &names,
-                      .line_names = &line_names) &&
+                      /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/2 */ .line_names = &line_names) &&
            EMBED_CALL(cli_side_by_name, StructureCtx, .state = args->state, .side = args->now, .names = &names,
                       .line_names = &line_names);
 }

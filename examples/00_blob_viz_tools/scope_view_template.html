@@ -80,6 +80,7 @@
   .lever > span var { font-style: normal; font-family: var(--mono); color: var(--ink);
                       letter-spacing: 0; }
   .seg { display: flex; border: 1px solid var(--edge); }
+  fieldset.seg { margin: 0; padding: 0; min-width: 0; }
   .seg button { flex: 1; background: transparent; border: 0; border-right: 1px solid var(--edge);
                 color: var(--dim); font-family: var(--mono); font-size: 10.5px; padding: 5px 1px;
                 cursor: pointer; min-width: 0; }
@@ -162,62 +163,62 @@
     </div>
     <div class="levers">
       <div class="lever"><span>Spikes displayed</span>
-        <div class="seg" role="group" id="segShow">
+        <fieldset class="seg" id="segShow">
           <button data-v="both" aria-pressed="true">both</button>
           <button data-v="hot" aria-pressed="false">hot</button>
           <button data-v="cold" aria-pressed="false">cold</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Marked classes</span>
-        <div class="seg" role="group" id="segMark">
+        <fieldset class="seg" id="segMark">
           <button data-v="wave" aria-pressed="true">wave</button>
           <button data-v="s1" aria-pressed="false">Σ1</button>
           <button data-v="s0" aria-pressed="false">Σ0</button>
           <button data-v="none" aria-pressed="false">none</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Ring</span>
-        <div class="seg" role="group" id="segRing">
+        <fieldset class="seg" id="segRing">
           <button data-v="-1" aria-pressed="true">all</button>
           <button data-v="0" aria-pressed="false">0</button>
           <button data-v="2" aria-pressed="false">2</button>
           <button data-v="4" aria-pressed="false">4</button>
           <button data-v="6" aria-pressed="false">6</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Null band</span>
-        <div class="seg" role="group" id="segNull">
+        <fieldset class="seg" id="segNull">
           <button data-v="1" aria-pressed="true">show</button>
           <button data-v="0" aria-pressed="false">hide</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Spin</span>
-        <div class="seg" role="group" id="segSpin">
+        <fieldset class="seg" id="segSpin">
           <button data-v="1" aria-pressed="true">on</button>
           <button data-v="0" aria-pressed="false">off</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Stick color</span>
-        <div class="seg" role="group" id="segColor">
+        <fieldset class="seg" id="segColor">
           <button data-v="state" aria-pressed="true">hot</button>
           <button data-v="role" aria-pressed="false">a·e</button>
           <button data-v="word" aria-pressed="false">word</button>
           <button data-v="dwell" aria-pressed="false">dwell</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Move tracer</span>
-        <div class="seg" role="group" id="segTracer">
+        <fieldset class="seg" id="segTracer">
           <button data-v="both" aria-pressed="true">both</button>
           <button data-v="on" aria-pressed="false">lit</button>
           <button data-v="off" aria-pressed="false">out</button>
           <button data-v="none" aria-pressed="false">off</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Field reading</span>
-        <div class="seg" role="group" id="segField">
+        <fieldset class="seg" id="segField">
           <button data-v="abs" aria-pressed="true">value</button>
           <button data-v="diff" aria-pressed="false">Δ round</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span id="lever-amp">Tracer strength <var id="vAmp">62</var></span>
         <input aria-labelledby="lever-amp" type="range" id="amp" min="0" max="100" value="62" step="1">
@@ -284,7 +285,7 @@ function litSet(r) {
   if (litCache.has(r)) return litCache.get(r);
   const hex = DATA.rounds[r], bits = new Uint8Array(256);
   for (let i = 0; i < 64; i++) {
-    const nib = parseInt(hex[i], 16);
+    const nib = Number.parseInt(hex[i], 16);
     for (let b = 0; b < 4; b++) bits[i * 4 + b] = (nib >> (3 - b)) & 1;
   }
   litCache.set(r, bits);
@@ -329,7 +330,7 @@ function flipsAt(r) {
    carried through unchanged. The backward recovery proved this structural fact. */
 const WORD_NAME = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const COMPUTED = new Set([0, 4]);
-const wordOf = (i) => (i / 32) | 0;
+const wordOf = (i) => Math.trunc(i / 32);
 function wordHue(w) {
   const light = matchMedia("(prefers-color-scheme: light)").matches
     && document.documentElement.dataset.theme !== "dark";
@@ -343,8 +344,11 @@ function filterOn(r, cls) {
   return s / Math.sqrt(cls.length);
 }
 const filterAt = (r) => filterOn(r, WAVE);
-const marked = () => state.mark === "wave" ? WAVE : state.mark === "s1" ? S1
-                   : state.mark === "s0" ? S0 : [];
+const marked = () => {
+  if (state.mark === "wave") return WAVE;
+  if (state.mark === "s1") return S1;
+  return state.mark === "s0" ? S0 : [];
+};
 
 /* --------------------------------------------------- 1. the spike ball */
 const ball = document.getElementById("ball"), bctx = ball.getContext("2d");
@@ -399,7 +403,7 @@ function drawBall() {
       bctx.fillStyle = hotC; bctx.globalAlpha = fade;
       for (let i = 0; i < 256; i++) {
         if (!bits[i]) continue;
-        const ring = (i / 32) | 0;
+        const ring = Math.trunc(i / 32);
         if (state.ring >= 0 && ring !== state.ring) continue;
         if (state.show === "cold") continue;
         const v = rot(DATA.spikes[i]), o = 1 + scale;
@@ -417,7 +421,10 @@ function drawBall() {
 
   function tint(i, hot) {
     if (state.color === "role") {
-      return COMPUTED.has(wordOf(i)) ? markC : (hot ? hotC : coldC);
+      if (COMPUTED.has(wordOf(i))) {
+        return markC;
+      }
+      return hot ? hotC : coldC;
     }
     if (state.color === "word") return wordHue(wordOf(i));
     if (state.color === "dwell") {
@@ -429,7 +436,7 @@ function drawBall() {
 
   const items = [];
   for (let i = 0; i < 256; i++) {
-    const ring = (i / 32) | 0;
+    const ring = Math.trunc(i / 32);
     if (state.ring >= 0 && ring !== state.ring) continue;
     const hot = bits[i] === 1;
     if (state.show === "hot" && !hot) continue;
@@ -479,7 +486,7 @@ function drawBall() {
 }
 function hexA(hex, a) {
   const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  const n = Number.parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
 
@@ -495,7 +502,14 @@ function drawScope() {
   if (state.showNull) { sctx.fillStyle = css("--null"); sctx.fillRect(padL, y(2), iw, y(-2) - y(2)); }
   sctx.font = '500 10px ' + css("--mono");
   sctx.textAlign = "right"; sctx.textBaseline = "middle";
-  const step = lim <= 4 ? 1 : lim <= 8 ? 2 : 4;
+  let step;
+  if (lim <= 4) {
+    step = 1;
+  } else if (lim <= 8) {
+    step = 2;
+  } else {
+    step = 4;
+  }
   for (let g = -lim; g <= lim; g += step) {
     sctx.strokeStyle = css("--grid");
     sctx.beginPath(); sctx.moveTo(padL, y(g) + 0.5); sctx.lineTo(padL + iw, y(g) + 0.5); sctx.stroke();
@@ -508,7 +522,13 @@ function drawScope() {
   const marks = marked(), bw = iw / 32;
   for (let c = 0; c < 32; c++) {
     const v = row[c], isM = marks.includes(c);
-    sctx.fillStyle = isM ? css("--mark") : (v >= 0 ? css("--hot") : css("--cold"));
+    if (isM) {
+      sctx.fillStyle = css("--mark");
+    } else if (v >= 0) {
+      sctx.fillStyle = css("--hot");
+    } else {
+      sctx.fillStyle = css("--cold");
+    }
     sctx.globalAlpha = isM ? 1 : 0.7;
     sctx.fillRect(padL + c * bw + bw * 0.16, Math.min(y(0), y(v)), bw * 0.68,
                   Math.max(Math.abs(y(v) - y(0)), 1));

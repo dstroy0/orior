@@ -16,7 +16,7 @@ krs 1
 # The text holds its own conversions (word_of, wide_of, signed_of, word_index) in the package cycle_program. The file
 # needs no package but that of ieee. The value of a word is the bank immediate, a 32-bit literal. A count, an offset or
 # a shift is a VHDL integer. The construction set of the target and the refinement loop decide how much one state
-# holds, not this file.
+# holds. This file does not.
 #
 # Around the lane, the entity cycle_program_unit (program_unit, at the end of this file) runs the lanes of a launch.
 # It does so as the kernel that ptx.krs and c.krs write does, and the two are the whole circuit.

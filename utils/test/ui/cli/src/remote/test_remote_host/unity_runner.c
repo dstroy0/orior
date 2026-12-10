@@ -6,12 +6,33 @@
 #include "includes/codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
+#include "includes/platform/platform.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/plugins/plugins.h"
+#include "ui/cli/src/remote/remote_internal.h"
+#include "ui/cli/src/remote/remote_programs.h"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_views.h"
+#include "ui/cli/src/scripts/scripts.h"
+#include "ui/cli/src/toolchains/toolchains.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names(void);
 extern void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room(void);
+extern void test_a_sessions_body_goes_to_the_call_of_its_channel(void);
+extern void test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_make(void);
+extern void test_a_host_that_cannot_listen_does_not_begin_or_hold_its_tree(void);
+extern void test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of_the_last(void);
+extern void test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes(void);
+extern void test_a_host_runs_until_it_holds_no_session_for_its_idle_time(void);
+extern void test_a_host_runs_where_it_has_a_path_and_holds_its_tree(void);
+extern void test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not(void);
+extern void test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output(void);
+extern void test_a_serve_ends_where_a_stream_fails_either_way(void);
 
 
 /*=======Mock Management=====*/
@@ -85,14 +106,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sessions_body_goes_to_the_call_of_its_channel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_make");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_host_that_cannot_listen_does_not_begin_or_hold_its_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of_the_last");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_host_runs_until_it_holds_no_session_for_its_idle_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_host_runs_where_it_has_a_path_and_holds_its_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_serve_ends_where_a_stream_fails_either_way");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/remote/test_remote_host/test_remote_host.c");
-  run_test(test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names, "test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names", 39);
-  run_test(test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room, "test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room", 69);
+  run_test(test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names, "test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names", 571);
+  run_test(test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room, "test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room", 601);
+  run_test(test_a_sessions_body_goes_to_the_call_of_its_channel, "test_a_sessions_body_goes_to_the_call_of_its_channel", 640);
+  run_test(test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_make, "test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_make", 668);
+  run_test(test_a_host_that_cannot_listen_does_not_begin_or_hold_its_tree, "test_a_host_that_cannot_listen_does_not_begin_or_hold_its_tree", 698);
+  run_test(test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of_the_last, "test_a_connection_with_its_hello_goes_to_its_session_and_takes_the_place_of_the_last", 742);
+  run_test(test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes, "test_a_connection_with_no_hello_a_bad_one_or_no_session_for_it_closes", 790);
+  run_test(test_a_host_runs_until_it_holds_no_session_for_its_idle_time, "test_a_host_runs_until_it_holds_no_session_for_its_idle_time", 853);
+  run_test(test_a_host_runs_where_it_has_a_path_and_holds_its_tree, "test_a_host_runs_where_it_has_a_path_and_holds_its_tree", 875);
+  run_test(test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not, "test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not", 898);
+  run_test(test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output, "test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output", 925);
+  run_test(test_a_serve_ends_where_a_stream_fails_either_way, "test_a_serve_ends_where_a_stream_fails_either_way", 948);
 
   return UNITY_END();
 }

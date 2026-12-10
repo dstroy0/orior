@@ -124,7 +124,7 @@ def load(path, name):
 def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     names = sorted(name for name in os.listdir(CORPORA)
-                   if name.endswith(".sym") or name.endswith(".txt"))
+                   if name.endswith((".sym", ".txt")))
 
     # One corpus per family, since convergence has to be settled before any total is worth computing
     chosen = {}

@@ -27,8 +27,8 @@ typedef struct CliSchemaCfg CliSchemaCfg;
 // whether the file at `path` is JSON this reader reads, by its extension, `json` or `jsonc`
 int cli_schema_reads(const CliSchemaCfg *args);
 
-// the diagnostics of the JSON file at `path` of the tree at `root`, `size` bytes of its text. That is what prevented
-// its read, and what its schema finds, written as the protocol's array of them into `out`
+// the diagnostics of the JSON file at `path` of the tree at `root`, `size` bytes of its text. That is the cause that
+// stopped its read, and the findings of its schema, written as the protocol's array of them into `out`
 void cli_schema_check(const CliSchemaCfg *args);
 
 // what completes the word before `line`, `col` of the JSON file at `path`, `size` bytes of its text, into `items`. That

@@ -212,7 +212,9 @@ static long matching_component(const HeaviestMatchingRequest *args, const unsign
         }
 
         answer = 0;
-        for (;;)
+        // The loop ends on its condition, and each early end clears its flag.
+        int going = 1;
+        while (going)
         {
             for (int node = 0; node < nodes; node += 1)
             {
@@ -251,12 +253,14 @@ static long matching_component(const HeaviestMatchingRequest *args, const unsign
             }
             if (distance[sink] == MATCHING_UNREACHED)
             {
-                break;
+                going = 0;
+                continue;
             }
             const long long true_cost = distance[sink] - potential[0] + potential[sink];
             if (true_cost >= 0LL)
             {
-                break;
+                going = 0;
+                continue;
             }
             const long long cap = distance[sink];
             for (int node = 0; node < nodes; node += 1)

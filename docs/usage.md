@@ -39,7 +39,7 @@ Only `representation` knows what type of thing your object is. Under it are `ato
 | [`theory/`](https://github.com/dstroy0/orior/tree/main/theory) | the research papers, and the ledger they cite |
 | [`utils/maint/`](https://github.com/dstroy0/orior/tree/main/utils/maint) | the repository itself. Records, gates, prose checks, fetchers, the research paper build |
 
-`utils/maint/` is sorted into categories, with no loose scripts. [`utils/maint/README.md`](https://github.com/dstroy0/orior/blob/main/utils/maint/README.md) says what goes in each one. For example, `utils/maint/data/` holds outside material, and `utils/maint/analysis/` holds the surveys the research papers ask for.
+`utils/maint/` holds categories, with no loose scripts. [`utils/maint/README.md`](https://github.com/dstroy0/orior/blob/main/utils/maint/README.md) says what goes in each one. For example, `utils/maint/data/` holds outside material, and `utils/maint/analysis/` holds the surveys the research papers ask for.
 
 ## Reading the result
 
@@ -51,7 +51,7 @@ The floor changes with the size of the sample. A floor worked out on a large bod
 
 ## The twelve subjects
 
-`examples/` runs the same six parts from start to finish on real data. The proofs behind the ledger are retained separately, in `evidence/proofs/posits/`.
+`examples/` runs the same six parts from start to finish on real data. The proofs behind the ledger stay apart, in `evidence/proofs/posits/`.
 
 | domain | examples | what it reads |
 |---|---|---|
@@ -103,7 +103,7 @@ The sift is a safe filter: no arrangement of anchors can lose a true occurrence.
 - **It can only be wrong in one direction.** Any mistake is an over-count, never a missed match.
 - **Its memory is small.** It retains `m` bits of state for a pattern of length `m`, with no table over the alphabet. An alphabet of real numbers, or one too large to list, costs it nothing extra.
 
-The Python in [`archive/src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/main/archive/src/python/engine/nbody/orior/sift) builds the same thing and shares no code with the C version. The two are checked against each other by making sure their counts agree.
+The Python in [`archive/src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/main/archive/src/python/engine/nbody/orior/sift) builds the same thing and shares no code with the C version. A check of each against the other makes sure that their counts agree.
 
 ## Other languages
 
@@ -112,9 +112,9 @@ The Python in [`archive/src/python/engine/nbody/orior/sift/`](https://github.com
 | R | [`evidence/sims/r/departure.R`](https://github.com/dstroy0/orior/blob/main/evidence/sims/r/departure.R) | runs, checked against the reference |
 | MATLAB and Octave | [`evidence/sims/matlab/orior_departure.m`](https://github.com/dstroy0/orior/blob/main/evidence/sims/matlab/orior_departure.m) | run on Octave 11.3.0, inside the reference floor; MATLAB proper not run here |
 
-Each language draws its shuffle from its own random number generator, and no two agree to the last digit. A port counts as correct when its result lands inside the reseeding floor of the Python version.
+Each language draws its shuffle from its own random number generator, and no two agree to the last digit. A port counts as correct when its result lands inside the reseed floor of the Python version.
 
-This was checked on 200000 symbols over twelve seeds:
+The check ran on 200000 symbols over twelve seeds:
 
 - A clustered sequence reads 0.4228 in Python and 0.4282 in R, against a floor of 0.0092.
 - A memoryless sequence reads 0.9953 and 0.9933, against a floor of 0.0044.

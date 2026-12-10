@@ -29,7 +29,7 @@ void overseer_conference_named(const char *identity, char *name)
     }
 }
 
-int overseer_account(QryShared *run, const char *identity, const char *expert, const char *text)
+int overseer_account(const QryShared *run, const char *identity, const char *expert, const char *text)
 {
     char name[OVERSEER_NAME_MAX_LEN];
     char account[OVERSEER_ACCOUNT_MAX_LEN];
@@ -216,7 +216,7 @@ static void overseer_clause_read(OverseerTally *tally, const char *expert, const
 // with a `located` clause that takes the rest of the line. The account goes as a row of the table of accounts of the
 // run. The row holds the conference, the number of the identity of the question, `conference`. Then the text of the
 // expert, that of the account, and the cause that it reads, 0 where it reads none
-static void overseer_account_read(OverseerTally *tally, const char *line, const char *end, QryShared *run,
+static void overseer_account_read(OverseerTally *tally, const char *line, const char *end,
                                   unsigned long long conference)
 {
     const char *const colon =
@@ -280,8 +280,7 @@ static void overseer_account_read(OverseerTally *tally, const char *line, const 
 // the conference `conference`. A line read before in this conference is the same account received twice. The account of
 // the carrier comes twice in that way, in its answer and on the panic line
 void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, unsigned long long size,
-                            const unsigned char *before, unsigned long long before_size, QryShared *run,
-                            unsigned long long conference)
+                            const unsigned char *before, unsigned long long before_size, unsigned long long conference)
 {
     unsigned long long at = 0ULL;
     while (at < size)
@@ -308,7 +307,7 @@ void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, un
         }
         if (!seen_before && (length != 0u))
         {
-            overseer_account_read(tally, (const char *)line, (const char *)end, run, conference);
+            overseer_account_read(tally, (const char *)line, (const char *)end, conference);
         }
     }
 }

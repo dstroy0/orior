@@ -254,7 +254,7 @@ void cli_validate_words_get(CliValidateWorkState *work);
 // the full name of each theorem that the code declares, with the namespaces open where it declares it, into the work
 // state's theorems (validate_code.c)
 void cli_validate_theorems_in(CliValidateWorkState *work);
-// each use of a flagged word as a finding. The use is as a word or the last part of a dotted name, with `@` before it
+// each use of a flagged word as a finding. The use is a word, or the last part of a dotted name, with `@` before it
 // or not (validate_code.c)
 void cli_validate_flags_in(CliValidateWorkState *work);
 

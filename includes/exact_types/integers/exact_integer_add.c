@@ -246,3 +246,49 @@ OriorExactStatus orior_exact_subtract(const OriorExactInteger *left, const Orior
 {
     return exact_add_signed(left, right, -right->sign, result);
 }
+
+void orior_exact_from_i64(embed_i64 number, OriorExactInteger *value)
+{
+    orior_exact_zero(value);
+    // Explicit cast takes the magnitude in an unsigned word. The magnitude of the least number is 2^63, and an unsigned
+    // word holds it
+    const embed_u64 magnitude = (number < 0) ? ((embed_u64)0u - (embed_u64)number) : (embed_u64)number;
+    // Explicit casts take the low limb and the high limb of the magnitude
+    value->limb[0] = (embed_u32)(magnitude & LIMB_MASK);
+    value->limb[1] = (embed_u32)(magnitude >> LIMB_BITS);
+    value->sign = (number < 0) ? -1 : ((number > 0) ? 1 : 0);
+}
+
+OriorExactStatus orior_exact_shift_left(OriorExactInteger *value, embed_u32 bits)
+{
+    const size_t used = magnitude_used(value->limb);
+    if (used == 0u)
+    {
+        return ORIOR_EXACT_OK;
+    }
+    const size_t length = (used * LIMB_BITS) - limb_leading_zeros(value->limb[used - 1u]);
+    if ((length + bits) > (size_t)ORIOR_EXACT_BITS)
+    {
+        return ORIOR_EXACT_WILL_NOT_FIT;
+    }
+    const size_t whole = bits / LIMB_BITS;
+    const embed_u32 part = bits % LIMB_BITS;
+    const size_t top = ((used + whole) < EXACT_LIMBS) ? (used + whole) : (EXACT_LIMBS - 1u);
+    // The walk goes from the top limb down. Each limb reads its two sources at its own index or below, before the walk
+    // writes them
+    size_t at = top + 1u;
+    while (at > whole)
+    {
+        at--;
+        const size_t from = at - whole;
+        const embed_u32 high = (from < used) ? value->limb[from] : 0u;
+        const embed_u32 low =
+            ((part != 0u) && (from > 0u) && ((from - 1u) < used)) ? (value->limb[from - 1u] >> (LIMB_BITS - part)) : 0u;
+        value->limb[at] = (part != 0u) ? ((high << part) | low) : high;
+    }
+    for (size_t below = 0u; below < whole; below++)
+    {
+        value->limb[below] = 0u;
+    }
+    return ORIOR_EXACT_OK;
+}

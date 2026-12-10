@@ -24,7 +24,7 @@ passes. `--cheap` names one, evaluated without hashing, asked as the first quest
 candidates it retains are ever hashed. If it prunes, the hash count drops below the scan and the ratio
 prints under one. If it is not actually necessary and drops the true winner, the positive control
 below fails, and the run reports the condition unsound instead of crediting it with a saving. That is
-the safety: a cheap condition earns a saving only by retention every winner, and the known nonce is the
+the safety: a cheap condition earns a saving only if it keeps every winner, and the known nonce is the
 witness.
 
 THE POSITIVE CONTROL
@@ -257,7 +257,7 @@ def _check():
         say("    FAIL the Python spawn does not reproduce the C spawn. The nonce numbers are not comparable")
         failed += 1
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The nonce controls cannot run")
         say("")
@@ -324,7 +324,7 @@ def main(argv):
             return 2
         widths = [int(argv[at + 1])]
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

@@ -12,16 +12,18 @@
 ## The GUI IDE
 
 **TABVLA** `tab` The GUI.
-- you drive, keyboard and mouse in the window itself, a separate terminal calling tab <thread>, xterm to one or many.
+- you drive: keyboard and mouse in the window itself, a separate terminal that calls tab <thread>, xterm to one or many.
 - 1:1 capabilities:features with Impero
 
 ## The kernel
 
 `src/cu/engine/nbody/orior/orior_core.c` holds four search arms and a dispatcher.
 
-**Every arm is sound and none is defensive.** A subset of a pattern's points is a necessary condition. No arm can lose a true occurrence. That is a proof, and nothing in the code tests for it. What no arm does is validate its arguments: `corpus`, `needle` and their lengths are used as given, with no null test and no overflow test on `corpus_len` or `needle_len`. It is bench code called from a driver that builds its own inputs.
+**Every arm is sound and none is defensive.** A subset of a pattern's points is a necessary condition. No arm can lose a true occurrence. That is a proof, and nothing in the code tests for it.
 
-**Do not put it behind untrusted input without bounding the call first.** A `needle_len` larger than `corpus_len` is handled, a `needle_len` of zero is not, and neither pointer is checked. If you reach for this from somewhere that takes input from outside, the bounds check is yours to add and belongs at your boundary.
+No arm validates its arguments. Each uses `corpus`, `needle` and their lengths as given, with no null test and no overflow test on `corpus_len` or `needle_len`. It is bench code called from a driver that builds its own inputs.
+
+**Do not put it behind untrusted input before you bound the call.** The code handles a `needle_len` larger than `corpus_len`, and not a `needle_len` of zero, and checks neither pointer. If you reach for this from somewhere that takes input from outside, the bounds check is yours to add and belongs at your boundary.
 
 **The dispatcher chooses speed and never correctness.** `orior_choose` returns an arm, every arm returns the same count, and a wrong choice costs cycles. A dispatch defect cannot produce a wrong answer.
 
@@ -31,7 +33,7 @@
 
 **They parse PDFs.** The readers run `pypdf` and `pypdfium2` over files downloaded from the web, which is a real parser surface and it is not this work's parser. Retain those dependencies current, and treat a PDF from anywhere else the way you would treat any untrusted document.
 
-**They write only under `build/`.** One exception, at a fixed path: the two generators that emit documentation write chapters under `theory/theory/Salishan/chapters/`. `python utils/maint/tree/write_survey.py` reads every script for the files it opens and reports where each one lands. That list is checked instead of remembered.
+**They write only under `build/`.** One exception, at a fixed path: the two generators that emit documentation write chapters under `theory/theory/Salishan/chapters/`. `python utils/maint/tree/write_survey.py` reads every script for the files it opens and reports where each one lands. That list comes from a check, and not from memory.
 
 ## Reporting
 

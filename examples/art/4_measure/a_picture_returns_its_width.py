@@ -69,7 +69,7 @@ def main():
         marks = strongest_lags(data, retain=6)
         if not marks:
             continue
-        live, dead = against_a_shuffle(data)
+        _live, dead = against_a_shuffle(data)
         lag, fraction, _ = recover_period(data)
 
         out.write(

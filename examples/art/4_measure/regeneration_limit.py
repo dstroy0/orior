@@ -42,6 +42,8 @@ import manifest  # noqa: E402,F401
 from measure.spectral import exponent_plane  # noqa: E402
 from representation.picture.raster import WIDTHS, as_grid  # noqa: E402
 
+ROW = "  %-16s %s\n"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 SEED = 0x51F7
@@ -112,7 +114,7 @@ def main():
     # every angle at full precision. Rounding each to a few steps around the circle is the cheaper claim
     # and it is measurable: the cost is bits for each coefficient, not one number for the set.
     out.write("  positions rounded to a few steps around the circle, amounts retained flat\n")
-    out.write("  %-16s %s\n" % ("picture", "  ".join("%9s" % ("%d bit" % bits) for bits in BITS)))
+    out.write(ROW % ("picture", "  ".join("%9s" % ("%d bit" % bits) for bits in BITS)))
     for label, grid, spectrum, amounts in gathered:
         angles = numpy.angle(spectrum)
         row = []
@@ -121,10 +123,10 @@ def main():
             rounded = numpy.round(angles / (2.0 * numpy.pi) * steps) * (2.0 * numpy.pi / steps)
             rebuilt = numpy.real(numpy.fft.ifft2(numpy.exp(1j * rounded) * amounts.mean()))
             row.append(agreement(grid, rebuilt))
-        out.write("  %-16s %s\n" % (label, "  ".join("%9.3f" % value for value in row)))
+        out.write(ROW % (label, "  ".join("%9.3f" % value for value in row)))
 
     out.write("\n  positions rounded the same way, with every amount retained\n")
-    out.write("  %-16s %s\n" % ("picture", "  ".join("%9s" % ("%d bit" % bits) for bits in BITS)))
+    out.write(ROW % ("picture", "  ".join("%9s" % ("%d bit" % bits) for bits in BITS)))
     for label, grid, spectrum, amounts in gathered:
         angles = numpy.angle(spectrum)
         row = []
@@ -133,7 +135,7 @@ def main():
             rounded = numpy.round(angles / (2.0 * numpy.pi) * steps) * (2.0 * numpy.pi / steps)
             rebuilt = numpy.real(numpy.fft.ifft2(numpy.exp(1j * rounded) * amounts))
             row.append(agreement(grid, rebuilt))
-        out.write("  %-16s %s\n" % (label, "  ".join("%9.3f" % value for value in row)))
+        out.write(ROW % (label, "  ".join("%9.3f" % value for value in row)))
     out.flush()
     return 0
 

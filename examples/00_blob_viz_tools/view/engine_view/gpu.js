@@ -269,7 +269,8 @@ EV.setRaw = (gpu, voxels, width, height, depth) => {
 
 EV.writeLayout = (gpu, values) => {
   EV.LAYOUT.forEach((name, slot) => {
-    const value = values[name] | 0;
+    // | 0 also turns undefined and NaN into 0, which Math.trunc does not
+    const value = values[name] | 0; // NOSONAR
     if (EV.SIGNED.has(name)) {
       gpu.layoutI[slot] = value;
     } else {
@@ -416,7 +417,8 @@ EV.resolveRuns = async (gpu) => {
     pass.dispatchWorkgroups(...EV.workgroups(gpu.object.header.run_total));
     pass.end();
     gpu.device.queue.submit([encoder.finish()]);
-    await gpu.device.queue.onSubmittedWorkDone();
+    // the timer reads each pass alone, and so each pass waits for the work before it to end
+    await gpu.device.queue.onSubmittedWorkDone(); // NOSONAR
     times.push(Math.round(performance.now() - began));
   }
   return times;

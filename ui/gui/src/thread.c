@@ -135,8 +135,9 @@ typedef struct
     // the mouse's raw input and the pointer's lock as last ordered of the system
     int raw_ordered;
     int lock_ordered;
-    // the moves to the next monitor ordered of the system
+    // the moves to the next monitor ordered of the system, and each minimize that a command asked for, as ordered
     unsigned int displays_ordered;
+    unsigned int minimized_ordered;
 } CliView;
 
 static CliView s_view;
@@ -452,11 +453,18 @@ void cli_view_event(const CliViewThreadCfg *args)
     }
 }
 
+// One call of view_resize_written_job: the size that the system's thread gave, which the job reads
+typedef struct
+{
+    const CliViewResizeCfg *args;
+} ViewResizeWritten;
+
 // the job that writes a size into the resize of its surface. A size after the last size of a resize begins a new one
 static void view_resize_written_job(void *context)
 {
-    // Explicit cast reads the context as the size that the system's thread gave
-    const CliViewResizeCfg *const args = (const CliViewResizeCfg *)context;
+    // Explicit cast reads the context as the record of the call
+    const ViewResizeWritten *const call = (const ViewResizeWritten *)context;
+    const CliViewResizeCfg *const args = call->args;
     CliViewResize *const record = &s_view_resizes[args->surface];
     record->fresh = record->fresh || !record->sizing;
     record->sizing = args->sizing;
@@ -469,8 +477,9 @@ static void view_resize_written_job(void *context)
 
 void cli_view_resize(const CliViewResizeCfg *args)
 {
-    // Explicit cast passes the size as the job's context, which the job reads and does not change
-    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, (void *)args);
+    // the job reads the size through a record of the call, and so the size stays read only
+    ViewResizeWritten call = {args};
+    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, &call);
     (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
 }
@@ -644,6 +653,9 @@ static void view_event(const ViewThreadCtx *args)
         break;
     case CLI_VIEW_EVENT_MOTION:
         EMBED_CALL(gui_window_reduced.motion_wish, GuiWindowReducedCfg, .window = window, .reduced = args->event->flag);
+        break;
+    case CLI_VIEW_EVENT_SCHEME:
+        EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = window, .light = args->event->flag);
         break;
     case CLI_VIEW_EVENT_PRESENTED:
         EMBED_CALL(view_presented, ViewThreadCtx, .surface = args->event->surface);
@@ -1227,6 +1239,13 @@ static void view_display_follow(void)
            EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
     {
         s_view.displays_ordered += 1u;
+    }
+    // each minimize that a command asked for, in the same way
+    const CliViewOrder minimized = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_MINIMIZE};
+    while ((s_view.minimized_ordered != window->minimized_asked) &&
+           EMBED_CALL(view_order_write, ViewThreadCtx, .order = &minimized))
+    {
+        s_view.minimized_ordered += 1u;
     }
 }
 

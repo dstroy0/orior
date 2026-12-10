@@ -117,7 +117,10 @@ EV.paintCounts = (app) => {
   ]);
 };
 
-EV.focusCell = (app) => (app.hover ? app.hover - 1 : app.chosen.size ? [...app.chosen][0] : -1);
+EV.focusCell = (app) => {
+  if (app.hover) return app.hover - 1;
+  return app.chosen.size ? [...app.chosen][0] : -1;
+};
 
 EV.paintDims = (app) => {
   const object = app.object;
@@ -216,13 +219,24 @@ EV.paintLineage = (app) => {
       const words = members.slice(0, displayedPerFrame).map((one) => {
         const children = object.forward.start[one + 1] - object.forward.start[one];
         const onward = object.frames[10 * frame + 8] > 0;
-        const mark =
-          children >= 2 ? (human ? " divides" : " /2+") : onward && children === 0 ? (human ? " ends" : " end") : "";
+        let mark;
+        if (children >= 2) {
+          mark = human ? " divides" : " /2+";
+        } else if (onward && children === 0) {
+          mark = human ? " ends" : " end";
+        } else {
+          mark = "";
+        }
         return human
           ? `#${one} (${EV.grouped(object.cells[4 * one])})${mark}`
           : `${one}:${object.cells[4 * one]}${mark}`;
       });
-      const rest = more > 0 ? (human ? `, and ${more} more` : `, +${more}`) : "";
+      let rest;
+      if (more > 0) {
+        rest = human ? `, and ${more} more` : `, +${more}`;
+      } else {
+        rest = "";
+      }
       return [human ? `frame ${frame + 1}` : `f${frame}`, words.join(", ") + rest];
     });
   EV.table(EV.$("lineageTable"), rows);
@@ -266,13 +280,14 @@ EV.paintReview = (app) => {
     ...object.review.slice(0, 80).map((item) => {
       const entry = document.createElement("li");
       const cells = item.cells.map((one) => `#${one}`).join(" to ");
-      entry.textContent =
-        item.text ||
-        (item.type === "max linked"
-          ? `${cells}, ${item.degree} links, frame ${item.frame + (human ? 1 : 0)}`
-          : item.type === "largest"
-            ? `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${item.frame + (human ? 1 : 0)}`
-            : `${item.type}: ${cells}, frame ${item.frame + (human ? 1 : 0)}`);
+      const frame = item.frame + (human ? 1 : 0);
+      let told = `${item.type}: ${cells}, frame ${frame}`;
+      if (item.type === "max linked") {
+        told = `${cells}, ${item.degree} links, frame ${frame}`;
+      } else if (item.type === "largest") {
+        told = `${cells}, ${EV.grouped(item.voxels)} voxels, frame ${frame}`;
+      }
+      entry.textContent = item.text || told;
       entry.className = item.type === "wrong" || item.type === "no link" || item.type === "control" ? "bad" : "";
       entry.addEventListener("click", () => {
         EV.goTo(app, item.frame);
@@ -384,7 +399,7 @@ EV.paintTags = (app) => {
       x += guess + 8;
     }
     const pin = app.pins.get(target.cell);
-    target.place = pin ? pin : target.place;
+    target.place = pin || target.place;
   }
   for (let pass = 0; pass < 4 && !app.view.ride; pass += 1) {
     for (let one = 0; one + 1 < targets.length; one += 1) {
@@ -447,16 +462,18 @@ EV.paintLines = (app) => {
   const header = app.object.header;
   const human = EV.human();
   const sliceZ = app.view.slice_z < 0 ? header.depth >> 1 : Math.min(app.view.slice_z, header.depth - 1);
-  EV.$("where").textContent = human
-    ? `frame ${app.frame + 1} of ${header.frames}` +
-      (app.view.slice
-        ? app.view.map === "projection"
-          ? " · map: the whole volume from above"
-          : ` · map: layer ${sliceZ + 1} of ${header.depth}`
-        : "") +
+  let mapNote = "";
+  if (app.view.slice) {
+    mapNote = app.view.map === "projection" ? " · map: the whole volume from above" : ` · map: layer ${sliceZ + 1} of ${header.depth}`;
+  }
+  if (human) {
+    EV.$("where").textContent = `frame ${app.frame + 1} of ${header.frames}` +
+      mapNote +
       ` · ${app.chosen.size} chosen` +
-      (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`)
-    : `F=${app.frame} p=${app.progress} turn=${app.live.turn >> 4} tilt=${app.live.tilt >> 4} zoom=${app.live.zoom} spread=${app.live.spread} z=${sliceZ} drawn=${app.drawn}`;
+      (app.view.vsync ? "" : ` · ${app.fps || 0} frames/s`);
+  } else {
+    EV.$("where").textContent = `F=${app.frame} p=${app.progress} turn=${app.live.turn >> 4} tilt=${app.live.tilt >> 4} zoom=${app.live.zoom} spread=${app.live.spread} z=${sliceZ} drawn=${app.drawn}`;
+  }
   const work = app.workMs.length ? app.workMs.reduce((sum, one) => sum + one, 0) / app.workMs.length : 0;
   EV.$("rate").textContent =
     `work ${work.toFixed(1)} ms mean of ${app.workMs.length} · compact ${app.compactMs} ms · resolve ${app.resolveMs.join("/")} ms\nstream ${app.object.streamMs} ms · compile ${app.gpu.compileMs} ms · drawn ${EV.grouped(app.drawn)} · ${app.fps || 0} frames/s, vsync ${app.view.vsync ? "on" : "off"}`;
@@ -477,7 +494,7 @@ EV.afterRender = (app, regions) => {
   // The right column stops above the slice when the slice shows.
   const ratio = window.devicePixelRatio || 1;
   const right = EV.$("right");
-  const bottom = regions && regions.slice ? Math.floor(regions.slice[1] / ratio) - 12 : window.innerHeight - 80;
+  const bottom = regions?.slice ? Math.floor(regions.slice[1] / ratio) - 12 : window.innerHeight - 80;
   right.style.maxHeight = `${Math.max(120, bottom - 12)}px`;
   EV.paintTags(app);
   EV.paintLightHandles(app);

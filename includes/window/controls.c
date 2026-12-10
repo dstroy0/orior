@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// controls.c: the three window controls at the top menu's right end, each its glyph in a box of GUI_CONTROL_GLYPH
-// pixels centred in its button under its bead: minimize a line across the middle, maximize a square, close two
-// diagonals, as the page's icons draw them
+// controls.c: the three window controls at the right end of the top menu. Each is its glyph in a box of
+// GUI_CONTROL_GLYPH pixels, centered in its button under its bead. Minimize is a line across the middle, maximize a
+// square, and close two diagonals, as the icons of the page draw them
 #include "controls.h"
 #include "lights.h"
 
@@ -49,7 +49,8 @@ EMBED_INLINE void controls_beads_positioned(const GuiControlsRasterCfg *args)
         cells[which] = (GuiRect){button.x + ((button.width - side) / 2) - pad, rest_y, 0, 0};
     }
     GuiLight lights[GUI_LIGHTS_MAX];
-    const unsigned int light_count = EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = frame);
+    const unsigned int light_count =
+        EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = frame);
     // the sides are a few pixels, which an unsigned int holds; the atlas's pixels over the third segment of the
     // block's bead part
     const GuiButtonsBakeCfg sizes = {.width = (unsigned int)side,
@@ -60,8 +61,8 @@ EMBED_INLINE void controls_beads_positioned(const GuiControlsRasterCfg *args)
     unsigned char *const span = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BEAD, .segment = 2u,
                                            .bytes = gui_buttons_bake_table.bytes(&sizes));
     (void)EMBED_CALL(gui_buttons_bake_table.bake, GuiButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,
-                     .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach, .cells = cells,
-                     .tools = sizes.tools, .lights = lights, .light_count = light_count,
+                     .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach,
+                     .cells = cells, .tools = sizes.tools, .lights = lights, .light_count = light_count,
                      .pixels = (GuiColor *)(void *)span);
 }
 
@@ -75,7 +76,8 @@ void gui_controls_draw(const GuiControlsRasterCfg *args)
     const GuiColor text_color = GUI_FRAME_FADED(args->palette->status_text, args->frame->controls_alpha);
     // each control's bead is on the top menu tools' side, centred on the control, as faded as its glyph
     const int side = args->frame->top_menu_tools.height;
-    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_PAD, .scale = args->frame->scale);
+    const int pad =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_PAD, .scale = args->frame->scale);
     for (unsigned int which = GUI_CONTROL_MINIMIZE; which <= GUI_CONTROL_CLOSE; which += 1u)
     {
         const GuiRect button = EMBED_CALL(controls_button, ControlsCtx, .frame = args->frame, .which = which);

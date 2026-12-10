@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// page.c: a listing read, the page it prints on, and the listing arranged in pages, each line with its number and a
-// long line going on under itself
+// page.c: the read of a listing, the page that it prints on, and the layout of the listing in pages. Each line has its
+// number, and a long line goes on under itself
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
@@ -34,8 +34,8 @@ void cli_print_alloc(void)
     const unsigned long long piece_bytes = (unsigned long long)CLI_PRINT_PIECES * sizeof(CliPrintPiece);
     const unsigned long long character_bytes = (unsigned long long)CLI_PRINT_CHARACTERS * sizeof(unsigned int);
     const unsigned long long list_bytes = line_bytes + run_bytes + row_bytes + piece_bytes + character_bytes;
-    // the work state and its lists are the printer's own for as long as printing is, at their max, so they
-    // are fixed outside the pool, where they punch no hole in the persistent tier
+    // the work state and its lists belong to the printer for the whole print, at their max. They lie outside the pool
+    // because there they punch no hole in the persistent tier
     static CliPrintWorkState s_state;
     static char s_lists[((unsigned long long)CLI_PRINT_LINES * sizeof(CliPrintLine)) +
                         ((unsigned long long)CLI_PRINT_RUNS * sizeof(CliPrintRun)) +
@@ -218,7 +218,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
         }
         listing_at->lines += 1u;
     }
-    // the characters a run is arranged from, a place for each byte of the longest run and its end
+    // the characters of a run, a place for each byte of the longest run and its end
     full = full || ((longest + 1u) > s_work_state->characters_capacity);
     if (full)
     {
@@ -406,7 +406,7 @@ int cli_print_prints(const CliPrintCfg *args)
     return EMBED_CALL(cli_parts, PageCtx, .layout = args->layout, .each = cli_prints_part, .context = &page) != 0;
 }
 
-// The ranges stored as they are read
+// The ranges, stored as the read finds them
 typedef struct
 {
     int *low;
@@ -450,7 +450,7 @@ static int cli_range_part(const CliEachFromDashToCfg *args)
     }
     if (ranges->count < ranges->capacity)
     {
-        // each is below the max an int represents, checked as it was read
+        // each is below the max of an int, which the read checked
         ranges->low[ranges->count] = (int)low;
         ranges->high[ranges->count] = (int)high;
         ranges->count += 1u;
@@ -494,7 +494,7 @@ void cli_print_color(const CliPrintTextCfg *args)
     }
 }
 
-// The piece being made ended where it contains text: put after the row's pieces
+// The end of the current piece where it holds text: it goes after the pieces of the row
 EMBED_INLINE void cli_piece_append(const PageCtx *args)
 {
     if (args->piece->length == 0u)
@@ -514,7 +514,7 @@ EMBED_INLINE void cli_piece_append(const PageCtx *args)
     args->piece->length = 0u;
 }
 
-// the row being made put after the rows, and a row with no number begun after it
+// the current row after the rows, and a new row with no number after it
 EMBED_INLINE void cli_row_append(const PageCtx *args)
 {
     if (args->positioned->rows < args->positioned->rows_capacity)
@@ -532,7 +532,7 @@ EMBED_INLINE void cli_row_append(const PageCtx *args)
     args->row->pieces = 0u;
 }
 
-// one character put after the piece being made, in UTF-8 among the layout's texts
+// one character after the current piece, in UTF-8 among the texts of the layout
 EMBED_INLINE void cli_character_append(const PageCtx *args)
 {
     unsigned int character = args->character;
@@ -555,8 +555,8 @@ EMBED_INLINE void cli_character_append(const PageCtx *args)
     args->piece->length += (unsigned int)line.at;
 }
 
-// the columns the line numbers of `listing_read` take: the digits of the widest and two after them, none where no line
-// is numbered
+// the columns of the line numbers of `listing_read`: the digits of the widest and two after them, none where no line
+// has a number
 EMBED_INLINE unsigned long long cli_number_columns(const PageCtx *args)
 {
     unsigned long long widest = 0ULL;
@@ -574,8 +574,8 @@ EMBED_INLINE unsigned long long cli_number_columns(const PageCtx *args)
     return (widest == 0ULL) ? 0ULL : (digits + 2ULL);
 }
 
-// the character `character` positioned after the piece being made at `*column`: a tab as spaces to the next multiple of
-// `tab`, a control character as nothing, else the character itself, the row broken where it reaches `columns`
+// the character `character` after the current piece at `*column`. A tab is spaces to the next multiple of `tab`, a
+// control character is nothing, else the character itself. The row breaks where it reaches `columns`
 EMBED_INLINE void cli_character_positioned(const PageCtx *args)
 {
     const unsigned int character = args->character;

@@ -86,7 +86,8 @@ EV.streamInto = async (reader, landing, at, limit, head) => {
       landing.set(value.subarray(0, Math.min(value.length, limit - place)), place);
     }
     written += value.length;
-    ({ value, done } = await reader.read());
+    // a stream gives its chunks in order, and each read waits for the one before
+    ({ value, done } = await reader.read()); // NOSONAR
   }
   return written;
 };

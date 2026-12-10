@@ -6,7 +6,7 @@
 // many times as the kernel writes it. Where nvcc writes an operation that no form of sass.krs writes, sass.krs falls
 // short. The record counts the kernels that hold each such operation.
 //
-// Given the run of `orior protocol stick engine`, the reader compares each kernel that the run writes through cu.krs
+// Given the run of `imp protocol stick engine`, the reader compares each kernel that the run writes through cu.krs
 // and sass.krs against nvcc's. It compares the operations nvdisasm reads back from the kernel's encodings against the
 // operations of nvcc's listing. A kernel is at parity where the two are the same multiset. The reader also checks the
 // read back against the kernel's own text, instruction by instruction. The assembler and the disassembler then agree
@@ -410,7 +410,7 @@ int program_main(int argc, char **argv)
     VerbaLinea *const line = &s_record.line;
     const size_t prefix = sizeof(s_prefix) - 1u;
     mmgr_line_put(line, "# The measuring stick: nvcc's listing, the answer key\n\n");
-    mmgr_line_put(line, "Written by `orior protocol stick` whole on every run. Each kernel of the measuring stick "
+    mmgr_line_put(line, "Written by `imp protocol stick` whole on every run. Each kernel of the measuring stick "
                         "(measuring_stick.py), every function of the CUDA language in a kernel of its own, is compiled "
                         "by nvcc for sm_86 and read here. What the engine builds for each function is compared against "
                         "it, a kernel at parity where the engine's code uses the same operations as nvcc's, each as "

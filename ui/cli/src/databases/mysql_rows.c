@@ -400,7 +400,7 @@ int cli_mysql_rows(const CliMysqlFailureCfg *args)
                 return 0;
             }
             VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-            cli_message_put(&(CliMessageCfg){.id = ((read == 1ULL)) ? "mysql-rows.row-read" : "mysql-rows.rows-read",
+            cli_message_put(&(CliMessageCfg){.id = (read == 1ULL) ? "mysql-rows.row-read" : "mysql-rows.rows-read",
                                              .out = &out,
                                              .number_names = (const char *const[]){"read"},
                                              .numbers = (const unsigned long long[]){(unsigned long long)(read)},

@@ -695,7 +695,7 @@ typedef struct
 static void cli_tree_path_list_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliTreeJobTreePathList *const call = (CliTreeJobTreePathList *)context;
+    const CliTreeJobTreePathList *const call = (const CliTreeJobTreePathList *)context;
     cli_tree_path_list_run(call->args);
 }
 
@@ -775,7 +775,7 @@ typedef struct
 static void cli_tree_files_count_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliTreeJobTreeFilesCount *const call = (CliTreeJobTreeFilesCount *)context;
+    const CliTreeJobTreeFilesCount *const call = (const CliTreeJobTreeFilesCount *)context;
     cli_tree_files_count_run(call->args);
 }
 

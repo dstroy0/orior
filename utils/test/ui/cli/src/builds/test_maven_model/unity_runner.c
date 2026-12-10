@@ -14,6 +14,14 @@ extern void test_a_property_completes_after_its_dot(void);
 extern void test_a_scope_completes(void);
 extern void test_a_compiler_property_completes_inside_the_properties(void);
 extern void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are(void);
+extern void test_a_poms_model_takes_its_parents_properties_profiles_and_managed_dependencies(void);
+extern void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_at_all(void);
+extern void test_an_empty_pom_or_one_the_pool_cannot_read_gives_its_model_what_it_can(void);
+extern void test_the_names_that_maven_gives_a_pom_are_free(void);
+extern void test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven(void);
+extern void test_settings_with_no_repository_in_them_give_the_homes_own(void);
+extern void test_a_parent_that_names_too_little_or_too_much_is_not_found(void);
+extern void test_properties_and_dependencies_the_model_cannot_hold_are_left_out(void);
 
 
 /*=======Mock Management=====*/
@@ -95,18 +103,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_poms_model_takes_its_parents_properties_profiles_and_managed_dependencies");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_at_all");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_pom_or_one_the_pool_cannot_read_gives_its_model_what_it_can");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_names_that_maven_gives_a_pom_are_free");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_with_no_repository_in_them_give_the_homes_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parent_that_names_too_little_or_too_much_is_not_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_properties_and_dependencies_the_model_cannot_hold_are_left_out");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/builds/test_maven_model/test_maven_model.c");
-  run_test(test_group_id_is_offered_as_a_snippet, "test_group_id_is_offered_as_a_snippet", 68);
-  run_test(test_a_closing_tag_is_offered, "test_a_closing_tag_is_offered", 76);
-  run_test(test_a_property_completes_after_its_dot, "test_a_property_completes_after_its_dot", 83);
-  run_test(test_a_scope_completes, "test_a_scope_completes", 90);
-  run_test(test_a_compiler_property_completes_inside_the_properties, "test_a_compiler_property_completes_inside_the_properties", 95);
-  run_test(test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are, "test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are", 101);
+  run_test(test_group_id_is_offered_as_a_snippet, "test_group_id_is_offered_as_a_snippet", 142);
+  run_test(test_a_closing_tag_is_offered, "test_a_closing_tag_is_offered", 150);
+  run_test(test_a_property_completes_after_its_dot, "test_a_property_completes_after_its_dot", 157);
+  run_test(test_a_scope_completes, "test_a_scope_completes", 164);
+  run_test(test_a_compiler_property_completes_inside_the_properties, "test_a_compiler_property_completes_inside_the_properties", 169);
+  run_test(test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are, "test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are", 175);
+  run_test(test_a_poms_model_takes_its_parents_properties_profiles_and_managed_dependencies, "test_a_poms_model_takes_its_parents_properties_profiles_and_managed_dependencies", 280);
+  run_test(test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_at_all, "test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_at_all", 311);
+  run_test(test_an_empty_pom_or_one_the_pool_cannot_read_gives_its_model_what_it_can, "test_an_empty_pom_or_one_the_pool_cannot_read_gives_its_model_what_it_can", 373);
+  run_test(test_the_names_that_maven_gives_a_pom_are_free, "test_the_names_that_maven_gives_a_pom_are_free", 403);
+  run_test(test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven, "test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven", 415);
+  run_test(test_settings_with_no_repository_in_them_give_the_homes_own, "test_settings_with_no_repository_in_them_give_the_homes_own", 451);
+  run_test(test_a_parent_that_names_too_little_or_too_much_is_not_found, "test_a_parent_that_names_too_little_or_too_much_is_not_found", 469);
+  run_test(test_properties_and_dependencies_the_model_cannot_hold_are_left_out, "test_properties_and_dependencies_the_model_cannot_hold_are_left_out", 519);
 
   return UNITY_END();
 }

@@ -701,7 +701,7 @@ typedef struct
 static void cli_servers_slice_close_stored_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliSlicesJobServersSliceClose *const call = (CliSlicesJobServersSliceClose *)context;
+    const CliSlicesJobServersSliceClose *const call = (const CliSlicesJobServersSliceClose *)context;
     cli_servers_slice_close_stored(call->args);
 }
 
@@ -721,7 +721,7 @@ typedef struct
 static void cli_servers_slice_close_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliSendJobServersSliceClose *const call = (CliSendJobServersSliceClose *)context;
+    const CliSendJobServersSliceClose *const call = (const CliSendJobServersSliceClose *)context;
     cli_servers_slice_close_run(call->args);
 }
 

@@ -168,12 +168,8 @@ int qasm_lex(QasmParser *parser)
             end += 1u;
             token->type = QASM_TOKEN_STRING;
         }
-        else if ((c == '-') && ((at + 1u) < length) && (text[at + 1u] == '>'))
-        {
-            end = at + 2u;
-            token->type = QASM_TOKEN_SYMBOL;
-        }
-        else if ((c == '=') && ((at + 1u) < length) && (text[at + 1u] == '='))
+        else if (((at + 1u) < length) &&
+                 (((c == '-') && (text[at + 1u] == '>')) || ((c == '=') && (text[at + 1u] == '='))))
         {
             end = at + 2u;
             token->type = QASM_TOKEN_SYMBOL;

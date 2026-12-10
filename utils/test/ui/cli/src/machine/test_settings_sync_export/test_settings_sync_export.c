@@ -74,7 +74,7 @@ static void repository_created(void)
     file_written("repo/themes/Gone.json", "{}");
 }
 
-// the home sent to the repository, its report NUL-terminated in s_out: whether it was sent
+// a send of the home to the repository, its report NUL-terminated in s_out: whether the send worked
 static int repository_sent(void)
 {
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};

@@ -14,7 +14,8 @@ static int folder_watch_descriptor(unsigned long long retained)
     return (int)retained;
 }
 
-void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+void folder_watch_folder_put(CliFolderWatch *watch, const char *path) // NOSONAR
 {
     (void)kernel_inotify_add_watch(folder_watch_descriptor(watch->notified), path,
                                    KERNEL_IN_CREATE | KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM | KERNEL_IN_MOVED_TO |
@@ -39,6 +40,7 @@ static int folder_watch_waited(const CliFolderWatch *watch, int timeout_ms)
     char answer[4096];
     while (kernel_read(inotify, answer, sizeof(answer)) > 0)
     {
+        // each read drops the events that wait, and the loop ends at the first read that finds none
     }
     return 1;
 }
@@ -88,13 +90,15 @@ int folder_watch_opened(CliFolderWatch *watch)
     return 1;
 }
 
-void folder_watch_stop_sent(CliFolderWatch *watch)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+void folder_watch_stop_sent(CliFolderWatch *watch) // NOSONAR
 {
     const unsigned long long one = 1ULL;
     (void)kernel_write(folder_watch_descriptor(watch->stopped), &one, sizeof(one));
 }
 
-void folder_watch_closed(CliFolderWatch *watch)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+void folder_watch_closed(CliFolderWatch *watch) // NOSONAR
 {
     kernel_close(folder_watch_descriptor(watch->stopped));
 }

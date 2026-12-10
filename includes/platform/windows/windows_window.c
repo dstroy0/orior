@@ -85,6 +85,8 @@ struct GuiSystem
     // whether the window reads the raw input of the mouse, and whether the window locks the pointer in its middle
     int raw;
     int locked;
+    // whether the compositor keeps the window out of sight until the window's first frame shows in it
+    int cloaked;
 };
 // the message another thread posts to wake the window's thread
 #define GUI_WAKE_MESSAGE (WM_APP + 1u)
@@ -863,12 +865,17 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         return 0;
     }
-    case WM_SETTINGCHANGE:
-        if (pixel_width == SPI_SETCLIENTAREAANIMATION)
+    case WM_SETTINGCHANGE: {
+        // The system names the area of a change of its colors ImmersiveColorSet. The light or dark scheme is one
+        // such change. Explicit cast reads the message's word as that name, where it gives one
+        const wchar_t *const area = (const wchar_t *)low;
+        const int colors = (area != NULL) && (lstrcmpW(area, L"ImmersiveColorSet") == 0);
+        if ((pixel_width == SPI_SETCLIENTAREAANIMATION) || colors)
         {
             system->events->motion(system->context);
         }
         return 0;
+    }
     case WM_GETMINMAXINFO: {
         // The least size that a drag gives the window. It is the size that an owned window opened at, else the least
         // of the main window, at the scale of its monitor. A size at a scale is far inside a LONG
@@ -1229,7 +1236,22 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     // the compositor rounds the window's corners and draws its one-pixel border in the system's color
     const DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_ROUND;
     DwmSetWindowAttribute(system->window, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    // The window has no pixels of its own until its first frame, and the system fills such a window with white. The
+    // compositor keeps the window out of sight until that frame shows
+    const BOOL cloak = TRUE;
+    system->cloaked = SUCCEEDED(DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, sizeof(cloak)));
     return system;
+}
+
+// the window put in sight after its first frame shows in it
+static void system_uncloaked(GuiSystem *system)
+{
+    if (system->cloaked)
+    {
+        const BOOL cloak = FALSE;
+        DwmSetWindowAttribute(system->window, DWMWA_CLOAK, &cloak, sizeof(cloak));
+        system->cloaked = 0;
+    }
 }
 
 GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
@@ -1341,6 +1363,7 @@ void gui_system_present(const GuiSystemRasterCfg *args)
                    .rows = args->raster->height);
         ReleaseDC(args->system->window, context);
     }
+    system_uncloaked(args->system);
 }
 
 void gui_system_present_part(const GuiSystemRasterCfg *args)
@@ -1349,6 +1372,7 @@ void gui_system_present_part(const GuiSystemRasterCfg *args)
     // the device copies and presents the part alone, and the system's drawing calls write the part where it cannot
     if (EMBED_CALL(system_flip, SystemWindowsCtx, .system = args->system, .raster = args->raster, .part = args->part))
     {
+        system_uncloaked(args->system);
         return;
     }
     if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part) && (args->part.y >= 0))
@@ -1599,6 +1623,17 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
     (void)args;
     BOOL animates = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0u, &animates, 0u) && !animates;
+}
+
+int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+{
+    (void)args;
+    DWORD light = 0u;
+    DWORD size = sizeof(light);
+    const LSTATUS read =
+        RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &size);
+    return (read == ERROR_SUCCESS) && (light != 0u);
 }
 
 int gui_system_scale(const GuiSystemPositionCfg *args)

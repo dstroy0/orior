@@ -391,7 +391,8 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     *title = EMBED_CALL(cli_pieces_init, NotebookCtx, .json = json, .start = from);
 }
 
-// a script of `%%` cells read: the lines before the first its header, each cell from its mark to the next
+// A script of `%%` cells read. Each cell goes from its mark to the next. The comment and blank lines before the first
+// mark or the first line of code are the header. Code before the first mark is a code cell with no title
 EMBED_INLINE unsigned int cli_script_read(const NotebookCtx *args)
 {
     CliJson *json = args->json;
@@ -431,6 +432,19 @@ EMBED_INLINE unsigned int cli_script_read(const NotebookCtx *args)
             EMBED_CALL(cli_mark_read, NotebookCtx, .json = json, .rest = rest, .end = stop, .type_pointer = &type,
                        .title_pointer = &title);
             body = next;
+            body_end = next;
+        }
+        else if ((type == CLI_JSON_NONE) &&
+                 (cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(stop - at), .other = CLI_TEXT_WHITE}) <
+                  (size_t)(stop - at)) &&
+                 (EMBED_CALL(cli_on_mark, NotebookCtx, .from = at, .to = stop, .mark = comment) == NULL))
+        {
+            // the first line of code before any mark begins a code cell with no title, and the header ends before it
+            header_end = at;
+            type = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                              .json = json, .text = "code", .length = 4ULL);
+            title = EMBED_CALL(cli_pieces_init, NotebookCtx, .json = json, .start = json->used);
+            body = at;
             body_end = next;
         }
         else if (type != CLI_JSON_NONE)

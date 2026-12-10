@@ -733,11 +733,18 @@ int cli_lsp_alive(const CliLspContextCfg *args)
     return look.flag;
 }
 
+// One call of lsp_complaint_read_job: the arguments, which the job reads
+typedef struct
+{
+    const CliLspPathOutCfg *args;
+} LspComplaintRead;
+
 // the job that puts the last line that the server wrote to its errors into the caller's line
 static void lsp_complaint_read_job(void *context)
 {
-    // Explicit cast reads the context as the arguments of the read
-    const CliLspPathOutCfg *const args = (const CliLspPathOutCfg *)context;
+    // Explicit cast reads the context as the call that the job runs
+    const LspComplaintRead *const call = (const LspComplaintRead *)context;
+    const CliLspPathOutCfg *const args = call->args;
     unsigned long long end = args->lsp->complaint_size;
     while ((end > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
@@ -753,8 +760,9 @@ static void lsp_complaint_read_job(void *context)
 
 void cli_lsp_complaint(const CliLspPathOutCfg *args)
 {
-    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
-    cli_job_ring_run(&args->lsp->store, lsp_complaint_read_job, (void *)args);
+    // the job reads the arguments through a record of the call, and so the arguments stay read only
+    LspComplaintRead call = {args};
+    cli_job_ring_run(&args->lsp->store, lsp_complaint_read_job, &call);
 }
 
 void cli_lsp_end(const CliLspCtx *args)

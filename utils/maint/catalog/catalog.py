@@ -2,43 +2,46 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Give every example a catalog number, and retain it.
+# Give each example a catalog number, and keep it.
 #
-#   python utils/maint/catalog/catalog.py            what is registered and what is not
-#   python utils/maint/catalog/catalog.py --assign   number the new ones and write it into their headers
-#   python utils/maint/catalog/catalog.py --check    fail where a header and the registry disagree
-#   python utils/maint/catalog/catalog.py --header   give a file with no license header one. --assign
-#                                              has a line to write its number under
+#   python utils/maint/catalog/catalog.py            the registered examples, and the rest.
+#
+#   python utils/maint/catalog/catalog.py --assign   number the new ones, and write it into their headers.
+#
+#   python utils/maint/catalog/catalog.py --check    fail where a header and the registry disagree.
+#
+#   python utils/maint/catalog/catalog.py --header   give a file with no license header one. Then --assign
+#                                              has a line for its number.
 #
 # WHY A NUMBER AND NOT A PATH
 #
 # The theory research papers cite examples, and a path is the wrong identifier for that. A file that moves
-# breaks every citation to it, and this tree has already reorganized examples once, from
-# examples/language_testing/natural_languages into examples/language/4_measure, leaving 190 of 252
-# cited paths pointing at nothing. A catalog number survives a move. At 98 examples the paths were
-# still followable by hand; at a thousand they will not be.
+# breaks each citation to it. This tree already moved its examples once, from
+# examples/language_testing/natural_languages into examples/language/4_measure, and left 190 of 252
+# cited paths with no target. A catalog number survives a move. At 98 examples a person could still
+# follow the paths by hand; at a thousand nobody can.
 #
-# HOW A NUMBER IS BUILT
+# HOW THE TOOL BUILDS A NUMBER
 #
 #   LNG-4-012      domain, pipeline stage, ordinal within that pair
 #
-# The domain is the directory under examples/ and the stage is the numbered directory under it, and
-# a reader knows where to look before opening the registry. The ordinal is assigned once.
+# The domain is the directory under examples/, and the stage is the numbered directory under it. A
+# reader knows where to look before the registry opens. The tool gives the ordinal once.
 #
-# ASSIGNED ONCE, NEVER RECOMPUTED
+# GIVEN ONCE, NEVER COMPUTED AGAIN
 #
-# catalog.tsv is the registry and it is append only. Numbering alphabetically on every run would be
-# simpler and would be wrong: one example added at the head of a directory would renumber everything
-# after it and silently invalidate every citation already written down. A new file takes the next
-# free ordinal in its own domain and stage. A deleted file retains its number, retired and never
-# reissued. A citation to it then resolves to a retirement instead of to another file.
+# The file catalog.tsv is the registry, and it only grows at its end. An alphabetical number on each
+# run would be simpler, and wrong. One example added at the head of a directory would renumber all
+# after it, and silently break each citation already on paper. A new file takes the next free
+# ordinal in its own domain and stage. A deleted file keeps its number, retired and never given
+# again. A citation to it then resolves to a retirement, and not to another file.
 #
-# A MOVE RETAINS THE NUMBER AND CHANGES THE PREFIX
+# A MOVE KEEPS THE NUMBER AND CHANGES THE PREFIX
 #
-# Those disagree, and the registry retains the number it issued. An example that moves from one domain
-# to another is the same example. --assign updates the path against the existing number and
-# leaves the number alone, prefix included. The prefix says where it was first filed; the path in
-# the registry says where it is.
+# Those disagree, and the registry keeps the number that it gave. An example that moves from one
+# domain to another is the same example. The flag --assign updates the path against the number that it
+# has, and leaves the number alone, prefix included. The prefix says where it first went; the path
+# in the registry says where it is.
 
 import io
 import os
@@ -51,17 +54,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _repository_root():
-    """This repository, asked of git and not inferred from a marker directory.
+    """This repository, as git answers it, and not as a marker directory suggests.
 
-    A marker the repository produces, such as build/, is absent from a linked worktree and a
-    never-built clone, and a climb to it can pass this root and land in another checkout whose paths
-    look valid. A marker infers the root. Git answers it. The climb below serves only an exported tree
-    with no git directory. It looks for src/cu/engine, which the repository tracks and every checkout
-    of it holds.
+    A marker that the repository makes, such as build/, is absent from a linked worktree and from a
+    clone that nobody built. A climb to it can pass this root and land in another checkout whose
+    paths look valid. A marker infers the root. Git answers it. The climb below serves only an
+    exported tree with no git directory. It looks for src/cu/engine, which the repository tracks and
+    each checkout of it holds.
 
-    Git's own variables are cleared first. Inside a hook GIT_DIR is exported, and a rev-parse that
-    inherits it answers about that repository and not about the directory it was asked from,
-    returning the current directory instead of the root.
+    The call clears the own variables of git first. Inside a hook, GIT_DIR is in the environment. A
+    rev-parse that inherits it answers about that repository, and not about the directory of the
+    question. It returns the current directory in place of the root.
     """
     start = os.path.dirname(os.path.abspath(__file__))
     environment = dict(os.environ)
@@ -101,7 +104,7 @@ ROOT = _repository_root()
 EXAMPLES = os.path.join(ROOT, "examples")
 REGISTRY = os.path.join(HERE, "catalog.tsv")
 
-# Three characters per domain, which lets a number be read without the registry open.
+# Three characters per domain, which lets a reader read a number without the registry open.
 DOMAIN = {
     "00_blob_viz_tools": "VIZ",
     "0_experimental": "EXP",
@@ -118,29 +121,28 @@ DOMAIN = {
     "source": "SRC",
 }
 
-# CEL, GAM and EXP were added after seventeen examples had already been written carrying numbers
-# their authors minted by pattern. A domain absent from this table makes slot_of return None, the
-# file reports as NO DOMAIN and not numbered, and the hand-written header sits there looking issued.
-# Two sessions did that independently and neither was told by anything until --check was run.
-# That is the argument for running it instead of copying the shape of a number that is already there.
-# CHM joined the same way, after three chemistry examples landed with no number and --check
-# failed on main naming them.
+# CEL, GAM and EXP came in after seventeen examples already carried numbers that their authors
+# minted by pattern. A domain absent from this table makes slot_of return None. The file then reports
+# as NO DOMAIN and with no number, and the hand-written header looks issued. That happened twice,
+# apart, and nothing said so until a run of --check. Run it, and do not copy the shape of a
+# number already there. CHM joined the same way, after three chemistry examples landed with no number and
+# --check failed on main and named them.
 #
-# EXP is the VIZ case again and not a ninth subject. 0_experimental holds work that reads no
-# corpus yet. It names no domain in the sense the others do, and its files take stage x like
-# anything outside a numbered pipeline directory. They are numbered because a number survives a
-# move: an example that later earns a subject stage retains the number it was issued here, and every
-# citation written against it still resolves.
+# EXP is the VIZ case again, and not a ninth subject. The folder 0_experimental holds work that reads
+# no corpus yet. It names no domain in the sense of the others, and its files take stage x, like
+# anything outside a numbered pipeline directory. They have numbers because a number survives a move.
+# An example that later earns a subject stage keeps the number that it got here, and each citation
+# against it still resolves.
 
-# VIZ is not a domain in the sense the other eight are. Those name what a corpus is of, and the
-# viz tools read any blob: whatever arrives as points carrying values, with no domain in it. They
-# sit first in the listing for that reason. They carry numbers because they are tools this
-# work uses, and a number survives a file moving where a path does not.
+# VIZ is not a domain in the sense of the other eight. Those name the subject of a corpus, and the
+# viz tools read any blob: points with values, with no domain in them. For that reason they sit first
+# in the list. They carry numbers because this work uses them, and a number survives a move of a file
+# where a path does not.
 #
-# They take stage x, like anything not under a numbered pipeline directory. Reading a blob is not
-# a stage of the pipeline, it is a way of looking at any stage of it.
+# They take stage x, like anything outside a numbered pipeline directory. A read of a blob is not a
+# stage of the pipeline. It is a way to look at any stage of it.
 
-# The line a number is written on, directly under the SPDX line.
+# The line of a number, directly under the SPDX line.
 MARK = "# Catalog: "
 CATALOG = re.compile(r"^#\s*Catalog:\s*([A-Z]{3}-[0-9x]-[0-9]{3})\s*$", re.MULTILINE)
 STAGE = re.compile(r"^([0-9])_")
@@ -172,7 +174,7 @@ def examples():
 
 
 def read_registry():
-    """The registry as number against path, in the order it was written."""
+    """The registry as number against path, in the order of its rows."""
     held = {}
     if not os.path.isfile(REGISTRY):
         return held
@@ -208,14 +210,14 @@ def write_registry(rows):
 
 
 def standard_header():
-    """The license header this tree puts at the top of every file, read from repotools.toml.
+    """The license header that this tree puts at the top of each file, read from repotools.toml.
 
-    Read and not defined here, because a second copy of the SPDX string is a second place to
-    change it and nothing compares the two. repotools.toml already holds the project name, the
-    copyright line and the SPDX expression.
+    The call reads it and does not define it here. A second copy of the SPDX string is a second place
+    to change it, and nothing compares the two. The file repotools.toml already holds the project
+    name, the copyright line and the SPDX expression.
 
-    tomllib is the standard library's parser. A hand-scanner reads what its author expected the file
-    to look like and not what TOML says it is.
+    The module tomllib is the parser of the standard library. A hand-scanner reads the shape that its
+    author expected, and not what TOML says the file is.
     """
     path = os.path.join(ROOT, "repotools.toml")
     if not os.path.isfile(path):
@@ -232,11 +234,11 @@ def standard_header():
 
 
 def headed(text, header, runnable):
-    """The same file with the license header above what it already says, or None where it has one.
+    """The same file with the license header above its text, or None where it has one.
 
-    The shebang goes on only where the file is run. Twenty of the twenty-three this was written for
-    carry a __main__ guard and three are imported modules, and a shebang on a module says it is an
-    entry point when it is not.
+    The shebang goes on only where the file runs. Twenty of the twenty-three files of the first use
+    carry a __main__ guard, and three are modules that others import. A shebang on a module calls it an entry
+    point when it is not one.
     """
     if "# SPDX-License-Identifier:" in text:
         return None
@@ -251,14 +253,14 @@ def stamped(text):
 
 
 def stamp(text, number):
-    """The same file with its number on the line under the SPDX line, or None where there is no
-    SPDX line to put it under.
+    """The same file with its number on the line under the SPDX line, or None where it has no SPDX
+    line.
 
-    Returning None carries the difference. A file
-    already carrying the right number returns its text unchanged. The caller could not tell a file it had nothing to
-    do to from a file it could not write to, and reported both as stamped. The registry then contained a
-    number for a file whose header would never carry it, --check reported it adrift forever, and the
-    remedy --check named was the run that had just silently skipped it.
+    The None carries the difference. A file that already carries the right number returns its text
+    with no change. Once, the caller could not tell a file with nothing to do from a file that it
+    could not write. It reported both as stamped. The registry then had a number for a file whose
+    header would never carry it, and --check reported it adrift forever. The remedy that --check
+    named was the run that had just skipped it silently.
     """
     if CATALOG.search(text):
         return CATALOG.sub(MARK + number, text, count=1)
@@ -287,9 +289,9 @@ def main():
         code, stage, ordinal = number.split("-")
         taken.setdefault((code, stage), set()).add(int(ordinal))
 
-    # A file that moved carries its own number in its header, and that stamp is what identifies it.
-    # Matching on path alone reads a move as one example retired and another created, which burns a
-    # number and breaks every citation to it. Claimed here before anything new is issued.
+    # A file that moved carries its own number in its header, and that stamp identifies it. A match on
+    # path alone reads a move as one example retired and another created. That burns a number and
+    # breaks each citation to it. The claim comes here, before the tool gives anything new.
     moved = []
     present = set(found)
     for path in found:
@@ -308,12 +310,11 @@ def main():
         by_path[path] = held
         moved.append((held, was, path))
 
-    # A file the registry has never seen can still carry a number, stamped by its author and
-    # published with it. Issuing that file a different ordinal changes what a citation to the stamp
-    # resolves to, and the registry exists to stop that. The stamp is retained when its domain and stage
-    # match where the file sits and no example already holds that number. Files are claimed in path
-    # order, and a second file stamped with a number the first one claimed takes a fresh ordinal
-    # below and shows up as adrift.
+    # A file that the registry never saw can still carry a number that its author stamped and
+    # published. Another ordinal for that file changes the target of a citation to the stamp, and the
+    # registry exists to stop that. The stamp stays when its domain and stage match the place of the
+    # file, and no example already holds that number. The claims go in path order. A second file with
+    # a number that the first one claimed takes a fresh ordinal below, and shows up as adrift.
     claimed = []
     for path in found:
         if path in by_path:
@@ -362,7 +363,7 @@ def main():
         if row["state"] == "retired" and was != "retired":
             retired.append((number, row["path"]))
 
-    # The header and the registry are two copies of one fact. They are compared every run.
+    # The header and the registry are two copies of one fact. Each run compares them.
     adrift = []
     for path in found:
         number = by_path.get(path)

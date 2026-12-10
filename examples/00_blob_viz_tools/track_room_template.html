@@ -184,7 +184,7 @@ function build(room) {
   for (let f = 0; f < F; f++) {
     const o = f * FRAME;
     times[f] = room.frames[o]; follows[f] = room.frames[o + 1];
-    lags.push([room.frames[o + 2] | 0, room.frames[o + 3] | 0, room.frames[o + 4] | 0]);
+    lags.push([whole(room.frames[o + 2]), whole(room.frames[o + 3]), whole(room.frames[o + 4])]);
     frameFirst[f] = room.frames[o + 5]; frameCells[f] = room.frames[o + 6];
   }
   const frameOfCell = new Uint32Array(C);
@@ -631,18 +631,18 @@ function draw(now) {
   }
   updateCamera();
   const { frame, step } = frameAndStep();
-  const reach = parseFloat(controls.reach.value);
+  const reach = Number.parseFloat(controls.reach.value);
   gl.enable(gl.BLEND);
   gl.disable(gl.DEPTH_TEST);
 
   if (image.superimposed && image.width > 0) {
-    const z = 4 * parseInt(controls.sliceZ.value, 10);
+    const z = 4 * Number.parseInt(controls.sliceZ.value, 10);
     gl.bindBuffer(gl.ARRAY_BUFFER, device.planeBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, z, 0, 0, image.width, 0, z, 1, 0, 0, image.height, z, 0, 1, image.width, image.height, z, 1, 1]), gl.DYNAMIC_DRAW);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(PLANE.made);
     gl.uniformMatrix4fv(PLANE.uniforms.viewProjection, false, viewProjection);
-    gl.uniform1f(PLANE.uniforms.opacity, parseFloat(controls.imageOpacity.value));
+    gl.uniform1f(PLANE.uniforms.opacity, Number.parseFloat(controls.imageOpacity.value));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, device.texture);
     gl.uniform1i(PLANE.uniforms.image, 0);
     gl.bindVertexArray(device.planeVao);
@@ -668,16 +668,16 @@ function draw(now) {
     gl.uniform3fv(p.uniforms.focus, camera.target);
     gl.uniform1f(p.uniforms.reach, reach);
     gl.uniform1f(p.uniforms.keyOnly, controls.keyOnly.checked ? 1 : 0);
-    gl.uniform1f(p.uniforms.cellAlpha, parseFloat(controls.cellAlpha.value));
-    gl.uniform1f(p.uniforms.coat, parseFloat(controls.coat.value));
-    gl.uniform1f(p.uniforms.crowdingGain, parseFloat(controls.crowding.value));
+    gl.uniform1f(p.uniforms.cellAlpha, Number.parseFloat(controls.cellAlpha.value));
+    gl.uniform1f(p.uniforms.coat, Number.parseFloat(controls.coat.value));
+    gl.uniform1f(p.uniforms.crowdingGain, Number.parseFloat(controls.crowding.value));
   };
   pointInstances(built.instanceFirst[frame]);
   const count = built.instanceCount[frame];
   shared(WALL);
-  gl.uniform1f(WALL.uniforms.rimPower, parseFloat(controls.rim.value));
+  gl.uniform1f(WALL.uniforms.rimPower, Number.parseFloat(controls.rim.value));
   gl.drawArraysInstanced(gl.TRIANGLES, 0, MESH.length / 3, count);
-  const strands = parseInt(controls.strands.value, 10);
+  const strands = Number.parseInt(controls.strands.value, 10);
   if (strands > 0) {
     shared(COAT);
     gl.uniform1f(COAT.uniforms.strands, strands);
@@ -744,19 +744,20 @@ function updateReadings(frame) {
 
 const image = { superimposed: false, key: "", loading: "", width: 0, height: 0 };
 function refreshImage(frame) {
-  const z = parseInt(controls.sliceZ.value, 10), t = state.built.times[frame];
+  const z = Number.parseInt(controls.sliceZ.value, 10), t = state.built.times[frame];
   const key = `${state.sample}/${t}/${z}`;
   if (key === image.key || key === image.loading) return;
   image.loading = key;
   fetch(`slice?sample=${state.sample}&t=${t}&z=${z}`).then(async response => {
     if (!response.ok) throw new Error(await response.text());
-    const height = parseInt(response.headers.get("X-Height"), 10), width = parseInt(response.headers.get("X-Width"), 10);
+    const height = Number.parseInt(response.headers.get("X-Height"), 10), width = Number.parseInt(response.headers.get("X-Width"), 10);
     const values = new Uint16Array(await response.arrayBuffer());
     if (image.loading !== key) return;
     let brightest = 1;
-    for (let k = 0; k < values.length; k++) if (values[k] > brightest) brightest = values[k];
+    for (let value of values) if (value > brightest) brightest = value;
     const levels = new Uint8Array(values.length);
-    for (let k = 0; k < values.length; k++) levels[k] = (values[k] * 255 / brightest) | 0;
+    // the bytes of a Uint8Array cut each level to its whole part, and a NaN to 0
+    for (let k = 0; k < values.length; k++) levels[k] = values[k] * 255 / brightest;
     image.loading = ""; image.key = key; image.width = width; image.height = height;
     const displayed = document.getElementById("liveImage");
     displayed.width = width; displayed.height = height;
@@ -815,15 +816,15 @@ function setRate(index) {
   document.getElementById("rate").value = index;
   document.getElementById("rateValue").textContent = state.rate === 0 ? "held" : `${state.rate}/s`;
 }
-document.getElementById("clock").addEventListener("input", event => { state.clock = parseFloat(event.target.value); setRate(0); syncClock(); });
+document.getElementById("clock").addEventListener("input", event => { state.clock = Number.parseFloat(event.target.value); setRate(0); syncClock(); });
 document.getElementById("rate").addEventListener("input", event => {
-  setRate(parseInt(event.target.value, 10));
+  setRate(Number.parseInt(event.target.value, 10));
   if (state.rate > 0 && state.built && state.clock >= state.built.times.length - 1) state.clock = 0;
 });
 for (const [id, places] of [["cellAlpha", 2], ["rim", 2], ["coat", 2], ["strands", 0], ["crowding", 2], ["reach", 0], ["sliceZ", 0], ["imageOpacity", 2]]) {
   const input = controls[id], displayed = document.getElementById(id + "Value");
   input.addEventListener("input", () => {
-    displayed.textContent = id === "reach" && parseFloat(input.value) === 0 ? "all" : parseFloat(input.value).toFixed(places);
+    displayed.textContent = id === "reach" && Number.parseFloat(input.value) === 0 ? "all" : Number.parseFloat(input.value).toFixed(places);
     if (id === "sliceZ" && image.superimposed) setSuperimposed(true);
   });
 }
@@ -842,7 +843,7 @@ function focusFailure(position) {
   camera.target = [b.room.nodes[o + 5], b.room.nodes[o + 4], 4 * b.room.nodes[o + 3]];
   camera.distance = 160;
   setControl("sliceZ", b.room.nodes[o + 3], String(b.room.nodes[o + 3]));
-  if (parseFloat(controls.reach.value) === 0) setControl("reach", 48, "48");
+  if (Number.parseFloat(controls.reach.value) === 0) setControl("reach", 48, "48");
   if (image.superimposed) setSuperimposed(true);
   syncClock();
 }
@@ -901,16 +902,28 @@ async function load(sample) {
   history.replaceState(null, "", `?sample=${sample}`);
 }
 
+// a word of the room as a whole number, with 0 for a word past its end or not a number
+function whole(value) {
+  return Number.isFinite(value) ? Math.trunc(value) : 0;
+}
+
 const PARAMS = new URLSearchParams(location.search);
 const select = document.getElementById("sample");
 select.addEventListener("change", () => load(select.value));
-fetch("samples").then(response => response.json()).then(names => {
-  for (const name of names) { const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option); }
-  const opening = names.includes(PARAMS.get("sample")) ? PARAMS.get("sample") : names[0];
-  select.value = opening;
-  return load(opening);
-}).then(() => { if (PARAMS.has("failure")) focusFailure(parseInt(PARAMS.get("failure"), 10)); })
-  .catch(error => { document.getElementById("status").textContent = error.message; });
+// the samples listed, the one the address names or the first opened, and a failure the address names shown
+async function opened() {
+  try {
+    const names = await (await fetch("samples")).json();
+    for (const name of names) { const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option); }
+    const opening = names.includes(PARAMS.get("sample")) ? PARAMS.get("sample") : names[0];
+    select.value = opening;
+    await load(opening);
+    if (PARAMS.has("failure")) focusFailure(Number.parseInt(PARAMS.get("failure"), 10));
+  } catch (error) {
+    document.getElementById("status").textContent = error.message;
+  }
+}
+void opened();
 EV.watchLoop("track room", draw).wake();
 </script>
 </body>

@@ -661,7 +661,7 @@ int kernel_poll(KernelWait *waits, unsigned int count, int milliseconds);
 typedef struct
 {
     int wd;
-    embed_u32 mask;
+    embed_u32 events;
     embed_u32 cookie;
     embed_u32 len;
     char name[];
@@ -669,7 +669,7 @@ typedef struct
 
 int kernel_eventfd(unsigned int initial, int flags);
 int kernel_inotify_init1(int flags);
-int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 mask);
+int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 events);
 int kernel_inotify_rm_watch(int descriptor, int watch);
 int kernel_memfd_create(const char *name, unsigned int flags);
 #endif
@@ -725,11 +725,11 @@ long kernel_thread_id(void);
 // the policy `policy` with no priority set for the thread `thread`, or for the caller where it is 0: 0, or -1
 int kernel_sched_policy(long thread, int policy);
 
-// the processors of the bits of `mask`, the first 64, set as those that the process that calls runs on: 0, or -1
-int kernel_affinity_set(embed_u64 mask);
+// the processors of the bits of `affinity`, the first 64, set as those that the process that calls runs on: 0, or -1
+int kernel_affinity_set(embed_u64 affinity);
 
-// the mask of the first 64 processors that the process can run on, in `*mask`: 0, or -1
-int kernel_affinity_read(embed_u64 *mask);
+// the mask of the first 64 processors that the process can run on, in `*affinity`: 0, or -1
+int kernel_affinity_read(embed_u64 *affinity);
 #endif
 
 void kernel_yield(void);

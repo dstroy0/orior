@@ -126,7 +126,7 @@ where a double runs out. Recomputed in fixed point it read 2^-60, 2^-92 and 2^-1
 A mod 2^32 ring IS the function; widening it computes a different one and fails silently. But the
 statistics computed OVER that ring grow without bound and must not share its width - an accumulator
 stored in a thirty-two bit integer was nine bits from silently wrapping, in analysis code, while the
-argument for retention the ring narrow was being made about the same number.
+argument to keep the ring narrow was being made about the same number.
 
 **The definition fixes a width. Everything else is arbitrary precision.**
 

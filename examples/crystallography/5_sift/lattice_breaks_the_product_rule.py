@@ -71,7 +71,7 @@ def cascade(points, draw):
     total = float(len(keys))
 
     # Displacements are drawn from points inside this reach of the seed, measured on the widest
-    # axis, retention a needle a local shape instead of spanning the whole tiling.
+    # axis, which keeps a needle a local shape instead of spanning the whole tiling.
     lows = [min(key[axis] for key in keys) for axis in range(3)]
     highs = [max(key[axis] for key in keys) for axis in range(3)]
     reach = max(highs[axis] - lows[axis] for axis in range(3)) // 3

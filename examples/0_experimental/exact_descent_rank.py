@@ -115,7 +115,7 @@ def signed_squarefree_divisors(primes):
     subsets = [1]
     for prime in primes:
         subsets = subsets + [subset * prime for subset in subsets]
-    return sorted(set(subset * sign for subset in subsets for sign in (1, -1)))
+    return sorted({subset * sign for subset in subsets for sign in (1, -1)})
 
 
 def torsor_value(u, z, w, d, f):
@@ -340,13 +340,15 @@ def report_probe_controls(out):
     p_adic_insoluble = not solvable_qp(3, 3, 3)
     # the paired positive: w^2 = u^4 + 3 z^4 over Q_3 has (1,0,1), which the probe retains
     p_adic_soluble = solvable_qp(1, 3, 3)
-    out.write("    d=1 torsor soluble over R and over Q_2, Q_5: %s (retained)\n" % (soluble_real and soluble_p))
+    # a positive control: these calls hold, and the check fails where real_solvable or solvable_qp changes
+    out.write("    d=1 torsor soluble over R and over Q_2, Q_5: %s (retained)\n" % (soluble_real and soluble_p))  # NOSONAR
     out.write("    d=-1, f=-1 torsor has no real point: %s (refuted over R)\n" % real_obstruction)
     out.write("    w^2 = 3u^4 + 3z^4 has no Q_3 point, certified by branch death: %s (refuted)\n"
               % p_adic_insoluble)
     out.write("    w^2 = u^4 + 3z^4 has a Q_3 point: %s (retained); the probe fires only on a real obstruction\n\n"
               % p_adic_soluble)
-    return (soluble_real and soluble_p) and real_obstruction and p_adic_insoluble and p_adic_soluble
+    # the positive control holds by the calls above, and it stays in the verdict as a check of them
+    return (soluble_real and soluble_p) and real_obstruction and p_adic_insoluble and p_adic_soluble  # NOSONAR
 
 
 def report_sha(out):

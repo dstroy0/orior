@@ -32,6 +32,9 @@
 import io
 import sys
 
+# a row of the table: the input, what it does, its depth, and the reading
+ROW = "  %-34s %-15s %-8d %s\n"
+
 REPORT_DIGITS = 200
 GUARD_DIGITS = 20
 WORK_DIGITS = REPORT_DIGITS + GUARD_DIGITS
@@ -104,7 +107,7 @@ def report_cases(out):
     defined_double = 2 * truth
     depth_defined = matching_places(defined_double, 2 * pi_defined())
     carried = depth_defined >= REPORT_DIGITS
-    out.write("  %-34s %-15s %-8d %s\n" % ("defined input, double", "carried", depth_defined,
+    out.write(ROW % ("defined input, double", "carried", depth_defined,
                                            "carried" if carried else "FAILED"))
 
     # 2. measured input, true identity: the deposit doubled against the true value. The floor moves by
@@ -112,7 +115,7 @@ def report_cases(out):
     measured_double = 2 * measured
     depth_measured = matching_places(measured_double, 2 * truth)
     floored = (FLOOR_PLACES - 3) <= depth_measured < REPORT_DIGITS
-    out.write("  %-34s %-15s %-8d %s\n" % ("measured input, double", "floored near F", depth_measured,
+    out.write(ROW % ("measured input, double", "floored near F", depth_measured,
                                            "floored near F" if floored else "FAILED"))
 
     # 3. measured input, canceling ratio: (2*pi)/(3*pi) from the deposit against the exact 2/3. The
@@ -123,14 +126,14 @@ def report_cases(out):
     true_two_thirds = (2 * SCALE) // 3
     depth_ratio = matching_places(canceled, true_two_thirds)
     exact = depth_ratio >= REPORT_DIGITS
-    out.write("  %-34s %-15s %-8d %s\n" % ("measured input, canceling ratio", "exact", depth_ratio,
+    out.write(ROW % ("measured input, canceling ratio", "exact", depth_ratio,
                                            "exact" if exact else "FAILED"))
 
     # 4. any input, false identity: claim 2*pi == pi + 1 against the true 2*pi
     false_claim = truth + SCALE
     depth_false = matching_places(false_claim, 2 * truth)
     refused = depth_false < FLOOR_PLACES
-    out.write("  %-34s %-15s %-8d %s\n" % ("any input, false identity", "refused", depth_false,
+    out.write(ROW % ("any input, false identity", "refused", depth_false,
                                            "refused" if refused else "FAILED"))
     out.write("\n")
     return carried and floored and exact and refused

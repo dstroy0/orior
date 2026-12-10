@@ -245,7 +245,7 @@ def report_zeta_spread(out, pi_value):
     return agrees(left, right)
 
 
-def report_null(out, root_of, pi_value):
+def report_null(out, root_of):
     """The drawn null: false identities errored in the same second-route check that passes true ones."""
     out.write("  drawn null: false identities errored in the second-route check\n")
 
@@ -298,7 +298,7 @@ def main():
     pi_value, root_of, _logs = report_seeds(out)
     residual = report_root_spread(out, root_of)
     zeta_ok = report_zeta_spread(out, pi_value)
-    null_ok = report_null(out, root_of, pi_value)
+    null_ok = report_null(out, root_of)
     per_seed = report_multiplier(out)
 
     out.write("\n  scope: this multiplier is unbounded only for constants DEFINED by exact operations.\n")

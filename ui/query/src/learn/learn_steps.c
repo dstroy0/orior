@@ -334,16 +334,16 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
     const int dry = args->step->type == QUERY_LEARN_DRY;
     if (args->code != 0LL)
     {
-        mmgr_line_put(args->err_msg, (dry) ? cli_message("learn-steps.protocol-did-not-run")
-                                           : cli_message("learn-steps.enumerate-did-not-run"));
+        mmgr_line_put(args->err_msg, dry ? cli_message("learn-steps.protocol-did-not-run")
+                                         : cli_message("learn-steps.enumerate-did-not-run"));
         return 0;
     }
     const unsigned int questions =
         EMBED_CALL(query_learn_internal.lines, QueryLearnCtx, .run = args->run, .name = "questions.txt");
     if (questions == 0u)
     {
-        mmgr_line_put(args->err_msg, (dry) ? cli_message("learn-steps.protocol-put-no-question")
-                                           : cli_message("learn-steps.enumerate-put-no-question"));
+        mmgr_line_put(args->err_msg, dry ? cli_message("learn-steps.protocol-put-no-question")
+                                         : cli_message("learn-steps.enumerate-put-no-question"));
         return 0;
     }
     if (dry)

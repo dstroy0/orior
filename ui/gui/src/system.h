@@ -35,7 +35,7 @@ typedef struct
 // scale that the system draws at and the milliseconds of one refresh of its monitor. Also an input, the thread woken by
 // another, and the system's request to close. Also where the pointer on the input is, as thread.h names the places, for
 // the system's own drag and resize. Also the window gone off the screen, minimized or unmapped, `displayed` 0, or back
-// on it, 1. Also a change in the system's wish for less motion
+// on it, 1. Also a change in the system's wish for less motion, or in its light or dark scheme
 typedef struct
 {
     void (*sized)(const GuiEachWidthHeightScaleCfg *args);
@@ -98,6 +98,10 @@ void gui_system_on_position(const GuiSystemPositionCfg *args);
 int gui_system_scale(const GuiSystemPositionCfg *args);
 // whether the system asks for less motion: 1 where it does; a change of it comes as the `motion` event
 int gui_system_motion_reduce(const GuiSystemPositionCfg *args);
+// Whether the system's scheme for programs is light: 1 where it is. It is 0 where the system says dark or says
+// nothing. A change of it comes as the `motion` event. Windows reads AppsUseLightTheme, X11 the name of the desktop's
+// theme, and macOS the appearance of the program
+int gui_system_scheme_light(const GuiSystemPositionCfg *args);
 // The pointers' own surfaces, GUI_SYSTEM_POINTERS of them for the program, one for each pointer that the window shows
 // at once. The hand's is 0. Each is a window of the system's over every window, which takes no input and shows its
 // pointer's picture with its own alpha.
@@ -241,13 +245,15 @@ typedef struct
     void (*place)(const GuiSystemPositionCfg *args);
     int (*scale)(const GuiSystemPositionCfg *args);
     int (*motion_reduce)(const GuiSystemPositionCfg *args);
+    int (*scheme_light)(const GuiSystemPositionCfg *args);
 } GuiSystemPositionNs;
-EMBED_TABLE_LAYOUT(GuiSystemPositionNs, native, place, scale, motion_reduce);
+EMBED_TABLE_LAYOUT(GuiSystemPositionNs, native, place, scale, motion_reduce, scheme_light);
 EMBED_TABLE_STORAGE GuiSystemPositionNs gui_system_position EMBED_UNUSED = {
     .native = gui_system_native,
     .place = gui_system_on_position,
     .scale = gui_system_scale,
     .motion_reduce = gui_system_motion_reduce,
+    .scheme_light = gui_system_scheme_light,
 };
 
 typedef struct

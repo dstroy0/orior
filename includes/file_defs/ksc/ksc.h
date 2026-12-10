@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ksc.h: a system's classification, its .ksc (ksc.oracle.tsv), a k-file people read and write (kfile_lines.h): every
-// line, and the rows of a channel, `<channel> <answer> <word> <question>`, each question put on the channel, what came
-// back, and the word it answered in hex. Each program that writes a .ksc writes the rows of its own questions, after a
-// who line of the code that wrote them, and retains every other line as the file contained it.
+// ksc.h: the classification of a system, its .ksc (ksc.oracle.tsv), a k-file that people read and write
+// (kfile_lines.h). Each line, and the rows of a channel: `<channel> <answer> <word> <question>`. That is each question
+// on the channel, what came back, and the word of its answer in hex. Each program that writes a .ksc writes the rows of
+// its own questions after a who line of its code. It keeps each other line as the file had it.
 #ifndef KSC_H
 #define KSC_H
 

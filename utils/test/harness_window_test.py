@@ -75,12 +75,11 @@ def window_built(gui_name, sanitizer=""):
 
 
 def test_windows_ended(program):
-    """Every window running from the test program ended, on Windows: the one a run started and any a test opened
-    from it, as New Window does, which outlive the run and hold the program file against the next build; how many."""
-    if os.name != "nt":
-        return 0
-    import harness_win32 as win
+    """Every window running from the test program ended: the one a run started and any a test opened from it, as New
+    Window does. Those outlive the run, and on Windows hold the program file against the next build. How many."""
+    import harness_window
 
+    win = harness_window.screen()
     wanted = os.path.abspath(program).lower()
     running = [process_id for process_id, _, exe in win.processes() if win.image_path(process_id).lower() == wanted]
     for process_id in running:
@@ -99,7 +98,7 @@ def cli_driven(options):
 
     window_built(bin_named("gui"))
     harness_window.windows_ended()
-    display = "\\\\.\\DISPLAY%d" % options.monitor if options.monitor else "\\\\.\\DISPLAY1"
+    display = harness_window.display_numbered(options.monitor)
     words = [sys.executable, "-I", os.path.join(SUITE, "cli_sweep.py"), "--display", display]
     for only in options.only or []:
         words += ["--only", only]
@@ -124,11 +123,9 @@ def cmd_window_test(a):
     words = [word for word in a.extra if word != "--"]
     options = options_of(words)
     if options.monitors:
-        if os.name != "nt":
-            print("the displays are listed on Windows alone")
-            return 1
-        import harness_win32 as win
+        import harness_window
 
+        win = harness_window.screen()
         for device, (left, top, right, bottom) in sorted(win.displays().items()):
             print("  %s  %dx%d at %d,%d" % (device, right - left, bottom - top, left, top))
         return 0

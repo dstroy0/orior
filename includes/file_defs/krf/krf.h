@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// krf.h: a part's removals, its .krf (krf.oracle.tsv), a k-file people read and write (kfile_lines.h): a row for every
-// row a k-file of the part let go without putting it back, `removed <type> <query> <reason> <row>`, the k-file's type
-// the row left, the run that let it go, why, and the row's own text whole. A k-file grows, and what leaves one is
-// stored here: a row of another text put under its question or its register replaces it, and a form the part refuses
-// moves here. Each program that stores a removal puts its rows after a who line of the code that put them.
+// krf.h: the removals of a part, its .krf (krf.oracle.tsv), a k-file that people read and write (kfile_lines.h). It
+// has a row for each row that a k-file of the part let go and did not put back: `removed <type> <query> <reason>
+// <row>`. That is the type of the k-file that the row left, the run that let it go, why, and the whole text of the row.
+//
+// A k-file grows, and what leaves one comes here. A row of another text under its question or its register replaces
+// it, and a form that the part refuses moves here. Each program that stores a removal puts its rows after a who line of
+// the code that put them.
 #ifndef KRF_H
 #define KRF_H
 

@@ -67,7 +67,7 @@ typedef struct
 } CliConsoleSearchCell;
 
 // cli_console_search, working in `cell`
-static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, CliConsoleSearchCell *cell)
+static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, const CliConsoleSearchCell *cell)
 {
     const char *named = args->named;
     CliSearching how = {0, 0, 0, 0};

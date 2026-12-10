@@ -221,8 +221,10 @@ typedef struct GuiWindow
     // view's thread. Then the mouse's relative motion added up since the last read, and a read of it the door holds
     int raw_wanted;
     int lock_wanted;
-    // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread
+    // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread. Then
+    // the same for each time that a command asked to minimize the window
     unsigned int displays_moved;
+    unsigned int minimized_asked;
     long long relative_x;
     long long relative_y;
     int relative_read_held;
@@ -360,6 +362,15 @@ typedef struct GuiWindow
     // whether the side_menu stays away until the pointer rests at the window's left edge. It is the View menu's
     // switch and its setting
     int strip_edge;
+    // The scheme that the View menu chose, GUI_SCHEME_DARK or GUI_SCHEME_LIGHT. Then whether the window follows the
+    // system's scheme in place of it, and whether the system's scheme is light
+    unsigned int scheme_chosen;
+    int scheme_follows;
+    int scheme_system_light;
+    // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
+    // is a View menu's switch and its setting
+    int type_hints;
+    int parameter_hints;
     // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
     // menu's switch and its setting
     int focus_follows;
@@ -525,6 +536,8 @@ void gui_window_autohide_layout(const GuiWindowAutohideCfg *args);
 // The system's wish for less motion set, 1 where it asks for less. That wish, or View's Reduce Motion saved in orior's
 // folder, stills the lattice, the claim's slides, the name's flight and the caret's blink
 void gui_window_motion_wish(const GuiWindowReducedCfg *args);
+// The system's scheme set, `light` 1 where it is light. A window that follows the system's scheme shows it at once
+void gui_window_scheme_wish(const GuiWindowReducedCfg *args);
 // the window gone off the screen, `displayed` 0, its ground's clock stationary, or back on it, 1, a frame owed
 void gui_window_show(const GuiWindowDisplayedCfg *args);
 // The window's icon, the wordmark's eye in the text's color, made into `icon` at `size` pixels a side with its own
@@ -596,6 +609,7 @@ struct GuiWindowReducedCfg
 {
     GuiWindow *window;
     int reduced;
+    int light;
 };
 
 struct GuiWindowDisplayedCfg
@@ -696,10 +710,12 @@ EMBED_TABLE_STORAGE GuiWindowAutohideNs gui_window_autohide EMBED_UNUSED = {
 typedef struct
 {
     void (*motion_wish)(const GuiWindowReducedCfg *args);
+    void (*scheme_wish)(const GuiWindowReducedCfg *args);
 } GuiWindowReducedNs;
-EMBED_TABLE_LAYOUT(GuiWindowReducedNs, motion_wish);
+EMBED_TABLE_LAYOUT(GuiWindowReducedNs, motion_wish, scheme_wish);
 EMBED_TABLE_STORAGE GuiWindowReducedNs gui_window_reduced EMBED_UNUSED = {
     .motion_wish = gui_window_motion_wish,
+    .scheme_wish = gui_window_scheme_wish,
 };
 
 typedef struct

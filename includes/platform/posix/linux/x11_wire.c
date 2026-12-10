@@ -434,7 +434,9 @@ unsigned int x11_wire_pending(X11Wire *wire)
         return wire->event_count;
     }
     unsigned char head[32];
-    for (;;)
+    // the reads end where the packet breaks, and where no more bytes wait
+    int going = 1;
+    while (going)
     {
         while (x11_packet_held(wire))
         {
@@ -446,13 +448,15 @@ unsigned int x11_wire_pending(X11Wire *wire)
             // a packet longer than the buffer, which x11_packet reads as the rest of it comes
             if (x11_packet(wire, ~0ULL, head) == X11_PACKET_BROKEN)
             {
-                break;
+                going = 0;
+                continue;
             }
             continue;
         }
         if (!x11_fill(wire, 0))
         {
-            break;
+            going = 0;
+            continue;
         }
     }
     return wire->event_count;
@@ -654,12 +658,9 @@ static int x11_display_parsed(X11Display *display)
     {
         return 0;
     }
-    if (dot < length)
+    if ((dot < length) && ((name[dot] != '.') || !x11_decimal(name + dot + 1u, length - dot - 1u, &display->screen)))
     {
-        if ((name[dot] != '.') || !x11_decimal(name + dot + 1u, length - dot - 1u, &display->screen))
-        {
-            return 0;
-        }
+        return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = display->host, .src = name + from, .bytes = colon - from);
     return 1;
@@ -737,8 +738,9 @@ static int x11_ip6_parsed(const char *text, unsigned int length, unsigned char a
             groups[count] = tail >> 16u;
             groups[count + 1u] = tail & 0xffffu;
             count += 2u;
+            // the address ends with its dotted tail, and the loop ends at the end of the text
             at = length;
-            break;
+            continue;
         }
         if ((digits == 0u) || (digits > 4u) || (count == 8u))
         {
@@ -749,7 +751,7 @@ static int x11_ip6_parsed(const char *text, unsigned int length, unsigned char a
         at = end;
         if (at == length)
         {
-            break;
+            continue;
         }
         if (text[at] != ':')
         {
@@ -1074,7 +1076,9 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
         return 0u;
     }
     unsigned int found = 0u;
-    for (;;)
+    // the walk ends at the end of the file, and at the first entry that matches
+    int going = 1;
+    while (going)
     {
         unsigned char counted[2];
         unsigned char entry_address[X11_AUTH_FIELD_BYTES];
@@ -1085,7 +1089,8 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
             !x11_auth_field(&s_file, entry_number, &lengths[1]) || !x11_auth_field(&s_file, entry_name, &lengths[2]) ||
             !x11_auth_field(&s_file, cookie, &lengths[3]))
         {
-            break;
+            going = 0;
+            continue;
         }
         const unsigned int entry_family = ((unsigned int)counted[0] << 8u) | counted[1];
         const int address_matches =
@@ -1100,7 +1105,8 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
         if (address_matches && number_matches && cookie_named && (lengths[3] <= X11_AUTH_FIELD_BYTES))
         {
             found = lengths[3];
-            break;
+            going = 0;
+            continue;
         }
     }
     (void)kernel_close(s_file.descriptor);
@@ -1142,11 +1148,11 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
     }
     unsigned long long left = rest - 32ULL;
     wire->id_base = x11_u32(head + 12);
-    const embed_u32 mask = x11_u32(head + 16);
-    wire->id_inc = mask & (~mask + 1u);
+    const embed_u32 id_mask = x11_u32(head + 16);
+    wire->id_inc = id_mask & (~id_mask + 1u);
     wire->id_last = 0u;
     // the last id of the range is the mask's own, as xcb_xid.c ends it
-    wire->id_max = mask;
+    wire->id_max = id_mask;
     const unsigned int vendor = x11_u16(head + 24);
     wire->max_request = x11_u16(head + 26);
     const unsigned int screens = head[28];

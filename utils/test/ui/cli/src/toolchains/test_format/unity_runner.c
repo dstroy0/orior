@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
@@ -20,6 +21,14 @@ extern void test_a_python_file_is_python(void);
 extern void test_an_extensions_case_does_not_matter(void);
 extern void test_of_two_languages_the_first_by_id_wins(void);
 extern void test_a_file_with_no_extension_has_no_language(void);
+extern void test_a_users_plugin_takes_an_extension_from_the_plugin_before_it(void);
+extern void test_a_language_with_no_formatter_names_the_formatters_there_are(void);
+extern void test_a_formatter_that_is_not_found_names_its_tool_or_its_program(void);
+extern void test_a_formatter_formats_its_words_filled_in_and_its_text(void);
+extern void test_a_formatter_that_fails_writes_no_text_or_runs_too_long_formats_nothing(void);
+extern void test_words_past_their_room_or_their_count_are_left_out(void);
+extern void test_an_edition_past_its_room_or_not_there_is_2021(void);
+extern void test_with_no_cell_for_its_work_nothing_formats(void);
 
 
 /*=======Mock Management=====*/
@@ -107,21 +116,45 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_no_extension_has_no_language");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_users_plugin_takes_an_extension_from_the_plugin_before_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_language_with_no_formatter_names_the_formatters_there_are");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_formatter_that_is_not_found_names_its_tool_or_its_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_formatter_formats_its_words_filled_in_and_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_formatter_that_fails_writes_no_text_or_runs_too_long_formats_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_words_past_their_room_or_their_count_are_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edition_past_its_room_or_not_there_is_2021");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_cell_for_its_work_nothing_formats");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_format/test_format.c");
-  run_test(test_python_is_formatted_by_black, "test_python_is_formatted_by_black", 66);
-  run_test(test_c_is_formatted_by_clang_format, "test_c_is_formatted_by_clang_format", 74);
-  run_test(test_tex_has_no_formatter, "test_tex_has_no_formatter", 82);
-  run_test(test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing, "test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing", 89);
-  run_test(test_a_crates_edition_is_read, "test_a_crates_edition_is_read", 120);
-  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 132);
-  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 137);
-  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 142);
-  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 147);
+  run_test(test_python_is_formatted_by_black, "test_python_is_formatted_by_black", 166);
+  run_test(test_c_is_formatted_by_clang_format, "test_c_is_formatted_by_clang_format", 174);
+  run_test(test_tex_has_no_formatter, "test_tex_has_no_formatter", 182);
+  run_test(test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing, "test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing", 189);
+  run_test(test_a_crates_edition_is_read, "test_a_crates_edition_is_read", 220);
+  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 232);
+  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 237);
+  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 242);
+  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 247);
+  run_test(test_a_users_plugin_takes_an_extension_from_the_plugin_before_it, "test_a_users_plugin_takes_an_extension_from_the_plugin_before_it", 265);
+  run_test(test_a_language_with_no_formatter_names_the_formatters_there_are, "test_a_language_with_no_formatter_names_the_formatters_there_are", 336);
+  run_test(test_a_formatter_that_is_not_found_names_its_tool_or_its_program, "test_a_formatter_that_is_not_found_names_its_tool_or_its_program", 349);
+  run_test(test_a_formatter_formats_its_words_filled_in_and_its_text, "test_a_formatter_formats_its_words_filled_in_and_its_text", 359);
+  run_test(test_a_formatter_that_fails_writes_no_text_or_runs_too_long_formats_nothing, "test_a_formatter_that_fails_writes_no_text_or_runs_too_long_formats_nothing", 387);
+  run_test(test_words_past_their_room_or_their_count_are_left_out, "test_words_past_their_room_or_their_count_are_left_out", 418);
+  run_test(test_an_edition_past_its_room_or_not_there_is_2021, "test_an_edition_past_its_room_or_not_there_is_2021", 451);
+  run_test(test_with_no_cell_for_its_work_nothing_formats, "test_with_no_cell_for_its_work_nothing_formats", 480);
 
   return UNITY_END();
 }

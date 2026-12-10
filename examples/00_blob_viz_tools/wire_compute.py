@@ -234,7 +234,6 @@ def _report(qubits=12):
 
     for step in range(qubits - 1):
         through = measure_x(machine, step)
-        bound = snap_release.bound_count(machine)
         print("  %6d %10d %12s %14d %26d"
               % (step + 1, step, through if through is not None else "isolated",
                  int(machine.edges.sum()) // 2, machine.entropy_across(half)))

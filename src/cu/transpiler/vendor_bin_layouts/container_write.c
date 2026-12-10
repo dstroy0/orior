@@ -195,7 +195,9 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
     }
     unsigned long long attribute_room = 0ULL;
     int found = 1;
-    for (unsigned int part = 0u; found && (part < args->part_count); part += 1u)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    for (unsigned int part = 0u; going && (found && (part < args->part_count)); part += 1u)
     {
         const ContainerPart *const one = &args->parts[part];
         place[part].code_index = sections;
@@ -218,7 +220,8 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            break;
+            going = 0;
+            continue;
         }
         place[part].symbol =
             (unsigned int)(container_value_read(
@@ -242,7 +245,8 @@ int container_parts_write(const ContainerParts *args, unsigned char *written, un
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            break;
+            going = 0;
+            continue;
         }
         attribute_room += section_list[place[part].part_info].size + (4ULL * one->exit_count);
     }

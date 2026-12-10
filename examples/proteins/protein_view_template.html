@@ -115,7 +115,7 @@ const DATA = /*PROTEIN_DATA*/null;
 
 function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 function lerp(a,b,t){ return a+(b-a)*t; }
-function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function hexToRgb(h){ h=h.replace('#',''); return [Number.parseInt(h.slice(0,2),16),Number.parseInt(h.slice(2,4),16),Number.parseInt(h.slice(4,6),16)]; }
 // Sequential ramp within one accent family: low gap sits near the deposit ink, high gap is bright.
 function rampColor(t){
   const lo=hexToRgb(css('--deposit')), mid=hexToRgb(css('--accent')), hi=hexToRgb(css('--accent-hi'));
@@ -224,7 +224,7 @@ function init(){
   spin.addEventListener('click', ()=>{ spinning=!spinning; spin.setAttribute('aria-pressed', spinning); });
   let dragging=false, lx=0, ly=0;
   cv.addEventListener('pointerdown', e=>{ dragging=true; spinning=false; document.getElementById('spin').setAttribute('aria-pressed', false); lx=e.clientX; ly=e.clientY; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e=>{ if(!dragging) return; yaw += (e.clientX-lx)*0.01; pitch += (e.clientY-ly)*0.01; pitch=Math.max(-1.5,Math.min(1.5,pitch)); lx=e.clientX; ly=e.clientY; });
+  cv.addEventListener('pointermove', e=>{ if(!dragging){ return; } yaw += (e.clientX-lx)*0.01; pitch += (e.clientY-ly)*0.01; pitch=Math.max(-1.5,Math.min(1.5,pitch)); lx=e.clientX; ly=e.clientY; });
   cv.addEventListener('pointerup', ()=>{ dragging=false; });
   cv.addEventListener('wheel', e=>{ e.preventDefault(); zoom *= e.deltaY<0?1.08:0.93; zoom=Math.max(0.2,Math.min(6,zoom)); }, {passive:false});
   window.addEventListener('resize', fit);

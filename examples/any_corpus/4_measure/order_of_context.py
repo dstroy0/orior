@@ -74,7 +74,8 @@ def main():
         counts = {}
         for symbol in text:
             counts[symbol] = counts.get(symbol, 0) + 1
-        ranked = sorted(counts, key=lambda symbol: -counts[symbol])[:RANKS - 1]
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        ranked = sorted(counts, key=lambda symbol: -counts[symbol])[:RANKS - 1]  # NOSONAR
         seat = {symbol: place for place, symbol in enumerate(ranked)}
         coded = numpy.asarray([seat.get(symbol, RANKS - 1) for symbol in text], dtype=numpy.int64)
 
@@ -87,7 +88,7 @@ def main():
 
         out.write("  the estimator's own error, over what pure undersampling predicts\n    ")
         for order in range(1, ORDERS + 1):
-            error, ratio = undersampling_error(coded, RANKS, order, SEED)
+            _error, ratio = undersampling_error(coded, RANKS, order, SEED)
             out.write("%s  " % ("%.3f" % ratio if ratio is not None else "none"))
         out.write("\n  a value near one is undersampling alone; leaving it means the reading is\n")
         out.write("  outside its range from that order on\n")

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Catalog: PP-3-001
 #
-# The periodic recurrence measured against two backgrounds, one retention the counts and one retention no
+# The periodic recurrence measured against two backgrounds, one that keeps the counts and one that keeps no
 # exclusion. What Pauli builds is read as the departure from what it does not.
 #
 #   Usage:  python examples/particle_physics/3_reference/what_exclusion_builds.py
@@ -80,7 +80,7 @@ def arm_row(name, sequence, out):
               % (name, floor, columns, tall_rate, tall_lag))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     real = real_sequence()
     if not real:
@@ -100,8 +100,8 @@ def main(argv):
     arm_row("counts retained", shuffled, out)
     arm_row("no exclusion", ladder, out)
 
-    out.write("\n  The real accumulation is above its floor at 8, 18 and 32. Retention the counts and\n")
-    out.write("  deleting the order drops those to the floor. The recurrence is in the order Pauli\n")
+    out.write("\n  The real accumulation is above its floor at 8, 18 and 32. With the counts kept and\n")
+    out.write("  the order deleted, those drop to the floor. The recurrence is in the order Pauli\n")
     out.write("  fills the shells in and not in the counts. Deleting the exclusion leaves a ladder of\n")
     out.write("  distinct counts with a floor of zero and nothing to recur: no shells, no table.\n\n")
     out.flush()
@@ -109,4 +109,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

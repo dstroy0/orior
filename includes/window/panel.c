@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// panel.c: the panels' box and their Markdown. The layout runs once over the text, drawing as it measures, and runs
-// again with no raster to measure alone, which saves one set of rules for both
+// panel.c: the panels' box and their Markdown. The layout runs once over the text, and draws as it measures. It runs
+// again with no raster to measure alone. Thus one set of rules serves both
 #include "panel.h"
 
 #include "../utf8/utf8.h"
@@ -114,9 +114,9 @@ EMBED_INLINE void layout_characters(const PanelCtx *args)
 EMBED_INLINE void layout_code_line(const PanelCtx *args)
 {
     args->layout->x = (float)args->layout->left;
-    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = GUI_FACE_CODE, .size = args->layout->code_size,
-               .pixel_height = args->layout->code_line, .text = args->text, .length = args->length,
-               .color = args->color);
+    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = GUI_FACE_CODE,
+               .size = args->layout->code_size, .pixel_height = args->layout->code_line, .text = args->text,
+               .length = args->length, .color = args->color);
     args->layout->y += args->layout->code_line;
 }
 
@@ -174,8 +174,7 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
             continue;
         }
         unsigned long long end = at;
-        end = EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = text, .at = end,
-                         .size = length, .set = " `");
+        end = EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = text, .at = end, .size = length, .set = " `");
         if (code)
         {
             EMBED_CALL(layout_word, PanelCtx, .layout = args->layout, .face = GUI_FACE_CODE,
@@ -199,10 +198,8 @@ EMBED_INLINE int layout_line_is(const PanelCtx *args)
     const char *text = args->text;
     unsigned long long from = 0ULL;
     unsigned long long to = args->length;
-    from = EMBED_CALL(utf8_set.end_any, Utf8SetCfg, .text = text, .at = from, .size = to,
-                      .set = " \t\r");
-    to = (from + EMBED_CALL(utf8_set.back_end, Utf8SetCfg, .text = text + from,
-                            .at = to - from, .set = " \t\r"));
+    from = EMBED_CALL(utf8_set.end_any, Utf8SetCfg, .text = text, .at = from, .size = to, .set = " \t\r");
+    to = (from + EMBED_CALL(utf8_set.back_end, Utf8SetCfg, .text = text + from, .at = to - from, .set = " \t\r"));
     if (to - from < 3ULL)
     {
         return 0;
@@ -245,8 +242,7 @@ int gui_panel_markdown(const GuiPanelRasterCfg *args)
     while (at < args->length)
     {
         unsigned long long end = at;
-        end = EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = args->text, .at = end,
-                         .size = args->length, .set = "\n");
+        end = EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = args->text, .at = end, .size = args->length, .set = "\n");
         unsigned long long line_length = end - at;
         line_length =
             ((line_length > 0ULL) && (args->text[at + line_length - 1ULL] == '\r')) ? line_length - 1ULL : line_length;

@@ -9,8 +9,171 @@
 #include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// ---- stand-ins ----
+//
+// Stand-ins take the PATH, a full path, and Visual Studio's folders under C:\, with the cl files in them. Every other
+// folder and file is the tree's own
+
+// The PATH that the read gives, NULL for the system's own, and whether the read fails. Then the full path that the call
+// gives, NULL for the tree's own, and whether it fails
+static const char *s_path_given;
+static int s_path_refused;
+static const char *s_full_given;
+static int s_full_refused;
+// whether Visual Studio's folders hold their cl files, and whether they hold names past a path's room
+static int s_cl_there;
+static int s_long_names;
+
+static int environment_given(const QueryNameValueCtx *args)
+{
+    if (s_path_refused)
+    {
+        return 0;
+    }
+    if (s_path_given == NULL)
+    {
+        return query_environment_read(args);
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->value_out, .src = s_path_given, .cap = args->capacity});
+    return 1;
+}
+
+static int full_given(const QueryCapacityPathCtx *args)
+{
+    if (s_full_refused)
+    {
+        return 0;
+    }
+    if (s_full_given == NULL)
+    {
+        return query_path_full(args);
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->full, .src = s_full_given, .cap = args->capacity});
+    return 1;
+}
+
+// Visual Studio's folders: each a parent, a name in it and whether that is a folder. The parents and the cl files take
+// the system's separator
+static char s_build_tools[QUERY_PATH_MAX_LEN];
+static char s_studio[QUERY_PATH_MAX_LEN];
+static char s_year[QUERY_PATH_MAX_LEN];
+static char s_msvc[QUERY_PATH_MAX_LEN];
+static char s_cl[3][QUERY_PATH_MAX_LEN];
+static char s_long[QUERY_PATH_MAX_LEN];
+
+// `parts`, `count` of them, joined with the system's separator into `out`
+static void parts_joined(const char *const *parts, unsigned int count, char *out)
+{
+    VerbaLinea line = {out, QUERY_PATH_MAX_LEN, 0ULL};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (at != 0u)
+        {
+            mmgr_line_ch(&line, g_cli_system_facts.path_separator);
+        }
+        mmgr_line_put(&line, parts[at]);
+    }
+    (void)mmgr_line_finish(&line);
+}
+
+static void studio_written(void)
+{
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = s_build_tools,
+                           .src = "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC",
+                           .cap = sizeof(s_build_tools)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_studio, .src = "C:\\Program Files\\Microsoft Visual Studio", .cap = sizeof(s_studio)});
+    parts_joined((const char *const[]){s_studio, "2022"}, 2u, s_year);
+    parts_joined((const char *const[]){s_year, "Community\\VC\\Tools\\MSVC"}, 2u, s_msvc);
+    parts_joined((const char *const[]){s_build_tools, "14.40\\bin\\Hostx64\\x64\\cl.exe"}, 2u, s_cl[0]);
+    parts_joined((const char *const[]){s_build_tools, "14.38\\bin\\Hostx64\\x64\\cl.exe"}, 2u, s_cl[1]);
+    parts_joined((const char *const[]){s_msvc, "14.41\\bin\\Hostx64\\x64\\cl.exe"}, 2u, s_cl[2]);
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'v', .bytes = sizeof(s_long) - 1u});
+    s_long[sizeof(s_long) - 1u] = '\0';
+}
+
+// whether `text` is `other`
+static int same(const char *text, const char *other)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = CLI_POOL_BYTES});
+}
+
+static int folder_each_given(const QueryFolderEachCtx *args)
+{
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->folder, .other = "C:\\", .cap = CLI_POOL_BYTES}))
+    {
+        return query_folder_each(args);
+    }
+    static const struct
+    {
+        int parent;
+        const char *name;
+        int is_folder;
+    } s_rows[6] = {{0, "14.40", 1}, {0, "14.38", 1},     {0, "notes.txt", 0},
+                   {1, "2022", 1},  {2, "Community", 1}, {3, "14.41", 1}};
+    const char *const parents[4] = {s_build_tools, s_studio, s_year, s_msvc};
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        if (same(args->folder, parents[s_rows[at].parent]))
+        {
+            args->each(&(CliEachNameIsFolderCfg){
+                .context = args->context_bytess, .name = s_rows[at].name, .is_folder = s_rows[at].is_folder});
+        }
+    }
+    // a name past a path's room at each depth that walks a level
+    if (s_long_names && (same(args->folder, s_build_tools) || same(args->folder, s_year)))
+    {
+        args->each(&(CliEachNameIsFolderCfg){.context = args->context_bytess, .name = s_long, .is_folder = 1});
+    }
+    return 1;
+}
+
+static int is_file_given(const QueryPathSecondsCtx *args)
+{
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        if (same(args->path, s_cl[at]))
+        {
+            return s_cl_there;
+        }
+    }
+    return query_is_file(args);
+}
+
+static const QueryNameValueNs s_test_environment = {.environment_read = environment_given};
+static const QueryCapacityPathNs s_test_full = {.path_full = full_given};
+static const QueryFolderEachNs s_test_folders = {.folder_each = folder_each_given};
+static const QueryPathSecondsNs s_test_files = {
+    .remove = query_remove, .is_file = is_file_given, .is_folder = query_is_folder, .modify = query_modify};
+
+// the source compiled here, with the test's PATH, paths and folders
+#define query_name_value_internal s_test_environment
+#define query_capacity_path_internal s_test_full
+#define query_folder_each_internal s_test_folders
+#define query_path_seconds_internal s_test_files
+#include "ui/query/src/tools/query_programs.c"
+#undef query_name_value_internal
+#undef query_capacity_path_internal
+#undef query_folder_each_internal
+#undef query_path_seconds_internal
+
+static void programs_set_up(void)
+{
+    s_path_given = NULL;
+    s_path_refused = 0;
+    s_full_given = NULL;
+    s_full_refused = 0;
+    s_cl_there = 1;
+    s_long_names = 0;
+    studio_written();
+}
 
 static QueryPrograms s_programs;
 
@@ -18,6 +181,7 @@ void setUp(void)
 {
     cli_unity_begun();
     s_programs = query_on_path();
+    programs_set_up();
 }
 
 void tearDown(void)
@@ -82,4 +246,156 @@ void test_a_cl_past_the_room_given_is_not_found(void)
     TEST_ASSERT_FALSE(EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                                  .role = QUERY_ROLE_CL, .path = path, .capacity = 8u, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_CHAR('z', path[8]);
+}
+
+// ---- the programs on a PATH of the case ----
+
+// the case's two folders of programs, and the PATH over them: an empty folder, then the first, then the second
+static char s_first[QUERY_PATH_MAX_LEN];
+static char s_second[QUERY_PATH_MAX_LEN];
+static char s_run_path[3u * QUERY_PATH_MAX_LEN];
+static char s_found[QUERY_PATH_MAX_LEN];
+static char s_why[256];
+
+static void path_written(void)
+{
+    char root[QUERY_PATH_MAX_LEN];
+    cli_unity_folder("query_programs_path", root);
+    parts_joined((const char *const[]){root, "first"}, 2u, s_first);
+    parts_joined((const char *const[]){root, "second"}, 2u, s_second);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_first));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_second));
+    VerbaLinea line = {s_run_path, sizeof(s_run_path), 0ULL};
+    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_put(&line, s_first);
+    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_put(&line, s_second);
+    (void)mmgr_line_finish(&line);
+    s_path_given = s_run_path;
+}
+
+// the program `name`, with the system's ending, written into `folder`
+static void program_written(const char *folder, const char *name)
+{
+    char file[64];
+    VerbaLinea line = {file, sizeof(file), 0ULL};
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    (void)mmgr_line_finish(&line);
+    cli_unity_file(folder, file, "program\n");
+}
+
+// the program of `role` found into s_found, in a room of `capacity`: whether it is, with why into s_why
+static int found_of(QueryRole role, size_t capacity)
+{
+    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
+    s_found[0] = '\0';
+    const int found = EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
+                                 .role = role, .path = s_found, .capacity = capacity, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    return found;
+}
+
+// `name` with the system's ending in `folder`
+static const char *in_folder(const char *folder, const char *name)
+{
+    static char s_path[QUERY_PATH_MAX_LEN];
+    char file[64];
+    VerbaLinea line = {file, sizeof(file), 0ULL};
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    (void)mmgr_line_finish(&line);
+    parts_joined((const char *const[]){folder, file}, 2u, s_path);
+    return s_path;
+}
+
+void test_a_role_past_the_roles_has_a_name_and_no_program(void)
+{
+    TEST_ASSERT_EQUAL_STRING("a program", EMBED_CALL(query_table.role_name, QueryCfg, .role = (QueryRole)99));
+    path_written();
+    TEST_ASSERT_FALSE(found_of((QueryRole)99, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING("a program was not found on the PATH", s_why);
+}
+
+void test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next(void)
+{
+    path_written();
+    program_written(s_first, "cc");
+    program_written(s_second, "clang");
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_C, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_second, "clang"), s_found);
+    program_written(s_first, "g++");
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_CXX, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_first, "g++"), s_found);
+    program_written(s_second, g_cli_system_facts.python_name);
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_PYTHON, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_second, g_cli_system_facts.python_name), s_found);
+    program_written(s_second, "docker");
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_DOCKER, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_second, "docker"), s_found);
+}
+
+void test_a_program_past_the_room_or_with_no_path_read_is_not_found(void)
+{
+    path_written();
+    program_written(s_second, "clang");
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_C, 8u));
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_DOCKER, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING("docker was not found on the PATH", s_why);
+    s_path_refused = 1;
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_C, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING("the C compiler was not found on the PATH", s_why);
+}
+
+void test_a_program_beside_nvcc_is_in_the_folder_of_nvccs_real_file(void)
+{
+    path_written();
+    program_written(s_first, "nvcc");
+    program_written(s_first, "nvdisasm");
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_first, "nvdisasm"), s_found);
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_CUOBJDUMP, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING("cuobjdump was not found on the PATH", s_why);
+}
+
+void test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder(void)
+{
+    path_written();
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
+    program_written(s_first, "nvcc");
+    program_written(s_first, "nvdisasm");
+    s_full_refused = 1;
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
+    s_full_refused = 0;
+    // a full path with no folder, and one in the top folder alone
+    s_full_given = "nvcc";
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
+    static char s_top[4] = {'?', 'n', 'v', '\0'};
+    s_top[0] = g_cli_system_facts.path_separator;
+    s_full_given = s_top;
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
+}
+
+void test_cl_off_the_path_is_the_newest_under_visual_studios_folders(void)
+{
+    path_written();
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_CL, sizeof(s_found)));
+    // of the three, the path that sorts last
+    TEST_ASSERT_EQUAL_STRING(s_cl[2], s_found);
+    s_long_names = 1;
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_CL, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(s_cl[2], s_found);
+}
+
+void test_cl_on_the_path_is_found_first_and_none_where_neither_has_one(void)
+{
+    path_written();
+    program_written(s_first, "cl");
+    TEST_ASSERT_TRUE(found_of(QUERY_ROLE_CL, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_first, "cl"), s_found);
+    path_written();
+    s_cl_there = 0;
+    TEST_ASSERT_FALSE(found_of(QUERY_ROLE_CL, sizeof(s_found)));
+    TEST_ASSERT_EQUAL_STRING("cl was not found on the PATH", s_why);
 }

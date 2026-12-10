@@ -845,6 +845,10 @@ extern "C" int platform_device_storage_taken(void)
     }
     s_stage_device = (unsigned char *)stage_device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage, .bytes = PLATFORM_DEVICE_STAGE_HEAD, .val = 0);
+    // The cell can hold the bytes of an earlier cell of the pool. The record of the note starts at 0, or the drain
+    // writes those bytes out as a note
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stage + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
+               .bytes = sizeof(PlatformDeviceNote), .val = 0);
     // The pool goes to the device as the argument of one kernel, which H1 of Crossing/Protocol.lean delivers
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PlatformDeviceNote *const note_device =
@@ -1313,6 +1317,15 @@ typedef struct
     int (*memory_allocated)(unsigned long long *, size_t);
     int (*host_registered)(void *, size_t, unsigned int);
     int (*host_device_pointer)(unsigned long long *, void *, unsigned int);
+    int (*host_unregistered)(void *);
+    int (*stream_created)(void **, unsigned int);
+    int (*event_created)(void **, unsigned int);
+    int (*event_destroyed)(void *);
+    int (*event_recorded)(void *, void *);
+    int (*event_synchronized)(void *);
+    int (*stream_event_waited)(void *, void *, unsigned int);
+    int (*copied_into_async)(unsigned long long, const void *, size_t, void *);
+    int (*copied_out_async)(void *, unsigned long long, size_t, void *);
 } PlatformDeviceDriver;
 
 // the attributes of the driver that the platform reads and sets, by their values in the interface of the driver
@@ -1383,16 +1396,29 @@ static int platform_device_driver_opened(void)
         *(void **)&s_driver.memory_allocated = platform_device_entry(library, "cuMemAlloc_v2");
         *(void **)&s_driver.host_registered = platform_device_entry(library, "cuMemHostRegister_v2");
         *(void **)&s_driver.host_device_pointer = platform_device_entry(library, "cuMemHostGetDevicePointer_v2");
+        *(void **)&s_driver.host_unregistered = platform_device_entry(library, "cuMemHostUnregister");
+        *(void **)&s_driver.stream_created = platform_device_entry(library, "cuStreamCreate");
+        *(void **)&s_driver.event_created = platform_device_entry(library, "cuEventCreate");
+        *(void **)&s_driver.event_destroyed = platform_device_entry(library, "cuEventDestroy_v2");
+        *(void **)&s_driver.event_recorded = platform_device_entry(library, "cuEventRecord");
+        *(void **)&s_driver.event_synchronized = platform_device_entry(library, "cuEventSynchronize");
+        *(void **)&s_driver.stream_event_waited = platform_device_entry(library, "cuStreamWaitEvent");
+        *(void **)&s_driver.copied_into_async = platform_device_entry(library, "cuMemcpyHtoDAsync_v2");
+        *(void **)&s_driver.copied_out_async = platform_device_entry(library, "cuMemcpyDtoHAsync_v2");
         const int taken =
-            (s_driver.init != NULL) && (s_driver.device_get != NULL) && (s_driver.context_retain != NULL) &&
-            (s_driver.context_set != NULL) && (s_driver.module_load != NULL) && (s_driver.function_get != NULL) &&
-            (s_driver.module_unload != NULL) && (s_driver.launch != NULL) &&
-            (s_driver.function_attribute_set != NULL) && (s_driver.function_attribute_get != NULL) &&
-            (s_driver.blocks_each != NULL) && (s_driver.device_attribute != NULL) && (s_driver.uuid != NULL) &&
-            (s_driver.luid != NULL) && (s_driver.memory_total != NULL) && (s_driver.context_synchronize != NULL) &&
-            (s_driver.error_name != NULL) && (s_driver.stream_query != NULL) && (s_driver.limit_get != NULL) &&
-            (s_driver.limit_set != NULL) && (s_driver.memory_allocated != NULL) && (s_driver.host_registered != NULL) &&
-            (s_driver.host_device_pointer != NULL);
+            (s_driver.init != NULL) & (s_driver.device_get != NULL) & (s_driver.context_retain != NULL) &
+            (s_driver.context_set != NULL) & (s_driver.module_load != NULL) & (s_driver.function_get != NULL) &
+            (s_driver.module_unload != NULL) & (s_driver.launch != NULL) &
+            (s_driver.function_attribute_set != NULL) & (s_driver.function_attribute_get != NULL) &
+            (s_driver.blocks_each != NULL) & (s_driver.device_attribute != NULL) & (s_driver.uuid != NULL) &
+            (s_driver.luid != NULL) & (s_driver.memory_total != NULL) & (s_driver.context_synchronize != NULL) &
+            (s_driver.error_name != NULL) & (s_driver.stream_query != NULL) & (s_driver.limit_get != NULL) &
+            (s_driver.limit_set != NULL) & (s_driver.memory_allocated != NULL) & (s_driver.host_registered != NULL) &
+            (s_driver.host_device_pointer != NULL) & (s_driver.host_unregistered != NULL) &
+            (s_driver.stream_created != NULL) & (s_driver.event_created != NULL) &
+            (s_driver.event_destroyed != NULL) & (s_driver.event_recorded != NULL) &
+            (s_driver.event_synchronized != NULL) & (s_driver.stream_event_waited != NULL) &
+            (s_driver.copied_into_async != NULL) & (s_driver.copied_out_async != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
@@ -1527,6 +1553,100 @@ static int platform_device_host_mapped(void *host, unsigned long long bytes, voi
                        (s_driver.host_device_pointer(&address, host, 0u) == 0);
     *device = mapped ? (void *)address : NULL;
     return mapped;
+}
+
+// The flags of a stream that does not wait for the stream of the launches, and of an event with no time
+#define PLATFORM_DEVICE_STREAM_NON_BLOCKING 1u
+#define PLATFORM_DEVICE_EVENT_NO_TIME 2u
+
+// The stream of the copy engines, apart from the stream of the launches. 0 until the first carry makes it, 1 once it
+// is there, and -1 where the driver refused it
+static void *s_carry_stream;
+static int s_carry_stream_state;
+
+// 1 where the pool is there and the stream of the copy engines is there, which the first call makes
+static int platform_device_carry_stream_made(void)
+{
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    if (s_carry_stream_state == 0)
+    {
+        s_carry_stream_state =
+            (s_driver.stream_created(&s_carry_stream, PLATFORM_DEVICE_STREAM_NON_BLOCKING) == 0) ? 1 : -1;
+    }
+    return s_carry_stream_state == 1;
+}
+
+extern "C" int platform_device_host_pinned(void *host, unsigned long long bytes)
+{
+    // Explicit cast takes the count of bytes, which a size_t counts
+    return platform_device_storage_taken() && (s_driver.host_registered(host, (size_t)bytes, 0u) == 0);
+}
+
+extern "C" int platform_device_host_unpinned(void *host)
+{
+    return platform_device_storage_taken() && (s_driver.host_unregistered(host) == 0);
+}
+
+extern "C" int platform_device_mark_begun(PlatformDeviceMark *mark)
+{
+    mark->event = NULL;
+    return platform_device_storage_taken() && (s_driver.event_created(&mark->event, PLATFORM_DEVICE_EVENT_NO_TIME) == 0);
+}
+
+extern "C" void platform_device_mark_ended(PlatformDeviceMark *mark)
+{
+    if (mark->event != NULL)
+    {
+        (void)s_driver.event_destroyed(mark->event);
+        mark->event = NULL;
+    }
+}
+
+extern "C" int platform_device_marked(PlatformDeviceMark *mark)
+{
+    return (mark->event != NULL) && (s_driver.event_recorded(mark->event, NULL) == 0);
+}
+
+extern "C" int platform_device_mark_ordered(const PlatformDeviceMark *mark)
+{
+    return (mark->event != NULL) && (s_driver.stream_event_waited(NULL, mark->event, 0u) == 0);
+}
+
+extern "C" int platform_device_mark_waited(const PlatformDeviceMark *mark)
+{
+    return (mark->event != NULL) && (s_driver.event_synchronized(mark->event) == 0);
+}
+
+// The stream of the copy engines waits for `after` where it is not NULL. `done` marks the end of the copy that the
+// caller puts on the stream next
+static int platform_device_carry_ordered(const PlatformDeviceMark *after)
+{
+    return platform_device_carry_stream_made() &&
+           ((after == NULL) || ((after->event != NULL) &&
+                                (s_driver.stream_event_waited(s_carry_stream, after->event, 0u) == 0)));
+}
+
+extern "C" int platform_device_carried_into(void *into, const void *bytes, unsigned long long count,
+                                            const PlatformDeviceMark *after, PlatformDeviceMark *done)
+{
+    // Explicit casts take the address of the device as an integer of the driver, which the unified address space
+    // shares. They take the count of bytes as a size_t
+    return platform_device_carry_ordered(after) && (done->event != NULL) &&
+           (s_driver.copied_into_async((unsigned long long)into, bytes, (size_t)count, s_carry_stream) == 0) &&
+           (s_driver.event_recorded(done->event, s_carry_stream) == 0);
+}
+
+extern "C" int platform_device_carried_out(void *bytes, const void *from, unsigned long long count,
+                                           const PlatformDeviceMark *after, PlatformDeviceMark *done)
+{
+    // Explicit casts take the address of the device as an integer of the driver, which the unified address space
+    // shares. They take the count of bytes as a size_t
+    return platform_device_carry_ordered(after) && (done->event != NULL) &&
+           (s_driver.copied_out_async(bytes, (unsigned long long)from, (size_t)count, s_carry_stream) == 0) &&
+           (s_driver.event_recorded(done->event, s_carry_stream) == 0);
 }
 
 // The versions of the toolkit of the build, which name the libraries of its compiler and its linker

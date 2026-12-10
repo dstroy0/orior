@@ -90,7 +90,7 @@ def kernel_of(matrix, tolerance=None):
     it is not a judgment call. A fixed absolute tolerance here would be the same defect that
     produces false positives in beam_read.py.
     """
-    left, values, right = numpy.linalg.svd(matrix)
+    _left, values, right = numpy.linalg.svd(matrix)
     if tolerance is None:
         tolerance = values[0] * max(matrix.shape) * numpy.finfo(float).eps
     rank = int((values > tolerance).sum())
@@ -106,7 +106,7 @@ def _report():
           % ("instrument", "rows", "rank pred", "rank meas", "kernel", "verdict"))
 
     for name, matrix, predicted, _why in reading_maps():
-        basis, rank, _tolerance = kernel_of(matrix)
+        _basis, rank, _tolerance = kernel_of(matrix)
         nullity = SOURCES - rank
         agree = "ok" if rank == predicted else "DISAGREES"
         print("  %-30s %6d %10d %10d %9d %12s"
@@ -130,7 +130,7 @@ def _exclude():
     print("  %-30s %9s %9s %28s" % ("instrument", "kernel", "seen", "a null from it excludes"))
 
     for name, matrix, _predicted, _why in reading_maps():
-        basis, rank, _tolerance = kernel_of(matrix)
+        _basis, rank, _tolerance = kernel_of(matrix)
         nullity = SOURCES - rank
         share = 100.0 * rank / SOURCES
         if nullity == 0:
@@ -163,7 +163,7 @@ def _check():
     # satisfied by adding zero.
     points = beam_rows.source_points(SOURCES)
     harmonics = numpy.asarray(beam_rows.harmonic_rows(8, SOURCES), dtype=float)
-    basis, rank, tolerance = kernel_of(harmonics)
+    basis, rank, _tolerance = kernel_of(harmonics)
 
     generator = numpy.random.default_rng(20260912)
     occupancy = (generator.random(SOURCES) < 0.5).astype(float)

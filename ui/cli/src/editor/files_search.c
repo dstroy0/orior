@@ -501,16 +501,17 @@ static int cli_files_search_with(const CliFilesRootOutErrMsgCfg *args, CliFilesS
         (unsigned int)EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->query,
                                  .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}),
                                  .characters = s_search.lower, .capacity_u64 = CLI_FUZZY_CHARACTERS);
-    int ascii = 1;
-    ascii = ascii && EMBED_CALL(cli_text_size_byte.ascii, CliTextSizeByteCfg, .text = args->query,
-                                .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}));
+    int ascii_only = 1;
+    ascii_only =
+        ascii_only && EMBED_CALL(cli_text_size_byte.all_ascii, CliTextSizeByteCfg, .text = args->query,
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}));
     for (unsigned int at = 0u; at < characters; at += 1u)
     {
         s_search.lower[at] = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = s_search.lower[at]);
     }
     s_search.needle =
         (CliNeedle){args->query, cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}),
-                    ascii,       s_search.lower,
+                    ascii_only,  s_search.lower,
                     characters,  args->how};
     EMBED_ATOMIC_STORE(&s_search.next, 0u);
     EMBED_CALL(cli_search_run, FilesSearchCtx, .out = args->out);

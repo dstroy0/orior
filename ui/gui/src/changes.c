@@ -216,7 +216,7 @@ static void changes_head_draw(const GuiPaneCfg *args)
     else
     {
         cli_message_put(&(CliMessageCfg){
-            .id = ((count == 1u)) ? "changes.file-taken" : "changes.files-taken",
+            .id = (count == 1u) ? "changes.file-taken" : "changes.files-taken",
             .out = &line,
             .number_names = (const char *const[]){"taken", "count"},
             .numbers = (const unsigned long long[]){(unsigned long long)(taken), (unsigned long long)(count)},
@@ -362,7 +362,7 @@ EMBED_INLINE void changes_rolled(const ChangesCtx *args)
     char words[64];
     VerbaLinea line = {words, sizeof(words), 0ULL};
     cli_message_put(
-        &(CliMessageCfg){.id = ((taken == 1u)) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
+        &(CliMessageCfg){.id = (taken == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
                          .out = &line,
                          .number_names = (const char *const[]){"taken"},
                          .numbers = (const unsigned long long[]){(unsigned long long)(taken)},

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ksg_writing.h: a file written whole, and sealed as it is written where it is of a type ksg seals: the file and its
-// seal each written beside its place under a name of the writer's, made durable, and put in its place, the file first
-// and then its seal, so a write that fails leaves the file and the seal it would have replaced as they were, and one
-// cut between the two leaves a file its old seal does not match (ksg_writing.c)
+// ksg_writing.h: a whole file in one write, with its seal where ksg seals its type. The writer puts the file and its
+// seal each beside its place, under a name of its own, and makes them durable. Then it moves them into place, the file
+// first and then its seal. A write that fails thus leaves the file and its old seal as they were. A cut between the two
+// leaves a file that its old seal does not match (ksg_writing.c)
 #ifndef KSG_WRITING_H
 #define KSG_WRITING_H
 

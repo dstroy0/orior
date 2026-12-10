@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_internal.h: what the git sources share: git started and what it gave read (git_run.c); and what the git check
-// reaches: a status's character and the graph arranged
+// git_internal.h: what the git sources share. The start of git and a read of its output (git_run.c). Also what the git
+// check reaches: the character of a status and the layout of the graph
 #ifndef GIT_INTERNAL_H
 #define GIT_INTERNAL_H
 #include "embed_dispatch_layout.h"
@@ -20,20 +20,20 @@ typedef struct CliGitFromCtx CliGitFromCtx;
 typedef struct CliGitCtx CliGitCtx;
 typedef struct CliGitFoundCtx CliGitFoundCtx;
 
-// the max bytes of what git writes that are stored, the bytes one read of its pipe takes, and the max
-// bytes of what it reports went wrong
+// the max bytes of the output of git that the call keeps, and the bytes of one read of its pipe. Also the max bytes of
+// its report of errors
 #define CLI_GIT_OUT (1u << 24u)
 #define CLI_GIT_READ 65536ULL
 #define CLI_GIT_ERR (1u << 16u)
 
-// how git is started: with no optional lock taken, as a question that changes nothing runs it; with no terminal prompt
-// to answer
+// how git starts: with no optional lock, as a question that changes nothing runs it, and with no terminal prompt to
+// answer
 #define CLI_GIT_LOCKS_OFF 1u
 
 #define CLI_GIT_PROMPT_OFF 2u
 
-// What git gave: what it wrote, `out_size` bytes of CLI_GIT_OUT, ended by a 0, and 0 in `out_untruncated` where more
-// came than is stored; what it reported went wrong, the same of CLI_GIT_ERR; and whether it ended with success
+// What git gave: its output, `out_size` bytes of CLI_GIT_OUT, with a 0 at the end. 0 in `out_untruncated` where more
+// came than the buffer keeps. Its report of errors, the same of CLI_GIT_ERR, and whether it ended with success
 typedef struct
 {
     char *out;
@@ -44,44 +44,45 @@ typedef struct
     int ok;
 } CliGitResult;
 
-// what one run of git gave, in a cell of the temporary tier taken for the run and given back by the function that
-// took it; where the cells cannot meet a run, an empty one every run of git refuses
+// what one run of git gave, in a cell of the temporary tier for the run, which the function that took it gives back.
+// Where the cells have no room for a run, an empty run that each run of git refuses
 CliGitResult *cli_git_alloc(void);
 void cli_git_free(const CliGitResultCtx *args);
-// git at `root` started with the words trust gives, then `args`, `count` of them, as `how` specifies, with
-// GIT_INDEX_FILE set to `index` where it is given, and `length` bytes of `input` on its standard input where it is
-// given, else nothing: what it gave into `result`, 1, or 0 with why it did not start given, as where `root` is NULL
+// git at `root`, started with the words of trust, then the `count` words of `args`, as `how` specifies. GIT_INDEX_FILE
+// is `index` where the caller gives one. Its standard input is `length` bytes of `input` where the caller gives it,
+// else nothing. What it gave goes into `result`: 1, or 0 with why it did not start, as where `root` is NULL
 int cli_git_result(const CliGitResultCtx *args);
 // git at `root` sent a question that changes nothing, `args`, `count` of them: what it wrote into `result`, 1, or 0
 // where it failed or wrote more than the result stores
 int cli_git_query(const CliGitResultCtx *args);
-// git at `root` run with `args`, with nothing to answer a prompt with, an index of its own where `index` is given and
-// `input` on its standard input where it is given: what it wrote and reported, trimmed, into `out`, 1, or 0 with what
-// it reported went wrong, trimmed, or that it failed where it reported nothing
+// git at `root` with `args`, and nothing to answer a prompt. It uses the index `index` where the caller gives one, and
+// `input` on its standard input where the caller gives it. Its output and report, trimmed, go into `out`: 1. Else 0,
+// with its report of errors, trimmed, or a plain failure where it reported nothing
 int cli_git_on_run(const CliGitRootCtx *args);
 // the bytes from `*from` to `*to` with the whitespace at either end left off
 void cli_git_trim(const CliGitFromCtx *args);
-// the repository of the `count` at `repos` that contains the first `length` bytes of `path`, both paths in the tree:
-// the deepest whose folder contains it, or NULL where none does (cli_git.c)
+// the repository of the `count` at `repos` that holds the first `length` bytes of `path`, both paths in the tree. The
+// deepest whose folder holds it, or NULL where none does (cli_git.c)
 const char *cli_git_owner(const CliGitCountCtx *args);
 // the field from `*at` to the next `stop` or `end`: its start, its length into `length`, and `*at` moved past the
-// stop; NULL where the fields have ended. And a whole number as written, a sign before it or none: 1 with its value
+// stop; NULL past the last field. And a whole number as written, a sign before it or none: 1 with its value
 // into `value`, or 0 where it is no number
 const char *cli_git_field(const CliGitAtCtx *args);
 int cli_git_seconds(const CliGitLengthTextCtx *args);
 // whether `id` is a commit's id as written: not empty and only hex digits
 int cli_git_is_id(const CliGitCtx *args);
-// the folder git is queried about a file from into `folder`, and the file's path from there, `./` before it, into
-// `displayed`, each sized for CLI_PATH_MAX_LEN: the file's own folder, or the nearest one above it that is there where
-// that one is gone. 1, or 0 with why given where the file is not inside the tree
+// the folder that git runs from for a question about a file, in `folder`, and the path of the file from there, with
+// `./` before it, in `displayed`. Each has room for CLI_PATH_MAX_LEN. The folder of the file, or the nearest folder
+// above it that still exists where the own folder of the file no longer exists. 1, or 0 with why where the file is
+// outside the tree
 int cli_git_adjacent(const CliGitRootErrMsgCtx *args);
 // the state character for a porcelain status's two columns (cli_git.c)
 char cli_git_state_get(const CliGitIndexCtx *args);
 // each commit of the graph given its column, its color and the strokes of its row (git_graph.c)
 void cli_git_layout_out(const CliGitFoundCtx *args);
-// the line of what git reported of a commit, `length` bytes, the one that starts with `[`, else its first, into `out`;
-// and git's lines of the commits made so far, those of `out` from `from`, and `error` after them, trimmed, into
-// `err_msg` (git_commit_output.c)
+// the line of the report of git on a commit, `length` bytes, in `out`: the line that starts with `[`, else its first.
+// Also the lines of git on the commits so far, those of `out` from `from`, then `error`, trimmed, in `err_msg`
+// (git_commit_output.c)
 void cli_git_commit_line(const CliGitLengthOutCtx *args);
 void cli_git_failed_after(const CliGitLengthCtx *args);
 

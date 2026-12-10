@@ -137,7 +137,7 @@ def deflection(table, top):
     return out
 
 
-def torsion(table, top):
+def torsion(table):
     """The twist reading: the phase of each entry, as {(degree, order): radians}.
 
     The zonal terms carry no phase, since order zero has no longitude in it. They are left out
@@ -272,7 +272,7 @@ def _check():
     lit = [k for k in range(rings * width) if (k * 7 + k // 5) % 3]
     base = complex_coefficients(ring_angles, lit, top)
     base_defl = deflection(base, top)
-    base_tors = torsion(base, top)
+    base_tors = torsion(base)
 
     worst_defl = 0.0
     worst_err = 0.0
@@ -292,7 +292,7 @@ def _check():
             worst_defl = max(worst_defl, abs(defl[degree] - base_defl[degree]) / scale)
 
         want = 2.0 * math.pi * steps / float(width)
-        got = turn_between(base_tors, torsion(table, top))
+        got = turn_between(base_tors, torsion(table))
         if got is None:
             say("  FAIL torsion had no usable entry at order one")
             failed += 1

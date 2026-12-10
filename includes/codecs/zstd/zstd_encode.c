@@ -77,8 +77,8 @@ typedef struct
 // the low `count` bits of `value` put after the bits before them, `count` 32 at most
 static void zstd_bits_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
 {
-    const unsigned long long mask = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
-    writer->bits |= (value & mask) << writer->count;
+    const unsigned long long kept = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
+    writer->bits |= (value & kept) << writer->count;
     writer->count += count;
     while (writer->count >= 8u)
     {
@@ -171,10 +171,11 @@ static unsigned long long zstd_agree(const ZstdMatcher *matcher, unsigned long l
 {
     const unsigned long long over = MMGR_SWAR_BYTES - 1ULL;
     const unsigned long long readable = matcher->in_bytes - at;
-    const unsigned long long in_place = (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
-    const unsigned long long agreed = EMBED_CALL(cellul.diff, CatenaFinitaCfg,
-                                                 .src = (const char *)&matcher->in[earlier],
-                                                 .other = (const char *)&matcher->in[at], .cap = in_place);
+    const unsigned long long in_place =
+        (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
+    const unsigned long long agreed =
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (const char *)&matcher->in[earlier],
+                   .other = (const char *)&matcher->in[at], .cap = in_place);
     if ((agreed < in_place) || (in_place == limit))
     {
         return agreed;
@@ -203,13 +204,16 @@ static unsigned long long zstd_find(const ZstdMatcher *matcher, unsigned long lo
     unsigned long long best = 0ULL;
     unsigned long long candidate = matcher->heads[zstd_key(matcher, at)];
     unsigned long long before = at + 1ULL;
-    for (unsigned int tries = 0u; (candidate != 0ULL) && (candidate < before) && (tries < ZSTD_ENCODE_CHAIN);
+    // the chain ends past the window, and at a match as long as the limit
+    int open = 1;
+    for (unsigned int tries = 0u; open && (candidate != 0ULL) && (candidate < before) && (tries < ZSTD_ENCODE_CHAIN);
          tries += 1u)
     {
         const unsigned long long earlier = candidate - 1ULL;
         if ((at - earlier) > ZSTD_ENCODE_WINDOW)
         {
-            break;
+            open = 0;
+            continue;
         }
         const unsigned long long length = zstd_agree(matcher, earlier, at, limit);
         if (length > best)
@@ -218,7 +222,8 @@ static unsigned long long zstd_find(const ZstdMatcher *matcher, unsigned long lo
             *offset = at - earlier;
             if (best == limit)
             {
-                break;
+                open = 0;
+                continue;
             }
         }
         before = candidate;

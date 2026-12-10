@@ -188,8 +188,11 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
     }
     const unsigned int languages = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                               .object = args->server, .name = "languages");
-    for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
-                                      .node = languages, .type = CFG_JSON_ARRAY)
+    // the call reads a spec only for the tool whose array of languages names the one asked for. Thus the list is an
+    // array
+    for (unsigned int at = /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/4 */ EMBED_CALL(cli_json_tree_node_type.json_is,
+                                                                           CliJsonTreeNodeTypeCfg, .json_read = json,
+                                                                           .node = languages, .type = CFG_JSON_ARRAY)
                                ? json->node[languages].first
                                : CLI_JSON_NONE;
          (at != CLI_JSON_NONE) && (args->spec->languages < CLI_SERVERS_LANGUAGES); at = json->node[at].next)
@@ -674,7 +677,8 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
     // the place looked at until the start holds it. The call waits outside any job for a launch of the tool that
     // goes on. It reads the wake before the look, so that no launch that ends between them goes unseen
     ServersStartLook look;
-    for (;;)
+    look.state = SERVERS_LOOK_STARTING;
+    while (look.state != SERVERS_LOOK_RESERVED)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_placed);
         memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = sizeof(look)});
@@ -693,7 +697,7 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
         }
         if (look.state == SERVERS_LOOK_RESERVED)
         {
-            break;
+            continue;
         }
         // a running server: the look's reference is the caller's where it lives and needs no fresh start
         CliLsp *const server = look.lsp;
@@ -759,7 +763,7 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
             EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
         }
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
-        break;
+        look.state = SERVERS_LOOK_RESERVED;
     }
     // the launch, outside any job. Its server goes in the place that the start holds, with the place's reference
     CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root,

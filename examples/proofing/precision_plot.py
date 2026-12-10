@@ -178,11 +178,13 @@ def _report():
     lines.append("")
 
     slope, intercept, worst = fitted_slope(points)
-    lines.append("  the line, against a prediction with no fitted quantity in it")
-    lines.append("    measured   %.4f decades per digit" % -slope)
-    lines.append("    predicted  1.0000, since a format with d digits rounds at 10^-d")
-    lines.append("    worst departure from the line   %.3f decades" % worst)
-    lines.append("")
+    lines.extend([
+        "  the line, against a prediction with no fitted quantity in it",
+        "    measured   %.4f decades per digit" % -slope,
+        "    predicted  1.0000, since a format with d digits rounds at 10^-d",
+        "    worst departure from the line   %.3f decades" % worst,
+        "",
+    ])
 
     if device:
         by_width = {}
@@ -263,4 +265,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="the precision line, drawn and fitted")
     parser.add_argument("--check", action="store_true", help="run the checks and exit")
     args = parser.parse_args()
-    sys.exit((1 if _check() else 0) if args.check else _report())
+    if args.check:
+        sys.exit(1 if _check() else 0)
+    sys.exit(_report())

@@ -10,8 +10,8 @@
 #include "interface.h"
 #include "transfer.h"
 
-// the max clients in one process, the messages queued for one client as a two's power, and the bytes their rings'
-// slots take, the clients' part of the rings block
+// the max clients in one process, and the messages in the queue of one client as a power of two. Also the bytes of the
+// places of their rings, the part of the clients in the block of rings
 #define CLI_IPC_CLIENTS 2u
 #define CLI_IPC_RECV_SHIFT 6u
 #define CLI_IPC_RECV_QUEUE (1u << CLI_IPC_RECV_SHIFT)
@@ -29,18 +29,18 @@ typedef struct CliIpcCtx CliIpcCtx;
 typedef struct CliIpcListenerAddressCtx CliIpcListenerAddressCtx;
 typedef struct CliIpcEndBytesCtx CliIpcEndBytesCtx;
 
-// the longest frame taken, in bytes, a longer body going through the transfer layer; the bytes of a frame read into
-// the capacity it is read in, and of a body written again; and the bytes of a body stored in a message's buffer, a
-// longer one stored in a region
+// the longest frame that the interface takes, in bytes. A longer body goes through the transfer layer. The bytes of the
+// capacity that a frame reads into, and of a body that the interface writes again. The bytes of a body in the buffer
+// of a message; a region holds a longer one
 #define CLI_IPC_MAX (16u << 20u)
 #define CLI_IPC_FRAME (1u << 18u)
 #define CLI_IPC_ENTRY_BODY 4096u
 
-// A frame is its bytes' count in four bytes, least first, then its type's byte and its fields, each text ended by a 0.
-// A process's first frame joins by its key; each after it listens on a channel, or sends on one a byte saying where the
-// body is and the body or a transfer. The interface answers each with a refusal and why, or an answer and what it has
-// to say, a name or a count; and it sends what comes on a channel as a message: the channel, who sent it, and the same
-// byte and body
+// A frame is the count of its bytes in four bytes, least first, then the byte of its type and its fields. A 0 ends each
+// text. The first frame of a process joins by its key. Each later frame listens on a channel, or sends on one: a byte
+// for the place of the body, then the body or a transfer. The interface answers each frame with a refusal and why, or
+// with an answer: a name or a count. It sends what comes on a channel as a message: the channel, its sender, and the
+// same byte and body
 #define CLI_IPC_TYPE_JOIN 'J'
 #define CLI_IPC_TYPE_LISTEN 'L'
 #define CLI_IPC_TYPE_SEND 'S'
@@ -62,9 +62,9 @@ typedef struct
     CliRegion region;
 } CliIpcEntry;
 
-// One end of a connection: the pipe's handle on Windows, the socket's descriptor elsewhere, whether it is open, on
-// Windows the event set once it is shut, which no read or write after it waits past, and on a socket the descriptors
-// that came with what was read
+// One end of a connection: the handle of the pipe on Windows, the descriptor of the socket elsewhere, and whether it is
+// open. On Windows, the event that the end sets as it shuts, which no later read or write waits past. On a socket, the
+// descriptors that came with the read
 typedef struct
 {
     unsigned long long handle;
@@ -73,21 +73,20 @@ typedef struct
     CliDescriptors pending;
 } CliIpcEnd;
 
-// A listener of its own: on Windows the pipe instance waiting for the next process to join and the pipe's name,
-// elsewhere the socket it listens on. A second listener is made while the first waits for a join
+// A listener of its own: on Windows, the pipe instance that waits for the next process to join, and the name of the
+// pipe. Elsewhere, the socket that it listens on. The interface makes a second listener while the first waits
 typedef struct
 {
     unsigned long long waiting;
     wchar_t name[CLI_PATH_MAX_LEN];
 } CliIpcListener;
 
-// a listener made into `listener`, its address into `address`, sized for CLI_PATH_MAX_LEN; the next process to
-// join it taken,
-// its end into `end` and the process at the other end into `peer`, where the system reports it; the interface at
-// `address` joined, waiting up to five seconds while every instance of a pipe is taken; `size` bytes read whole; `size`
-// bytes written whole, the region's descriptor going with the first byte on a socket; the next descriptor that came
-// with what was read, -1 where none did or on Windows; a reader of the end woken to its end; and the end let go
-// (platform/windows_interface.c, platform/posix_interface.c)
+// a new listener in `listener`, and its address in `address`, with room for CLI_PATH_MAX_LEN. The next process to
+// join it, its end in `end`, and the process at the other end in `peer`, where the system reports it. A join of the
+// interface at `address`, with a wait of up to five seconds while each instance of a pipe has a process. A read and a
+// write of all of `size` bytes; on a socket, the write sends the descriptor of the region with its first byte. The next
+// descriptor that came with the read, -1 where none did and on Windows. A reader of the end, woken to its end, and the
+// end let go (platform/windows_interface.c, platform/posix_interface.c)
 int cli_ipc_listening(const CliIpcListenerAddressCtx *args);
 int cli_ipc_accept(const CliIpcListenerCtx *args);
 int cli_ipc_connect(const CliIpcCtx *args);
@@ -97,8 +96,8 @@ int cli_ipc_descriptor(const CliIpcErrMsgCtx *args);
 void cli_ipc_shut(const CliIpcCtx *args);
 void cli_ipc_close(const CliIpcCtx *args);
 
-// what reading a frame came to: read whole, the end broken or the frame past the max, or the frame past the capacity
-// it is read into, read past and passed over
+// what the read of a frame came to: the whole frame, an end that broke or a frame past the max. Or a frame past the
+// capacity of the read, which the read passes over
 #define CLI_IPC_FRAME_READ 1
 #define CLI_IPC_FRAME_BROKEN 0
 #define CLI_IPC_FRAME_PASSED (-1)
@@ -118,10 +117,10 @@ typedef struct
 int cli_ipc_dispatch(const CliIpcErrMsgRegionCtx *args);
 int cli_ipc_transferred_over(const CliIpcErrMsgCtx *args);
 
-// a frame read into `frame`, sized for `capacity`, its size into `size`: what it came to, why given where it broke; a
-// frame of `size` bytes at `bytes` written, the region passed over with it where one is given: 1, or 0 where it could
-// not be; a text field of `size` bytes of `frame` from `at`: where it ends, past its 0, or 0 where it is not ended;
-// and the transfer at `transfer`, `size` bytes, read: 1, or 0 with why given (cli_interface.c)
+// a frame in `frame`, with room for `capacity`, and its size in `size`: what the read came to, with why where it broke.
+// A write of the frame of `size` bytes at `bytes`, with the region that the caller gives: 1, or 0 where it fails. A
+// text field of `size` bytes of `frame` from `at`: where it ends past its 0, or 0 where no 0 ends it. A read of the
+// transfer at `transfer`, `size` bytes: 1, or 0 with why (cli_interface.c)
 int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args);
 int cli_ipc_frame_write(const CliIpcEndCtx *args);
 // a frame of `size` bytes, read from `at`

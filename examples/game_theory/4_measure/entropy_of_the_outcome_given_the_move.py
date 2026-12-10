@@ -43,6 +43,8 @@ import manifest  # noqa: E402,F401
 from measure import outcome_entropy  # noqa: E402
 from representation.game import blackjack, checkers, chess, poker, rules  # noqa: E402
 
+NOT_AVAILABLE = "  n/a "
+
 MATE_IN_ONE = (
     "......k.",
     ".....ppp",
@@ -92,9 +94,9 @@ def measure(title, game, state, plies, namer=str, conditioning=rules.ADVERSARY, 
             "  %-14s H(Y)=%s  H(Y|X)=%s  I(X;Y)=%s   over %s of the move set"
             % (
                 label,
-                "  n/a " if marginal_bits is None else "%.4f" % marginal_bits,
-                "  n/a " if conditional_bits is None else "%.4f" % conditional_bits,
-                "  n/a " if gain is None else "%.4f" % gain,
+                NOT_AVAILABLE if marginal_bits is None else "%.4f" % marginal_bits,
+                NOT_AVAILABLE if conditional_bits is None else "%.4f" % conditional_bits,
+                NOT_AVAILABLE if gain is None else "%.4f" % gain,
                 covered,
             )
         )

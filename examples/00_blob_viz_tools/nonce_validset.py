@@ -83,8 +83,8 @@ def survival_gap(survivors, next_level_set):
     positions = sorted(nonce for nonce, _ in survivors)
     gap_of = {}
     for index, nonce in enumerate(positions):
-        left = positions[index] - positions[index - 1] if index > 0 else None
-        right = positions[index + 1] - positions[index] if index + 1 < len(positions) else None
+        left = nonce - positions[index - 1] if index > 0 else None
+        right = positions[index + 1] - nonce if index + 1 < len(positions) else None
         candidates = [gap for gap in (left, right) if gap is not None]
         gap_of[nonce] = min(candidates) if candidates else 0
     advanced = [gap_of[nonce] for nonce, _ in survivors if nonce in next_level_set]
@@ -168,6 +168,15 @@ def dispersion_band(count, scan, bins, draws, seed):
             scores[int(0.975 * (length - 1))])
 
 
+def banded(value, band, below):
+    """Where a reading sits against its uniform band: CLUSTERED above it, `below` under it, else Poisson."""
+    if value > band[2]:
+        return "CLUSTERED"
+    if value < band[0]:
+        return below
+    return "Poisson"
+
+
 def _check():
     failed = 0
     lines = []
@@ -228,7 +237,7 @@ def main(argv):
     if "--scan" in argv:
         scan_bits = int(argv[argv.index("--scan") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -250,15 +259,15 @@ def main(argv):
               % ("level", "survivors", "advance", "gap adv/stay", "random-split band", "verdict"))
         for level in range(base, base + 5):
             survivors = [(nonce, lead) for nonce, lead in found if lead >= level]
-            next_set = set(nonce for nonce, lead in found if lead >= level + 1)
+            next_set = {nonce for nonce, lead in found if lead >= level + 1}
             if len(survivors) < 100 or not next_set:
                 break
-            mean_adv, mean_stay, adv_count, stay_count = survival_gap(survivors, next_set)
+            mean_adv, mean_stay, adv_count, _stay_count = survival_gap(survivors, next_set)
             gaps = []
             positions = sorted(nonce for nonce, _ in survivors)
             for index, nonce in enumerate(positions):
-                left = positions[index] - positions[index - 1] if index > 0 else None
-                right = positions[index + 1] - positions[index] if index + 1 < len(positions) else None
+                left = nonce - positions[index - 1] if index > 0 else None
+                right = positions[index + 1] - nonce if index + 1 < len(positions) else None
                 candidates = [gap for gap in (left, right) if gap is not None]
                 gaps.append(min(candidates) if candidates else 0)
             band = split_band(gaps, adv_count, 400, 5000 + level)
@@ -280,17 +289,16 @@ def main(argv):
         print("  too few valid nonces to read the set; raise --leading is lower or --scan higher")
         return 0
 
-    mean, cov = gap_stats(nonces)
+    _mean, cov = gap_stats(nonces)
     dispersion = bin_dispersion(nonces, scan, 64)
     cband = cov_band(len(nonces), scan, 300, 4242)
     dband = dispersion_band(len(nonces), scan, 64, 300, 4243)
     print("")
     print("  gap coefficient of variation: %.4f, uniform band %.4f to %.4f -> %s"
-          % (cov, cband[0], cband[2],
-             "CLUSTERED" if cov > cband[2] else ("lattice" if cov < cband[0] else "Poisson")))
+          % (cov, cband[0], cband[2], banded(cov, cband, "lattice")))
     print("  bin index of dispersion:      %.4f, uniform band %.4f to %.4f -> %s"
           % (dispersion, dband[0], dband[2],
-             "CLUSTERED" if dispersion > dband[2] else ("even" if dispersion < dband[0] else "Poisson")))
+             banded(dispersion, dband, "even")))
     print("")
     print("  Poisson on both is the boundary: the valid set is a uniform scatter, no topology to")
     print("  reverse. Over the band on either is clustering in the valid set, a shape in the hash.")

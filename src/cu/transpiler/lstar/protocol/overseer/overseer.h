@@ -153,13 +153,13 @@ extern "C"
 
     // `expert`'s account `text`, passed to the conference of the question `identity` in the run `run`: 1, or 0 where
     // the pass fails
-    int overseer_account(QryShared *run, const char *identity, const char *expert, const char *text);
+    int overseer_account(const QryShared *run, const char *identity, const char *expert, const char *text);
 
     // The conference of the question `identity`, convened. It reads every account passed to it, with the panic call's
     // where a panic is on the line. It puts the verdict by consensus into `ruling`, and passes it to the conference as
     // the overseer's account. `other_way_put` is 1 where the learner already put the pair the other way round. Returns
     // 1 where the conference received any account, and 0 where it received none
-    int overseer_convened(QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling);
+    int overseer_convened(const QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling);
 
     // The conference of the question `identity` that the gate blocked for an unknown operation key, convened. It reads
     // every account passed to it, and counts its vote. It puts the verdict into `ruling`, and passes it to the
@@ -167,7 +167,7 @@ extern "C"
     // party at least admits and none blocks, and keeps its hands off otherwise. On an admission, the overseer teaches a
     // lesson of the cause admitted for `encoding` at every carrier, with the probe's two words in hex `<low> <high>`.
     // Returns 1 where it admitted the question, and 0 where it did not or received no account
-    int overseer_admission(QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling);
+    int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling);
 
     // 1 where a lesson admits the probe encoding `low` and `high` past the gate's rule 3. The match is by its two
     // words, in the form that a lesson of the cause admitted writes them. 0 where none does
@@ -179,11 +179,11 @@ extern "C"
     int overseer_blocks(const char *located, const char *carrier, char *why, size_t room);
 
     // the lessons a run carried in, the latest blob OVERSEER_LESSONS of `run`, read: their count
-    unsigned int overseer_lessons_read(QryShared *run);
+    unsigned int overseer_lessons_read(const QryShared *run);
 
     // every stored lesson, passed to `run` whole as OVERSEER_LESSONS. Returns 1 where the pass succeeds or no lesson
     // exists, and 0 where the pass fails
-    int overseer_lessons_passed(QryShared *run);
+    int overseer_lessons_passed(const QryShared *run);
 
     // a stand-in as written with its lines joined by a space, into `joined`, which has room for
     // OVERSEER_STANDING_MAX_LEN

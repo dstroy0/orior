@@ -311,6 +311,19 @@ int cli_notebook_model_block(const CliNotebookCellsRowCfg *args)
     return 1;
 }
 
+int cli_notebook_model_text_key(const CliNotebookCellsRowCfg *args)
+{
+    CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
+    if ((model == NULL) || (args->at >= model->cells) ||
+        ((args->output != CLI_NOTEBOOK_NONE) && (args->output >= model->outputs)))
+    {
+        return 0;
+    }
+    EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->at,
+               .output = args->output, .out = args->key_out);
+    return 1;
+}
+
 // the sentence `which` of the cell `cell` and its output `output` written into `out`
 EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
 {

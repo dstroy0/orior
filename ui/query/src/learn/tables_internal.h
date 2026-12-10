@@ -26,7 +26,7 @@ typedef struct QueryTablesFolderCtx QueryTablesFolderCtx;
 // the harness's Ubuntu image, which has the C compiler the hook builds with
 #define QUERY_TABLES_IMAGE "orior-test-system-ubuntu:latest"
 
-// the key kernel: three lines whose content the disassembler reads the architecture off, and nothing else
+// the key kernel: only three lines, whose content gives the disassembler the architecture
 #define QUERY_TABLES_KEY "__global__ void kernel(float *out) { out[0] = 0; }\n"
 
 // the max architectures nvcc lists

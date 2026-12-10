@@ -315,7 +315,7 @@ typedef struct
     CliLeafRead read;
 } CliEffectBranchRead;
 
-// One thing that a slice's walk met in an active region, in the order that it met them. That is what it is, a CLI_SEEN_
+// One thing that a slice's walk met in an active region, in the order that it met them. That is its kind, a CLI_SEEN_
 // one, and the branch it is in, a place among the branches read whole. Also its line, its first leaf, which is its
 // line's first, and for a directive the leaf after its last. For a declaration, also the name it declares and its type,
 // places among the walk's texts, and the name's length

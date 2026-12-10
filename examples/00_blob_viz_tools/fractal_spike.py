@@ -337,7 +337,7 @@ def _binary_truth(seed=41):
     return numpy.random.default_rng(seed).integers(0, 2, size=beam_rows.COUNT).astype(float)
 
 
-def _ladders(harmonics, points, truth, spacing, baseline):
+def _ladders(harmonics, points, truth, baseline):
     print("  %-30s %6s %13s %14s" % ("reading set", "rank", "condition", "recovery error"))
     verdicts = []
     for exponent in (0, 1, 2):
@@ -435,7 +435,7 @@ def _report():
     baseline = grade("one scale, shipped BEAM_WIDTH", harmonics,
                      one_scale(points, TOTAL, beam_rows.BEAM_WIDTH), truth)
     print("")
-    _ladders(harmonics, points, truth, spacing, baseline)
+    _ladders(harmonics, points, truth, baseline)
     print("  %s" % ("=" * 66))
     print("")
     print("  WHERE NARROW STOPS, and whether the answer survives not knowing a source position.")
@@ -589,7 +589,7 @@ def _oblique():
     """The interleaved oblique jellyfish, against the co-aligned ladder and three nulls."""
     points = beam_rows.source_points()
     harmonics = beam_rows.harmonic_rows()
-    spacing, _widest = limits()
+    _spacing, _widest = limits()
     truth = _binary_truth()
 
     print("")

@@ -121,16 +121,16 @@ _Static_assert(((((unsigned long long)(ORIOR_EXACT_DIGITS) * 3322ULL) / 1000ULL)
                "ORIOR_EXACT_DIGITS declares more decimal digits than ORIOR_EXACT_LIMBS represents");
 #else
 typedef char orior_exact_bits_are_a_power_of_two[(((unsigned long long)(ORIOR_EXACT_BITS) >= 32ULL) &&
-                                                   (((unsigned long long)(ORIOR_EXACT_BITS) &
-                                                     ((unsigned long long)(ORIOR_EXACT_BITS)-1ULL)) == 0ULL))
-                                                      ? 1
-                                                      : -1];
+                                                  (((unsigned long long)(ORIOR_EXACT_BITS) &
+                                                    ((unsigned long long)(ORIOR_EXACT_BITS)-1ULL)) == 0ULL))
+                                                     ? 1
+                                                     : -1];
 typedef char orior_exact_bits_and_limbs_agree
     [((unsigned long long)(ORIOR_EXACT_BITS) == ((unsigned long long)(ORIOR_EXACT_LIMBS) * 32ULL)) ? 1 : -1];
 typedef char orior_exact_digits_fit_the_width[(((((unsigned long long)(ORIOR_EXACT_DIGITS) * 3322ULL) / 1000ULL) +
-                                                 1ULL) <= (unsigned long long)(ORIOR_EXACT_BITS))
-                                                   ? 1
-                                                   : -1];
+                                                1ULL) <= (unsigned long long)(ORIOR_EXACT_BITS))
+                                                  ? 1
+                                                  : -1];
 #endif
 
 /**
@@ -182,14 +182,14 @@ typedef char orior_exact_digits_fit_the_width[(((((unsigned long long)(ORIOR_EXA
 #endif
 
 #if defined(__cplusplus)
-    static_assert((ORIOR_EXACT_NEWTON_LIMBS) >= 1u, "Newton's division needs a divisor of at least one limb");
-    static_assert((ORIOR_EXACT_KARATSUBA_LIMBS) >= 4u, "Karatsuba splits in halves of at least two limbs");
-    static_assert((ORIOR_EXACT_TRANSFORM_LIMBS) >= (ORIOR_EXACT_KARATSUBA_LIMBS),
+    static_assert(ORIOR_EXACT_NEWTON_LIMBS >= 1u, "Newton's division needs a divisor of at least one limb");
+    static_assert(ORIOR_EXACT_KARATSUBA_LIMBS >= 4u, "Karatsuba splits in halves of at least two limbs");
+    static_assert(ORIOR_EXACT_TRANSFORM_LIMBS >= ORIOR_EXACT_KARATSUBA_LIMBS,
                   "the transform's rung sits at or above Karatsuba's");
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-_Static_assert((ORIOR_EXACT_NEWTON_LIMBS) >= 1u, "Newton's division needs a divisor of at least one limb");
-_Static_assert((ORIOR_EXACT_KARATSUBA_LIMBS) >= 4u, "Karatsuba splits in halves of at least two limbs");
-_Static_assert((ORIOR_EXACT_TRANSFORM_LIMBS) >= (ORIOR_EXACT_KARATSUBA_LIMBS),
+_Static_assert(ORIOR_EXACT_NEWTON_LIMBS >= 1u, "Newton's division needs a divisor of at least one limb");
+_Static_assert(ORIOR_EXACT_KARATSUBA_LIMBS >= 4u, "Karatsuba splits in halves of at least two limbs");
+_Static_assert(ORIOR_EXACT_TRANSFORM_LIMBS >= ORIOR_EXACT_KARATSUBA_LIMBS,
                "the transform's rung sits at or above Karatsuba's");
 #else
 typedef char orior_exact_newton_has_a_divisor[((ORIOR_EXACT_NEWTON_LIMBS) >= 1u) ? 1 : -1];

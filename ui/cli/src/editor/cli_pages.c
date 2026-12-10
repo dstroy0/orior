@@ -824,7 +824,7 @@ typedef struct
 static void cli_pages_release_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliPagesJobPagesRelease *const call = (CliPagesJobPagesRelease *)context;
+    const CliPagesJobPagesRelease *const call = (const CliPagesJobPagesRelease *)context;
     cli_pages_release_run(call->args);
 }
 

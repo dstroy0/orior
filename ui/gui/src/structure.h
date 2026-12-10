@@ -15,5 +15,8 @@
 
 // the Structure tool's pane table
 extern const GuiPaneTable gui_structure_table;
+// The Outline kept on the file at `path`, as the views keep its path, while a view holds it. NULL ends the pin, and the
+// Outline follows the file displayed again
+void gui_structure_pin(const GuiPaneCfg *args);
 
 #endif

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sides.c: the side pane's waits. Each begins as the pointer comes onto a place or leaves it, never as a pane is displayed,
-// and a tick runs those it reaches: the pane collapses only where, at that moment, the pointer is on neither it nor
-// the side_menu and no menu is open, and is looked at again a rest later. Each change of the pane's collapse begins its
-// slide from where it is, read on the claim's table of the page's ease
+// sides.c: the side pane's waits. Each begins as the pointer comes onto a place or leaves it, and never as a pane
+// shows. A tick runs those it reaches. The pane collapses only where the pointer is on neither it nor the side_menu at
+// that moment, and no menu is open. Else the tick looks at it again a rest later. Each change of the pane's collapse
+// begins its slide from where it is, on the claim's table of the page's ease
 #include "sides.h"
 
 #include "claim.h"
@@ -50,6 +50,7 @@ EMBED_INLINE void sides_collapsed_set(const SidesCtx *args)
 void gui_sides_init(const GuiSidesCfg *args)
 {
     GuiSides *const sides = args->sides;
+    sides->held = 0;
     sides->over_pane = 0;
     sides->over_strip = 0;
     sides->over_edge = 0;
@@ -75,7 +76,8 @@ EMBED_INLINE int sides_has_pane(const SidesCtx *args)
 {
     const int at = args->side_menu_read->displayed;
     // the tool displayed is among the tools
-    return (at >= 0) && g_gui_tools[at].side;
+    return (at >= 0) &&
+           (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)at) == GUI_TOOL_DOCK_LEFT);
 }
 
 // the edge that a collapsed pane comes back from: the left of the view, GUI_SIDES_EDGE pixels wide. It goes from the
@@ -100,8 +102,8 @@ void gui_sides_toggle(const GuiSidesCfg *args)
     // the tools are fewer than an int counts
     if ((side_menu->displayed == (int)args->at) && !side_menu->collapsed)
     {
-        EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 1, .still = args->still,
-                   .time_ms = args->time_ms);
+        EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 1,
+                   .still = args->still, .time_ms = args->time_ms);
         sides->collapse_ms = 0ULL;
         return;
     }
@@ -111,8 +113,8 @@ void gui_sides_toggle(const GuiSidesCfg *args)
         sides->slide = (GuiSlide){.from = GUI_FIXED_ONE, .to = GUI_FIXED_ONE, .curve = GUI_CURVE_BEAD};
     }
     side_menu->displayed = (int)args->at;
-    EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0, .still = args->still,
-               .time_ms = args->time_ms);
+    EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
+               .still = args->still, .time_ms = args->time_ms);
     // the pane is with no wait: its rest begins as the pointer leaves it or the side_menu
     sides->collapse_ms = 0ULL;
 }
@@ -157,9 +159,13 @@ int gui_sides_move(const GuiSidesCfg *args)
     {
         sides->edge_off_ms = args->time_ms + GUI_SIDES_EDGE_GRACE_MS;
     }
-    // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves
-    const int icon =
-        (over_strip && (side_menu->pointed >= 0) && g_gui_tools[side_menu->pointed].side) ? side_menu->pointed : GUI_SIDE_MENU_NONE;
+    // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves.
+    // The tool pointed is among the tools
+    const int icon = (over_strip && (side_menu->pointed >= 0) &&
+                      (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)side_menu->pointed) ==
+                       GUI_TOOL_DOCK_LEFT))
+                         ? side_menu->pointed
+                         : GUI_SIDE_MENU_NONE;
     if (icon != sides->icon)
     {
         sides->icon = icon;
@@ -168,8 +174,7 @@ int gui_sides_move(const GuiSidesCfg *args)
     // a preview that the pointer leaves for neither the side_menu nor the pane ends through a rest, as a pane that a
     // press showed does. The rest begins as it leaves. Where the pointer is still off both when the rest ends, the
     // wait to collapse takes the preview back
-    const int left_preview =
-        sides->previewing && (sides->over_strip || sides->over_pane) && !over_strip && !over_pane;
+    const int left_preview = sides->previewing && (sides->over_strip || sides->over_pane) && !over_strip && !over_pane;
     sides->over_pane = over_pane;
     sides->over_strip = over_strip;
     sides->over_edge = over_edge;
@@ -210,7 +215,7 @@ int gui_sides_press(const GuiSidesCfg *args)
     const int on_strip = EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->frame->side_menu,
                                     .x = args->x, .y = args->y);
     const int on_pane = !side_menu->collapsed && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
-                                                        .rect = args->frame->side, .x = args->x, .y = args->y);
+                                                            .rect = args->frame->side, .x = args->x, .y = args->y);
     if (on_strip || on_pane)
     {
         sides->previewing = 0;
@@ -265,8 +270,13 @@ int gui_sides_tick(const GuiSidesCfg *args)
             sides->slide = (GuiSlide){.from = GUI_FIXED_ONE, .to = GUI_FIXED_ONE, .curve = GUI_CURVE_BEAD};
         }
         side_menu->displayed = sides->icon;
-        EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0, .still = args->still,
-                   .time_ms = now_ms);
+        EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
+                   .still = args->still, .time_ms = now_ms);
+        sides->collapse_ms = 0ULL;
+    }
+    // a pane that stays has no wait to collapse
+    if (sides->held)
+    {
         sides->collapse_ms = 0ULL;
     }
     // the wait to collapse, reached. The pane collapses where the pointer is on neither it nor the side_menu and no

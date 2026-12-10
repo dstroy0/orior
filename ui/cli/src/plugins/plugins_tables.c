@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins_tables.c: a language plugin's grammar made whole before the colorer stores it: each word list a table of the
-// tree fills read from that table, `{name}` in the tables' paths the name of the folder the plugin is for, and each
-// rule whose pattern is a word list given the list's words as its pattern; and the folders a plugin is for
+// plugins_tables.c: the grammar of a language plugin, made whole before the colorer stores it. Each word list that a
+// table of the tree fills reads from that table. `{name}` in the paths of the tables is the name of the plugin's
+// folder. A rule whose pattern is a word list takes the words of the list as its pattern. Also the folders of a plugin
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/pool.h"
 #include "../editor/defs.h"
@@ -10,8 +10,8 @@
 #include "../text/text.h"
 #include "plugins.h"
 
-// the patterns a list a table fills is read by: the rows saved by their cell in one column, and each cell taken or left
-// out
+// the patterns that read a list of a table: the rows that a cell in one column keeps. Also each cell that a pattern
+// takes or leaves out
 enum
 {
     CLI_TABLES_ROWS_MATCH,
@@ -20,9 +20,9 @@ enum
     CLI_TABLES_SKIP,
     CLI_TABLES_PATTERNS
 };
-// A list a table fills, as its table is read: the tree its node lies in and the node; the places of the columns its
-// words are taken from and of the column its rows are saved by, CLI_DEFS_CELLS for none; its patterns, each read where
-// it is given; where its words are written, and whether one is
+// A list that a table fills, as the read of its table goes: the tree of its node, and the node. The places of the
+// columns of its words, and of the column that keeps its rows, CLI_DEFS_CELLS for none. Its patterns, each read where
+// the grammar gives it. Where its words go, and whether the list holds one yet
 typedef struct
 {
     const CliJson *json;
@@ -35,14 +35,14 @@ typedef struct
     VerbaLinea *out;
     int written;
 } CliTableList;
-// the bytes a grammar and a pattern are written in, the max groups a list's pattern has and one, and the max characters
-// of a cell matched
+// the bytes of a grammar and of a pattern, and the max groups of the pattern of a list plus one. Also the max
+// characters of a cell that a pattern matches
 #define CLI_TABLES_CAPACITY (4ULL << 20u)
 #define CLI_TABLES_PATTERN_CAPACITY (1ULL << 20u)
 #define CLI_TABLES_GROUPS 8u
 #define CLI_TABLES_CHARACTERS 1024u
 
-// the tree the tables are read from, as the window opens it
+// the tree of the tables, as the window opens it
 static char s_tree[CLI_PATH_MAX_LEN];
 static int s_has_tree;
 
@@ -52,7 +52,7 @@ void cli_plugins_set_tree(const CliPluginsRootCfg *args)
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
     s_has_tree = 1;
-    // a plugin maps the folders of the tree to its languages: the languages are read again for the tree
+    // a plugin maps the folders of the tree to its languages, and the call reads the languages again for the tree
     cli_plugins_languages_changed();
 }
 
@@ -113,8 +113,8 @@ EMBED_INLINE void cli_tables_by_name(const PluginsTablesCtx *args)
     }
 }
 
-// the table the string `table` of `json` names, `{name}` in it `name`, as a path in the tree `tree` into `path`, sized
-// for CLI_PATH_MAX_LEN: 1, or 0 where it names none or the path does not fit
+// the table that the string `table` of `json` names, with `name` for `{name}`, as a path in the tree `tree`. It goes
+// into `path`, with room for CLI_PATH_MAX_LEN: 1, or 0 where it names none or the path does not fit
 EMBED_INLINE int cli_tables_path(const PluginsTablesCtx *args)
 {
     const CliJson *json = args->json;
@@ -129,9 +129,9 @@ EMBED_INLINE int cli_tables_path(const PluginsTablesCtx *args)
     return (text != NULL) && (mmgr_line_finish(&line) != 0ULL);
 }
 
-// `length` bytes of `text`, its characters put into `characters`, sized for CLI_TABLES_CHARACTERS, their count into
-// `count`, matched by `pattern` from its first character on: 1 with the first group's span, or the whole match's where
-// it has no group or the group took no part, into `from` and `to`; 0 where it matches nowhere
+// `length` bytes of `text`, its characters in `characters` with room for CLI_TABLES_CHARACTERS, and their count in
+// `count`. `pattern` matches them from the first character on. 1 with the span of the first group in `from` and `to`,
+// or the span of the whole match where no group took part. 0 where it matches nowhere
 EMBED_INLINE int cli_tables_find(const PluginsTablesCtx *args)
 {
     const char *text = args->text;
@@ -253,8 +253,8 @@ EMBED_INLINE unsigned int cli_tables_column(const PluginsTablesCtx *args)
     return CLI_DEFS_CELLS;
 }
 
-// one line of a list's table: the line naming the columns read for their places, and each row after it saved or not
-// and its cells in the list's columns given as words
+// one line of the table of a list. The line that names the columns gives their places. Each row after it is kept or
+// not, and its cells in the columns of the list give words
 static void cli_tables_line(const CliDefsLineEachCfg *args)
 {
     const CliDefsLine *line = args->line;
@@ -322,8 +322,8 @@ static void cli_tables_line(const CliDefsLineEachCfg *args)
     }
 }
 
-// the list at `list` in `json` a table fills, its words written into `out` as a JSON array, none where its table does
-// not read: 1, or 0 with why given where one of its patterns does not read
+// the list at `list` in `json` that a table fills, its words in `out` as a JSON array, none where its table does not
+// read. 1, or 0 with why where one of its patterns does not read
 EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
 {
     const CliJson *json = args->json;
@@ -417,8 +417,8 @@ EMBED_INLINE int cli_tables_lists_write(const PluginsTablesCtx *args)
     return whole;
 }
 
-// the words of the list `name` of the grammar at `grammar` in `json`, each escaped, the longest first, between `before`
-// and `after`, written into `source` as one pattern: how many words it takes
+// the words of the list `name` of the grammar at `grammar` in `json`, each escaped, the longest first. They go between
+// `before` and `after` into `source` as one pattern. The return is the count of its words
 EMBED_INLINE unsigned int cli_tables_words_pattern(const PluginsTablesCtx *args)
 {
     const CliJson *json = args->json;
@@ -465,9 +465,9 @@ EMBED_INLINE unsigned int cli_tables_words_pattern(const PluginsTablesCtx *args)
     return reserved;
 }
 
-// one rule of a state written into `out` after `written` rules before it: one whose pattern is a word list given the
-// list's words as its pattern, and left out where the list has none. Whether it is written; 0 with why given in
-// `failed` where its pattern could not be given a cell
+// one rule of a state in `out`, after `written` rules before it. A rule whose pattern is a word list takes the words of
+// the list as its pattern. The call leaves it out where the list has none. Whether the call wrote it; 0 with why
+// in `failed` where the pool refused its pattern a cell
 EMBED_INLINE int cli_tables_rule_write(const PluginsTablesCtx *args)
 {
     const CliJson *json = args->json;
@@ -526,8 +526,8 @@ EMBED_INLINE int cli_tables_rule_write(const PluginsTablesCtx *args)
     return reserved != 0u;
 }
 
-// the grammar at `grammar` in `json`, its lists filled, written into `out` with each rule whose pattern is a word list
-// given that list's words: 1, or 0 with why given
+// the grammar at `grammar` in `json`, its lists filled, in `out`. Each rule whose pattern is a word list takes the
+// words of that list. 1, or 0 with why
 EMBED_INLINE int cli_tables_rules_write(const PluginsTablesCtx *args)
 {
     const CliJson *json = args->json;

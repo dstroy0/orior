@@ -3,7 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/tables_internal.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -16,6 +19,20 @@ extern void test_the_architectures_are_read_off_nvcc(void);
 extern void test_the_vendors_archive_is_named_by_version(void);
 extern void test_a_path_is_written_as_the_container_sees_it(void);
 extern void test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused(void);
+extern void test_a_version_is_a_v_at_a_words_start_and_digits_and_dots_to_its_end(void);
+extern void test_only_a_compute_word_of_an_architectures_length_names_one(void);
+extern void test_a_path_outside_the_tree_goes_in_whole(void);
+extern void test_an_architectures_tables_are_its_instructions_and_its_latencies(void);
+extern void test_with_no_words_the_architectures_are_those_the_compiler_lists(void);
+extern void test_a_compiler_that_lists_nothing_names_no_architecture(void);
+extern void test_a_run_that_kept_no_list_or_version_gives_none(void);
+extern void test_the_disassembler_is_fetched_and_unpacked_once(void);
+extern void test_the_disassembler_is_not_given_where_a_step_of_its_fetch_fails(void);
+extern void test_a_version_that_nvcc_does_not_name_fetches_nothing(void);
+extern void test_an_archive_not_fetched_unpacked_or_holding_no_disassembler_gives_none(void);
+extern void test_a_download_folder_that_cannot_be_made_fetches_nothing(void);
+extern void test_the_key_is_written_and_compiled_for_an_architecture(void);
+extern void test_a_key_cubin_is_not_given_where_its_key_or_compile_fails(void);
 
 
 /*=======Mock Management=====*/
@@ -99,19 +116,61 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_is_a_v_at_a_words_start_and_digits_and_dots_to_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_only_a_compute_word_of_an_architectures_length_names_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_outside_the_tree_goes_in_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_architectures_tables_are_its_instructions_and_its_latencies");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_words_the_architectures_are_those_the_compiler_lists");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compiler_that_lists_nothing_names_no_architecture");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_kept_no_list_or_version_gives_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_disassembler_is_fetched_and_unpacked_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_disassembler_is_not_given_where_a_step_of_its_fetch_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_that_nvcc_does_not_name_fetches_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_archive_not_fetched_unpacked_or_holding_no_disassembler_gives_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_download_folder_that_cannot_be_made_fetches_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_key_is_written_and_compiled_for_an_architecture");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_cubin_is_not_given_where_its_key_or_compile_fails");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_tables/test_tables.c");
-  run_test(test_the_version_is_read_off_nvcc, "test_the_version_is_read_off_nvcc", 45);
-  run_test(test_a_v_inside_a_word_is_not_the_version, "test_a_v_inside_a_word_is_not_the_version", 56);
-  run_test(test_no_version_is_read_off_nothing, "test_no_version_is_read_off_nothing", 66);
-  run_test(test_the_architectures_are_read_off_nvcc, "test_the_architectures_are_read_off_nvcc", 74);
-  run_test(test_the_vendors_archive_is_named_by_version, "test_the_vendors_archive_is_named_by_version", 86);
-  run_test(test_a_path_is_written_as_the_container_sees_it, "test_a_path_is_written_as_the_container_sees_it", 94);
-  run_test(test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused, "test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused", 102);
+  run_test(test_the_version_is_read_off_nvcc, "test_the_version_is_read_off_nvcc", 51);
+  run_test(test_a_v_inside_a_word_is_not_the_version, "test_a_v_inside_a_word_is_not_the_version", 62);
+  run_test(test_no_version_is_read_off_nothing, "test_no_version_is_read_off_nothing", 72);
+  run_test(test_the_architectures_are_read_off_nvcc, "test_the_architectures_are_read_off_nvcc", 80);
+  run_test(test_the_vendors_archive_is_named_by_version, "test_the_vendors_archive_is_named_by_version", 92);
+  run_test(test_a_path_is_written_as_the_container_sees_it, "test_a_path_is_written_as_the_container_sees_it", 100);
+  run_test(test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused, "test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused", 108);
+  run_test(test_a_version_is_a_v_at_a_words_start_and_digits_and_dots_to_its_end, "test_a_version_is_a_v_at_a_words_start_and_digits_and_dots_to_its_end", 135);
+  run_test(test_only_a_compute_word_of_an_architectures_length_names_one, "test_only_a_compute_word_of_an_architectures_length_names_one", 152);
+  run_test(test_a_path_outside_the_tree_goes_in_whole, "test_a_path_outside_the_tree_goes_in_whole", 162);
+  run_test(test_an_architectures_tables_are_its_instructions_and_its_latencies, "test_an_architectures_tables_are_its_instructions_and_its_latencies", 176);
+  run_test(test_with_no_words_the_architectures_are_those_the_compiler_lists, "test_with_no_words_the_architectures_are_those_the_compiler_lists", 358);
+  run_test(test_a_compiler_that_lists_nothing_names_no_architecture, "test_a_compiler_that_lists_nothing_names_no_architecture", 367);
+  run_test(test_a_run_that_kept_no_list_or_version_gives_none, "test_a_run_that_kept_no_list_or_version_gives_none", 383);
+  run_test(test_the_disassembler_is_fetched_and_unpacked_once, "test_the_disassembler_is_fetched_and_unpacked_once", 407);
+  run_test(test_the_disassembler_is_not_given_where_a_step_of_its_fetch_fails, "test_the_disassembler_is_not_given_where_a_step_of_its_fetch_fails", 421);
+  run_test(test_a_version_that_nvcc_does_not_name_fetches_nothing, "test_a_version_that_nvcc_does_not_name_fetches_nothing", 435);
+  run_test(test_an_archive_not_fetched_unpacked_or_holding_no_disassembler_gives_none, "test_an_archive_not_fetched_unpacked_or_holding_no_disassembler_gives_none", 444);
+  run_test(test_a_download_folder_that_cannot_be_made_fetches_nothing, "test_a_download_folder_that_cannot_be_made_fetches_nothing", 490);
+  run_test(test_the_key_is_written_and_compiled_for_an_architecture, "test_the_key_is_written_and_compiled_for_an_architecture", 508);
+  run_test(test_a_key_cubin_is_not_given_where_its_key_or_compile_fails, "test_a_key_cubin_is_not_given_where_its_key_or_compile_fails", 528);
 
   return UNITY_END();
 }

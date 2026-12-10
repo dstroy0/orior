@@ -199,7 +199,7 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
         &(CliMessageCfg){.id = "settings-sync-export.orior-s-settings",
                          .out = &line,
                          .names = (const char *const[]){"name"},
-                         .values = (const char *const[]){(named) ? name : cli_message("settings-sync-export.machine")},
+                         .values = (const char *const[]){named ? name : cli_message("settings-sync-export.machine")},
                          .count = 1u});
     mmgr_line_finish(&line);
     const char *const commit[3] = {"commit", "-m", message};

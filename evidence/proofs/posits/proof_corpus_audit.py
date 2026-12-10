@@ -102,8 +102,9 @@ def main():
             want = FINGERPRINTS[claimed[0]]
             hits = sum(1 for word in want if word in top)
             if hits < 2:
+                # the lambda runs in this pass of the loop, and it reads the values of this pass
                 best = max(FINGERPRINTS,
-                           key=lambda key: sum(1 for word in FINGERPRINTS[key] if word in top))
+                           key=lambda key: sum(1 for word in FINGERPRINTS[key] if word in top))  # NOSONAR
                 score = sum(1 for word in FINGERPRINTS[best] if word in top)
                 if score >= 3:
                     notes.append("claims %s, looks %s" % (claimed[0], best))

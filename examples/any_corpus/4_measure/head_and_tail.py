@@ -54,8 +54,12 @@ def main():
             continue
 
         scored = len(dispersion_by_symbol(seats))
-        note = "at the null" if abs(tail - 1.0) < 0.02 else (
-            "clustered" if tail < 1.0 else "more even than chance")
+        if abs(tail - 1.0) < 0.02:
+            note = "at the null"
+        elif tail < 1.0:
+            note = "clustered"
+        else:
+            note = "more even than chance"
         out.write("  %-32s %-10.4f %-10.4f %-9d %s\n"
                   % (os.path.basename(path)[:-4], head, tail, scored, note))
 

@@ -74,10 +74,10 @@ EMBED_INLINE int cli_upper(const FilesFuzzyCtx *args)
 {
     unsigned int character = args->character;
     // Explicit cast reads the byte as its code point
-    return args->bytes ? (((character) < 0x80u) &&
-                          ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(character)}))
-                       : EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_UPPER,
-                                    .character = character);
+    return args->bytes
+               ? ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)character}))
+               : EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_UPPER,
+                            .character = character);
 }
 
 int cli_fuzzy_starts_word(const CliFilesTextU32sCtx *args)
@@ -275,7 +275,7 @@ int cli_files_fuzzy(const CliFilesQueryCfg *args)
     const unsigned int characters =
         EMBED_CALL(cli_files_text.characters, CliFilesTextCfg, .text = args->text, .displayed = displayed,
                    .lower = lower, .capacity = (unsigned int)text_bytes);
-    // a place at or past the text's end scores no character as past it, so the text's count stands for every such
+    // a place at or past the text's end scores no character as past it. Thus the text's count stands for every such
     const unsigned int start = (args->from_u64 < characters) ? (unsigned int)args->from_u64 : characters;
     const int matched = EMBED_CALL(
         cli_files_bytes_requested_internal.fuzzy_characters, CliFilesBytesRequestedCtx, .required = requested,

@@ -30,6 +30,8 @@ import tempfile
 
 import generate_template
 
+TOOLBOX_LABEL = "toolbox/"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Inline bodies only. A src attribute names a file this tool is not responsible for, and the CDN
@@ -157,11 +159,11 @@ def own_code(source):
     at = 0
     label = None
     for found in PIECE.finditer(source):
-        if label is None or not label.startswith("toolbox/"):
+        if label is None or not label.startswith(TOOLBOX_LABEL):
             retained.append(source[at:found.start()])
         label = found.group(1)
         at = found.end()
-    if label is None or not label.startswith("toolbox/"):
+    if label is None or not label.startswith(TOOLBOX_LABEL):
         retained.append(source[at:])
     return "".join(retained)
 
@@ -171,7 +173,7 @@ def page_tools(text):
     require, or found under their labels in a built page."""
     named = set()
     tools = generate_template.load_manifest()
-    by_file = {"toolbox/" + tool["file"]: name for name, tool in tools.items()}
+    by_file = {TOOLBOX_LABEL + tool["file"]: name for name, tool in tools.items()}
     for found in generate_template.DIRECTIVE.finditer(text):
         if found.group(1) == "TOOL" and found.group(2) in tools:
             named.update(generate_template.expand(found.group(2), tools, [], set()))
@@ -361,22 +363,22 @@ def _check():
     # The placeholder substitution could hide a genuine error. A template unparseable only because of
     # its placeholders must pass, and one carrying a placeholder and a real syntax error must fail.
     benign = "/*SCRIPT*/\nconst DATA = /*DATA*/;\nfunction go() { return DATA; }\n"
-    ok, why = parses(filled(benign))
+    ok, _why = parses(filled(benign))
     expect("a template with only its slots unfilled parses once filled", ok is True)
     broken = "/*SCRIPT*/\nconst DATA = /*DATA*/;\nfunction go() { return DATA; ;;) }\n"
-    ok, why = parses(filled(broken))
+    ok, _why = parses(filled(broken))
     expect("a real syntax error survives the filling and still fails", ok is False)
 
-    state, found = loop_watch(LOOSE_LOOP)
+    state, _found = loop_watch(LOOSE_LOOP)
     expect("a loop named spinOnce that schedules itself is unwatched: %s" % state, state == "unwatched")
-    state, found = loop_watch(WATCHED_LOOP)
+    state, _found = loop_watch(WATCHED_LOOP)
     expect("the same step under EV.watchLoop, the tool named, is watched: %s" % state, state == "watched")
-    state, found = loop_watch(UNTOOLED_LOOP)
+    state, _found = loop_watch(UNTOOLED_LOOP)
     expect("EV.watchLoop without core/watch on the page is unwatched: %s" % state, state == "unwatched")
-    state, found = loop_watch(BUILT_LOOP)
+    state, _found = loop_watch(BUILT_LOOP)
     expect("frames scheduled inside the toolbox's own pieces are the watch's, not the page's: %s" % state,
            state == "watched")
-    state, found = loop_watch("<script>\nvar x = 1;\n</script>\n")
+    state, _found = loop_watch("<script>\nvar x = 1;\n</script>\n")
     expect("a page with no loop has none to watch: %s" % state, state == "none")
 
     lines.append("")

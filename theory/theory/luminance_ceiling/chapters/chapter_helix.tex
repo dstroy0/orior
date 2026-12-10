@@ -1,0 +1,108 @@
+\chapter{The helix}
+\label{chap:helix}
+
+\section{The color space}
+
+The transform works in OKLab, the perceptual color space of Ottosson~\cite{src:ottosson2020}.
+OKLab has a lightness \(L\) and two opponent axes \(a\) and \(b\). Its cylindrical form, OKLCH, has
+the chroma \(C = \sqrt{a^2 + b^2}\) and the hue angle \(h = \operatorname{atan2}(b, a)\). CSS Color
+Level 4~\cite{src:css-color-4} specifies both forms for device-independent color on the web.
+
+For a gray, the OKLab lightness is the cube root of the relative luminance. This research paper
+calls that value the depth, \(d = Y^{1/3}\). The depth of a color is its rung on the luminance
+ladder, and an order on depth is an order on luminance. The transform sets the depth of each rung,
+and then finds the OKLab lightness that gives that luminance at the hue and chroma of the rung.
+
+\section{Rungs}
+
+A concern is a set of colors with one ground, for example the token colors of one grammar. The
+transform ranks the distinct colors of the concern by luminance. Two equal colors share a rung.
+For \(n\) rungs, rung \(i\) rises to
+\[
+r_i \;=\; d_{\mathrm{ink}} + \left\lfloor \frac{i \cdot s}{n - 1} \right\rfloor,
+\]
+with \(d_{\mathrm{ink}}\) the depth of the first rung and \(s\) the span to the last rung. All
+arithmetic is in whole units of \(2^{-16}\). The depth of the rung is \(\min(r_i, c)\), with \(c\)
+the ceiling. Where the span holds a unit for each step, the rises increase strictly. Thus no
+two token classes share a luminance, and each class keeps a lightness cue of its own.
+
+\section{Hue}
+
+The hue of rung \(i\) is
+\[
+h_i \;=\; (h_0 + i \cdot g) \bmod T, \qquad T = 2^{16}, \quad g = 25033.
+\]
+The step \(g/T\) is the golden angle, about 137.5\textdegree. Vogel~\cite{src:vogel1979} uses
+the same angle to place the seeds of a sunflower head, where each new point falls in the widest gap
+that the points before it leave. Here each new rung falls in the widest gap of hue. The step is a
+unit modulo \(T\), and thus no two rungs of a helix share a hue. The transform selects the start
+\(h_0\) from 256 starts. It takes the start that puts each rung nearest the hue of its source
+color. The chroma of each source color sets the weight of its hue gap.
+
+\section{Radius}
+
+The chroma of a rung is its radius on the helix. The sRGB gamut~\cite{src:iec61966} limits the
+chroma at each lightness and hue. The reach is the end of the in-gamut segment from gray along the
+ray at that lightness and hue. A binary search of 20 steps over \([0, 0.5]\) finds it. The radius
+of a rung is 0.9 of the reach, times the relative chroma of its source color in the concern, with
+a floor of 0.35. A gray source color thus keeps some chroma, and a vivid source keeps the most.
+
+\section{The luminance ceiling}
+
+A saturated color looks brighter than a gray of the same luminance. This is the
+Helmholtz--Kohlrausch effect. CIECAM97C models it as a lightness gain~\cite{src:luo-hunt1998,
+src:wiki-lightness}:
+\[
+J_{\mathrm{HK}} \;=\; J + (100 - J)\,\frac{C}{300}\,\left|\sin\!\left(\tfrac{h}{2} - 45^\circ\right)\right|.
+\]
+The gain depends on the hue through the hue factor \(|\sin(h/2 - 45^\circ)|\). The transform
+uses a weight \(w(h)\) of one unit at each hue. A unit bounds the hue factor of each color, and no
+smaller constant does: at \(h = 270^\circ\) the factor is one.
+
+A weight that changes with the hue needs a map from the OKLab hue of a rung to the hue of the
+term. That map is not a function of the hue alone. Over the sRGB gamut, the CIELAB hue of a color
+differs by up to 31\textdegree{} from the CIELAB hue of the same OKLab hue at \(L = 0.5\) and
+\(C = 0.08\). A table of 64 entries over that one slice falls below the factor for 16\% of the
+in-gamut colors. The unit weight needs no map.
+
+The rest of the term is the gain \((100 - J)\,C/300\). The transform counts it as one unit of depth
+for each unit of OKLab chroma. With CIELAB \(L^*\), \(C^*\) and \(h\) in place of \(J\), \(C\) and
+\(h\), a scan of 85{,}282 in-gamut colors at a depth of 0.384 or more gives a largest gain of 0.838
+of that count. The gain sets the size of the room. An exact check of each placed color holds it
+under the ceiling with no use of the gain (Chapter~\ref{chap:verification}).
+
+The effective luminance of a rung is its depth plus its weighted radius:
+\[
+e_i \;=\; d_i + \frac{\rho_i \cdot w(h_i)}{U}, \qquad U = 2^{16}.
+\]
+The transform clips the radius to the room under the ceiling:
+\[
+\rho_i \;=\; \min\!\left(\rho_i^{\mathrm{gamut}},\; \left\lfloor \frac{(c - d_i)\,U}{w(h_i)} \right\rfloor\right)
+\quad \text{where } w(h_i) > 0.
+\]
+Theorem \texttt{luminance\_ceiling} proves \(e_i \le c\) for each helix, each rung, each gamut
+reach, each share and each weight function. The proof has no condition on the terms of the helix.
+Thus no configuration of the transform can put a color past the ceiling.
+
+\section{The two schemes}
+
+Each scheme sets the ends of the helix and the ceiling from its ground:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & Light scheme & Dark scheme \\
+\midrule
+Strongest token & 9:1 at most & 14:1 at most \\
+Dimmest token & 3:1 at least & 3:1 at least \\
+Ceiling & 3:1, the comfort threshold & 14:1, the glare cap \\
+Order of rungs & strongest first & dimmest first \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the light scheme the ceiling is a bound on lightness. No token is lighter than the color with
+3:1 against the light ground, and thus each token keeps 3:1 or more. In the dark scheme the ceiling
+is a bound on glare. The glare cap of 14:1 against the dark ground \texttt{\#131331} is a CIE
+\(L^*\) of 90.1 and a depth of 0.9148. The dark scheme reads the helix from its far end, so that its
+strongest token is at the last rung.

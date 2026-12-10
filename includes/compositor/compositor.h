@@ -1,17 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compositor.h: the layers a window's pixels are made from, and the one way they move. A compositor holds surfaces,
-// one for each window the system shows. A surface holds six layers in a fixed order, from the backdrop at the bottom
-// to the cursor at the top, over a grid of tiles 64 pixels on a side. A part of the window records what it draws into
-// its layer as commands. A command is a fixed record of integers and indices, its places in 16.16 fixed point: the
-// pixel is the value shifted right 16. A layer that records the same commands again changes nothing. A command that
-// differs marks the tiles it covers, before and after, as dirty, and a rectangle pushed on the surface's clip ring
-// marks its tiles too. A compose then makes only the dirty tiles, bottom layer to top, into the caller's raster. A
-// retained layer keeps the pixels of its tiles and draws a tile again only where it is dirty. A direct layer draws
-// its commands straight into the raster each time a tile is made. Text is a run of glyphs out of the compositor's
-// atlas: pages of coverage bytes the caller bakes each glyph into at one of four places across a pixel, found by a
-// table where the caller reserves a range at init and by a hash past it. Every table is placed at init in the caller's
-// block, and a frame takes no memory. Nothing in a compositor calls back to its caller (compositor.c, atlas.c)
+// compositor.h: the layers that make the pixels of a window, and the one way that they move. A compositor holds
+// surfaces, one for each window that the system shows. A surface holds six layers in a fixed order over a grid of tiles
+// 64 pixels on a side. The backdrop is at the bottom and the cursor at the top. A part of the window records what it
+// draws into its layer as commands.
+//
+// A command is a fixed record of integers and indices, with its places in 16.16 fixed point: the pixel is the value
+// shifted right 16. A layer that records the same commands again changes nothing. A command that differs marks the
+// tiles it covers as dirty, before and after. A rectangle on the clip ring of the surface marks its tiles too. A
+// compose then makes only the dirty tiles, bottom layer to top, into the raster of the caller.
+//
+// A retained layer keeps the pixels of its tiles and draws a tile again only where it is dirty. A direct layer draws
+// its commands straight into the raster for each tile that a compose makes. Text is a run of glyphs out of the atlas of
+// the compositor. The atlas is pages of coverage bytes, and the caller bakes each glyph into them at one of four places
+// across a pixel. A table finds each glyph: a range that the caller reserves at init, and a hash past it.
+//
+// Init places each table in the block of the caller, and a frame takes no memory. Nothing in a compositor calls back to
+// its caller (compositor.c, atlas.c)
 #ifndef GUI_COMPOSITOR_H
 #define GUI_COMPOSITOR_H
 #include "../raster/raster.h"
@@ -155,9 +160,9 @@ typedef struct
 } GuiCompositorRect;
 
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
-// come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the surfaces
-// together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages. Last
-// come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together
+// come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the
+// surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
+// Last come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together
 struct GuiCompositorLimitsCfg
 {
     embed_u32 width_max;

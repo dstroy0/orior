@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp.h: regular expressions in JavaScript's syntax, matched at one place of a line as a sticky pattern is. The
 // reader takes characters and escapes (`\d \w \s` and their opposites, `\b \B`,
-// `\t \n \r \f \v \0`, `\xHH`, `\uHHHH`, `\u{H...}`, an escaped sign), `.`, classes with ranges and escapes, `^` and
-// `$` at the line's ends, groups that capture and groups that do not, lookahead that matches and that does not,
-// alternation, the quantifiers `* + ? {n} {n,} {n,m}` greedy and lazy, and backreferences. The reader takes the flag
+// `\t \n \r \f \v \0`, `\xHH`, `\uHHHH`, `\u{H...}`, an escaped sign), and `.`. It takes classes with ranges and
+// escapes, `^` and `$` at the ends of the line, and groups that capture and that do not. It also takes lookahead that
+// matches and that does not, alternation, the quantifiers
+// `* + ? {n} {n,} {n,m}` greedy and lazy, and backreferences.
+//
+// The reader takes the flag
 // `i`, which compares characters without case. It takes the flag `u`, under which `\p{...}` and `\P{...}` read
 // characters, numbers, and upper and lower case. Any other flag is no matter for a single line. The reader refuses
 // lookbehind and named groups.
@@ -58,7 +61,7 @@ typedef struct RegexpWorkStateCfg RegexpWorkStateCfg;
 // can take nothing
 typedef struct
 {
-    unsigned long long ascii[2];
+    unsigned long long ascii_set[2];
     int other;
     int empty;
 } RegexpFirst;
@@ -91,7 +94,7 @@ typedef struct
     int negated;
     // the ASCII characters the node takes as one character, as two words of bits, known once the read of the pattern
     // ends
-    unsigned long long ascii[2];
+    unsigned long long ascii_set[2];
     int ascii_known;
 } RegexpNode;
 

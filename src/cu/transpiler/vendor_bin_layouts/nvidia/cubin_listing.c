@@ -127,8 +127,7 @@ static int listing_stopped_at(unsigned long long *address)
 // again without it, until it reads clean. The return is 1, or 0 where the vendor could not run or the call could not
 // pass the run. The same is true where the vendor stopped at no address that it named. Then the call sets every code
 // that remains aside
-static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int count, const char *nvdisasm,
-                               const char *architecture)
+static int listing_raw_cleared(ListedCode *codes, unsigned int count, const char *nvdisasm, const char *architecture)
 {
     unsigned long long total = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -146,7 +145,9 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
         return 0;
     }
     int cleared = 0;
-    while (!cleared)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (!cleared))
     {
         unsigned long long size = 0ULL;
         for (unsigned int at = 0u; at < count; at += 1u)
@@ -163,11 +164,13 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
         if (size == 0ULL)
         {
             cleared = 1;
-            break;
+            going = 0;
+            continue;
         }
-        if ((qry_member_streamed("cubin_listing_raw", joined, size, path, sizeof(path)) == 0ULL))
+        if (qry_member_streamed("cubin_listing_raw", joined, size, path, sizeof(path)) == 0ULL)
         {
-            break;
+            going = 0;
+            continue;
         }
         const int status = listing_read(nvdisasm, architecture, path);
         unsigned long long address = 0ULL;
@@ -177,7 +180,8 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
         }
         else if ((status < 0) || !listing_stopped_at(&address))
         {
-            break;
+            going = 0;
+            continue;
         }
         else
         {
@@ -189,7 +193,8 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
             }
             if (stopped == count)
             {
-                break;
+                going = 0;
+                continue;
             }
             codes[stopped].aside = 1;
             {
@@ -216,7 +221,7 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
 // the cubin of every code not set aside, written from the pattern and read once. The call cuts its listing into the
 // listing of each code, and passes them to the run. The return is 1 where it read clean, and 0 where it did not, with
 // nothing passed
-static int listing_cubin_read(QryShared *run, const ListedCode *codes, unsigned int count, const unsigned char *pattern,
+static int listing_cubin_read(const ListedCode *codes, unsigned int count, const unsigned char *pattern,
                               unsigned long long pattern_size, const char *nvdisasm)
 {
     ContainerPart *const parts = (ContainerPart *)platform_cell_cleared((size_t)count + 1u, sizeof(ContainerPart),
@@ -317,7 +322,7 @@ int program_main(int count, char **words)
     const char *const prefix = words[2];
     const char *const architecture = words[3];
     const char *const nvdisasm = words[4];
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     const unsigned char *list = NULL;
     unsigned long long list_size = 0ULL;
     const unsigned char *pattern = NULL;
@@ -430,11 +435,11 @@ int program_main(int count, char **words)
     }
     // the cubin, read once. Where the vendor stops in it, the call finds the codes that stop it as one raw run, and
     // sets them aside. It then reads the cubin of the rest once more
-    int whole = listing_cubin_read(run, codes, code_count, pattern, pattern_size, nvdisasm);
+    int whole = listing_cubin_read(codes, code_count, pattern, pattern_size, nvdisasm);
     if (!whole)
     {
-        whole = listing_raw_cleared(run, codes, code_count, nvdisasm, architecture) &&
-                listing_cubin_read(run, codes, code_count, pattern, pattern_size, nvdisasm);
+        whole = listing_raw_cleared(codes, code_count, nvdisasm, architecture) &&
+                listing_cubin_read(codes, code_count, pattern, pattern_size, nvdisasm);
     }
     // where the cubin of the codes that the raw run read clean still did not read, the call reads every code alone
     for (unsigned int one = 0u; !whole && (one < code_count); one += 1u)

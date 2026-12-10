@@ -35,6 +35,7 @@ import argparse
 import io
 import json
 import os
+import sys
 import out_path
 import generate_template
 

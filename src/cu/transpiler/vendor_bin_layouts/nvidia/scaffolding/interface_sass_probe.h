@@ -202,11 +202,11 @@ int sass_run(const char *const *command, const char *output_path);
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe for the machine of the probe. Where it
 // passes, it runs on the device through interface_ptx_probe over one case, with its answer into `answered`. 1, or 0
 // with the reason printed, where cubin_safe blocked it from the part or it did not run (interface_sass_probe_query/)
-int sass_cubin_answer(SassProbe *probe, const char *path, char *answered, size_t room);
+int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room);
 
 // the cubin at `path` run as sass_cubin_answer runs one, where NVIDIA's toolchain made it. Our assembler wrote none of
 // it, and the function does not check it against cubin_safe
-int sass_cubin_answer_toolchain(SassProbe *probe, const char *path, char *answered, size_t room);
+int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room);
 
 // 1 where the cubin at `path` reads and satisfies cubin_safe against the machine of the probe. 0 otherwise, with the
 // rule it broke printed. Nothing that our assembler wrote goes to the part unread
@@ -214,7 +214,7 @@ int sass_cubin_safe(const SassProbe *probe, const char *path);
 
 // every question of the interface's own put to the part in code that no toolchain wrote, with `queried` as their count.
 // The return is how many the part answered as the question specifies
-unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // every pair of codings weighed against each other in the part's own clock, with `queried` as the count of pairs. The
 // return is how many gave a reading above the noise
@@ -229,14 +229,14 @@ unsigned int sass_cubin_prefers(SassProbe *probe, const SassMachine *machine, un
 // queries 2 first, and then queries the forms that answer it at every other count. It times and walks those that answer
 // every count (sass_loop_walk), and prints the cheapest as the part's loop_back_if. `queried` counts the forms put. The
 // return is how many came back on every count
-unsigned int sass_cubin_loops(SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // the output of the last process sass_run ran
 const char *sass_output(void);
 
-// a listing read from a disassembler's output. Each line that holds an address, "/*0000*/", is an instruction. A line
-// that holds only "/* 0x... */" after one is the high word of its encoding. 0 where the listing is longer than it
-// allows
+// a listing read from a disassembler's output. Each line that holds an address in a block comment is an instruction. A
+// line that holds only a 0x word in a block comment after one is the high word of its encoding. 0 where the listing is
+// longer than it allows
 int sass_listing_read(const char *output, SassListing *listing);
 
 void sass_parts_read(const char *text, SassParts *parts);

@@ -463,7 +463,7 @@ static void cli_line(const HighlightLineCtx *args)
         col += (args->work_state->characters[at] >= 0x10000u) ? 2u : 1u;
     }
     args->work_state->cols[args->coloring->characters] = col;
-    // the line colored whole, left to right, so the state it ends in is the one its last character leaves
+    // the line colored whole, left to right. Thus it ends in the state that its last character leaves
     const unsigned long long length = args->coloring->characters;
     if (args->grammar->indents)
     {

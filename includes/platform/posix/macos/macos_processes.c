@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_processes.c: the processes of the machine on macOS, as ps lists them, each line its number, its name and the
-// line it was started with; and a process's memory and its program's name as libproc gives them
+// macos_processes.c: the processes of the machine on macOS, as ps lists them. Each line holds its number, its name and
+// its command line. Also the memory of a process and the name of its program, as libproc gives them
 #if defined(__APPLE__)
 // libproc and the absolute time units are the system's, outside strict C11
 #define _DARWIN_C_SOURCE

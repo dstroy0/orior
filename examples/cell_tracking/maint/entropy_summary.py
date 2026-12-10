@@ -9,7 +9,7 @@ def main():
     table = {}
     samples = []
     for line in open(sys.argv[1], encoding="utf-8"):
-        head = re.match(r"^  (\S+)\s+\d+ frames, (\d+) windows", line)
+        head = re.match(r"^ {2}(\S+)\s+\d+ frames, (\d+) windows", line)
         if head:
             sample = head.group(1)
             table = {}
@@ -27,8 +27,14 @@ def main():
         sums = [sum(table[bit][window] for bit in BITS) for window in range(windows)]
         ordered = sorted(sums)
         median = ordered[len(ordered) // 2]
-        peak = max(range(windows), key=lambda window: sums[window])
-        direction = "toward order" if sums[-1] < sums[0] else ("toward the floor" if sums[-1] > sums[0] else "level")
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        peak = max(range(windows), key=lambda window: sums[window])  # NOSONAR
+        if sums[-1] < sums[0]:
+            direction = "toward order"
+        elif sums[-1] > sums[0]:
+            direction = "toward the floor"
+        else:
+            direction = "level"
         print("  %-16s %-40s %6d %7d%% %6d %6d %s" % (sample, " ".join("%d" % value for value in sums), peak,
                                                         (100 * sums[peak]) // median if median else 0, sums[0], sums[-1],
                                                         direction))

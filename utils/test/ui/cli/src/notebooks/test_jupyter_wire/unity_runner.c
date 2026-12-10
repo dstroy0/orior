@@ -3,7 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/notebooks/jupyter_internal.h"
+#include "ui/cli/src/notebooks/zmtp.h"
 #include "ui/cli/src/text/digest.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -12,6 +15,17 @@ extern void tearDown(void);
 extern void test_a_signed_message_reads_back_with_its_type(void);
 extern void test_a_signed_message_reads_back_with_its_content(void);
 extern void test_a_forged_message_does_not_read_back(void);
+extern void test_a_key_is_64_hex_digits_with_randomness_or_without(void);
+extern void test_an_id_is_the_session_and_a_number_that_steps(void);
+extern void test_a_headers_time_is_the_utc_date_to_the_microsecond(void);
+extern void test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell(void);
+extern void test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes(void);
+extern void test_a_request_that_cannot_go_or_wait_is_not_sent(void);
+extern void test_a_key_past_a_blocks_room_signs_by_its_digest(void);
+extern void test_a_message_with_no_mark_too_few_frames_or_a_wrong_signature_does_not_read(void);
+extern void test_a_kernel_with_no_key_reads_its_messages_unsigned(void);
+extern void test_a_header_or_content_that_is_no_json_does_not_read(void);
+extern void test_a_parent_id_past_its_room_reads_as_none(void);
 
 
 /*=======Mock Management=====*/
@@ -87,15 +101,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_forged_message_does_not_read_back");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_is_64_hex_digits_with_randomness_or_without");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_id_is_the_session_and_a_number_that_steps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_headers_time_is_the_utc_date_to_the_microsecond");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_that_cannot_go_or_wait_is_not_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_past_a_blocks_room_signs_by_its_digest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_with_no_mark_too_few_frames_or_a_wrong_signature_does_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_kernel_with_no_key_reads_its_messages_unsigned");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_header_or_content_that_is_no_json_does_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parent_id_past_its_room_reads_as_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_jupyter_wire/test_jupyter_wire.c");
-  run_test(test_a_signed_message_reads_back_with_its_type, "test_a_signed_message_reads_back_with_its_type", 65);
-  run_test(test_a_signed_message_reads_back_with_its_content, "test_a_signed_message_reads_back_with_its_content", 78);
-  run_test(test_a_forged_message_does_not_read_back, "test_a_forged_message_does_not_read_back", 94);
+  run_test(test_a_signed_message_reads_back_with_its_type, "test_a_signed_message_reads_back_with_its_type", 133);
+  run_test(test_a_signed_message_reads_back_with_its_content, "test_a_signed_message_reads_back_with_its_content", 146);
+  run_test(test_a_forged_message_does_not_read_back, "test_a_forged_message_does_not_read_back", 162);
+  run_test(test_a_key_is_64_hex_digits_with_randomness_or_without, "test_a_key_is_64_hex_digits_with_randomness_or_without", 187);
+  run_test(test_an_id_is_the_session_and_a_number_that_steps, "test_an_id_is_the_session_and_a_number_that_steps", 199);
+  run_test(test_a_headers_time_is_the_utc_date_to_the_microsecond, "test_a_headers_time_is_the_utc_date_to_the_microsecond", 220);
+  run_test(test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell, "test_a_request_goes_at_once_off_the_shell_and_on_a_free_shell", 252);
+  run_test(test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes, "test_requests_wait_behind_the_one_in_flight_and_go_as_each_reply_comes", 263);
+  run_test(test_a_request_that_cannot_go_or_wait_is_not_sent, "test_a_request_that_cannot_go_or_wait_is_not_sent", 295);
+  run_test(test_a_key_past_a_blocks_room_signs_by_its_digest, "test_a_key_past_a_blocks_room_signs_by_its_digest", 315);
+  run_test(test_a_message_with_no_mark_too_few_frames_or_a_wrong_signature_does_not_read, "test_a_message_with_no_mark_too_few_frames_or_a_wrong_signature_does_not_read", 338);
+  run_test(test_a_kernel_with_no_key_reads_its_messages_unsigned, "test_a_kernel_with_no_key_reads_its_messages_unsigned", 351);
+  run_test(test_a_header_or_content_that_is_no_json_does_not_read, "test_a_header_or_content_that_is_no_json_does_not_read", 361);
+  run_test(test_a_parent_id_past_its_room_reads_as_none, "test_a_parent_id_past_its_room_reads_as_none", 380);
 
   return UNITY_END();
 }

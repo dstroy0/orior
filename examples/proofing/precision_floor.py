@@ -141,22 +141,22 @@ def legendre_column(top, order, x, one, four_pi):
     The same climb-the-diagonal recurrence `sphere_field.legendre_column` uses, with every square
     root taken at the working precision instead of in a double.
     """
-    type = type(x)
-    out = [type(0)] * (top + 1)
+    kind = type(x)
+    out = [kind(0)] * (top + 1)
     sine = (one - x * x)
     sine = sine.sqrt() if hasattr(sine, "sqrt") else math.sqrt(sine)
     value = (one / four_pi).sqrt() if hasattr(one, "sqrt") else math.sqrt(1.0 / four_pi)
     for s in range(1, order + 1):
-        ratio = type(2 * s + 1) / type(2 * s)
+        ratio = kind(2 * s + 1) / kind(2 * s)
         value *= (ratio.sqrt() if hasattr(ratio, "sqrt") else math.sqrt(ratio)) * sine
     if order <= top:
         out[order] = value
     if order + 1 <= top:
-        root = type(2 * order + 3)
+        root = kind(2 * order + 3)
         out[order + 1] = (root.sqrt() if hasattr(root, "sqrt") else math.sqrt(root)) * x * value
     for d in range(order + 2, top + 1):
-        lead = type(4 * d * d - 1) / type(d * d - order * order)
-        trail = type((d - 1) * (d - 1) - order * order) / type(4 * (d - 1) * (d - 1) - 1)
+        lead = kind(4 * d * d - 1) / kind(d * d - order * order)
+        trail = kind((d - 1) * (d - 1) - order * order) / kind(4 * (d - 1) * (d - 1) - 1)
         lead = lead.sqrt() if hasattr(lead, "sqrt") else math.sqrt(lead)
         trail = trail.sqrt() if hasattr(trail, "sqrt") else math.sqrt(trail)
         out[d] = lead * (x * out[d - 1] - trail * out[d - 2])
@@ -203,37 +203,37 @@ def residual_at(digits):
     somewhere other than in their precision.
     """
     if digits is None:
-        type = float
+        kind = float
         pi = math.pi
         one, four_pi, root_two = 1.0, 4.0 * math.pi, math.sqrt(2.0)
         cos_of, sin_of = (lambda a, _p: math.cos(a)), (lambda a, _p: math.sin(a))
     else:
         decimal.getcontext().prec = digits + GUARD
-        type = decimal.Decimal
+        kind = decimal.Decimal
         pi = pi_at(digits + GUARD)
-        one, four_pi, root_two = type(1), 4 * pi, type(2).sqrt()
+        one, four_pi, root_two = kind(1), 4 * pi, kind(2).sqrt()
         cos_of, sin_of = cosine_of, sine_of
 
     # One Legendre column set per ring, since every point on a ring shares its colatitude. This is
     # the whole reason the run finishes at fifty digits.
     columns = []
     for ring in range(RINGS):
-        colatitude = pi * type(2 * ring + 1) / type(2 * RINGS)
+        colatitude = pi * kind(2 * ring + 1) / kind(2 * RINGS)
         x = cos_of(colatitude, pi)
         columns.append([legendre_column(TOP, order, x, one, four_pi) for order in range(TOP + 1)])
 
     cosines, sines = [], []
     for step in range(WIDTH):
-        longitude = 2 * pi * type(step) / type(WIDTH)
+        longitude = 2 * pi * kind(step) / kind(WIDTH)
         cosines.append([cos_of(longitude * order, pi) for order in range(TOP + 1)])
         sines.append([sin_of(longitude * order, pi) for order in range(TOP + 1)])
 
     live = lit_set(RINGS * WIDTH)
-    base = power_per_degree(live, TOP, columns, cosines, sines, type, root_two)
+    base = power_per_degree(live, TOP, columns, cosines, sines, kind, root_two)
 
-    worst = type(0)
+    worst = kind(0)
     for steps in STEPS:
-        moved = power_per_degree(turned(live, steps), TOP, columns, cosines, sines, type, root_two)
+        moved = power_per_degree(turned(live, steps), TOP, columns, cosines, sines, kind, root_two)
         for before, after in zip(base, moved):
             scale = abs(before) if abs(before) > 0 else one
             gap = abs(after - before) / scale
@@ -244,11 +244,13 @@ def residual_at(digits):
 
 def _report():
     lines = []
-    lines.append("  deflection under rotation, the same null at rising precision")
-    lines.append("")
-    lines.append("    arithmetic          working digits   worst relative change in P_l")
-    lines.append("    float64             %-14.4f   %s" % (53.0 / math.log2(10.0),
-                                                           format(residual_at(None), ".3e")))
+    lines.extend([
+        "  deflection under rotation, the same null at rising precision",
+        "",
+        "    arithmetic          working digits   worst relative change in P_l",
+        "    float64             %-14.4f   %s" % (53.0 / math.log2(10.0),
+            format(residual_at(None), ".3e")),
+    ])
     previous = None
     for digits in (20, 30, 40, 50):
         got = residual_at(digits)
@@ -259,19 +261,21 @@ def _report():
         lines.append("    decimal, %2d asked   %-14d   %.3e%s"
                      % (digits, working_digits(digits), float(got), slope))
         previous = got
-    lines.append("")
-    lines.append("    the working column is the one to read and the asked column is not: the guard")
-    lines.append("    digits are arithmetic too, so a run asked for 20 rounds at 32")
-    lines.append("")
-    lines.append("    the law puts this residual at exactly zero, so every value above is")
-    lines.append("    arithmetic. A slope near one decade per digit says the floor belongs to the")
-    lines.append("    number format and to nothing in the reading.")
-    lines.append("")
-    lines.append("  what this settles about the published floor")
-    lines.append("    null_harness reports 4.005e-16 for this null and the viewer runs in float64,")
-    lines.append("    so that number is the right threshold to hand a float64 caller. It is not a")
-    lines.append("    property of the boundary reading, and it must not be quoted as one: the")
-    lines.append("    reading's own residual is zero and its floor is whatever precision is bought.")
+    lines.extend([
+        "",
+        "    the working column is the one to read and the asked column is not: the guard",
+        "    digits are arithmetic too, so a run asked for 20 rounds at 32",
+        "",
+        "    the law puts this residual at exactly zero, so every value above is",
+        "    arithmetic. A slope near one decade per digit says the floor belongs to the",
+        "    number format and to nothing in the reading.",
+        "",
+        "  what this settles about the published floor",
+        "    null_harness reports 4.005e-16 for this null and the viewer runs in float64,",
+        "    so that number is the right threshold to hand a float64 caller. It is not a",
+        "    property of the boundary reading, and it must not be quoted as one: the",
+        "    reading's own residual is zero and its floor is whatever precision is bought.",
+    ])
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
 
@@ -304,7 +308,8 @@ def _check():
     coarse = residual_at(20)
     finer = residual_at(40)
     lines.append("  20 digits %.3e against 40 digits %.3e" % (float(coarse), float(finer)))
-    if not finer < coarse:
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not finer < coarse:  # NOSONAR
         lines.append("    FAIL more precision did not lower the residual, so it is not the format")
         failed += 1
 
@@ -338,4 +343,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="what a measured noise floor belongs to")
     parser.add_argument("--check", action="store_true", help="run the checks and exit")
     args = parser.parse_args()
-    sys.exit((1 if _check() else 0) if args.check else _report())
+    if args.check:
+        sys.exit(1 if _check() else 0)
+    sys.exit(_report())

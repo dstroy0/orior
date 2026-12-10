@@ -1,20 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// icons.h: the window's icons, the shapes the page's top menu is read by, a folder for the files, a branch for git, a
-// bell for notifications, each a path on a square of sixteen units drawn in one line with round ends and joins, its
-// filled parts dots, and the wordmark's eye on its own box with its iris filled; an icon drawn once at a pixel size
-// and line width and saved in a cache of coverage masks (icons.c)
+// icons.h: the icons of the window, the shapes that the top menu of the page shows. A folder for the files, a branch
+// for git, and a bell for notifications. Each is a path on a square of sixteen units, drawn in one line with round ends
+// and joins, its filled parts dots. Also the eye of the wordmark on its own box with its iris filled. The call draws an
+// icon once at a pixel size and line width, and saves it in a cache of coverage masks (icons.c)
 #ifndef GUI_ICONS_H
 #define GUI_ICONS_H
-#include "embed_dispatch_layout.h"
 #include "../raster/raster.h"
+#include "embed_dispatch_layout.h"
 
 typedef struct GuiIconsCoverCfg GuiIconsCoverCfg;
 typedef struct GuiIconsCfg GuiIconsCfg;
 
 // the entries of the cache, one rasterized icon each. When each entry is in use, the code empties the cache, and it
-// rasterizes icons again on demand. The units of an icon's square; and the width of an icon's line in those units, as the
-// page draws them
+// rasterizes icons again on demand. The units of an icon's square; and the width of an icon's line in those units, as
+// the page draws them
 #define GUI_ICON_CACHE_ENTRIES 64u
 #define GUI_ICON_UNITS 16.0f
 #define GUI_ICON_STROKE 1.1f

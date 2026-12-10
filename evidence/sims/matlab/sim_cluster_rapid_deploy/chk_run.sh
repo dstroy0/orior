@@ -9,6 +9,11 @@ MIN_OCTAVE="6.0"
 TIMEOUT_LIMIT="45s"
 MIN_FREE_MEM_MB=1024
 
+# the moment of a line of the log, in UTC
+stamp() {
+    date -u +"%Y-%m-%dT%H:%M:%SZ"
+}
+
 # --- INITIAL STATE MANAGEMENT ---
 DRY_RUN=false
 ALLOW_PINNING="${PINNED:-false}"
@@ -119,12 +124,12 @@ AVAILABLE_MEM=$(free -m | awk '/^Mem:/ {print $7}')
 # --- STATEFUL ERROR THROTTLES ---
 LOAD_EXCEEDED=$(awk -v cur="$CURRENT_LOAD" -v max="$DYNAMIC_THRESHOLD" 'BEGIN {print (cur > max) ? 1 : 0}')
 if [ "$LOAD_EXCEEDED" -eq 1 ]; then
-    echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: High load spikes ($CURRENT_LOAD > $DYNAMIC_THRESHOLD)." >&2
+    echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: High load spikes ($CURRENT_LOAD > $DYNAMIC_THRESHOLD)." >&2
     exit 11
 fi
 
 if [ -n "$AVAILABLE_MEM" ] && [ "$AVAILABLE_MEM" -lt "$MIN_FREE_MEM_MB" ]; then
-    echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: Memory starvation threshold hit (${AVAILABLE_MEM}MB available)." >&2
+    echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: Memory starvation threshold hit (${AVAILABLE_MEM}MB available)." >&2
     exit 12
 fi
 
@@ -159,7 +164,7 @@ OCTAVE_EXEC_ARRAY+=(timeout "$TIMEOUT_LIMIT" octave --cli --eval "if compare_ver
 # EVALUATE TIMESTAMPED DRY RUN AUDIT
 # -------------------------------------------------------------
 if [ "$DRY_RUN" = "true" ]; then
-    TS=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    TS=$(stamp)
     echo "=================== SYSTEMS DRY-RUN CONFIGURATION AUDIT ==================="
     echo "Timestamp (UTC):     $TS"
     echo "Job / Batch Tag:     $BATCH_TAG"
@@ -195,36 +200,36 @@ cd "$FILE_DIR" || exit 1
 
 # Path 1: MATLAB TARGET INTERPRETER
 if command -v matlab &> /dev/null && command -v timeout &> /dev/null; then
-    echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] Deploying MATLAB pipeline..."
+    echo "[$(stamp)][TAG:$BATCH_TAG] Deploying MATLAB pipeline..."
     eval "$MATLAB_EXEC"
     exit_code=$?
 
     case $exit_code in
-        0)   echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] Status: Success."; exit 0 ;;
-        124|137) echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: MATLAB worker hit async deadlock or OOM (Exit: $exit_code). Attempting Fallback..." >&2 ;;
-        *)   echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: MATLAB script failure (Exit: $exit_code)." >&2; exit 21 ;;
+        0)   echo "[$(stamp)][TAG:$BATCH_TAG] Status: Success."; exit 0 ;;
+        124|137) echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: MATLAB worker hit async deadlock or OOM (Exit: $exit_code). Attempting Fallback..." >&2 ;;
+        *)   echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: MATLAB script failure (Exit: $exit_code)." >&2; exit 21 ;;
     esac
 fi
 
 # Path 2: GNU OCTAVE RECOVERY FALLBACK
 if command -v octave &> /dev/null; then
-    echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] Deploying GNU Octave fallback stream..."
+    echo "[$(stamp)][TAG:$BATCH_TAG] Deploying GNU Octave fallback stream..."
     
     # Safe array expansion preserves spaces and inner structural characters perfectly
     "${OCTAVE_EXEC_ARRAY[@]}" "${SCRIPT_ARGS[@]}"
     octave_code=$?
 
     if [ $octave_code -eq 124 ]; then
-        echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: GNU Octave worker hit real-time async timeout allocation." >&2
+        echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: GNU Octave worker hit real-time async timeout allocation." >&2
         exit 22
     elif [ $octave_code -eq 0 ]; then
-        echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] Status: Fallback Success."
+        echo "[$(stamp)][TAG:$BATCH_TAG] Status: Fallback Success."
         exit 0
     else
-        echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: GNU Octave worker calculation failure (Exit: $octave_code)." >&2
+        echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: GNU Octave worker calculation failure (Exit: $octave_code)." >&2
         exit 23
     fi
 fi
 
-echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")][TAG:$BATCH_TAG] STATE_ERR: No viable runtime targets found on system path." >&2
+echo "[$(stamp)][TAG:$BATCH_TAG] STATE_ERR: No viable runtime targets found on system path." >&2
 exit 30

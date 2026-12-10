@@ -2,7 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -20,6 +23,16 @@ extern void test_the_writer_stops(void);
 extern void test_a_record_is_read_from_the_qry_once_the_writer_stopped(void);
 extern void test_a_name_is_read_complete_as_written(void);
 extern void test_a_programs_exit_code_and_output_are_teed_into_the_run(void);
+extern void test_a_writer_that_does_not_start_says_so(void);
+extern void test_a_writer_that_never_runs_is_not_ready(void);
+extern void test_membership_is_the_run_this_process_is_in_or_one_it_joins_again(void);
+extern void test_a_writer_parts_from_its_run_only_while_it_is_the_one_this_process_is_in(void);
+extern void test_a_writer_stops_through_its_run_or_one_it_joins_for_it(void);
+extern void test_an_append_or_a_file_goes_through_the_run_this_process_is_in(void);
+extern void test_an_append_or_a_file_outside_a_run_says_so(void);
+extern void test_a_file_left_goes_through_the_run_as_it_is_on_the_disk(void);
+extern void test_a_teed_programs_output_goes_to_the_terminal_and_the_run_a_piece_at_a_time(void);
+extern void test_a_tee_that_cannot_start_or_name_its_console_runs_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -113,24 +126,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_programs_exit_code_and_output_are_teed_into_the_run");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_that_does_not_start_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_that_never_runs_is_not_ready");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_membership_is_the_run_this_process_is_in_or_one_it_joins_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_parts_from_its_run_only_while_it_is_the_one_this_process_is_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_stops_through_its_run_or_one_it_joins_for_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_append_or_a_file_goes_through_the_run_this_process_is_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_append_or_a_file_outside_a_run_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_left_goes_through_the_run_as_it_is_on_the_disk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_teed_programs_output_goes_to_the_terminal_and_the_run_a_piece_at_a_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tee_that_cannot_start_or_name_its_console_runs_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_writer/test_writer.c");
-  run_test(test_the_c_compiler_is_found_on_the_path_or_reported, "test_the_c_compiler_is_found_on_the_path_or_reported", 180);
-  run_test(test_a_program_adjacent_nvcc_is_looked_for_adjacent_it, "test_a_program_adjacent_nvcc_is_looked_for_adjacent_it", 197);
-  run_test(test_a_missing_program_is_reported_by_its_name, "test_a_missing_program_is_reported_by_its_name", 222);
-  run_test(test_no_writer_runs_before_it_is_started, "test_no_writer_runs_before_it_is_started", 234);
-  run_test(test_the_writer_starts_and_comes_ready, "test_the_writer_starts_and_comes_ready", 240);
-  run_test(test_this_process_joins_the_run, "test_this_process_joins_the_run", 247);
-  run_test(test_a_record_is_read_back, "test_a_record_is_read_back", 253);
-  run_test(test_a_record_not_written_is_not_read, "test_a_record_not_written_is_not_read", 259);
-  run_test(test_the_writer_stops, "test_the_writer_stops", 265);
-  run_test(test_a_record_is_read_from_the_qry_once_the_writer_stopped, "test_a_record_is_read_from_the_qry_once_the_writer_stopped", 271);
-  run_test(test_a_name_is_read_complete_as_written, "test_a_name_is_read_complete_as_written", 277);
-  run_test(test_a_programs_exit_code_and_output_are_teed_into_the_run, "test_a_programs_exit_code_and_output_are_teed_into_the_run", 284);
+  run_test(test_the_c_compiler_is_found_on_the_path_or_reported, "test_the_c_compiler_is_found_on_the_path_or_reported", 398);
+  run_test(test_a_program_adjacent_nvcc_is_looked_for_adjacent_it, "test_a_program_adjacent_nvcc_is_looked_for_adjacent_it", 415);
+  run_test(test_a_missing_program_is_reported_by_its_name, "test_a_missing_program_is_reported_by_its_name", 440);
+  run_test(test_no_writer_runs_before_it_is_started, "test_no_writer_runs_before_it_is_started", 452);
+  run_test(test_the_writer_starts_and_comes_ready, "test_the_writer_starts_and_comes_ready", 458);
+  run_test(test_this_process_joins_the_run, "test_this_process_joins_the_run", 465);
+  run_test(test_a_record_is_read_back, "test_a_record_is_read_back", 471);
+  run_test(test_a_record_not_written_is_not_read, "test_a_record_not_written_is_not_read", 477);
+  run_test(test_the_writer_stops, "test_the_writer_stops", 483);
+  run_test(test_a_record_is_read_from_the_qry_once_the_writer_stopped, "test_a_record_is_read_from_the_qry_once_the_writer_stopped", 489);
+  run_test(test_a_name_is_read_complete_as_written, "test_a_name_is_read_complete_as_written", 495);
+  run_test(test_a_programs_exit_code_and_output_are_teed_into_the_run, "test_a_programs_exit_code_and_output_are_teed_into_the_run", 502);
+  run_test(test_a_writer_that_does_not_start_says_so, "test_a_writer_that_does_not_start_says_so", 576);
+  run_test(test_a_writer_that_never_runs_is_not_ready, "test_a_writer_that_never_runs_is_not_ready", 590);
+  run_test(test_membership_is_the_run_this_process_is_in_or_one_it_joins_again, "test_membership_is_the_run_this_process_is_in_or_one_it_joins_again", 599);
+  run_test(test_a_writer_parts_from_its_run_only_while_it_is_the_one_this_process_is_in, "test_a_writer_parts_from_its_run_only_while_it_is_the_one_this_process_is_in", 615);
+  run_test(test_a_writer_stops_through_its_run_or_one_it_joins_for_it, "test_a_writer_stops_through_its_run_or_one_it_joins_for_it", 630);
+  run_test(test_an_append_or_a_file_goes_through_the_run_this_process_is_in, "test_an_append_or_a_file_goes_through_the_run_this_process_is_in", 647);
+  run_test(test_an_append_or_a_file_outside_a_run_says_so, "test_an_append_or_a_file_outside_a_run_says_so", 666);
+  run_test(test_a_file_left_goes_through_the_run_as_it_is_on_the_disk, "test_a_file_left_goes_through_the_run_as_it_is_on_the_disk", 679);
+  run_test(test_a_teed_programs_output_goes_to_the_terminal_and_the_run_a_piece_at_a_time, "test_a_teed_programs_output_goes_to_the_terminal_and_the_run_a_piece_at_a_time", 708);
+  run_test(test_a_tee_that_cannot_start_or_name_its_console_runs_nothing, "test_a_tee_that_cannot_start_or_name_its_console_runs_nothing", 720);
 
   return UNITY_END();
 }

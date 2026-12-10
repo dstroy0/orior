@@ -721,7 +721,7 @@ static void release_locked(const CliDocumentCfg *args)
 static void release_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
-    CliDocumentCall *const call = (CliDocumentCall *)context;
+    const CliDocumentCall *const call = (const CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
     release_locked((const CliDocumentCfg *)call->args);
 }
@@ -1083,12 +1083,12 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     if (!taken)
     {
         EMBED_CALL(cli_stored_let_go, DocumentStoreCtx, .one = one);
-        cli_message_put(&(CliMessageCfg){.id = (fits) ? "document-store.lines-edit-writes-could"
-                                                      : "document-store.edit-does-not-fit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+        cli_message_put(
+            &(CliMessageCfg){.id = fits ? "document-store.lines-edit-writes-could" : "document-store.edit-does-not-fit",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"key"},
+                             .values = (const char *const[]){args->key},
+                             .count = 1u});
         return 0;
     }
     *args->shape = (CliShape){one->lines.lines, one->lines.used};

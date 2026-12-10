@@ -26,7 +26,7 @@ without being pruned first.
 
 A replacement can itself be a finding. Three in this tree arrived as replacements for other banned
 phrases, each costing a full round of edit, check, edit again. Every candidate is therefore put past
-the gate before it is written, by asking the gate and never by retention a second copy of its list.
+the gate before it is written, by asking the gate and never by a second copy of its list.
 """
 
 import io
@@ -43,7 +43,7 @@ TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prose_fixes.ts
 def clean(text):
     """Whether the gate finds nothing in this replacement. Asks the gate, never a copy of it.
 
-    Retention a list of banned phrases here instead would drift from the gate's own, and the drift
+    A list of banned phrases here would drift from the gate's own, and the drift
     would be silent in the direction of passing.
     """
     if not os.path.exists(CHECK):

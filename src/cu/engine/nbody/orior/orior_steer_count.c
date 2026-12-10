@@ -51,7 +51,9 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
     // needle_len, lengths run to max_length, and the descent runs to `wanted`. Every bound is an
     // argument or a compile time constant, and the call reads none of them from the corpus. This
     // search has its full extent before the call examines the first byte.
-    while (placed < wanted)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (placed < wanted))
     {
         OriorProbe best = {0u, 1u, 1u};
         size_t best_located = 0u;
@@ -84,12 +86,14 @@ static size_t steer_sweep_probes(OriorProbe *probes, size_t wanted, const embed_
 
         if (found == 0)
         {
-            break;
+            going = 0;
+            continue;
         }
         if (best_located >= steer_truthy_total(survivors, alignments, stride))
         {
             // Destroyed for the same reason a coarm is. It prunes nothing and would only read.
-            break;
+            going = 0;
+            continue;
         }
 
         probes[placed] = best;
@@ -178,12 +182,10 @@ size_t orior_steer_count_with_probes(const embed_u8 *corpus, size_t corpus_len, 
             }
             index += 1u;
         }
-        if (index == count)
+        if ((index == count) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0))
         {
-            if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
-            {
-                found += 1u;
-            }
+            found += 1u;
         }
     }
     return found;
@@ -232,12 +234,10 @@ size_t orior_steer_count(const embed_u8 *corpus, size_t corpus_len, const embed_
             }
             index += 1u;
         }
-        if (index == ORIOR_STEER_ANCHORS)
+        if ((index == ORIOR_STEER_ANCHORS) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0))
         {
-            if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
-            {
-                found += 1u;
-            }
+            found += 1u;
         }
     }
     return found;

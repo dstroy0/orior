@@ -3,7 +3,7 @@
 Each source has a section. A note gives the page or section of the source, what it says there, and
 which entry of the workbook or the research paper it bears on. A note quotes only what the page
 shows. Text taken from a PDF loses some mathematics, and a note that depends on a formula says
-whether the formula was checked on the rendered page.
+whether a reader checked the formula on the rendered page.
 
 ## Lienstromberg, Schiffer and Schubert, arXiv:2312.03546v2
 
@@ -505,7 +505,7 @@ and read in the Russian; the notes translate.
   incompressible fluid* (1961), Minty (1962, 1963), Browder (1965), Leray and Lions (1965).
 
 What changes. The research paper says Ladyzhenskaya's papers were not read; the first of the three
-that Lienstromberg, Schiffer and Schubert cite is now read. It bears on the section on retention a
+that Lienstromberg, Schiffer and Schubert cite is now read. It bears on the section on a kept
 magnitude in two ways. Ladyzhenskaya replaced the constant viscosity with one that grows with
 the rate of deformation, and proved existence, uniqueness and stability in the large for every
 time; for equation (1) it is open. She also wrote that she would not argue for the
@@ -761,7 +761,7 @@ shear heating $c\mu\hat v^2$ makes the temperature rise with the rate of deforma
 on all of space; and together they give $\mu = \nu_0(1 + \varepsilon\hat v^2)$, the viscosity that
 grows with $|D|^2$. With that term retained, she proves unique solvability for every Reynolds number;
 for equation (1) it is open. The research paper's Propositions 3 and 4 (the dropped
-term $2\mu'(T)D\nabla T$ and the energy balance) and its section on retention a magnitude are, in
+term $2\mu'(T)D\nabla T$ and the energy balance) and its section on a kept magnitude are, in
 this source, one argument: put the temperature back and the equation is regular. Two cautions
 are beside it. For a gas $\mu$ rises with $T$; for water it falls, $(\ln\mu)' = -0.0245$ per
 kelvin at 20 °C (IAPWS R12-08), and her derivation then gives the opposite sign of $\varepsilon$,
@@ -1333,7 +1333,7 @@ exponent says whether it was checked on the rendered page.
   Step 5 confirms the growth $u_\theta(\sqrt{2X_{\rm in}\tau}, 0, 0, 1-\tau) = \tau^{-A}(\varepsilon_0 +
   O(\tau^{2h}))$. This closes Theorem 3.1.
 - Section 10 opening. "We must give it zero initial datum and compact spatial support, while
-  retention its momentum residual the restriction of a force in $C_c^\infty$." Rescaling gives
+  keeping its momentum residual the restriction of a force in $C_c^\infty$." Rescaling gives
   arbitrary positive viscosity and the periodic construction (Corollary 10.6).
 - Proposition 10.1, (10.5). $u = \mathrm{curl}(cA) + cB e_\theta$, $p = c\,p_{\rm loc}$ with a
   spatial cutoff $\chi_X$ and a temporal cutoff $\chi_t$ that is zero for $t$ near $0$. "For $0 \le

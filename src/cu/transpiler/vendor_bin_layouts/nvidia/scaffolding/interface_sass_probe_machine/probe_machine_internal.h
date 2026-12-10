@@ -13,7 +13,7 @@
 
 // the carriers that the sweep runs from, at max. Each is a form that the part ran, whose operands have a shape unlike
 // those before it. The reason is that an operation that reads an address decodes as nothing from a carrier whose
-// operand bits held two registers. More carriers reach more operations, and cost a batch of decodes each
+// operand bits had two registers. More carriers reach more operations, and cost a batch of decodes each
 #define SASS_CARRIERS 8u
 
 extern unsigned long long s_low[SASS_ENCODINGS];

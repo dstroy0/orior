@@ -548,7 +548,7 @@ static unsigned int read_value(const SchemaReadCtx *args)
         return EMBED_CALL(read_word, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from);
     }
     // Explicit cast reads the byte as its code point
-    if ((byte == '-') || (((byte) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(byte)})))
+    if ((byte == '-') || ((byte < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)byte})))
     {
         return EMBED_CALL(read_number, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from);
     }

@@ -490,8 +490,11 @@ int program_main(int count, char **words)
         int control = 0;
         for (size_t at = 0u; (type == MSQ_READ) && (at < (sizeof(s_control) / sizeof(s_control[0]))); at += 1u)
         {
-            control |= (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = reading->operation,
-                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_control[at], .ci = EMBED_FALSE));
+            if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = reading->operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = s_control[at], .ci = EMBED_FALSE))
+            {
+                control = 1;
+            }
         }
         if (type == MSQ_ILLEGAL)
         {

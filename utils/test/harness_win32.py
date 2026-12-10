@@ -7,8 +7,10 @@ elsewhere."""
 
 import ctypes
 import struct
-import zlib
 from ctypes import wintypes
+
+# the screen's rows and their PNG, shared with the X11 side, and read through this module as win.png_written
+from harness_png import png_written, rows_of_bgra, rows_scaled  # noqa: F401
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -782,6 +784,26 @@ def chars_sent(handle, text):
     return True
 
 
+def client_size(handle):
+    """(width, height) of a window's client."""
+    client = wintypes.RECT()
+    user32.GetClientRect(handle, ctypes.byref(client))
+    return client.right - client.left, client.bottom - client.top
+
+
+WM_NCHITTEST, WM_SETCURSOR, HTCLIENT = 0x0084, 0x0020, 1
+
+
+def mouse_reported(handle, x, y):
+    """One report of a mouse over x, y of the window's client, posted as the system posts it. The system asks the hit
+    test and sets the cursor before each move, and both go to the window first. The system's cursor does not move."""
+    origin = wintypes.POINT(0, 0)
+    user32.ClientToScreen(handle, ctypes.byref(origin))
+    user32.PostMessageW(handle, WM_NCHITTEST, 0, ((origin.y + y) << 16) | ((origin.x + x) & 0xFFFF))
+    user32.PostMessageW(handle, WM_SETCURSOR, handle, (WM_MOUSEMOVE << 16) | HTCLIENT)
+    user32.PostMessageW(handle, WM_MOUSEMOVE, 0, (y << 16) | (x & 0xFFFF))
+
+
 def wheel_sent(handle, x, y, rows):
     """The wheel turned at x, y of the window's client by `rows` notches, toward the reader where positive. The message
     goes as the system sends it, with its delta in the high word and the place on the screen."""
@@ -811,6 +833,13 @@ def window_moved(handle, left, top):
     user32.SetWindowPos(handle, None, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER)
     if maximized:
         user32.ShowWindow(handle, SW_SHOWMAXIMIZED)
+
+
+def window_topmost(handle):
+    """The window put above every other window, and it stays above them until it ends. The window that has the focus
+    keeps it."""
+    flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+    user32.SetWindowPos(handle, wintypes.HWND(HWND_TOPMOST), 0, 0, 0, 0, flags)
 
 
 def window_raised(handle):
@@ -922,36 +951,3 @@ def screen_pixels(left, top, width, height, handle=None):
     return rows_of_bgra(width, height, bytes(pixels))
 
 
-def rows_of_bgra(width, height, raw):
-    """Rows of RGB bytes from a bitmap's BGRA bytes, each channel moved by one slice."""
-    rgb = bytearray(width * height * 3)
-    rgb[0::3] = raw[2::4]
-    rgb[1::3] = raw[1::4]
-    rgb[2::3] = raw[0::4]
-    stride = width * 3
-    return [bytes(rgb[row * stride : (row + 1) * stride]) for row in range(height)]
-
-
-def rows_scaled(rows, scale):
-    """The rows drawn `scale` times larger, every pixel retained square."""
-    scaled = []
-    for row in rows:
-        line = b"".join(row[at : at + 3] * scale for at in range(0, len(row), 3))
-        scaled.extend([line] * scale)
-    return scaled
-
-
-def png_written(path, rows):
-    """Rows of RGB bytes written as a PNG file."""
-    height = len(rows)
-    width = len(rows[0]) // 3 if rows else 0
-
-    def chunk(type, body):
-        return struct.pack(">I", len(body)) + type + body + struct.pack(">I", zlib.crc32(type + body) & 0xFFFFFFFF)
-
-    filtered = b"".join(b"\x00" + row for row in rows)
-    with open(path, "wb") as out:
-        out.write(b"\x89PNG\r\n\x1a\n")
-        out.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
-        out.write(chunk(b"IDAT", zlib.compress(filtered, 9)))
-        out.write(chunk(b"IEND", b""))

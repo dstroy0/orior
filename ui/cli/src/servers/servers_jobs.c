@@ -4,13 +4,13 @@
 // checker or by orior's own reading, the tree checked whole, and the tree read.
 //
 // The jobs wait on one ticket ring of embedded_types'. A dispatcher writes the job's bytes into a movable cell of their
-// size, and takes a ticket. It waits for its slot's room, grants the slot, and pushes the cell's token under the
+// size, and takes a ticket. It waits for room in its place, grants the place, and pushes the cell's token under the
 // ticket. The workers take tickets in turn. Each waits for its ticket's push, pops the token, and reads the job into a
-// cell of its own call. Then it runs the job, gives both cells back, and releases the slot.
+// cell of its own call. Then it runs the job, gives both cells back, and releases the place.
 //
-// Thus the jobs run in the order that the dispatchers took their tickets. The ring's proofs hold each slot to one pop,
-// and no take contends with another dispatcher's claim. The workers start as the first jobs come. A dispatcher whose
-// slot still holds the ticket a lap back waits for its release
+// Thus the jobs run in the order that the dispatchers took their tickets. The proofs of the ring hold each place to one
+// pop, and no take contends with another dispatcher's claim. The workers start as the first jobs come. A dispatcher
+// whose place still holds the ticket a lap back waits for its release
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"

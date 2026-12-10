@@ -15,7 +15,7 @@ someone reads the paper again and says otherwise.
 
 WHOSE WORDS THESE ARE
 
-The language is ʔayʔaǰuθəm. Max examples are cited from Huijsmans 2023 and Watanabe 2003, and (14)
+The language is ʔayʔaǰuθəm. The majority of examples are cited from Huijsmans 2023 and Watanabe 2003, and (14)
 from Elsie Paul's stories, Paul in press. (18), (23) and (25) are volunteered forms tagged vf with
 EP, FL or both: Elsie Paul and the late Freddie Louie, the two speakers footnote * thanks by name.
 

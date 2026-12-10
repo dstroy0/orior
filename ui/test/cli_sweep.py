@@ -31,7 +31,7 @@
 # what it said and its picture. The report flags those that crashed first, then those that did not end in their time.
 # Then come those that ended with an error, each with what it said.
 #
-#   Usage:  python -I ui/test/cli_sweep.py [--display \\.\DISPLAY1] [--wait 60] [--settle 1] [--only <text>]
+#   Usage:  python -I ui/test/cli_sweep.py [--display <name>] [--wait 60] [--settle 1] [--only <text>]
 #
 # The sweep keeps each run in the top's build/ui_test/cli_sweep/<time>/: cli_sweep.md, cli_sweep.json, window.log,
 # shots/, and the window's home and tree.
@@ -78,6 +78,8 @@ VALUE = "sweep"
 MENU_LEVELS = 4
 MACRO_STEPS = 64
 REST_S = 1.5
+# The seconds past its settle that a form may wait before the sweep dismisses a dialog that it showed
+DIALOG_WAIT_S = 4.0
 
 # The forms not run, by the word that marks them, and why
 BLOCKED = {
@@ -389,15 +391,28 @@ class CliSweeper:
             record["blocked"] = blocked
             return record
         began = time.time()
+        process = subprocess.Popen([str(CLI)] + words, cwd=self.window.tree, env=self.window.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
         try:
-            done = subprocess.run([str(CLI)] + words, cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL)
-            record["code"] = done.returncode
-            record["out"] = done.stdout.decode("utf-8", "replace")[-600:]
-            record["err"] = done.stderr.decode("utf-8", "replace")[-600:]
-        except subprocess.TimeoutExpired as late:
-            record["code"] = None
-            record["late"] = True
-            record["err"] = (late.stderr or b"").decode("utf-8", "replace")[-600:]
+            out, err = process.communicate(timeout=self.options.settle + DIALOG_WAIT_S)
+        except subprocess.TimeoutExpired:
+            # A form that asks the reader waits until a person answers the window's dialog. A person dismisses it, and
+            # the sweep does too, once the form has had its settle and a dialog of the window shows
+            if self.window.dialog_shown():
+                record["dismissed"] = True
+                self.window.escaped()
+            try:
+                out, err = process.communicate(timeout=max(0.0, self.options.wait - (time.time() - began)))
+            except subprocess.TimeoutExpired:
+                process.kill()
+                out, err = process.communicate()
+                record["code"] = None
+                record["late"] = True
+                record["err"] = err.decode("utf-8", "replace")[-600:]
+                record["ms"] = round((time.time() - began) * 1000)
+                return record
+        record["code"] = process.returncode
+        record["out"] = out.decode("utf-8", "replace")[-600:]
+        record["err"] = err.decode("utf-8", "replace")[-600:]
         record["ms"] = round((time.time() - began) * 1000)
         return record
 
@@ -484,7 +499,7 @@ def main():
     # each line said as the code prints it. Where a file keeps a run's output, the code reads it as it goes
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description="Sweep every command and option of impero on a window of the sweep's own.")
-    parser.add_argument("--display", default="\\\\.\\DISPLAY1", help="the display the window is put on")
+    parser.add_argument("--display", default="", help="the display the window is put on: the system's first where none is named")
     parser.add_argument("--wait", type=float, default=60.0, help="seconds a form is given to end")
     parser.add_argument("--settle", type=float, default=1.0, help="seconds a form that acts in the window is given before its picture")
     parser.add_argument("--only", help="run only the forms whose words hold this text")

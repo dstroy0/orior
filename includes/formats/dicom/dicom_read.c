@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// dicom_read.c: caching, describing and reading a series
+// dicom_read.c: the cache, the description and the read of a series
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dicom_internal.h"
@@ -135,7 +135,7 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
 {
     const unsigned int element_bytes = slice->bits_allocated / 8u;
     const unsigned int width = 8u * element_bytes;
-    const unsigned long long mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
+    const unsigned long long width_mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
     const unsigned int low = (slice->high_bit + 1u) - slice->bits_stored;
     const unsigned long long field = (slice->bits_stored >= 64u) ? ~0ULL : ((1ULL << slice->bits_stored) - 1ULL);
     const unsigned long long sign = 1ULL << (slice->bits_stored - 1u);
@@ -154,8 +154,8 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
             unsigned char *const at = pixels + (element * 2ULL);
             const unsigned long long word = (unsigned long long)at[0] | ((unsigned long long)at[1] << 8u);
             const unsigned long long stored = (word >> low) & field;
-            const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & mask) : stored;
-            extended_any |= (((extended << low) & mask) != word) ? 1ULL : 0ULL;
+            const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & width_mask) : stored;
+            extended_any |= (((extended << low) & width_mask) != word) ? 1ULL : 0ULL;
             // the extended element is 16 bits, taken a byte at a time
             at[0] = (unsigned char)(extended & 0xFFULL);
             at[1] = (unsigned char)((extended >> 8u) & 0xFFULL);
@@ -171,8 +171,8 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
             word = (word << 8u) | (unsigned long long)at[place - 1u];
         }
         const unsigned long long stored = (word >> low) & field;
-        const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & mask) : stored;
-        const unsigned long long canonical = (extended << low) & mask;
+        const unsigned long long extended = ((stored & sign) != 0ULL) ? ((stored | ~field) & width_mask) : stored;
+        const unsigned long long canonical = (extended << low) & width_mask;
         extended_any |= (canonical != word) ? 1ULL : 0ULL;
         for (unsigned int place = 0u; place < element_bytes; place += 1u)
         {

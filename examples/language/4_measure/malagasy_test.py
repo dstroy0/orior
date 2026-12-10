@@ -44,6 +44,8 @@ sys.path.insert(0, os.path.join(ROOT, "src", "python", "engine", "nbody", "orior
 from corpus_gate import load  # noqa: E402
 from measure.web import web  # noqa: E402
 
+AUSTRONESIAN = "austronesian, its family"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 SAME_LENGTH = 400000
@@ -51,9 +53,9 @@ RANKS = 64
 
 HELD = (
     ("malagasy", "aus_malagasy.txt", "austronesian, in madagascar"),
-    ("indonesian", "gn_indonesian.txt", "austronesian, its family"),
-    ("malay", "gn_malay.txt", "austronesian, its family"),
-    ("tagalog", "gn_tagalog.txt", "austronesian, its family"),
+    ("indonesian", "gn_indonesian.txt", AUSTRONESIAN),
+    ("malay", "gn_malay.txt", AUSTRONESIAN),
+    ("tagalog", "gn_tagalog.txt", AUSTRONESIAN),
     ("maori", "gn_maori.txt", "austronesian, far off"),
     ("french", "gn_french.txt", "what it borrowed from"),
     ("portuguese", "gn_portuguese.txt", "a control"),
@@ -62,7 +64,8 @@ HELD = (
 FAMILY = ("indonesian", "malay", "tagalog", "maori")
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     held = {}

@@ -6,27 +6,27 @@
 #
 #   Usage:  python utils/maint/texbuild/check_partition.py [repository_root]
 #
-# The partition is a rule about which measurements reach the general public. Retained as a rule someone
-# remembers, it survives exactly as long as nobody builds a research paper without thinking about it. The name
-# guard in hooks/pre-commit makes this argument about a product name and the argument is the same
-# here, with a larger blast radius: a name in a banner is embarrassing, and a withheld chapter bound into
-# a published PDF cannot be recalled from anyone who downloaded it.
+# The partition is a rule about which measurements reach the general public. As a rule in a memory, it
+# lasts only until somebody builds a research paper without a thought about it. The name guard in
+# hooks/pre-commit makes this argument about a product name, and the argument is the same here, with a
+# larger blast radius. A name in a banner is an embarrassment. Nobody can recall a withheld chapter
+# bound into a published PDF from a person who downloaded it.
 #
 # WHAT THIS CATCHES
 #
-# theory/theory/cryptography/sha256/main.tex includes eleven chapters. Six were published from orior.
-# Five postdate them and are withheld. Nothing in the build errors on that combination, and `build_theory.sh`
-# produces one PDF carrying both halves and looking finished. That is the defect this exists for.
+# The file theory/theory/cryptography/sha256/main.tex includes eleven chapters. Six came out in orior.
+# Five are later, and withheld. Nothing in the build errors on that combination, and `build_theory.sh`
+# makes one PDF with both halves that looks finished. This check exists for that defect.
 #
 # HOW IT FAILS
 #
-# Closed, in three directions. An unlisted artifact is WITHHELD, and a new document is private until
-# somebody classifies it and never public by being forgotten. PENDING is WITHHELD, and an undecided
-# judgment call cannot reach a public build by nobody getting round to the decision. A missing or
-# unreadable manifest errors on the run outright, because a gate that skips itself when its input moves
-# is worse than no gate: every build after that passes while still looking gated.
+# Closed, in three directions. An unlisted artifact is WITHHELD: a new document is private until
+# somebody classifies it, and never public because somebody forgot it. PENDING is WITHHELD: an open
+# judgment call cannot reach a public build because nobody decided. A manifest that is absent
+# or unreadable errors on the run outright. A gate that skips itself when its input moves is worse than
+# no gate: each build after that passes and still looks gated.
 #
-# Exit status is the count of findings, and it fails a pipeline without needing a flag.
+# Exit status is the count of findings, and it fails a pipeline with no flag.
 
 import os
 import re
@@ -34,21 +34,21 @@ import sys
 
 MANIFEST = os.path.join("theory", "PARTITION.tsv")
 
-# Order matters. A research paper takes the strictest class of anything it reaches, and strictness increases
-# down this list.
+# Order matters. A research paper takes the strictest class of anything that it reaches, and the
+# strictness rises down this list.
 #
 # EXTERNAL is the precision work: arbitrary-precision arithmetic, the certified NTT moduli, integer
-# relation detection. Douglas ruled it fair on 2026-09-11 - "precision fair" - because a
-# general-purpose multiply does not reveal what it is aimed at, and the advantage is the aiming.
+# relation detection. Douglas ruled it fair on 2026-09-11, as "precision fair". A general-purpose
+# multiply does not reveal its aim, and the advantage is the aim.
 #
-# It ranks with PUBLIC and not below it. PUBLIC means already published in orior and therefore
-# settled; EXTERNAL means cleared for publication and not yet out. Neither constrains a research paper, and they
-# carry the same strictness. Retention them distinct leaves "cleared but unpublished" to be
-# counted in place of assumed.
+# It ranks with PUBLIC and not below it. PUBLIC means already out in orior, and thus settled. EXTERNAL
+# means cleared for publication and not yet out. Neither constrains a research paper, and they carry
+# the same strictness. Two distinct classes leave "cleared but unpublished" to a count, and not to an
+# assumption.
 #
-# An unknown class is NOT silently ranked. `strictest` used to reach into this table directly, and a
-# typo in the manifest would have produced a KeyError at best and a wrong rank at worst; classify()
-# now errors on a class this table does not name.
+# An unknown class gets NO silent rank. Once `strictest` reached into this table directly, and a typo
+# in the manifest gave a KeyError at best and a wrong rank at worst. Now classify() errors
+# on a class that this table does not name.
 RANK = {"PUBLIC": 0, "EXTERNAL": 0, "PENDING": 1, "WITHHELD": 2}
 
 # \include{chapters/foo} and \input{../macros.tex}. The argument is a path with the extension
@@ -59,16 +59,16 @@ INCLUDE = re.compile(r"\\(?:include|input|subfile)\s*\{([^}]+)\}")
 # here and governed by the license instead.
 PROSE = (".tex", ".md")
 
-# Directories holding nothing a reader receives.
+# Directories that hold nothing that a reader receives.
 SKIP = {".git", "build", "__pycache__", "node_modules", "logs", "audit"}
 
 
 def read_manifest(root):
     """Reads PARTITION.tsv into {normalized path: (class, reason)}.
 
-    Returns None when the manifest cannot be read, which the caller turns into an error. A parse
-    that quietly returns an empty mapping would classify the entire tree as unlisted, and unlisted
-    is WITHHELD, and the run would report every file as a finding and bury the real cause.
+    Returns None when the read of the manifest fails, and the caller turns that into an error. A parse
+    that quietly returns an empty map would classify the entire tree as unlisted. Unlisted is WITHHELD,
+    and the run would report each file as a finding and bury the real cause.
     """
     full = os.path.join(root, MANIFEST)
     if not os.path.isfile(full):
@@ -83,14 +83,14 @@ def read_manifest(root):
             fields = line.split("\t")
             if len(fields) < 3:
                 continue
-            # AN UNKNOWN CLASS IS REPORTED INSTEAD OF SKIPPED. Skipping it silently is fail-closed, since
-            # the row then falls through to unlisted-is-WITHHELD - but it is also invisible, and a
-            # class defined under a wrong name holds a file while its author believes it was classified. That bit
-            # for real: the fifteen EXTERNAL rows added on 2026-09-11 were dropped by this line
-            # until RANK learned the class, and nothing said so.
+            # THE CHECK REPORTS AN UNKNOWN CLASS, AND DOES NOT SKIP IT. A silent skip fails closed,
+            # because the row then falls through to unlisted-is-WITHHELD. But it is also invisible. A
+            # class under a wrong name holds a file while its author believes that the class took. That
+            # happened: this line dropped the fifteen EXTERNAL rows of 2026-09-11 until RANK learned the
+            # class, and nothing said so.
             #
-            # A file quietly withheld is the safe direction and still the wrong outcome, because the
-            # manifest is the record of a decision and a decision that did not take is not recorded.
+            # A file quietly withheld is the safe direction and still the wrong outcome. The manifest is
+            # the record of a decision, and a decision that did not take is no record.
             if fields[1] == "class":
                 continue                      # the column header, which carries no leading hash
             if fields[1] not in RANK:
@@ -98,15 +98,15 @@ def read_manifest(root):
                       % (fields[1], fields[0]))
                 continue
 
-            # A SECOND ROW FOR ONE PATH IS REPORTED. This dict silently retains the last row for a
-            # path, and two rows disagreeing about a file resolve to whichever sits lower with no
-            # sign that the other existed. That happened: docs/twiddle-proof.md was appended as
-            # EXTERNAL while an older WITHHELD row for it was twelve lines up, and the file's class
-            # then depended on line order alone.
+            # THE CHECK REPORTS A SECOND ROW FOR ONE PATH. This dict silently keeps the last row for a
+            # path. Two rows that disagree about a file resolve to the lower one, with no sign of the
+            # other. That happened: somebody added docs/twiddle-proof.md as EXTERNAL while an older
+            # WITHHELD row for it sat twelve lines up. The class of the file then rested on line order
+            # alone.
             #
-            # Silent last-write-wins is the wrong failure whichever way it lands. If the later row is
-            # right the manifest still carries a contradiction. If the earlier one is right a file is
-            # published on a row nobody meant to retain.
+            # A silent last-write-wins is the wrong failure either way. If the later row is right, the
+            # manifest still carries a contradiction. If the earlier one is right, a file goes out on a
+            # row that nobody meant to keep.
             key = normalize(fields[0])
             if key in entries:
                 print("  MANIFEST: %s listed twice, as %s and %s; the later row wins"
@@ -128,11 +128,12 @@ def classify(path, manifest):
 def resolve(argument, build_dir, root):
     """Turns a LaTeX include argument into a path on disk.
 
-    LaTeX resolves every path against the directory the compiler was invoked from, and not against
-    the file holding the include. theory/preamble.tex says `\\input{../macros.tex}` and that reaches
-    theory/theory/cryptography/macros.tex when main.tex is built from theory/theory/cryptography/sha256, and that is
-    the documented way to build it. An earlier version of this resolved against the including file
-    and reported the shared preamble as missing on a tree where the build works.
+    LaTeX resolves each path against the start directory of the compiler, and not against the file
+    with the include. The file theory/preamble.tex says `\\input{../macros.tex}`. That reaches
+    theory/theory/cryptography/macros.tex when the build of main.tex starts in
+    theory/theory/cryptography/sha256, the documented way to build it. An earlier version resolved
+    against the file with the include, and reported the shared preamble as absent on a tree where the
+    build works.
     """
     candidate = os.path.normpath(os.path.join(build_dir, argument))
     for suffix in ("", ".tex"):
@@ -142,10 +143,10 @@ def resolve(argument, build_dir, root):
 
 
 def reachable(research_paper, root, seen=None, build_dir=None):
-    """Every file a research paper pulls in, following includes through as many levels as they go.
+    """Each file that a research paper pulls in, through includes as many levels deep as they go.
 
-    A chapter that includes a fragment puts that fragment in the research paper, and a check reading only the
-    top level would pass a research paper whose withheld material sits one level down.
+    A chapter that includes a fragment puts that fragment in the research paper. A check of the top
+    level alone would pass a research paper whose withheld material sits one level down.
     """
     if seen is None:
         seen = []

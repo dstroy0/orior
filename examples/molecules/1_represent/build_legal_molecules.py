@@ -153,14 +153,11 @@ def verify_against_existing(built_keys, degree, out):
     out.write("    of the %d built, %d are confirmed by the existing set\n" % (len(built_keys), covered))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     degree = degrees_of_element()
     out.write("\n  BUILDING. Degrees read from the ledger: %s\n"
               % "  ".join("%s=%d" % (symbol, degree[symbol]) for symbol in BUILD_ELEMENTS))
-    span = 1
-    for symbol in BUILD_ELEMENTS:
-        span *= BOUND[symbol] + 1
     legal = build(degree)
 
     out.write("\n  over carbon 0..%d, hydrogen 0..%d, nitrogen 0..%d, oxygen 0..%d\n"
@@ -171,7 +168,7 @@ def main(argv):
     for counts in legal[:DISPLAYED]:
         out.write("    %s\n" % formula_text(counts))
 
-    built_keys = set(formula_text(counts) for counts in legal)
+    built_keys = {formula_text(counts) for counts in legal}
     verify_against_existing(built_keys, degree, out)
 
     out.write("\n  these are the molecules the valence rules allow, a necessary condition and not a\n")
@@ -186,4 +183,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

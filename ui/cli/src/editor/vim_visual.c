@@ -67,11 +67,11 @@ EMBED_INLINE void visual_pasted(const CliVimCtx *args)
     at = ((name == 0u) || (name == '"')) ? CLI_VIM_REGISTER_UNNAMED : at;
     at = (name == '0') ? CLI_VIM_REGISTER_YANKED : at;
     // Explicit cast reads the byte as its code point
-    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
+    at = ((name < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)name}))
              ? CLI_VIM_REGISTER_CHARACTERS + (name - 'a')
              : at;
     // Explicit cast reads the byte as its code point
-    at = (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
+    at = ((name < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)name}))
              ? CLI_VIM_REGISTER_CHARACTERS + (name - 'A')
              : at;
     CliVimPart part = {0};

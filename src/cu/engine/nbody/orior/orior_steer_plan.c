@@ -71,7 +71,10 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
     // destroy rule below, it can end the descent early, unless `force_full_depth` is not zero. The
     // program has the ceiling before it starts. This loop ends for the same reason that a for loop
     // over a fixed array does.
-    while (placed < count)
+
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (placed < count))
     {
         size_t best_offset = 0u;
         size_t best_located = (size_t)-1;
@@ -114,7 +117,8 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
 
         if (found == 0)
         {
-            break;
+            going = 0;
+            continue;
         }
 
         // DESTROY WHAT DOES NOT PRUNE. A probe that leaves the truthy population as it found it
@@ -130,7 +134,8 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
         // also catches fields whose redundancy no period search would name.
         if ((force_full_depth == 0) && (best_located >= steer_truthy_total(survivors, alignments, stride)))
         {
-            break;
+            going = 0;
+            continue;
         }
 
         chosen[placed] = best_offset;

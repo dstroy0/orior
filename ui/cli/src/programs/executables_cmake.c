@@ -310,7 +310,7 @@ int cli_meson_artifact(const CliExecutablesNameOutCtx *args)
         {
             continue;
         }
-        // the first target named so ends the search, whether or not it names a file
+        // the first target named so ends the search, also where it names no file
         found = EMBED_CALL(cli_reply_at_out.string, CliReplyAtOutCfg, .reply = &reply,
                            .at = EMBED_CALL(cli_reply_array.item, CliReplyArrayCfg, .reply = &reply,
                                             .array = EMBED_CALL(cli_reply_object.member, CliReplyObjectCfg,

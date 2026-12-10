@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// wordmark.h: the name, as wordmark.js, incised.js, loading.js and session.js draw and move it: orior over the eye
-// with TABVLA cut under it, located large over the lattice on the pane the first start in the system's session
-// shows while the tree is read, the view under it not drawn; orior and the eye poured up a funnel to the bar's head
-// as the pane leaves, TABVLA sliding up to the name's middle, staying whole and fading; and the eye alone in the bar
-// from then on, free at the window's top left while the claim holds and shrinking out toward its own top left with
-// the bar and the side_menu both away; a press on either opens orior's repository (wordmark.c)
+// wordmark.h: the name, as wordmark.js, incised.js, loading.js and session.js draw and move it. The word orior sits
+// over the eye with TABVLA cut under it. It lies large over the lattice on the pane of the first start in a session of
+// the system. That pane shows while the read of the tree goes on, and nothing draws the view under it.
+//
+// As the pane leaves, orior and the eye pour up a funnel to the head of the bar. TABVLA slides up to the middle of the
+// name, stays whole and fades. From then on the eye is alone in the bar. It sits free at the top left of the window
+// while the claim holds. With the bar and the side_menu both away, it shrinks out toward its own top left. A press on
+// either opens the repository of orior (wordmark.c)
 #ifndef GUI_WINDOW_WORDMARK_H
 #define GUI_WINDOW_WORDMARK_H
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct GuiWordmarkFrameCfg GuiWordmarkFrameCfg;
 typedef struct GuiWordmarkReadCfg GuiWordmarkReadCfg;

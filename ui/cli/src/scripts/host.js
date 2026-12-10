@@ -215,8 +215,9 @@ async function asked(params) {
   const name = String(params?.name ?? "");
   if (source === "event") {
     let result = null;
+    // the handlers run in turn, each after the last one ends, and the last one's answer is the event's
     for (const fn of handlers.event.get(name) ?? []) {
-      result = await fn(params.value);
+      result = await fn(params.value); // NOSONAR
     }
     return result ?? null;
   }

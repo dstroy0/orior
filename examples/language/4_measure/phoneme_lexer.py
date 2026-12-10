@@ -38,6 +38,10 @@ from measure.web import web  # noqa: E402
 from oracle.language.families import dravidian_check  # noqa: E402
 from representation.text.indic import collapsed  # noqa: E402
 
+AS_WRITTEN = "as written"
+ONE_ALPHABET = "one alphabet"
+ONE_SET = "one set of distinctions"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 # Every text cut to one length, since Tamil arrives with nearly seven times the characters of
@@ -62,10 +66,11 @@ def judge(out, source, label):
                   % ("yes" if not found["strays"] else "no, %s leaves" % ", ".join(found["strays"])))
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
-    readings = {"as written": {}, "one alphabet": {}, "one set of distinctions": {}}
+    readings = {AS_WRITTEN: {}, ONE_ALPHABET: {}, ONE_SET: {}}
     inventory = {}
     for name in sorted(os.listdir(CORPORA)):
         if not (name.startswith("drav_") and name.endswith(".txt")):
@@ -80,25 +85,25 @@ def main():
 
         retained = collapsed(cut, retain_aspiration=True)
         folded = collapsed(cut, retain_aspiration=False)
-        for label, series in (("as written", cut), ("one alphabet", retained),
-                              ("one set of distinctions", folded)):
+        for label, series in ((AS_WRITTEN, cut), (ONE_ALPHABET, retained),
+                              (ONE_SET, folded)):
             values = web(series, RANKS)
             if values is not None:
                 readings[label][language] = values
         inventory[language] = (len(set(cut)), len(set(retained)), len(set(folded)))
 
-    if len(readings["as written"]) < 5:
+    if len(readings[AS_WRITTEN]) < 5:
         out.write("  too few languages loaded\n")
         out.flush()
         return 0
 
     out.write("  distinct symbols in the same length of text\n")
     out.write("  %-12s %-14s %-14s %s\n"
-              % ("language", "as written", "one alphabet", "one set"))
+              % ("language", AS_WRITTEN, ONE_ALPHABET, "one set"))
     for language in sorted(inventory):
         out.write("  %-12s %-14d %-14d %d\n" % ((language,) + inventory[language]))
 
-    for label in ("as written", "one alphabet", "one set of distinctions"):
+    for label in (AS_WRITTEN, ONE_ALPHABET, ONE_SET):
         judge(out, readings[label], label)
 
     out.flush()

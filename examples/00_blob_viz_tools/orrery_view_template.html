@@ -295,9 +295,9 @@
   truthGroup.add(sun);
 
   var marks = [];
-  for (var b = 0; b < bodies.length; b++) {
+  for (var item of bodies) {
     var dot = new THREE.Mesh(
-      new THREE.SphereGeometry(Math.max(0.16, bodies[b].size * 8), 12, 10),
+      new THREE.SphereGeometry(Math.max(0.16, item.size * 8), 12, 10),
       new THREE.MeshBasicMaterial({ color: 0x8fb6d8 }),
     );
     truthGroup.add(dot);
@@ -310,10 +310,10 @@
         sa = Math.sin(a);
       ring.push(
         new THREE.Vector3(
-          bodies[b].u[0] * ca + bodies[b].v[0] * sa,
-          bodies[b].u[1] * ca + bodies[b].v[1] * sa,
-          bodies[b].u[2] * ca + bodies[b].v[2] * sa,
-        ).multiplyScalar(bodies[b].radius * RADIUS),
+          item.u[0] * ca + item.v[0] * sa,
+          item.u[1] * ca + item.v[1] * sa,
+          item.u[2] * ca + item.v[2] * sa,
+        ).multiplyScalar(item.radius * RADIUS),
       );
     }
     truthGroup.add(
@@ -483,7 +483,7 @@
     // A guard, because the failure above leaves nothing on screen to read. NaN survives every
     // arithmetic here and still paints, and what it paints is a clean
     // black ball that looks like an answer. Saying so once is cheaper than finding it twice.
-    if (!(low === low) || !(high === high)) {
+    if (Number.isNaN(low) || Number.isNaN(high)) {
       if (!paint.warned) {
         console.error("boundary field is not a number: a body is missing something the page reads");
         paint.warned = true;
@@ -531,8 +531,7 @@
     if (!DATA.found.length) {
       html += "<tr><td colspan=4 style='color:var(--faint)'>nothing was above the noise</td></tr>";
     }
-    for (var i = 0; i < DATA.found.length; i++) {
-      var one = DATA.found[i];
+    for (var one of DATA.found) {
       var built = bodies[one.nearest].radius;
       var close = one.off_by < 0.03;
       html +=
@@ -559,13 +558,13 @@
 
   function drawCost() {
     var html = "";
-    for (var i = 0; i < DATA.attenuation.length; i++) {
+    for (var attenuationItem of DATA.attenuation) {
       html +=
         "<tr><td class='num'>" +
-        DATA.attenuation[i].lengths.toFixed(0) +
+        attenuationItem.lengths.toFixed(0) +
         "</td>" +
         "<td class='num'>" +
-        DATA.attenuation[i].survives +
+        attenuationItem.survives +
         "</td></tr>";
     }
     html += "<tr><td colspan=2 style='height:6px'></td></tr>";
@@ -698,8 +697,8 @@
     });
   }
   var allBoxes = document.querySelectorAll(".box");
-  for (var q = 0; q < allBoxes.length; q++) {
-    movable(allBoxes[q]);
+  for (var allBoxesItem of allBoxes) {
+    movable(allBoxesItem);
   }
 
   var dragging = false,
@@ -780,15 +779,15 @@
 
   var opening = DATA.settings || {};
   if (opening.theme) {
-    document.documentElement.setAttribute("data-theme", opening.theme);
+    document.documentElement.dataset.theme = opening.theme;
   }
 
   drawFound();
   drawCost();
 
   var slowest = 0;
-  for (var s = 0; s < bodies.length; s++) {
-    slowest = Math.max(slowest, bodies[s].period);
+  for (var bodiesItem of bodies) {
+    slowest = Math.max(slowest, bodiesItem.period);
   }
 
   function turn() {

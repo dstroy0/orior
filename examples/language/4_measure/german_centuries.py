@@ -68,7 +68,8 @@ def read_texts(century):
         for name in names:
             if len(found) >= PER_CENTURY:
                 break
-            year = re.search(r"_(1[5-9][0-9]{2})\.txt$", name)
+            # a year is ASCII digits, and in Python \d also takes the digits of each other script
+            year = re.search(r"_(1[5-9][0-9]{2})\.txt$", name)  # NOSONAR
             if not year:
                 continue
             try:
@@ -84,7 +85,8 @@ def read_texts(century):
     return found
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(
         sys.stdout.buffer, encoding="utf-8", errors="replace", newline=""
     )

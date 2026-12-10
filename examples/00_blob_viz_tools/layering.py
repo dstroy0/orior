@@ -68,7 +68,7 @@ def degree_slice(degree):
     return slice(degree * degree, (degree + 1) * (degree + 1))
 
 
-def sources_for_degree(matrix, degree, top=DEGREE):
+def sources_for_degree(matrix, degree):
     """Source weights whose reading carries power in `degree` and nowhere else.
 
     Built by least squares against a coefficient vector that is zero everywhere but this degree.
@@ -137,7 +137,7 @@ def transfer_matrix(operator, top=DEGREE):
 
     out = numpy.zeros((top + 1, top + 1))
     for degree in range(top + 1):
-        weights = sources_for_degree(matrix, degree, top)
+        weights = sources_for_degree(matrix, degree)
         power = power_by_degree(moved.dot(weights), top)
         total = sum(power)
         if total > 0:

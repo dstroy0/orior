@@ -32,6 +32,8 @@ import statistics
 import sys
 import urllib.request
 
+ROOT_AND_PATTERN = "root and pattern"
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # Walks up to the repository instead of counting directories to it. Counting is what broke
 # every path in this tree the last time anything moved.
@@ -58,7 +60,7 @@ LANGUAGES = (
 # fifteen hundred, because almost nobody writes 2-gram or 3-gram: they write bigram and trigram, and
 # generic n-gram with the character n, which states no length at all.
 ORDERS = (
-    re.compile(r"\b(\d)\s*-?\s*gram", re.I),
+    re.compile(r"\b(\d)\s*(?:-\s*)?gram", re.I),
     re.compile(r"\bn\s*=\s*(\d)\b", re.I),
     re.compile(r"\border\s+(\d)\b", re.I),
 )
@@ -132,8 +134,8 @@ def main():
         "finnish": "agglutinative", "estonian": "agglutinative", "hungarian": "agglutinative",
         "turkish": "agglutinative", "tamil": "agglutinative", "telugu": "agglutinative",
         "kannada": "agglutinative", "malayalam": "agglutinative", "swahili": "agglutinative",
-        "zulu": "agglutinative", "arabic": "root and pattern", "hebrew": "root and pattern",
-        "amharic": "root and pattern", "vietnamese": "isolating", "thai": "isolating",
+        "zulu": "agglutinative", "arabic": ROOT_AND_PATTERN, "hebrew": ROOT_AND_PATTERN,
+        "amharic": ROOT_AND_PATTERN, "vietnamese": "isolating", "thai": "isolating",
         "english": "analytic", "chinese ": "logographic",
     }
     for language in ready:

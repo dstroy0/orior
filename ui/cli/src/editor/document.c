@@ -428,11 +428,11 @@ EMBED_INLINE int cli_found_each(const DocumentCtx *args);
 
 int cli_document_find_each(const CliDocumentLinesCfg *args)
 {
-    int ascii = 1;
-    ascii =
-        ascii && EMBED_CALL(cli_text_size_byte.ascii, CliTextSizeByteCfg, .text = args->needle->query,
+    int ascii_only = 1;
+    ascii_only = ascii_only &&
+                 EMBED_CALL(cli_text_size_byte.all_ascii, CliTextSizeByteCfg, .text = args->needle->query,
                             .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = CLI_POOL_BYTES}));
-    if (args->needle->regex || (!args->needle->match_case && !ascii))
+    if (args->needle->regex || (!args->needle->match_case && !ascii_only))
     {
         return EMBED_CALL(cli_found_pattern, DocumentCtx, .lines = args->lines, .needle = args->needle,
                           .max = args->max, .each = args->each, .context = args->context, .err_msg = args->err_msg);

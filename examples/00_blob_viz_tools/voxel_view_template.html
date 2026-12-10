@@ -143,9 +143,6 @@
   .mark select {
     text-overflow: ellipsis;
   }
-  .pick label {
-    flex: 0 0 auto;
-  }
 
   .gripbuttons {
     display: flex;
@@ -191,6 +188,7 @@
     gap: 6px;
   }
   .pick label {
+    flex: 0 0 auto;
     font-family: "IBM Plex Mono", monospace;
     font-size: 9px;
     letter-spacing: 0.08em;
@@ -727,7 +725,7 @@
       <div class="infowrap">
         <button type="button" class="info" id="info-open" title="what is this?">?</button>
         <div class="info-tile" id="info-tile">
-          <h2 id="info-title"></h2>
+          <h2 id="info-title">Parametric field</h2>
           <p id="info-body"></p>
         </div>
       </div>
@@ -860,9 +858,7 @@
       DATA.noteTitle ? DATA.noteTitle + "." : "",
       DATA.note,
     ]
-      .filter(function (one) {
-        return one;
-      })
+      .filter(Boolean)
       .join(" ");
     document.title = DATA.title || "Parametric field";
 
@@ -910,14 +906,16 @@
       var one = Math.pow(Math.abs(Math.cos(t)), n2);
       var two = Math.pow(Math.abs(Math.sin(t)), n3);
       var r = Math.pow(one + two, -1 / n1);
-      return isFinite(r) ? r : 0;
+      return Number.isFinite(r) ? r : 0;
     }
 
-    function superAt(u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) {
+    // the point at u and v of two superformulas, `first` around and `second` up. Each has the m, n1, n2 and n3 of
+    // superRadius
+    function superAt(u, v, first, second, scale) {
       var theta = (v - 0.5) * TAU;
       var phi = (u - 0.5) * Math.PI;
-      var r1 = superRadius(theta, m1, a1, b1, c1);
-      var r2 = superRadius(phi, m2, a2, b2, c2);
+      var r1 = superRadius(theta, first.m, first.n1, first.n2, first.n3);
+      var r2 = superRadius(phi, second.m, second.n1, second.n2, second.n3);
       return [
         scale * r1 * Math.cos(theta) * r2 * Math.cos(phi),
         scale * r2 * Math.sin(phi),
@@ -1005,8 +1003,8 @@
         var du = [(alongU[0] - here[0]) * signU, (alongU[1] - here[1]) * signU, (alongU[2] - here[2]) * signU];
         var dv = [(alongV[0] - here[0]) * signV, (alongV[1] - here[1]) * signV, (alongV[2] - here[2]) * signV];
         var n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
-        var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-        if (!len || !isFinite(len)) {
+        var len = Math.hypot(n[0], n[1], n[2]);
+        if (!len || !Number.isFinite(len)) {
           return { p: here, n: [0, 1, 0] };
         }
         n = [n[0] / len, n[1] / len, n[2] / len];
@@ -1206,7 +1204,7 @@
         label: "Cube",
         note: "the superformula at high exponent: flat faces, sharp edges",
         at: surface(function (u, v) {
-          return superAt(u, v, 4, 12, 12, 12, 4, 12, 12, 12, 62);
+          return superAt(u, v, { m: 4, n1: 12, n2: 12, n3: 12 }, { m: 4, n1: 12, n2: 12, n3: 12 }, 62);
         }),
       },
 
@@ -1216,7 +1214,7 @@
         note: "Order sides, up to 4096, where a polygon is a circle to within a pixel",
         at: surface(function (u, v) {
           var sides = Math.max(3, Math.round(order()));
-          return superAt(u, v, sides, 34, 34, 34, sides, 34, 34, 34, 62);
+          return superAt(u, v, { m: sides, n1: 34, n2: 34, n3: 34 }, { m: sides, n1: 34, n2: 34, n3: 34 }, 62);
         }),
       },
 
@@ -1225,7 +1223,7 @@
         label: "Superellipsoid",
         note: "the squircle solid: corners rounded by a single exponent",
         at: surface(function (u, v) {
-          return superAt(u, v, 4, 2.6, 2.6, 2.6, 4, 2.6, 2.6, 2.6, 66);
+          return superAt(u, v, { m: 4, n1: 2.6, n2: 2.6, n3: 2.6 }, { m: 4, n1: 2.6, n2: 2.6, n3: 2.6 }, 66);
         }),
       },
 
@@ -1235,7 +1233,7 @@
         note: "superformula with Order points: sampling density is deliberately uneven",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 0.3, 0.3, 0.3, 4, 6, 6, 6, 54);
+          return superAt(u, v, { m: m, n1: 0.3, n2: 0.3, n3: 0.3 }, { m: 4, n1: 6, n2: 6, n3: 6 }, 54);
         }),
       },
 
@@ -1245,7 +1243,7 @@
         note: "Order petals: lobes that fold the cut back over itself",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 1.2, 1.6, 1.6, 6, 1.4, 1.2, 1.2, 58);
+          return superAt(u, v, { m: m, n1: 1.2, n2: 1.6, n3: 1.6 }, { m: 6, n1: 1.4, n2: 1.2, n3: 1.2 }, 58);
         }),
       },
 
@@ -1255,7 +1253,7 @@
         note: "low exponents, high symmetry: the shape thrown at a wall",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 0.18, 1.7, 1.7, m, 0.4, 1.2, 1.2, 46);
+          return superAt(u, v, { m: m, n1: 0.18, n2: 1.7, n3: 1.7 }, { m: m, n1: 0.4, n2: 1.2, n3: 1.2 }, 46);
         }),
       },
 
@@ -1410,7 +1408,7 @@
     // for the shapes. A thing that a transform does not change is in the data. A thing that shows
     // under one is in the map.
     function unit(n) {
-      var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+      var len = Math.hypot(n[0], n[1], n[2]);
       return len ? [n[0] / len, n[1] / len, n[2] / len] : [0, 1, 0];
     }
 
@@ -1471,7 +1469,7 @@
         label: "Log radius",
         note: "radius compressed: six decades of extent on one axis",
         go: function (p, n) {
-          var d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+          var d = Math.hypot(p[0], p[1], p[2]);
           if (d < 0.0001) {
             return { p: p, n: n };
           }
@@ -1562,7 +1560,7 @@
       if (clean.length === 3) {
         clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
       }
-      var n = parseInt(clean, 16);
+      var n = Number.parseInt(clean, 16);
       return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
 
@@ -1741,7 +1739,7 @@
       for (var i = 0; i < retained.length; i += 1) {
         var row = retained[i][0];
         var col = retained[i][1];
-        var t = retained[i][2];
+        var tone = retained[i][2];
 
         var u = depth > 1 ? col / (depth - 1) : 0;
         var v = span > 1 ? row / (span - 1) : 0;
@@ -1756,7 +1754,7 @@
         normal.set(where.n[0], where.n[1], where.n[2]).normalize();
         seat.set(where.p[0], where.p[1], where.p[2]);
 
-        var reach = Math.abs(t) * lift * 4;
+        var reach = Math.abs(tone) * lift * 4;
         var high;
         if (shape.key === "balloon") {
           // The value moves the surface, and does not grow a spike. The silhouette is the field.
@@ -1778,7 +1776,7 @@
 
         // Height is the chosen cut; color is the overlay when there is one. The surface carries
         // two fields at once and disagreement between them is visible as shape against color.
-        var paint = t;
+        var paint = tone;
         if (tint && tintTop > 0) {
           paint = shaped(tint[row][col], tintTop);
         }
@@ -1964,7 +1962,7 @@
       redraw();
     }
     stepPick.addEventListener("change", function () {
-      showStep(parseInt(this.value, 10));
+      showStep(Number.parseInt(this.value, 10));
     });
     document.getElementById("step-back").addEventListener("click", function () {
       showStep(VIEWS.indexOf(view) - 1);
@@ -1976,7 +1974,7 @@
     var shapePick = document.getElementById("pick-shape");
     fillOptions(shapePick, SHAPES, 0);
     shapePick.addEventListener("change", function () {
-      shape = SHAPES[parseInt(this.value, 10)];
+      shape = SHAPES[Number.parseInt(this.value, 10)];
       document.getElementById("shape-note").textContent = shape.note;
       redraw();
     });
@@ -1985,7 +1983,7 @@
     var transformPick = document.getElementById("pick-transform");
     fillOptions(transformPick, TRANSFORMS, 0);
     transformPick.addEventListener("change", function () {
-      transform = TRANSFORMS[parseInt(this.value, 10)];
+      transform = TRANSFORMS[Number.parseInt(this.value, 10)];
       redraw();
     });
 
@@ -1999,7 +1997,7 @@
     );
     fillOptions(overlayPick, overlayItems, 0);
     overlayPick.addEventListener("change", function () {
-      overlay = overlayItems[parseInt(this.value, 10)].field;
+      overlay = overlayItems[Number.parseInt(this.value, 10)].field;
       redraw();
     });
 
@@ -2011,25 +2009,25 @@
     orderSlider.max = 1000;
     orderSlider.value = Math.round((1000 * Math.log(6 / 3)) / Math.log(4096 / 3));
     orderSlider.addEventListener("input", function () {
-      orderAt = Math.round(3 * Math.pow(4096 / 3, parseInt(this.value, 10) / 1000));
+      orderAt = Math.round(3 * Math.pow(4096 / 3, Number.parseInt(this.value, 10) / 1000));
       document.getElementById("order-out").textContent = orderAt;
       redraw();
     });
 
     document.getElementById("wrap").addEventListener("input", function () {
-      wrapAt = parseInt(this.value, 10);
+      wrapAt = Number.parseInt(this.value, 10);
       document.getElementById("wrap-out").textContent = wrapAt;
       redraw();
     });
 
     document.getElementById("height").addEventListener("input", function () {
-      lift = parseInt(this.value, 10);
+      lift = Number.parseInt(this.value, 10);
       document.getElementById("height-out").textContent = lift;
       redraw();
     });
 
     document.getElementById("floor").addEventListener("input", function () {
-      floorAt = parseInt(this.value, 10);
+      floorAt = Number.parseInt(this.value, 10);
       document.getElementById("floor-out").textContent = floorAt;
       redraw();
     });
@@ -2186,7 +2184,7 @@
           }
         }
       }
-      if (!isFinite(low)) {
+      if (!Number.isFinite(Number(low))) {
         low = 0;
         high = 1;
       }
@@ -2256,7 +2254,7 @@
 
       // A cell clicked in the object shows as a line at its value. The user can find the thing seen
       // in the shape in the distribution.
-      if (picked !== null && isFinite(picked) && binTo > binFrom) {
+      if (picked !== null && Number.isFinite(Number(picked)) && binTo > binFrom) {
         var mark = ((picked - binFrom) / (binTo - binFrom)) * wide;
         ctx.fillStyle = token("--warm");
         ctx.fillRect(Math.max(0, Math.min(wide - 2, mark)), 0, 2, high);
@@ -2270,12 +2268,12 @@
       }
       var rows = view.rows;
       var same = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
+      for (var row of rows) {
+        for (var cell of row) {
           // The picked value comes back through a Float32Array, and the table holds doubles. An
           // exact comparison never matches, and each pick reports nothing, itself too. The correct
           // comparison rounds the table value to single precision.
-          if (Math.fround(rows[r][c]) === picked) {
+          if (Math.fround(cell) === picked) {
             same += 1;
           }
         }
@@ -2296,10 +2294,10 @@
       var held = 0;
       var rows = view.rows;
       var total = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
+      for (var row of rows) {
+        for (var cell of row) {
           total += 1;
-          if (rows[r][c] >= brush.from && rows[r][c] <= brush.to) {
+          if (cell >= brush.from && cell <= brush.to) {
             held += 1;
           }
         }
@@ -2455,7 +2453,7 @@
     // the quiet cells toward full color, and makes a faint structure visible against a plateau.
     // Above one, it does the reverse, and leaves only the loudest cells in color.
     document.getElementById("contrast").addEventListener("input", function () {
-      contrastAt = parseInt(this.value, 10) / 100;
+      contrastAt = Number.parseInt(this.value, 10) / 100;
       document.getElementById("contrast-out").textContent = contrastAt.toFixed(2);
       redraw();
     });
@@ -2482,7 +2480,7 @@
         from.value = mark.from;
         from.title = "from this value";
         from.addEventListener("change", function () {
-          mark.from = parseFloat(this.value);
+          mark.from = Number.parseFloat(this.value);
           redraw();
         });
 
@@ -2492,7 +2490,7 @@
         to.value = mark.to;
         to.title = "to this value";
         to.addEventListener("change", function () {
-          mark.to = parseFloat(this.value);
+          mark.to = Number.parseFloat(this.value);
           redraw();
         });
 
@@ -2547,9 +2545,9 @@
       // it shows, and does not start empty and look broken.
       var top = 0;
       var rows = view.rows;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
-          var size = Math.abs(rows[r][c]);
+      for (var row of rows) {
+        for (var cell of row) {
+          var size = Math.abs(cell);
           if (size > top) {
             top = size;
           }
@@ -2736,7 +2734,7 @@
     ].forEach(function (pair) {
       var slider = document.getElementById(pair[0]);
       slider.addEventListener("input", function () {
-        var much = parseInt(this.value, 10);
+        var much = Number.parseInt(this.value, 10);
         document.getElementById(pair[0] + "-out").textContent = much;
         pair[1].style.opacity = String(much / 100);
       });
@@ -2802,7 +2800,7 @@
     var refused = report.error.slice();
 
     function given(key) {
-      return report.applied.indexOf(key) >= 0;
+      return report.applied.includes(key);
     }
 
     // A word setting names a value in one of the page's own lists. The schema takes it as free text
@@ -2838,7 +2836,7 @@
     }
 
     if (given("theme")) {
-      document.documentElement.setAttribute("data-theme", wanted.theme);
+      document.documentElement.dataset.theme = wanted.theme;
     }
     if (given("background")) {
       document.documentElement.style.setProperty("--sky", wanted.background);

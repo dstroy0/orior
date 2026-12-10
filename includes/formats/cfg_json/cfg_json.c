@@ -85,14 +85,6 @@ static int cfg_json_quoted(CfgJsonWalk *walk)
     return made != 0u;
 }
 
-// whether the character at the walk's place is a digit
-static int cfg_json_digit_at(const CfgJsonWalk *walk)
-{
-    // Explicit cast reads the byte as its code point
-    return (walk->at < walk->length) &&
-           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)walk->text[walk->at]);
-}
-
 // the digits at the walk's place passed over: how many
 static size_t cfg_json_digits(CfgJsonWalk *walk)
 {

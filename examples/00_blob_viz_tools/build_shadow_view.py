@@ -41,18 +41,18 @@ def read_shadows(path):
 
     with open(path, newline="") as handle:
         for row in csv.DictReader(handle):
-            type = row["type"]
+            kind = row["type"]
             a = int(row["a"])
             b = int(row["b"])
             at = int(row["round"]) - 1
             value = float(row["value"])
-            if type == "residue":
+            if kind == "residue":
                 residue[a][at] = value
-            elif type == "inbit":
+            elif kind == "inbit":
                 inbit[a][at] = value
-            elif type == "outbit":
+            elif kind == "outbit":
                 outbit[a][at] = value
-            elif type == "word":
+            elif kind == "word":
                 word[a][b][at] = value
 
     return residue, inbit, outbit, word

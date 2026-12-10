@@ -79,7 +79,7 @@ def sentences(text):
     """Sentence lengths in words, for the rhythm measurement.
 
     The ban rate above counts vocabulary. It cannot answer the question it is usually asked, because
-    a writer avoiding eight named phrases while retention the cadence that produced them scores zero
+    a writer avoiding eight named phrases while it keeps the cadence that produced them scores zero
     and still reads wrong. That is this tree's own mode 15 one level up: a reading whose dimension is
     too small to carry the effect being claimed.
 

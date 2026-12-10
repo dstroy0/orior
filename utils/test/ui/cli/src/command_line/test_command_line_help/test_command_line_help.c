@@ -19,6 +19,55 @@
 #include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
+// What the command line wrote out, a line each with a newline after it. The source compiles here too. Stand-ins
+// record its writes to the command line's output, and a stand-in of the pool's guard refuses the temporary cell a
+// case names
+static char s_written[1u << 16u];
+static unsigned long long s_written_at;
+
+static void written_put(const char *text, unsigned long long size)
+{
+    VerbaLinea line = {s_written, sizeof(s_written), s_written_at};
+    mmgr_line_put_n(&line, text, size);
+    mmgr_line_ch(&line, '\n');
+    if (mmgr_line_finish(&line) != 0ULL)
+    {
+        s_written_at = line.at;
+    }
+}
+
+static void out_given(const CliCommandLineCtx *args)
+{
+    written_put(args->text, CLI_UNITY_LENGTH(args->text));
+}
+
+static void out_line_given(const CliCommandLineTextSizeCtx *args)
+{
+    written_put(args->text, args->size);
+}
+
+static const CliCommandLineNsTable s_test_out = {.out = out_given};
+static const CliCommandLineTextSizeNs s_test_out_line = {.out_line = out_line_given};
+
+static unsigned int s_refused;
+static unsigned int s_taken;
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *s_test_guard = &s_guard;
+
+static void *temporary_given(size_t size, const CellOwner *owner)
+{
+    s_taken += 1u;
+    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+}
+
+#define cli_command_line_internal s_test_out
+#define cli_command_line_text_size_internal s_test_out_line
+#define g_platform_guard s_test_guard
+#include "ui/cli/src/command_line/command_line_help.c"
+#undef cli_command_line_internal
+#undef cli_command_line_text_size_internal
+#undef g_platform_guard
+
 // the max lines and messages a case records
 #define RECORDED_LINES 64u
 
@@ -65,6 +114,12 @@ void setUp(void)
 {
     cli_unity_begun();
     s_lines.count = 0u;
+    s_guard = *g_platform_guard;
+    s_guard.temporary_buf_alloc = temporary_given;
+    s_refused = 0u;
+    s_taken = 0u;
+    s_written[0] = '\0';
+    s_written_at = 0ULL;
 }
 
 void tearDown(void)
@@ -164,4 +219,78 @@ void test_the_help_names_every_command_of_every_menu(void)
             CLI_TEST_ASSERT_CONTAINS(usage, s_help);
         }
     }
+}
+
+// the completion script for `shell` written into s_help: 1 where the shell is one the call writes for
+static int completions_for(const char *shell)
+{
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_help, sizeof(s_help) - 1u, 0ULL};
+    const int written = EMBED_CALL(cli_command_line_out_err_msg_shell_internal.completions,
+                                   CliCommandLineOutErrMsgShellCtx, .out = &out, .err_msg = &err_msg, .shell = shell);
+    s_help[out.at] = '\0';
+    if (!written)
+    {
+        (void)mmgr_line_finish(&err_msg);
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_help, .src = why, .cap = sizeof(s_help)});
+    }
+    return written;
+}
+
+void test_each_shell_gets_its_completion_script_and_another_says_so(void)
+{
+    help_written();
+    TEST_ASSERT_TRUE(completions_for("bash"));
+    CLI_TEST_ASSERT_CONTAINS("complete -o default -F _orior orior", s_help);
+    TEST_ASSERT_TRUE(completions_for("zsh"));
+    CLI_TEST_ASSERT_CONTAINS("bashcompinit", s_help);
+    TEST_ASSERT_TRUE(completions_for("fish"));
+    CLI_TEST_ASSERT_CONTAINS("__fish_use_subcommand", s_help);
+    TEST_ASSERT_TRUE(completions_for("powershell"));
+    CLI_TEST_ASSERT_CONTAINS("Register-ArgumentCompleter", s_help);
+    TEST_ASSERT_FALSE(completions_for("tcsh"));
+    CLI_TEST_ASSERT_CONTAINS("tcsh", s_help);
+}
+
+void test_the_keys_of_each_menus_commands_are_written_under_its_title(void)
+{
+    help_written();
+    cli_keys();
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, s_written_at);
+    CLI_TEST_ASSERT_CONTAINS("  ", s_written);
+}
+
+void test_the_words_after_a_menu_are_its_commands_and_its_jobs(void)
+{
+    help_written();
+    char word[CLI_LABEL_MAX_LEN];
+    unsigned int written_most = 0u;
+    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    {
+        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
+        s_written_at = 0ULL;
+        cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = word});
+        written_most = (s_written_at > written_most) ? (unsigned int)s_written_at : written_most;
+    }
+    TEST_ASSERT_GREATER_THAN_UINT(0u, written_most);
+    // a word that names no menu has none
+    s_written_at = 0ULL;
+    cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = "no-such-menu"});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_written_at);
+}
+
+void test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows(void)
+{
+    help_written();
+    s_refused = 1u;
+    s_taken = 0u;
+    char word[CLI_LABEL_MAX_LEN];
+    EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = 0u, .word_out = word);
+    cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = word});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_written_at);
+    s_taken = 0u;
+    VerbaLinea help = {s_help, sizeof(s_help) - 1u, 0ULL};
+    EMBED_CALL(cli_command_line_out_err_msg_shell_internal.help, CliCommandLineOutErrMsgShellCtx, .out = &help);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, help.at);
 }

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_system.c: what the command line requests of the POSIX systems: the civil clock, their randomness from
-// /dev/urandom, the folder TMPDIR or XDG_RUNTIME_DIR names, else one of the reader's own, and the tables that their
-// facts share; an event a started process inherits is Windows' alone. When the machine started, the reader's log in,
-// the folders of the fonts and the facts are the system's (linux/linux_system.c, macos/macos_system.c)
+// posix_system.c: what the command line asks of the POSIX systems. The civil clock, and their randomness from
+// /dev/urandom. The folder that TMPDIR or XDG_RUNTIME_DIR names, else one of the user's own, and the tables that their
+// facts share. An event that a started process inherits is Windows' alone. The boot time, the log in of the user, the
+// folders of the fonts and the facts are the system's (linux/linux_system.c, macos/macos_system.c)
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "posix_systems.h"

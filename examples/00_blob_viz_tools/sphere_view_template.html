@@ -458,7 +458,7 @@
       var px = position.getX(i),
         py = position.getY(i),
         pz = position.getZ(i);
-      var r = Math.sqrt(px * px + py * py + pz * pz) || 1;
+      var r = Math.hypot(px, py, pz) || 1;
       var v = Math.acos(Math.max(-1, Math.min(1, py / r))) / Math.PI;
       var u = (Math.atan2(pz, px) + Math.PI) / TWO_PI;
       var raw = sampleGrid(u, v);
@@ -571,10 +571,10 @@
   // would sit above every profile, and every circle would come back with radius zero. The panel would then report no
   // circles that meet: a believable answer from an arithmetic mistake.
   var PEAK = 0;
-  for (var seek = 0; seek < sources.length; seek++) {
-    var seen = DATA.profiles[sources[seek].depth.toFixed(4)];
+  for (var sourcesItem of sources) {
+    var seen = DATA.profiles[sourcesItem.depth.toFixed(4)];
     if (seen) {
-      PEAK = Math.max(PEAK, seen[0] * sources[seek].heat);
+      PEAK = Math.max(PEAK, seen[0] * sourcesItem.heat);
     }
   }
 
@@ -609,9 +609,9 @@
   function meeting() {
     var level = absoluteLevel();
     var radii = [];
-    for (var s = 0; s < sources.length; s++) {
-      var profile = DATA.profiles[sources[s].depth.toFixed(4)];
-      radii.push(profile ? capRadius(profile, level, sources[s].heat) : 0);
+    for (var source of sources) {
+      var profile = DATA.profiles[source.depth.toFixed(4)];
+      radii.push(profile ? capRadius(profile, level, source.heat) : 0);
     }
     var found = [];
     for (var i = 0; i < sources.length; i++) {
@@ -724,12 +724,12 @@
       ["circles meeting", figures.pairs],
     ];
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i][0] === "") {
+    for (var row of rows) {
+      if (row[0] === "") {
         html += "<tr><td colspan=2 style='height:5px'></td></tr>";
         continue;
       }
-      html += "<tr><td>" + rows[i][0] + "</td><td class='num'>" + rows[i][1] + "</td></tr>";
+      html += "<tr><td>" + row[0] + "</td><td class='num'>" + row[1] + "</td></tr>";
     }
     document.getElementById("countTable").tBodies[0].innerHTML = html;
   }
@@ -740,9 +740,9 @@
     if (!show.length) {
       html += "<tr><td colspan=4 style='color:var(--faint)'>none at this level</td></tr>";
     }
-    for (var k = 0; k < show.length; k++) {
-      var one = sources[show[k].i],
-        two = sources[show[k].j];
+    for (var showItem of show) {
+      var one = sources[showItem.i],
+        two = sources[showItem.j];
       html +=
         "<tr><td>" +
         one.value +
@@ -750,13 +750,13 @@
         two.value +
         "</td>" +
         "<td class='num'>" +
-        show[k].apart.toFixed(2) +
+        showItem.apart.toFixed(2) +
         "</td>" +
         "<td class='num'>" +
         apparentAngle(one, two).toFixed(2) +
         "</td>" +
         "<td class='num'>" +
-        show[k].room.toFixed(2) +
+        showItem.room.toFixed(2) +
         "</td></tr>";
     }
     document.getElementById("pairTable").tBodies[0].innerHTML = html;
@@ -769,7 +769,6 @@
       high = canvas.height;
     pen.clearRect(0, 0, wide, high);
 
-    var ink = getComputedStyle(document.body).getPropertyValue("--ink").trim();
     var faint = getComputedStyle(document.body).getPropertyValue("--faint").trim();
     var hot = getComputedStyle(document.body).getPropertyValue("--hot").trim();
     var nul = getComputedStyle(document.body).getPropertyValue("--null").trim();
@@ -886,7 +885,13 @@
       return state.sharp;
     },
     function (v) {
-      return v < 0.05 ? "off" : v > 0.8 ? "hard" : v > 0.4 ? "cut" : "soft";
+      if (v < 0.05) {
+        return "off";
+      }
+      if (v > 0.8) {
+        return "hard";
+      }
+      return v > 0.4 ? "cut" : "soft";
     },
   );
 
@@ -963,14 +968,12 @@
     function (raw) {
       state.fade = raw / 100;
       var boxes = document.querySelectorAll(".box");
-      for (var i = 0; i < boxes.length; i++) {
-        boxes[i].style.opacity = state.fade;
+      for (var box of boxes) {
+        box.style.opacity = state.fade;
       }
       return raw;
     },
-    function (v) {
-      return String(v);
-    },
+    String,
   );
 
   document.getElementById("rings").addEventListener("change", function (event) {
@@ -1010,8 +1013,8 @@
     });
   }
   var boxes = document.querySelectorAll(".box");
-  for (var b = 0; b < boxes.length; b++) {
-    movable(boxes[b]);
+  for (var boxesItem of boxes) {
+    movable(boxesItem);
   }
 
   // The observer, dragged. Left and right always mean left and right to whoever looks. The axes come from where the
@@ -1112,11 +1115,11 @@
   var report = BAR.applyView(wanted, SET, SCHEMA);
 
   function given(key) {
-    return report.applied.indexOf(key) >= 0;
+    return report.applied.includes(key);
   }
 
   if (given("theme")) {
-    document.documentElement.setAttribute("data-theme", wanted.theme);
+    document.documentElement.dataset.theme = wanted.theme;
   }
   if (given("background")) {
     document.body.style.background = wanted.background;

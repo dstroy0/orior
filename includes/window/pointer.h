@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pointer.h: the pointer the window draws itself, a sprite of glass in place of the system's cursor. Each shape is a
-// set of figures, each a polygon with rounded corners, in design units of one pixel at the scale of 100. A shape can
-// be another's figures turned in eighths of a turn. The sprites are baked once into a sheet at the window's scale in
-// the palette's pointer colors. A baked sprite is a body of tinted glass, a rim that goes from one color to the other
-// across the shape, a glint inside the upper left of the rim, and a soft shadow below. Each edge is smoothed against
-// the pixels under it. The sheet is baked again only when the scale or a pointer color changes. The window gives the
-// baked picture to a surface of the pointer's own, which the system moves over the screen. A draw puts the picture
-// over a raster (pointer.c)
+// pointer.h: the pointer that the window draws itself, a sprite of glass in place of the system's cursor. Each shape is
+// a set of figures, each a polygon with rounded corners, in design units of one pixel at the scale of 100. A shape can
+// be the figures of another, turned in eighths of a turn. The window bakes the sprites once into a sheet at its scale,
+// in the pointer colors of the palette.
+//
+// A baked sprite is a body of tinted glass and a rim that goes from one color to the other across the shape. Also a
+// glint inside the upper left of the rim, and a soft shadow below. Each edge blends smoothly into the pixels under it.
+// The window bakes the sheet again only when the scale or a pointer color changes. It gives the baked picture to a
+// surface of the pointer's own, which the system moves over the screen. A draw puts the picture over a raster
+// (pointer.c)
 #ifndef GUI_WINDOW_POINTER_H
 #define GUI_WINDOW_POINTER_H
 #include "../raster/raster.h"
@@ -48,9 +50,9 @@ typedef struct GuiPointerHandCfg GuiPointerHandCfg;
 #define GUI_POINTER_GLIDE_NW 16u
 #define GUI_POINTER_SHAPES 17u
 
-// A sprite's largest side in design units. The least and the most scale of the bake of a sprite, in the percent of the window.
-// The pixels of margin round a sprite for its smoothed edge and its shadow. The largest side of a baked sprite in
-// pixels, and the pixels of its picture at most. The points a figure has at most and the figures a shape has at most
+// A sprite's largest side in design units. The least and the most scale of the bake of a sprite, in the percent of the
+// window. The pixels of margin round a sprite for its smoothed edge and its shadow. The largest side of a baked sprite
+// in pixels, and the pixels of its picture at most. The points a figure has at most and the figures a shape has at most
 #define GUI_POINTER_SIDE_MAX 24u
 #define GUI_POINTER_SCALE_LEAST 100
 #define GUI_POINTER_SCALE_MOST 300
@@ -133,9 +135,9 @@ int gui_pointer_scale(const GuiPointerReadCfg *args);
 // the rectangle the sprite covers at its place at `scale`, its shadow with it: empty where the pointer is off the
 // window
 GuiRect gui_pointer_rect(const GuiPointerReadCfg *args);
-// The picture of the shape of the pointer at `scale` in the pointer colors of the palette. Where the scale or a color of
-// the sheet is not that of the palette, the code first bakes the sheet. The picture is row after row of the width of gui_pointer_rect's rectangle at the
-// same scale
+// The picture of the shape of the pointer at `scale` in the pointer colors of the palette. Where the scale or a color
+// of the sheet is not that of the palette, the code first bakes the sheet. The picture is row after row of the width of
+// gui_pointer_rect's rectangle at the same scale
 const GuiColor *gui_pointer_picture(const GuiPointerRasterCfg *args);
 // The sprite drawn over `raster` at its place: the rectangle drawn on the raster. A pointer off the window draws
 // nothing, and the rectangle is then empty. A raster with a clip has each write cut to it

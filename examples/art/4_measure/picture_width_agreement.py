@@ -103,7 +103,7 @@ def main():
                       % (name[:-4], len(widths)))
             continue
 
-        shift_width, shift_score, shift_marks = shift_peak(data, widths)
+        shift_width, _shift_score, shift_marks = shift_peak(data, widths)
         cloud_width, _, cloud_marks = cloud_peak(data, widths)
         if cloud_width is None:
             out.write("  %-14s %-9d %-9s cloud found no scorable width\n"

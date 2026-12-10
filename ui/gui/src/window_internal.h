@@ -14,6 +14,7 @@
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/code/references.h"
+#include "../../cli/src/code/review.h"
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_job.h"
@@ -69,8 +70,10 @@
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
+#include "reviewview.h"
 #include "run.h"
 #include "runs.h"
+#include "structure.h"
 #include "window.h"
 
 // orior's repository, which a press on the name opens. Then the keys in orior's folder for the settings, the
@@ -109,6 +112,19 @@
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the View menu's switch of the side_menu kept away until its edge, as a setting
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
+// the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
+#define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
+// the start of the setting that docks a tool's pane at the left, the right or the bottom. The tool's name follows it
+#define GUI_WINDOW_TOOL_DOCK_KEY "tool-dock."
+// The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
+// the setting that names the theme of each scheme
+#define GUI_WINDOW_SCHEME_KEY "scheme"
+#define GUI_WINDOW_SCHEME_SYSTEM_KEY "scheme-system"
+// the settings of the hints in the text: the types that a server infers, and the names of the parameters
+#define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
+#define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
+#define GUI_WINDOW_THEME_DARK_KEY "theme.dark"
+#define GUI_WINDOW_THEME_LIGHT_KEY "theme.light"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting
@@ -194,6 +210,7 @@ typedef struct
     const char **words_out;
     char byte;
     GuiBackground *ground;
+    GuiPane **pane_out;
 } GuiWindowCtx;
 
 // The state that more than one file reads. The file that defines each one describes it
@@ -218,6 +235,9 @@ const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
 GuiPane *window_foot_pane(const GuiWindowCtx *args);
 const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
+const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
+GuiPane *window_right_pane(const GuiWindowCtx *args);
+const GuiPane *window_right_pane_read(const GuiWindowCtx *args);
 const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 void window_floated_set(const GuiWindowCtx *args);
 int window_floated_terminal(const GuiWindowCtx *args);
@@ -279,11 +299,23 @@ void window_preferences_text(const GuiInputHandlerCfg *args);
 void window_preference_row_value(const GuiWindowCtx *args);
 void window_palette_rebuild(const GuiWindowCtx *args);
 void window_themes_read(const GuiWindowCtx *args);
+// The scheme that the window shows: the system's where the window follows it, else the chosen one. Then the setting
+// that names the theme of that scheme
+unsigned int window_scheme(const GuiWindow *window);
+const char *window_theme_key(const GuiWindow *window);
+// The theme of the scheme that shows taken from its setting, and the palette made anew in that scheme. The frame and
+// the stages lay out again
+void window_scheme_apply(const GuiWindowCtx *args);
+// the hints that the window's switches ask the panels for (window_runs.c)
+void window_hints_want(const GuiWindowCtx *args);
 void window_theme_colored(const GuiWindowCtx *args);
 int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);
 int window_setting_on(const GuiWindowCtx *args);
 unsigned int window_tool_named(const GuiWindowCtx *args);
+// the dock that the word `name` names, one of GUI_TOOL_DOCK_*: `left`, `bottom` or `right`. Past the docks for any
+// other word
+unsigned int window_dock_named(const GuiWindowCtx *args);
 int window_switch_next(const GuiWindowCtx *args);
 int window_view_is(const GuiWindowCtx *args);
 int window_view_run(const GuiWindowCtx *args);
@@ -306,6 +338,16 @@ int window_containers_is(const GuiWindowCtx *args);
 // a notice
 int window_containers_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
+// The notebook of a tab (window_notebook.c). First whether `name` is one of its commands, and the command run: 1
+// where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
+// notice. Then whether the tab under `key` has changes not saved. Then the model under `key` closed as its tab closes.
+// Last, the models' step and the view that follows the tab on display
+int window_notebook_is(const GuiWindowCtx *args);
+int window_notebook_run(const GuiWindowCtx *args);
+int window_notebook_put(const GuiWindowCtx *args);
+int window_tab_changed(const GuiWindowCtx *args);
+void window_notebook_closed(const GuiWindowCtx *args);
+void window_notebook_follow(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);
 int window_line_history_set(const GuiWindowCtx *args);

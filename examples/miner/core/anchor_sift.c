@@ -71,12 +71,10 @@ size_t anchor_sift_inorder(const embed_u8 *corpus, size_t corpus_len, const embe
             }
             slot += 1u;
         }
-        if (slot == ANCHOR_SIFT_ANCHORS)
+        if ((slot == ANCHOR_SIFT_ANCHORS) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0))
         {
-            if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
-            {
-                found += 1u;
-            }
+            found += 1u;
         }
     }
     return found;
@@ -101,12 +99,10 @@ size_t anchor_sift_free(const embed_u8 *corpus, size_t corpus_len, const embed_u
         const unsigned agree =
             (unsigned)(corpus[at + offsets[0]] == wanted[0]) & (unsigned)(corpus[at + offsets[1]] == wanted[1]) &
             (unsigned)(corpus[at + offsets[2]] == wanted[2]) & (unsigned)(corpus[at + offsets[3]] == wanted[3]);
-        if (agree != 0u)
+        if ((agree != 0u) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0))
         {
-            if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = corpus + at, .other = needle, .bytes = needle_len) == 0)
-            {
-                found += 1u;
-            }
+            found += 1u;
         }
     }
     return found;
@@ -149,13 +145,13 @@ AnchorSiftArm anchor_sift_choose(const AnchorSiftPlan *plan)
     // An empty needle has no anchor offsets. The naive arm counts it without an anchor.
     if ((plan == NULL) || (plan->needle_len == 0u))
     {
-        return anchor_sift_naive;
+        return &anchor_sift_naive;
     }
 
     // Above the ceiling, the free arm loses on every corpus.
     if (plan->needle_len > ANCHOR_SIFT_FREE_CEILING)
     {
-        return anchor_sift_inorder;
+        return &anchor_sift_inorder;
     }
 
     // A memoryless corpus: the first probe of the in order arm rejects almost every alignment.
@@ -164,22 +160,22 @@ AnchorSiftArm anchor_sift_choose(const AnchorSiftPlan *plan)
     const double distinct = (double)plan->distinct_symbols;
     if (effective_alphabet >= (ANCHOR_SIFT_FLAT_SHARE * distinct))
     {
-        return anchor_sift_inorder;
+        return &anchor_sift_inorder;
     }
-    return anchor_sift_free;
+    return &anchor_sift_free;
 }
 
 const char *anchor_sift_arm_name(AnchorSiftArm arm)
 {
-    if (arm == anchor_sift_naive)
+    if (arm == &anchor_sift_naive)
     {
         return "naive";
     }
-    if (arm == anchor_sift_inorder)
+    if (arm == &anchor_sift_inorder)
     {
         return "anchor_inorder";
     }
-    if (arm == anchor_sift_free)
+    if (arm == &anchor_sift_free)
     {
         return "anchor_free";
     }

@@ -67,8 +67,9 @@ qasm_host_setup()
 
 qasm_build()
 {
+    local name="$1"
     source "$TOP/utils/maint/engine/build_stamp.sh"
-    build_stamp "$1"
+    build_stamp "$name"
     qasm_host_setup || return 1
     local c_words
     case "$(uname -s)" in

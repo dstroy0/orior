@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// text.h: a text of UTF-8 read character by character: its whitespace as Unicode reads it, a text trimmed of it, a text
-// split at it into words, and a text's characters and UTF-16 units counted (text.c)
+// text.h: a text of UTF-8, read character by character. Its whitespace as Unicode reads it, a text without it, and a
+// text cut into words at it. Also the count of the characters and UTF-16 units of a text (text.c)
 #ifndef TEXT_H
 #define TEXT_H
 #include "../command_line/cli_internal.h"
@@ -32,8 +32,8 @@ typedef struct CliTextPathsCfg CliTextPathsCfg;
 typedef struct CliTextSizeTypeCfg CliTextSizeTypeCfg;
 typedef struct CliTextCfg CliTextCfg;
 
-// A line of a text: where it stops, at its "\n" or the text's end; where it stops with a "\r" before its "\n" left
-// out; and where the next starts, past its "\n" or at the text's end
+// A line of a text: where it stops, at its "\n" or the end of the text. Where it stops without a "\r" before its
+// "\n". Where the next starts, past its "\n" or at the end of the text
 typedef struct
 {
     unsigned long long stop;
@@ -48,8 +48,8 @@ CliTextLine cli_text_line_at(const CliTextAtCfg *args);
 unsigned int cli_text_character(const CliTextAtCfg *args);
 unsigned int cli_text_character_before(const CliTextLengthCfg *args);
 
-// whether a character is whitespace, as Unicode reads it; and whether it is alphabetic, and alphanumeric, as Rust's
-// char defines, by the Unicode properties the regular expressions read
+// whether a character is whitespace, as Unicode reads it. Also whether it is alphabetic, and alphanumeric, as Rust's
+// char defines, by the Unicode properties that the regular expressions read
 int cli_text_white(const CliTextCfg *args);
 int cli_text_alphabetic(const CliTextCfg *args);
 int cli_text_alphanumeric(const CliTextCfg *args);
@@ -66,15 +66,15 @@ unsigned long long cli_text_lowered_into(const CliTextOutCapacityCfg *args);
 void cli_text_save(const CliTextSizeCfg *args);
 unsigned long long cli_text_count(const CliTextSizeByteCfg *args);
 int cli_text_ascii(const CliTextSizeByteCfg *args);
-// the text written to `out`: with each byte `from` as `to`, answering the text's bytes; with `mark` before each byte of
-// `set`; with `with` in the place of each byte of `set`; and with `value` in the place of each `name`
+// the text in `out`: with each byte `from` as `to`, which returns the bytes of the text. With `mark` before each byte
+// of `set`, with `with` in the place of each byte of `set`, and with `value` in the place of each `name`
 unsigned long long cli_text_append_swap(const CliTextFromCfg *args);
 void cli_text_append_mark(const CliTextSizeSetCfg *args);
 void cli_text_append_replace(const CliTextSetCfg *args);
 void cli_text_append_fill(const CliTextOutNameCfg *args);
-// the text written to `out`: `size` bytes of it with `mark` before each byte of `set`; with each byte of `set` twice;
-// in lower case; with each byte neither of `classes` nor of `set` as `other`; and `size` bytes of it with each %xx made
-// the byte it writes
+// the text in `out`: `size` bytes of it with `mark` before each byte of `set`, or with each byte of `set` twice. In
+// lower case, or with `other` for each byte of neither `classes` nor `set`. `size` bytes of it with each %xx as the
+// byte that it writes
 void cli_text_append_marked_n(const CliTextSizeSetCfg *args);
 void cli_text_append_double(const CliTextSetCfg *args);
 void cli_text_append_lower(const CliTextOutNameCfg *args);
@@ -83,8 +83,8 @@ void cli_text_append_unescaped(const CliTextSizeSetCfg *args);
 
 // the ASCII whitespace, a set of bytes for the walks below
 #define CLI_TEXT_WHITE " \t\n\v\f\r"
-// the types of byte a class walk passes over: ASCII characters, decimal digits, the bytes past ASCII, the capitals, the
-// small characters and the control bytes below the space
+// the types of byte that a class walk passes over: ASCII characters, decimal digits and the bytes past ASCII. Also the
+// capitals, the small characters and the control bytes below the space
 #define CLI_TEXT_CHARACTERS 1u
 #define CLI_TEXT_DIGITS 2u
 #define CLI_TEXT_END_ASCII 4u
@@ -92,29 +92,29 @@ void cli_text_append_unescaped(const CliTextSizeSetCfg *args);
 #define CLI_TEXT_LOWER 16u
 #define CLI_TEXT_CONTROLS 32u
 
-// the first place from `at` below `size` whose byte the set `set` holds, and whose byte it does not: `size` where none
-// is, `at` where it is at or past `size`; and the place past the last byte before `at` the set holds, and it does
-// not: 0 where none is. A set is at max 16 bytes. Each walks the widest lane the build has, then a word at a time, and
-// reads no byte past the bounds it is given
+// the first place from `at` below `size` whose byte the set `set` holds, and whose byte it does not. `size` where there
+// is none, and `at` where it is at or past `size`. The place past the last byte before `at` that the set holds, and
+// that it does not: 0 where there is none. A set is at max 16 bytes. Each walks the widest lane of the build, then a
+// word at a time, and reads no byte past its bounds
 unsigned long long cli_text_to_any(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_end_any(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_back_any(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_back_end(const CliTextAtSizeClassesCfg *args);
-// the first place from `at` below `size` whose byte is of `classes` or of the set `set`, `size` where none is; the
-// first place from `at` below `size` whose byte is neither of `classes` nor of the set `set`, `size` where none is; the
-// place past the last such byte before `at`, 0 where none is; the first place from `at` that holds `first` and then
-// `second`, `size` where none does; and the number the decimal digits from `at` below `size` write, all ones where they
-// are more than 19, the place past them into `end` where it is not NULL. Each a word at a time
+// the first place from `at` below `size` whose byte is of `classes` or of the set `set`, `size` where there is none.
+// The first place from `at` below `size` whose byte is of neither, `size` where there is none. The place past the last
+// such byte before `at`, 0 where there is none. The first place from `at` with `first` and then `second`, `size` where
+// there is none. The number that the decimal digits from `at` below `size` write, all ones past 19 digits, with the
+// place past them in `end` where it is not NULL. Each walks a word at a time
 unsigned long long cli_text_to_class(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_end_class(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_back_end_class(const CliTextAtSizeClassesCfg *args);
 unsigned long long cli_text_to_pair(const CliTextAtSizeFirstCfg *args);
 unsigned long long cli_text_number(const CliTextAtSizeCfg *args);
-// the byte of `size` bytes of `text` where the UTF-16 unit `at` starts, `size` where the unit is past the text, read a
-// word at a time to the word the unit is in and a byte at a time inside it
+// the byte of `size` bytes of `text` where the UTF-16 unit `at` starts, `size` where the unit is past the text. The
+// read goes a word at a time to the word of the unit, and a byte at a time inside it
 unsigned long long cli_text_unit_byte(const CliTextAtSizeCfg *args);
-// the number the hex digits from `at` below `size` write, in either case, all ones where they are more than 16, the
-// place past them into `end` where it is not NULL
+// the number that the hex digits from `at` below `size` write, in either case, all ones past 16 digits. The place past
+// them goes into `end` where it is not NULL
 unsigned long long cli_text_hex(const CliTextAtSizeCfg *args);
 
 // the bytes of `size` bytes of `text` its whitespace at the start takes; and the length of the text with its
@@ -124,15 +124,15 @@ unsigned long long cli_text_trimmed_end(const CliTextSizeByteCfg *args);
 // the bounds of `size` bytes of `text` with the whitespace at both ends taken off
 void cli_text_trim(const CliTextSizeFromU64sCfg *args);
 
-// the next word of `size` bytes of `text` from `*at`, a run of characters between whitespace, its start and its size
-// into `word` and `length` and `*at` past it: 1, or 0 where there is none
+// the next word of `size` bytes of `text` from `*at`, a run of characters between whitespace. Its start and its size go
+// into `word` and `length`, and `*at` moves past it: 1, or 0 where there is none
 int cli_text_word(const CliTextSizeLengthCfg *args);
 
 // the characters `size` bytes of `text` contain, and the UTF-16 units
 unsigned long long cli_text_characters(const CliTextSizeByteCfg *args);
 unsigned long long cli_text_units(const CliTextSizeByteCfg *args);
-// whether `size` bytes are UTF-8 whole, every byte starting or inside a character: a word of ASCII bytes passes in one
-// test, a word containing a high bit is read character by character (text.c)
+// whether `size` bytes are whole UTF-8, each byte at the start or inside of a character. A word of ASCII bytes passes
+// in one test, and the call reads a word with a high bit character by character (text.c)
 int cli_text_utf8_valid(const CliTextSizeTypeCfg *args);
 
 // whether `size` bytes of `text` start with `prefix`, and end with `suffix`
@@ -144,10 +144,10 @@ int cli_text_ends(const CliTextSizeSuffixCfg *args);
 int cli_text_find(const CliTextSizeAtCfg *args);
 int cli_text_find_last(const CliTextSizeAtCfg *args);
 
-// the end of a quoted text that starts at `at` of `size` bytes of `text`, past its closing quote: a text in three
-// quotes, """ or ''', runs to the three that close it, and one in a quote to the quote that closes it on its line, a
-// backslash carrying the byte after it; an unclosed text runs to the end of the line, or of the bytes. 1 with the end
-// into `end`, or 0 where no quote starts at `at`
+// the end of a quoted text that starts at `at` of `size` bytes of `text`, past its closing quote. A text in three
+// quotes, """ or ''', runs to the three that close it. A text in one quote runs to the quote that closes it on its
+// line, and a backslash takes the byte after it. A text that no quote closes runs to the end of the line, or of the
+// bytes. 1 with the end in `end`, or 0 where no quote starts at `at`
 int cli_text_quoted_end(const CliTextAtSizeCfg *args);
 
 // the last place of `byte` in `length` bytes of `text`, or NULL where it is not there; and the value of the hex digit
@@ -155,15 +155,15 @@ int cli_text_quoted_end(const CliTextAtSizeCfg *args);
 const char *cli_text_last(const CliTextByteCfg *args);
 unsigned int cli_text_hex_digit(const CliTextByteCfg *args);
 
-// the order of the texts `one` and `other`, byte by byte as unsigned through `one`'s terminator: below 0 where `one`
-// comes first, 0 where they are the same, above 0 where `other` comes first
+// the order of the texts `one` and `other`, byte by byte as unsigned through the terminator of `one`. Below 0 where
+// `one` comes first, 0 where they are the same, above 0 where `other` comes first
 int cli_text_order(const CliTextSizeOneCfg *args);
 // `count` paths put in the order cli_text_order gives their bytes (text.c)
 void cli_paths_sort(const CliTextPathsCfg *args);
 
-// whether the first `size` bytes of `one` and `other` are the same bytes; whether `size` bytes of `one` are the
-// terminated word `other`, ASCII's case aside; and whether the text `one` sorts before the text `other`, ASCII's case
-// aside
+// whether the first `size` bytes of `one` and `other` are the same bytes. Whether `size` bytes of `one` are the
+// terminated word `other`, with no regard to ASCII case. Whether the text `one` sorts before the text `other`, with no
+// regard to ASCII case
 int cli_text_same(const CliTextSizeOneCfg *args);
 int cli_text_same_folded(const CliTextSizeOneCfg *args);
 int cli_text_before_folded(const CliTextSizeOneCfg *args);
@@ -425,15 +425,15 @@ EMBED_TABLE_STORAGE CliTextSizeNs cli_text_size EMBED_UNUSED = {
 typedef struct
 {
     unsigned long long (*count)(const CliTextSizeByteCfg *args);
-    int (*ascii)(const CliTextSizeByteCfg *args);
+    int (*all_ascii)(const CliTextSizeByteCfg *args);
     unsigned long long (*trimmed_end)(const CliTextSizeByteCfg *args);
     unsigned long long (*characters)(const CliTextSizeByteCfg *args);
     unsigned long long (*units)(const CliTextSizeByteCfg *args);
 } CliTextSizeByteNs;
-EMBED_TABLE_LAYOUT(CliTextSizeByteNs, count, ascii, trimmed_end, characters, units);
+EMBED_TABLE_LAYOUT(CliTextSizeByteNs, count, all_ascii, trimmed_end, characters, units);
 EMBED_TABLE_STORAGE CliTextSizeByteNs cli_text_size_byte EMBED_UNUSED = {
     .count = cli_text_count,
-    .ascii = cli_text_ascii,
+    .all_ascii = cli_text_ascii,
     .trimmed_end = cli_text_trimmed_end,
     .characters = cli_text_characters,
     .units = cli_text_units,

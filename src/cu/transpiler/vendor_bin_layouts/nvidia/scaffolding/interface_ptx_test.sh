@@ -109,6 +109,7 @@ echo "  interface ptx test exit $STATUS"
 FLAGLESS="$TEST/../../../../../../utils/test/src/cu/engine/rmc/rulesets/flagless"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) FLAGLESS="$(cygpath -m "$FLAGLESS")" ;;
+    *) ;;
 esac
 CYCLE_RULESETS="$FLAGLESS" "$BINARY" "$PROBE" "$OUT/probes_flagless"
 FLAGLESS_STATUS=$?

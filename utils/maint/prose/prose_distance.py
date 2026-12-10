@@ -67,8 +67,8 @@ BRACES = re.compile(r"[{}$&~^_\\]|\[[^\]]*\]")
 def tex_prose(lines):
     """The English in a .tex file: its percent commentary and its body text, with markup removed.
 
-    Both halves, and the first arrangement retained the wrong one. Dropping the percent lines and
-    retention the rest fed \\usepackage{iftex} \\RequireLuaTeX to an English scorer and threw away the
+    Both halves, and the first arrangement retained the wrong one. A drop of the percent lines that kept
+    the rest fed \\usepackage{iftex} \\RequireLuaTeX to an English scorer and threw away the
     paragraph explaining why the engine changed. In a preamble the prose is the commentary; in a
     chapter it is the body. Taking both is the only reading that works on either.
     """

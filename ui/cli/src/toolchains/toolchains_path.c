@@ -611,7 +611,7 @@ CliToolchainsFolders cli_toolchains_run_folders(void)
 {
     CliToolchainsFolders folders = {NULL, 0u};
     // the PATH's text in a cell of the temporary tier for the call, and its folders into the process's cell. That is
-    // one slot for each separator and one more
+    // one place for each separator and one more
     char *const text = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_toolchains_owner);
     if (text == NULL)
     {

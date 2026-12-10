@@ -74,8 +74,10 @@ static void cli_hit_at(const CliEachAtCfg *args)
     {
         return;
     }
-    hitting->line += EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = bytes + hitting->counted,
-                                .size = at - hitting->counted, .byte = '\n');
+    // Explicit cast reads the file's bytes as its text
+    hitting->line +=
+        EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = (const char *)(bytes + hitting->counted),
+                   .size = at - hitting->counted, .byte = '\n');
     hitting->counted = at;
     if (hitting->line == hitting->last_line)
     {
@@ -211,7 +213,7 @@ EMBED_INLINE int cli_line_match(const FilesHitsCtx *args)
 
 void cli_files_hits_in(const CliFilesContextCtx *args)
 {
-    if (args->needle->how.match_case || args->needle->ascii)
+    if (args->needle->how.match_case || args->needle->ascii_only)
     {
         CliHitting hitting = {
             args->bytes_bytes, args->size, args->needle, args->put, args->context, 1ULL, 0ULL, 0ULL, 0u};

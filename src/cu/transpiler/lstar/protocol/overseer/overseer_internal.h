@@ -79,7 +79,6 @@ extern OverseerTally s_conference_tally;
 unsigned int overseer_cause_read(const char *word);
 void overseer_trimmed(const char *from, const char *to, char *into, size_t room);
 void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, unsigned long long size,
-                            const unsigned char *before, unsigned long long before_size, QryShared *run,
-                            unsigned long long conference);
+                            const unsigned char *before, unsigned long long before_size, unsigned long long conference);
 
 #endif

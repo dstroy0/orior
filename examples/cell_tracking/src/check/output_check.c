@@ -221,7 +221,7 @@ static int output_check_path(char *path, size_t capacity, const char *set, const
     mmgr_line_put(&formed_line_1, suffix);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    // a non-negative length is compared whole against the capacity
+    // the compare takes a non-negative length whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
 
@@ -1016,7 +1016,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             ok = output_check_read(file, words, sizeof(words));
             if (ok == 0)
             {
-                break;
+                continue;
             }
             const unsigned int parent = words[0];
             const unsigned int one = words[1];
@@ -1047,7 +1047,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             {
                 output_check_fault(graph, sample, fault, frame);
                 ok = 0;
-                break;
+                continue;
             }
             if (left != OUTPUT_CHECK_NONE)
             {

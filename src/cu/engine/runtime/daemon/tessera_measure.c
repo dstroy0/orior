@@ -203,12 +203,12 @@ TesseraMeasure *tessera_measure_open(const unsigned char device[TESSERA_DEVICE_B
     // the host's processors: no library reads them, and each job's process reports its own use
     if (tessera_device_names_host(device))
     {
-        const unsigned long long mask = tessera_self_host_mask();
+        const unsigned long long affinity = tessera_self_host_mask();
         measure->host = 1;
         measure->reported = 1;
         // a processor count is at max sixty-four. It converts exactly
-        measure->host_capacity = (unsigned long long)engine_word_population(mask) * TESSERA_HOST_PROCESSOR;
-        if (mask == 0ULL)
+        measure->host_capacity = (unsigned long long)engine_word_population(affinity) * TESSERA_HOST_PROCESSOR;
+        if (affinity == 0ULL)
         {
             tessera_measure_close(measure);
             return NULL;

@@ -1,40 +1,48 @@
 #!/usr/bin/env python3
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""Find the same code written twice, when it was written twice under different names.
+"""Find the same code written twice, under other names the second time.
 
-  dedup.py fns   [PATH ...]   whole functions that share a shape
-  dedup.py block [PATH ...]   runs of statements inside functions that share a shape
-  dedup.py shape [PATH ...]   the shapes themselves, largest group first: the reusable patterns
-  dedup.py show  <shape-id>   one shape in full, canonical form and every site that has it
+  dedup.py fns   [PATH ...]   whole functions that share a shape.
 
-A textual diff cannot see this. Two units that both walk a table looking for a match write the same
-five statements with `i`/`n`/`e` in one and `loculus`/`count`/`ent` in the other, and a hash of the text
-puts them in different buckets. So the text is not what is hashed. Comments come off first through
-readclean's own pass - the literal-aware one, not a regex - the result is tokenized, and every
-identifier is replaced by the position at which it was first seen. Two blocks that differ only in
-what things are called then reduce to the same token string and land in one bucket.
+  dedup.py block [PATH ...]   runs of statements inside functions that share a shape.
 
-Three renaming strengths, because they answer different questions:
+  dedup.py shape [PATH ...]   the shapes themselves, largest group first: the reusable patterns.
 
-  --rename all     every identifier goes, types and callees included. Answers "is this the same
-                   shape", and it found one idiom written out forty-eight times.
-  --rename vars    an identifier immediately followed by `(` retains its name, and so does anything
-                   in ALL_CAPS, which in this tree is a macro. Answers "is this the same algorithm
-                   over different data" - the calls and the widths still have to line up. Default.
-  --rename none    nothing is renamed. Exact clones only, and the baseline the other two are read
-                   against: a group that appears under `vars` and not under `none` is one the eye
-                   would have to have caught by name.
+  dedup.py show  <shape-id>   one shape in full, its canonical form and each site that has it.
 
-Statement order is not required to match. Every unit carries two hashes: the token sequence, and the
-multiset of its statements with each statement hashed on its own. Two blocks holding the same
-statements in a different order collide on the second and not the first, and are reported as a
-reorder instead of a copy, the case a sequence hash silently misses.
+A textual diff cannot see this. Two units that both walk a table for a match write the same five
+statements, with `i`/`n`/`e` in one and `loculus`/`count`/`ent` in the other. A hash of the text puts
+them in different buckets, and thus the hash does not take the text. First, readclean's own pass takes off
+the comments: the literal-aware pass, and no regex. Then the tool splits the result into tokens, and
+replaces each identifier by the place of its first sight. Two blocks that differ only in their names
+then reduce to the same token string, and land in one bucket.
 
-  --min N      the fewest tokens a unit may hold to be reported (default 24 for fns, 12 for block)
-  --win N      statements in a block window (default 4)
-  --nums       fold integer literals to one token as well
-  --json       machine-readable, for a script that wants the groups instead of the report
+Three strengths of rename, because they answer different questions:
+
+  --rename all     each identifier goes, types and callees included. It answers whether the shape is
+                   the same, and it found one idiom written out forty-eight times.
+
+  --rename vars    an identifier with `(` right after it keeps its name, as does anything in
+                   ALL_CAPS, which in this tree is a macro. It answers whether the algorithm is the
+                   same over other data, and the calls and the widths still have to line up. Default.
+
+  --rename none    the tool renames nothing. Exact clones only, and the baseline for the other two. A
+                   group under `vars` and not under `none` is one that the eye would have to catch by
+                   name.
+
+The order of statements does not have to match. Each unit carries two hashes: the token sequence, and
+the multiset of its statements, with a hash of each statement on its own. Two blocks with the same
+statements in another order collide on the second and not the first. The report calls them a reorder
+and not a copy, the case that a sequence hash silently misses.
+
+  --min N      the fewest tokens of a unit in the report (default 24 for fns, 12 for block).
+
+  --win N      statements in a block window (default 4).
+
+  --nums       fold integer literals to one token as well.
+
+  --json       machine-readable, for a script that wants the groups in place of the report.
 """
 
 import hashlib
@@ -49,8 +57,8 @@ from strip_comments import rewrite
 
 ROOT = os.getcwd()
 
-# C11 sec 6.4.1 keywords plus the ones this tree's dialect adds. A keyword is structure instead of a name.
-# It never renames: `while` and `for` must not collide.
+# C11 sec 6.4.1 keywords, plus the ones that the dialect of this tree adds. A keyword is structure, and
+# not a name. It never changes its name, because `while` and `for` must not collide.
 KEYWORDS = set("""auto break case char const continue default do double else enum extern float for goto if
     inline int long register restrict return short signed sizeof static struct switch typedef union
     unsigned void volatile while _Alignas _Alignof _Atomic _Bool _Complex _Generic _Imaginary
@@ -69,10 +77,10 @@ TOKEN = re.compile(
 
 
 def tokenize(text, first_line=1):
-    """The code as (type, text, line) triples. Comments are gone; whitespace never survives.
+    """The code as (type, text, line) triples, with no comments and no whitespace.
 
-    The line travels with the token, which lets a hit be reported where it is instead of only as a
-    shape. Nothing downstream reads past the second element, and a shape does not see it.
+    The line travels with the token, and thus the report can give a hit at its place, and not only as
+    a shape. Nothing downstream reads past the second element, and a shape does not see it.
     """
     out = []
     for m in TOKEN.finditer(text):
@@ -83,13 +91,13 @@ def tokenize(text, first_line=1):
 
 
 def mask_comments(text):
-    """Replace every comment byte with a space, leaving literals and every newline where they are.
+    """Replace each comment byte with a space, and leave literals and each newline in place.
 
-    readclean's `rewrite` deletes comment lines outright, which is right for reading and wrong for
-    reporting: a hit at token line 137 of the stripped text is not line 137 of the file, and the two
-    drift further apart the more prose a file carries. Blanking in place retains every offset, and a
-    line number is the line number. Literals survive. "http://x" is still one token and not a
-    comment, and readclean skips a regex for the same reason.
+    The `rewrite` of readclean deletes comment lines outright, which is right for a read and wrong
+    for a report. A hit at token line 137 of the stripped text is not line 137 of the file. The
+    two drift further apart with more prose in a file. A blank in place keeps each offset, and a line
+    number is the line number. Literals survive. "http://x" is still one token and not a comment, and
+    readclean skips a regex for the same reason.
     """
     out = []
     i, n = 0, len(text)
@@ -128,15 +136,15 @@ def mask_comments(text):
 
 
 def split_pp(text):
-    """Separate the preprocessor directives from the code, retention each directive whole.
+    """Separate the preprocessor directives from the code, with each directive whole.
 
-    A directive is not a statement and its parenthesis is not a call: walking back from a `{` over
-    `#define ORIOR_PROBED_N(count_) ...` finds a name that belongs to a macro and reads the struct behind
-    it as that macro's body. So the directive lines are lifted out first, and the rest is code
-    with the directives blanked to spaces - the offsets do not move, and neither does any line.
+    A directive is not a statement, and its parenthesis is not a call. A walk back from a `{` over
+    `#define ORIOR_PROBED_N(count_) ...` finds the name of a macro, and reads the struct behind it as
+    the body of that macro. Thus the directive lines come out first. The rest is code with the
+    directives blanked to spaces, and neither the offsets nor any line moves.
 
-    A directive continues while its line ends in a backslash (C11 sec 5.1.1.2). The continuation
-    lines belong to it too.
+    A directive goes on while its line ends in a backslash (C11 sec 5.1.1.2). The continuation lines
+    belong to it too.
     """
     lines = text.split("\n")
     directives, retain, i = [], [], 0
@@ -159,10 +167,10 @@ def split_pp(text):
 def canon(tokens, rename, fold_nums):
     """Rewrite the token list so that only its shape survives.
 
-    An identifier becomes I<k>, where k is how many distinct renameable identifiers were seen before
-    it. First appearance is what fixes k. The same shape reaches the same string no matter what
-    the names were, and two different shapes cannot reach it by accident: a name reused later in the
-    block still maps to the k it was given.
+    An identifier becomes I<k>, where k is the count of distinct renameable identifiers before it. The
+    first sight fixes k. The same shape reaches the same string whatever the names were, and two
+    different shapes cannot reach it by accident. A name used again later in the block still maps to
+    its first k.
     """
     seen = {}
     out = []
@@ -174,7 +182,7 @@ def canon(tokens, rename, fold_nums):
                 continue
             if rename == "vars":
                 nxt = tokens[i + 1][1] if i + 1 < len(tokens) else ""
-                # A callee and a macro are what the block is made OF, not what it is made about.
+                # A callee and a macro are the material of the block, and not its subject.
                 if nxt == "(" or (txt.isupper() and len(txt) > 2):
                     out.append(txt)
                     continue
@@ -232,11 +240,12 @@ def bag_digest(stmts, rename, fold_nums):
 
 
 def functions(tokens):
-    """Every function body in a token list, as (name, tokens-of-body-with-signature).
+    """Each function body in a token list, as (name, tokens-of-body-with-signature).
 
-    A definition is an identifier followed by a parenthesis that closes, and then a `{`, all at brace
-    depth 0. A declaration reaches the `;` instead and is walked past. A `struct ... { }` initializer
-    does not open at depth 0 behind a closing parenthesis. It is not mistaken for one.
+    A definition is an identifier, then a parenthesis that closes, and then a `{`, all at brace depth
+    0. A declaration reaches the `;` in place of that, and the walk passes it. A `struct ... { }`
+    initializer does not open at depth 0 behind a closing parenthesis, and the walk does not take it
+    for one.
     """
     out = []
     i, n, depth = 0, len(tokens), 0
@@ -319,9 +328,8 @@ def collect_fns(files, rename, fold_nums, min_tokens):
     units = []
     for p in files:
         toks, directives = load(p)
-        # A function-like macro is a unit of its own: the borrow maps in this tree are written as
-        # macros, and a shape written twenty times as a macro is duplicated exactly as much as one
-        # written twenty times as a function.
+        # A function-like macro is a unit of its own. The borrow maps in this tree are macros. A
+        # shape written twenty times as a macro is as much a copy as twenty functions.
         for ln, d in directives:
             if len(d) < min_tokens:
                 continue

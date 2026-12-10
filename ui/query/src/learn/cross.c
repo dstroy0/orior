@@ -197,7 +197,8 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
         mmgr_line_put(&print_line, "  the report is the blob measuring_stick_query.md of ");
         mmgr_line_put(&print_line, s_here.writer.qry);
         mmgr_line_put(&print_line, "; the vendor's feedback is its blob gated.txt");
-        if (mmgr_line_finish(&print_line) != 0ULL)
+        // the line always fits: its own words take under 160 bytes, and the run's .qry is shorter than a path
+        if (mmgr_line_finish(&print_line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
         }

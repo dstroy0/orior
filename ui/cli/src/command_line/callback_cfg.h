@@ -349,6 +349,8 @@ typedef struct
     unsigned long long remainder_end;
 } CliGradleStatementCfg;
 
+// One hint: its line and its column in UTF-16 units, and its text of `length` bytes. Then its type: 1 a type, 2 a
+// parameter's name, and 0 any other. Last, whether a space comes before it and after it
 typedef struct
 {
     void *context;
@@ -356,6 +358,9 @@ typedef struct
     unsigned int col;
     const char *name;
     unsigned long long length;
+    unsigned int type;
+    int before;
+    int after;
 } CliHintedCfg;
 
 typedef struct

@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// wordmark.c: the name on the raster, the place, the times and the shape the page's, the work the raster's: orior and
-// the eye made one mask at the name's em, the bold face read for that alone and given back; TABVLA's cuts made once as
-// incised.js cuts them, each widest where the stylus goes in and narrowing as it lifts, into a picture of the cuts with
-// the lip below them and the shade over both; and the funnel positioned once as the name goes, a table of where each row of
-// the window reads the name and how far it bends, so a frame of the flight is integers along the rows the name has ink
-// on
+// wordmark.c: the name on the raster. The page gives the place, the times and the shape, and the raster does the work.
+// The word orior and the eye make one mask at the em of the name. The call reads the bold face for that alone, and
+// gives it back. The call makes the cuts of TABVLA once as incised.js cuts them, into a picture with the lip below them
+// and the shade over both. Each cut is widest where the stylus goes in and narrows as it lifts.
+//
+// The call lays out the funnel once as the name goes. It is a table of where each row of the window reads the name, and
+// how far it bends. Thus a frame of the flight is integers along the rows where the name has ink
 #include "wordmark.h"
 
+#include "../arith/arith.h"
 #include "block.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../arith/arith.h"
 
 #include "claim.h"
 
@@ -19,8 +20,8 @@
 #define WORDMARK_EM_MAX 88
 #define WORDMARK_EM_SHARE 7
 
-// in ems: the word's character spacing; its line; the gap between the column's rows; the eye's box; TABVLA's height. How
-// far TABVLA's middle is below the eye's; the column's height, orior, the eye and TABVLA with their gaps
+// in ems: the word's character spacing; its line; the gap between the column's rows; the eye's box; TABVLA's height.
+// How far TABVLA's middle is below the eye's; the column's height, orior, the eye and TABVLA with their gaps
 #define WORDMARK_SPACING (-0.04f)
 #define WORDMARK_WORD_TALL 1.0f
 #define WORDMARK_GAP 0.1f
@@ -367,9 +368,8 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     const unsigned long long sums = (unsigned long long)width * sizeof(*args->wordmark->row_sum);
     const unsigned long long colors = (unsigned long long)height * sizeof(*args->wordmark->text_color);
     // the mask, its row, its sums and its colors lie in the wordmark's name part of the block
-    unsigned int *const cell = (unsigned int *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg,
-                                                                 .part = GUI_BLOCK_WORDMARK_NAME,
-                                                                 .bytes = sums + colors + width + pixels);
+    unsigned int *const cell = (unsigned int *)(void *)EMBED_CALL(
+        gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_WORDMARK_NAME, .bytes = sums + colors + width + pixels);
     if (cell == NULL)
     {
         return 0;
@@ -572,9 +572,9 @@ EMBED_INLINE int wordmark_under_init(const WordmarkCtx *args)
     const unsigned int height = (unsigned int)(args->place->under.height + (2 * reach));
     const unsigned long long pixels = (unsigned long long)width * height;
     // the cut's coverage floats and its three byte planes lie in the wordmark's work part of the block
-    float *const floats = (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg,
-                                                     .part = GUI_BLOCK_WORDMARK_WORK,
-                                                     .bytes = (pixels * sizeof(*floats)) + (3ULL * pixels));
+    float *const floats =
+        (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_WORDMARK_WORK,
+                                    .bytes = (pixels * sizeof(*floats)) + (3ULL * pixels));
     if ((floats == NULL) || !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &args->wordmark->under,
                                         .width = width, .height = height, .part = GUI_BLOCK_WORDMARK_UNDER))
     {
@@ -619,15 +619,16 @@ EMBED_INLINE int wordmark_under_init(const WordmarkCtx *args)
     return 1;
 }
 
-// the pictures of the name and of TABVLA, made where the frame wants another em. The call reads the bold face for that alone.
-// Where the frame moved, the call takes their places again. For a frame like the last, the call does nothing. The
-// result is 1, or 0 where the call cannot make them
+// the pictures of the name and of TABVLA, made where the frame wants another em. The call reads the bold face for that
+// alone. Where the frame moved, the call takes their places again. For a frame like the last, the call does nothing.
+// The result is 1, or 0 where the call cannot make them
 static int wordmark_pictures_init(const WordmarkCtx *args)
 {
     GuiGlyphs *glyphs = args->glyphs;
     const GuiRect inside = args->frame->inside;
     if ((args->wordmark->positioned_width == args->frame->width) && (args->wordmark->positioned_inside.x == inside.x) &&
-        (args->wordmark->positioned_inside.y == inside.y) && (args->wordmark->positioned_inside.width == inside.width) &&
+        (args->wordmark->positioned_inside.y == inside.y) &&
+        (args->wordmark->positioned_inside.width == inside.width) &&
         (args->wordmark->positioned_inside.height == inside.height))
     {
         return 1;
@@ -727,7 +728,7 @@ EMBED_INLINE void wordmark_funnel_layout(const WordmarkCtx *args)
         if (y < shortens - offset)
         {
             const float way = arith_root_f32((WORDMARK_TIP_ROW * WORDMARK_TIP_ROW) +
-                                                 ((2.0f * (1.0f - WORDMARK_TIP_ROW) * y) / shortens));
+                                             ((2.0f * (1.0f - WORDMARK_TIP_ROW) * y) / shortens));
             read = ((way - WORDMARK_TIP_ROW) * shortens / (1.0f - WORDMARK_TIP_ROW)) - offset;
         }
         const float part = (y + 0.5f) / reach;
@@ -1085,7 +1086,7 @@ EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args)
     // the two tables of the funnel lie in the work part of the wordmark in the block while the call positions the
     // flight
     int *const tables = (int *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_WORDMARK_WORK,
-                                                .bytes = (unsigned long long)entries * 2ULL * sizeof(*tables));
+                                                  .bytes = (unsigned long long)entries * 2ULL * sizeof(*tables));
     if (tables == NULL)
     {
         return 0;
@@ -1106,9 +1107,9 @@ EMBED_INLINE int wordmark_flight_init(const WordmarkCtx *args)
     const unsigned long long first_bytes = ((unsigned long long)WORDMARK_FLIGHT_STAGES + 1ULL) * sizeof(unsigned int);
     const unsigned long long span_bytes = (unsigned long long)spans * sizeof(GuiWordmarkSpan);
     // the flight's stages, spans and covers lie in the wordmark's flight part of the block
-    unsigned int *const cell = (unsigned int *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg,
-                                                                 .part = GUI_BLOCK_WORDMARK_FLIGHT,
-                                                                 .bytes = first_bytes + span_bytes + covers + 1ULL);
+    unsigned int *const cell =
+        (unsigned int *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_WORDMARK_FLIGHT,
+                                           .bytes = first_bytes + span_bytes + covers + 1ULL);
     if (cell == NULL)
     {
         return 0;
@@ -1168,8 +1169,8 @@ void gui_wordmark_draw(const GuiWordmarkFrameCfg *args)
     }
     int down = 0;
     unsigned int opacity = 0u;
-    EMBED_CALL(gui_wordmark_read.under_at, GuiWordmarkReadCfg, .wordmark_read = args->wordmark, .now_ms = args->now_ms, .down = &down,
-               .opacity = &opacity);
+    EMBED_CALL(gui_wordmark_read.under_at, GuiWordmarkReadCfg, .wordmark_read = args->wordmark, .now_ms = args->now_ms,
+               .down = &down, .opacity = &opacity);
     EMBED_CALL(gui_raster_x.picture_layout, GuiRasterXCfg, .raster = args->raster,
                .picture_read = &args->wordmark->under, .x = args->wordmark->under_x,
                .y = args->wordmark->under_y + down, .opacity = opacity);

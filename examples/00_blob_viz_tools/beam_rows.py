@@ -202,8 +202,7 @@ def _fixed():
     """
     points = source_points()
     harmonics = harmonic_rows()
-    base_rank, _values = arm_rank.rank_of(harmonics)
-    kernel = arm_rank.null_basis(harmonics)
+    _base_rank, _values = arm_rank.rank_of(harmonics)
 
     generator = numpy.random.default_rng(41)
     truth = generator.integers(0, 2, size=COUNT).astype(float)

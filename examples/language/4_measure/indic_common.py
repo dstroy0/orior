@@ -67,7 +67,8 @@ def judge(out, source, label):
                   % ("yes" if not found["strays"] else "no, %s leaves" % ", ".join(found["strays"])))
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     held = {}

@@ -406,7 +406,7 @@ EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     GuiPreferences *const preferences = &window->preferences;
-    GuiPreferenceValues *const values = &window->preference_values;
+    const GuiPreferenceValues *const values = &window->preference_values;
     char choices[GUI_PREFERENCES_TEXT * 2u];
     VerbaLinea chosen = {choices, sizeof(choices), 0ULL};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -1359,6 +1359,25 @@ void window_setting_apply(const GuiWindowCtx *args)
         // the window makes the strip's claim as it begins
         window->strip_edge = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SCHEME_KEY))
+    {
+        // the themes, read after the settings, take the palette of the scheme
+        window->scheme_chosen = EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "light")
+                                    ? GUI_SCHEME_LIGHT
+                                    : GUI_SCHEME_DARK;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
+    {
+        window->scheme_follows = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TYPE_HINTS_KEY))
+    {
+        window->type_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
+    {
+        window->parameter_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_AUTOSAVE_KEY))
     {
         window->autosave = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -1396,6 +1415,24 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_color_apply, GuiWindowCtx, .window = window, .key = args->key, .value = args->value);
     }
+    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_STRIP_ICON_KEY, .cap = 64ULL}))
+    {
+        // a name that no tool has changes nothing
+        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx,
+                                             .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
+        const unsigned int bit = (tool < g_gui_tools_count) ? (1u << tool) : 0u;
+        window->frame.strip_hidden = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)
+                                         ? (window->frame.strip_hidden & ~bit)
+                                         : (window->frame.strip_hidden | bit);
+    }
+    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_TOOL_DOCK_KEY, .cap = 64ULL}))
+    {
+        // a name that no tool has, or a word that no dock has, changes nothing
+        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg,
+                   .at = EMBED_CALL(window_tool_named, GuiWindowCtx,
+                                    .name = args->key + sizeof(GUI_WINDOW_TOOL_DOCK_KEY) - 1u),
+                   .dock = EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->value));
+    }
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_KEYS_KEY, .cap = 64ULL}))
     {
         cli_commands_keys_own(
@@ -1416,6 +1453,15 @@ void window_settings_read(const GuiWindowCtx *args)
     window->scroll_smooth = 1;
     window->autohide_wanted = 1;
     window->strip_edge = 0;
+    window->frame.strip_hidden = 0u;
+    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    {
+        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg, .at = at, .dock = GUI_TOOL_DOCK_OWN);
+    }
+    window->scheme_chosen = GUI_SCHEME_DARK;
+    window->scheme_follows = 0;
+    window->type_hints = 0;
+    window->parameter_hints = 0;
     window->editor.whitespace = 0;
     window->autosave = 0;
     window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
@@ -1441,6 +1487,11 @@ void window_settings_read(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_themes_read, GuiWindowCtx, .window = window, .entries = args->entries);
     }
+    else if (window_scheme(window) != GUI_SCHEME_DARK)
+    {
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
 

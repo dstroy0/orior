@@ -191,7 +191,7 @@ typedef struct
 static void save_request_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliServersTableJobSaveRequest *const call = (CliServersTableJobSaveRequest *)context;
+    const CliServersTableJobSaveRequest *const call = (const CliServersTableJobSaveRequest *)context;
     save_request_run(call->args);
 }
 
@@ -234,7 +234,7 @@ typedef struct
 static void cli_servers_language_note_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliLanguagesJobServersLanguageNote *const call = (CliLanguagesJobServersLanguageNote *)context;
+    const CliLanguagesJobServersLanguageNote *const call = (const CliLanguagesJobServersLanguageNote *)context;
     cli_servers_language_note_run(call->args);
 }
 
@@ -261,7 +261,8 @@ typedef struct
 static void cli_servers_language_forgotten_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliLanguagesJobServersLanguageForgotten *const call = (CliLanguagesJobServersLanguageForgotten *)context;
+    const CliLanguagesJobServersLanguageForgotten *const call =
+        (const CliLanguagesJobServersLanguageForgotten *)context;
     cli_servers_language_forgotten_run(call->args);
 }
 

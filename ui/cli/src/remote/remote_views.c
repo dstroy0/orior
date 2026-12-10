@@ -259,7 +259,7 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
     // A lower wait of the path keeps it, and this one goes back. The call reads a lower wait in `VIEW_NAMING` once it
     // has its name, and sleeps on the wake of the names until then
     int naming = 1;
-    RemoteViewWait *lower = NULL;
+    const RemoteViewWait *lower = NULL;
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_views.named_wake);

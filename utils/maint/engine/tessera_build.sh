@@ -70,7 +70,8 @@ tessera_build()
     # the client starts the system's daemon through the programs of the platform, which it links
     shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
-    local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${includes[@]}")
+    # the seal's device objects link with the line's, and so they take the caller's EXACT_TYPES_DEVICE_EXTRA too
+    local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${includes[@]}")
     exact_types_split_built seal_words "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || return 1
     TESSERA_SEAL=("${SHARED_OBJECTS[@]}")
     # the caller's objects stay as the caller compiled them

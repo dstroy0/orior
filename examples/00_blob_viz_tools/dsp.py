@@ -147,7 +147,7 @@ def synth(count, rate, seed=7):
         # White noise from a small linear congruential generator. The file needs no imports and
         # the same seed gives the same noise.
         state = (1103515245 * state + 12345) & 0x7FFFFFFF
-        value += 0.03 * (((state / 1073741824.0) - 1.0))
+        value += 0.03 * ((state / 1073741824.0) - 1.0)
         out.append(value)
     return out
 

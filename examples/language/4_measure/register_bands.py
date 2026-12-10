@@ -46,6 +46,8 @@ import manifest  # noqa: E402,F401
 
 from measure.web import web  # noqa: E402
 
+ROW = "  %-18s %s\n"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 CAP = 300000
@@ -79,7 +81,8 @@ def load(prefix, suffix):
     return out
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     held = {}
@@ -92,7 +95,7 @@ def main():
         if rows:
             held[band] = rows
 
-    out.write("  %-18s %s\n" % ("band", "texts"))
+    out.write(ROW % ("band", "texts"))
     for band, rows in held.items():
         out.write("  %-18s %d\n" % (band, len(rows)))
 
@@ -106,12 +109,12 @@ def main():
                for band in held}
 
     out.write("\n  how far each band sits from the others\n")
-    out.write("  %-18s %s\n" % ("", "  ".join("%-16s" % band for band in inside)))
+    out.write(ROW % ("", "  ".join("%-16s" % band for band in inside)))
     for band in inside:
         row = []
         for other in inside:
             row.append("%.4f" % float(numpy.linalg.norm(middles[band] - middles[other])))
-        out.write("  %-18s %s\n" % (band, "  ".join("%-16s" % value for value in row)))
+        out.write(ROW % (band, "  ".join("%-16s" % value for value in row)))
 
     # Whether a band holds together at all, which decides whether the distances above mean anything
     out.write("\n  %-18s %-14s %s\n" % ("band", "spread inside", "nearest other band"))

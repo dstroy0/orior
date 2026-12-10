@@ -69,8 +69,8 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
             EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = key, .size = line.at, .at = at, .length = &length);
         // Explicit cast reads the byte as its code point
         const int allowed =
-            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)(character)})) ||
-            (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)})) ||
+            ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character})) ||
+            ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character})) ||
             (character == '.') || (character == '-');
         mmgr_line_ch(&named, allowed ? (char)character : '_');
         at += length;

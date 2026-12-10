@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// docks.h: a tool window coming in from the edge it docks at as it shows, as the page's do: the terminal's panel
-// starts GUI_TERMINAL_ARRIVES page's pixels below its place at the work's foot and comes up to it over
-// GUI_DOCKS_ARRIVING_MS on the page's ease-out, its opacity rising from none to whole with it. A panel located as the
-// window starts is at once, and so does one displayed while less motion is asked for. The frame positions the panel where
-// it is for the share of its way left, and the stages position every moment of it with the claim's slides (docks.c)
+// docks.h: a tool window that comes in from the edge of its dock as it shows, as the pages do. The panel of the
+// terminal starts GUI_TERMINAL_ARRIVES pixels of the page below its place at the foot of the work. It comes up to its
+// place over GUI_DOCKS_ARRIVING_MS on the ease-out of the page, and its opacity goes from none to whole with it. A
+// panel on show as the window starts is there at once, and also a panel that shows while the user asks for less motion.
+// The frame puts the panel where it is for the share of its way that remains. The stages put each moment of it with the
+// slides of the claim (docks.c)
 #ifndef GUI_DOCKS_H
 #define GUI_DOCKS_H
 #include "claim.h"

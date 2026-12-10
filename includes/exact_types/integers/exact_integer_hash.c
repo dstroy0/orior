@@ -137,7 +137,7 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
                                    const OriorExactInteger *lag)
 {
     // What the measure requires of the set is membership: is there a point exactly one lag away, and
-    // does it carry the same value. The order is of the positions' hashes and not of the positions, so
+    // does it carry the same value. The order is of the positions' hashes and not of the positions. Thus
     // it puts no order on the domain. A binary search of a hash finds the places of that hash.
     //
     // The code does not trust the hash on its own. A full comparison confirms a hit. Two different
@@ -168,7 +168,7 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
         return agreement_without_order(equal, positions, values, count, lag);
     }
 
-    // The first pass: each entry's place, the places sorted once by their hash. The sort is stable, so
+    // The first pass: each entry's place, the places sorted once by their hash. The sort is stable. Thus
     // the entries of one hash keep the order they came in. An entry that a later entry of its hash
     // repeats gets the mark `count`, and each position keeps its last entry.
     for (size_t at = 0u; at < count; at++)

@@ -119,14 +119,17 @@ static unsigned long long query_interface_read(const QueryWalk *walk, const char
     Query *const queries = (Query *)answers;
     unsigned long long read = 0ULL;
     const char *at = lines;
-    while (read < given)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (read < given))
     {
         const char *end = NULL;
         const unsigned long long address =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         // a bit and a type are each one small number, stored at the width of the fields that contain them
@@ -134,7 +137,8 @@ static unsigned long long query_interface_read(const QueryWalk *walk, const char
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 10);
         if (end == at)
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         // as above
@@ -142,7 +146,8 @@ static unsigned long long query_interface_read(const QueryWalk *walk, const char
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 10);
         if ((end == at) || (address != (walk->from + ((next + read) * walk->stride))))
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         Query *const answer = &queries[next + read];

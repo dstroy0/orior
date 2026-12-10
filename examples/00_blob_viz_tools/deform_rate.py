@@ -68,6 +68,8 @@ if HERE not in sys.path:
 
 import boundary_read
 
+NORM_ROW = "  %-54s %18.0e"
+
 TOP = 12          # reading degree. High enough that a shell's depth weighting separates degrees.
 COUNT = 192       # sources, divisible by 3 so the bubble shells come out even
 
@@ -371,15 +373,15 @@ def _exact():
     print("  %-54s %18s" % ("the move, and whether it is exact in the representation", "residual"))
 
     # 1. The identity. Nothing done at all.
-    print("  %-54s %18.0e" % ("nothing: the reading against itself", norm_between(table, table)))
+    print(NORM_ROW % ("nothing: the reading against itself", norm_between(table, table)))
 
     # 2. Four quarter turns. Each is a swap and a sign. The composition is exact.
     four = quarter_turns(quarter_turns(quarter_turns(quarter_turns(table, 1), 1), 1), 1)
-    print("  %-54s %18.0e" % ("four quarter turns, by swap and sign", norm_between(table, four)))
+    print(NORM_ROW % ("four quarter turns, by swap and sign", norm_between(table, four)))
 
     # 3. Two half turns. Each multiplies by (-1)^m, an exact sign flip.
     twice = quarter_turns(quarter_turns(table, 2), 2)
-    print("  %-54s %18.0e" % ("two half turns, by sign flip", norm_between(table, twice)))
+    print(NORM_ROW % ("two half turns, by sign flip", norm_between(table, twice)))
 
     # 4. Deflection under one quarter turn. Power per degree cannot move under a rotation, and the
     #    magnitude of a swapped-and-negated pair is the same sum of squares. This is exact too.
@@ -393,7 +395,7 @@ def _exact():
         weight = 1.0 if order == 0 else 2.0
         second[degree] += weight * (value.real * value.real + value.imag * value.imag)
     worst = max(abs(a - b) for a, b in zip(first, second))
-    print("  %-54s %18.0e" % ("deflection under a quarter turn, exact", worst))
+    print(NORM_ROW % ("deflection under a quarter turn, exact", worst))
 
     print("")
     print("  EVERY ROW ABOVE IS EXACTLY ZERO, and not merely small. Those moves are sign flips and swaps of")
@@ -604,15 +606,15 @@ def _check():
     lines.append("  distinct source states per topology: %s" % counts)
     spread = set()
     for shape, build in TOPOLOGIES:
-        spread.add(tuple(sorted(set(round(depth, 6) for _point, depth in build()))))
+        spread.add(tuple(sorted({round(depth, 6) for _point, depth in build()})))
     lines.append("  the depth sets across topologies are distinct: %s" % (len(spread) > 1))
     if len(spread) <= 1:
         lines.append("    FAIL bubbles do not differ from points in depth, so the axis is inert")
         failed += 1
 
     # Foam must put its sources somewhere a point cloud does not. Compared as direction sets.
-    point_dirs = set(tuple(round(v, 9) for v in p) for p, _d in points_at())
-    foam_dirs = set(tuple(round(v, 9) for v in p) for p, _d in foam_at())
+    point_dirs = {tuple(round(v, 9) for v in p) for p, _d in points_at()}
+    foam_dirs = {tuple(round(v, 9) for v in p) for p, _d in foam_at()}
     overlap = len(point_dirs & foam_dirs)
     lines.append("  foam directions shared with the point cloud: %d of %d"
                  % (overlap, len(foam_dirs)))

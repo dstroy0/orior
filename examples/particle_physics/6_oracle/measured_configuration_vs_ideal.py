@@ -97,7 +97,7 @@ def occupation(shells, neutral):
     can error on it and not compare a half-read configuration.
     """
     counts = {}
-    for token in re.sub(r"\(.*?\)", "", shells).split("."):
+    for token in re.sub(r"\([^)]*\)", "", shells).split("."):
         token = token.strip()
         if not token:
             continue
@@ -169,7 +169,7 @@ def neutral_states(rows):
     return neutral, source
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     if not os.path.isfile(GROUND_STATES):
         out.write("\n  no measured table at %s\n  run utils/maint/data/fetch/fetch_nist_ground_states.py\n\n"
@@ -237,4 +237,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

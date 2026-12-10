@@ -1506,7 +1506,7 @@ int program_main(int argument_count, char **arguments)
     {
         {
             VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
-            mmgr_line_put(&line, "{\"id\":2,\"method\":\"mining.authorize\",\"params\":[\"");
+            mmgr_line_put(&line, R"({"id":2,"method":"mining.authorize","params":[")");
             mmgr_line_put(&line, stratum_identity());
             mmgr_line_put(&line, "\",\"x\"]}\r\n");
             (void)mmgr_line_finish(&line);
@@ -1521,7 +1521,7 @@ int program_main(int argument_count, char **arguments)
             char request[192];
             {
                 VerbaLinea buffer_line = mmgr_line_over(request, sizeof(request));
-                mmgr_line_put(&buffer_line, "{\"id\":3,\"method\":\"mining.suggest_difficulty\",\"params\":[");
+                mmgr_line_put(&buffer_line, R"({"id":3,"method":"mining.suggest_difficulty","params":[)");
                 mmgr_line_fixed(&buffer_line, (double)(suggested_difficulty), 4u, 0u, EMBED_FALSE);
                 mmgr_line_put(&buffer_line, "]}\r\n");
                 (void)mmgr_line_finish(&buffer_line);
@@ -1607,7 +1607,9 @@ int program_main(int argument_count, char **arguments)
     lifetime.runs += 1u;
     save_totals(lifetime);
 
-    while (true)
+    // the receive ends where the pool closes the connection or the receive fails
+    bool connected = true;
+    while (connected)
     {
         const int received = recv(connection, buffer, (int)sizeof(buffer) - 1, 0);
         if (received > 0)
@@ -1801,7 +1803,8 @@ int program_main(int argument_count, char **arguments)
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            break;
+            connected = false;
+            continue;
         }
         else
         {
@@ -1816,7 +1819,8 @@ int program_main(int argument_count, char **arguments)
                     mmgr_line_ch(output_line, '\n');
                     platform_line_out_ended();
                 }
-                break;
+                connected = false;
+                continue;
             }
         }
 
@@ -1831,7 +1835,7 @@ int program_main(int argument_count, char **arguments)
                 VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
                 mmgr_line_put(&line, "{\"id\":");
                 mmgr_line_decimal(&line, next_submit_id, 1u);
-                mmgr_line_put(&line, ",\"method\":\"mining.submit\",\"params\":[\"");
+                mmgr_line_put(&line, R"(,"method":"mining.submit","params":[")");
                 mmgr_line_put(&line, stratum_identity());
                 mmgr_line_put(&line, "\",\"");
                 mmgr_line_put(&line, share.job_id);

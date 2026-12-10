@@ -58,6 +58,9 @@ sys.path.insert(0, HERE)
 
 import boundary_read
 
+SIX_FIGURES = "record at six figures"
+ORIENTATION_DROPPED = "orientation dropped"
+
 TAU = 2.0 * math.pi
 
 # The frame of the rotated drawing. Two turns about different axes, at angles with no relation to the placement. Every
@@ -446,10 +449,10 @@ def fault_residuals(points, live):
     """Every drawing that is not a redraw, as {fault: the three gaps}. The test must catch each."""
     plain = by_sign_test(points)
     out = {}
-    out["orientation dropped"] = compared(
+    out[ORIENTATION_DROPPED] = compared(
         points, live, by_rotated_frame(points, carry_the_frame=False))
     out["one face nudged"] = compared(points, live, by_nudged_face(points, live))
-    out["record at six figures"] = compared(points, live, by_point_cloud(points, digits=6))
+    out[SIX_FIGURES] = compared(points, live, by_point_cloud(points, digits=6))
     # This fault leaves every arm untouched, and moves only the division. It has no reading at the first two levels. It
     # is a fault in the character, and the test catches it there.
     out["normalized by the arm"] = {
@@ -460,7 +463,7 @@ def fault_residuals(points, live):
     return out
 
 
-STRUCTURAL_FAULTS = ("orientation dropped", "normalized by the arm", "one face nudged")
+STRUCTURAL_FAULTS = (ORIENTATION_DROPPED, "normalized by the arm", "one face nudged")
 
 
 def faults_caught(points, live):
@@ -473,7 +476,7 @@ def faults_caught(points, live):
     faults = fault_residuals(points, live)
     if not all(faults[name]["character"] > 1e-6 for name in STRUCTURAL_FAULTS):
         return False
-    return faults["record at six figures"]["character"] > 0.0
+    return faults[SIX_FIGURES]["character"] > 0.0
 
 
 def null_redraw(points, live):
@@ -568,12 +571,14 @@ def _check():
     for name in sorted(faults):
         row(name, faults[name])
     for name in STRUCTURAL_FAULTS:
-        if not (faults[name]["character"] > 1e-6):
+        # a NaN fails this check too, where the opposite operator would pass it
+        if not (faults[name]["character"] > 1e-6):  # NOSONAR
             say("  FAIL %s was not caught" % name)
             failed += 1
     # The graded arm carries this one alone. An indicator weight is 0.0 or 1.0 and survives any
     # format anybody would write, and a graded arm sits in the set because it does not.
-    if not (faults["record at six figures"]["character"] > 0.0):
+    # A NaN fails this check too, where the opposite operator would pass it
+    if not (faults[SIX_FIGURES]["character"] > 0.0):  # NOSONAR
         say("  FAIL a shortened record moved nothing, and the graded arm is missing from the set")
         failed += 1
     say("")
@@ -583,7 +588,7 @@ def _check():
         sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
         return failed
 
-    dropped = faults["orientation dropped"]
+    dropped = faults[ORIENTATION_DROPPED]
     say("  the size of the frame fault, which the characters understate")
     say("    lit points landing in a different arm   %d of %d" % (
         points_reassigned(by_sign_test(points), by_rotated_frame(points, carry_the_frame=False),

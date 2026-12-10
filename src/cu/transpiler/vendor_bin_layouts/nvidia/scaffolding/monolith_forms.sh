@@ -53,6 +53,7 @@ case "$(uname -s)" in
         [ -n "$MSVC_BIN" ] || { echo "  no host compiler nvcc accepts on this platform was found."; exit 1; }
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
         ;;
+    *) ;;
 esac
 
 # the tool, linked from the code generator and the record programs as sass_lane_needs is
@@ -89,6 +90,7 @@ for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODE
     "$TOP/src/cu/scaffolding/c_target.cu"; do
     case "$(basename "$source")" in
         asm_printer_*.cu | codegen*.cu) continue ;;
+        *) ;;
     esac
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then

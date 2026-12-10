@@ -64,9 +64,18 @@ typedef struct
 extern const GuiTool g_gui_tools[];
 extern const unsigned int g_gui_tools_count;
 
+// Where a tool's pane docks: the side at the left of the work, the panel at its foot, or the side at its right. A tool
+// whose window is the side pane docks at the left until a call moves it, and every other tool at the foot. The last
+// value gives a tool that dock back
+#define GUI_TOOL_DOCK_LEFT 0u
+#define GUI_TOOL_DOCK_BOTTOM 1u
+#define GUI_TOOL_DOCK_RIGHT 2u
+#define GUI_TOOL_DOCK_OWN 3u
+
 // The side_menu:
 //   - the tool that the pointer is on, and the tool whose side window shows. Then the footer tool whose pane is in
-//     the panel at the foot of the work. Each is GUI_SIDE_MENU_NONE for none.
+//     the panel at the foot of the work. Then the tool whose pane is in the side at the right of the work. Each is
+//     GUI_SIDE_MENU_NONE for none.
 //   - whether the pane of the side tool collapsed, its width back to the editor. The tool is unlit while it is so.
 //   - whether the Problems tool has its mark, as it does while errors exist.
 //   - how many query runs are live, and how many of those panicked. These mark the Runs tool.
@@ -78,6 +87,7 @@ typedef struct
     int pointed;
     int displayed;
     int foot;
+    int right;
     int collapsed;
     int problems_marked;
     unsigned int runs_live;
@@ -91,6 +101,11 @@ typedef struct
 void gui_side_menu_init(const GuiSideMenuInitCfg *args);
 // the rectangle of the tool `at`'s button in the frame's side_menu
 GuiRect gui_side_menu_button(const GuiSideMenuCfg *args);
+// the dock of the tool `at`, one of GUI_TOOL_DOCK_*
+unsigned int gui_side_menu_dock(const GuiSideMenuCfg *args);
+// the tool `at` docked at `dock`, one of GUI_TOOL_DOCK_*. A tool past the tools or a dock past GUI_TOOL_DOCK_OWN
+// changes nothing
+void gui_side_menu_dock_set(const GuiSideMenuCfg *args);
 // the tool whose button holds the pixel at x, y: 1 with its place into `at`, else 0
 int gui_side_menu_hit(const GuiSideMenuFrameCfg *args);
 // the pointer moved to x, y: the tool it is on marked: 1 where that changed
@@ -141,6 +156,7 @@ struct GuiSideMenuCfg
     unsigned int at;
     const GuiFrame *frame;
     const GuiRect *strip;
+    unsigned int dock;
 };
 
 struct GuiSideMenuInitCfg
@@ -160,10 +176,14 @@ EMBED_TABLE_STORAGE GuiSideMenuInitNs gui_side_menu_table EMBED_UNUSED = {
 typedef struct
 {
     GuiRect (*button)(const GuiSideMenuCfg *args);
+    unsigned int (*dock)(const GuiSideMenuCfg *args);
+    void (*dock_set)(const GuiSideMenuCfg *args);
 } GuiSideMenuNs;
-EMBED_TABLE_LAYOUT(GuiSideMenuNs, button);
+EMBED_TABLE_LAYOUT(GuiSideMenuNs, button, dock, dock_set);
 EMBED_TABLE_STORAGE GuiSideMenuNs gui_side_menu EMBED_UNUSED = {
     .button = gui_side_menu_button,
+    .dock = gui_side_menu_dock,
+    .dock_set = gui_side_menu_dock_set,
 };
 
 typedef struct

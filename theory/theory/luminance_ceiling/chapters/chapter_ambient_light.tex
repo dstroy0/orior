@@ -1,0 +1,63 @@
+\chapter{Ambient light}
+
+\section{Status}
+
+This chapter is a proposal. The orior editor does not read a light sensor, and no part of this
+chapter has a measurement. The chapter states a design and the hypotheses that a user study must
+test.
+
+\section{Prior work}
+
+Merrifield and Silverstein~\cite{src:merrifield1988} give a model of automatic brightness control.
+Display luminance follows the ambient illuminance that a sensor measures. Rempel, Heidrich, Li and
+Mantiuk~\cite{src:rempel2009} measured the brightness settings that viewers prefer on an HDR display
+in dark and bright surrounds. Most viewers preferred a lower display brightness in a darker
+surround, and the subjects showed no signs of visual fatigue.
+
+Zhou, Shi, Chen, Ru and Zhou~\cite{src:zhou2021} measured visual comfort and visual fatigue for 33
+participants. They used five levels of ambient illuminance and six levels of screen luminance in the
+evening. The optimum screen luminance increased with the ambient illuminance. For evening use they
+recommend 13 to 62~lx of ambient light and 21 to 75~cd/m\(^2\) of screen luminance.
+
+These studies set the luminance of the display. The transform of this research paper sets the
+contrast spread of the scheme. The two controls are independent, and a system can use both.
+
+\section{The design}
+
+An ambient light sensor gives an illuminance in lux. A preset map takes that illuminance to a
+preset: the scheme, the contrast of the strongest token and the ceiling. The user sets the preset
+at a small number of points, for example a dark room, an office and daylight. The map interpolates
+between the points.
+
+The proofs of Chapter~\ref{chap:verification} hold for each preset. Thus each value of the sensor
+gives a spread under its ceiling, with a strict ladder and distinct hues. Where the ceiling of the map is
+monotone in the illuminance within one scheme, the monotone theorems of Chapter~\ref{chap:presets}
+also hold along that part of the sensor range. A brighter room then never makes a token look dimmer, and a darker room never makes a token
+look brighter.
+
+The user selects the ground once. A change of polarity at a threshold of illuminance keeps the
+contrast order through the inverse of Chapter~\ref{chap:inversion}. Each token class thus stays at
+its position in the contrast order when the scheme changes.
+
+\section{Hypotheses for a user study}
+
+Each hypothesis below is a claim for a test with participants. None has a measurement.
+
+\begin{description}
+\item[H1.] A user who selects one ground and one preset reaches a comfortable spread in less time
+than a user who sets each token color by hand.
+\item[H2.] At equal WCAG 2 contrast, a spread under the glare cap gives less self-reported visual
+fatigue over a session of an hour than a spread with full-white text.
+\item[H3.] A spread with one lightness rung for each token class gives a lower error rate in a
+token classification task for viewers with red-green color vision deficiency than a spread that
+separates the classes by hue alone.
+\item[H4.] The ceiling that a user prefers increases with the ambient illuminance, as the preferred
+display luminance does in~\cite{src:zhou2021}.
+\item[H5.] A user who changes polarity through the inverse finds a token class faster after the
+change than a user who changes to an unrelated theme.
+\item[H6.] A preset map from a sensor gives less visual fatigue over a day of changes in ambient light
+than a fixed preset.
+\end{description}
+
+Each hypothesis has a direction and a measured quantity: time, a fatigue score, an error rate or a
+preferred ceiling. A null result on any of them is a result on the transform.

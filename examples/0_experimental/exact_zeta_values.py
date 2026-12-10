@@ -117,7 +117,6 @@ def main():
     for twice_k in range(2, 2 * HIGHEST + 1, 2):
         pi_powers[twice_k] = scaled_power(machin, twice_k)
         value = (coefficients[twice_k].numerator * pi_powers[twice_k]) // coefficients[twice_k].denominator
-        digits = str(value)[:REPORT_DIGITS // 4]  # a readable prefix of the scaled value
         out.write("  zeta(%-3d) %-16s %s...\n"
                   % (twice_k, "%d/%d" % (coefficients[twice_k].numerator, coefficients[twice_k].denominator),
                      "1." + str(value % SCALE).zfill(WORK_DIGITS)[:18]))

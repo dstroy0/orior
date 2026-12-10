@@ -184,7 +184,7 @@ EMBED_INLINE unsigned long long xterm_line_count(const XtermCtx *args)
 }
 
 // the text from `place` to `past`, replaced by the `size` bytes at `text`, a paged text's through the pages. Returns 1,
-// or 0 where the text refused, and then the code writes nothing more into it
+// or 0 where the text refused, and then the code writes no more into it
 EMBED_INLINE int xterm_edit(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -566,7 +566,7 @@ EMBED_INLINE void xterm_lines_put(const XtermCtx *args)
     }
 }
 
-// `lines` of the text's lines from `line` on taken out, the text retention one line at the least
+// `lines` of the text's lines from `line` on taken out, the text keeps one line at the least
 EMBED_INLINE void xterm_lines_take(const XtermCtx *args)
 {
     const unsigned long long lines = EMBED_CALL(xterm_text_lines, XtermCtx, .xterm_read = args->xterm);

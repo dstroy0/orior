@@ -199,7 +199,7 @@ OriorEngine orior_choose(const OriorPlan *plan)
     // a look at another file.
     if ((plan == NULL) || (plan->census == NULL))
     {
-        return orior_naive;
+        return &orior_naive;
     }
 
     // A flat corpus refutes almost every alignment on the first probe. A short circuit reads one
@@ -219,7 +219,7 @@ OriorEngine orior_choose(const OriorPlan *plan)
     // exact rational 85/100. Every threshold from 0.34 to 0.96 scores the same on the corpora. They
     // read 0.96, 0.33 and 1.00, with nothing between. orior_steer_prefers_free holds the
     // comparison, and the sweep in test_steer grades it.
-    return orior_steer_prefers_free(plan->census) ? orior_free : orior_inorder;
+    return orior_steer_prefers_free(plan->census) ? &orior_free : &orior_inorder;
 }
 
 size_t orior_anchors_for(const OriorPlan *plan)
@@ -248,11 +248,11 @@ size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_le
     // The call stores and dispatches the choice, and does not test it again, because the choice is
     // three ways and not two. A null plan that reached the tail would run the in order engine with
     // the full anchor set. The guard in orior_choose prevents that outcome.
-    if (chosen == orior_naive)
+    if (chosen == &orior_naive)
     {
         return orior_naive(corpus, corpus_len, needle, needle_len);
     }
-    if (chosen == orior_free)
+    if (chosen == &orior_free)
     {
         return orior_free(corpus, corpus_len, needle, needle_len);
     }
@@ -261,15 +261,15 @@ size_t orior_run(const OriorPlan *plan, const embed_u8 *corpus, size_t corpus_le
 
 const char *orior_engine_name(OriorEngine engine)
 {
-    if (engine == orior_naive)
+    if (engine == &orior_naive)
     {
         return "naive";
     }
-    if (engine == orior_inorder)
+    if (engine == &orior_inorder)
     {
         return "orior_inorder";
     }
-    if (engine == orior_free)
+    if (engine == &orior_free)
     {
         return "orior_free";
     }

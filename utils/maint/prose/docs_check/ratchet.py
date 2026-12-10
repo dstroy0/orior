@@ -12,9 +12,9 @@ from .repository import REPOSITORY, git_say
 
 
 
-# The ratchet this repository retains, for the readings that want it without being told where it is.
-# Beside the package rather than inside it: the ceilings are this repository's record and the
-# checker is a tool, and a tool does not carry one repository's numbers around in it.
+# The ratchet of this repository, for a reading that does not name a ratchet file. The file is
+# beside the package and not in it. The ceilings are the record of this repository. The checker is
+# a tool, and a tool does not carry the numbers of one repository.
 DEFAULT_RATCHET = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prose_ratchet.tsv"
 )
@@ -22,7 +22,7 @@ DEFAULT_RATCHET = os.path.join(
 
 RATCHET_HEADER = (
     "# Prose findings per file, the max each file may carry. docs_check --ratchet reads it.\n"
-    "# A count may fall and never rise: a commit that raises one is stopped, and a commit that\n"
+    "# A count may fall and never rise. The hook stops a commit that raises one, and a commit that\n"
     "# lowers one writes the lower number here. Regenerate by hand with --ratchet-write only when a\n"
     "# file moves, since a moved file starts again at zero under its new name.\n"
 )
@@ -43,7 +43,7 @@ def ratchet_read(path):
 
 
 def ratchet_write(path, ceilings):
-    """Write the ceilings sorted by path, leaving out every file that carries none."""
+    """Write the ceilings in the order of their paths. A file with a ceiling of 0 has no line."""
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(RATCHET_HEADER)
         for name in sorted(ceilings):
@@ -52,14 +52,14 @@ def ratchet_write(path, ceilings):
 
 
 def ratchet_slack(ceilings, counts):
-    """Every ceiling sitting above what its file now carries, widest gap first.
+    """Each ceiling above the count of its file, the widest gap first.
 
-    A ceiling nobody reaches cannot stop anything: a file at three findings under a ceiling of forty
-    may take thirty-seven more and still pass. The gap is the measure of how much of this file is
-    ungoverned, and the answer to a wide one is to lower the entry.
+    A ceiling above the count does not stop a rise up to it. A file with three findings under a
+    ceiling of forty can take thirty-seven more and pass. The gap measures how much of the file
+    the ratchet does not hold. The fix for a wide gap is a lower entry.
 
-    Rows are (slack, ceiling, carries, name). An entry naming a file no longer in the tree is left
-    out, because that one wants deleting rather than lowering and belongs to a different repair.
+    A row is (slack, ceiling, carries, name). The rows do not include an entry for a file that is
+    not in the tree. The fix for that entry is to delete it, and that is a different repair.
     """
     rows = []
     for name in ceilings:
@@ -72,7 +72,7 @@ def ratchet_slack(ceilings, counts):
 
 
 def staged_paths():
-    """Repository-relative paths the commit being written adds, copies, modifies or renames."""
+    """The paths, relative to the repository, that the next commit adds, copies, changes or moves."""
     said = git_say(REPOSITORY, ("diff", "--cached", "--name-only", "--diff-filter=ACMR"))
     return set(one.strip() for one in (said or "").splitlines() if one.strip())
 
@@ -80,12 +80,12 @@ def staged_paths():
 def staged_under(roots):
     """The absolute path of every staged file that sits under one of the given roots.
 
-    A pre-commit hook holds what the commit carries, and the read is scoped to the staged files and
-    not the whole tree. A staged file outside every root has no ceiling here and is not this gate's
-    to hold. It is left out. A root is a directory or a single file, and the test answers both.
+    A pre-commit hook holds what the commit carries. Thus the read takes the staged files and not
+    the whole tree. A staged file outside each root has no ceiling here, and this gate does not
+    hold it. The list does not include it. A root is a folder or one file, and the test answers both.
 
-    A staged file under a directory the walk skips is left out too. Renaming a fixture stages it,
-    and the gate holds the commit to what the walk reads.
+    The list also does not include a staged file under a folder that the walk skips. A move of a
+    fixture stages it, and the gate holds the commit to what the walk reads.
     """
     here = []
     bounds = [os.path.abspath(root) for root in roots]

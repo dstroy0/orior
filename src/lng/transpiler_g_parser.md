@@ -1,10 +1,14 @@
 # The `.g` parser
 
-**Purpose:** What a parser of gnascor's high order face (`.g`) wants. `.g` takes C's syntax style and is not C: no rule of C's binds it past that, reserved identifiers included. Each want is stated in the terms of C11 (ISO/IEC 9899:2011), the section of the standard it follows, the language table its words come from, and what is open between it and a parser that reads it.
-**Scope:** `.g` source as [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes it: semantic plain language plus the shortcut operators, the query protocol's syntax, and the switch into `.gsm`. The `.gsm` parser is [transpiler_gsm_parser.md](transpiler_gsm_parser.md). The words are rows of [transpiler_lng.tsv](transpiler_lng.tsv) and [gnascor_hol_lng.tsv](gnascor_hol_lng.tsv), checked by [lng_check.c](lng_check.c).
-**Status:** Every row is a want. No `.g` parser is built.
+**Purpose:** What a parser of gnascor's high order face (`.g`) wants. `.g` takes C's syntax style and is not C: no rule of C's binds it past that, reserved identifiers included. Each want uses the terms of C11 (ISO/IEC 9899:2011), with the section of the standard that it follows. It names the language table of its words, and what is open between it and a parser that reads it.
 
-`.g` is not C. It takes C's syntax style: tokens as C11 §6.4 has them, expressions by C11 §6.5's precedence, declarations and statements as §6.7 and §6.8 have them, a statement ended by `;` and a block enclosed in `{}`. Where `.g` has a word for an operator, the word is the row of [gnascor_hol_lng.tsv](gnascor_hol_lng.tsv) that marks the operator's column, and a core op takes the name Rust gives it. Asm is written only inside `__gsm__(...)__gsm__`: a state, a mnemonic, a pair and a transition appear nowhere else in `.g`. Everything else is plain C, written as C writes it: the translation phases and the preprocessor, comments line and block, a line continued by `\`, calls, casts, `&&` and `||`, loads and stores through a pointer, members by `.` and by `->`, declarations, `const`, atomics, blocks, tests against 0, select, selection, loops, jumps and labels. A want whose words no table holds says so, and the name is Doug's to give.
+**Scope:** `.g` source as [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes it: semantic plain language plus the shortcut operators, the query protocol's syntax, and the switch into `.gsm`. The `.gsm` parser is [transpiler_gsm_parser.md](transpiler_gsm_parser.md). The words are rows of [transpiler_lng.tsv](transpiler_lng.tsv) and [gnascor_hol_lng.tsv](gnascor_hol_lng.tsv), checked by [lng_check.c](lng_check.c).
+
+**Status:** Each row is a want. No `.g` parser exists yet.
+
+`.g` is not C. It takes C's syntax style: tokens as C11 §6.4 has them, and expressions by the precedence of C11 §6.5. Declarations and statements are as §6.7 and §6.8 have them, a statement ends with `;`, and `{}` encloses a block. Where `.g` has a word for an operator, the word is the row of [gnascor_hol_lng.tsv](gnascor_hol_lng.tsv) that marks the column of the operator. A core op takes the name that Rust gives it. Asm goes only inside `__gsm__(...)__gsm__`: a state, a mnemonic, a pair and a transition appear nowhere else in `.g`.
+
+All else is plain C, as C writes it: the translation phases and the preprocessor, comments line and block, and a line continued by `\`. Also calls, casts, `&&` and `||`, loads and stores through a pointer, and members by `.` and by `->`. Also declarations, `const`, atomics, blocks, tests against 0, select, selection, loops, jumps and labels. A want whose words no table holds says so, and the name is Doug's to give.
 
 ## Translation phases and the preprocessor (C11 §5.1.1.2, §6.10)
 

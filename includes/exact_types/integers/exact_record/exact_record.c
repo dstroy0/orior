@@ -393,7 +393,8 @@ unsigned int exact_record_equal(ExactRecordProgram *program, unsigned int left, 
 {
     const unsigned int once = exact_record_difference(program, exact_record_constant(program, 1ULL),
                                                       exact_record_above(program, left, right));
-    return exact_record_difference(program, once, exact_record_above(program, right, left));
+    // the second term of the identity, [right > left], reads the pair the other way round
+    return exact_record_difference(program, once, exact_record_above(program, right, left)); // NOSONAR
 }
 
 unsigned int exact_record_select(ExactRecordProgram *program, unsigned int flag, unsigned int if_one,

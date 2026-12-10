@@ -190,9 +190,9 @@ extern "C"
     int tessera_ledger_submit(TesseraLedger *ledger, const TesseraJobRequest *request, unsigned long long now,
                               unsigned long long *identity, TesseraEvent *event);
 
-    int tessera_ledger_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now);
+    int tessera_ledger_override(const TesseraLedger *ledger, unsigned long long identity, unsigned long long now);
 
-    int tessera_ledger_measure(TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
+    int tessera_ledger_measure(const TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
                                TesseraEvent *event);
 
     int tessera_ledger_release(TesseraLedger *ledger, unsigned long long identity, unsigned long long now,

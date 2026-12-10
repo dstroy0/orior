@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// coverage.c: the one rasterizer. All numbers are 16.16 fixed point. The edges are in a structure of arrays. The walk
-// takes the cover tile by tile, in x and y order. Inside a tile it takes the 16 pixels in Morton order. Each pixel maps
-// back into the outline's space, P' = M^-1 * P, as two lanes of one 64-bit word: v' in the high lane and u' in the low
-// lane. A pixel's share is the sum over the edges of d * H(u'). Here d is the signed height of the edge in the pixel's
-// row, and H is the mean of clamp(u' - x, 0, 1) over that part of the edge. This sum is the area each edge leaves to
-// its right in the row, so it gives the nonzero rule. Each tile tests each edge once. An edge wholly left of the tile
-// adds one number to each row. An edge wholly right of the tile adds nothing. Only an edge that crosses the tile goes
-// to each pixel
+// coverage.c: the one rasterizer. Each number is in 16.16 fixed point. The edges are in a structure of arrays. The
+// walk takes the cover tile by tile, in x and y order. Inside a tile it takes the 16 pixels in Morton order.
+//
+// Each pixel maps back into the space of the outline, P' = M^-1 * P, as two lanes of one 64-bit word. The high lane
+// holds v' and the low lane u'. The share of a pixel is the sum over the edges of d * H(u'). Here d is the signed
+// height of the edge in the row of the pixel. H is the mean of clamp(u' - x, 0, 1) over that part of the edge. This sum
+// is the area that each edge leaves to its right in the row, and thus it gives the nonzero rule.
+//
+// Each tile tests each edge once. An edge wholly left of the tile adds one number to each row. An edge wholly right of
+// the tile adds nothing. Only an edge that crosses the tile goes to each pixel
 #include "coverage.h"
 #include "../arith/arith.h"
 
@@ -23,8 +25,8 @@ _Static_assert((COVERAGE_TILE_PIXELS * sizeof(embed_i32)) == COVERAGE_TILE_BYTES
                "a tile of 32-bit shares must fill one 64-byte cache line");
 _Static_assert((sizeof(embed_i64) + (6u * sizeof(embed_i32))) == COVERAGE_EDGE_BYTES,
                "an edge's slope and its six 32-bit numbers fill COVERAGE_EDGE_BYTES");
-_Static_assert((sizeof(long long) + (4u * sizeof(unsigned long long)) + (4u * sizeof(int)) + (5u * sizeof(unsigned int)) +
-                16u) == COVERAGE_SCENE_BYTES_A_CAPACITY,
+_Static_assert((sizeof(long long) + (4u * sizeof(unsigned long long)) + (4u * sizeof(int)) +
+                (5u * sizeof(unsigned int)) + 16u) == COVERAGE_SCENE_BYTES_A_CAPACITY,
                "a scene's arrays take COVERAGE_SCENE_BYTES_A_CAPACITY for each unit of capacity");
 
 // The edges as a structure of arrays, one entry each. For edge e:
@@ -242,8 +244,7 @@ static void coverage_tile_draw(const CoverageCfg *cfg, const CoverageEdges *edge
                                            : COVERAGE_TILE;
     for (unsigned long long row = 0ULL; row < rows; row += 1ULL)
     {
-        float *const out =
-            cfg->cover + (((tile_y * COVERAGE_TILE) + row) * cfg->width) + (tile_x * COVERAGE_TILE);
+        float *const out = cfg->cover + (((tile_y * COVERAGE_TILE) + row) * cfg->width) + (tile_x * COVERAGE_TILE);
         for (unsigned long long column = 0ULL; column < columns; column += 1ULL)
         {
             // a row and a column of a tile are each below 4
@@ -447,9 +448,9 @@ static void scene_sort_wides(const unsigned long long *keys, unsigned long long 
     }
 }
 
-// The command that positions `tiles` tiles from tile column `column` of tile row `row`. Where `share` is SCENE_ROWS each
-// pixel row of each tile takes its share from `rows`, a byte a row from the lowest. Else each tile takes its shares
-// from `share` on. The run splits at each wide tile's side: 1, or 0 where no command has room
+// The command that positions `tiles` tiles from tile column `column` of tile row `row`. Where `share` is SCENE_ROWS
+// each pixel row of each tile takes its share from `rows`, a byte a row from the lowest. Else each tile takes its
+// shares from `share` on. The run splits at each wide tile's side: 1, or 0 where no command has room
 static int scene_command(CoverageScene *scene, unsigned int row, unsigned int column, unsigned int tiles,
                          unsigned int share, unsigned int rows, unsigned int color)
 {
@@ -675,8 +676,8 @@ void coverage_scene_fill(const CoverageSceneCfg *args)
             const int from = (positioned_column + 1 < 0) ? 0 : (positioned_column + 1);
             if ((rows != 0u) && (column > from))
             {
-                positioned = scene_command(scene, row, (unsigned int)from, (unsigned int)(column - from), SCENE_ROWS, rows,
-                                     args->color);
+                positioned = scene_command(scene, row, (unsigned int)from, (unsigned int)(column - from), SCENE_ROWS,
+                                           rows, args->color);
             }
             if (positioned && (column >= 0) &&
                 ((unsigned long long)scene->shares + 16u > (unsigned long long)scene->capacity * 16u))
@@ -728,7 +729,7 @@ static void scene_wide_load(const CoverageSceneCfg *args, unsigned int *scratch,
     {
         // the pixels lie on the target and in this wide tile: each place is not negative
         const unsigned int row_place = scene_morton(0u, (unsigned int)(y - wide_y));
-        const unsigned int *const from = &args->target[((unsigned int)y * args->pitch)];
+        const unsigned int *const from = &args->target[(unsigned int)y * args->pitch];
         int x = left;
         while (x < right)
         {
@@ -757,7 +758,7 @@ static void scene_wide_store(const CoverageSceneCfg *args, const unsigned int *s
     for (int y = top; y < foot; y += 1)
     {
         const unsigned int row_place = scene_morton(0u, (unsigned int)(y - wide_y));
-        unsigned int *const to = &args->target[((unsigned int)y * args->pitch)];
+        unsigned int *const to = &args->target[(unsigned int)y * args->pitch];
         int x = left;
         while (x < right)
         {
@@ -780,8 +781,7 @@ static void scene_wide_store(const CoverageSceneCfg *args, const unsigned int *s
 
 // The commands from `first` to before `last` in `sorted` positioned in order on the wide tile's pixels in `scratch`
 static void scene_wide_commands(const CoverageScene *scene, const unsigned long long *sorted, unsigned int first,
-                                unsigned int last, unsigned int *scratch, int wide_x, int wide_y, int left, int top,
-                                int right, int foot)
+                                unsigned int last, unsigned int *scratch)
 {
     for (unsigned int command_at = first; command_at < last; command_at += 1u)
     {
@@ -854,13 +854,11 @@ void coverage_scene_render(const CoverageSceneCfg *args)
             const int wide_y = (int)(wide_row * COVERAGE_TILE);
             const int left = (wide_x > clip_left) ? wide_x : clip_left;
             const int top = (wide_y > clip_top) ? wide_y : clip_top;
-            const int right =
-                ((wide_x + (int)COVERAGE_WIDE) < clip_right) ? (wide_x + (int)COVERAGE_WIDE) : clip_right;
-            const int foot =
-                ((wide_y + (int)COVERAGE_TILE) < clip_foot) ? (wide_y + (int)COVERAGE_TILE) : clip_foot;
+            const int right = ((wide_x + (int)COVERAGE_WIDE) < clip_right) ? (wide_x + (int)COVERAGE_WIDE) : clip_right;
+            const int foot = ((wide_y + (int)COVERAGE_TILE) < clip_foot) ? (wide_y + (int)COVERAGE_TILE) : clip_foot;
             EMBED_ALIGN(64) unsigned int scratch[COVERAGE_WIDE * COVERAGE_TILE];
             scene_wide_load(args, scratch, wide_x, wide_y, left, top, right, foot);
-            scene_wide_commands(scene, sorted, at, next, scratch, wide_x, wide_y, left, top, right, foot);
+            scene_wide_commands(scene, sorted, at, next, scratch);
             scene_wide_store(args, scratch, wide_x, wide_y, left, top, right, foot);
             at = next;
         }

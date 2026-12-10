@@ -218,7 +218,7 @@ typedef struct
 static void cli_kernel_shell_answer_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliKernelsJobKernelShellAnswer *const call = (CliKernelsJobKernelShellAnswer *)context;
+    const CliKernelsJobKernelShellAnswer *const call = (const CliKernelsJobKernelShellAnswer *)context;
     cli_kernel_shell_answer_run(call->args);
 }
 

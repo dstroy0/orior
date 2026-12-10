@@ -279,7 +279,8 @@ def best_alignment(source, target):
         nearest = max((dot(source[first], source[other]), other)
                       for other in range(len(source)) if other != first)[1]
         separation = math.acos(max(-1.0, min(1.0, dot(source[first], source[nearest]))))
-        match = min(target_pairs, key=lambda pair: abs(pair[0] - separation))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        match = min(target_pairs, key=lambda pair: abs(pair[0] - separation))  # NOSONAR
         rotation = rotation_between((source[first], source[nearest]),
                                     (target[match[1]], target[match[2]]))
         if rotation is None:
@@ -333,8 +334,18 @@ def verdict(value, band, closer_is_lower):
     if value is None or band is None:
         return "-"
     if closer_is_lower:
-        return "closer" if value < band[0] else ("farther" if value > band[2] else "in")
-    return "closer" if value > band[2] else ("farther" if value < band[0] else "in")
+        if value < band[0]:
+            return "closer"
+        elif value > band[2]:
+            return "farther"
+        else:
+            return "in"
+    if value > band[2]:
+        return "closer"
+    elif value < band[0]:
+        return "farther"
+    else:
+        return "in"
 
 
 def fair_readings(grid, basis, samples, draws, seed):
@@ -375,8 +386,8 @@ def _report(samples, top, draws, word):
 
     closer = {"spacing": [], "alignment": [], "delta": []}
     for index in range(entry, build_bend_view.ROUNDS):
-        found = readings(grid, [value for value in _field(basis, first_rows[index])],
-                         [value for value in _field(basis, second_rows[index])])
+        found = readings(grid, list(_field(basis, first_rows[index])),
+                         list(_field(basis, second_rows[index])))
         spacing_verdict = verdict(found["spacing"], bands["spacing"], True)
         alignment_verdict = verdict(found["alignment"], bands["alignment"], True)
         delta_verdict = verdict(found["delta"], bands["delta"], True)
@@ -430,7 +441,7 @@ def _check():
     single = sphere_field.coefficients([(1.0, 0.92, source_direction[0], source_direction[1])], top, 0.0)
     flat = [value for row in single for value in row]
     values = grid.values(flat)
-    peaks, pits = grid.critical(values)
+    peaks, _pits = grid.critical(values)
     tallest = max(peaks, key=lambda index: values[index]) if peaks else None
     want = (math.sin(source_direction[0]) * math.cos(source_direction[1]),
             math.sin(source_direction[0]) * math.sin(source_direction[1]),

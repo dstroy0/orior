@@ -17,7 +17,7 @@ typedef struct
 // each own question of the interface, written into a cubin of its own and run. The call compares its answer with the
 // answer that the question specifies, and returns how many agree. The kernel of form_0 is the kernel. It loads the
 // first two words of the case into R0 and R7, and stores R7 as the first word of the answer
-unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, unsigned int *queried)
+unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried)
 {
     static const SassQuery s_queries[] = {
         // the case is 0x0000000b and 0x00000007, and the program asks the part what each instruction makes of them
@@ -31,8 +31,8 @@ unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, un
         {"IABS R7, R0", 0x0000000bu},
         {"IADD3 R7, -R0, RZ, RZ", 0xfffffff5u},
         {"SEL R7, R0, R7, PT", 0x0000000bu},
-        // The three comparisons that no listing ever held. The widen round found them one bit from comparisons that a
-        // listing held (sass_machine_widen). The compiler read zero and below from the negations of NE and GE, and
+        // The three comparisons that no listing ever had. The widen round found them one bit from comparisons that a
+        // listing had (sass_machine_widen). The compiler read zero and below from the negations of NE and GE, and
         // nothing ran these before this point. The program queries each once where it must fire and once where it must
         // not. The answer is the first word of the case where the predicate was true, and zero where it was not
         {"ISETP.EQ.U32.AND P0, PT, R7, R7, PT\nSEL R7, R0, RZ, P0", 0x0000000bu},

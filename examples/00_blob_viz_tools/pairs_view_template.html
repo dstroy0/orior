@@ -52,7 +52,7 @@ button:hover { border-color: #ffe14d; }
     <span class="val" id="fatOut">0.016</span>
   </div>
   <div class="row">
-    <label>side on</label>
+    <label for="sideOn">side on</label>
     <button id="sideOn" style="flex:1">look from the side</button>
   </div>
 </div>
@@ -123,8 +123,8 @@ function makeLine(dir) {
   return mesh;
 }
 
-for (var p = 0; p < pairs.length; p++) {
-  var line = makeLine(pairs[p].dir);
+for (var pair of pairs) {
+  var line = makeLine(pair.dir);
   group.add(line);
   lines.push(line);
 }
@@ -182,8 +182,8 @@ var fill = new Float32Array(pairs.length);   // 0 both clear, 1 both set, used b
 function paint(roundIndex) {
   var frame = DATA.frames[roundIndex - 1];
   for (var i = 0; i < pairs.length; i++) {
-    var a = frame.charCodeAt(pairs[i].a) === 49;
-    var b = frame.charCodeAt(pairs[i].b) === 49;
+    var a = frame.codePointAt(pairs[i].a) === 49;
+    var b = frame.codePointAt(pairs[i].b) === 49;
     fill[i] = (a ? 0.5 : 0) + (b ? 0.5 : 0);
 
     // The two ends of this cylinder. "a" is bit `a` at one end, "b" at the other. Which end is the
@@ -210,7 +210,13 @@ function paint(roundIndex) {
     color.needsUpdate = true;
 
     var lit = (a && b);
-    lines[i].material.opacity = lit ? 1.0 : (a || b ? 0.92 : 0.5);
+    if (lit) {
+      lines[i].material.opacity = 1.0;
+    } else if (a || b) {
+      lines[i].material.opacity = 0.92;
+    } else {
+      lines[i].material.opacity = 0.5;
+    }
     lines[i].material.transparent = !lit;
   }
   shapeLines();
@@ -221,10 +227,10 @@ function paint(roundIndex) {
 
 function shapeLines() {
   var radius = state.fat * R;
-  for (var i = 0; i < lines.length; i++) {
+  for (var linesItem of lines) {
     // Length is the full diameter; radius is the reader's setting. Scaling the shared base cylinder
     // avoids rebuilding 128 geometries every time the thickness moves.
-    lines[i].scale.set(radius, 2 * R, radius);
+    linesItem.scale.set(radius, 2 * R, radius);
   }
 }
 

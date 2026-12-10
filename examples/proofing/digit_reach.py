@@ -16,7 +16,7 @@ Bailey, Borwein and Plouffe found that pi has a form that does not need the fron
 
     pi = sum over k of 16^-k * (4/(8k+1) - 2/(8k+4) - 1/(8k+5) - 1/(8k+6))
 
-Because the base is sixteen, multiplying by 16^(n-1) and retention the fractional part lands exactly
+Because the base is sixteen, a multiply by 16^(n-1) that keeps the fractional part lands exactly
 on the nth hexadecimal digit. Every term in the head is then 16^(n-1-k) over (8k+j) reduced modulo
 that same (8k+j), which modular exponentiation gives in log time WITHOUT ever forming the large
 power. The tail falls off geometrically and a handful of terms exhausts it.
@@ -138,7 +138,8 @@ def _check():
     lines.append("  THE FIRST PLACES, against the published hexadecimal expansion")
     known = "243f6a8885a308d313198a2e03707344"
     got = hex_at(1, 16)
-    agree = got == known[:16]
+    # the read is 16 places long, and it must equal the first 16 published, not only start them
+    agree = got == known[:16]  # NOSONAR
     lines.append("    place 1     %s" % got)
     lines.append("    published   %s   %s" % (known[:16], "agree" if agree else "DIFFER"))
     if not agree:
@@ -169,22 +170,25 @@ def _check():
         if held < 6:
             trouble += 1
     failed += trouble
-    lines.append("")
-    lines.append("    %s" % ("every place held at least six digits"
-                             if not trouble else "%d place(s) held under six" % trouble))
-    lines.append("")
-
-    lines.append("  THE REACH IS NOT READING THE FRONT, which is the whole claim")
+    lines.extend([
+        "",
+        "    %s" % ("every place held at least six digits"
+            if not trouble else "%d place(s) held under six" % trouble),
+        "",
+        "  THE REACH IS NOT READING THE FRONT, which is the whole claim",
+    ])
     start = time.perf_counter()
     hex_at(50000, 4)
     far = time.perf_counter() - start
     start = time.perf_counter()
     hex_at(500, 4)
     near = time.perf_counter() - start
-    lines.append("    place 500    %.4f s" % near)
-    lines.append("    place 50000  %.4f s" % far)
-    lines.append("    cost grows with the place and the memory does not move, which is the point")
-    lines.append("")
+    lines.extend([
+        "    place 500    %.4f s" % near,
+        "    place 50000  %.4f s" % far,
+        "    cost grows with the place and the memory does not move, which is the point",
+        "",
+    ])
 
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.write("%d check(s) failed\n" % failed)

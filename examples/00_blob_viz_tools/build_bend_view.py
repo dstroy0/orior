@@ -96,6 +96,8 @@ import settings  # noqa: E402
 import sphere_field  # noqa: E402
 import generate_template
 
+FLIPPED_BIT = "  flipped bit in %s"
+
 TEMPLATE = os.path.join(HERE, "bend_view_template.html")
 
 ROUNDS = 64
@@ -493,7 +495,7 @@ def drawn_band(basis, samples, draws, seed):
             angles[int(0.975 * (count - 1))])
 
 
-def above_zero(flat, top):
+def above_zero(flat):
     """Everything above degree zero, the shape; degree zero is only the size."""
     return flat[1:]
 
@@ -552,13 +554,13 @@ def measure(samples, top, draws, word=None, chain=None):
     same, cross, repeat = [], [], []
     per_degree = []
     for index in range(ROUNDS):
-        repeat.append(angle_between(above_zero(first_fields[index], top),
-                                    above_zero(second_fields[index], top)))
+        repeat.append(angle_between(above_zero(first_fields[index]),
+                                    above_zero(second_fields[index])))
         if index + 1 < ROUNDS:
-            same.append(angle_between(above_zero(first_fields[index], top),
-                                      above_zero(first_fields[index + 1], top)))
-            cross.append(angle_between(above_zero(first_fields[index], top),
-                                       above_zero(second_fields[index + 1], top)))
+            same.append(angle_between(above_zero(first_fields[index]),
+                                      above_zero(first_fields[index + 1])))
+            cross.append(angle_between(above_zero(first_fields[index]),
+                                       above_zero(second_fields[index + 1])))
             row = []
             for degree in range(1, top + 1):
                 low, high = slices[degree]
@@ -645,7 +647,7 @@ def chance_dips(curve, band, after):
 def _sweep(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band = result["band"]
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  %d samples per seed, degrees 1 to %d, dimension %d"
           % (samples, top, (top + 1) * (top + 1) - 1))
     print("  band for rounds that remember nothing, fair bits through this basis, %d pairs:" % draws)
@@ -766,7 +768,7 @@ def _invariant(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band, rows = rotation_invariant(result, samples, top, draws)
     depth = carry_through(result["repeat"], result["band"], result["entry"] or 0)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  seed A against seed B, degree spectra divided by the fair spectrum, rotation removed")
     print("  null, drawn from %d pairs of fair rounds: correlation %.3f to %.3f, median %.3f"
           % (draws, band[0], band[2], band[1]))
@@ -780,7 +782,12 @@ def _invariant(samples, top, draws, word=None, chain=None):
             verdict, displayed = "no spread", "-"
         else:
             displayed = "%.3f" % correlation
-            verdict = "over" if correlation > band[2] else ("under" if correlation < band[0] else "in")
+            if correlation > band[2]:
+                verdict = "over"
+            elif correlation < band[0]:
+                verdict = "under"
+            else:
+                verdict = "in"
         print("  %6d %14s %10s %14.3f %14.3f" % (index + 1, displayed, verdict, power_first, power_second))
 
     after = (depth + 1) if depth is not None else start
@@ -850,7 +857,7 @@ def _fit(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band = result["band"]
     depth = carry_through(result["repeat"], band, result["entry"] or 0)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     if depth is None:
         print("  no round's shape reproduces across seeds. There is no rise to fit")
         return 2
@@ -864,7 +871,8 @@ def _fit(samples, top, draws, word=None, chain=None):
         if len(usable) < 3:
             print("  %s seed: fewer than three transitions to fit" % key)
             continue
-        first = min(usable, key=lambda index: curve[index])
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        first = min(usable, key=lambda index: curve[index])  # NOSONAR
         print("")
         print("  %s seed, transitions from round %d to round %d, %d points"
               % (key, first + 1, last + 2, last - first + 1))
@@ -953,7 +961,7 @@ def _residue(samples, top, draws, word=None, chain=None):
                 for index in range(ROUNDS)]
 
     spread = 0.5 / math.sqrt(samples)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  %d samples per set; sampling spread of one bit's flip rate %.6f" % (samples, spread))
 
     # The band for one round needs no more than the pool below gives, but the size of the pool depends on the break.
@@ -980,7 +988,12 @@ def _residue(samples, top, draws, word=None, chain=None):
     print("  %6s %12s %8s" % ("round", "correlation", "band"))
     for index in range(entry, ROUNDS):
         value = readings[index]
-        place = "over" if value > high else ("under" if value < low else "in")
+        if value > high:
+            place = "over"
+        elif value < low:
+            place = "under"
+        else:
+            place = "in"
         print("  %6d %12.5f %8s" % (index + 1, value, place))
 
     over_rounds = [index + 1 for index in tail if readings[index] > high]
@@ -1036,8 +1049,12 @@ def _residue(samples, top, draws, word=None, chain=None):
     print("")
     print("  floor: the smallest planted residue seen in at least half the draws is %.7f per bit,"
           " %.4f of the sampling spread" % (floor, floor / spread))
-    verdict = ("OVER the fair band" if observed > null_high
-               else ("UNDER the fair band" if observed < null_low else "inside the fair band"))
+    if observed > null_high:
+        verdict = "OVER the fair band"
+    elif observed < null_low:
+        verdict = "UNDER the fair band"
+    else:
+        verdict = "inside the fair band"
     print("  reading: the mean after the break is %s" % verdict)
     return 0
 

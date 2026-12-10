@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_walk.c: each node walked from a place in the text; the characters a node's match can start with; whether a
-// pass of a node takes the text one way or none, and where such a pass ends; and a match tried at one place
+// regexp_walk.c: the walk of each node from a place in the text, and the characters that the match of a node can start
+// with. Whether a pass of a node takes the text one way or none, and where such a pass ends. Also a match tried at one
+// place
 #include "regexp_match_internal.h"
 
 typedef struct
 {
     const Regexp *regexp;
     unsigned int node;
-    unsigned long long *ascii;
+    unsigned long long *ascii_set;
     RegexpFirst a;
     RegexpFirst b;
     unsigned int index;
@@ -24,22 +25,24 @@ typedef struct
 EMBED_INLINE void regexp_ascii_get(const RegexpWalkCtx *args)
 {
     const Regexp *regexp = args->regexp;
-    args->ascii[0] = 0ULL;
-    args->ascii[1] = 0ULL;
+    args->ascii_set[0] = 0ULL;
+    args->ascii_set[1] = 0ULL;
     for (unsigned int character = 0u; character < 128u; character += 1u)
     {
-        args->ascii[character / 64u] |= (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = regexp,
-                                                    .index = args->node, .character = character) == 1)
-                                            ? (1ULL << (character % 64u))
-                                            : 0ULL;
+        args->ascii_set[character / 64u] |=
+            (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = regexp, .index = args->node,
+                        .character = character) == 1)
+                ? (1ULL << (character % 64u))
+                : 0ULL;
     }
 }
 
 EMBED_INLINE RegexpFirst regexp_union(const RegexpWalkCtx *args)
 {
-    const RegexpFirst both = {{args->a.ascii[0] | args->b.ascii[0], args->a.ascii[1] | args->b.ascii[1]},
-                              args->a.other || args->b.other,
-                              args->a.empty || args->b.empty};
+    const RegexpFirst both = {
+        {args->a.ascii_set[0] | args->b.ascii_set[0], args->a.ascii_set[1] | args->b.ascii_set[1]},
+        args->a.other || args->b.other,
+        args->a.empty || args->b.empty};
     return both;
 }
 
@@ -52,7 +55,8 @@ RegexpFirst regexp_first_get(const RegexpIndexCfg *args)
     case REGEXP_CHAR:
     case REGEXP_ANY:
     case REGEXP_CLASS:
-        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index, .ascii = set.ascii);
+        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index,
+                   .ascii_set = set.ascii_set);
         set.other = 1;
         return set;
     case REGEXP_GROUP:
@@ -87,8 +91,8 @@ RegexpFirst regexp_first_get(const RegexpIndexCfg *args)
         return own;
     }
     case REGEXP_BACK:
-        set.ascii[0] = ~0ULL;
-        set.ascii[1] = ~0ULL;
+        set.ascii_set[0] = ~0ULL;
+        set.ascii_set[1] = ~0ULL;
         set.other = 1;
         set.empty = 1;
         return set;
@@ -107,17 +111,20 @@ static int regexp_starts(const RegexpWalkCtx *args)
     switch (node->type)
     {
     case REGEXP_CHAR:
-        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index, .ascii = args->own);
+        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index,
+                   .ascii_set = args->own);
         *end = (node->character >= 128u) ||
                (args->regexp->fold && (EMBED_CALL(regexp_character.property, RegexpLetterCfg,
                                                   .property = REGEXP_CHARACTER, .character = node->character) != 0));
         return 1;
     case REGEXP_ANY:
-        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index, .ascii = args->own);
+        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index,
+                   .ascii_set = args->own);
         *end = 1;
         return 1;
     case REGEXP_CLASS:
-        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index, .ascii = args->own);
+        EMBED_CALL(regexp_ascii_get, RegexpWalkCtx, .regexp = args->regexp, .node = args->index,
+                   .ascii_set = args->own);
         *end = node->negated;
         for (unsigned int at = 0u; !*end && (at < node->count); at += 1u)
         {

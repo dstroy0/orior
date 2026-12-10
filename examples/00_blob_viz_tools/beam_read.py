@@ -257,7 +257,7 @@ def _report(nonces=NONCES):
     for round_at in READ_AT:
         for name in ("beam", "harmonic"):
             features = readings[round_at][name]
-            value, column = loudest(features, target)
+            value, _column = loudest(features, target)
             bar = null_bar(features, target, seed=round_at)
             verdict = "FIRES" if value > bar else "null"
             limit = detection_limit(features, target, bar, seed=round_at)

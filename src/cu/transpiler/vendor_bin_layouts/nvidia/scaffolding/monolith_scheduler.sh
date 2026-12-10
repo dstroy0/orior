@@ -36,6 +36,7 @@ case "$(uname -s)" in
         fi
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
         ;;
+    *) ;;
 esac
 
 # every source built to a cubin, each named for its path. A cubin already newer than its source stays

@@ -14,8 +14,9 @@
 // it is empty.
 //
 // The checks also read the out of date marks and their sentence, the sentences of the rows, the save and the changed
-// mark. The frame takes its place and the step releases it, with the bytes of the owner back at their start. The top
-// moves and stops at the last row
+// mark. A save gives its text to a call in place of the write, and a new cell gets an id. A model is open or not, and
+// its cells and outputs have the keys of their texts. The frame takes its place and the step releases it, with the
+// bytes of the owner back at their start. The top moves and stops at the last row
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
@@ -381,6 +382,92 @@ void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_MARKDOWN, notebook_cell_at(saved, 3u).type);
     TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(saved, 0u).outputs);
     TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(saved, 0u).count);
+}
+
+// the text a save gives in place of its write, and how many times it came
+static char s_given[8192];
+static unsigned long long s_given_length;
+static unsigned int s_given_times;
+
+static void text_given(const CliEachTextLengthCfg *args)
+{
+    TEST_ASSERT_TRUE(args->length < sizeof(s_given));
+    memor.cpy(&(MemoriaCfg){.dst = s_given, .src = args->text, .bytes = args->length});
+    s_given[args->length] = '\0';
+    s_given_length = args->length;
+    s_given_times += 1u;
+}
+
+void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    cli_unity_folder("notebook_cells_each", folder);
+    char full[CLI_PATH_MAX_LEN];
+    VerbaLinea full_line = {full, sizeof(full), 0ULL};
+    mmgr_line_put(&full_line, folder);
+    mmgr_line_put(&full_line, "/given.ipynb");
+    (void)mmgr_line_finish(&full_line);
+    (void)opened("nb:a", full, s_notebook);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_cell.add, CliNotebookEditCellCfg, .key = "nb:a", .cell = 2u,
+                                        .type = CLI_NOTEBOOK_CODE));
+    s_given_times = 0u;
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = "nb:a",
+                                        .full = full, .err_msg = &err_msg, .each = text_given, .context = NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, s_given_times);
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
+    // no file came of the save
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_NULL(EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
+                                .owner = g_cli_notebook_open_owner));
+    // the cells read from the file keep their ids, and the new cell has eight hex digits of its own
+    TEST_ASSERT_TRUE(bytes_contain(s_given, s_given_length, "\"id\": \"a\""));
+    TEST_ASSERT_TRUE(bytes_contain(s_given, s_given_length, "\"id\": \"c\""));
+    const CliNotebookModel *const given = opened("nb:b", "given.ipynb", s_given);
+    TEST_ASSERT_EQUAL_UINT(4u, given->cells);
+    static const char s_id_head[] = "\"id\": \"";
+    unsigned int ids = 0u;
+    const char *found = cellul.find(&(CatenaFinitaCfg){
+        .src = s_given, .cap = s_given_length, .other = s_id_head, .other_cap = sizeof(s_id_head)});
+    while (found != NULL)
+    {
+        const char *const id = found + (sizeof(s_id_head) - 1u);
+        // the id is inside the text the save gave, which ends in a terminator
+        const unsigned long long rest = s_given_length - (unsigned long long)(id - s_given);
+        const unsigned long long digits =
+            cellul.span(&(CatenaFinitaCfg){.src = id, .other = "0123456789abcdef", .cap = (rest < 9ULL) ? rest : 9ULL});
+        ids += ((digits == 8ULL) && (id[8] == '"')) ? 1u : 0u;
+        found = cellul.find(
+            &(CatenaFinitaCfg){.src = id, .cap = rest, .other = s_id_head, .other_cap = sizeof(s_id_head)});
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, ids);
+}
+
+void test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts(void)
+{
+    (void)opened("nb:a", "one.ipynb", s_notebook);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = "nb:a"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = "nb:z"));
+    char key[CLI_NOTEBOOK_TEXT_KEY];
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
+                                        .at = 0u, .output = CLI_NOTEBOOK_NONE, .key_out = key));
+    CliDocumentMarks marks;
+    TEST_ASSERT_EQUAL_INT(1, cli_document_marks(key, &marks));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, marks.lines);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
+                                        .at = 0u, .output = 0u, .key_out = key));
+    TEST_ASSERT_EQUAL_INT(1, cli_document_marks(key, &marks));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, marks.lines);
+    // past the cells, past the outputs, and under a key with no model, there is no key
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
+                                        .at = 3u, .output = CLI_NOTEBOOK_NONE, .key_out = key));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
+                                        .at = 0u, .output = 9u, .key_out = key));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:z",
+                                        .at = 0u, .output = CLI_NOTEBOOK_NONE, .key_out = key));
+    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "nb:a");
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = "nb:a"));
 }
 
 void test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells(void)

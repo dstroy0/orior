@@ -73,7 +73,8 @@ def neighborhoods(vectors, size):
     for at in range(len(vectors)):
         here = vectors[at]
         order = sorted(range(len(vectors)),
-                       key=lambda other: -(here[0] * vectors[other][0] + here[1] * vectors[other][1]
+                       # the lambda runs in this pass of the loop, and it reads the values of this pass
+                       key=lambda other: -(here[0] * vectors[other][0] + here[1] * vectors[other][1]  # NOSONAR
                                            + here[2] * vectors[other][2]))
         out.append(order[:size])
     return out
@@ -154,7 +155,8 @@ def _check():
     mixed = local_order(balanced, cells)
     say("  local order of a solid field %.1f, of a balanced field %.1f: %s"
         % (solid, mixed, "solid is more ordered" if solid > 2 * mixed else "WRONG WAY"))
-    if not (solid > 2 * mixed):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 2 * mixed):  # NOSONAR
         say("    FAIL the statistic does not separate a solid field from a balanced one")
         failed += 1
     if abs(solid - WIDTH) > 1e-6:
@@ -181,7 +183,8 @@ def _check():
     clumped_order = local_order(clumped, cells)
     say("  a weight-128 field with the ones clumped in a cap: local order %.2f, over the band %s"
         % (clumped_order, clumped_order > band[2]))
-    if not (clumped_order > band[2]):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (clumped_order > band[2]):  # NOSONAR
         say("    FAIL a clumped field did not clear its weight-matched band. Local order is blind")
         failed += 1
 
@@ -205,7 +208,7 @@ def main(argv):
     if "--sample" in argv:
         sample = int(argv[argv.index("--sample") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

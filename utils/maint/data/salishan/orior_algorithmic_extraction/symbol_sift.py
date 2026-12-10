@@ -2,36 +2,36 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Recover a symbol a bad digitization dropped, using the sift and not a person's eye.
+# Recover a symbol that a bad digitization dropped, by the sift and not by a person's eye.
 #
 #   Usage:  python maint/data/salishan/orior_algorithmic_extraction/symbol_sift.py <stem>
 #
-# Some of these PDFs drop a combining mark and leave behind the space the typesetter made room for.
+# Some of these PDFs drop a combining mark and leave behind the space that the typesetter made for it.
 # Davis and Mellesmoen prints xʷəlp-í<p>l̓əx once with the mark and once as xʷəlp-í<p>l əx without it.
-# One word arrives two ways in one file and nothing in either marks which is right.
+# One word arrives two ways in one file, and nothing in either marks the right one.
 #
-# Reading it off a rendered page works and does not scale. Twenty papers at twenty-four pages each is
-# a person squinting at four hundred images, and every one of those readings is a judgment nobody can
-# check afterward. This asks the algorithm instead, and the answer comes with a number on it.
+# A read off a rendered page works and does not scale. Twenty papers at twenty-four pages each is
+# four hundred images for a person. Each of those readings is a judgment that nobody can check
+# afterward. This asks the algorithm instead, and the answer comes with a number on it.
 #
-# THE METHOD IS THE SAME ONE boundary_check USES
+# boundary_check USES THE SAME METHOD
 #
 # A break site is a place where the extraction has two tokens and the paper may have had one. The
-# candidates are the two tokens joined by each mark the paper writes, and joined by nothing,
-# the reading where the space is a real word boundary.
+# candidates are the two tokens joined by each mark of the paper, and joined by nothing.
+# The last is the reading where the space is a real word boundary.
 #
-# Each candidate is scored on the runs it makes. Run counts are taken from the tokens that carry no
-# break, the paper's own undamaged vocabulary, and then flattened to max entropy the way
-# radix flattens the pooled counts of two dialects: a run common everywhere contributes nothing
-# however common it is, and the rest is the part that belongs to this candidate. A restoration
-# the language actually has makes runs the paper already uses. A wrong one makes runs nobody wrote.
+# The score of each candidate comes from the runs that it makes. The run counts come from the tokens
+# with no break, the paper's own undamaged vocabulary. They then flatten to max entropy, as radix
+# flattens the pooled counts of two dialects. A run common everywhere adds nothing, however common it
+# is, and the rest is the part that belongs to this candidate. A restoration that the language has
+# makes runs that the paper already uses. A wrong one makes runs that nobody wrote.
 #
 # WHAT MAKES IT A MEASUREMENT AND NOT A GUESS
 #
-# The same scoring is run with the paper's marks replaced by marks drawn at random from the same
-# inventory, many times, and the rate at which a random mark scores as well as the winner is reported
-# beside it. A site where the winner does not beat the random draws is a site this cannot read, and
-# it says so instead of answering.
+# The same score runs many times with the marks of the paper replaced by random marks from the same
+# inventory. The report gives, beside the winner, the rate at which a random mark scores as well. At
+# a site where the winner does not beat the random draws, this tool cannot read, and it says so in
+# place of an answer.
 
 import collections
 import io
@@ -46,9 +46,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _category in os.scandir(HERE):
     if _category.is_dir():
         sys.path.insert(0, _category.path)
-# The engine's instrument directory, found by walking up to the repository and not by
-# counting parents. Counting put this at maint/data/instrument, which has never existed, and
-# the import failed with a missing module instead of a wrong path.
+# The instrument directory of the engine, found by a walk up to the repository and not by a
+# count of parents. A count put this at maint/data/instrument, which never existed, and the
+# import failed on an absent module, and not on a wrong path.
 _at = os.path.dirname(os.path.abspath(__file__))
 while (_at != os.path.dirname(_at)) and not os.path.isdir(
     os.path.join(_at, "src", "cu", "engine")
@@ -61,17 +61,17 @@ from salish_unsorted import is_language_token  # noqa: E402
 
 
 def _repository_root():
-    """This repository, asked of git and not inferred from a marker directory.
+    """This repository, as git answers it, and not as a marker directory suggests.
 
-    A marker the repository produces, such as build/, is absent from a linked worktree and a
-    never-built clone, and a climb to it can pass this root and land in another checkout whose paths
-    look valid. A marker infers the root. Git answers it. The climb below serves only an exported tree
-    with no git directory. It looks for src/cu/engine, which the repository tracks and every checkout
-    of it holds.
+    A marker that the repository makes, such as build/, is absent from a linked worktree and from a
+    clone that nobody built. A climb to it can pass this root and land in another checkout whose
+    paths look valid. A marker infers the root. Git answers it. The climb below serves only an
+    exported tree with no git directory. It looks for src/cu/engine, which the repository tracks and
+    each checkout of it holds.
 
-    Git's own variables are cleared first. Inside a hook GIT_DIR is exported, and a rev-parse that
-    inherits it answers about that repository and not about the directory it was asked from,
-    returning the current directory instead of the root.
+    The call clears the own variables of git first. Inside a hook, GIT_DIR is in the environment. A
+    rev-parse that inherits it answers about that repository, and not about the directory of the
+    question. It returns the current directory in place of the root.
     """
     start = os.path.dirname(os.path.abspath(__file__))
     environment = dict(os.environ)
@@ -109,26 +109,26 @@ def _repository_root():
 ROOT = _repository_root()
 PAPERS = os.path.join(ROOT, "build", "papers")
 
-# The run widths a candidate is scored at, matching boundary_check. Two characters is a segment and
-# its mark, four is about a morpheme in these languages.
+# The run widths of the score of a candidate, as in boundary_check. Two characters is a segment and
+# its mark, and four is about a morpheme in these languages.
 WIDTHS = (2, 3, 4)
 
-# How many random draws the winner is scored against. Two hundred puts the resolution of the reported
+# The count of random draws against the winner. Two hundred puts the resolution of the reported
 # rate at half a percent, the same budget boundary_check spends.
 DRAWS = 200
 
-# How far ahead of the random draws a winner has to be before it is reported as read. A site where
-# the random marks reach the winner's score more than this often is a site with no answer in it.
+# How far ahead of the random draws a winner has to be before the report calls it read. A site where
+# the random marks reach the winner's score more often than this has no answer in it.
 BEATEN_AT = 0.05
 
-# How long a restoration has to be before it counts as attested by sitting inside another word. Two
-# or three characters occur inside almost anything, and letting those through would make every site
-# readable and every reading worthless.
+# The length of a restoration before it counts as attested inside another word. Two or three
+# characters occur inside almost anything. If those pass, each site is readable and each reading
+# worthless.
 INSIDE_FLOOR = 6
 
-# The score a restoration has to clear. A negative score means the runs the restoration makes sit
-# below where a flat distribution would put them, the reading that this paper does not write
-# words shaped like that. Garcia's w ɬ scores -1.4 and is a real word boundary. The same paper's
+# The score a restoration has to clear. A negative score means that the runs of the restoration
+# sit below a flat distribution: this paper does not write words of that shape. Garcia's w ɬ scores
+# -1.4 and is a real word boundary. The same paper's
 # Kʷ əɬtəzétkʷu scores 478.0 and is the speaker's own name broken in half.
 SCORE_FLOOR = 0.0
 
@@ -145,8 +145,8 @@ def clean_runs(tokens, width):
 def flattened(counts):
     """The pooled counts raised to max entropy, as the share each run would hold if flat.
 
-    This is the same subtraction radix makes. What a candidate is scored on afterward is its distance
-    from this reference and never its raw frequency. A run that is common everywhere carries no
+    This is the same subtraction radix makes. Afterward the score of a candidate is its distance
+    from this reference, and never its raw frequency. A run that is common everywhere carries no
     weight, and a run that belongs to one restoration carries it.
     """
     total = sum(counts.values())
@@ -160,8 +160,8 @@ def scored(candidate, counts, total, flat):
     """How far a candidate's runs sit from where a flat distribution would put them.
 
     Each run is its own term, for the reason radix gives: a run needs enough of itself instead of enough of
-    the language. A run the paper never writes scores below zero. A restoration that invents runs
-    is pushed down and not merely left unrewarded.
+    the language. A run the paper never writes scores below zero. The score pushes down a restoration that
+    invents runs, and does more than withhold a reward.
     """
     if not total:
         return 0.0
@@ -176,10 +176,10 @@ def scored(candidate, counts, total, flat):
     return held
 
 
-# A plain character the page set as a raised modifier. This is the collapse type, which is irreversible
-# as a rule: page kʷ and page wist both arrive as w and no rule separates them. Per site it is
-# decidable anyway, wherever the paper writes the joined form somewhere it was not collapsed, the
-# same evidence every other candidate here rests on. Robertson's page 30 names its own symbols as
+# A plain character that the page set as a raised modifier. This is the collapse type, which no rule
+# can reverse: page kʷ and page wist both arrive as w, and no rule separates them. Per site it is
+# decidable all the same, wherever the paper writes the joined form somewhere whole. That is the same
+# evidence as for each other candidate here. Robertson's page 30 names its own symbols as
 # (č, š, xʷ) and the text holds ( č, š, x w).
 COLLAPSED = {"w": "ʷ"}
 
@@ -188,28 +188,28 @@ def candidates_for(first, second, inventory):
     """Every reading of one break site: a dropped mark, a lost space, or a collapsed modifier."""
     held = [(one, first + one + second) for one in inventory]
     held.append(("", first + second))
-    # The second token opening with a character the page set raised. Taking that character as the modifier
-    # is a third reading and it is what recovers a labialization.
+    # The second token opening with a character the page set raised. That character as the modifier
+    # is a third reading, and it recovers a labialization.
     if second and (second[0] in COLLAPSED):
         held.append((COLLAPSED[second[0]], first + COLLAPSED[second[0]] + second[1:]))
     return held
 
 
 def break_sites(lines, marks, vocabulary, inventory):
-    """Every place the extraction has two tokens where the paper writes one word elsewhere.
+    """Each place where the extraction has two tokens and the paper writes one word elsewhere.
 
-    An earlier version took every adjacent pair whose halves both looked like words, and it proposed
-    joining St’át’imcets to the word after it three dozen times. Any pair can be joined; that a pair
-    can be joined is not evidence that it was ever one word.
+    An earlier version took each adjacent pair whose halves both looked like words. It proposed a join
+    of St’át’imcets to the word after it three dozen times. Any pair can join, and a possible join is
+    no evidence that a pair was ever one word.
 
-    The evidence is the paper. This damage drops a mark and leaves the space the typesetter made room
-    for, and a paper long enough to print a word twice prints it once damaged and once whole:
-    xʷəlp-í<p>l̓əx is in section 2.2.2 and xʷəlp-í<p>l əx in example (23). A site is therefore a pair
-    whose join, under some mark, is a form this paper writes somewhere it was not broken. The word
-    supplies its own answer and nothing here has to be inferred from a page.
+    The evidence is the paper. This damage drops a mark and leaves the space that the typesetter made
+    for it. A paper long enough to print a word twice prints it once damaged and once whole.
+    Section 2.2.2 has xʷəlp-í<p>l̓əx, and example (23) has xʷəlp-í<p>l əx. A site is therefore a pair
+    whose join, under some mark, is a form that this paper writes whole somewhere. The word supplies
+    its own answer, and nothing here comes from a guess about a page.
 
-    That also bounds what this can do. A word the paper prints once and breaks once is not
-    recoverable this way, and it is not reported as though it were.
+    That also bounds what this can do. This way cannot recover a word that the paper prints once and
+    breaks once, and the report does not claim it.
     """
     held = []
     for number, line in enumerate(lines, 1):
@@ -222,22 +222,23 @@ def break_sites(lines, marks, vocabulary, inventory):
                 continue
             if not (second[0].isalpha() or second[0] in marks):
                 continue
-            # The test is on what the join would be and not on the halves. x w is the page's xʷ and
-            # neither half carries a mark. Asking the halves skipped every labialization in
-            # Robertson while the answer sat in the candidate list.
+            # The test is on the join, and not on the halves. x w is the page's xʷ, and neither half
+            # carries a mark. A test of the halves skipped each labialization in Robertson while the
+            # answer sat in the candidate list.
             #
-            # It has to be an attested candidate and not any candidate. Inserting a mark makes every
-            # pair look like the language: a way became ạway, which carries a dot below and passes a
-            # test on the candidates alone, and the reading a way to away then arrived at score 9.8.
-            # Requiring the paper to attest the language-token reading throws all of those out.
-            # Which restorations this paper attests. The empty mark is in the list because a real
-            # word boundary with a lost space is the other thing this damage looks like.
+            # It has to be an attested candidate and not any candidate. An inserted mark makes each
+            # pair look like the language. Thus a way became ạway, which carries a dot below and passes a
+            # test on the candidates alone. The reading of a way as away then arrived at score 9.8.
+            # A rule that the paper attests the language-token reading throws all of those out.
+            #
+            # The restorations that this paper attests. The empty mark is in the list because a real
+            # word boundary with a lost space is the other look of this damage.
             #
             # A restoration counts as attested where the paper writes it as a token, and also where
-            # the paper writes it inside one. qʷal út is qʷal̓út, which this paper never prints alone
-            # and does print inside qʷəqʷal̓út, and a whole-token test reads that site as unreadable
-            # while the answer is on the page. A floor on the length retains a short candidate from
-            # matching everything: two or three characters occur inside almost any word.
+            # the paper writes it inside one. The site qʷal út is qʷal̓út, which this paper never prints alone
+            # and does print inside qʷəqʷal̓út. A whole-token test reads that site as unreadable while
+            # the answer is on the page. A floor on the length keeps a short candidate from a match
+            # with everything: two or three characters occur inside almost any word.
             attested = []
             for one, joined in candidates_for(first, second, inventory):
                 if joined in vocabulary:
@@ -254,7 +255,7 @@ def break_sites(lines, marks, vocabulary, inventory):
 
 
 def inventory(text, marks):
-    """The combining marks this paper writes, which are the candidates for a dropped one."""
+    """The combining marks that this paper writes: the candidates for a dropped one."""
     held = collections.Counter()
     for symbol in text:
         if unicodedata.combining(symbol) and (symbol in marks):
@@ -285,12 +286,12 @@ def main():
 
     marks = paper.marks
     text = "\n".join(lines)
-    # A paper whose alphabet carries no combining mark still has the other half of this damage: a
-    # space the extraction put where the paper had none. Nater's etymologies are that case, and
-    # bailing out on them left the one class this could read unasked.
+    # A paper with no combining mark in its alphabet still has the other half of this damage. That is a
+    # space that the extraction put where the paper had none. Nater's etymologies are that case. An
+    # early exit on them left unasked the one class that this could read.
     candidates_marks = inventory(text, marks)
 
-    # Every token the paper writes, and a restoration has to be found in one.
+    # Each token that the paper writes. A restoration has to occur in one.
     vocabulary = collections.Counter()
     for line in lines:
         for one in line.split():
@@ -328,9 +329,9 @@ def main():
         pooled.update(counts[width])
     table, total, flat = flattened(pooled)
 
-    # The null. A site is only interesting where the paper attests one restoration and not several.
-    # The rate to beat is how often a mark drawn at random from the inventory also lands on a form
-    # this paper writes. That rate is measured over every site instead of assumed.
+    # The null. A site matters only where the paper attests one restoration and not several. The
+    # rate to beat is how often a random mark from the inventory also lands on a form that this paper
+    # writes. The run measures that rate over each site, and does not assume it.
     chance = 0
     trials = 0
     drawn = random.Random(0)

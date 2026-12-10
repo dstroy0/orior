@@ -352,7 +352,7 @@
     <div class="infowrap">
       <button type="button" class="info" title="what is this?">?</button>
       <div class="info-tile">
-        <h2 id="info-title"></h2>
+        <h2 id="info-title">Chart</h2>
         <p id="info-body"></p>
       </div>
     </div>
@@ -431,11 +431,11 @@
           }
         }
       });
-      if (!isFinite(xLow)) {
+      if (!Number.isFinite(Number(xLow))) {
         xLow = 0;
         xHigh = 1;
       }
-      if (!isFinite(yLow)) {
+      if (!Number.isFinite(Number(yLow))) {
         yLow = 0;
         yHigh = 1;
       }
@@ -573,7 +573,7 @@
             }
             var px = toX(x);
             var py = toY(one.ys[i], box, down);
-            if (!isFinite(py)) {
+            if (!Number.isFinite(py)) {
               continue;
             }
             if (!started) {
@@ -611,7 +611,7 @@
             var bx = toX(one.xs[b]);
             var by = toY(one.ys[b], box, down);
             var base = toY(0, box, down);
-            if (!isFinite(by)) {
+            if (!Number.isFinite(by)) {
               continue;
             }
             ctx.fillRect(bx - thick / 2, Math.min(by, base), thick, Math.abs(base - by));
@@ -625,7 +625,7 @@
               continue;
             }
             var dy = toY(one.ys[d], box, down);
-            if (!isFinite(dy)) {
+            if (!Number.isFinite(dy)) {
               continue;
             }
             ctx.beginPath();
@@ -749,11 +749,11 @@
       repaint();
     });
     document.getElementById("dot").addEventListener("input", function () {
-      dotSize = parseInt(this.value, 10);
+      dotSize = Number.parseInt(this.value, 10);
       repaint();
     });
     document.getElementById("wide").addEventListener("input", function () {
-      lineWide = parseInt(this.value, 10);
+      lineWide = Number.parseInt(this.value, 10);
       repaint();
     });
     document.getElementById("logy").addEventListener("change", function () {

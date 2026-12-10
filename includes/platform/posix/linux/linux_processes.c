@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_processes.c: the processes of the machine on Linux, the system's own list in /proc: each process's name from
-// its comm and its line from its cmdline, the words apart by nuls, and a process that ends while the list is read left
-// out; and a process's memory and its program's name from /proc
+// linux_processes.c: the processes of the machine on Linux, from the system's own list in /proc. The name of each
+// process comes from its comm, and its command line from its cmdline, with nuls between the words. A process that ends
+// during the read stays out. Also the memory of a process and the name of its program, from /proc
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
 #endif

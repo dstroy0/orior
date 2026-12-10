@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// slot.c: the slot. It holds whether the vendor read an illegal instruction, and every register that the slot's lines
-// reach and write. Also the container's code, and the distinct readings a run takes once each.
+// slot.c: what the query reads of one kernel of the stick. Whether the vendor read an illegal instruction, and each
+// register that the lines of the kernel reach and write. Also the code of the container, and the distinct readings of a
+// run, each once.
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -309,8 +310,8 @@ int msq_distinct_made(MsqDistinct *set, size_t max)
 // the index of `item` in the set, added where it is not there
 size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item)
 {
-    const size_t mask = set->slot_count - 1u;
-    for (size_t probe = (size_t)msq_bytes_hash(item) & mask;; probe = (probe + 1u) & mask)
+    const size_t slot_mask = set->slot_count - 1u;
+    for (size_t probe = (size_t)msq_bytes_hash(item) & slot_mask;; probe = (probe + 1u) & slot_mask)
     {
         const size_t stored = set->slots[probe];
         if (stored == (size_t)-1)

@@ -306,7 +306,7 @@ void run_channel_close(RunChannel *channel)
 // reports the command's processors each sweep until it ends. The last reading counts only when it spans half a sweep,
 // since a shorter one is mostly the clock's own step. Across the VM this job adds the child's last rate to its own. A
 // child not yet greeted gets a read, and stays alive, every RUN_GREETING_MICROSECONDS
-void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
+void run_wait(const PlatformProgram *child, RunChannel *channel, const TesseraClient *client, TesseraTicket *ticket,
               EngineError *error)
 {
     const int across = channel->open && channel->across;
@@ -397,7 +397,7 @@ static unsigned long long run_child_cpu(const PlatformProgram *child, unsigned l
 // The child looks for a parent whose keepalive stops. That parent may end, or still lock its record and give no answer
 // for the unresponsive time. The child then ends the command, logs it and exits. Whoever runs the parent may relaunch
 // or resume it
-int run_child(const RunRequest *request, char **arguments, int count, unsigned long long mask, const char *label)
+int run_child(const RunRequest *request, char **arguments, int count, unsigned long long affinity, const char *label)
 {
     const char *const records = request->parent;
     const unsigned long long self = run_self_pid();
@@ -482,7 +482,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
         mmgr_line_put(&buffer_line, ": its pid confirmed against the parent's record; ");
         mmgr_line_put(&buffer_line, label);
         mmgr_line_put(&buffer_line, " runs on processors 0x");
-        mmgr_line_hex(&buffer_line, mask, 1u);
+        mmgr_line_hex(&buffer_line, affinity, 1u);
         mmgr_line_put(&buffer_line, " at below normal priority");
         (void)mmgr_line_finish(&buffer_line);
     }
@@ -490,7 +490,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
     run_child_write(records, "confirmed", self, 0ULL, 0ULL, 0, 0);
     PlatformProgram child;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &child, .bytes = sizeof(child), .val = 0);
-    if (!run_start(&child, arguments + request->command, count - request->command, mask, NULL))
+    if (!run_start(&child, arguments + request->command, count - request->command, affinity, NULL))
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(entry, sizeof(entry));
@@ -616,7 +616,7 @@ int run_child(const RunRequest *request, char **arguments, int count, unsigned l
 // The command started through the platform's programs, below normal and on the processors of `mask`, with the input,
 // the output and the errors of this process. It waits until run_record_launched records its pid, and then it runs. Its
 // job on Windows and its tree on Linux are what its processor time counts
-int run_start(PlatformProgram *child, char *const *words, int count, unsigned long long mask, RunChannel *channel)
+int run_start(PlatformProgram *child, char *const *words, int count, unsigned long long affinity, RunChannel *channel)
 {
     (void)count;
     char why[ENGINE_PATH_CAPACITY];
@@ -630,7 +630,7 @@ int run_start(PlatformProgram *child, char *const *words, int count, unsigned lo
                                  .suspended = 1,
                                  .found_on_path = 1,
                                  .ends_with_starter = 1,
-                                 .processor_mask = mask,
+                                 .processor_mask = affinity,
                                  .err_msg = &err_msg};
     if (!platform_program_started(&start, child))
     {
@@ -650,7 +650,7 @@ int run_start(PlatformProgram *child, char *const *words, int count, unsigned lo
 
 // 1 once the command ended, within `microseconds` at most. It stays unreaped, and the last reading of its tree still
 // counts its own ticks
-int run_ended(PlatformProgram *child, unsigned long long microseconds)
+int run_ended(const PlatformProgram *child, unsigned long long microseconds)
 {
     return platform_program_ended_within(child, microseconds);
 }

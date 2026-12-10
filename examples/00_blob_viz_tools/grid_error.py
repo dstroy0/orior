@@ -310,20 +310,21 @@ def _report():
     lines = []
 
     facts = cost_note()
-    lines.append("  the two ways of drawing one field")
-    lines.append("    coefficients            %d, degree %d" % (facts["width"], TOP))
-    lines.append("    grid vertices           %d, cells %.1f degrees across"
-                 % (facts["vertices"], facts["cell_degrees"]))
-    lines.append("    basis table read        %.2f MB per pass, for %d samples"
-                 % (facts["table_bytes"] / 1048576.0, facts["vertices"]))
-    lines.append("    per pixel working set   %d bytes, for any number of samples"
-                 % facts["uniform_bytes"])
-    lines.append("    samples at 900 px wide  %d, %.0fx the grid's"
-                 % (int(math.pi * 450 * 450), facts["sample_ratio"]))
-    lines.append("")
-
-    lines.append("  error of the drawn picture, per degree, unit power in that degree alone")
-    lines.append("    degree   largest   typical   gradient median   gradient 95th")
+    lines.extend([
+        "  the two ways of drawing one field",
+        "    coefficients            %d, degree %d" % (facts["width"], TOP),
+        "    grid vertices           %d, cells %.1f degrees across"
+            % (facts["vertices"], facts["cell_degrees"]),
+        "    basis table read        %.2f MB per pass, for %d samples"
+            % (facts["table_bytes"] / 1048576.0, facts["vertices"]),
+        "    per pixel working set   %d bytes, for any number of samples"
+            % facts["uniform_bytes"],
+        "    samples at 900 px wide  %d, %.0fx the grid's"
+            % (int(math.pi * 450 * 450), facts["sample_ratio"]),
+        "",
+        "  error of the drawn picture, per degree, unit power in that degree alone",
+        "    degree   largest   typical   gradient median   gradient 95th",
+    ])
     for degree in range(1, TOP + 1):
         largest = []
         typical = []
@@ -340,14 +341,15 @@ def _report():
         lines.append("    %6d   %7.4f   %7.4f   %15.2f   %13.2f"
                      % (degree, numpy.mean(largest), numpy.mean(typical),
                         numpy.mean(median), numpy.mean(upper)))
-    lines.append("")
-    lines.append("    the value error climbs as the square of the degree, because linear")
-    lines.append("    interpolation of a wave of length L over a step h is wrong by about half of")
-    lines.append("    (pi h / L) squared, and a degree l harmonic has length 360 / l degrees")
-    lines.append("")
-
-    lines.append("  error of the drawn picture, named fields")
-    lines.append("    field                          largest   typical   gradient median")
+    lines.extend([
+        "",
+        "    the value error climbs as the square of the degree, because linear",
+        "    interpolation of a wave of length L over a step h is wrong by about half of",
+        "    (pi h / L) squared, and a degree l harmonic has length 360 / l degrees",
+        "",
+        "  error of the drawn picture, named fields",
+        "    field                          largest   typical   gradient median",
+    ])
     named = [("flat spectrum to degree 10", flat_spectrum(TOP, seed=7)),
              ("63 deposits at r/R = 0.80", deposit_field(TOP, 0.80, 0.0)),
              ("63 deposits at r/R = 0.60", deposit_field(TOP, 0.60, 0.0)),
@@ -357,14 +359,15 @@ def _report():
         turn = gradient_error(total, TOP)
         lines.append("    %-28s   %7.4f   %7.4f   %15.2f"
                      % (name, got["largest"], got["typical"], turn["median"]))
-    lines.append("")
-    lines.append("    a deeper reading has less high degree power, so the same grid draws it more")
-    lines.append("    accurately. The grid is not wrong by a fixed amount; it is wrong in")
-    lines.append("    proportion to the fine structure the state happens to carry.")
-    lines.append("")
-
-    lines.append("  the same field on finer grids, flat spectrum to degree 10")
-    lines.append("    grid          vertices   largest   typical   gradient median")
+    lines.extend([
+        "",
+        "    a deeper reading has less high degree power, so the same grid draws it more",
+        "    accurately. The grid is not wrong by a fixed amount; it is wrong in",
+        "    proportion to the fine structure the state happens to carry.",
+        "",
+        "  the same field on finer grids, flat spectrum to degree 10",
+        "    grid          vertices   largest   typical   gradient median",
+    ])
     for rows, columns in ((36, 72), (72, 144), (144, 288), (288, 576)):
         total = flat_spectrum(TOP, seed=7)
         got = value_error(total, TOP, rows, columns, inside=4)
@@ -372,10 +375,12 @@ def _report():
         lines.append("    %3d by %3d   %8d   %7.4f   %7.4f   %15.2f"
                      % (rows, columns, (rows + 1) * (columns + 1),
                         got["largest"], got["typical"], turn["median"]))
-    lines.append("")
-    lines.append("    four times the vertices for a quarter of the error, which is the second")
-    lines.append("    order convergence of a linear interpolant. Reaching the accuracy a per pixel")
-    lines.append("    evaluation has for free costs the grid a table it cannot hold.")
+    lines.extend([
+        "",
+        "    four times the vertices for a quarter of the error, which is the second",
+        "    order convergence of a linear interpolant. Reaching the accuracy a per pixel",
+        "    evaluation has for free costs the grid a table it cannot hold.",
+    ])
 
     sys.stdout.write("\n".join(lines) + "\n")
     return 0

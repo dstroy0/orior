@@ -48,6 +48,13 @@ if HERE not in sys.path:
 import out_path
 from generate_template import stamp
 
+GPU_TEMPERATURE = "temperature.gpu"
+GPU_POWER = "power.draw"
+GPU_UTILIZATION = "utilization.gpu"
+ONE_IN = "1 in %.3e"
+POOL_CLOSED = "pool closed the connection"
+NOT_MINING = "NOT MINING"
+
 TOTALS = os.path.join(ROOT, "miner_totals.txt")
 LOG = os.path.join(ROOT, "miner.log")
 BASELINE = os.path.join(ROOT, "miner_baseline.log")
@@ -66,7 +73,7 @@ SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
 
 def device_telemetry():
     """Live GPU readings, or None for anything the driver would not give."""
-    fields = ("temperature.gpu", "power.draw", "utilization.gpu", "clocks.sm", "fan.speed",
+    fields = (GPU_TEMPERATURE, GPU_POWER, GPU_UTILIZATION, "clocks.sm", "fan.speed",
               "memory.used", "memory.total", "name")
     try:
         raw = subprocess.check_output(
@@ -265,14 +272,16 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
 
     # --- device, the `Cooking` half ---------------------------------------------------------
     if telemetry:
-        util = telemetry["utilization.gpu"]
+        util = telemetry[GPU_UTILIZATION]
         cooking = []
-        cooking.append(cell("temperature", telemetry["temperature.gpu"] + " &deg;C"))
-        cooking.append(cell("power draw", telemetry["power.draw"]))
-        cooking.append(cell("utilization", util))
-        cooking.append(cell("SM clock", telemetry["clocks.sm"]))
-        cooking.append(cell("fan", telemetry["fan.speed"]))
-        cooking.append(cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]))
+        cooking.extend([
+            cell("temperature", telemetry[GPU_TEMPERATURE] + " &deg;C"),
+            cell("power draw", telemetry[GPU_POWER]),
+            cell("utilization", util),
+            cell("SM clock", telemetry["clocks.sm"]),
+            cell("fan", telemetry["fan.speed"]),
+            cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]),
+        ])
         device_name = telemetry["name"]
         idle_note = ""
         try:
@@ -336,13 +345,15 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
     if totals and totals["accepted"] and totals["seconds"]:
         per_share_hashes = totals["hashes"] / float(totals["accepted"])
         per_hour = totals["accepted"] / (totals["seconds"] / 3600.0)
-        share_win.append(cell("shares won", "%.2f / hour" % per_hour,
-                              "%d over %.2f hours, measured"
-                              % (totals["accepted"], totals["seconds"] / 3600.0)))
-        share_win.append(cell("hashes per share", "%.3e" % per_share_hashes))
-        share_win.append(cell("first try rate, achieved", "1 in %.3e" % per_share_hashes,
-                              "p = %.3e, measured from our own spacing"
-                              % (1.0 / per_share_hashes)))
+        share_win.extend([
+            cell("shares won", "%.2f / hour" % per_hour,
+                "%d over %.2f hours, measured"
+                % (totals["accepted"], totals["seconds"] / 3600.0)),
+            cell("hashes per share", "%.3e" % per_share_hashes),
+            cell("first try rate, achieved", ONE_IN % per_share_hashes,
+                "p = %.3e, measured from our own spacing"
+                % (1.0 / per_share_hashes)),
+        ])
     else:
         share_win.append(absent("share win rate", "no accepted shares recorded"))
 
@@ -353,7 +364,7 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         stated_hashes = pool["difficulty"] * (2.0 ** 32)
         share_win.append(cell("pool share difficulty", "%.0f" % pool["difficulty"],
                               "stated by the pool, not inferred"))
-        share_win.append(cell("first try rate, current", "1 in %.3e" % stated_hashes,
+        share_win.append(cell("first try rate, current", ONE_IN % stated_hashes,
                               "p = %.3e, exact from the stated target"
                               % (1.0 / stated_hashes)))
         if totals and totals["accepted"] and mean_rate > 0:
@@ -386,12 +397,14 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         # better choice of the first one. The period probe in examples/00_blob_viz_tools/nonce_period.py looks for
         # structure across nonces, and finds none, down to a limit of 1.83e-02.
         per_nonce = float(chain["target"] + 1) / float(1 << 256)
-        block_win.append(cell("first try rate", "1 in %.3e" % (1.0 / per_nonce),
-                              "p = %.3e, exact from the target" % per_nonce))
-        block_win.append(cell("first tries a second", "%.3e" % mean_rate,
-                              "each hash is an independent first try"))
-        block_win.append(cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
-                              "half the time it lands sooner than this"))
+        block_win.extend([
+            cell("first try rate", ONE_IN % (1.0 / per_nonce),
+                "p = %.3e, exact from the target" % per_nonce),
+            cell("first tries a second", "%.3e" % mean_rate,
+                "each hash is an independent first try"),
+            cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
+                "half the time it lands sooner than this"),
+        ])
 
         # The win rate per block IS this miner's share of the network rate: one hash is one independent trial. The
         # fraction of the trials that run here is the probability that the block goes to this miner. It is one number,
@@ -400,15 +413,17 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         per_block = share_of_network * BLOCK_REWARD
         blocks_to_win = 1.0 / share_of_network
         years_to_win = blocks_to_win * BLOCK_SECONDS / SECONDS_PER_YEAR
-        block_win.append(cell("network hash rate", "%.3e H/s" % chain["network"],
-                              "derived from the chain's own difficulty"))
-        block_win.append(cell("win rate per block", "%.3e" % share_of_network,
-                              "our share of the network's hashes, which is the same number"))
-        block_win.append(cell("expected per block", "%.3e BTC" % per_block,
-                              "at a %.3f BTC subsidy" % BLOCK_REWARD))
-        block_win.append(cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)))
-        block_win.append(cell("one block, expected wait", "%.2e years" % years_to_win,
-                              "%.3e blocks, and the bits route agrees" % blocks_to_win))
+        block_win.extend([
+            cell("network hash rate", "%.3e H/s" % chain["network"],
+                "derived from the chain's own difficulty"),
+            cell("win rate per block", "%.3e" % share_of_network,
+                "our share of the network's hashes, which is the same number"),
+            cell("expected per block", "%.3e BTC" % per_block,
+                "at a %.3f BTC subsidy" % BLOCK_REWARD),
+            cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)),
+            cell("one block, expected wait", "%.2e years" % years_to_win,
+                "%.3e blocks, and the bits route agrees" % blocks_to_win),
+        ])
 
         # THE GAP BETWEEN THE TWO WINS, COMPUTED AND NOT CLAIMED. The sentence reads the number that it describes: the
         # ratio of the two difficulties.
@@ -582,8 +597,8 @@ def _check():
     lines.append("  nvidia-smi answered: %s" % (telemetry is not None))
     if telemetry:
         lines.append("    %s, %s C, %s, util %s"
-                     % (telemetry["name"], telemetry["temperature.gpu"],
-                        telemetry["power.draw"], telemetry["utilization.gpu"]))
+                     % (telemetry["name"], telemetry[GPU_TEMPERATURE],
+                        telemetry[GPU_POWER], telemetry[GPU_UTILIZATION]))
 
     totals = read_totals()
     lines.append("  totals read: %s" % (totals is not None))
@@ -666,25 +681,25 @@ def _check():
     # that the miner stopped. Every figure is true as a historical total, and the page reads as live. An untested banner
     # does not prevent that.
     stale = render(device_telemetry(), read_totals(), read_rates(), read_chain(), read_pool(),
-                   {"age": 21734.0, "live": False, "why": "pool closed the connection",
+                   {"age": 21734.0, "live": False, "why": POOL_CLOSED,
                     "limit": 30.0})
     fresh = render(device_telemetry(), read_totals(), read_rates(), read_chain(), read_pool(),
                    {"age": 3.0, "live": True, "why": None, "limit": 30.0})
     lines.append("  the stale banner says NOT MINING and names the age: %s"
-                 % ("NOT MINING" in stale and "6.0 hours" in stale))
-    if "NOT MINING" not in stale or "6.0 hours" not in stale:
+                 % (NOT_MINING in stale and "6.0 hours" in stale))
+    if NOT_MINING not in stale or "6.0 hours" not in stale:
         lines.append("    FAIL a stopped miner does not announce itself, so every total on this")
         lines.append("         page reads as current when none of it is")
         failed += 1
     lines.append("  it also surfaces the miner's own last line: %s"
-                 % ("pool closed the connection" in stale))
-    if "pool closed the connection" not in stale:
+                 % (POOL_CLOSED in stale))
+    if POOL_CLOSED not in stale:
         lines.append("    FAIL the reason the miner stopped is not on the page, so somebody has")
         lines.append("         to open the log to find out why")
         failed += 1
     lines.append("  the live banner says MINING and the stale one does not: %s"
-                 % ("MINING." in fresh and "NOT MINING" not in fresh))
-    if "NOT MINING" in fresh:
+                 % ("MINING." in fresh and NOT_MINING not in fresh))
+    if NOT_MINING in fresh:
         lines.append("    FAIL a running miner is reported as stopped, which is the same defect")
         lines.append("         pointing the other way")
         failed += 1

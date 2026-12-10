@@ -255,7 +255,7 @@ unsigned int cli_scripts_panels_displayed(void)
 // the job of a choice: the panel `at` on display, where it shows
 static void panels_choose_job(void *context)
 {
-    ScriptsPanelsJob *const job = context;
+    const ScriptsPanelsJob *const job = context;
     if ((job->args->at < s_panel_count) && (job->args->at != s_displayed))
     {
         s_displayed = job->args->at;
@@ -673,7 +673,9 @@ static void panels_key_job(void *context)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Tab", .cap = 16ULL}))
     {
         ScriptsPanel *const shown = &s_panels[s_displayed];
-        for (unsigned int step = 1u; step <= shown->rows; step += 1u)
+        // The field that has the keys is a field. The walk comes back to it at the step of the row count at the latest.
+        // Thus the walk ends at a field
+        for (unsigned int step = 1u; step <= shown->rows; step += 1u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             const unsigned int next = (at + step) % shown->rows;
             unsigned int type = CLI_SCRIPTS_ROW_HEADING;

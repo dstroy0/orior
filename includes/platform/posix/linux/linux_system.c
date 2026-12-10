@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_system.c: what the command line requests of Linux itself: when the machine started and the reader's log
-// in, each from /proc, the folders of its fonts, and its facts
+// linux_system.c: what the command line asks of Linux itself. The boot time and the log in of the user, each from
+// /proc. Also the folders of its fonts, and its facts
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
 #endif

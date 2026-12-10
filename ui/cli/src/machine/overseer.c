@@ -248,8 +248,9 @@ void cli_overseer_report(const CliOverseerCfg *args)
     overseer_changed(&change);
 }
 
-// the limits of the call written into its record, on a copy of the records: 1 where the record is there
-static int overseer_limited(OverseerChange *change, OverseerRecord *records, unsigned int *count)
+// the limits of the call written into its record, on a copy of the records: 1 where the record is there.
+// The change's type is overseer_reported's too, which writes the change and the count
+static int overseer_limited(OverseerChange *change, OverseerRecord *records, unsigned int *count) // NOSONAR
 {
     const CliOverseerCfg *const args = change->args;
     const unsigned int at = overseer_find(records, *count, args->name);
@@ -358,8 +359,9 @@ EMBED_INLINE void overseer_telemetry(const OverseerCtx *args)
 }
 
 // The reading of the tick written into the record of its name, on a copy of the records. A report between the read
-// and this write moves the record, and the write goes to its place by name: 1 where the record is there
-static int overseer_measured(OverseerChange *change, OverseerRecord *records, unsigned int *count)
+// and this write moves the record, and the write goes to its place by name: 1 where the record is there.
+// The change's type is overseer_reported's too, which writes the change and the count
+static int overseer_measured(OverseerChange *change, OverseerRecord *records, unsigned int *count) // NOSONAR
 {
     const OverseerRecord *const reading = change->record;
     const unsigned int at = overseer_find(records, *count, reading->name);

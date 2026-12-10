@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pointer.c: the pointer's sprites, each a set of figures with rounded corners, and the glass they are baked in. The
-// shapes are baked once into a sheet; the picture goes to the pointer's own surface, or a draw puts it over a raster
+// pointer.c: the sprites of the pointer, each a set of figures with rounded corners, and the glass that they bake in.
+// The call bakes the shapes once into a sheet. The picture goes to the pointer's own surface, or a draw puts it over a
+// raster
 #include "pointer.h"
 #include "../arith/arith.h"
 

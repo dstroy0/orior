@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_picker.c: the system's picker on Linux, the desktop portal's FileChooser, asked over the session's D-Bus in
-// its own wire protocol: a file to open, a folder, or a file to save, the portal's answer heard as the Response
-// signal of the request it names
+// linux_picker.c: the picker of the system on Linux, the FileChooser of the desktop portal. The call asks it for a file
+// to open, a folder, or a file to save, over the session D-Bus in its wire protocol. The answer of the portal
+// comes as the Response signal of the request that it names
 #if defined(__linux__)
 // sockets, poll and getuid are POSIX, outside strict C11
 #endif
@@ -619,7 +619,7 @@ EMBED_INLINE int dbus_uri_path(const PosixPickerCtx *args)
 }
 
 // the first file that the results of the Response signal name, `{"uris": [...]}`, made a path in `path`. The return
-// is 1, or 0 where the reader cancelled or the results name no file
+// is 1, or 0 where the reader canceled or the results name no file
 EMBED_INLINE int dbus_response_read(const PosixPickerCtx *args)
 {
     if ((args->message_dbus_message_pointer_other->body_size < 8ULL) ||

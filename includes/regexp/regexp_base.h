@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp_base.h: what the regular expressions read from outside themselves: MMgr's text calls and line, and the cells
-// a read and a match take. The program that links the module defines the two calls of its cells: the CLI over its own
-// pool (ui/cli/src/text/cli_regexp_cells.c), and a program of the platform over the platform's cells
-// (includes/regexp/platform/platform_regexp_cells.c)
+// a read and a match take. The program that links the module defines the two calls of its cells. The CLI defines them
+// over its own pool (ui/cli/src/text/cli_regexp_cells.c). A program of the platform defines them over the platform's
+// cells (includes/regexp/platform/platform_regexp_cells.c)
 #ifndef REGEXP_BASE_H
 #define REGEXP_BASE_H
 

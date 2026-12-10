@@ -1,0 +1,56 @@
+\chapter{The contrast spread}
+
+\section{Terms}
+
+This research paper uses the terms of WCAG 2~\cite{src:wcag21}. The relative luminance \(Y\) of an
+sRGB color is the weighted sum of its linear channels, with weights 0.2126, 0.7152 and 0.0722. The
+contrast ratio of two colors is
+\[
+\mathrm{CR} \;=\; \frac{Y_1 + 0.05}{Y_2 + 0.05},
+\]
+with \(Y_1\) the lighter of the two. The ratio has a range from 1:1 to 21:1. WCAG 2 sets 4.5:1 as
+the minimum for body text at level AA and 7:1 at level AAA.
+
+A scheme is a background color, the ground, and a set of foreground colors for text and tokens. A
+dark scheme has a dark ground, the negative polarity of the display literature. A light scheme has a
+light ground, the positive polarity. The contrast spread of a scheme is the set of contrast ratios
+of its token colors against its ground.
+
+\section{The spread as a set of user decisions}
+
+An editor theme gives a color to each class of token: keywords, types, strings, comments,
+operators and more. The C grammar of the orior editor has fourteen token colors. A user who adjusts
+a theme sets each color by hand. Each color fixes one contrast ratio and one hue, and thus the
+user sets the spread one point at a time.
+
+This procedure has three faults. First, the user sees each color alone, and not the spread. Two
+token classes can come to the same luminance, and then only hue separates them. Second, a saturated
+color looks brighter than a gray of the same luminance. The contrast ratio does not count this
+effect, and the user feels a glare that the ratio does not show. Third, a change to the ground
+moves every contrast ratio at once, and the user must tune each token again.
+
+\section{Prior work}
+
+Wong~\cite{src:wong2011} gives a palette of eight colors for scientific figures. The palette
+separates its colors for viewers with red-green color vision deficiency. It does this through a
+spread in lightness as well as hue, so that a viewer who loses one hue axis still separates the
+colors. The transform here takes the same principle: each token class gets its own lightness rung,
+and hue adds a second cue.
+
+Material Design~\cite{src:material-dark} gives a dark theme with a surface of \texttt{\#121212}. It
+sets high-emphasis text at 87\% opacity of white, and not at full white. The guidance states that
+full white on a dark surface can look as if it vibrates. The glare cap of this research paper is a
+bound of the same kind, set as a contrast ratio and proved.
+
+Piepenbrock, Mayr, Mund and Buchner~\cite{src:piepenbrock2013} measured visual acuity and the
+detection of errors in text under both polarities. Positive polarity gave better results for younger and older adults,
+and their data agree with a cause in display luminance. A user who changes polarity with the
+time of day thus has a reason to do so. The inverse in Chapter~\ref{chap:inversion} lets the user
+change polarity and keep the same contrast order.
+
+\section{The aim}
+
+The aim is a transform with one input that the user selects and a small set of presets. The input
+is a ground color that the user perceives well, with low fatigue. Each preset is a pair of contrast
+limits. The transform makes the full spread from the ground and the preset. The user moves between
+presets, and the transform makes each spread again. The user does not set fourteen contrast ratios.

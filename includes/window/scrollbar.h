@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scrollbar.h: the scrollbar every part that scrolls draws along its side or its foot, as the stylesheet draws one: an
-// arrow at each end, the track between them left clear, and the thumb in the third text color with round ends. The
-// thumb's length is the share of the whole in view and its place the share before the view. A part whose whole is in
-// view has no scrollbar, and the scrollbar draws nothing and answers no press there.
+// scrollbar.h: the scrollbar that each part that scrolls draws along its side or its foot, as the stylesheet draws
+// one. It has an arrow at each end, a clear track between them, and the thumb in the third text color with round ends.
+// The thumb's length is the share of the whole in view and its place the share before the view. A part whose whole is
+// in view has no scrollbar, and the scrollbar draws nothing and answers no press there.
 //
 // The code arranges a scrollbar once for its place, its direction and its scale. The layout makes its two arrows and
 // the two round ends of the thumb as masks of coverage, as the code makes a glyph once.
@@ -11,9 +11,9 @@
 // all that a frame works out (scrollbar.c)
 #ifndef GUI_WINDOW_SCROLLBAR_H
 #define GUI_WINDOW_SCROLLBAR_H
-#include "palette.h"
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
+#include "palette.h"
 
 typedef struct GuiScrollbarCfg GuiScrollbarCfg;
 
@@ -59,8 +59,8 @@ typedef struct
 
 // A scrollbar, arranged at `rect`, that runs `across` or down, at `scale`, a percent. Then the lines of the whole
 // `total`, the lines in view `displayed`, and the first line in view `first`.
-// Then whether the pointer is on the thumb, and a press at x, y. Last, where the first line that a dragged thumb puts in
-// view goes
+// Then whether the pointer is on the thumb, and a press at x, y. Last, where the first line that a dragged thumb puts
+// in view goes
 struct GuiScrollbarCfg
 {
     GuiScrollbar *bar;

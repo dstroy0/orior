@@ -89,7 +89,7 @@ def region_of_tail(words, vectors):
     return ((1 if x < 0 else 0) << 2) | ((1 if y < 0 else 0) << 1) | (1 if z < 0 else 0)
 
 
-def mutual_information(pairs, groups, regions):
+def mutual_information(pairs):
     """The mutual information in bits between the group label and the region label over the pairs."""
     joint = {}
     group_count = {}
@@ -117,7 +117,7 @@ def drawn_band(pairs, draws, seed):
     for _ in range(draws):
         shuffled = regions[:]
         generator.shuffle(shuffled)
-        scores.append(mutual_information(list(zip(groups, shuffled)), None, None))
+        scores.append(mutual_information(list(zip(groups, shuffled))))
     scores.sort()
     count = len(scores)
     return (scores[int(0.025 * (count - 1))], scores[int(0.5 * (count - 1))],
@@ -152,8 +152,8 @@ def _check():
     planted = [(generator.randrange(4), None) for _ in range(4000)]
     planted = [(group, group) for group, _ in planted]
     independent = [(generator.randrange(4), generator.randrange(8)) for _ in range(4000)]
-    planted_mi = mutual_information(planted, None, None)
-    independent_mi = mutual_information(independent, None, None)
+    planted_mi = mutual_information(planted)
+    independent_mi = mutual_information(independent)
     planted_band = drawn_band(planted, 400, 7)
     say("  planted map mutual information %.4f, shuffled band up to %.4f: %s"
         % (planted_mi, planted_band[2], "over" if planted_mi > planted_band[2] else "IN"))
@@ -171,7 +171,7 @@ def _check():
 
     # THE FEATURES ARE READABLE ON REAL STATES. Build a few and confirm both features take more than
     # one value, or the mutual information is zero for a trivial reason.
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The state controls cannot run")
         say("")
@@ -182,8 +182,8 @@ def _check():
     vectors = nonce_local.unit_vectors()
     stream = build_sha_sphere_view.draw(1)
     pairs = sample_pairs(block, [next(stream) & MASK for _ in range(400)], 5, 6, vectors)
-    groups = len(set(group for group, _ in pairs))
-    regions = len(set(region for _, region in pairs))
+    groups = len({group for group, _ in pairs})
+    regions = len({region for _, region in pairs})
     say("  over 400 nonces at round 6: %d distinct word-0 buckets, %d distinct tail regions"
         % (groups, regions))
     if groups < 2 or regions < 2:
@@ -210,7 +210,7 @@ def main(argv):
     if "--nonces" in argv:
         count = int(argv[argv.index("--nonces") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -224,7 +224,7 @@ def main(argv):
     print("  %6s %16s %22s %10s" % ("round", "mutual info bits", "shuffled band", "verdict"))
     for round_index in (4, 5, 6, 7, 11, 15, 31, 63):
         pairs = sample_pairs(block, nonces, round_index, buckets, vectors)
-        live = mutual_information(pairs, None, None)
+        live = mutual_information(pairs)
         band = drawn_band(pairs, 200, 2000 + round_index)
         verdict = "OVER" if live > band[2] else "in band"
         print("  %6d %16.5f %10.5f to %.5f %10s"

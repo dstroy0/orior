@@ -5,6 +5,7 @@
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -25,6 +26,20 @@ extern void test_an_unknown_mode_is_refused(void);
 extern void test_a_flag_with_no_value_is_refused(void);
 extern void test_no_words_are_refused(void);
 extern void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree(void);
+extern void test_words_past_a_modes_room_are_dropped(void);
+extern void test_the_carriers_words_name_its_tools_and_the_parts_files(void);
+extern void test_the_carriers_words_are_not_given_where_a_tool_is_missing(void);
+extern void test_a_run_reads_the_parts_files_the_bridge_the_rulesets_and_the_sticks_manifest(void);
+extern void test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers(void);
+extern void test_the_host_answers_nothing_where_a_step_of_it_fails(void);
+extern void test_the_host_answers_nothing_where_its_source_cannot_be_written(void);
+extern void test_each_mode_runs_with_the_writer_and_the_ruleset_given_and_takes_them_back(void);
+extern void test_a_seed_is_given_as_its_eight_bytes(void);
+extern void test_a_seed_that_is_no_number_is_refused(void);
+extern void test_a_mode_with_no_stick_or_part_file_is_refused(void);
+extern void test_a_mode_stops_where_its_tools_or_its_work_folder_are_missing(void);
+extern void test_a_part_past_the_writers_room_is_refused(void);
+extern void test_a_pair_writes_in_sass_alone_and_its_words_must_be_read(void);
 
 
 /*=======Mock Management=====*/
@@ -124,27 +139,69 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_words_past_a_modes_room_are_dropped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_carriers_words_name_its_tools_and_the_parts_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_carriers_words_are_not_given_where_a_tool_is_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_reads_the_parts_files_the_bridge_the_rulesets_and_the_sticks_manifest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_host_answers_nothing_where_a_step_of_it_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_host_answers_nothing_where_its_source_cannot_be_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_mode_runs_with_the_writer_and_the_ruleset_given_and_takes_them_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_seed_is_given_as_its_eight_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_seed_that_is_no_number_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mode_with_no_stick_or_part_file_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mode_stops_where_its_tools_or_its_work_folder_are_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_past_the_writers_room_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pair_writes_in_sass_alone_and_its_words_must_be_read");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs/test_pairs.c");
-  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 62);
-  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 70);
-  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 78);
-  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 86);
-  run_test(test_a_live_transports_remaining_words_match_the_dry_ones, "test_a_live_transports_remaining_words_match_the_dry_ones", 94);
-  run_test(test_a_pairs_words_are_read, "test_a_pairs_words_are_read", 103);
-  run_test(test_a_curves_words_are_read_with_its_trace, "test_a_curves_words_are_read_with_its_trace", 115);
-  run_test(test_a_sticks_rulesets_are_read, "test_a_sticks_rulesets_are_read", 124);
-  run_test(test_a_frames_words_are_read, "test_a_frames_words_are_read", 133);
-  run_test(test_a_dry_fixeds_words_are_read, "test_a_dry_fixeds_words_are_read", 141);
-  run_test(test_a_target_language_other_than_sass_is_refused, "test_a_target_language_other_than_sass_is_refused", 150);
-  run_test(test_an_unknown_mode_is_refused, "test_an_unknown_mode_is_refused", 156);
-  run_test(test_a_flag_with_no_value_is_refused, "test_a_flag_with_no_value_is_refused", 162);
-  run_test(test_no_words_are_refused, "test_no_words_are_refused", 168);
-  run_test(test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree, "test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree", 173);
+  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 66);
+  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 74);
+  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 82);
+  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 90);
+  run_test(test_a_live_transports_remaining_words_match_the_dry_ones, "test_a_live_transports_remaining_words_match_the_dry_ones", 98);
+  run_test(test_a_pairs_words_are_read, "test_a_pairs_words_are_read", 107);
+  run_test(test_a_curves_words_are_read_with_its_trace, "test_a_curves_words_are_read_with_its_trace", 119);
+  run_test(test_a_sticks_rulesets_are_read, "test_a_sticks_rulesets_are_read", 128);
+  run_test(test_a_frames_words_are_read, "test_a_frames_words_are_read", 137);
+  run_test(test_a_dry_fixeds_words_are_read, "test_a_dry_fixeds_words_are_read", 145);
+  run_test(test_a_target_language_other_than_sass_is_refused, "test_a_target_language_other_than_sass_is_refused", 154);
+  run_test(test_an_unknown_mode_is_refused, "test_an_unknown_mode_is_refused", 160);
+  run_test(test_a_flag_with_no_value_is_refused, "test_a_flag_with_no_value_is_refused", 166);
+  run_test(test_no_words_are_refused, "test_no_words_are_refused", 172);
+  run_test(test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree, "test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree", 177);
+  run_test(test_words_past_a_modes_room_are_dropped, "test_words_past_a_modes_room_are_dropped", 191);
+  run_test(test_the_carriers_words_name_its_tools_and_the_parts_files, "test_the_carriers_words_name_its_tools_and_the_parts_files", 472);
+  run_test(test_the_carriers_words_are_not_given_where_a_tool_is_missing, "test_the_carriers_words_are_not_given_where_a_tool_is_missing", 488);
+  run_test(test_a_run_reads_the_parts_files_the_bridge_the_rulesets_and_the_sticks_manifest, "test_a_run_reads_the_parts_files_the_bridge_the_rulesets_and_the_sticks_manifest", 504);
+  run_test(test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers, "test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers", 529);
+  run_test(test_the_host_answers_nothing_where_a_step_of_it_fails, "test_the_host_answers_nothing_where_a_step_of_it_fails", 553);
+  run_test(test_the_host_answers_nothing_where_its_source_cannot_be_written, "test_the_host_answers_nothing_where_its_source_cannot_be_written", 577);
+  run_test(test_each_mode_runs_with_the_writer_and_the_ruleset_given_and_takes_them_back, "test_each_mode_runs_with_the_writer_and_the_ruleset_given_and_takes_them_back", 611);
+  run_test(test_a_seed_is_given_as_its_eight_bytes, "test_a_seed_is_given_as_its_eight_bytes", 638);
+  run_test(test_a_seed_that_is_no_number_is_refused, "test_a_seed_that_is_no_number_is_refused", 647);
+  run_test(test_a_mode_with_no_stick_or_part_file_is_refused, "test_a_mode_with_no_stick_or_part_file_is_refused", 657);
+  run_test(test_a_mode_stops_where_its_tools_or_its_work_folder_are_missing, "test_a_mode_stops_where_its_tools_or_its_work_folder_are_missing", 671);
+  run_test(test_a_part_past_the_writers_room_is_refused, "test_a_part_past_the_writers_room_is_refused", 692);
+  run_test(test_a_pair_writes_in_sass_alone_and_its_words_must_be_read, "test_a_pair_writes_in_sass_alone_and_its_words_must_be_read", 704);
 
   return UNITY_END();
 }

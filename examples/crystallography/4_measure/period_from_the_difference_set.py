@@ -7,7 +7,7 @@
 #
 #   Usage:  python examples/crystallography/4_measure/period_from_the_difference_set.py [entries]
 #
-# Nothing here is compared against a published edge. That is stage six, and retention the two apart is
+# Nothing here is compared against a published edge. That is stage six, and to keep the two apart is
 # the point of the split: this stage says what the instrument returns and how it got there, and the
 # oracle says whether it was right.
 #

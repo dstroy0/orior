@@ -152,11 +152,15 @@ def main():
     got = normality(marks)
     if got is not None:
         skew, kurtosis, statistic = got
+        if statistic < 5.99:
+            rejected = "normal not rejected"
+        elif statistic < 9.21:
+            rejected = "rejected at 5%"
+        else:
+            rejected = "rejected at 1%"
         out.write("\n  is the loss ratio normal, over %d corpora\n" % len(marks))
         out.write("    skew %+7.4f  excess kurtosis %+8.4f  Jarque-Bera %8.3f  %s\n"
-                  % (skew, kurtosis, statistic,
-                     "normal not rejected" if statistic < 5.99 else
-                     ("rejected at 5%" if statistic < 9.21 else "rejected at 1%")))
+                  % (skew, kurtosis, statistic, rejected))
 
     points = [(bits, mean) for bits, mean, _, _, _ in rows]
     flat = [1.0] * len(points)

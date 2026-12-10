@@ -10,7 +10,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
-static int tessera_self_report(TesseraClient *client)
+static int tessera_self_report(const TesseraClient *client)
 {
     unsigned long long used = 0ULL;
     if (!tessera_self_measure(client->luid, &used))
@@ -205,10 +205,10 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     // a submit's identity names the job that this process runs inside, which tessera_run passes down, 0 for none
     char parent_text[PLATFORM_ENVIRONMENT_BYTES];
     const char *parent_end = NULL;
-    frame.identity = (platform_environment(TESSERA_JOB_VARIABLE, parent_text, sizeof(parent_text)) != 0ULL)
-                         ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = parent_text, .end = &parent_end,
-                                      .base = 10)
-                         : 0ULL;
+    frame.identity =
+        (platform_environment(TESSERA_JOB_VARIABLE, parent_text, sizeof(parent_text)) != 0ULL)
+            ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = parent_text, .end = &parent_end, .base = 10)
+            : 0ULL;
     frame.override_budget = submit->override_budget;
     frame.declared = submit->declared;
     frame.grace_microseconds = submit->grace_microseconds;
@@ -298,7 +298,8 @@ static int tessera_waiting(const TesseraClient *client)
 #endif
 }
 
-long tessera_job_report(TesseraClient *client, TesseraTicket *ticket, unsigned long long measured, EngineError *error)
+long tessera_job_report(const TesseraClient *client, TesseraTicket *ticket, unsigned long long measured,
+                        EngineError *error)
 {
     TesseraFrame frame;
     tessera_frame_start(client, &frame, TESSERA_REQUEST_MEASURED);

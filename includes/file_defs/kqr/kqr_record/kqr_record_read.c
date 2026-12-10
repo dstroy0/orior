@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_record_read.c: the record read. It gives each line's type, reads a line as a query and reads the text form whole.
 // It keeps each query once, reads the record from its file, and views the record in a run's table of queries
-#include "../../../platform/platform.h"
 #include "../../../parsers/line_read.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"

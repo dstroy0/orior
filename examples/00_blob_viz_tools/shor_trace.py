@@ -212,10 +212,12 @@ def scatter(steps, height=12):
     for at, (_name, probs) in enumerate(steps):
         footer += "-" * len(probs) + "-"
         labels += ("%-*s" % (len(probs) + 1, str(at)))
-    lines.append(footer)
-    lines.append(labels)
-    lines.append("         each block is one step, and within a block the columns are qubits 0 to %d"
-                 % (QUBITS - 1))
+    lines.extend([
+        footer,
+        labels,
+        "         each block is one step, and within a block the columns are qubits 0 to %d"
+            % (QUBITS - 1),
+    ])
     return lines
 
 

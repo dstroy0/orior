@@ -604,12 +604,10 @@ static int parquet_pages_decode(ParquetColumnWalk *walk, const unsigned char *ch
                 return 0;
             }
         }
-        else if ((header.page_type == PARQUET_DATA_PAGE) || (header.page_type == PARQUET_DATA_PAGE_V2))
+        else if (((header.page_type == PARQUET_DATA_PAGE) || (header.page_type == PARQUET_DATA_PAGE_V2)) &&
+                 !parquet_data_page_decode(walk, &header, body))
         {
-            if (!parquet_data_page_decode(walk, &header, body))
-            {
-                return 0;
-            }
+            return 0;
         }
     }
     return 1;

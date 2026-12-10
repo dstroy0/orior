@@ -22,6 +22,20 @@ unsigned int window_tool_named(const GuiWindowCtx *args)
     return g_gui_tools_count;
 }
 
+unsigned int window_dock_named(const GuiWindowCtx *args)
+{
+    static const char *const s_docks[] = {"left", "bottom", "right"};
+    _Static_assert((GUI_TOOL_DOCK_LEFT == 0u) && (GUI_TOOL_DOCK_BOTTOM == 1u) && (GUI_TOOL_DOCK_RIGHT == 2u),
+                   "the docks' words are in the order of the docks");
+    unsigned int dock = 0u;
+    while ((dock < (sizeof(s_docks) / sizeof(s_docks[0]))) &&
+           !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = s_docks[dock]))
+    {
+        dock += 1u;
+    }
+    return dock;
+}
+
 // the switch's next state from its word and where it is `on`
 int window_switch_next(const GuiWindowCtx *args)
 {
@@ -31,15 +45,250 @@ int window_switch_next(const GuiWindowCtx *args)
     return turn_on || (!turn_off && !args->on);
 }
 
+void window_hints_want(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window;
+    cli_servers_panels_hints_want(&(CliServersPanelsCfg){
+        .hints = (window->type_hints ? CLI_HINTS_TYPES : 0u) | (window->parameter_hints ? CLI_HINTS_PARAMETERS : 0u)});
+}
+
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {
-        "sticky-scroll", "smooth-scroll", "flick-scroll",  "past-ends",       "whitespace",    "auto-collapse",
-        "margin-line",   "focus-follows", "profile-view",  "containers-view", "database-view", "comms-view",
-        "pane-open",     "pane-show",     "bracket-pairs", "toolbar",         "float",         "strip-edge"};
+    static const char *const s_view_switches[] = {"sticky-scroll",
+                                                  "smooth-scroll",
+                                                  "flick-scroll",
+                                                  "past-ends",
+                                                  "whitespace",
+                                                  "auto-collapse",
+                                                  "margin-line",
+                                                  "focus-follows",
+                                                  "profile-view",
+                                                  "containers-view",
+                                                  "database-view",
+                                                  "comms-view",
+                                                  "pane-open",
+                                                  "pane-show",
+                                                  "bracket-pairs",
+                                                  "toolbar",
+                                                  "float",
+                                                  "strip-edge",
+                                                  "solo",
+                                                  CLI_POOL_BUDGET_KEY,
+                                                  "find-slow-plugin",
+                                                  GUI_WINDOW_SCHEME_KEY,
+                                                  GUI_WINDOW_SCHEME_SYSTEM_KEY,
+                                                  GUI_WINDOW_TYPE_HINTS_KEY,
+                                                  GUI_WINDOW_PARAMETER_HINTS_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
+}
+
+// the main window's tool by the words: a tool by its name, `jobs` the Runs tool, `window` no name. With no name it is
+// the tool in the side, else the tool in the panel. The count where none is
+EMBED_INLINE unsigned int window_solo_named(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window_read;
+    const char *const word = (args->count != 0u) ? args->words[0] : "";
+    if ((args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "window"))
+    {
+        const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
+        return EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
+    }
+    // the tools displayed are among the tools
+    if ((window->side_menu.displayed >= 0) && !window->side_menu.collapsed)
+    {
+        return (unsigned int)window->side_menu.displayed;
+    }
+    if (window->side_menu.foot >= 0)
+    {
+        return (unsigned int)window->side_menu.foot;
+    }
+    return window->terminal.panel.open ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "terminal")
+                                       : g_gui_tools_count;
+}
+
+// The editor given its room back, and the side free to collapse at rest again
+EMBED_INLINE void window_solo_ended(const GuiWindowCtx *args)
+{
+    args->window->sides.held = 0;
+    EMBED_CALL(gui_frame_displayed.solo, GuiFrameDisplayedCfg, .frame = &args->window->frame,
+               .displayed = GUI_FRAME_SOLO_OFF);
+    // a slide under way takes stages made from the frame as it is now
+    args->window->stages_stale = 1;
+    EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
+    args->window->pending = 1;
+}
+
+// View, Show Only a Tool Window. The tool takes the whole inside, and the editor gets no room. A side tool's pane then
+// stays. The command again for the same tool, or with no word, gives the editor its room back.
+//
+// With the word `window`, the tool floats in a window of its own, and the main window minimizes
+static int window_solo_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int alone =
+        ((args->count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window")) ||
+        ((args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "window"));
+    const int worded =
+        (args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window");
+    if (!alone && !worded && (window->frame.solo != GUI_FRAME_SOLO_OFF))
+    {
+        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    const unsigned int named =
+        EMBED_CALL(window_solo_named, GuiWindowCtx, .window_read = window, .words = args->words, .count = args->count);
+    const int terminal = (named < g_gui_tools_count) &&
+                         EMBED_CALL(window_is, GuiWindowCtx, .name = g_gui_tools[named].name, .key = "terminal");
+    if ((named == g_gui_tools_count) || g_gui_tools[named].menu ||
+        ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[named].name) == NULL) && !terminal))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
+        return 1;
+    }
+    // the part that the tool's pane is in, as the tool docks; the terminal is in the panel at the foot
+    const unsigned int dock = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = named);
+    const int left = dock == GUI_TOOL_DOCK_LEFT;
+    int region = left ? GUI_FRAME_SOLO_SIDE : GUI_FRAME_SOLO_FOOT;
+    region = (dock == GUI_TOOL_DOCK_RIGHT) ? GUI_FRAME_SOLO_RIGHT : region;
+    // the tools' count is far inside what an int represents
+    const int floated = window->floated_tool == (int)named;
+    const int shown =
+        !floated && (left ? ((window->side_menu.displayed == (int)named) && !window->side_menu.collapsed)
+                          : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
+    const int again = !alone && (window->frame.solo == region) && shown;
+    if (window->frame.solo != GUI_FRAME_SOLO_OFF)
+    {
+        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
+    }
+    if (again)
+    {
+        return 1;
+    }
+    if (alone)
+    {
+        if (!floated)
+        {
+            EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = named);
+        }
+        window->minimized_asked += 1u;
+        return 1;
+    }
+    // the tool comes back from its own window, and shows in the main window where it does not
+    if (floated)
+    {
+        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_gui_tools_count);
+    }
+    if (!EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named) ||
+        (left && window->side_menu.collapsed))
+    {
+        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
+    }
+    window->sides.held = region == GUI_FRAME_SOLO_SIDE;
+    EMBED_CALL(gui_frame_displayed.solo, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = region);
+    window->stages_stale = 1;
+    EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+    window->pending = 1;
+    return 1;
+}
+
+// View, Memory Budget. The window's pool takes the MiB of the first word at the next start, and the setting holds them.
+// With no word, the window asks for one. A number past the bounds is a refusal that names the bounds
+static int window_budget_run(const GuiWindowCtx *args)
+{
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = args->window, .name = args->name);
+    }
+    const char *const word = args->words[0];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long mib =
+        cli_text_number(&(CliTextAtSizeCfg){.text = word, .at = 0ULL, .size = size, .end = &end});
+    char text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    const int inside =
+        (size != 0ULL) && (end == size) && (mib >= CLI_POOL_BUDGET_LEAST_MIB) && (mib <= CLI_POOL_BUDGET_MOST_MIB);
+    if (!inside)
+    {
+        cli_message_put(&(CliMessageCfg){
+            .id = "view.memory-budget-bounds",
+            .out = &said,
+            .number_names = (const char *const[]){"u", "u2"},
+            .numbers = (const unsigned long long[]){CLI_POOL_BUDGET_LEAST_MIB, CLI_POOL_BUDGET_MOST_MIB},
+            .number_count = 2u});
+        (void)mmgr_line_finish(&said);
+        cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1});
+        return 1;
+    }
+    char value[24];
+    VerbaLinea number = {value, sizeof(value), 0ULL};
+    mmgr_line_decimal(&number, mib, 1u);
+    (void)mmgr_line_finish(&number);
+    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = CLI_POOL_BUDGET_KEY, .value = value);
+    cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-set",
+                                     .out = &said,
+                                     .number_names = (const char *const[]){"u"},
+                                     .numbers = (const unsigned long long[]){mib},
+                                     .number_count = 1u});
+    mmgr_line_put(&said, cli_message("debug-pane-commands.next-start"));
+    (void)mmgr_line_finish(&said);
+    cli_notice_post(&(CliNoticesCfg){.text = text});
+    return 1;
+}
+
+// the most plugins that the notice of Find the Slow Plugin names
+#define WINDOW_SLOW_PLUGINS_NAMED 5u
+
+// View, Find the Slow Plugin. A notice names the plugins whose code took the most milliseconds since orior started,
+// slowest first. The records go on a temporary cell, which the call gives back before it returns
+static int window_slow_plugins_run(void)
+{
+    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * sizeof(CliScriptsTimed);
+    // Explicit cast reads the temporary cell as the records of time
+    CliScriptsTimed *const timed = (CliScriptsTimed *)g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+    unsigned long long untimed = 0ULL;
+    const unsigned int count =
+        (timed != NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed, .untimed_out = &untimed)
+                        : 0u;
+    char text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&said, cli_message((count != 0u) ? "view.slow-plugins" : "view.slow-plugins-none"));
+    const unsigned int named = (count < WINDOW_SLOW_PLUGINS_NAMED) ? count : WINDOW_SLOW_PLUGINS_NAMED;
+    for (unsigned int at = 0u; at < named; at += 1u)
+    {
+        mmgr_line_put(&said, (at != 0u) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){
+            .id = "view.slow-plugin",
+            .out = &said,
+            .names = (const char *const[]){"id"},
+            .values = (const char *const[]){timed[at].id},
+            .count = 1u,
+            .number_names = (const char *const[]){"spent", "asks", "most"},
+            .numbers = (const unsigned long long[]){timed[at].spent_ms, timed[at].asks, timed[at].most_ms},
+            .number_count = 3u});
+    }
+    if (count > named)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "view.slow-plugins-more",
+                                         .out = &said,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
+                                         .number_count = 1u});
+    }
+    if (untimed != 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "view.slow-plugins-untimed",
+                                         .out = &said,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){untimed},
+                                         .number_count = 1u});
+    }
+    g_platform_guard->buf_release(timed, g_cli_view_owner);
+    (void)mmgr_line_finish(&said);
+    cli_notice_post(&(CliNoticesCfg){.text = text});
+    return 1;
 }
 
 // the View menu's commands with their `words`, `count` of them: 1 where one ran, 0 where `name` is none of them
@@ -96,6 +345,8 @@ int window_view_run(const GuiWindowCtx *args)
         const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
                                   .on = !window->frame.toolbar_hidden);
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
         window->pending = 1;
         return 1;
@@ -108,6 +359,51 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STRIP_EDGE_KEY,
                    .value = window->strip_edge ? "true" : "false");
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_KEY))
+    {
+        // A scheme that the reader names takes the place of the system's. With no word, the scheme that shows turns
+        // to the other. A word that names no scheme is a refusal
+        const int named = args->count != 0u;
+        const int light = named ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "light")
+                                : (window_scheme(window) == GUI_SCHEME_DARK);
+        if (named && !light && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "dark"))
+        {
+            return 0;
+        }
+        window->scheme_chosen = light ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+        window->scheme_follows = 0;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_KEY, .value = light ? "light" : "dark");
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY, .value = "false");
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
+    {
+        window->scheme_follows = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                            .count = args->count, .on = window->scheme_follows);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY,
+                   .value = window->scheme_follows ? "true" : "false");
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_TYPE_HINTS_KEY))
+    {
+        window->type_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                        .on = window->type_hints);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TYPE_HINTS_KEY,
+                   .value = window->type_hints ? "true" : "false");
+        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
+    {
+        window->parameter_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                             .count = args->count, .on = window->parameter_hints);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PARAMETER_HINTS_KEY,
+                   .value = window->parameter_hints ? "true" : "false");
+        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))
@@ -144,6 +440,19 @@ int window_view_run(const GuiWindowCtx *args)
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-slow-plugin"))
+    {
+        return window_slow_plugins_run();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_POOL_BUDGET_KEY))
+    {
+        return EMBED_CALL(window_budget_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                          .count = args->count);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "solo"))
+    {
+        return EMBED_CALL(window_solo_run, GuiWindowCtx, .window = window, .words = args->words, .count = args->count);
     }
     // A tool by its name, the first word, in a window of its own, `jobs` the Runs tool. With no word it is the tool in
     // the side, else the tool in the panel. The floated tool goes back to the main window as the command names it
@@ -1059,7 +1368,8 @@ void window_line_history_step(const GuiWindowCtx *args)
 // Whether `name` is one of the File menu's commands. They make a folder or a repository in the tree, and open a folder
 // or a cloned repository in a window of its own. They begin a project from a template, and keep the tree as one. Then
 // come the trust question, and auto save as a switch and setting. Then the plugins read again and the tree's
-// environment set. Last, a file or a folder from another place added beside the tree, or taken away
+// environment set. Last, a file or a folder from another place added beside the tree or taken away, and the code
+// page of a zip's names
 int window_file_is(const GuiWindowCtx *args)
 {
     static const char *const s_file_commands[] = {
@@ -1068,7 +1378,7 @@ int window_file_is(const GuiWindowCtx *args)
         "trust-tree",  "auto-save",          "auto-save-after",   "format-on-save",
         "trim",        "final-newline",      "reload-plugins",    "environment",
         "open-remote", "open-repository",    "add-file",          "add-folder",
-        "file-remove", "open-workspace"};
+        "file-remove", "open-workspace",     "file-names"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
                       .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
 }

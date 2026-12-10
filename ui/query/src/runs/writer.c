@@ -62,7 +62,8 @@ int query_writer_init(const QueryWriterCtx *args)
             mmgr_line_put(&made, "  orior_qry_writer: the run of ");
             mmgr_line_put(&made, args->writer->qry);
             mmgr_line_put(&made, " is made\n");
-            if (mmgr_line_ok(&made))
+            // the line always fits: its words take 40 bytes, and the .qry is shorter than a path
+            if (mmgr_line_ok(&made)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
             {
                 EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = line,
                            .length = made.at);

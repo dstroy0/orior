@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// busy.h: the busy circle at the foot of the editor, displayed while an ask of the CLI is unanswered, or work it
-// reports on runs, past a wait: a fuse bent into the ring of the regular busy indicator, the fire swirling round it,
-// ash ahead of the fire and the trail burnt behind it, and at its head the burn, five pixels, two lines of three
-// crossing, twitching, pulsing and dithered. A swirl's stages are pictures made once as the circle comes and given back
-// as it goes; a stage's step restores the pixels saved from under the circle and blits the next picture over them
-// (busy.c)
+// busy.h: the busy circle at the foot of the editor. It shows past a wait while an ask of the CLI has no answer, or
+// while work that the CLI reports on runs. It is a fuse bent into the ring of the regular busy indicator, with the fire
+// in a swirl round it. Ash lies ahead of the fire and the burnt trail behind it. At its head is the burn: five pixels,
+// two crossed lines of three that twitch and pulse, dithered.
+//
+// The stages of a swirl are pictures that the call makes once as the circle comes, and gives back as it goes. The step
+// of a stage puts back the saved pixels from under the circle and blits the next picture over them (busy.c)
 #ifndef GUI_WINDOW_BUSY_H
 #define GUI_WINDOW_BUSY_H
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct GuiBusyFrameCfg GuiBusyFrameCfg;
 typedef struct GuiBusyRunningCfg GuiBusyRunningCfg;

@@ -149,7 +149,7 @@ def _check():
 
     # THE NONCE FIELDS ARE READABLE. Build a few and confirm they have peaks to compare, a null
     # below is a real reading and not an empty one.
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The nonce controls cannot run")
         say("")
@@ -185,7 +185,7 @@ def main(argv):
     hash_index = nonce_support_option(argv, "--hash", 1)
     round_index = nonce_support_option(argv, "--round", ROUNDS) - 1
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -231,6 +231,7 @@ def main(argv):
     grid = topology_match.Grid(top)
     bands = topology_match.fair_readings(grid, basis, 200, 400, topology_match.SEED_NULL)
 
+    block = blocks[len(blocks) // 2]
     first_words, _ = build_bend_view.header_words(build_bend_view.header_bytes(block, 0))
     midstate = build_sha_sphere_view.compress(first_words, ROUNDS)
     base = int(block["nonce"]) & MASK

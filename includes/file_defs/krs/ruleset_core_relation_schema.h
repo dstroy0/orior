@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ruleset_core_relation_schema.h: the schema the entries are checked against, the counts, the device maps, and every
+// ruleset_core_relation_schema.h: the schema of the entry check, the counts, the device maps, and every
 // relation read together (ruleset_core_relation.h includes the parts in order)
 #ifndef RULESET_CORE_RELATION_SCHEMA_H
 #define RULESET_CORE_RELATION_SCHEMA_H
@@ -14,8 +14,8 @@ CODEGEN_CORE unsigned int ruleset_core_relation_schema_find(const RulesetCoreRel
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (ruleset_core_equal(&relations->text[name.first], name.length, &relations->schema.characters[names[at].first],
-                               names[at].length))
+        if (ruleset_core_equal(&relations->text[name.first], name.length,
+                               &relations->schema.characters[names[at].first], names[at].length))
         {
             return at;
         }

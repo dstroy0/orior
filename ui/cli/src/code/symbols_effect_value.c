@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_effect_value.c: the integer a condition's leaves give, read by the roles their grammar names: numbers in the
-// base their leaves name, operators by how tightly they bind, `defined`, and names as the values of the macros they
-// name, a macro called with arguments expanded by the roles of its value's leaves, brackets and separators by the
-// roles their grammar names, and each operator doing the operation its grammar names. Nothing of a language is read
-// here but by its plugin's grammar
+// symbols_effect_value.c: the integer that the leaves of a condition give, as the roles of their grammar decide. A
+// number takes the base that its leaves name, and an operator binds as tightly as its grammar says. `defined` and a
+// name read as the value of the macro that they name. A macro call with arguments expands by the roles of the leaves of
+// its value. Brackets and separators follow the roles of their grammar, and each operator does the operation that its
+// grammar names. Only the grammar of a plugin tells this file about a language
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "symbols_internal.h"
 
-// A condition being read: the walk, its leaves, how many, the one at hand, and how many macros deep the reading is
+// A condition that the file reads: the walk, its leaves, their count, the leaf at hand, and how many macros deep the
+// read is
 typedef struct
 {
     CliEffect *effect;
@@ -20,8 +21,8 @@ typedef struct
     unsigned int at;
     unsigned int through;
 } CliEffectReadState;
-// The leaves a call's value is made of as it is expanded, how many and the capacity; and the texts of leaves joined,
-// whose places a joined leaf's text is read from once every leaf is put; all in one cell
+// The leaves that make the value of a call as the call expands, their count and the capacity. Also the texts of the
+// joined leaves: a joined leaf reads its text from them once each leaf has its place. One cell holds all of it
 typedef struct
 {
     CliEffectToken *token;
@@ -31,7 +32,7 @@ typedef struct
     unsigned int *joined_at;
     int refused;
 } CliEffectCalled;
-// the max arguments of one call read, the max leaves one call's value is made of, and the bytes of its joined texts
+// the max arguments that one call reads, the max leaves of the value of one call, and the bytes of its joined texts
 #define CLI_EFFECT_ARGUMENTS 64u
 #define CLI_EFFECT_CALLED_MAX 4096u
 #define CLI_EFFECT_JOINED_CAPACITY (64ULL << 10u)
@@ -95,7 +96,7 @@ EMBED_INLINE long long cli_effect_number(const SymbolsEffectValueCtx *args)
             value = (value * args->token->base) + digit;
         }
     }
-    // a condition's integer is read as the widest signed one, its high bit its sign
+    // the integer of a condition is the widest signed one, and its high bit is its sign
     return (long long)value;
 }
 
@@ -156,9 +157,10 @@ EMBED_INLINE void cli_effect_called_join(const SymbolsEffectValueCtx *args)
     args->called->joined_at[args->called->count - 1u] = at;
 }
 
-// the arguments of a call, its bracket the leaf at hand: each the leaves between separators at its depth, up to the
-// bracket that closes it, `first` and `end` each argument's first leaf and the one after its last; how many, the
-// reading moved past the closing bracket, or CLI_EFFECT_ARGUMENTS + 1 where the bracket is not closed
+// the arguments of a call whose bracket is the leaf at hand. An argument is the leaves between separators at its depth,
+// up to the bracket that closes the call. `first` and `end` hold the first leaf of each argument and the leaf after
+// its last. The return is their count, and the read moves past the closing bracket. The return is
+// CLI_EFFECT_ARGUMENTS + 1 where no bracket closes the call
 EMBED_INLINE unsigned int cli_effect_arguments(const SymbolsEffectValueCtx *args)
 {
     args->read_state->at += 1u;
@@ -222,10 +224,10 @@ EMBED_INLINE unsigned int cli_effect_parameter(const SymbolsEffectValueCtx *args
     return CLI_EFFECT_ARGUMENTS;
 }
 
-// the value of a call of the macro `macro`, its bracket the leaf at hand: the macro's value with each name of a
-// parameter made the leaves of the argument at its place, a leaf named `rest` made the arguments past the parameters
-// with the leaves between them, a leaf named `join` joining the leaves about it into one, and one named `quote` making
-// the leaf after it a string; read as a condition one macro deeper
+// the value of a call of the macro `macro`, whose bracket is the leaf at hand. The value of the macro gives the leaves.
+// Each name of a parameter becomes the leaves of the argument at its place. A leaf named `rest` becomes the arguments
+// past the parameters, with the leaves between them. A leaf named `join` joins the leaves about it into one, and one
+// named `quote` makes the leaf after it a string. The call reads the result as a condition, one macro deeper
 EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
 {
     CliEffect *const effect = args->read_state->effect;
@@ -294,8 +296,8 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
         }
         else if ((param != CLI_EFFECT_ARGUMENTS) || rest)
         {
-            // a parameter no argument is given for, or the arguments past the parameters where none is, is for
-            // no leaf
+            // a parameter with no argument, or the arguments past the parameters where there are none, give no
+            // leaf
             continue;
         }
         if (quoting)
@@ -335,9 +337,9 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
     return result;
 }
 
-// the value of the macro the name at `token` names: its value's leaves read as a condition one macro deeper, a macro
-// called with arguments expanded where a bracket follows it and 0 where none does; 0 for a name of no macro, or where
-// the reading is CLI_EFFECT_THROUGH macros deep
+// the value of the macro that the name at `token` names. The leaves of its value read as a condition, one macro deeper.
+// A macro with arguments expands where a bracket follows it, and gives 0 where none does. The value is 0 for a name of
+// no macro, and 0 where the read is CLI_EFFECT_THROUGH macros deep
 EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
 {
     const CliEffectToken *token = args->token;
@@ -368,7 +370,7 @@ EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
 }
 
 // one value and the operators before it: a bracketed condition, `defined` with a name or a bracketed name, a number,
-// or a name; an operator before a value applied to it as its symbol writes
+// or a name. An operator before a value applies to it as its symbol writes
 static long long cli_effect_unary(const SymbolsEffectValueCtx *args)
 {
     while ((args->read_state->at < args->read_state->count) &&
@@ -442,8 +444,9 @@ static long long cli_effect_unary(const SymbolsEffectValueCtx *args)
                : 0LL;
 }
 
-// the values joined by the operators that bind at least as tightly as `min`, each read with those that bind more
-// tightly first, each operator doing the operation its grammar names, 0 for one it names none of
+// the values that the operators join, where each operator binds at least as tightly as `min`. The call reads those
+// that bind more tightly first. Each operator does the operation that its grammar names, and gives 0 where it names
+// none
 static long long cli_effect_binary(const SymbolsEffectValueCtx *args)
 {
     long long left = cli_effect_unary(args);
@@ -569,8 +572,8 @@ static long long cli_effect_binary(const SymbolsEffectValueCtx *args)
     return left;
 }
 
-// a whole condition: the values and operators, and a leaf named `choice` after them choosing between the condition
-// after it, to the leaf named `otherwise` that closes it, and the condition after that one
+// a whole condition: the values and the operators. A leaf named `choice` after them chooses between the condition after
+// it, up to the leaf named `otherwise`, and the condition after that one
 static long long cli_effect_condition(const SymbolsEffectValueCtx *args)
 {
     const long long chosen =

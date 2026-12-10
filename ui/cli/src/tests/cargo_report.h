@@ -16,7 +16,7 @@ typedef struct CliCargoReportSizeOutCfg CliCargoReportSizeOutCfg;
 typedef struct CliCargoReportSizeTextPathCfg CliCargoReportSizeTextPathCfg;
 typedef struct CliCargoReportCfg CliCargoReportCfg;
 
-// a line of the harness's own, `test name ... ok`. That is the test's name as its start and size in the line, and
+// a line of the harness's own, `test name ... ok`. It gives the test's name as its start and size in the line, and
 // `passed`, `failed` or `skipped`. 1, or 0 where the line is no result
 int cli_cargo_result_line(const CliCargoReportLineCfg *args);
 

@@ -5,30 +5,35 @@
 
     python utils/maint/engine/measure_check.py [--trials N]
 
-The noisy half of the query protocol. Six checks, each one isolating a claim chain slicing rests
-on. Every number below is produced by the run and none is quoted from anywhere.
+The noisy half of the query protocol. Six checks, and each one isolates one claim under the slice
+of a chain. The run makes each number below, and none comes from a quote.
 
-    1  slicing a chain by adjacent cuts, against the noise floor
-    2  how far repetition carries check 1, steered: a level that orders no more pairs ends it
-    3  permuted subsets against the prefix ladder at one measurement budget
-    4  one ask per link against a known order of covering asks
-    5  a known order against a drawn one, where a bad draw has nowhere to hide
-    6  whether the costs add, what notices when they do not, and what repairs it
+    1  a slice of a chain by adjacent cuts, against the noise floor.
 
-Everything here is about speed and nothing here reaches a correctness result.
-`utils/maint/engine/order_check.py` holds the noiseless half as checks 7 through 12, and the separation
-between the two files is the separation the two stages buy.
+    2  how far repetition carries check 1, steered: a level that orders no more pairs ends it.
 
-EVERY VALUE IS THREE INTEGERS: a quotient, a remainder and a divisor, the value q + r/d with
-0 <= r < d. Integer adds and integer division move them, and every operation carries its remainder
-forward. Nothing is rounded at any width. No floating point value is formed anywhere here. The
-noise is a sum of fair coins, every solve is fraction-free integer elimination, and a spread is retained
-as its square. No root is taken. Each figure prints its quotient and its remainder over its
-divisor, and every figure is written in full to build/engine/measure_check.tsv.
+    3  permuted subsets against the prefix ladder at one measurement budget.
 
-THE UNIT HERE IS THE FLOOR. Every cost is quoted in floors, and the noise's square is one floor
-squared by construction. No absolute figure is written in. The plan's own ratio sets the rest:
-one operation sits under the floor, and a chain of fifteen clears it.
+    4  one ask per link against a known order of asks that cover.
+
+    5  a known order against a drawn one, where a bad draw has nowhere to hide.
+
+    6  whether the costs add, what notices when they do not, and what repairs it.
+
+All here is about speed, and nothing here reaches a correctness result.
+`utils/maint/engine/order_check.py` holds the noiseless half as checks 7 through 12. The split of the
+two files is the split that the two stages buy.
+
+EACH VALUE IS THREE INTEGERS: a quotient, a remainder and a divisor, the value q + r/d with
+0 <= r < d. Integer adds and integer division move them, and each operation carries its remainder
+forward. Nothing rounds at any width, and no floating point value forms anywhere here. The noise is a
+sum of fair coins, and each solve is fraction-free integer elimination. A spread stays as its square,
+and no root comes into it. Each figure prints its quotient and its remainder over its divisor, and the
+run writes each figure in full to build/engine/measure_check.tsv.
+
+THE UNIT HERE IS THE FLOOR. Each cost is in floors, and the square of the noise is one floor squared
+by construction. No absolute figure goes in. The plan's own ratio sets the rest: one operation sits
+under the floor, and a chain of fifteen clears it.
 """
 
 import math
@@ -47,8 +52,8 @@ UNIT = 6400
 COINS = 256
 COIN = 400
 
-# Per-link costs are drawn across this band, in units. Centred on the floor, because a single
-# operation sitting under it is the case that makes slicing hard.
+# The draws of per-link costs cover this band, in units. Centered on the floor, because a single
+# operation under it is the case that makes a slice hard.
 BAND = (UNIT // 2, (3 * UNIT) // 2)
 
 # The contention a pair adds, in hundredths of a floor.
@@ -156,9 +161,9 @@ def exact(value):
 def show(value, places=4):
     """The quotient, and the remainder over the divisor beside it.
 
-    A divisor too long to print is carried on by long division for `places` more digits of the
-    quotient, each one an integer division whose remainder carries to the next, and the remainder
-    still located is named by the length of its divisor.
+    For a divisor too long to print, long division goes on for `places` more digits of the quotient.
+    Each one is an integer division whose remainder carries to the next. The length of its divisor
+    names the remainder that stays.
     """
     if value.r == 0:
         return str(value.q)
@@ -230,11 +235,11 @@ def first_least(values):
 
 
 def ladder_read(truth, rng, repeats=1):
-    """Per-link costs recovered from prefix cuts, the way the plan writes slicing today.
+    """Per-link costs recovered from prefix cuts, as the plan writes a slice today.
 
     Cut k measures the first k links `repeats` times over, summed. The per-link cost is the
-    difference between neighboring cuts, and that difference carries the noise of both. Each
-    reading comes back as a count of units over `repeats`.
+    difference between adjacent cuts, and that difference carries the noise of both. Each reading
+    comes back as a count of units over `repeats`.
     """
     seen = []
     cut = 0
@@ -288,7 +293,7 @@ def columns_of(masks, links):
 
 
 def normal_system(masks, seen, links, square=False):
-    """The normal equations of a covering design, and with `square` a column for the count covered, squared."""
+    """The normal equations of a covering design, and with `square` a column for the squared count."""
     columns = columns_of(masks, links)
     matrix = [[(columns[row] & columns[col]).bit_count() for col in range(links)] for row in range(links)]
     rhs = [sum(seen[run] for run in range(len(masks)) if (columns[link] >> run) & 1) for link in range(links)]
@@ -306,16 +311,16 @@ def covered_sum(mask, costs):
 
 
 def subset_squares(truth, rng, runs):
-    """Per-link costs recovered from permuted subsets, solved as one system, and the squared error in floors squared.
+    """Per-link costs from permuted subsets, solved as one system, and the squared error in floors squared.
 
-    Each run measures the sum over a random half of the links and carries one measurement's noise.
-    Nothing is differenced. The noise spreads across the whole design in place of landing twice on
-    every link.
+    Each run measures the sum over a random half of the links, and carries the noise of one
+    measurement. No difference comes into it. The noise spreads across the whole design, and does
+    not land twice on each link.
     """
     masks = []
     for _ in range(runs):
         mask = rng.getrandbits(LINKS)
-        # A run measuring nothing constrains nothing. Give it one link so the system stays solvable.
+        # A run that measures nothing constrains nothing. Give it one link, and the system stays solvable.
         masks.append(mask if mask != 0 else 1 << rng.randrange(LINKS))
     seen = [covered_sum(mask, truth) + noise(rng, 1) for mask in masks]
     matrix, rhs = normal_system(masks, seen, LINKS)
@@ -329,7 +334,7 @@ def percent(part, whole):
 
 
 def check_adjacent(say, rng, trials):
-    """1. Adjacent differencing puts the noise above the signal it is trying to read."""
+    """1. Adjacent differences put the noise above the signal that they try to read."""
     say("1. SLICING BY ADJACENT CUTS")
     say("   A chain of %d links, each drawn in [1/2, 3/2] floors." % LINKS)
     say("")
@@ -371,11 +376,10 @@ def check_adjacent(say, rng, trials):
 def check_repetition(say, rng, trials):
     """2. Repetition fixes check 1, and the descent through repeat counts says how far it carries.
 
-    The steering the engine does, put to repetition. One population of chains is retained, and each
-    level reads every chain again at more repeats. The pairs a level orders wrongly are the ones
-    still located, and a level counts only when it leaves strictly fewer located than the level
-    above it. The first level that does not prune ends the descent, and every level below it is
-    destroyed with it.
+    The steer of the engine, put to repetition. One population of chains stays, and each level reads
+    each chain again at more repeats. The pairs that a level orders wrongly are the ones still open. A
+    level counts only when it leaves strictly fewer open than the level above it. The first level that
+    does not prune ends the descent, and each level below it goes with it.
     """
     say("2. HOW FAR REPETITION CARRIES")
     say("")
@@ -466,23 +470,22 @@ def check_subsets(say, rng, trials):
 def known_order(links):
     """The known order of asks for a chain of `links`, where links + 1 is a power of two.
 
-    Ask r covers link c where (r + 1) & (c + 1) has an odd count of ones: a Hadamard matrix one
-    larger with its first row and column dropped, which leaves every ask covering half the links
-    and every two asks overlapping on a quarter. Nothing is drawn. The order is fixed, reproducible
-    from the link count alone, and carries no record beyond that count. Each ask is a bit set over
-    the links.
+    Ask r covers link c where (r + 1) & (c + 1) has an odd count of ones. That is a Hadamard matrix
+    one larger, with its first row and column dropped. Each ask then covers half the links, and each
+    two asks overlap on a quarter. Nothing comes from a draw. The order never changes, it is reproducible from
+    the link count alone, and carries no record past that count. Each ask is a bit set over the links.
     """
     return [sum(1 << link for link in range(links) if (((ask + 1) & (link + 1)).bit_count() & 1)) for ask in range(links)]
 
 
 def known_solve(order, seen, links):
-    """Every link's cost times (links + 1), exactly: 4 times what the asks covering it read, less twice them all."""
+    """The cost of each link times (links + 1), exactly: 4 times the reads of its asks, less twice them all."""
     every = sum(seen)
     return [(4 * sum(seen[ask] for ask in range(links) if (order[ask] >> link) & 1)) - (2 * every) for link in range(links)]
 
 
 def check_carrier_gain(say, rng, trials):
-    """4. Asking in a known order against asking one link at a time, at one budget."""
+    """4. Asks in a known order against asks one link at a time, at one budget."""
     say("4. ONE ASK PER LINK AGAINST A KNOWN ORDER OF ASKS")
     say("")
     say("   Both spend one ask per link. One asks about a single link each time. The other asks")
@@ -585,7 +588,7 @@ def check_known_against_drawn(say, rng, trials):
 
 
 def half_and_half(links, runs, rng):
-    """Asks each covering about half the links."""
+    """Asks that each cover about half the links."""
     masks = []
     for _ in range(runs):
         mask = rng.getrandbits(links)
@@ -601,10 +604,10 @@ def size_swept(links, runs, rng):
 def contended(hundredths, builder, runs, rng, with_term):
     """One pass where the links contend, solved with and without a term for the contention.
 
-    Contention over a set grows as the square of how many links the set covers. The links
-    themselves grow as the count. A solve carrying a squared-count column can tell the two apart
-    and a solve without one cannot. A pair contends by a draw of 0 to 16 sixteenths of
-    `hundredths` hundredths of a floor, which is 4 * hundredths * draw units.
+    Contention over a set grows as the square of the count of links that the set covers. The links
+    themselves grow as the count. A solve with a squared-count column can tell the two apart, and a
+    solve without one cannot. A pair contends by a draw of 0 to 16 sixteenths of `hundredths`
+    hundredths of a floor, which is 4 * hundredths * draw units.
     """
     truth = truth_of(rng)
     cross = [[0] * LINKS for _ in range(LINKS)]

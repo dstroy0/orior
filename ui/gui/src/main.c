@@ -9,6 +9,7 @@
 // it does.
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/command_line.h"
+#include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/machine/overseer.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "system.h"
@@ -154,6 +155,7 @@ static void main_displayed(const GuiEachDisplayedCfg *args)
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
+// a change of the system's wish for less motion or of its scheme: the view gets both as they are now
 static void main_motion(void *context)
 {
     (void)context;
@@ -161,6 +163,10 @@ static void main_motion(void *context)
         .type = CLI_VIEW_EVENT_MOTION,
         .flag = EMBED_CALL(gui_system_position.motion_reduce, GuiSystemPositionCfg, .system_read = s_system)};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
+    const CliViewEvent scheme = {
+        .type = CLI_VIEW_EVENT_SCHEME,
+        .flag = EMBED_CALL(gui_system_position.scheme_light, GuiSystemPositionCfg, .system_read = s_system)};
+    cli_view_event(&(CliViewThreadCfg){.event = &scheme});
 }
 
 // Preferences' window opened in the middle of the main window at the size asked, no taller than the main window. The
@@ -389,6 +395,12 @@ static void main_err(const MainCtx *args)
     mmgr_line_ch(&line, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
+}
+
+// the window's pool at the budget that its setting asks for, View's Memory Budget
+unsigned long long program_pool_bytes(void)
+{
+    return cli_pool_budget_bytes();
 }
 
 int program_main(int word_count, char **words)

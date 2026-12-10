@@ -67,7 +67,8 @@ def seat_tightest(units):
     return numpy.asarray([seating[unit] for unit in units], dtype=numpy.int64), len(ranked)
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     gathered = []

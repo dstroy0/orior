@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// font.h: a TrueType font read and drawn (font.c reads it, font_outline.c outlines and draws a glyph): its tables
-// read from a .ttf or the first font of a .ttc, a character found by its cmap, a glyph's outline read from glyf,
-// simple or made of other glyphs, its quadratic curves cut into short lines, and the lines passed to the one
-// rasterizer (../coverage/coverage.h) for each pixel's share of the glyph. The font's bytes and the ranges of its
-// character map are the caller's: a font is read over the file the caller holds
+// font.h: a TrueType font, read and drawn (font.c reads it, font_outline.c outlines and draws a glyph). Its tables come
+// from a .ttf or the first font of a .ttc, and its cmap finds a character. The outline of a glyph comes from glyf,
+// simple or made of other glyphs. Its quadratic curves become short lines, and the lines go to the one rasterizer
+// (../coverage/coverage.h) for the share of each pixel in the glyph. The bytes of the font and the ranges of its
+// character map are the caller's. The read of a font goes over the file that the caller holds
 #ifndef FONT_H
 #define FONT_H
 #include "embed_dispatch_layout.h"

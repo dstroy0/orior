@@ -3,7 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
+#include "includes/platform/platform_internal.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/job_ring.h"
+#include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -14,6 +17,14 @@ extern void test_every_file_is_listing_in_order(void);
 extern void test_another_tree_lists_no_files(void);
 extern void test_the_checks_memory_is_sized_to_its_files(void);
 extern void test_stopping_the_check_releases_its_memory(void);
+extern void test_a_check_whose_cells_the_pool_refuses_does_not_begin(void);
+extern void test_the_checkers_check_each_file_pushed_once_and_report_how_far(void);
+extern void test_files_that_wait_while_the_check_stops_are_not_checked(void);
+extern void test_a_file_the_editor_changes_goes_first_while_the_check_is_on(void);
+extern void test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added(void);
+extern void test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing(void);
+extern void test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing(void);
+extern void test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers(void);
 
 
 /*=======Mock Management=====*/
@@ -93,17 +104,41 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_stopping_the_check_releases_its_memory");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_check_whose_cells_the_pool_refuses_does_not_begin");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_checkers_check_each_file_pushed_once_and_report_how_far");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_files_that_wait_while_the_check_stops_are_not_checked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_the_editor_changes_goes_first_while_the_check_is_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_check/test_servers_check.c");
-  run_test(test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done, "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", 83);
-  run_test(test_every_file_is_listing_in_order, "test_every_file_is_listing_in_order", 172);
-  run_test(test_another_tree_lists_no_files, "test_another_tree_lists_no_files", 190);
-  run_test(test_the_checks_memory_is_sized_to_its_files, "test_the_checks_memory_is_sized_to_its_files", 198);
-  run_test(test_stopping_the_check_releases_its_memory, "test_stopping_the_check_releases_its_memory", 203);
+  run_test(test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done, "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", 240);
+  run_test(test_every_file_is_listing_in_order, "test_every_file_is_listing_in_order", 329);
+  run_test(test_another_tree_lists_no_files, "test_another_tree_lists_no_files", 347);
+  run_test(test_the_checks_memory_is_sized_to_its_files, "test_the_checks_memory_is_sized_to_its_files", 355);
+  run_test(test_stopping_the_check_releases_its_memory, "test_stopping_the_check_releases_its_memory", 360);
+  run_test(test_a_check_whose_cells_the_pool_refuses_does_not_begin, "test_a_check_whose_cells_the_pool_refuses_does_not_begin", 460);
+  run_test(test_the_checkers_check_each_file_pushed_once_and_report_how_far, "test_the_checkers_check_each_file_pushed_once_and_report_how_far", 469);
+  run_test(test_files_that_wait_while_the_check_stops_are_not_checked, "test_files_that_wait_while_the_check_stops_are_not_checked", 512);
+  run_test(test_a_file_the_editor_changes_goes_first_while_the_check_is_on, "test_a_file_the_editor_changes_goes_first_while_the_check_is_on", 538);
+  run_test(test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added, "test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added", 554);
+  run_test(test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing, "test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing", 584);
+  run_test(test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing, "test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing", 622);
+  run_test(test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers, "test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers", 643);
 
   return UNITY_END();
 }

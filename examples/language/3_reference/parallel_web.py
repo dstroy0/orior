@@ -67,7 +67,8 @@ MORE = {
 }
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     families = dict(FAMILY)
     families.update(MORE)
@@ -142,30 +143,29 @@ def report_families(out, rows, families, only, label):
     names = sorted(holding)
     if len(names) < 6:
         return
-    if True:
-        middles = {name: numpy.mean(numpy.stack(holding[name]), axis=0) for name in names}
+    middles = {name: numpy.mean(numpy.stack(holding[name]), axis=0) for name in names}
 
-        agreed = 0
-        scored = 0
-        misplaced = []
-        for name in names:
-            here = families.get(name)
-            if here is None:
-                continue
-            if sum(1 for other in names if families.get(other) == here) < 2:
-                continue
-            scored += 1
-            nearest = min((float(numpy.linalg.norm(middles[name] - middles[other])), other)
-                          for other in names if other != name)[1]
-            if families.get(nearest) == here:
-                agreed += 1
-            else:
-                misplaced.append((name, nearest, families.get(nearest, "unknown")))
-        out.write("\n  the %s, over %s: %d of %d languages with a relative sit nearest one\n"
-                  % (label, "the languages the books also hold" if only else "every language here",
-                     agreed, scored))
-        for name, nearest, family in misplaced[:6]:
-            out.write("    %-14s went to %-14s which is %s\n" % (name, nearest, family))
+    agreed = 0
+    scored = 0
+    misplaced = []
+    for name in names:
+        here = families.get(name)
+        if here is None:
+            continue
+        if sum(1 for other in names if families.get(other) == here) < 2:
+            continue
+        scored += 1
+        nearest = min((float(numpy.linalg.norm(middles[name] - middles[other])), other)
+                      for other in names if other != name)[1]
+        if families.get(nearest) == here:
+            agreed += 1
+        else:
+            misplaced.append((name, nearest, families.get(nearest, "unknown")))
+    out.write("\n  the %s, over %s: %d of %d languages with a relative sit nearest one\n"
+              % (label, "the languages the books also hold" if only else "every language here",
+                 agreed, scored))
+    for name, nearest, family in misplaced[:6]:
+        out.write("    %-14s went to %-14s which is %s\n" % (name, nearest, family))
 
 
 if __name__ == "__main__":

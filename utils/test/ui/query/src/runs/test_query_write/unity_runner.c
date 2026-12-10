@@ -3,7 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/tables_internal.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -19,6 +22,16 @@ extern void test_a_languages_files_not_there_are_reported(void);
 extern void test_the_bridges_writer_is_over_the_rulesets_named_or_all(void);
 extern void test_the_rulesets_and_the_machine_files_writers_are_read(void);
 extern void test_no_other_writer_is_read(void);
+extern void test_flags_that_are_unknown_have_no_word_or_lead_with_another_are_read_so(void);
+extern void test_words_past_a_querys_room_are_dropped(void);
+extern void test_a_query_table_with_no_bridge_reports_it(void);
+extern void test_the_bridge_is_written_over_the_default_rulesets_or_those_named(void);
+extern void test_the_bridge_takes_its_room_of_rulesets_and_drops_the_rest(void);
+extern void test_the_bridge_is_not_written_where_a_step_fails(void);
+extern void test_the_rulesets_and_the_machine_files_writers_run_over_the_parts_files(void);
+extern void test_a_parts_writer_does_not_run_where_a_step_fails(void);
+extern void test_a_query_writes_the_bridge_over_its_languages_then_puts_its_pairs_to_the_part(void);
+extern void test_a_query_whose_words_are_refused_writes_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -108,22 +121,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_no_other_writer_is_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_flags_that_are_unknown_have_no_word_or_lead_with_another_are_read_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_words_past_a_querys_room_are_dropped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_table_with_no_bridge_reports_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bridge_is_written_over_the_default_rulesets_or_those_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bridge_takes_its_room_of_rulesets_and_drops_the_rest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bridge_is_not_written_where_a_step_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_rulesets_and_the_machine_files_writers_run_over_the_parts_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parts_writer_does_not_run_where_a_step_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_writes_the_bridge_over_its_languages_then_puts_its_pairs_to_the_part");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_whose_words_are_refused_writes_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_query_write/test_query_write.c");
-  run_test(test_a_query_reads_two_languages, "test_a_query_reads_two_languages", 107);
-  run_test(test_a_query_reads_two_languages_and_a_part, "test_a_query_reads_two_languages_and_a_part", 115);
-  run_test(test_a_query_reads_the_windows_flags_and_dry, "test_a_query_reads_the_windows_flags_and_dry", 123);
-  run_test(test_words_not_a_querys_are_refused, "test_words_not_a_querys_are_refused", 131);
-  run_test(test_a_dry_query_needs_a_part_for_its_pairs, "test_a_dry_query_needs_a_part_for_its_pairs", 144);
-  run_test(test_a_parts_files_not_there_are_reported, "test_a_parts_files_not_there_are_reported", 151);
-  run_test(test_a_languages_files_not_there_are_reported, "test_a_languages_files_not_there_are_reported", 162);
-  run_test(test_the_bridges_writer_is_over_the_rulesets_named_or_all, "test_the_bridges_writer_is_over_the_rulesets_named_or_all", 173);
-  run_test(test_the_rulesets_and_the_machine_files_writers_are_read, "test_the_rulesets_and_the_machine_files_writers_are_read", 185);
-  run_test(test_no_other_writer_is_read, "test_no_other_writer_is_read", 196);
+  run_test(test_a_query_reads_two_languages, "test_a_query_reads_two_languages", 113);
+  run_test(test_a_query_reads_two_languages_and_a_part, "test_a_query_reads_two_languages_and_a_part", 121);
+  run_test(test_a_query_reads_the_windows_flags_and_dry, "test_a_query_reads_the_windows_flags_and_dry", 129);
+  run_test(test_words_not_a_querys_are_refused, "test_words_not_a_querys_are_refused", 137);
+  run_test(test_a_dry_query_needs_a_part_for_its_pairs, "test_a_dry_query_needs_a_part_for_its_pairs", 150);
+  run_test(test_a_parts_files_not_there_are_reported, "test_a_parts_files_not_there_are_reported", 157);
+  run_test(test_a_languages_files_not_there_are_reported, "test_a_languages_files_not_there_are_reported", 168);
+  run_test(test_the_bridges_writer_is_over_the_rulesets_named_or_all, "test_the_bridges_writer_is_over_the_rulesets_named_or_all", 179);
+  run_test(test_the_rulesets_and_the_machine_files_writers_are_read, "test_the_rulesets_and_the_machine_files_writers_are_read", 191);
+  run_test(test_no_other_writer_is_read, "test_no_other_writer_is_read", 202);
+  run_test(test_flags_that_are_unknown_have_no_word_or_lead_with_another_are_read_so, "test_flags_that_are_unknown_have_no_word_or_lead_with_another_are_read_so", 215);
+  run_test(test_words_past_a_querys_room_are_dropped, "test_words_past_a_querys_room_are_dropped", 234);
+  run_test(test_a_query_table_with_no_bridge_reports_it, "test_a_query_table_with_no_bridge_reports_it", 255);
+  run_test(test_the_bridge_is_written_over_the_default_rulesets_or_those_named, "test_the_bridge_is_written_over_the_default_rulesets_or_those_named", 415);
+  run_test(test_the_bridge_takes_its_room_of_rulesets_and_drops_the_rest, "test_the_bridge_takes_its_room_of_rulesets_and_drops_the_rest", 430);
+  run_test(test_the_bridge_is_not_written_where_a_step_fails, "test_the_bridge_is_not_written_where_a_step_fails", 442);
+  run_test(test_the_rulesets_and_the_machine_files_writers_run_over_the_parts_files, "test_the_rulesets_and_the_machine_files_writers_run_over_the_parts_files", 455);
+  run_test(test_a_parts_writer_does_not_run_where_a_step_fails, "test_a_parts_writer_does_not_run_where_a_step_fails", 473);
+  run_test(test_a_query_writes_the_bridge_over_its_languages_then_puts_its_pairs_to_the_part, "test_a_query_writes_the_bridge_over_its_languages_then_puts_its_pairs_to_the_part", 524);
+  run_test(test_a_query_whose_words_are_refused_writes_nothing, "test_a_query_whose_words_are_refused_writes_nothing", 541);
 
   return UNITY_END();
 }

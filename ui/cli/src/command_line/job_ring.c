@@ -9,7 +9,7 @@
 static _Thread_local char t_mark;
 
 // whether this thread holds the claim of `ring`
-static int job_ring_claimed(CliJobRing *ring)
+static int job_ring_claimed(const CliJobRing *ring)
 {
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &ring->claim) ==
            (embed_atomic_word_value)(embed_word)&t_mark;
@@ -84,6 +84,7 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
         {
             while (job_ring_one(ring))
             {
+                // each pass runs one job of the ring, and the claim holds until no job waits
             }
             EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &ring->claim, .value = 0u);
             EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &ring->wake);

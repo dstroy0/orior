@@ -3,8 +3,8 @@
 // kqr_record_queries.c: a query and a sample as the record stores them. It holds an answer's name, and the read, the
 // write, the hash and the store of a query's identity. It finds the record of an identity, and gives the words of a
 // query and a sample. It also puts a record with its who, writes the marks, opens the record and indexes the queries
-#include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"

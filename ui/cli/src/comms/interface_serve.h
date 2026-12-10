@@ -19,7 +19,7 @@ typedef struct CliIpcServeErrorCfg CliIpcServeErrorCfg;
 #define CLI_IPC_ENTRIES_SHIFT 7u
 #define CLI_IPC_ENTRIES (1u << CLI_IPC_ENTRIES_SHIFT)
 #define CLI_IPC_LISTENS 32u
-// the bytes the joined processes' rings' slots take, the joined part of the rings block
+// the bytes of the places of the rings of the joined processes, their part of the block of rings
 #define CLI_INTERFACE_JOINED_RING_BYTES                                                                                \
     ((unsigned long long)CLI_IPC_JOINED * CLI_IPC_ENTRIES * sizeof(EmbedTicketRingSlot))
 #define CLI_IPC_SERVE_ANSWER (CLI_ERR_MSG_MAX_LEN + CLI_NAME_MAX_LEN + 8u)
@@ -28,11 +28,11 @@ typedef struct CliIpcServeErrorCfg CliIpcServeErrorCfg;
 // among the places, and how many of its two threads go on. Also its end and the process at the other end, its key, and
 // the frame read.
 //
-// Also the messages queued for it on a ticket ring. Any thread takes a ticket and pushes the entry of its slot. The
-// writer of the end pops them in the order of their tickets. Then the ring's turnstiles and slots, the next ticket
-// taken and the next popped. Also the answer that its reader has for the writer, whether one waits, and the wake of the
-// two threads. Also whether its reader goes on, whether its end still takes writes, the listeners it owns, and its two
-// threads.
+// Also the messages queued for it on a ticket ring. Any thread takes a ticket and pushes the entry of its place. The
+// writer of the end pops them in the order of their tickets. Then the turnstiles and places of the ring, the next
+// ticket taken and the next popped. Also the answer that its reader has for the writer, whether one waits, and the wake
+// of the two threads. Also whether its reader goes on, whether its end still takes writes, the listeners it owns, and
+// its two threads.
 //
 // The end has one writer, the thread that sends the messages, which writes the reader's answers too. Thus a frame never
 // falls inside another

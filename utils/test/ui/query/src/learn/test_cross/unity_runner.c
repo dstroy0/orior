@@ -3,7 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/tables_internal.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -12,6 +15,19 @@ extern void tearDown(void);
 extern void test_the_cross_has_no_base_where_none_is_named(void);
 extern void test_the_cross_reads_its_base(void);
 extern void test_a_base_not_written_as_the_cross_reads_it_is_refused(void);
+extern void test_the_cross_refuses_words_that_name_no_base_and_starts_nothing(void);
+extern void test_the_cross_stops_where_a_program_or_its_run_is_missing(void);
+extern void test_a_run_joined_crosses_its_own_questions_and_names_its_report(void);
+extern void test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names(void);
+extern void test_a_new_run_in_a_tree_with_no_crystal_names_none_to_the_latest(void);
+extern void test_a_carried_line_too_long_for_its_line_is_not_printed(void);
+extern void test_a_new_run_stops_where_its_latest_run_or_list_is_not_found(void);
+extern void test_a_new_run_stops_where_its_list_codes_or_forms_are_not_carried(void);
+extern void test_the_run_stops_where_its_questions_or_files_are_not_read(void);
+extern void test_the_cross_reads_nothing_where_the_carrier_fails_or_did_not_read(void);
+extern void test_a_named_base_is_read_and_compiled_before_the_cross(void);
+extern void test_the_cross_answers_its_code_and_says_where_the_vendors_reader_was_not_reached(void);
+extern void test_a_run_that_does_not_end_answers_minus_one(void);
 
 
 /*=======Mock Management=====*/
@@ -87,15 +103,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_base_not_written_as_the_cross_reads_it_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_refuses_words_that_name_no_base_and_starts_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_stops_where_a_program_or_its_run_is_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_joined_crosses_its_own_questions_and_names_its_report");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_run_in_a_tree_with_no_crystal_names_none_to_the_latest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_carried_line_too_long_for_its_line_is_not_printed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_run_stops_where_its_latest_run_or_list_is_not_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_run_stops_where_its_list_codes_or_forms_are_not_carried");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_run_stops_where_its_questions_or_files_are_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_reads_nothing_where_the_carrier_fails_or_did_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_named_base_is_read_and_compiled_before_the_cross");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_answers_its_code_and_says_where_the_vendors_reader_was_not_reached");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_does_not_end_answers_minus_one");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_cross/test_cross.c");
-  run_test(test_the_cross_has_no_base_where_none_is_named, "test_the_cross_has_no_base_where_none_is_named", 49);
-  run_test(test_the_cross_reads_its_base, "test_the_cross_reads_its_base", 58);
-  run_test(test_a_base_not_written_as_the_cross_reads_it_is_refused, "test_a_base_not_written_as_the_cross_reads_it_is_refused", 68);
+  run_test(test_the_cross_has_no_base_where_none_is_named, "test_the_cross_has_no_base_where_none_is_named", 56);
+  run_test(test_the_cross_reads_its_base, "test_the_cross_reads_its_base", 65);
+  run_test(test_a_base_not_written_as_the_cross_reads_it_is_refused, "test_a_base_not_written_as_the_cross_reads_it_is_refused", 75);
+  run_test(test_the_cross_refuses_words_that_name_no_base_and_starts_nothing, "test_the_cross_refuses_words_that_name_no_base_and_starts_nothing", 323);
+  run_test(test_the_cross_stops_where_a_program_or_its_run_is_missing, "test_the_cross_stops_where_a_program_or_its_run_is_missing", 332);
+  run_test(test_a_run_joined_crosses_its_own_questions_and_names_its_report, "test_a_run_joined_crosses_its_own_questions_and_names_its_report", 346);
+  run_test(test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names, "test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names", 359);
+  run_test(test_a_new_run_in_a_tree_with_no_crystal_names_none_to_the_latest, "test_a_new_run_in_a_tree_with_no_crystal_names_none_to_the_latest", 369);
+  run_test(test_a_carried_line_too_long_for_its_line_is_not_printed, "test_a_carried_line_too_long_for_its_line_is_not_printed", 376);
+  run_test(test_a_new_run_stops_where_its_latest_run_or_list_is_not_found, "test_a_new_run_stops_where_its_latest_run_or_list_is_not_found", 386);
+  run_test(test_a_new_run_stops_where_its_list_codes_or_forms_are_not_carried, "test_a_new_run_stops_where_its_list_codes_or_forms_are_not_carried", 400);
+  run_test(test_the_run_stops_where_its_questions_or_files_are_not_read, "test_the_run_stops_where_its_questions_or_files_are_not_read", 418);
+  run_test(test_the_cross_reads_nothing_where_the_carrier_fails_or_did_not_read, "test_the_cross_reads_nothing_where_the_carrier_fails_or_did_not_read", 432);
+  run_test(test_a_named_base_is_read_and_compiled_before_the_cross, "test_a_named_base_is_read_and_compiled_before_the_cross", 446);
+  run_test(test_the_cross_answers_its_code_and_says_where_the_vendors_reader_was_not_reached, "test_the_cross_answers_its_code_and_says_where_the_vendors_reader_was_not_reached", 460);
+  run_test(test_a_run_that_does_not_end_answers_minus_one, "test_a_run_that_does_not_end_answers_minus_one", 478);
 
   return UNITY_END();
 }

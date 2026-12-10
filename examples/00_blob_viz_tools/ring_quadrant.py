@@ -164,7 +164,7 @@ def _check():
     # NO LINK IS THE DRAWN BAND. Independent positions agree at about 2^-depth, and the true
     # independent agreement sits inside the shuffled band by construction.
     independent = [(generator.randrange(RING), generator.randrange(RING)) for _ in range(4000)]
-    low, mid, high = drawn_band(independent, 4, 200, 11)
+    low, _mid, high = drawn_band(independent, 4, 200, 11)
     live = agreement(independent, 4)
     say("  independent pairs at depth 4: agreement %.4f, shuffled band %.4f to %.4f (chance %.4f)"
         % (live, low, high, 1.0 / 16))
@@ -190,7 +190,7 @@ def main(argv):
         at = argv.index("--draws")
         draws = int(argv[at + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -203,8 +203,13 @@ def main(argv):
                                         "verdict"))
     for depth in (1, 2, 3, 4, 6, 8):
         live = agreement(pairs, depth)
-        low, mid, high = drawn_band(pairs, depth, draws, 1000 + depth)
-        verdict = "OVER" if live > high else ("under" if live < low else "in band")
+        low, _mid, high = drawn_band(pairs, depth, draws, 1000 + depth)
+        if live > high:
+            verdict = "OVER"
+        elif live < low:
+            verdict = "under"
+        else:
+            verdict = "in band"
         print("  %6d %8d %14.5f %10.5f to %.5f %10s"
               % (depth, 1 << depth, live, low, high, verdict))
     print("")

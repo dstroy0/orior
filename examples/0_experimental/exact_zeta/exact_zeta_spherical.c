@@ -501,9 +501,9 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
         {
             long long offset = 0;
             long long width = 0;
-            if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
-                  platform_field_word(&scanned, NULL, 0u) && platform_field_i64(&scanned, &offset) &&
-                  platform_field_i64(&scanned, &width))) &&
+            if ((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+                 platform_field_word(&scanned, NULL, 0u) && platform_field_i64(&scanned, &offset) &&
+                 platform_field_i64(&scanned, &width)) &&
                 (place_count < 3u))
             {
                 offsets[place_count] = offset;
@@ -516,8 +516,8 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
                        .ci = EMBED_FALSE))
         {
             char flag[16] = {0};
-            run->host = ((platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
-                          platform_field_word(&scanned, flag, 16u))) &&
+            run->host = (platform_fields_text(&scanned, line) && platform_field_word(&scanned, NULL, 0u) &&
+                         platform_field_word(&scanned, flag, 16u)) &&
                         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "1", .ci = EMBED_FALSE));
             continue;
@@ -661,13 +661,13 @@ int program_main(int argument_count, char **arguments)
     OriorExactInteger imaginary;
     orior_exact_zero(&apart);
     orior_exact_zero(&imaginary);
-    for (size_t lane = 0u; lane < run.lanes; lane += 1u)
+    for (size_t lane_index = 0u; lane_index < run.lanes; lane_index += 1u)
     {
         OriorExactInteger gap;
-        z_sub(&run.values[lane][0], &run.values[lane][1], &gap);
+        z_sub(&run.values[lane_index][0], &run.values[lane_index][1], &gap);
         z_abs(&gap, &gap);
         apart = (z_cmp(&gap, &apart) > 0) ? gap : apart;
-        z_abs(&run.values[lane][2], &gap);
+        z_abs(&run.values[lane_index][2], &gap);
         imaginary = (z_cmp(&gap, &imaginary) > 0) ? gap : imaginary;
     }
     ZetaRational together_rational;
@@ -780,7 +780,7 @@ int program_main(int argument_count, char **arguments)
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
         mmgr_line_put(output_line,
-                      held ? "both routes agree at every lane within their bounds" : "the routes do not hold");
+                      held ? "both routes agree at every lane_index within their bounds" : "the routes do not hold");
         mmgr_line_put(output_line, "; the host's records ");
         mmgr_line_put(output_line, run.host ? "equal" : "differ from");
         mmgr_line_put(output_line, " the device's word for word");

@@ -1738,7 +1738,7 @@ struct StickLane
 
 static StickLane stick_pipe_lane(const StickLine *lines, unsigned long long count)
 {
-    StickLane lane = {0u, 0u};
+    StickLane stick_lane = {0u, 0u};
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const char *const instruction = lines[at].text;
@@ -1751,10 +1751,10 @@ static StickLane stick_pipe_lane(const StickLine *lines, unsigned long long coun
         StickWord operation;
         STICK_SET_N(operation, instruction, stick_place_of(instruction, ' ', 0u, stick_length(instruction)));
         const int pipe = stick_pipe_of(operation.text);
-        lane.integer += (pipe == 1) ? 1u : 0u;
-        lane.fma += (pipe == 2) ? 1u : 0u;
+        stick_lane.integer += (pipe == 1) ? 1u : 0u;
+        stick_lane.fma += (pipe == 2) ? 1u : 0u;
     }
-    return lane;
+    return stick_lane;
 }
 
 // The pattern of `squeezed`, a line of the text of sass.krs written with the stand-ins \x01 to \x09 for its
@@ -2094,13 +2094,13 @@ static unsigned int stick_free_taken(unsigned long long *bits, int even, unsigne
     for (unsigned int word = 0u; (word < words) && (word < STICK_FREE_WORDS); word += 1u)
     {
         const unsigned long long free_here = bits[word];
-        const unsigned long long mask = even ? (free_here & (free_here >> 1u) & 0x5555555555555555ULL) : free_here;
-        if (mask == 0ULL)
+        const unsigned long long placeable = even ? (free_here & (free_here >> 1u) & 0x5555555555555555ULL) : free_here;
+        if (placeable == 0ULL)
         {
             continue;
         }
         // a register's place in a word of 64 is below 64
-        const unsigned int bit = (unsigned int)EMBED_CALL(clz.trail, ClzCfg, .val = mask);
+        const unsigned int bit = (unsigned int)EMBED_CALL(clz.trail, ClzCfg, .val = placeable);
         bits[word] &= ~(1ULL << bit);
         if (even)
         {
@@ -2202,8 +2202,9 @@ static StickTokens s_tokens;
 // A kernel read and written. It holds the rulesets, the machine file that gates a form, and whether it folds. Then its
 // parameters, its text and the question it puts, both movable texts. Then the count of its forms and of the registers
 // it names, and the lines of those registers. Then its tables, each one cell of the temporary tier taken once at the
-// room the kernel's statements and tokens give it
-struct StickKernel
+// room the kernel's statements and tokens give it.
+// The kernel's reading is one record, and its methods walk it over the tables that they share.
+struct StickKernel // NOSONAR
 {
     const Ruleset *cu;
     const Ruleset *sass;
@@ -2291,7 +2292,7 @@ struct StickKernel
     }
 
     // `typed` stored by `name` in `named`, in place of what it had before
-    void named_put(StickNamed *named, unsigned int *count, const char *name, const StickTyped &typed)
+    void named_put(StickNamed *named, unsigned int *count, const char *name, const StickTyped &typed) const
     {
         StickNamed *const held = named_of(named, *count, name);
         if (held != NULL)
@@ -3137,7 +3138,7 @@ struct StickKernel
 
     // 1 where `bare` reads through form `name` of cu.krs as an expression, its parameters' spans into the
     // `room` texts at `spans`
-    int reads_as(const char *name, const char *bare, StickExpr *spans, unsigned int room)
+    int reads_as(const char *name, const char *bare, StickExpr *spans, unsigned int room) const
     {
         for (unsigned int at = 0u; at < s_pattern_count; at += 1u)
         {
@@ -4528,7 +4529,7 @@ struct StickKernel
             filled += 1u;
             at = end + 1u;
         }
-        const StickLane lane = stick_pipe_lane(squeezed, filled);
+        const StickLane stick_lane = stick_pipe_lane(squeezed, filled);
         platform_text_reset(&text);
         unsigned int line = 0u;
         for (size_t at = 0u; at < length;)
@@ -4542,8 +4543,8 @@ struct StickKernel
             const size_t space = stick_place_of(writing.text, ' ', 0u, stick_length(writing.text));
             const int moves_here = (operation.text[0] != '\0') &&
                                    (sass_pipe_found(operation.text, binding, &least, &over) != 0) &&
-                                   stick_same_n(writing.text, space, binding) && (lane.integer >= least) &&
-                                   (lane.integer >= (lane.fma + over));
+                                   stick_same_n(writing.text, space, binding) && (stick_lane.integer >= least) &&
+                                   (stick_lane.integer >= (stick_lane.fma + over));
             if (moves_here)
             {
                 mmgr_line_ch(&text.line, '\t');
@@ -5678,7 +5679,7 @@ struct StickPipeSeen
     StickWord operation;
     StickWord written_on;
     int on_fma;
-    StickLane lane;
+    StickLane stick_lane;
 };
 
 static int stick_seen_order(const void *left, const void *right)
@@ -5741,9 +5742,10 @@ static void stick_pipes_write(void)
     for (unsigned int kernel = 0u; kernel < s_listed_count; kernel += 1u)
     {
         const StickListed *const listed = &s_listed[kernel];
-        const StickLane lane = stick_pipe_lane(&s_instructions[listed->first], listed->count);
-        const unsigned int difference = (lane.integer > lane.fma) ? (lane.integer - lane.fma) : 0u;
-        leasts[least_count] = lane.integer;
+        const StickLane stick_lane = stick_pipe_lane(&s_instructions[listed->first], listed->count);
+        const unsigned int difference =
+            (stick_lane.integer > stick_lane.fma) ? (stick_lane.integer - stick_lane.fma) : 0u;
+        leasts[least_count] = stick_lane.integer;
         least_count += 1u;
         overs[over_count] = difference;
         over_count += 1u;
@@ -5762,7 +5764,7 @@ static void stick_pipes_write(void)
             STICK_SET_N(stored->written_on, writing.text,
                         stick_place_of(writing.text, ' ', 0u, stick_length(writing.text)));
             stored->on_fma = stick_begins(instruction, "IMAD") ? 1 : 0;
-            stored->lane = lane;
+            stored->stick_lane = stick_lane;
         }
     }
     // each count past a lane's, one past it
@@ -5800,8 +5802,9 @@ static void stick_pipes_write(void)
                 unsigned int agree = 0u;
                 for (unsigned int one = run; one < next; one += 1u)
                 {
-                    const StickLane lane = seen[one].lane;
-                    const int moves = (lane.integer >= leasts[least]) && (lane.integer >= (lane.fma + overs[over]));
+                    const StickLane stick_lane = seen[one].stick_lane;
+                    const int moves =
+                        (stick_lane.integer >= leasts[least]) && (stick_lane.integer >= (stick_lane.fma + overs[over]));
                     agree += (moves == seen[one].on_fma) ? 1u : 0u;
                 }
                 if (agree > best)

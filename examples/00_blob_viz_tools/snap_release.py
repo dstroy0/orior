@@ -58,6 +58,8 @@ import numpy
 
 import graph_machine
 
+READ_THE_TABLE = "  READ THE TABLE INSTEAD OF THIS SENTENCE."
+
 BITS_PER_TERM = 64               # the floor, and product_machine.py measures why it is the floor
 TERMS = 4                        # direction, polarization, and the entanglement magnitude
 
@@ -426,7 +428,7 @@ def _report():
                      after_switch - after_release))
 
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     print("")
     print("  Switching left MORE entanglement than releasing in %d of %d cases."
           % (conserved, examined))
@@ -539,7 +541,7 @@ def _entropy(qubits=8):
         print("  ordered by family:  %s" % ", ".join(by_family))
         print("  ordered by moment:  %s" % ", ".join(by_moment))
         print("")
-        print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+        print(READ_THE_TABLE)
         print("")
         if by_rank == by_family == by_moment:
             print("  The three orderings are identical. On these shapes the three measures are")
@@ -600,7 +602,7 @@ def _relax(qubits=10):
                   % (name, len(driven) - 1, "-", "-", "too few steps to fit", "-"))
             continue
 
-        d_rate, d_half, _ = driven_fit
+        d_rate, _d_half, _ = driven_fit
         rates = [one[0] for one in random_fits]
         r_rate = sum(rates) / len(rates)
         low, high = min(rates), max(rates)
@@ -618,7 +620,7 @@ def _relax(qubits=10):
                  "OUTSIDE" if outside else "inside"))
 
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     print("")
     print("  The driven rate fell OUTSIDE the random orders' own range on %d of %d shapes."
           % (separated, examined))

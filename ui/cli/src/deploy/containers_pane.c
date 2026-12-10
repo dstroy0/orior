@@ -460,8 +460,8 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         }
         else
         {
-            mmgr_line_put(&line, (docker) ? cli_message("containers-pane.reading-docker-s-containers")
-                                          : cli_message("containers-pane.reading-cluster-s-pods"));
+            mmgr_line_put(&line, docker ? cli_message("containers-pane.reading-docker-s-containers")
+                                        : cli_message("containers-pane.reading-cluster-s-pods"));
         }
     }
     else if (s_pane.failed)

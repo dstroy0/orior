@@ -48,7 +48,8 @@ static void check_marked_job(void *context)
 {
     // Explicit cast reads the context as the place of the file
     const unsigned int file = *(const unsigned int *)context;
-    if ((file != CLI_SERVERS_NO_FILE) && (file < s_queue.file_at_max))
+    // a file's place comes from the walk of the tree's files, under their count, which never passes their room
+    if ((file != CLI_SERVERS_NO_FILE) && (file < s_queue.file_at_max)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         static const unsigned char s_idle = 0u;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -366,7 +367,7 @@ typedef struct
 static void cli_servers_check_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliQueueJobServersCheckSet *const call = (CliQueueJobServersCheckSet *)context;
+    const CliQueueJobServersCheckSet *const call = (const CliQueueJobServersCheckSet *)context;
     cli_servers_check_set_run(call->args);
 }
 
@@ -398,7 +399,7 @@ typedef struct
 static void cli_servers_check_count_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliQueueJobServersCheckCount *const call = (CliQueueJobServersCheckCount *)context;
+    const CliQueueJobServersCheckCount *const call = (const CliQueueJobServersCheckCount *)context;
     cli_servers_check_count_run(call->args);
 }
 

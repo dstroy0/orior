@@ -19,7 +19,7 @@
 // a message's place in its movable cell: its size in the first word, its bytes after it
 #define CLI_DAP_BYTES_AT sizeof(unsigned long long)
 
-// The messages that wait one way: the ring, its turnstiles, and its slots, a run of the adapter's part of the rings
+// The messages that wait one way: the ring, its turnstiles, and its places, a run of the adapter's part of the rings
 // block. Also the next ticket that a writer takes, and the next ticket that the reader pops, which only the reader
 // touches. Last, whether no more come
 typedef struct
@@ -80,14 +80,14 @@ EMBED_INLINE const CarcerMovableEntry *within_message_alloc(const DapWithinCtx *
     return message;
 }
 
-// a message's token pushed on a queue under a ticket of its own. This thread sleeps while every slot is in flight. 1,
-// or 0 where no more come, with the message given back
+// a message's token pushed on a queue under a ticket of its own. This thread sleeps while each place of the ring is in
+// flight. 1, or 0 where no more come, with the message given back
 EMBED_INLINE int within_queue(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&queue->ticket, 1u);
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the cell's token as the pass's entry, and as the word the slot holds
+    // Explicit cast carries the cell's token as the pass's entry, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)args->message;
     embed_word seen = 0u;
     for (;;)
@@ -128,8 +128,8 @@ EMBED_INLINE int within_push(const DapWithinCtx *args)
     return EMBED_CALL(within_queue, DapWithinCtx, .queue = args->queue, .message = message);
 }
 
-// the next message's token of a queue, with its slot released for the writers. The call waits while the queue is empty.
-// The token, for the caller to give back, or NULL where no more come. The queue's one reader calls it
+// the next message's token of a queue, with its place released for the writers. The call waits while the queue is
+// empty. The token, for the caller to give back, or NULL where no more come. The queue's one reader calls it
 EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
 {
     CliDapQueue *const queue = args->queue;
@@ -181,8 +181,8 @@ EMBED_INLINE void within_clear(const DapWithinCtx *args)
         }
     }
     memor.set(&(MemoriaCfg){.dst = &queue->turnstiles, .val = 0, .bytes = sizeof(queue->turnstiles)});
-    // the slots of the queue from the client first in the adapter's part of the rings block, then those of the queue to
-    // the client
+    // the places of the queue from the client first in the adapter's part of the rings block, then those of the queue
+    // to the client
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_DAP) +
                                         ((queue == &s_incoming)
@@ -391,17 +391,20 @@ static void within_serve(void *context)
     // pool, and the serve holds none while it waits on the queue. Where the pool refuses the pass, the process ends,
     // and the serve ends with its static end alone
     PlatformPoolPass pass;
-    while ((request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming)) != NULL)
+    int goes_on = 1;
+    request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming);
+    while (goes_on && (request != NULL))
     {
-        if (!platform_pool_pass_entered(&pass))
+        goes_on = platform_pool_pass_entered(&pass);
+        if (!goes_on)
         {
-            break;
+            continue;
         }
         unsigned long long size = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = request, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
         char *const bytes = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_cli_debug_owner);
-        int goes_on = bytes != NULL;
+        goes_on = bytes != NULL;
         if (bytes != NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -412,10 +415,8 @@ static void within_serve(void *context)
         g_platform_guard->buf_release(bytes, g_cli_debug_owner);
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
         platform_pool_pass_left(&pass);
-        if (!goes_on)
-        {
-            break;
-        }
+        // the next request waits only where the serve goes on
+        request = goes_on ? EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming) : NULL;
     }
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_outgoing);

@@ -76,9 +76,8 @@ int program_main(int argc, char **argv)
     unsigned int x = 0u;
     unsigned int value = 0u;
     PlatformFields scanned;
-    while ((platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
-            platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) &&
-            platform_field_u32(&scanned, &value)))
+    while (platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
+           platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) && platform_field_u32(&scanned, &value))
     {
         if (count == capacity)
         {
@@ -126,7 +125,7 @@ int program_main(int argc, char **argv)
     }
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(ORIOR_STEER_SYMBOLS) * (sizeof(*ranked)),
+        void *const sort_scratch = platform_cell_taken((unsigned long long)(ORIOR_STEER_SYMBOLS) * (sizeof(ranked[0])),
                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (sort_scratch == NULL)
         {
@@ -167,16 +166,11 @@ int program_main(int argc, char **argv)
     unsigned char admitted[ORIOR_STEER_SYMBOLS];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = admitted, .bytes = sizeof(admitted), .val = 0);
     unsigned int taken = 0u;
-    for (unsigned int at = 0u; at < ORIOR_STEER_SYMBOLS; at++)
+    // the levels taken by count, until one occurs nowhere or the budget has no room for it
+    for (unsigned int at = 0u;
+         (at < ORIOR_STEER_SYMBOLS) && (ranked[at].occurrences != 0u) && ((spent + ranked[at].occurrences) <= budget);
+         at++)
     {
-        if (ranked[at].occurrences == 0u)
-        {
-            break;
-        }
-        if ((spent + ranked[at].occurrences) > budget)
-        {
-            break;
-        }
         admitted[ranked[at].level] = 1u;
         spent += ranked[at].occurrences;
         if (taken < 8u)

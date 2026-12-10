@@ -2,13 +2,39 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_atomic.h"
+#include "embed_types.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/command_line/command_line.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/tests/cargo_tests.h"
+#include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/testing.h"
+#include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_runs_spread_over_the_cores_is_set_and_saved(void);
+extern void test_the_pane_holds_nothing_before_its_cell_is_taken(void);
+extern void test_the_parallel_choice_is_read_back_as_it_was_saved(void);
+extern void test_the_tests_found_are_rows_under_their_files(void);
+extern void test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary(void);
+extern void test_a_run_of_the_failed_runs_them_alone_and_says_where_none_ran(void);
+extern void test_a_run_with_nothing_to_run_says_so(void);
+extern void test_a_run_that_does_not_start_says_why(void);
+extern void test_the_tests_are_not_read_again_while_a_run_goes_on(void);
+extern void test_a_report_with_no_cell_is_passed_over(void);
+extern void test_a_report_past_the_rings_room_waits_for_the_window_to_take_one(void);
+extern void test_files_and_tests_past_the_panes_room_are_left_out(void);
+extern void test_a_label_or_a_text_past_its_room_is_left_out(void);
+extern void test_the_times_a_run_writes_are_read_in_milliseconds(void);
+extern void test_failures_messages_past_their_room_are_left_out(void);
+extern void test_a_message_of_a_test_in_a_later_file_shows_under_that_file(void);
+extern void test_the_parallel_choice_with_no_home_is_set_and_not_saved(void);
 
 
 /*=======Mock Management=====*/
@@ -80,13 +106,61 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_runs_spread_over_the_cores_is_set_and_saved");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pane_holds_nothing_before_its_cell_is_taken");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parallel_choice_is_read_back_as_it_was_saved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tests_found_are_rows_under_their_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_of_the_failed_runs_them_alone_and_says_where_none_ran");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_with_nothing_to_run_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_does_not_start_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tests_are_not_read_again_while_a_run_goes_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_with_no_cell_is_passed_over");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_past_the_rings_room_waits_for_the_window_to_take_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_files_and_tests_past_the_panes_room_are_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_label_or_a_text_past_its_room_is_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_times_a_run_writes_are_read_in_milliseconds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_failures_messages_past_their_room_are_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_of_a_test_in_a_later_file_shows_under_that_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parallel_choice_with_no_home_is_set_and_not_saved");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_tests_pane/test_tests_pane.c");
-  run_test(test_a_runs_spread_over_the_cores_is_set_and_saved, "test_a_runs_spread_over_the_cores_is_set_and_saved", 41);
+  run_test(test_a_runs_spread_over_the_cores_is_set_and_saved, "test_a_runs_spread_over_the_cores_is_set_and_saved", 225);
+  run_test(test_the_pane_holds_nothing_before_its_cell_is_taken, "test_the_pane_holds_nothing_before_its_cell_is_taken", 297);
+  run_test(test_the_parallel_choice_is_read_back_as_it_was_saved, "test_the_parallel_choice_is_read_back_as_it_was_saved", 320);
+  run_test(test_the_tests_found_are_rows_under_their_files, "test_the_tests_found_are_rows_under_their_files", 333);
+  run_test(test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary, "test_a_runs_reports_give_each_test_its_outcome_and_the_run_its_summary", 365);
+  run_test(test_a_run_of_the_failed_runs_them_alone_and_says_where_none_ran, "test_a_run_of_the_failed_runs_them_alone_and_says_where_none_ran", 439);
+  run_test(test_a_run_with_nothing_to_run_says_so, "test_a_run_with_nothing_to_run_says_so", 464);
+  run_test(test_a_run_that_does_not_start_says_why, "test_a_run_that_does_not_start_says_why", 488);
+  run_test(test_the_tests_are_not_read_again_while_a_run_goes_on, "test_the_tests_are_not_read_again_while_a_run_goes_on", 504);
+  run_test(test_a_report_with_no_cell_is_passed_over, "test_a_report_with_no_cell_is_passed_over", 514);
+  run_test(test_a_report_past_the_rings_room_waits_for_the_window_to_take_one, "test_a_report_past_the_rings_room_waits_for_the_window_to_take_one", 546);
+  run_test(test_files_and_tests_past_the_panes_room_are_left_out, "test_files_and_tests_past_the_panes_room_are_left_out", 572);
+  run_test(test_a_label_or_a_text_past_its_room_is_left_out, "test_a_label_or_a_text_past_its_room_is_left_out", 597);
+  run_test(test_the_times_a_run_writes_are_read_in_milliseconds, "test_the_times_a_run_writes_are_read_in_milliseconds", 632);
+  run_test(test_failures_messages_past_their_room_are_left_out, "test_failures_messages_past_their_room_are_left_out", 654);
+  run_test(test_a_message_of_a_test_in_a_later_file_shows_under_that_file, "test_a_message_of_a_test_in_a_later_file_shows_under_that_file", 699);
+  run_test(test_the_parallel_choice_with_no_home_is_set_and_not_saved, "test_the_parallel_choice_with_no_home_is_set_and_not_saved", 712);
 
   return UNITY_END();
 }

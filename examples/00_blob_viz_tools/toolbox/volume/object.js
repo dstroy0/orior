@@ -16,7 +16,8 @@ EV.INDEX_MAGIC = 0x314f4249;
 EV.STATUS_NAMES = ["correct", "branched", "wrong", "no link", "missed"];
 EV.NONE = 0xffffffff;
 
-EV.grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+// the text of a number, short and bounded, and so the walk back over its digits stays short
+EV.grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ","); // NOSONAR
 
 // numerator / denominator to a number of places, rounded half up, by integers.
 EV.decimal = (numerator, denominator, places) => {

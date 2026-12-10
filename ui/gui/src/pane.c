@@ -66,27 +66,68 @@ EMBED_INLINE int pane_scaled(const PaneCtx *args)
     return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
 }
 
-// the rectangle the table's pane is in: the frame's terminal panel for a foot table, its definitions' column for a
-// right table, else its side
+// the parts of the frame that a pane is in: the left side, the foot's panel, the definitions' column and the right
+// side
+#define PANE_PART_SIDE 0u
+#define PANE_PART_FOOT 1u
+#define PANE_PART_DEFINITIONS 2u
+#define PANE_PART_RIGHT 3u
+
+// The part that the table's pane is in. A right table's pane is in the definitions' column. Every other table's pane is
+// where its tool docks. A table with no tool among the side_menu's is in the panel where it is a foot table. A call
+// with no table is a side pane's
+EMBED_INLINE unsigned int pane_part(const PaneCtx *args)
+{
+    const GuiPaneTable *const table = args->table;
+    if (table == NULL)
+    {
+        return PANE_PART_SIDE;
+    }
+    if (table->right)
+    {
+        return PANE_PART_DEFINITIONS;
+    }
+    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].name, .other = table->tool, .cap = 32ULL}))
+        {
+            const unsigned int dock = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = at);
+            if (dock == GUI_TOOL_DOCK_RIGHT)
+            {
+                return PANE_PART_RIGHT;
+            }
+            return (dock == GUI_TOOL_DOCK_BOTTOM) ? PANE_PART_FOOT : PANE_PART_SIDE;
+        }
+    }
+    return table->foot ? PANE_PART_FOOT : PANE_PART_SIDE;
+}
+
+// the rectangle the table's pane is in, as the pane's part is: the terminal panel, the definitions' column, the right
+// side or the side
 EMBED_INLINE GuiRect pane_region(const PaneCtx *args)
 {
-    if ((args->table != NULL) && args->table->right)
+    const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = args->table);
+    if (part == PANE_PART_DEFINITIONS)
     {
         return args->frame->definitions;
     }
-    return ((args->table != NULL) && args->table->foot) ? args->frame->terminal : args->frame->side;
+    if (part == PANE_PART_RIGHT)
+    {
+        return args->frame->right;
+    }
+    return (part == PANE_PART_FOOT) ? args->frame->terminal : args->frame->side;
 }
 
-// the share of its colors that the part reached, where the table's pane is in that part. That is the panel's for a foot
-// table, and whole for a right table, which does not slide. Else it is the side's. A call with no table is a side
-// pane's
+// the share of its colors that the part reached, where the table's pane is in that part. That is the panel's in the
+// panel, and whole in the definitions' column and the side at the right, which do not slide. Else it is the side's
 EMBED_INLINE int pane_share(const PaneCtx *args)
 {
-    if ((args->table != NULL) && args->table->right)
+    const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = args->table);
+    if ((part == PANE_PART_DEFINITIONS) || (part == PANE_PART_RIGHT))
     {
         return GUI_FIXED_ONE;
     }
-    return ((args->table != NULL) && args->table->foot) ? args->frame->terminal_share : args->frame->side_share;
+    return (part == PANE_PART_FOOT) ? args->frame->terminal_share : args->frame->side_share;
 }
 
 // the top of the pane's head in its region, under the group's title and the line
@@ -368,8 +409,9 @@ void gui_pane_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const int foot = (table != NULL) && table->foot;
-    const int right = (table != NULL) && table->right;
+    const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = table);
+    const int foot = part == PANE_PART_FOOT;
+    const int right = (part == PANE_PART_DEFINITIONS) || (part == PANE_PART_RIGHT);
     const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
     const GuiColor line_color =
         GUI_FRAME_FADED(args->palette->line, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));

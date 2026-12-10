@@ -13,7 +13,9 @@
 // a path of the tree runs into an archive only past an archive's file
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
+#include "includes/platform/platform.h"
 #include "ui/cli/src/editor/archive.h"
+#include "ui/cli/src/editor/code_page.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/runs/runner.h"
@@ -582,6 +584,111 @@ void test_a_folder_is_no_archive(void)
     split_tree_written();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = s_dir, .path = "lib", .file = file,
                                  .inner = inner));
+}
+
+// A charmap of the C library's form, gzipped as the system keeps it. It has the printable ASCII as one range, a code
+// of two bytes and a code of three
+static const char s_charmap[] = "<code_set_name> TESTMAP\n"
+                                "<mb_cur_max> 3\n"
+                                "% a comment line\n"
+                                "CHARMAP\n"
+                                "<U0020>..<U007E> /x20         SPACE TO TILDE\n"
+                                "<U3042>     /x82/xa0     HIRAGANA LETTER A\n"
+                                "<U02D8>     /x8f/xa2/xaf BREVE\n"
+                                "END CHARMAP\n";
+
+static const ArchiveEntry s_page_entries[2] = {{"\x82\xa0.txt", "a", 1ULL, 0, 0},
+                                               {"\x8f\xa2\xaf.txt", "b", 1ULL, 0, 0}};
+
+// A home and a folder of pages of the suite's own, set as ORIOR_HOME and ORIOR_CODE_PAGES. The folder holds the
+// charmap TESTMAP.gz and the Windows page file C_999.NLS. Then the zip names.zip, its names in neither UTF-8 nor DOS
+static void pages_written(void)
+{
+    char home[CLI_PATH_MAX_LEN];
+    char pages[CLI_PATH_MAX_LEN];
+    cli_unity_folder("archive_names_home", home);
+    cli_unity_folder("archive_names_pages", pages);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", home));
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_CODE_PAGES", pages));
+    const unsigned long long packed =
+        EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = (const unsigned char *)s_charmap,
+                   .size = sizeof(s_charmap) - 1ULL, .out = s_packed, .capacity = sizeof(s_packed));
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, packed);
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = pages, .relative = "TESTMAP.gz", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_packed, .size = packed));
+    // The page file: its header of 13 words, then the offset word, then the first byte's 256 characters, ASCII as it
+    // is and U+30FB past it. Then no glyphs and one lead byte range. The lead byte 0x82 leads to the 256 words after
+    // the offsets, where 0xA0 gives U+3042
+    static unsigned short s_nls[13u + 1u + 256u + 1u + 1u + 256u + 256u];
+    memor.set(&(MemoriaCfg){.dst = s_nls, .val = 0, .bytes = sizeof(s_nls)});
+    s_nls[0] = 13u;
+    s_nls[1] = 999u;
+    s_nls[2] = 2u;
+    for (unsigned int byte = 0u; byte < 256u; byte += 1u)
+    {
+        // a byte below 0x80 is its own character
+        s_nls[14u + byte] = (unsigned short)((byte < 0x80u) ? byte : 0x30fbu);
+        s_nls[14u + 256u + 2u + 256u + byte] = 0x30fbu;
+    }
+    s_nls[14u + 256u + 1u] = 1u;
+    s_nls[14u + 256u + 2u + 0x82u] = 256u;
+    s_nls[14u + 256u + 2u + 256u + 0xa0u] = 0x3042u;
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = pages, .relative = "C_999.NLS", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_nls, .size = sizeof(s_nls)));
+    cli_unity_folder("archive_names", s_dir);
+    bytes_written("names.zip", s_zip, zip_written(s_page_entries, 2u));
+}
+
+// the zip names.zip set to read its names in the page `word`: 1, or 0 with why in s_error
+static int names_set(const char *word)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    const int set = cli_archive_names_set(
+        &(CliArchiveNamesCfg){.root = s_dir, .path = "names.zip", .word = word, .err_msg = &err_msg});
+    (void)mmgr_line_finish(&err_msg);
+    return set;
+}
+
+void test_a_zip_reads_its_names_in_the_page_a_charmap_gives(void)
+{
+    pages_written();
+    TEST_ASSERT_TRUE_MESSAGE(names_set("testmap"), s_error);
+    TEST_ASSERT_TRUE(folder_listing("names.zip"));
+    TEST_ASSERT_EQUAL_STRING("\xCB\x98.txt 0 0|\xE3\x81\x82.txt 0 0", s_list_result);
+}
+
+void test_a_file_in_a_zip_reads_by_the_name_its_page_gives(void)
+{
+    pages_written();
+    TEST_ASSERT_TRUE_MESSAGE(names_set("testmap"), s_error);
+    assert_file_reads("names.zip/\xE3\x81\x82.txt", "a");
+}
+
+void test_a_zip_reads_its_names_in_the_page_a_windows_page_file_gives(void)
+{
+    pages_written();
+    TEST_ASSERT_TRUE_MESSAGE(names_set("cp999"), s_error);
+    TEST_ASSERT_TRUE(folder_listing("names.zip"));
+    TEST_ASSERT_EQUAL_STRING("\xE3\x81\x82.txt 0 0|\xE3\x83\xBB\xE3\x83\xBB\xE3\x83\xBB.txt 0 0", s_list_result);
+}
+
+void test_no_page_gives_the_zip_its_own_reading_back(void)
+{
+    pages_written();
+    TEST_ASSERT_TRUE_MESSAGE(names_set("testmap"), s_error);
+    TEST_ASSERT_TRUE_MESSAGE(names_set(NULL), s_error);
+    TEST_ASSERT_TRUE(folder_listing("names.zip"));
+    TEST_ASSERT_EQUAL_STRING("\xC3\x85\xC3\xB3\xC2\xBB.txt 0 0|\xC3\xA9\xC3\xA1.txt 0 0", s_list_result);
+}
+
+void test_a_page_the_system_does_not_have_is_refused(void)
+{
+    pages_written();
+    TEST_ASSERT_FALSE(names_set("no-such-page"));
+    TEST_ASSERT_NOT_EQUAL(0, s_error[0]);
 }
 
 void test_a_file_an_archive_does_not_contain_does_not_read(void)

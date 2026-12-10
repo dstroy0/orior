@@ -307,10 +307,11 @@ def _check():
     flat = self_delta(noise)
     say("  self-delta of a constant field %d, of a random field %d: %s"
         % (solid, flat, "structure over noise" if solid > 10 * flat else "WRONG WAY"))
-    if not (solid > 10 * flat):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 10 * flat):  # NOSONAR
         failed += 1
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The hash controls cannot run")
         say("")
@@ -354,7 +355,7 @@ def main(argv):
             return 2
         window = int(argv[at + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -372,7 +373,7 @@ def main(argv):
               % (count, window))
         print("  a real structure lands the winner in the same tail across headers; noise wanders")
         print("  %8s %s" % ("height", " ".join("r%02d" % (r + 1) for r in focus)))
-        tails = {r: 0 for r in focus}
+        tails = dict.fromkeys(focus, 0)
         for chosen in picks:
             report = sweep_self(chosen, window, focus)
             cells = []

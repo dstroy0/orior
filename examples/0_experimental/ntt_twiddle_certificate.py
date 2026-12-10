@@ -124,10 +124,13 @@ def report_certificate(out):
         witness_ok = proth_certifies_prime(witness, modulus) if witness is not None else True
         verdict = primitive and witness_ok
         all_pass = all_pass and verdict
+        witnessed = "-"
+        if witness is not None:
+            witnessed = "%d %s" % (witness, "ok" if witness_ok else "NO")
         out.write("  %-30s %-13d %-6d 2^%-4d %-11s %-11s %s\n"
                   % (label, modulus, modulus.bit_length(), adic,
                      "%d %s" % (generator, "prim" if primitive else "NOT"),
-                     ("%d %s" % (witness, "ok" if witness_ok else "NO")) if witness is not None else "-",
+                     witnessed,
                      "pass" if verdict else "FAIL"))
     out.write("\n  every generator has order p-1 and every Proth witness certifies its modulus.\n")
     out.write("  the generator (31) and witness (11) of device modulus 1 are different numbers: one\n")

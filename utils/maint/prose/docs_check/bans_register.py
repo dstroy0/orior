@@ -2,22 +2,22 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The register tics: the sound of writing that is performing instead of explaining.
+# The register tics: the sound of a text that performs, and does not explain.
 #
 
 REGISTER = (
-    # The register tics. These are not wrong facts, they are the sound of writing that is
-    # performing instead of explaining, and they were found by reading a batch of this project's
-    # own prose back and noticing the same shapes in every paragraph. Each one is a sentence
-    # that exists for its rhythm: delete it and the paragraph loses nothing but its swagger.
+    # The register tics. These are not wrong facts. They are the sound of a text that performs and
+    # does not explain. A read back of a batch of the own prose of this project found them: the same
+    # shapes in each paragraph. Each one is a sentence that exists for its rhythm. Delete it, and the
+    # paragraph loses nothing but its swagger.
     #
-    # Raising a clause to a verdict.
+    # A clause raised to a verdict.
     r"\bthe one that matters\b",
     r"\bis the one\b",
     r"\bthat is the whole\b",
     r"\bis the whole (of|rule|point|thing|question|claim|job|story)\b",
     r"\bthe whole (point|question|claim|rule|job|story) (is|was)\b",
-    # Explaining the sentence just written instead of writing it once.
+    # An explanation of the sentence just written, in place of one sentence.
     r"\bwhich is (why|what|the)\b",
     r"\bthat is (what|why) \w+ (is|was|does|did)\b",
     r"\bis exactly (what|why|the)\b",
@@ -28,39 +28,38 @@ REGISTER = (
     r"\bwhat survives\b",
     r"\bnever .{1,40}, always\b",
     #
-    # Second pass. These were found by rewriting the first pass and watching which shapes the
-    # rewrite reached for. A sweep that only removes the listed phrases moves the register into
-    # whatever is one step away from them, and these are the steps it took.
+    # Second pass. A rewrite of the first pass found these: the shapes that the rewrite reached for.
+    # A sweep that only removes the listed phrases moves the register one step away from them, and
+    # these are the steps that it took.
     #
-    # The is-what-VERBs construction, generalized from the makes variant above.
-    # code-documentation section 126 names ten verbs and code-comments section 205 names six of
-    # the same ten.
+    # The is-what-VERBs construction, generalized from the makes variant above. Section 126 of
+    # code-documentation names ten verbs, and section 205 of code-comments names six of the same ten.
     #
-    # The second alternation is this file's own, and it is where the bare carry, hold, cost,
-    # read, buy, pay, spend, earn, win, price and slot bans went when they came out below.
-    # Section 143 states the rule those bans were breaking: "a word that reads as a tic in one
-    # construction only is bounded to that construction." This is the construction.
+    # The second alternation is this file's own. The bare bans on carry, hold, cost, read, buy, pay,
+    # spend, earn, win, price and slot went there when they came out below.
+    # Section 143 states the rule that those bans broke: a word that reads as a tic in one
+    # construction only gets a bound to that construction. This is the construction.
     r"\bis what (separates|retains|tells|puts|says|makes|supplies|gives|decides|holds|stops|lets"
     r"|carries|costs|reads|buys|pays|spends|earns|wins|prices|slots|books)\b",
-    # The X-not-Y shape wearing never instead of not. The first sweep wrote these by hand.
+    # The X-not-Y shape with never in place of not. The first sweep wrote these by hand.
     r"\b(is|was|are|were) an? [\w-]+ and never an? [\w-]+",
     # The same dramatic tag as the else variant above, one synonym over.
     r"\band nothing more\b",
     r"\band no more\b",
-    # Raising a definite article into a verdict, which is-the-one catches in one tense only.
+    # A definite article raised into a verdict, which is-the-one catches in one tense only.
     r"\bthe one (thing|place|case|word|reason|table|file|grain|repair|mistake|addition|column)\b",
     r"\bthe whole of (the|what|it)\b",
     r"\bis precisely (what|why|the)\b",
     r"\b(what|that) matters (is|here|max)\b",
     #
-    # The machine-prose vocabulary. None of these is wrong English and none is a claim about a
-    # measurement. None of them breaks a build. They are the words a reader has learned
-    # to read as unwritten, and a page carrying them gets skimmed instead of read. Nothing in a
-    # library about memory, entropy or crystal axes needs any of them.
+    # The machine-prose vocabulary. None of these is wrong English, and none is a claim about a
+    # measurement. They break no build. They are the words that a reader learned to read as
+    # unwritten, and a page with them gets a skim and not a read. Nothing in a library about memory,
+    # entropy or crystal axes needs any of them.
     #
-    # Two rules retained words off this list. A term the field owns stays: a grammatical paradigm, a
-    # robust estimator, a significant difference, an alignment. And a word that only reads as a
-    # tic in one construction is bounded to that construction instead of banned outright.
+    # Two rules kept words off this list. A term that the field owns stays: a grammatical paradigm, a
+    # robust estimator, a significant difference, an alignment. And a word that reads as a tic in one
+    # construction only gets a bound to that construction, and no outright ban.
     r"\bdelve",
     r"\btapestry\b",
     r"\brealm\b",
@@ -139,7 +138,7 @@ REGISTER = (
     r"\baforementioned\b",
     r"\balbeit\b",
     r"\bpertaining to\b",
-    # Verbs and phrases that assert significance without stating any.
+    # Verbs and phrases that assert significance and state none.
     r"\b(underscores|highlights|showcases|illustrates|exemplifies) the\b",
     r"\bsheds light on\b",
     r"\bpaves the way\b",
@@ -183,8 +182,7 @@ REGISTER = (
     r"\ba (wide range|variety) of\b",
     r"\bthere is no denying\b",
     r"\blook no further\b",
-    # Talking to the reader instead of writing for them. Bounded to the contraction: lets is a
-    # verb.
+    # Talk to the reader in place of a text for them. Bounded to the contraction: lets is a verb.
     r"\blet['’]s\b",
     r"\blet us\b",
     r"\bwe (will|'ll) (explore|look|dive|examine|see)\b",
@@ -204,8 +202,8 @@ REGISTER = (
     r"\bmore than just\b",
     r"\bit'?s not (just )?about\b",
     #
-    # Superlative adjectives, which promise a size without giving one. A measurement states how
-    # large it is; these state that it was large.
+    # Superlative adjectives, which promise a size and give none. A measurement states its size;
+    # these state that it was large.
     r"\b(remarkable|noteworthy|impressive|exceptional|extraordinary|outstanding)\b",
     r"\b(stellar|superb|phenomenal|tremendous|immense|enormous|staggering)\b",
     r"\b(countless|endless|limitless|boundless|unmatched|unrivall?ed)\b",
@@ -214,8 +212,8 @@ REGISTER = (
     # rule made three agents reword correct prose about one.
     r"\b(far.reaching|wide.ranging|all.encompassing|overarching)\b",
     # imperative came off this line. code-comments:99 requires "@brief Single-sentence
-    # summary using imperative voice". The grammatical mood is the field's own word here and the
-    # rule reported the standard for naming it. Section 143's first escape: a term the field
+    # summary using imperative voice". The grammatical mood is the field's own word here, and the
+    # rule reported the standard for the name. The first escape of section 143: a term that the field
     # owns stays.
     r"\b(indispensable|paramount)\b",
     r"\b(sophisticated|layered|expansive|exhaustive)\b",
@@ -228,13 +226,13 @@ REGISTER = (
     r"\b(scalable|versatile)\b",
     # Verbs that inflate what the code does.
     r"\b(uncover|unveil|illuminate|unearth|unravel|demystify)",
-    # amplify, boost and maximize came off this line. All three are literal here: a controller
-    # arm amplifies, an audio band is boosted, and a quantity is maximized in the ordinary math
-    # sense.
+    # amplify, boost and maximize came off this line. All three are literal here: a controller arm
+    # amplifies, a filter boosts an audio band, and a solver maximizes a
+    # quantity.
     r"\b(enhance|augment)\b",
-    # transform came off this line and cost the max. A Fourier transform, inverse transform
-    # sampling and a reversible transform are all nouns of art in this tree, and the pattern
-    # reported 22 correct sites. The inflating use is a marketing verb; it is not worth this.
+    # transform came off this line, at the highest cost of them. A Fourier transform, inverse
+    # transform sampling and a reversible transform are all nouns of art in this tree, and the pattern
+    # reported 22 correct sites. The inflated use is a sales verb, and it is not worth this.
     r"\b(redefine|reimagine|reinvent)(s|ed|ing)?\b",
     r"\b(traverse|venture|spotlight|champion|nurture)\b",
     r"\btap into\b",
@@ -291,7 +289,7 @@ REGISTER = (
     r"\bstay tuned\b",
     # Hedged attribution with nobody attached.
     r"\b(one might argue|some might say|it could be argued|it bears mentioning)\b",
-    # The machine register. None of this is written by a person about their own code.
+    # The machine register. No person writes this about their own code.
     r"\bas a language model\b",
     r"\bi (don'?t|do not) have (the ability|access|personal)\b",
     r"\bmy training data\b",

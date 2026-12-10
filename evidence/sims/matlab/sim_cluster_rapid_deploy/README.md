@@ -9,9 +9,9 @@
 
 ## clustering and N=1 using `chk_run.sh`
 
-Tool for running the simulations on a given set of N computers : baseline load measurement plus modulo resource assign request branch, or core pinning, or both
+Tool to run the simulations on N computers: baseline load measurement plus modulo resource assign request branch, or core pins, or both
 
-Cluster type and tool aware (tool version pinning supported)
+Cluster type and tool aware (it supports a pin of the tool version)
 
 Please ask if you need more features, or just add them in a PR. Thanks for your valuable time.
 

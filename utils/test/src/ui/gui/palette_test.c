@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// palette_test.c: the palette's check: the dark scheme's colors are the stylesheet's, a token's name finds its color
-// and a name no token has finds the editor's text color
+// palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's under the glare cap. A token's
+// name finds its color. A name that no token has finds the editor's text color. The light scheme keeps each color's
+// contrast with the ground, and puts the tokens of a language on the helix of their concern
+#include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
@@ -45,17 +47,325 @@ static int named_differ(const GuiPalette *palette)
     return 1;
 }
 
+// The C plugin's tokens in the dark scheme, as its plugin.json gives them. Two tokens share a color twice
+static const GuiColor s_tokens_dark[] = {
+    GUI_RGB(0x6eu, 0x6bu, 0x99u), GUI_RGB(0x9eu, 0x9bu, 0xc4u), GUI_RGB(0x9eu, 0xa3u, 0xb5u),
+    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xf0u, 0xa0u, 0x7au), GUI_RGB(0x6fu, 0xdcu, 0xb4u),
+    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xaeu, 0xd6u, 0x94u), GUI_RGB(0xa8u, 0xc8u, 0xffu),
+    GUI_RGB(0xc9u, 0xb8u, 0xffu), GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xa4u, 0x8cu, 0xffu),
+    GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xffu, 0xffu, 0xffu), GUI_RGB(0xf2u, 0x9bu, 0xb0u),
+    GUI_RGB(0x9fu, 0xe3u, 0xc8u),
+};
+#define TOKENS_DARK (sizeof(s_tokens_dark) / sizeof(s_tokens_dark[0]))
+
+// the contrast of `color` with `ground`, in tenths
+static unsigned int contrast_with(GuiColor color, GuiColor ground)
+{
+    return EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = color,
+                      .back = ground, .background_fill = ground);
+}
+
+// The C plugin's tokens put on the helix of the scheme of `own`, and checked. A token of more contrast with the dark
+// ground has as much contrast with the ground of `own` at the least. Two tokens of one color share a rung, and two
+// tokens of two colors get two rungs. Whether each holds goes in `kept`, in that order. The least and the most
+// contrast of a token with that ground go in `bounds`
+static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *kept, unsigned int *bounds)
+{
+    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = own);
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = own, .name = "token",
+                   .color = s_tokens_dark[at]);
+    }
+    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = own);
+    const GuiColor ground = own->colors.background_fill;
+    int ladder = 1;
+    int shared = 1;
+    int spread = 1;
+    bounds[0] = 210u;
+    bounds[1] = 0u;
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        const unsigned int placed = contrast_with(own->token[at].color, ground);
+        bounds[0] = (placed < bounds[0]) ? placed : bounds[0];
+        bounds[1] = (placed > bounds[1]) ? placed : bounds[1];
+        for (unsigned int other = 0u; other < TOKENS_DARK; other += 1u)
+        {
+            const unsigned int dark_one = contrast_with(s_tokens_dark[at], dark_ground);
+            const unsigned int dark_other = contrast_with(s_tokens_dark[other], dark_ground);
+            const GuiColor one = own->token[at].color;
+            const GuiColor two = own->token[other].color;
+            ladder = ladder && ((dark_one <= dark_other) || (contrast_with(one, ground) >= contrast_with(two, ground)));
+            shared = shared && ((s_tokens_dark[at] != s_tokens_dark[other]) || (one == two));
+            spread = spread && ((s_tokens_dark[at] == s_tokens_dark[other]) || (one != two));
+        }
+    }
+    kept[0] = ladder;
+    kept[1] = shared;
+    kept[2] = spread;
+}
+
+// the linear light of the sRGB byte `byte`, in doubles, by the transfer of sRGB
+static double reference_linear_byte(unsigned int byte)
+{
+    const double encoded = (double)byte / 255.0;
+    return (encoded <= 0.04045) ? (encoded / 12.92) : arith_pow((encoded + 0.055) / 1.055, 2.4);
+}
+
+// the cube root of `value`, 0 or more, in doubles
+static double reference_cube_root(double value)
+{
+    return (value > 0.0) ? arith_pow(value, 1.0 / 3.0) : 0.0;
+}
+
+// The luminance of `color` with its lift by CIECAM97C at a hue factor of 1, in doubles. The XYZ of the color comes from
+// the sRGB matrix to four decimals, and each white is the sum of a row. CIELAB takes the cube root of each ratio. The
+// lift in units of depth is (1 - fy) C* / 300, as ColorCheck.lean states it. Without the lift, the answer is the
+// luminance
+static double reference_lifted(GuiColor color, int lifted)
+{
+    const double red = reference_linear_byte(GUI_RED_OF(color));
+    const double green = reference_linear_byte(GUI_GREEN_OF(color));
+    const double blue = reference_linear_byte(GUI_BLUE_OF(color));
+    const double root_x = reference_cube_root(((0.4124 * red) + (0.3576 * green) + (0.1805 * blue)) / 0.9505);
+    const double root_y = reference_cube_root((0.2126 * red) + (0.7152 * green) + (0.0722 * blue));
+    const double root_z = reference_cube_root(((0.0193 * red) + (0.1192 * green) + (0.9505 * blue)) / 1.089);
+    const double green_red = 500.0 * (root_x - root_y);
+    const double yellow_blue = 200.0 * (root_y - root_z);
+    const double chroma = arith_pow((green_red * green_red) + (yellow_blue * yellow_blue), 0.5);
+    const double depth = root_y + (lifted ? ((1.0 - root_y) * chroma / 300.0) : 0.0);
+    return depth * depth * depth;
+}
+
+// Whether each token of `own` has its luminance with its lift under the ceiling of its scheme. In the dark scheme the
+// ceiling is the glare cap, a contrast of 14 with the ground. In the light scheme it is the comfort threshold, a
+// contrast of 3 with the ground. The ceiling of palette.c is a depth to the nearest 2^-16, and the light ground is a
+// byte. Thus the bound has a margin of PALETTE_LIFT_MARGIN of a contrast
+#define PALETTE_LIFT_MARGIN 0.01
+static int lift_bounded(const GuiPaletteOwn *own, int light)
+{
+    const double ground = reference_lifted(own->colors.background_fill, 0) + 0.05;
+    int bounded = 1;
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        const double lifted = reference_lifted(own->token[at].color, 1) + 0.05;
+        bounded = bounded && (light ? ((ground / lifted) >= (3.0 - PALETTE_LIFT_MARGIN))
+                                    : ((lifted / ground) <= (14.0 + PALETTE_LIFT_MARGIN)));
+    }
+    return bounded;
+}
+
+// The helix of a concern (theory/luminance_ceiling/LuminanceCeiling/Helix.lean) in each scheme. In the light scheme the
+// strongest rung has the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3
+// with the ground. In the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung
+// is past it, and no rung is under a contrast of 3
+static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
+{
+    unsigned int bounds[2];
+    int kept[3];
+    scheme_helix_checked(light, dark->background_fill, kept, bounds);
+    cli_check(kept[0], "the light scheme keeps the ladder of the tokens' contrast with the ground");
+    cli_check(kept[1], "the light scheme gives two tokens of one color one rung");
+    cli_check(kept[2], "the light scheme gives two tokens of two colors two rungs");
+    cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= GUI_PALETTE_CONTRAST_MIN,
+              "the light scheme's strongest rung has the contrast of the least for text");
+    cli_check(bounds[0] >= 30u, "no rung of the light scheme passes the comfort threshold, a contrast of 3");
+    cli_check(lift_bounded(light, 1), "no rung of the light scheme with its lift passes the comfort threshold");
+    static GuiPaletteOwn dark_own;
+    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dark_own, .scheme = GUI_SCHEME_DARK);
+    scheme_helix_checked(&dark_own, dark->background_fill, kept, bounds);
+    cli_check(kept[0], "the dark scheme keeps the ladder of the tokens' contrast with the ground");
+    cli_check(kept[1], "the dark scheme gives two tokens of one color one rung");
+    cli_check(kept[2], "the dark scheme gives two tokens of two colors two rungs");
+    const unsigned int strongest = contrast_with(dark_own.token[13].color, dark->background_fill);
+    cli_check((strongest >= 138u) && (strongest <= 140u), "the dark scheme's strongest rung is at the glare cap of 14");
+    cli_check(bounds[1] <= 140u, "no rung of the dark scheme is past the glare cap, a contrast of 14");
+    cli_check(bounds[0] >= 30u, "no rung of the dark scheme is under a contrast of 3");
+    cli_check(lift_bounded(&dark_own, 0), "no rung of the dark scheme with its lift is past the glare cap of 14");
+}
+
+// The linear red, green and blue of the OKLab color `lightness`, `across`, `down` into `linear`, in doubles. The
+// matrices are those of OKLab's own definition
+static void reference_linear(double lightness, double across, double down, double *linear)
+{
+    const double long_root = lightness + (0.3963377774 * across) + (0.2158037573 * down);
+    const double middle_root = lightness - (0.1055613458 * across) - (0.0638541728 * down);
+    const double short_root = lightness - (0.0894841775 * across) - (1.2914855480 * down);
+    const double cone_long = long_root * long_root * long_root;
+    const double cone_middle = middle_root * middle_root * middle_root;
+    const double cone_short = short_root * short_root * short_root;
+    linear[0] = (4.0767416621 * cone_long) - (3.3077115913 * cone_middle) + (0.2309699292 * cone_short);
+    linear[1] = (-1.2684380046 * cone_long) + (2.6097574011 * cone_middle) - (0.3413193965 * cone_short);
+    linear[2] = (-0.0041960863 * cone_long) - (0.7034186147 * cone_middle) + (1.7076147010 * cone_short);
+}
+
+// the OKLab of the linear red, green and blue `linear` into `lab`, in doubles, by the matrices of OKLab's definition
+static void reference_lab(const double *linear, double *lab)
+{
+    const double third = 1.0 / 3.0;
+    const double long_root =
+        arith_pow((0.4122214708 * linear[0]) + (0.5363325363 * linear[1]) + (0.0514459929 * linear[2]), third);
+    const double middle_root =
+        arith_pow((0.2119034982 * linear[0]) + (0.6806995451 * linear[1]) + (0.1073969566 * linear[2]), third);
+    const double short_root =
+        arith_pow((0.0883024619 * linear[0]) + (0.2817188376 * linear[1]) + (0.6299787005 * linear[2]), third);
+    lab[0] = (0.2104542553 * long_root) + (0.7936177850 * middle_root) - (0.0040720468 * short_root);
+    lab[1] = (1.9779984951 * long_root) - (2.4285922050 * middle_root) + (0.4505937099 * short_root);
+    lab[2] = (0.0259040371 * long_root) + (0.7827717662 * middle_root) - (0.8086757660 * short_root);
+}
+
+// whether sRGB holds the chroma `chroma` at `lightness` and the hue whose cosine and sine are `across` and `down`, with
+// no margin
+static int reference_held(double lightness, double chroma, double across, double down)
+{
+    double linear[3];
+    reference_linear(lightness, chroma * across, chroma * down, linear);
+    return (linear[0] >= 0.0) && (linear[0] <= 1.0) && (linear[1] >= 0.0) && (linear[1] <= 1.0) && (linear[2] >= 0.0) &&
+           (linear[2] <= 1.0);
+}
+
+// The reach of the reference at one ray, or -1 where the ray leaves sRGB and comes back. A scan of REACH_SCAN steps
+// out to 0.5 finds the first chroma that sRGB does not hold, and checks that it holds none past it. A binary search of
+// 50 steps between the last step in sRGB and the first step out finds the edge
+#define REACH_SCAN 4096u
+static double reference_reach(double lightness, double across, double down)
+{
+    unsigned int out = 0u;
+    int back = 0;
+    for (unsigned int step = 1u; step <= REACH_SCAN; step += 1u)
+    {
+        const int held = reference_held(lightness, (0.5 * step) / REACH_SCAN, across, down);
+        out = ((out == 0u) && !held) ? step : out;
+        back = back || ((out != 0u) && held);
+    }
+    double low = (out == 0u) ? 0.5 : ((0.5 * (out - 1u)) / REACH_SCAN);
+    double high = (out == 0u) ? 0.5 : ((0.5 * out) / REACH_SCAN);
+    for (unsigned int step = 0u; step < 50u; step += 1u)
+    {
+        const double middle = (low + high) * 0.5;
+        const int held = reference_held(lightness, middle, across, down);
+        low = held ? middle : low;
+        high = held ? high : middle;
+    }
+    return back ? -1.0 : low;
+}
+
+// The reach, gui_palette_reach, against the reference over 31 depths and 256 hues. Each ray of sRGB is one span from
+// gray out to its edge, and thus a binary search finds the edge. No edge is past the bound of the search. The reach is
+// within REACH_ERROR of the edge.
+//
+// Five corners of the cube end the span of their own ray, and the reach there is the corner's chroma. Blue does not.
+// The edge of its hue from black to blue turns back over the lightness of blue. Thus the ray from gray leaves sRGB at
+// 0.266 and meets it again at blue alone, at 0.313.
+//
+// The ray of blue leaves at a slant, and a channel moves little for a step of chroma there. Thus the margin of a
+// float, REACH_MARGIN of the largest channel, holds a chroma up to REACH_GRAZE past the edge. The reach at each corner
+// holds each channel within that margin
+#define REACH_ERROR 0.0001
+#define REACH_GRAZE 0.0002
+#define REACH_MARGIN 0.0000102
+static void reach_checked(void)
+{
+    int spans = 1;
+    int bounded = 1;
+    double most_error = 0.0;
+    for (unsigned int depth = 1u; depth < 32u; depth += 1u)
+    {
+        for (unsigned int turn = 0u; turn < 256u; turn += 1u)
+        {
+            const double lightness = depth / 32.0;
+            const double hue = (6.283185307179586 * turn) / 256.0;
+            const double edge = reference_reach(lightness, arith_cos(hue), arith_sin(hue));
+            const double found = (double)gui_palette_reach((float)lightness, (float)hue);
+            const double error = (found > edge) ? (found - edge) : (edge - found);
+            spans = spans && (edge >= 0.0);
+            bounded = bounded && (edge < 0.5);
+            most_error = (error > most_error) ? error : most_error;
+        }
+    }
+    cli_check(spans, "each ray of sRGB at a depth and a hue is one span from gray out to its edge");
+    cli_check(bounded, "no edge of sRGB is past 0.5, the bound of the search");
+    cli_check(most_error <= REACH_ERROR, "the reach is within 0.0001 of the edge at each depth and hue");
+    const double corner[6][3] = {{1.0, 0.0, 0.0}, {1.0, 1.0, 0.0}, {0.0, 1.0, 0.0},
+                                 {0.0, 1.0, 1.0}, {0.0, 0.0, 1.0}, {1.0, 0.0, 1.0}};
+    int ends = 1;
+    int five = 1;
+    int blue = 0;
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        double lab[3];
+        reference_lab(corner[at], lab);
+        const double chroma = arith_hypot(lab[1], lab[2]);
+        const double hue = arith_atan2(lab[2], lab[1]);
+        const double edge = reference_reach(lab[0], arith_cos(hue), arith_sin(hue));
+        const double found = (double)gui_palette_reach((float)lab[0], (float)hue);
+        double linear[3];
+        reference_linear(lab[0], found * arith_cos(hue), found * arith_sin(hue), linear);
+        const double largest = arith_max(arith_max(arith_abs(linear[0]), arith_abs(linear[1])), arith_abs(linear[2]));
+        const double margin = REACH_MARGIN * largest;
+        const double apart = (chroma > edge) ? (chroma - edge) : (edge - chroma);
+        ends = ends && (found <= edge + REACH_GRAZE);
+        for (unsigned int channel = 0u; channel < 3u; channel += 1u)
+        {
+            ends = ends && (linear[channel] >= -margin) && (linear[channel] <= 1.0 + margin);
+        }
+        five = five && ((at == 4u) || (apart <= REACH_ERROR));
+        blue = blue || ((at == 4u) && (chroma - edge > 0.04) && (edge > 0.26) && (edge < 0.27));
+    }
+    cli_check(ends, "at each corner's lightness and hue, the reach holds each channel within the margin of a float");
+    cli_check(five, "red, yellow, green, cyan and magenta each end the span of their own ray");
+    cli_check(blue, "the ray of blue leaves sRGB at 0.266, short of blue's chroma of 0.313");
+}
+
+// The light scheme. A color on no helix keeps its hue and its contrast with the ground, on the other side of the
+// ground. A gray keeps no chroma, and the colors of light and shade stay. The text of the light scheme has the contrast
+// with its ground that the dark scheme has
+static void light_scheme_checked(const GuiPalette *dark)
+{
+    cli_check(gui_palette_light(GUI_RGB(0u, 0u, 0u)) == GUI_RGB(0xffu, 0xffu, 0xffu), "black turns to white");
+    const GuiColor ink = gui_palette_light(GUI_RGB(0xffu, 0xffu, 0xffu));
+    cli_check((GUI_RED_OF(ink) < 0x20u) && (GUI_GREEN_OF(ink) < 0x20u) && (GUI_BLUE_OF(ink) < 0x20u),
+              "and white to the darkest ink");
+    const GuiColor ground = gui_palette_light(dark->background_fill);
+    cli_check((GUI_RED_OF(ground) > 0xe8u) && (GUI_GREEN_OF(ground) > 0xe8u) && (GUI_BLUE_OF(ground) > 0xe8u),
+              "the dark ground turns to a ground near white");
+    const GuiColor grey = gui_palette_light(GUI_RGB(0x40u, 0x40u, 0x40u));
+    cli_check((GUI_RED_OF(grey) == GUI_GREEN_OF(grey)) && (GUI_GREEN_OF(grey) == GUI_BLUE_OF(grey)) &&
+                  (GUI_RED_OF(grey) > 0x80u),
+              "a dark grey turns to a light grey, with no hue");
+    cli_check(GUI_ALPHA_OF(gui_palette_light(GUI_RGBA(0x10u, 0x20u, 0x30u, 0x33u))) == 0x33u, "the alpha stays");
+    const GuiColor signal = gui_palette_light(dark->signal);
+    cli_check((GUI_GREEN_OF(signal) > GUI_RED_OF(signal)) && (GUI_GREEN_OF(signal) < GUI_GREEN_OF(dark->signal)),
+              "the accent stays green and goes darker");
+    static GuiPaletteOwn light;
+    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &light, .scheme = GUI_SCHEME_LIGHT);
+    cli_check(light.colors.background_fill == gui_palette_light(dark->background_fill),
+              "the light scheme's ground is the dark ground turned");
+    cli_check((light.colors.lifted == dark->lifted) && (light.colors.bead_shadow == dark->bead_shadow) &&
+                  (light.colors.fuse_fire == dark->fuse_fire) && (light.colors.grain == dark->grain),
+              "the shade, the fuse and the grain stay");
+    cli_check(EMBED_CALL(gui_palette_scheme.color, GuiPaletteCfg, .scheme = GUI_SCHEME_LIGHT, .at = 0u) ==
+                  light.colors.background_fill,
+              "a named color of the light scheme is the own palette's");
+    const unsigned int contrast =
+        EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = light.colors.text,
+                   .back = light.colors.background_fill, .background_fill = light.colors.background_fill);
+    cli_check(contrast >= GUI_PALETTE_CONTRAST_MIN, "the light scheme's text is over the least on its ground");
+    helix_checked(dark, &light);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     const GuiPalette *const dark = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     cli_check(dark->background_fill == GUI_RGB(0x13u, 0x13u, 0x31u), "the dark ground is the stylesheet's --bg");
-    cli_check(dark->text == GUI_RGB(0xe4u, 0xe3u, 0xf5u), "the dark text is the stylesheet's --fg");
+    cli_check(dark->text == GUI_RGB(0xdfu, 0xdfu, 0xf0u),
+              "the dark text is --fg on the rung of 89, under the glare cap");
     cli_check(dark->text_color == GUI_RGB(0x1du, 0x18u, 0x50u), "the dark ink is the stylesheet's --ink");
     cli_check(dark->number == GUI_RGB(0x5eu, 0x5bu, 0x8au), "the line numbers are the stylesheet's --ed-num");
-    // a palette the window can change: its colors as the scheme's until they are changed, each named color found by the
-    // stylesheet's name, the ink's tint and the editor's ground positioned at their opacities
+    // A palette that the window can change. Its colors are the scheme's until the reader changes them. The stylesheet's
+    // name finds each named color, and the ink's tint and the editor's ground take their opacities
     static GuiPaletteOwn own;
     EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &own, .scheme = GUI_SCHEME_DARK);
     cli_check(
@@ -214,7 +524,7 @@ int program_main(int word_count, char **words)
               "a translucent color is positioned over what is under it");
     cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg,
                          .foreground_color = dark->editor_text, .back = dark->editor_background,
-                         .background_fill = dark->background_fill) == 142u,
+                         .background_fill = dark->background_fill) == 136u,
               "a translucent ground is positioned over the window's");
     // the colors checked for text, each named with the color under it
     unsigned int tenths = 0u;
@@ -319,14 +629,17 @@ int program_main(int word_count, char **words)
     cli_check((dark->lattice[0] == GUI_RGB(0x6fu, 0xdcu, 0xb4u)) && (dark->lattice[2] == GUI_RGB(0xb4u, 0x9cu, 0xffu)),
               "the lattice's colors are the stylesheet's --lattice-1 to --lattice-3");
     cli_check(dark->open_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-              "the large name is on the ladder's rung of 86, under the text's 91");
+              "the large name is on the ladder's rung of 86, under the text's 89");
     cli_check(dark->top_menu_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-              "the bar's resting text is on the rung of 86, under the text's 91");
-    cli_check(dark->top_menu_bright == GUI_RGB(0xe5u, 0xe4u, 0xedu),
-              "what the pointer lights is on the rung of 91, under the operators' 100");
-    cli_check(dark->top_menu_mark == GUI_RGB(0xdfu, 0xe0u, 0xf0u), "the eye in the bar is the stylesheet's --bar-mark");
+              "the bar's resting text is on the rung of 86, under the text's 89");
+    cli_check(dark->top_menu_bright == GUI_RGB(0xe0u, 0xdfu, 0xe8u),
+              "what the pointer lights is on the rung of 89, under the operators' 90");
+    cli_check(dark->top_menu_mark == GUI_RGB(0xdcu, 0xddu, 0xecu),
+              "the eye in the bar is --bar-mark on the rung of 88");
     cli_check(dark->lifted == GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
     cli_check(dark->incised == GUI_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");
+    light_scheme_checked(dark);
+    reach_checked();
     return cli_on_check();
 }

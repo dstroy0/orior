@@ -69,8 +69,8 @@ def keyed(sentences):
         row = []
         for place, entry in enumerate(sentence):
             folded, written, reading = entry
-            lemma, type, feats = reading.split("|", 2)
-            row.append((folded if place == 0 else written, lemma, type, feats))
+            lemma, kind, feats = reading.split("|", 2)
+            row.append((folded if place == 0 else written, lemma, kind, feats))
         rows.append(row)
     return rows
 

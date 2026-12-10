@@ -46,6 +46,10 @@ int program_main(int argc, char **argv);
 // the bytes of the pool that the program asks for. A program that needs more than PLATFORM_POOL_BYTES_LEAST defines
 // this constant, and every other program takes the default of the platform
 extern const unsigned long long g_program_pool_bytes;
+// The bytes of the pool that the program asks for as it starts, before the pool is there. A program defines this call
+// where a setting of its own sizes its pool. The call then takes no cell. Every other program takes
+// g_program_pool_bytes
+unsigned long long program_pool_bytes(void);
 
 // the process stage, which main runs. The pool of `bytes`, at least
 // PLATFORM_POOL_BYTES_LEAST, goes over pages from the system, with the regions of the temporary tier beside it. The
@@ -461,7 +465,7 @@ int platform_field_text(PlatformFields *fields, const char *text);
 int platform_fields_ended(const PlatformFields *fields);
 
 // the place of the file, as ftell answers it: the bytes before the next write or read, or -1 where the system refused
-long long platform_file_tell(PlatformFile *file);
+long long platform_file_tell(const PlatformFile *file);
 
 // 1 once a write or a read of the file failed, as ferror answers
 int platform_file_failed(const PlatformFile *file);

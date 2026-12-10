@@ -3,8 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/notebooks/jupyter_internal.h"
 #include "ui/cli/src/text/digest.h"
+#include "ui/cli/src/text/sort.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/cli/src/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -20,6 +24,13 @@ extern void test_other_code_is_named_as_the_kernel_names_it(void);
 extern void test_the_files_code_is_named_by_the_file(void);
 extern void test_only_the_next_run_is_named_by_the_file(void);
 extern void test_debugpy_listens_at_the_same_port_again(void);
+extern void test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_runs(void);
+extern void test_a_spec_found_by_name_ends_the_walk(void);
+extern void test_the_names_past_an_entrys_room_or_the_entries_count_are_left_out(void);
+extern void test_with_no_cell_for_the_listing_no_spec_is_listed(void);
+extern void test_specs_past_the_listings_room_are_passed_on_and_not_recorded(void);
+extern void test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_string_is_none(void);
+extern void test_a_text_at_no_place_is_empty_and_a_listing_with_no_room_still_closes(void);
 
 
 /*=======Mock Management=====*/
@@ -111,23 +122,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_debugpy_listens_at_the_same_port_again");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_spec_found_by_name_ends_the_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_names_past_an_entrys_room_or_the_entries_count_are_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_cell_for_the_listing_no_spec_is_listed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_specs_past_the_listings_room_are_passed_on_and_not_recorded");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_string_is_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_at_no_place_is_empty_and_a_listing_with_no_room_still_closes");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_jupyter_specs/test_jupyter_specs.c");
-  run_test(test_a_cells_print_is_received, "test_a_cells_print_is_received", 344);
-  run_test(test_a_cells_value_is_received, "test_a_cells_value_is_received", 355);
-  run_test(test_a_cells_error_is_received, "test_a_cells_error_is_received", 365);
-  run_test(test_a_loop_interrupted_stops, "test_a_loop_interrupted_stops", 375);
-  run_test(test_the_kernel_stops_when_requested, "test_the_kernel_stops_when_requested", 386);
-  run_test(test_a_kernel_with_no_debugpy_reports_it, "test_a_kernel_with_no_debugpy_reports_it", 396);
-  run_test(test_debugpy_listens_at_a_port, "test_debugpy_listens_at_a_port", 410);
-  run_test(test_other_code_is_named_as_the_kernel_names_it, "test_other_code_is_named_as_the_kernel_names_it", 416);
-  run_test(test_the_files_code_is_named_by_the_file, "test_the_files_code_is_named_by_the_file", 422);
-  run_test(test_only_the_next_run_is_named_by_the_file, "test_only_the_next_run_is_named_by_the_file", 429);
-  run_test(test_debugpy_listens_at_the_same_port_again, "test_debugpy_listens_at_the_same_port_again", 435);
+  run_test(test_a_cells_print_is_received, "test_a_cells_print_is_received", 459);
+  run_test(test_a_cells_value_is_received, "test_a_cells_value_is_received", 470);
+  run_test(test_a_cells_error_is_received, "test_a_cells_error_is_received", 480);
+  run_test(test_a_loop_interrupted_stops, "test_a_loop_interrupted_stops", 490);
+  run_test(test_the_kernel_stops_when_requested, "test_the_kernel_stops_when_requested", 501);
+  run_test(test_a_kernel_with_no_debugpy_reports_it, "test_a_kernel_with_no_debugpy_reports_it", 511);
+  run_test(test_debugpy_listens_at_a_port, "test_debugpy_listens_at_a_port", 525);
+  run_test(test_other_code_is_named_as_the_kernel_names_it, "test_other_code_is_named_as_the_kernel_names_it", 531);
+  run_test(test_the_files_code_is_named_by_the_file, "test_the_files_code_is_named_by_the_file", 537);
+  run_test(test_only_the_next_run_is_named_by_the_file, "test_only_the_next_run_is_named_by_the_file", 544);
+  run_test(test_debugpy_listens_at_the_same_port_again, "test_debugpy_listens_at_the_same_port_again", 550);
+  run_test(test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_runs, "test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_runs", 659);
+  run_test(test_a_spec_found_by_name_ends_the_walk, "test_a_spec_found_by_name_ends_the_walk", 683);
+  run_test(test_the_names_past_an_entrys_room_or_the_entries_count_are_left_out, "test_the_names_past_an_entrys_room_or_the_entries_count_are_left_out", 694);
+  run_test(test_with_no_cell_for_the_listing_no_spec_is_listed, "test_with_no_cell_for_the_listing_no_spec_is_listed", 702);
+  run_test(test_specs_past_the_listings_room_are_passed_on_and_not_recorded, "test_specs_past_the_listings_room_are_passed_on_and_not_recorded", 728);
+  run_test(test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_string_is_none, "test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_string_is_none", 747);
+  run_test(test_a_text_at_no_place_is_empty_and_a_listing_with_no_room_still_closes, "test_a_text_at_no_place_is_empty_and_a_listing_with_no_room_still_closes", 755);
 
   return UNITY_END();
 }

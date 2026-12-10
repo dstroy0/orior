@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// panel.h: what the panels over the editor share: the box each is on, the widget's ground inside a line with the
-// corners rounded; Markdown arranged in a width and drawn, paragraphs in the text face wrapped at blanks, fenced code
-// in the code face line by line, inline code in the code face in the type's color, a rule as a line; and a box placed
-// against the cell it answers for, below it where the capacity allows, else above, saved inside its bounds (panel.c)
+// panel.h: what the panels over the editor share. The box of each, the ground of the widget inside a line with the
+// corners rounded. Markdown in a width: paragraphs in the text face wrapped at blanks, and fenced
+// code in the code face line by line. Inline code is in the code face in the color of the type, and a rule is a line.
+// Also a box placed against the cell that it answers for: below it where the room allows, else above, inside its
+// bounds (panel.c)
 #ifndef GUI_WINDOW_PANEL_H
 #define GUI_WINDOW_PANEL_H
+#include "embed_dispatch_layout.h"
 #include "glyphs.h"
 #include "palette.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct GuiPanelRasterCfg GuiPanelRasterCfg;
 typedef struct GuiPanelWidthCfg GuiPanelWidthCfg;

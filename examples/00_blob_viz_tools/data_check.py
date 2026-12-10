@@ -68,7 +68,8 @@ OPENER = "var DATA = "
 
 # A read of the data, with as many dotted segments as the source defines. The walk below decides how
 # many of them are data and how many are the language's.
-READ = re.compile(r"\bDATA((?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
+# A name of the page is ASCII, and in Python \w also takes the letters and digits of each other script
+READ = re.compile(r"\bDATA((?:\.[A-Za-z_][A-Za-z0-9_]*)+)")  # NOSONAR
 
 # A read that sits in the test of a conditional, on this line.
 TESTED = re.compile(r"\s*(\}\s*)?(else\s+)?(if|while)\s*\(")
@@ -332,7 +333,7 @@ def _check():
     lines.append("  a property past the data reads as satisfied: %s" % ("yes" if ok else "NO"))
     if not ok:
         failed += 1
-    ok, depth, near = walk(sample, ("clock", "hold"))
+    ok, depth, _near = walk(sample, ("clock", "hold"))
     lines.append("  a key absent inside a carried mapping is caught: %s at depth %d"
                  % ("yes" if not ok else "NO", depth))
     if ok or depth != 1:

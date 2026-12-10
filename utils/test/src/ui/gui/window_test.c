@@ -97,6 +97,13 @@ static void window_ask_run(void *context)
     ask->requested = EMBED_CALL(cli_reach_menu.request, CliReachMenuCfg, .root = cli_command_line_root(),
                                 .menu = "window", .command = ask->command, .request = ask->words, .count = ask->count,
                                 .answer = &ask->answer, .err_msg = &err_msg);
+    // an ask that did not reach the window keeps the reason in place of the answer, for the note of the refusal
+    if ((ask->requested <= 0) && (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        VerbaLinea text = {ask->answer.text, sizeof(ask->answer.text), 0ULL};
+        mmgr_line_put(&text, why);
+        (void)mmgr_line_finish(&text);
+    }
     EMBED_ATOMIC_STORE(&ask->done, 1u);
 }
 
@@ -1928,10 +1935,11 @@ static void pointer_checked(void)
               "the pointer command queues a move to its place, the window's own pointer on");
     const char *const click[2] = {"click", "right"};
     cli_check(asked_words("pointer", click, 2u) && (s_window.driven_count == 3u) &&
-                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_UP) &&
+                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_MENU) &&
                   (s_window.driven[1].button == GUI_BUTTON_RIGHT) && (s_window.driven[1].x == 300) &&
                   (s_window.driven[1].y == 260),
-              "a click queues a press and a release of its button where the queued move puts the pointer");
+              "a right click queues a press, then the menu's gesture as its release, where the queued move puts the "
+              "pointer");
     s_window.driven_count = 1u;
     driven_taken();
     cli_check(s_window.pointer.shown && (s_window.pointer.x == 300) && (s_window.pointer.y == 260),
@@ -2499,6 +2507,196 @@ static void sticky_notch_checked(void)
     }
     cli_check((editor_frame() != NULL) && (editor_frame()->top == pinned),
               "a press on the sticky row puts its line at the view's top");
+}
+
+// View, Show Only a Tool Window. The explorer takes the whole inside, and the editor gets no room. The explorer stays
+// past the rest that collapses a side pane. The command again gives the editor its room back. The terminal takes the
+// whole inside the same way. With the word window, the tool floats, and the main window asks to minimize
+static void solo_checked(void)
+{
+    const int side_before = s_window.side_menu.displayed;
+    const int foot_before = s_window.side_menu.foot;
+    const int panel_before = s_window.terminal.panel.open;
+    cli_check(asked("solo", "explorer") && (s_window.frame.solo == GUI_FRAME_SOLO_SIDE) && s_window.sides.held,
+              "solo explorer makes the side the solo part");
+    stepped_for(GUI_SIDES_REST_MS + GUI_SIDES_SLIDE_MS + 100ULL);
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(!s_window.side_menu.collapsed && (frame->side.width == frame->inside.width) &&
+                  (frame->editor.width == 0) && (frame->terminal.height == 0),
+              "the explorer takes the whole inside past the rest, and the editor and the panel get no room");
+    cli_check(asked("solo", "explorer") && (frame->solo == GUI_FRAME_SOLO_OFF) && !s_window.sides.held &&
+                  (frame->editor.width > 0),
+              "solo explorer again gives the editor its room back");
+    // the panel takes the whole inside while it arrives, as the stages of its arrival read the solo part
+    cli_check(asked("solo", "terminal") && (frame->solo == GUI_FRAME_SOLO_FOOT) && s_window.terminal.panel.open &&
+                  (frame->terminal.height == frame->inside.height) && (frame->editor.height == 0),
+              "solo terminal makes the panel take the whole inside");
+    cli_check(asked("solo", NULL) && (frame->solo == GUI_FRAME_SOLO_OFF) &&
+                  (frame->terminal.height < frame->inside.height),
+              "solo with no word ends it");
+    const unsigned int minimized = s_window.minimized_asked;
+    const char *const alone[2] = {"jobs", "window"};
+    cli_check(asked_words("solo", alone, 2u) && (s_window.floated_tool >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = g_gui_tools[s_window.floated_tool].name, .other = "runs", .cap = 32ULL}) &&
+                  (s_window.minimized_asked == minimized + 1u),
+              "solo jobs window floats the Runs tool and asks the main window to minimize");
+    (void)asked("float", "jobs");
+    // the side, the panel and the foot as the check found them
+    const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
+                                       (side_before >= 0) ? "on" : "off"};
+    (void)asked_words("pane-show", side_words, 2u);
+    if (foot_before < 0)
+    {
+        const char *const runs_off[2] = {"runs", "off"};
+        (void)asked_words("pane-show", runs_off, 2u);
+    }
+    if (s_window.terminal.panel.open != panel_before)
+    {
+        (void)asked("toggle", NULL);
+    }
+    stepped_for(2000ULL);
+}
+
+// View, Scheme and System Scheme. Light turns the window's ground light and Dark turns it back. The window follows the
+// system's scheme where System Scheme is on, and a chosen scheme takes the place of the system's
+static void scheme_checked(void)
+{
+    const GuiColor dark_ground = s_window.palette->background_fill;
+    cli_check(asked("scheme", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
+                  (s_window.palette->background_fill == gui_palette_light(dark_ground)),
+              "Scheme Light shows the dark ground turned light");
+    cli_check(asked("scheme", "dark") && (s_window.palette->background_fill == dark_ground),
+              "and Scheme Dark turns it back");
+    cli_check(!asked("scheme", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+              "a word that names no scheme is refused, and the scheme stays");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
+    cli_check(s_window.palette_own.scheme == GUI_SCHEME_DARK, "the system's light scheme waits while it is off");
+    cli_check(asked("scheme-system", "on") && s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Follow System Theme"),
+              "System Scheme follows the system's light scheme, with its check mark");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
+    cli_check((s_window.palette_own.scheme == GUI_SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
+              "and a change of the system's scheme shows at once");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
+    cli_check(asked("scheme", "dark") && !s_window.scheme_follows && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+              "a chosen scheme turns System Scheme off");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
+}
+
+// whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
+static int hints_came(unsigned int count)
+{
+    for (unsigned int waits = 0u; waits < 200u; waits += 1u)
+    {
+        const CliHintsShown *const shown = cli_servers_panels_hints();
+        const CliViewFrame *const frame = editor_frame();
+        if ((frame != NULL) && (shown->count >= count) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = frame->key, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return 1;
+        }
+        stepped_for(50ULL);
+    }
+    return 0;
+}
+
+// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
+// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
+static void cursor_shown_at(unsigned long long line, unsigned long long col)
+{
+    cursor_put(line, col - 1ULL);
+    key_pressed("Right");
+}
+
+// View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of each argument.
+// It does so only where each declaration of the call's name gives that parameter the same name. The declarations of
+// area name it side and n, and its calls get no hint. Those of cube name it side.
+//
+// The hint stands before the argument, and the code after it moves right by its cells. The caret goes round it, and a
+// press on it puts the cursor before the argument. Off, the hints go
+static void hints_checked(void)
+{
+    cli_check(asked("type-hints", "on") && s_window.type_hints && view_checked_on("Inferred Types"),
+              "Inferred Types turns on, with its check mark");
+    cli_check(asked("type-hints", "off") && !s_window.type_hints, "and off");
+    cli_check(asked("parameter-hints", "on") && s_window.parameter_hints && view_checked_on("Parameter Names"),
+              "Parameter Names turns on, with its check mark");
+    const CliHintsShown *const shown = cli_servers_panels_hints();
+    cli_check(tab_opened("sym/use.c"), "use.c opens for the hints");
+    cli_check(hints_came(0u) && (shown->count == 0u),
+              "the calls of area get no hint, as its declarations name its parameter side and n");
+    cli_check(tab_opened("sym/sides.c"), "sides.c opens for the hints");
+    const int came = hints_came(2u);
+    const CliHint *const hint = &shown->hint[1];
+    cli_check(came && (shown->count == 2u) && (shown->hint[0].line == 3ULL) && (shown->hint[0].col == 17ULL) &&
+                  (hint->line == 4ULL) && (hint->col == 20ULL) && (hint->type == CLI_HINT_PARAMETER) &&
+                  (hint->cells == 6u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = hint->text, .other = "side:", .cap = CLI_HINT_TEXT}),
+              "the hint side: that each declaration of cube gives stands before each argument of cube");
+    const float cell =
+        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &s_window.glyphs,
+                   .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                    .pixels = (int)GUI_CODE_SIZE, .scale = s_window.frame.scale));
+    cursor_shown_at(4ULL, 20ULL);
+    cli_check(caret_at_cells(cell, 20), "the caret before the argument stands before the hint");
+    cursor_shown_at(4ULL, 21ULL);
+    cli_check(caret_at_cells(cell, 27), "the caret after the argument stands six cells further right");
+    const GuiRect caret = caret_box();
+    const int start = line_start_x(cell);
+    const int row_y = caret.y + (caret.height / 2);
+    pressed_with(cell_x(start, cell, 23), row_y, GUI_BUTTON_LEFT);
+    released_with(cell_x(start, cell, 23), row_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 4ULL) &&
+                  (editor_frame()->cursor.col == 20ULL),
+              "a press on the hint puts the cursor before the argument");
+    pressed_with(cell_x(start, cell, 28), row_y, GUI_BUTTON_LEFT);
+    released_with(cell_x(start, cell, 28), row_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.col == 22ULL),
+              "a press past the hint takes its cells out of the column");
+    cli_check(asked("parameter-hints", "off") && !s_window.parameter_hints && (shown->count == 0u),
+              "Parameter Names off takes the hints away");
+    cursor_shown_at(4ULL, 21ULL);
+    cli_check(caret_at_cells(cell, 21), "and the code goes back to its cells");
+}
+
+// View, Find the Slow Plugin. A notice tells the time of the plugins' code, or that no plugin's code ran
+static void slow_plugin_checked(void)
+{
+    cli_check(asked("find-slow-plugin", NULL), "find-slow-plugin runs");
+    stepped();
+    char notice[CLI_PATH_MAX_LEN] = "";
+    const int told = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice});
+    const char *const none = cli_message("view.slow-plugins-none");
+    const char *const slowest = cli_message("view.slow-plugins");
+    cli_check(told && (cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = none, .cap = CLI_PATH_MAX_LEN}) ||
+                       cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = slowest, .cap = CLI_PATH_MAX_LEN})),
+              "and its notice tells the time of the plugins' code");
+}
+
+// View, Memory Budget. A number past the bounds saves nothing. A number inside them goes into the setting. The pool's
+// read of the setting before the pool is there then gives that budget, up to the next 32 MiB
+static void memory_budget_checked(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    (void)EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder);
+    char value_text[CLI_NAME_MAX_LEN];
+    cli_check(asked("memory-budget", "12") && (cli_pool_budget_bytes() == g_program_pool_bytes),
+              "a budget under the least saves nothing, and the pool keeps its own size");
+    cli_check(asked("memory-budget", "500"), "a budget inside the bounds runs");
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = CLI_POOL_BUDGET_KEY, .out = value_text, .capacity = sizeof(value_text)});
+    cli_check((saved != NULL) && same(saved, "500"), "and goes into its setting");
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    cli_check(cli_pool_budget_bytes() == ((512ULL << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA),
+              "the pool's read of the setting gives the budget up to the next 32 MiB");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)cli_state_value_save(
+        &(CliStateValueCfg){.folder = folder, .key = CLI_POOL_BUDGET_KEY, .value = NULL, .err_msg = &err_msg});
+    cli_check(cli_pool_budget_bytes() == g_program_pool_bytes, "with no budget set, the pool keeps its own size");
 }
 
 // View, Hide Tool Strip Until Its Edge. The switch takes the side_menu away with no edit under way, and the bar and the
@@ -3556,6 +3754,69 @@ static unsigned int tool_at(const char *name)
     return g_gui_tools_count;
 }
 
+// Dock a Tool Window. Structure docks at the right and shows there, with the Explorer at the left. Solo gives the
+// right side the whole inside. Structure docked at the bottom leaves the right side for the foot's panel. Docked at the
+// left, it leaves the panel for the side. The window refuses a name that no tool has
+static void tool_dock_checked(void)
+{
+    const int side_before = s_window.side_menu.displayed;
+    const int foot_before = s_window.side_menu.foot;
+    const unsigned int structure = tool_at("structure");
+    const unsigned int explorer = tool_at("explorer");
+    const GuiFrame *const frame = &s_window.frame;
+    const char *const right_words[2] = {"structure", "right"};
+    const char *const bottom_words[2] = {"structure", "bottom"};
+    const char *const left_words[2] = {"structure", "left"};
+    const char *const unknown_words[2] = {"no-such-tool", "right"};
+    const char *const explorer_on[2] = {"explorer", "on"};
+    const char *const structure_on[2] = {"structure", "on"};
+    const char *const structure_off[2] = {"structure", "off"};
+    cli_check(asked_words("tool-dock", right_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_RIGHT),
+              "tool-dock structure right docks Structure at the right");
+    (void)asked_words("pane-show", explorer_on, 2u);
+    cli_check(asked_words("pane-show", structure_on, 2u) && (s_window.side_menu.right == (int)structure) &&
+                  (s_window.side_menu.displayed == (int)explorer),
+              "Structure shows in the right side, and the Explorer stays the left side's tool");
+    s_window.sides.held = 1;
+    stepped_for(GUI_SIDES_REST_MS + GUI_SIDES_SLIDE_MS + 100ULL);
+    cli_check((frame->right.width > 0) && (frame->side.width > 0) &&
+                  (frame->right.x >= frame->side.x + frame->side.width) &&
+                  (frame->right.x + frame->right.width <= frame->inside.x + frame->inside.width),
+              "the right side is in the inside, at the right of the left side");
+    s_window.sides.held = 0;
+    cli_check(asked("solo", "structure") && (frame->solo == GUI_FRAME_SOLO_RIGHT) &&
+                  (frame->right.width == frame->inside.width) && (frame->editor.width == 0),
+              "solo structure gives the right side the whole inside");
+    cli_check(asked("solo", NULL) && (frame->solo == GUI_FRAME_SOLO_OFF) && (frame->right.width < frame->inside.width),
+              "solo with no word gives the inside back");
+    cli_check(asked_words("tool-dock", bottom_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_BOTTOM) &&
+                  (s_window.side_menu.right == GUI_SIDE_MENU_NONE) && (frame->right.width == 0) &&
+                  (s_window.side_menu.foot == (int)structure),
+              "tool-dock structure bottom moves the pane from the right side to the foot's panel");
+    stepped_for(1000ULL);
+    cli_check(frame->terminal.height > 0, "and the foot's panel has room for it");
+    cli_check(asked_words("tool-dock", left_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_LEFT) &&
+                  (s_window.side_menu.foot != (int)structure) && (s_window.side_menu.displayed == (int)structure),
+              "tool-dock structure left moves the pane from the foot's panel to the left side");
+    cli_check(!asked_words("tool-dock", unknown_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_LEFT),
+              "tool-dock with a name that no tool has is refused, and changes no dock");
+    // the side and the foot as the check found them
+    (void)asked_words("pane-show", structure_off, 2u);
+    const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
+                                       (side_before >= 0) ? "on" : "off"};
+    (void)asked_words("pane-show", side_words, 2u);
+    if (foot_before >= 0)
+    {
+        const char *const foot_words[2] = {g_gui_tools[foot_before].name, "on"};
+        (void)asked_words("pane-show", foot_words, 2u);
+    }
+    stepped_for(2000ULL);
+}
+
 // The view thread's map of a surface: a pixel on a border, a corner, a control, a client rectangle, the caption or
 // none of them. The window stores its place for a tree in orior's home and reads it back fitted to a monitor. Orior's
 // home is a folder of the run while the check stores the place, and as it was after.
@@ -3882,6 +4143,12 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
+                                       {"solo", solo_checked},
+                                       {"tool_dock", tool_dock_checked},
+                                       {"memory_budget", memory_budget_checked},
+                                       {"slow_plugin", slow_plugin_checked},
+                                       {"scheme", scheme_checked},
+                                       {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},
@@ -3906,6 +4173,10 @@ int program_main(int word_count, char **words)
     file_written(
         "sym/use.c",
         "#include \"shape.h\"\nint total(int n)\n{\n    int w = area(n) + SIDES;\n    return w + area(1);\n}\n");
+    file_written("sym/cube.h", "#ifndef CUBE_H\n#define CUBE_H\nint cube(int side);\n#endif\n");
+    file_written("sym/cube.c", "#include \"cube.h\"\nint cube(int side)\n{\n    return side * side * side;\n}\n");
+    file_written("sym/sides.c",
+                 "#include \"cube.h\"\nint total(int n)\n{\n    int w = cube(n) + 4;\n    return w + cube(1);\n}\n");
     cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_ROOT", .value = s_root),
               "the tree is set");
     char error_text[CLI_ERR_MSG_MAX_LEN];

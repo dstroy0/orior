@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_clipboard.c: the system's clipboard on Windows: its text, read and put as the system's own Unicode text; and
-// files on it as the file manager puts them, a list of their whole paths, a cut said in its Preferred DropEffect as the
-// file manager's own cut says it, so that a paste of files the file manager cut moves them. What goes on the clipboard
-// is put in memory the system's clipboard takes and owns from then on, as the clipboard takes nothing else. The system
-// saves another program out while the clipboard is open, but not another thread of this one, so one thread at a time
-// opens it here, from its open to its close
+// windows_clipboard.c: the clipboard of the system on Windows. Its text, read and put as the system's own Unicode
+// text. Also files on it as the file manager puts them: a list of their whole paths. A cut marks itself in its
+// Preferred DropEffect, as the file manager's own cut does. Then a paste of files that the file manager cut moves them.
+//
+// What goes on the clipboard goes in memory that the clipboard takes and owns from then on, because the clipboard takes
+// nothing else. While the clipboard is open, the system keeps another program out, but not another thread of this one.
+// Thus one thread at a time opens it here, from its open to its close
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/command_line/pool.h"

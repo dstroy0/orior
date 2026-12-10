@@ -127,7 +127,7 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count
     // the control in words of 8 bytes, which holds its head at the alignment of the kernel
     embed_u64 control[(LINUX_CONTROL_SPACE(sizeof(int) * LINUX_DESCRIPTORS_CARRIED) + 7u) / 8u];
     // Explicit cast takes the piece as the bytes of the call, which the kernel only reads
-    KernelPiece piece = {(void *)bytes, count};
+    KernelPiece piece = {(void *)bytes, count}; // NOSONAR
     LinuxMessage message;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &message, .bytes = sizeof(message), .val = 0);
     message.pieces = &piece;
@@ -232,9 +232,9 @@ int kernel_inotify_init1(int flags)
     return linux_answered_int(linux_call1(LINUX_CALL_INOTIFY_INIT1, (long)flags));
 }
 
-int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 mask)
+int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 events)
 {
-    return linux_answered_int(linux_call3(LINUX_CALL_INOTIFY_ADD_WATCH, (long)descriptor, (long)path, (long)mask));
+    return linux_answered_int(linux_call3(LINUX_CALL_INOTIFY_ADD_WATCH, (long)descriptor, (long)path, (long)events));
 }
 
 int kernel_inotify_rm_watch(int descriptor, int watch)

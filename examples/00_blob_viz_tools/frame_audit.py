@@ -40,6 +40,8 @@ import os
 import re
 import sys
 
+SHARED_DISPOSAL = "shared disposal"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The functions the animation loop calls directly. Everything reachable from these is on the path.
@@ -59,9 +61,10 @@ ALLOCATORS = (
     (re.compile(r"\bnew\s+(Map|Set|Object)\b"), "collection"),
 )
 
-DISPOSE = re.compile(r"(\w+(?:\.\w+)*)\.(geometry|material)\.dispose\(\)")
+# both patterns read a line of a page this tree writes, short and bounded, which keeps a walk back short
+DISPOSE = re.compile(r"(\w+(?:\.\w+)*)\.(geometry|material)\.dispose\(\)")  # NOSONAR
 LISTEN = re.compile(r"\.addEventListener\(")
-COUNT_SET = re.compile(r"(\w+)\.count\s*=\s*(.+?);")
+COUNT_SET = re.compile(r"(\w+)\.count\s*=\s*(.+?);")  # NOSONAR
 
 FUNC = re.compile(r"^\s*function\s+(\w+)\s*\(")
 
@@ -132,7 +135,7 @@ def strip_strings(line):
 def calls_in(lines, span, names):
     """Which of `names` are called inside this span."""
     body = "\n".join(strip_strings(one) for one in lines[span[0]:span[1] + 1])
-    return set(name for name in names if re.search(r"\b" + name + r"\s*\(", body))
+    return {name for name in names if re.search(r"\b" + name + r"\s*\(", body)}
 
 
 def reachable(funcs, roots):
@@ -203,7 +206,7 @@ def audit(path):
         stem = found.group(1).split(".")[-1]
         for one in shared:
             if one.lower().find(stem.lower()) >= 0 or stem.lower().find(one.lower()) >= 0:
-                findings.append(("shared disposal", at + 1, stem, 0,
+                findings.append((SHARED_DISPOSAL, at + 1, stem, 0,
                                  "%s.%s is built once at the top level" % (stem, found.group(2)),
                                  line.strip()[:96]))
                 break
@@ -222,17 +225,19 @@ def audit(path):
 def report(path):
     findings, total, onpath, shared = audit(path)
     out = []
-    out.append("  %s" % os.path.basename(path))
-    out.append("  %d functions, %d of them on the frame path" % (total, onpath))
-    out.append("  %d resources built once at the top level: %s" %
-               (len(shared), ", ".join(shared[:8]) + (" ..." if len(shared) > 8 else "")))
-    out.append("")
+    out.extend([
+        "  %s" % os.path.basename(path),
+        "  %d functions, %d of them on the frame path" % (total, onpath),
+        "  %d resources built once at the top level: %s" %
+            (len(shared), ", ".join(shared[:8]) + (" ..." if len(shared) > 8 else "")),
+        "",
+    ])
 
     types = {}
     for type, at, who, deep, why, text in findings:
         types.setdefault(type, []).append((at, why, text))
 
-    for type in ("shared disposal", "draw count", "allocation"):
+    for type in (SHARED_DISPOSAL, "draw count", "allocation"):
         rows = types.get(type, [])
         out.append("  %s: %d" % (type, len(rows)))
         for at, why, text in rows:
@@ -255,7 +260,7 @@ def _check():
     lines_out.append("  %d functions, %d on the frame path, %d shared resources" %
                      (total, onpath, len(shared)))
 
-    hard = [one for one in findings if one[0] == "shared disposal"]
+    hard = [one for one in findings if one[0] == SHARED_DISPOSAL]
     lines_out.append("  shared disposals: %d" % len(hard))
     if hard:
         for type, at, who, deep, why, text in hard:
@@ -263,10 +268,12 @@ def _check():
         failed += len(hard)
 
     soft = [one for one in findings if one[0] == "allocation"]
-    lines_out.append("  allocations on the frame path: %d, listed by the report and not failed here"
-                     % len(soft))
-    lines_out.append("    because a site's cost depends on how often it runs, which a reader")
-    lines_out.append("    decides and a pattern cannot")
+    lines_out.extend([
+        "  allocations on the frame path: %d, listed by the report and not failed here"
+            % len(soft),
+        "    because a site's cost depends on how often it runs, which a reader",
+        "    decides and a pattern cannot",
+    ])
 
     sys.stdout.write("\n".join(lines_out) + "\n\n")
     sys.stdout.write("%d check(s) failed\n" % failed)

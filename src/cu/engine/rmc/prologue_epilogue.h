@@ -14,41 +14,41 @@
 // core arranges them into the text in another order (code_generator.cu)
 
 // the program's note, which the assembly printer writes from the step count it stores and the target
-CODEGEN_CORE void codegen_note(MachineFunction *lane)
+CODEGEN_CORE void codegen_note(MachineFunction *function)
 {
     const MachineOperand none = codegen_zero();
-    codegen_instr(lane, OPCODE_PROGRAM_NOTE, 6u, codegen_number(lane->program->step_count), none, none, none);
+    codegen_instr(function, OPCODE_PROGRAM_NOTE, 6u, codegen_number(function->program->step_count), none, none, none);
 }
 
 // the lane's registers, each bank as many as the lane takes
-CODEGEN_CORE void codegen_declare(MachineFunction *lane, unsigned int atoms)
+CODEGEN_CORE void codegen_declare(MachineFunction *function, unsigned int atoms)
 {
-    const IrProgram *const program = lane->program;
-    if (lane->predicates_max != 0u)
+    const IrProgram *const program = function->program;
+    if (function->predicates_max != 0u)
     {
-        codegen_instr1(lane, OPCODE_DECLARE_PREDICATES, codegen_number(lane->predicates_max));
+        codegen_instr1(function, OPCODE_DECLARE_PREDICATES, codegen_number(function->predicates_max));
     }
-    codegen_instr0(lane, OPCODE_DECLARE_FIXED_PREDICATES);
-    codegen_instr1(lane, OPCODE_DECLARE_FILE, codegen_number(program->file_limbs));
-    codegen_instr1(lane, OPCODE_DECLARE_SIGNS, codegen_number(program->file_limbs));
-    codegen_instr1(lane, OPCODE_DECLARE_OUT, codegen_number(program->out_limbs));
+    codegen_instr0(function, OPCODE_DECLARE_FIXED_PREDICATES);
+    codegen_instr1(function, OPCODE_DECLARE_FILE, codegen_number(program->file_limbs));
+    codegen_instr1(function, OPCODE_DECLARE_SIGNS, codegen_number(program->file_limbs));
+    codegen_instr1(function, OPCODE_DECLARE_OUT, codegen_number(program->out_limbs));
     if (atoms != 0u)
     {
-        codegen_instr1(lane, OPCODE_DECLARE_ATOMS, codegen_number(atoms));
+        codegen_instr1(function, OPCODE_DECLARE_ATOMS, codegen_number(atoms));
     }
-    codegen_instr1(lane, OPCODE_DECLARE_TEMPORARIES, codegen_number(lane->temps_max));
-    codegen_instr1(lane, OPCODE_DECLARE_WIDES, codegen_number(lane->wides_max));
-    codegen_instr0(lane, OPCODE_DECLARE_FIXED_WORDS);
-    codegen_instr0(lane, OPCODE_DECLARE_FIXED_WIDES);
-    codegen_instr1(lane, OPCODE_DECLARE_MEMBERS, codegen_number(ENGINE_RECORD_MEMBERS_MAX));
+    codegen_instr1(function, OPCODE_DECLARE_TEMPORARIES, codegen_number(function->temps_max));
+    codegen_instr1(function, OPCODE_DECLARE_WIDES, codegen_number(function->wides_max));
+    codegen_instr0(function, OPCODE_DECLARE_FIXED_WORDS);
+    codegen_instr0(function, OPCODE_DECLARE_FIXED_WIDES);
+    codegen_instr1(function, OPCODE_DECLARE_MEMBERS, codegen_number(ENGINE_RECORD_MEMBERS_MAX));
 }
 
 // a 64-bit field of the launch read into `to` from its offset: requested, then taken. A language that clocks the lane
 // reads its memory a clock after it names the address
-CODEGEN_CORE void codegen_launch(MachineFunction *lane, MachineOperand to, unsigned int offset)
+CODEGEN_CORE void codegen_launch(MachineFunction *function, MachineOperand to, unsigned int offset)
 {
-    codegen_instr1(lane, OPCODE_LAUNCH_LOAD, codegen_number(offset));
-    codegen_instr2(lane, OPCODE_LAUNCH_LOAD_WIDE, to, codegen_number(offset));
+    codegen_instr1(function, OPCODE_LAUNCH_LOAD, codegen_number(offset));
+    codegen_instr2(function, OPCODE_LAUNCH_LOAD_WIDE, to, codegen_number(offset));
 }
 
 // the opening of the lane:
@@ -62,10 +62,10 @@ CODEGEN_CORE void codegen_launch(MachineFunction *lane, MachineOperand to, unsig
 // - where the language holds the file in shared memory, its `places` there, and where its signs start after them
 //
 // `errors` is 1 for each step that can leave the lane in error
-CODEGEN_CORE void codegen_open(MachineFunction *lane, const unsigned int *errors, unsigned int tables,
+CODEGEN_CORE void codegen_open(MachineFunction *function, const unsigned int *errors, unsigned int tables,
                                unsigned int places)
 {
-    const IrProgram *const program = lane->program;
+    const IrProgram *const program = function->program;
     const MachineOperand zero = codegen_zero();
     const MachineOperand lane_number = codegen_physreg(PHYSREG_LANE_NUMBER);
     const MachineOperand record = codegen_physreg(PHYSREG_RECORD);
@@ -79,52 +79,52 @@ CODEGEN_CORE void codegen_open(MachineFunction *lane, const unsigned int *errors
     const MachineOperand temporary = codegen_register(REGCLASS_TEMPORARY, 0u);
     const MachineOperand wide = codegen_register(REGCLASS_WIDE, 0u);
     // the launch's offsets are a few dozen bytes
-    codegen_instr0(lane, OPCODE_LAUNCH_OPEN);
-    codegen_launch(lane, record, (unsigned int)offsetof(CycleCompiledLaunch, out));
-    codegen_instr1(lane, OPCODE_CAST_GLOBAL, record);
-    codegen_instr3(lane, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(4u * program->out_limbs));
-    codegen_instr3(lane, OPCODE_WIDE_ADD, record, record, wide);
+    codegen_instr0(function, OPCODE_LAUNCH_OPEN);
+    codegen_launch(function, record, (unsigned int)offsetof(CycleCompiledLaunch, out));
+    codegen_instr1(function, OPCODE_CAST_GLOBAL, record);
+    codegen_instr3(function, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(4u * program->out_limbs));
+    codegen_instr3(function, OPCODE_WIDE_ADD, record, record, wide);
     // a word that no put writes is 0 on every lane, in error or not, and the lane stores it before anything can give
     // an error
     for (unsigned int word = 0u; word < program->out_limbs; word += 1u)
     {
         if (program->put_last[word] == 0u)
         {
-            codegen_instr2(lane, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), zero);
+            codegen_instr2(function, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), zero);
         }
     }
-    codegen_launch(lane, index, (unsigned int)offsetof(CycleCompiledLaunch, index));
-    codegen_instr2(lane, OPCODE_TEST_WIDE_NONZERO, indexed, index);
-    codegen_instr1(lane, OPCODE_CAST_GLOBAL, index);
+    codegen_launch(function, index, (unsigned int)offsetof(CycleCompiledLaunch, index));
+    codegen_instr2(function, OPCODE_TEST_WIDE_NONZERO, indexed, index);
+    codegen_instr1(function, OPCODE_CAST_GLOBAL, index);
     for (unsigned int member = 0u; member < program->members; member += 1u)
     {
         const MachineOperand address = codegen_register(REGCLASS_MEMBER, member);
         // with no index, lane i reads record i of a member, or its one record where it has one
-        codegen_launch(lane, bodies, (unsigned int)offsetof(CycleCompiledLaunch, bodies) + (8u * member));
-        codegen_instr3(lane, OPCODE_TEST_WIDE_EQ, one, bodies, codegen_number(1u));
-        codegen_instr4(lane, OPCODE_WIDE_SELECT, body, codegen_number(0u), lane_number, one);
-        codegen_instr3(lane, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(program->members));
-        codegen_instr3(lane, OPCODE_WIDE_ADD, wide, wide, codegen_immediate(member));
-        codegen_instr3(lane, OPCODE_WIDE_SHL, wide, wide, codegen_number(2u));
-        codegen_instr3(lane, OPCODE_WIDE_ADD, wide, index, wide);
-        codegen_instr2(lane, OPCODE_GLOBAL_LOAD_IF, indexed, wide);
-        codegen_instr3(lane, OPCODE_GLOBAL_LOAD_WORD_IF, indexed, temporary, wide);
-        codegen_instr3(lane, OPCODE_WIDE_FROM_WORD_IF, indexed, body, temporary);
+        codegen_launch(function, bodies, (unsigned int)offsetof(CycleCompiledLaunch, bodies) + (8u * member));
+        codegen_instr3(function, OPCODE_TEST_WIDE_EQ, one, bodies, codegen_number(1u));
+        codegen_instr4(function, OPCODE_WIDE_SELECT, body, codegen_number(0u), lane_number, one);
+        codegen_instr3(function, OPCODE_WIDE_MUL, wide, lane_number, codegen_immediate(program->members));
+        codegen_instr3(function, OPCODE_WIDE_ADD, wide, wide, codegen_immediate(member));
+        codegen_instr3(function, OPCODE_WIDE_SHL, wide, wide, codegen_number(2u));
+        codegen_instr3(function, OPCODE_WIDE_ADD, wide, index, wide);
+        codegen_instr2(function, OPCODE_GLOBAL_LOAD_IF, indexed, wide);
+        codegen_instr3(function, OPCODE_GLOBAL_LOAD_WORD_IF, indexed, temporary, wide);
+        codegen_instr3(function, OPCODE_WIDE_FROM_WORD_IF, indexed, body, temporary);
         if (member == 0u)
         {
-            codegen_instr3(lane, OPCODE_TEST_WIDE_LT, ok, body, bodies);
+            codegen_instr3(function, OPCODE_TEST_WIDE_LT, ok, body, bodies);
         }
         else
         {
-            codegen_instr4(lane, OPCODE_TEST_WIDE_LT_AND, ok, body, bodies, ok);
+            codegen_instr4(function, OPCODE_TEST_WIDE_LT_AND, ok, body, bodies, ok);
         }
-        codegen_instr4(lane, OPCODE_WIDE_SELECT, body, body, codegen_number(0u), ok);
-        codegen_launch(lane, address, (unsigned int)offsetof(CycleCompiledLaunch, in) + (8u * member));
-        codegen_instr1(lane, OPCODE_CAST_GLOBAL, address);
-        codegen_instr3(lane, OPCODE_WIDE_MUL, wide, body, codegen_immediate(4u * program->in_limbs[member]));
-        codegen_instr3(lane, OPCODE_WIDE_ADD, address, address, wide);
+        codegen_instr4(function, OPCODE_WIDE_SELECT, body, body, codegen_number(0u), ok);
+        codegen_launch(function, address, (unsigned int)offsetof(CycleCompiledLaunch, in) + (8u * member));
+        codegen_instr1(function, OPCODE_CAST_GLOBAL, address);
+        codegen_instr3(function, OPCODE_WIDE_MUL, wide, body, codegen_immediate(4u * program->in_limbs[member]));
+        codegen_instr3(function, OPCODE_WIDE_ADD, address, address, wide);
     }
-    codegen_instr1(lane, OPCODE_ERROR_OPEN_UNLESS, ok);
+    codegen_instr1(function, OPCODE_ERROR_OPEN_UNLESS, ok);
     // a word whose first put is at or after a step that can leave the lane in error is 0 in the record. It stays so
     // until its last put stores it. The error stores only the words that it has in flight
     unsigned int error_first = program->step_count;
@@ -136,34 +136,34 @@ CODEGEN_CORE void codegen_open(MachineFunction *lane, const unsigned int *errors
     {
         if ((program->put_last[word] != 0u) && (program->put_first[word] >= error_first))
         {
-            codegen_instr2(lane, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), zero);
+            codegen_instr2(function, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), zero);
         }
     }
     if (tables != 0u)
     {
         const MachineOperand table_address = codegen_physreg(PHYSREG_TABLES);
-        codegen_launch(lane, table_address, (unsigned int)offsetof(CycleCompiledLaunch, tables));
-        codegen_instr1(lane, OPCODE_CAST_GLOBAL, table_address);
+        codegen_launch(function, table_address, (unsigned int)offsetof(CycleCompiledLaunch, tables));
+        codegen_instr1(function, OPCODE_CAST_GLOBAL, table_address);
     }
     if (places != 0u)
     {
         // a word's address is its place . threads + thread, a sign's 4 places . threads + place . threads + thread
         const MachineOperand sign_base = codegen_physreg(PHYSREG_SIGN_BASE);
-        codegen_instr0(lane, OPCODE_SHARED_OPEN);
-        codegen_instr4(lane, OPCODE_WORD_MUL_ADD, sign_base, codegen_physreg(PHYSREG_THREADS),
+        codegen_instr0(function, OPCODE_SHARED_OPEN);
+        codegen_instr4(function, OPCODE_WORD_MUL_ADD, sign_base, codegen_physreg(PHYSREG_THREADS),
                        codegen_immediate(4u * places), sign_base);
-        codegen_instr0(lane, OPCODE_SHARED_CLOSE);
+        codegen_instr0(function, OPCODE_SHARED_CLOSE);
     }
 }
 
 // an errored lane counted in the launch's errors
-CODEGEN_CORE void codegen_count_error(MachineFunction *lane)
+CODEGEN_CORE void codegen_count_error(MachineFunction *function)
 {
     const MachineOperand wide = codegen_register(REGCLASS_WIDE, 0u);
-    codegen_launch(lane, wide, (unsigned int)offsetof(CycleCompiledLaunch, error));
-    codegen_instr1(lane, OPCODE_CAST_GLOBAL, wide);
-    codegen_instr1(lane, OPCODE_GLOBAL_ATOMIC, wide);
-    codegen_instr1(lane, OPCODE_GLOBAL_ADD_ATOMIC_WORD, wide);
+    codegen_launch(function, wide, (unsigned int)offsetof(CycleCompiledLaunch, error));
+    codegen_instr1(function, OPCODE_CAST_GLOBAL, wide);
+    codegen_instr1(function, OPCODE_GLOBAL_ATOMIC, wide);
+    codegen_instr1(function, OPCODE_GLOBAL_ADD_ATOMIC_WORD, wide);
 }
 
 // the close of the lane. A lane that ran every step stored each record word as its last put wrote it, and returns. A
@@ -172,58 +172,58 @@ CODEGEN_CORE void codegen_count_error(MachineFunction *lane)
 // is before that step, and their last put is that step or a later one.
 //
 // Every other word is already in the record, written or 0
-CODEGEN_CORE void codegen_close(MachineFunction *lane, const unsigned int *errors)
+CODEGEN_CORE void codegen_close(MachineFunction *function, const unsigned int *errors)
 {
-    const IrProgram *const program = lane->program;
-    codegen_instr0(lane, OPCODE_RETURN);
-    codegen_instr0(lane, OPCODE_LABEL_ERROR_OPEN);
-    codegen_count_error(lane);
+    const IrProgram *const program = function->program;
+    codegen_instr0(function, OPCODE_RETURN);
+    codegen_instr0(function, OPCODE_LABEL_ERROR_OPEN);
+    codegen_count_error(function);
     for (unsigned int word = 0u; word < program->out_limbs; word += 1u)
     {
         if (program->put_last[word] != 0u)
         {
-            codegen_instr2(lane, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), codegen_zero());
+            codegen_instr2(function, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word), codegen_zero());
         }
     }
-    codegen_instr0(lane, OPCODE_RETURN);
+    codegen_instr0(function, OPCODE_RETURN);
     for (unsigned int at = 0u; at < program->step_count; at += 1u)
     {
         if (errors[at] == 0u)
         {
             continue;
         }
-        codegen_instr1(lane, OPCODE_LABEL_ERROR, codegen_number(at));
-        codegen_count_error(lane);
+        codegen_instr1(function, OPCODE_LABEL_ERROR, codegen_number(at));
+        codegen_count_error(function);
         for (unsigned int word = 0u; word < program->out_limbs; word += 1u)
         {
             // put_last is 1 past the last put's step
             if ((program->put_last[word] > at) && (program->put_first[word] < at))
             {
-                codegen_instr2(lane, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word),
+                codegen_instr2(function, OPCODE_RECORD_STORE_WORD, codegen_number(4u * word),
                                codegen_register(REGCLASS_OUT, word));
             }
         }
-        codegen_instr0(lane, OPCODE_RETURN);
+        codegen_instr0(function, OPCODE_RETURN);
     }
 }
 
 // the opening of the body: where the core splits it, the states that it split it into, declared first. Then the end of
 // the lane: its close, and the program resident around it. That is the kernel or the circuit that runs the lanes of a
 // launch. The assembly printer writes it from the layout of the launch (codegen_unit)
-CODEGEN_CORE void codegen_body_open(MachineFunction *lane, int scheduled, unsigned int states)
+CODEGEN_CORE void codegen_body_open(MachineFunction *function, int scheduled, unsigned int states)
 {
     if (scheduled != 0)
     {
-        codegen_instr1(lane, OPCODE_DECLARE_STATES, codegen_number(states));
+        codegen_instr1(function, OPCODE_DECLARE_STATES, codegen_number(states));
     }
-    codegen_instr0(lane, OPCODE_LANE_BODY);
+    codegen_instr0(function, OPCODE_LANE_BODY);
 }
 
-CODEGEN_CORE void codegen_end(MachineFunction *lane)
+CODEGEN_CORE void codegen_end(MachineFunction *function)
 {
     const MachineOperand none = codegen_zero();
-    codegen_instr0(lane, OPCODE_LANE_CLOSE);
-    codegen_instr(lane, OPCODE_PROGRAM_UNIT, PROGRAM_UNIT_PARAMETERS, none, none, none, none);
+    codegen_instr0(function, OPCODE_LANE_CLOSE);
+    codegen_instr(function, OPCODE_PROGRAM_UNIT, PROGRAM_UNIT_PARAMETERS, none, none, none, none);
 }
 
 #endif

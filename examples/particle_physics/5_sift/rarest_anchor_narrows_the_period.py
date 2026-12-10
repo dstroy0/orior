@@ -81,7 +81,7 @@ def is_period(sequence, lag):
     return all(sequence[at] == sequence[at + lag] for at in range(len(sequence) - lag))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     sequence = signature_sequence()
     if not sequence:
@@ -119,4 +119,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

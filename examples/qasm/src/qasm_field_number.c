@@ -302,7 +302,8 @@ long qasm_number_short_text(const QasmNumber *value, char *text, size_t capacity
     return (QASM_CHECK(ok && builder.fits, text, error, ENGINE_ERROR_REQUEST) != 0) ? 0L : QASM_ERROR;
 }
 
-static long qasm_number_field_copy(const void *from, void *to, EngineError *error)
+// the field table fixes this signature, and so the copy takes the error that it never writes
+static long qasm_number_field_copy(const void *from, void *to, EngineError *error) // NOSONAR
 {
     (void)error;
     *(QasmNumber *)to = *(const QasmNumber *)from;
@@ -334,7 +335,8 @@ static long qasm_number_field_invert(const void *value, void *inverse, EngineErr
     return qasm_number_invert((const QasmNumber *)value, (QasmNumber *)inverse, error);
 }
 
-static long qasm_number_field_conjugate(const void *value, void *conjugate, EngineError *error)
+// the field table fixes this signature, and so the conjugate takes the error that it never writes
+static long qasm_number_field_conjugate(const void *value, void *conjugate, EngineError *error) // NOSONAR
 {
     (void)error;
     qasm_number_conjugate((const QasmNumber *)value, (QasmNumber *)conjugate);

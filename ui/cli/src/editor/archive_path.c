@@ -6,6 +6,7 @@
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "archive_internal.h"
+#include "code_page.h"
 
 // the capacities of the levels, in one list
 #define CLI_ARCHIVE_BUFFERS ((3u * CLI_ARCHIVE_DEPTH) - 1u + 1u)
@@ -228,7 +229,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
         if (!EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx,
                         .bytes = args->descent->bytes, .size = args->descent->size, .type = args->descent->type,
                         .inner = inner, .members = &args->levels->members[0], .unpacked = &args->levels->unpacked[0],
-                        .unpacked_size = &unpacked, .err_msg = args->err_msg))
+                        .unpacked_size = &unpacked, .page = args->descent->page, .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -468,6 +469,9 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
                             .src = base,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}) + 1u});
     args->descent->left = 0u;
+    args->descent->page = (args->descent->type == CLI_ARCHIVE_ZIP)
+                              ? cli_archive_names_page(&(CliArchiveNamesCfg){.file = file})
+                              : 0u;
     EMBED_CALL(cli_archive_err_msg_internal.parts_get, CliArchiveErrMsgCtx, .path = inner, .parts = args->parts);
     return 1;
 }
@@ -541,7 +545,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     done = done && EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx,
                               .bytes = descent.bytes, .size = descent.size, .type = descent.type, .inner = inner,
                               .members = &levels->members[0], .unpacked = &levels->unpacked[0],
-                              .unpacked_size = &unpacked, .err_msg = args->err_msg);
+                              .unpacked_size = &unpacked, .page = descent.page, .err_msg = args->err_msg);
     const CliMember *const member = done ? EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
                                                       .members_read = &levels->members[0], .name = required)
                                          : NULL;

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_qry_run.c: the run on Windows: the shared memory a named section reserved whole and given memory as it is
-// used, the .qry a file handle, the one clock the performance counter, and the pause a sleep
+// windows_qry_run.c: the run on Windows. The shared memory is a named section, reserved whole, that gets memory as
+// the run uses it. The .qry is a file handle, the one clock the performance counter, and the pause a sleep
 #include "../../file_defs/qry/writer/qry_writer_internal.h"
 #include "../platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

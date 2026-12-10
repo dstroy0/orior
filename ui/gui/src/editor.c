@@ -75,7 +75,15 @@ typedef struct
     unsigned long long marks_count;
     const CliScriptsMark *plugin_marks;
     unsigned int plugin_marked;
+    const CliHint *hint;
 } EditorCtx;
+
+// The hints on one line: the first of them and their count
+typedef struct
+{
+    const CliHint *hint;
+    unsigned int count;
+} EditorHints;
 
 // how many digits the file's line count takes, three at the least, as the page gives its gutter capacity
 EMBED_INLINE unsigned int editor_digits(const EditorCtx *args)
@@ -136,8 +144,9 @@ EMBED_INLINE void editor_cell_next(const EditorCtx *args)
 }
 
 // The cell index of a line's unit column, with tab characters at their tab stops and a table's fields at their column
-// offsets. A character past the basic plane counts two units. Where `col` is past the line's end, the line's cell count
-EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
+// offsets. A character past the basic plane counts two units. Where `col` is past the line's end, the line's cell
+// count. The hints are not among the cells
+EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
 {
     const char *const text = args->editor->frame->bytes + args->line_line_pointer->text;
     // a tab stops at the columns the view's indentation sets, as the CLI positions them
@@ -158,6 +167,87 @@ EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
                    .tab = tab);
     }
     return position.cell;
+}
+
+// The hints on the line `line` of the editor's frame, by a binary search of the hints in the order of their places.
+// None where the hints are for another view
+EMBED_INLINE EditorHints editor_hints_on(const EditorCtx *args)
+{
+    const CliHintsShown *const shown = args->editor->hints;
+    const EditorHints none = {NULL, 0u};
+    if ((shown == NULL) || (shown->count == 0u) || (args->editor->frame == NULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = args->editor->frame->key, .cap = CLI_NAME_MAX_LEN}))
+    {
+        return none;
+    }
+    unsigned int low = 0u;
+    unsigned int high = shown->count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (shown->hint[middle].line < args->line)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    unsigned int end = low;
+    while ((end < shown->count) && (shown->hint[end].line == args->line))
+    {
+        end += 1u;
+    }
+    return (EditorHints){&shown->hint[low], end - low};
+}
+
+// the cells that the hints of the row's line take before the unit `col`: each hint at a column less than `col`
+EMBED_INLINE unsigned long long editor_hint_cells(const EditorCtx *args)
+{
+    const EditorHints hints =
+        EMBED_CALL(editor_hints_on, EditorCtx, .editor = args->editor, .line = args->line_line_pointer->number);
+    unsigned long long cells = 0ULL;
+    for (unsigned int at = 0u; (at < hints.count) && (hints.hint[at].col < args->col); at += 1u)
+    {
+        cells += hints.hint[at].cells;
+    }
+    return cells;
+}
+
+// The cell index of a line's unit column as the editor shows it: the text's cells, and the cells of the hints before
+// the unit
+EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
+{
+    return EMBED_CALL(editor_text_cell_get, EditorCtx, .editor = args->editor,
+                      .line_line_pointer = args->line_line_pointer, .col = args->col) +
+           EMBED_CALL(editor_hint_cells, EditorCtx, .editor = args->editor,
+                      .line_line_pointer = args->line_line_pointer, .col = args->col);
+}
+
+// The text's cell of the cell `col` that the editor shows on the row's line, the hints' cells taken out. A cell on a
+// hint is the cell of the unit that the hint comes before
+EMBED_INLINE unsigned long long editor_hint_column(const EditorCtx *args)
+{
+    const EditorHints hints =
+        EMBED_CALL(editor_hints_on, EditorCtx, .editor = args->editor, .line = args->line_line_pointer->number);
+    unsigned long long shift = 0ULL;
+    for (unsigned int at = 0u; at < hints.count; at += 1u)
+    {
+        const unsigned long long text_cell =
+            EMBED_CALL(editor_text_cell_get, EditorCtx, .editor = args->editor,
+                       .line_line_pointer = args->line_line_pointer, .col = hints.hint[at].col);
+        if (args->col < text_cell + shift)
+        {
+            break;
+        }
+        if (args->col < text_cell + shift + hints.hint[at].cells)
+        {
+            return text_cell;
+        }
+        shift += hints.hint[at].cells;
+    }
+    return args->col - shift;
 }
 
 // The x where a row's first cell is. It is the text's left edge `x_i32` after the gutter, moved left by the cells of
@@ -192,6 +282,23 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     // the frame's first row is `scroll_y` pixels above the editor's top
     *row = (unsigned long long)((args->y - args->place.y + args->editor_read->scroll_y) / line_height);
     *column = (unsigned long long)((((float)args->x - first_x) / args->cell) + 0.5f);
+    // The row's line among the frame's rows from the view's top. Its hints' cells come out of the column, as the view
+    // counts the text's cells alone
+    const CliViewFrame *const frame = args->editor_read->frame;
+    if (frame == NULL)
+    {
+        return 1;
+    }
+    unsigned int start = 0u;
+    while ((start < frame->count) && (frame->row[start].number < frame->top))
+    {
+        start += 1u;
+    }
+    if (*row < (unsigned long long)(frame->count - start))
+    {
+        *column = EMBED_CALL(editor_hint_column, EditorCtx, .editor = args->editor_read,
+                             .line_line_pointer = &frame->row[start + *row], .col = *column);
+    }
     return 1;
 }
 
@@ -591,7 +698,48 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
     editor->colored_palette = args->palette;
 }
 
-// one line's text drawn from `x` on the baseline `y`, each character in its run's color, a tab arranged to its stop
+// The hint `hint` drawn at `x` on its row. A rounded ground goes under its text, with the cells of its spaces left
+// clear. Its text goes over it in a quiet text color, a cell for each unit
+EMBED_INLINE void editor_hint_draw(const EditorCtx *args)
+{
+    const CliHint *const hint = args->hint;
+    const float cell = args->cell;
+    const float left = args->x + (hint->before ? cell : 0.0f);
+    const unsigned int units = (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+                                                        .text = hint->text, .size = hint->length);
+    const int inset = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = args->scale);
+    // a pixel's position, rounded, is far inside what an int represents
+    const GuiRect ground = {(int)arith_round_f32(left), args->row_rect.y + inset,
+                            (int)arith_round_f32((float)units * cell), args->row_rect.height - (2 * inset)};
+    const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ground, .other = args->clip);
+    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = met))
+    {
+        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = met,
+                   .radius = (unsigned int)inset, .color = args->palette->same);
+    }
+    unsigned long long at = 0ULL;
+    float x = left;
+    while (at < hint->length)
+    {
+        unsigned long long consumed = 0ULL;
+        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = hint->text,
+                                                  .size = hint->length, .at = at, .length = &consumed);
+        at += (consumed != 0ULL) ? consumed : 1ULL;
+        float advance = 0.0f;
+        const GuiGlyphCell *const glyph = EMBED_CALL(
+            gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = args->glyphs, .face = GUI_FACE_CODE,
+            .character = character, .size = args->size, .color = args->palette->text_2, .advance = &advance);
+        if (glyph != NULL)
+        {
+            EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = args->raster, .cell = glyph,
+                       .x = (int)arith_round_f32(x), .y = args->y, .clip = args->clip);
+        }
+        x += ((character >= 0x10000u) ? 2.0f : 1.0f) * cell;
+    }
+}
+
+// One line's text drawn from `x` on the baseline `y`, each character in its run's color. A tab goes to its stop, and
+// each hint goes before the unit at its column
 EMBED_INLINE void editor_line_draw(const EditorCtx *args)
 {
     const GuiEditor *editor = args->editor;
@@ -624,6 +772,11 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     unsigned int next = 0u;
     GuiColor color = palette->editor_text;
     const float start = x;
+    // The line's hints, each drawn before the unit at its column. `shift` is the cells of the hints drawn, which move
+    // the code after them right
+    const EditorHints hints = EMBED_CALL(editor_hints_on, EditorCtx, .editor = editor, .line = line_number);
+    unsigned int hint_at = 0u;
+    unsigned long long shift = 0ULL;
     // A table's grid under the text, from the first column to the line past the last. The first line of the file is
     // the header row on its own ground. A line one scaled pixel wide goes down the left of each column after the first.
     // One more goes past the last, each over the row's height, and one goes along the row's foot. All are in the table
@@ -675,6 +828,14 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                                  .line = line_number, .mirrored = 1, .run = next, .column = &next_column);
             }
         }
+        while ((hint_at < hints.count) && (hints.hint[hint_at].col <= units))
+        {
+            EMBED_CALL(editor_hint_draw, EditorCtx, .hint = &hints.hint[hint_at], .raster = raster, .glyphs = glyphs,
+                       .palette = palette, .x = start + ((float)(position.cell + shift) * cell), .y = y, .cell = cell,
+                       .size = size, .clip = clip, .row_rect = args->row_rect, .scale = args->scale);
+            shift += hints.hint[hint_at].cells;
+            hint_at += 1u;
+        }
         unsigned long long consumed = 0ULL;
         const unsigned int character =
             EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = args->line_line_pointer->length,
@@ -684,7 +845,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         // a whitespace mark: a tab as an arrow at its first cell, a space as a middle dot, each in the quietest text
         const int marked = editor->whitespace && ((character == '\t') || (character == ' '));
         // the code draws a table's delimiter as its own character where it is not a tab; its column line is the grid's
-        const float here = start + ((float)position.cell * cell);
+        const float here = start + ((float)(position.cell + shift) * cell);
         EMBED_CALL(editor_cell_next, EditorCtx, .editor = editor, .position = &position, .character = character,
                    .tab = tab);
         if ((character == '\t') && marked)
@@ -713,10 +874,18 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                            .x = (int)arith_round_f32(here), .y = y, .clip = clip);
             }
         }
-        if (start + ((float)position.cell * cell) > (float)(clip.x + clip.width))
+        if (start + ((float)(position.cell + shift) * cell) > (float)(clip.x + clip.width))
         {
             return;
         }
+    }
+    // the hints at the line's end or past it
+    for (; hint_at < hints.count; hint_at += 1u)
+    {
+        EMBED_CALL(editor_hint_draw, EditorCtx, .hint = &hints.hint[hint_at], .raster = raster, .glyphs = glyphs,
+                   .palette = palette, .x = start + ((float)(position.cell + shift) * cell), .y = y, .cell = cell,
+                   .size = size, .clip = clip, .row_rect = args->row_rect, .scale = args->scale);
+        shift += hints.hint[hint_at].cells;
     }
 }
 

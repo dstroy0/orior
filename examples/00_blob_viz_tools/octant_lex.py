@@ -191,10 +191,12 @@ def main():
     share, nulls = coherence(rows)
 
     out = []
-    out.append("  sha-256 compressing %s" % ("the empty message" if not message else repr(message)))
-    out.append("  256 bits on a golden placement, read to degree %d" % top)
-    out.append("  reading the %s" % ("working state" if read == "state" else "finalized digest"))
-    out.append("")
+    out.extend([
+        "  sha-256 compressing %s" % ("the empty message" if not message else repr(message)),
+        "  256 bits on a golden placement, read to degree %d" % top,
+        "  reading the %s" % ("working state" if read == "state" else "finalized digest"),
+        "",
+    ])
 
     # Which object is on the table, settled by counting the words a round copies without change.
     hits, total = shift_structure(frames)
@@ -208,13 +210,14 @@ def main():
 
     # The screw a rotate comes to on this placement, and the reason the characters are predictable.
     turn, slide, pitch = boundary_read.screw_of(BITS, 1)
-    out.append("  one index of shift on this placement is a rigid screw")
-    out.append("    turn %.6f rad, axial slide %.6f, pitch %.9f" % (turn, slide, pitch))
-    out.append("    the pitch holds for every amount, so one helix carries them all")
-    out.append("")
-
-    out.append("  the word, round by round")
-    out.append("    round " + " ".join("oct%d " % q for q in range(8)) + "  delta")
+    out.extend([
+        "  one index of shift on this placement is a rigid screw",
+        "    turn %.6f rad, axial slide %.6f, pitch %.9f" % (turn, slide, pitch),
+        "    the pitch holds for every amount, so one helix carries them all",
+        "",
+        "  the word, round by round",
+        "    round " + " ".join("oct%d " % q for q in range(8)) + "  delta",
+    ])
     for at, characters, delta in rows:
         if at <= 4 or at in (8, 16, 24, 32, 48, 64):
             out.append("     %3d  " % at + " ".join("%.3f" % one for one in characters)
@@ -253,11 +256,13 @@ def main():
     # until now. A tool and a document that disagree leave a reader to pick, and they will pick the
     # tool.
     if early_ratio > 1.15:
-        out.append("    early rounds move it further than independence, which is the alphabet")
-        out.append("    responding to something the redraw baseline does not contain")
-        out.append("    WHY is not measured here. A move carrying mass coherently from octant to")
-        out.append("    octant would do this, and a rigid relabeling of the indices is such a move,")
-        out.append("    so the register shift is a candidate cause and no more than a candidate")
+        out.extend([
+            "    early rounds move it further than independence, which is the alphabet",
+            "    responding to something the redraw baseline does not contain",
+            "    WHY is not measured here. A move carrying mass coherently from octant to",
+            "    octant would do this, and a rigid relabeling of the indices is such a move,",
+            "    so the register shift is a candidate cause and no more than a candidate",
+        ])
     elif early_ratio > 0.85:
         out.append("    early rounds sit at the floor, so the reading is saturated and carries")
         out.append("    nothing but the counting noise of eight characters over 256 bits")
@@ -270,9 +275,9 @@ def main():
 
     # The turn between the first and last round, read off the twist.
     first = boundary_read.torsion(
-        boundary_read.complex_coefficients(angles, live_of(frames[0]), top), top)
+        boundary_read.complex_coefficients(angles, live_of(frames[0]), top))
     final = boundary_read.torsion(
-        boundary_read.complex_coefficients(angles, live_of(frames[-1]), top), top)
+        boundary_read.complex_coefficients(angles, live_of(frames[-1]), top))
     got = boundary_read.turn_between(first, final)
     if got is not None:
         out.append("    the twist between round 1 and round %d reads %.6f radians" % (ROUNDS, got))
@@ -287,21 +292,25 @@ def main():
     # no sample size, precision or probe count moves it.
     free = len(boundary_read.OCTANTS) - 1
     blind = len(angles) - len(boundary_read.OCTANTS)
-    out.append("    the alphabet is a rank-%d map on %d sources: %d free numbers at fixed weight,"
-               % (len(boundary_read.OCTANTS), len(angles), free))
-    out.append("    and %d directions of the source that move no character at all" % blind)
-    out.append("    %d rounds wrote %d distinct signatures, coherence %.1f%%"
-               % (len(rows), int(round(share * len(rows))), 100.0 * share))
+    out.extend([
+        "    the alphabet is a rank-%d map on %d sources: %d free numbers at fixed weight,"
+            % (len(boundary_read.OCTANTS), len(angles), free),
+        "    and %d directions of the source that move no character at all" % blind,
+        "    %d rounds wrote %d distinct signatures, coherence %.1f%%"
+            % (len(rows), int(round(share * len(rows))), 100.0 * share),
+    ])
     if nulls:
         for group in nulls:
             out.append("    null permutation: rounds %s share one signature" % (group,))
     else:
-        out.append("    no null permutations, and against that rank it is close to free: %d real"
-                   % free)
-        out.append("    numbers separate %d unrelated states whether the %d carry meaning,"
-                   % (len(rows), free))
-        out.append("    so distinctness here is not evidence. Evidence would be a delta below the")
-        out.append("    redraw level, or a signature that predicts the round it came from")
+        out.extend([
+            "    no null permutations, and against that rank it is close to free: %d real"
+                % free,
+            "    numbers separate %d unrelated states whether the %d carry meaning,"
+                % (len(rows), free),
+            "    so distinctness here is not evidence. Evidence would be a delta below the",
+            "    redraw level, or a signature that predicts the round it came from",
+        ])
     out.append("")
     out.append("  digest: %s" % digest)
 

@@ -14,6 +14,10 @@
 // of the full train file take 6.4 GB of it
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 34u;
 
+// The pool of the device. The sweeps, the match chunks and their sorts take their cells from it. The stack of each
+// device thread takes 4.4 GB of an 8 GB device first, and the pool fits in what stays
+extern "C" const unsigned long long g_device_pool_bytes = 1536ULL << 20u;
+
 int program_main(int count, char **arguments)
 {
     char capacity[SIM_LINE_CAPACITY];
@@ -29,6 +33,9 @@ int program_main(int count, char **arguments)
     {
         mmgr_line_put(&results.line, "usage: casmi_driver --ingest FILE.parquet SET\n"
                                      "       casmi_driver --rank TRAIN.parquet CFG validate\n"
+                                     "       casmi_driver --rank TRAIN.parquet CFG unseen\n"
+                                     "       casmi_driver --rank TRAIN.parquet CFG sift\n"
+                                     "       casmi_driver --rank TRAIN.parquet CFG overlap\n"
                                      "       casmi_driver --rank TRAIN.parquet CFG test TEST.parquet\n"
                                      "  --ingest: seal every member of the file, its footer and each leaf of each"
                                      " row group, as a crystal of the set SET\n"
@@ -38,13 +45,14 @@ int program_main(int count, char **arguments)
         sim_flush(&results);
         return 2;
     }
+    // a stage that stops before its end is a failed check, and the driver exits with it
     if (ingest)
     {
-        (void)ingest_run(&results, count, arguments);
+        sim_check(&results, ingest_run(&results, count, arguments) != 0, "the ingest ran to its end");
     }
     else
     {
-        (void)rank_run(&results, count, arguments);
+        sim_check(&results, rank_run(&results, count, arguments) != 0, "the ranking ran to its end");
     }
     return sim_close(&results, "casmi driver");
 }

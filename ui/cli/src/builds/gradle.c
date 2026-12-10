@@ -178,7 +178,6 @@ void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args)
 
 typedef struct
 {
-    unsigned char byte;
     unsigned long long end;
     unsigned long long at;
     unsigned long long *name;
@@ -186,17 +185,10 @@ typedef struct
     unsigned long long size;
     CliGradleScript *script;
 } GradleCtx;
-// whether a byte read as a character of its own is whitespace
-EMBED_INLINE int gradle_white_byte(const GradleCtx *args)
-{
-    return (args->byte == ' ') || ((args->byte >= '\t') && (args->byte <= '\r')) || (args->byte == 0x85u) ||
-           (args->byte == 0xa0u);
-}
-
 // the bytes from `end` back passed while they are whitespace
 EMBED_INLINE unsigned long long gradle_back(const GradleCtx *args)
 {
-    // the bytes that gradle_white_byte holds
+    // whitespace: a space, a tab through a carriage return, and the bytes 0x85 and 0xa0, each read as a character
     return args->end - cellul.span_last(&(CatenaFinitaCfg){
                            .src = args->script->text, .cap = args->end, .other = " \t\n\v\f\r\x85\xa0"});
 }
@@ -251,7 +243,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     script->blocks = 0u;
     script->strays = 0u;
     script->declares = 0u;
-    // a byte past the text, so a script of no bytes is a cell too
+    // a byte past the text. Thus a script of no bytes is a cell too
     script->class_of =
         (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_gradle_owner) : NULL;
     if (script->class_of == NULL)
@@ -261,7 +253,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     }
     EMBED_CALL(cli_gradle_text_size_class_of_internal.classes, CliGradleTextSizeClassOfCtx, .text = text, .size = size,
                .class_of = script->class_of);
-    // the braces in code counted, so the blocks, the braces still open and the stray ones are cells of as many
+    // the braces in code counted. Thus the blocks, the braces still open and the stray ones are cells of as many
     unsigned long long opens = 0ULL;
     unsigned long long closes = 0ULL;
     for (unsigned long long at = 0ULL; at < size; at += 1u)

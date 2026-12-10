@@ -36,7 +36,7 @@ from .ste import ste_findings
 
 
 def option_value(name):
-    """The value of a --name=value option, or None where it was not given."""
+    """The value of a --name=value option, or None where the command line lacks it."""
     for one in sys.argv[1:]:
         if one.startswith(name + "="):
             return one[len(name) + 1:]
@@ -50,36 +50,35 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     # The readings that answer from the tables or from a diff and never walk the tree. Dispatched
-    # before anything else, because none of them wants the roots printed or the scan run.
+    # before anything else, because they need neither the roots printed nor the scan run.
     answered = reading(sys.argv[1:], option_value)
     if answered is not None:
         return answered
 
-    # Structure fails a commit. Prose is reported and does not, because the prose backlog predates
-    # this check and a hook nobody can satisfy is a hook somebody turns off. Pass --strict to fail
-    # on everything, the setting a cleanup pass wants.
+    # Structure fails a commit. Prose does not: the check reports it. The prose backlog is
+    # older than this check, and somebody turns off a hook that nobody can satisfy. Pass --strict to
+    # fail on everything, the setting that a cleanup pass wants.
     #
-    # PROSE NEVER FAILS A BUILD, IN EITHER TIER, IN ANY REPOSITORY, ORIOR INCLUDED. Both
-    # standards state it in the same sentence that names this tool, verbatim and word for word:
-    # "A hit is a prose finding. It never fails a build, because a person has to decide each site: a
-    # proper name, a quoted title, or a term of art is left located and reported as a false
-    # positive." That is code-documentation:145, and code-comments:208 says it again.
+    # PROSE NEVER FAILS A BUILD, IN EITHER TIER, IN ANY REPOSITORY, ORIOR INCLUDED. Both standards
+    # say it in the sentence that names this tool. A hit is a prose finding, and it never fails a
+    # build. A person has to decide each site, because a proper name, a quoted title or a term of art
+    # is a false positive there. That is code-documentation:145, and code-comments:208 says it again.
     #
-    # So --strict is a cleanup-pass mode and is never a pre-commit setting anywhere. A tier does not
+    # Thus --strict is a cleanup-pass mode and is never a pre-commit setting anywhere. A tier does not
     # change this: TIER A carries more authority than TIER B and still only reports.
     strict = "--strict" in sys.argv
     ratchet = option_value("--ratchet")
     ratchet_out = option_value("--ratchet-write")
     staged = "--staged" in sys.argv
     counts = {}
-    # --fix RUNS THE POLICY AND WRITES NOTHING. The rewriting half is deliberately not implemented;
-    # read the note above FIX_TIERS for why the only tier it could ever reach is the alphabet one.
-    # The gate is here first so whoever writes the other half has to come through fix_error and
-    # cannot skip the manifest, verbatim, generated and normative-keyword errors already tested
-    # beside it. Never a pre-commit setting in any repository, in either mode.
+    # --fix RUNS THE POLICY AND WRITES NOTHING. The half that rewrites is not there, by design. The
+    # note above FIX_TIERS says why the only tier that it could ever reach is the alphabet one. The
+    # gate is here first, and thus the author of the other half has to come through fix_error. That
+    # author cannot skip the manifest, verbatim, generated and normative-keyword errors that the
+    # tests beside it already cover. Never a pre-commit setting in any repository, in either mode.
     planning = "--fix" in sys.argv
     # Two readings that ride along with the scan, because both want what the scan already computed.
-    # --show needs the findings beside the lines they sit on, and --slack needs every file's count.
+    # The flag --show needs the findings beside their lines, and --slack needs the count of each file.
     showing = option_value("--show")
     showing = re.compile(showing) if showing else None
     trail = int(option_value("--show-after") or 0)
@@ -89,8 +88,8 @@ def main():
         print("  --ratchet holds the whole repository to its ceilings and does not take roots.")
         return 4
 
-    # --changed reads only what a change touched and reports only the findings sitting on the lines
-    # it added. It sets the roots itself, so it cannot be combined with roots given by hand.
+    # The flag --changed reads only what a change touched, and reports only the findings on the lines
+    # that it added. It sets the roots itself, and thus it takes no roots by hand.
     added = None
     if "--changed" in sys.argv:
         if where_given:
@@ -98,17 +97,18 @@ def main():
             return 4
         added = changed_scope(sys.argv[1:], option_value)
         if added is None:
-            print("  git could not name what changed. Nothing was checked, so nothing passed.")
+            print("  git could not name what changed. Nothing was checked. Nothing passed.")
             return 2
         if not added:
             print("  no changed lines. No prose was checked.")
             return 0
         where_given = changed_paths(added)
-    # Every place this project retains prose, since a README beside the code is read the same way a
-    # page under docs is. Checking only docs left the twelve engine and example READMEs unchecked,
-    # and one of them was carrying a paragraph sitting inside a table.
-    # A named root is taken as given, then tried against the repository. A hook runs from wherever
-    # git puts it, and `docs` meaning nothing from there is how this came to check zero files.
+    # Each place where this project keeps prose, since the check reads a README beside the code as it
+    # reads a page under docs. A check of docs alone left the twelve engine and example READMEs
+    # unchecked, and one of them had a paragraph inside a table.
+    # The run takes a named root as given, then tries it against the repository. A hook runs from
+    # wherever git puts it, and `docs` means nothing from there. This check once read zero files for
+    # that reason.
     roots = []
     for one in where_given or DEFAULT_ROOTS:
         if os.path.exists(one):
@@ -117,9 +117,9 @@ def main():
         beside = os.path.join(REPOSITORY, one)
         roots.append(beside if os.path.exists(beside) else one)
 
-    # THE ROOTS GO FIRST, BEFORE ANY FINDING. A reader has to know the scope before the count, since
-    # "0 findings" over two configured roots and "0 findings" over a whole tree are the same three
-    # characters and mean opposite things.
+    # THE ROOTS GO FIRST, BEFORE ANY FINDING. A reader has to know the scope before the count. The
+    # text "0 findings" over two configured roots and over a whole tree is the same three characters,
+    # with opposite meanings.
     print(
         "  roots configured: %d, %s"
         % (
@@ -154,17 +154,17 @@ def main():
     checked = 0
     errors = []
     allowed = []
-    # What --changed reports, counted apart from what the run found. The ratchet reads every finding
-    # in a touched file and the status reads only the ones the change wrote, and the two have to be
-    # separate numbers or one of them is wrong. Retained in two columns for the same reason the run's
-    # own counts are: prose never fails anything, on a changed line as much as anywhere else.
+    # What --changed reports, counted apart from what the run found. The ratchet reads each finding
+    # in a touched file, and the status reads only the findings that the change wrote. The two have to
+    # be separate numbers, or one of them is wrong. The two columns stay apart for the reason of
+    # the run's own counts. Prose never fails anything, on a changed line or anywhere else.
     on_new_breaking = 0
     on_new_prose = 0
 
-    # Under --staged the read is scoped to the staged files, since a pre-commit hook holds what the
-    # commit carries and reading the rest of the tree is the whole cost it adds to a commit. The
-    # ratchet already held only the staged files; now the walk reads only them too. --changed sets
-    # its own roots from the diff and retains them.
+    # Under --staged the read covers only the staged files, since a pre-commit hook holds what the
+    # commit carries. A read of the rest of the tree is the whole cost that it adds to a commit. The
+    # ratchet already kept only the staged files, and now the walk reads only them too. The flag
+    # --changed sets its own roots from the diff and keeps them.
     scan_roots = staged_under(roots) if (staged and added is None) else roots
     for path in sorted(walk_markdown(scan_roots, ledger)):
         with open(path, encoding="utf-8", errors="replace") as handle:
@@ -179,10 +179,10 @@ def main():
         except ValueError:
             name = path
 
-        # A generated region is reported and attributed, never skipped. A structural finding sits
-        # inside one as readily as anywhere else, and a rule that skipped marked regions reports a
-        # tree clean on the strength of a marker. The marker carries the generator, and the
-        # attribution is read from the document, so it cannot go stale.
+        # The check reports and attributes a generated region, and never skips it. A structural
+        # finding sits inside one as readily as anywhere else. A rule that skipped marked regions
+        # would report a tree clean on the strength of a marker. The marker carries the generator,
+        # and the attribution comes from the document. Thus it cannot go stale.
         regions = {}
         if path.endswith(".md"):
             regions, unclosed = generated_regions(lines)
@@ -199,15 +199,18 @@ def main():
         # same failure an em dash is and belongs in the same column.
         if path.endswith(".tex"):
             structural += markdown_leftovers(said)
-        # These read wrong and render fine. marker_edges reads the raw lines, since quieted() has
-        # already blanked the content the tell is measured on by the time prose_only returns.
-        # comments says whether this file's prose sits in comments, the scope code-comments
-        # section 200 gives its three outright tokens. A .md is a page and a .tex is prose all
-        # the way down. Neither is a comment; everything else here is read for its comments.
-        # smart_quotes reads the same blanked lines the ban table does. printed_hits reads the parse
-        # tree instead, because the text a tool prints is the one type of prose prose_only blanks.
-        # ste_findings reads the comments against ASD-STE100, the standard for every comment. A page
-        # has its own ratchet under `docs ste`, and a .tex is not a comment.
+        # These read wrong and render fine. The reader marker_edges reads the raw lines, because
+        # quieted() has already blanked the content of the tell by the time prose_only returns. The
+        # value comments says whether the prose of this file sits in comments, the scope where
+        # code-comments section 200 gives its three outright tokens. A .md is a page, and a .tex is
+        # prose all the way down. Neither is a comment, and the check reads each other file for its
+        # comments.
+        #
+        # The reader smart_quotes reads the same blanked lines as the ban table. The reader
+        # printed_hits reads the parse tree instead, because prose_only blanks only one type of prose:
+        # the text that a tool prints. The reader ste_findings reads the comments against
+        # ASD-STE100, the standard for each comment. A page has its own ratchet under `docs ste`, and
+        # a .tex is not a comment.
         comments = not path.endswith((".md", ".tex"))
         wording = (
             banned_tokens(
@@ -272,8 +275,9 @@ def main():
             print("  no ratchet at %s. Nothing to compare against, and that is never a pass." % ratchet)
             print("  write one with: python %s --ratchet-write=%s" % (sys.argv[0], ratchet))
             return 4
-        # Only what this commit carries is held to its ceiling. Other files in the working tree are
-        # other people's work in progress, and stopping a commit over them stops the wrong person.
+        # The ceiling applies only to what this commit carries. Other files in the working tree are
+        # the work in progress of other people. A stop of the commit over them stops the wrong
+        # person.
         scope = staged_paths() if staged else set(counts)
         lowered = 0
         for name in sorted(scope):
@@ -298,12 +302,12 @@ def main():
         where = ratchet or DEFAULT_RATCHET
         ceilings = ratchet_read(where)
         if ceilings is None:
-            print("  no ratchet at %s, so there is no slack to measure." % where)
+            print("  no ratchet at %s. There is no slack to measure." % where)
             return 4
         show_slack(ratchet_slack(ceilings, counts), where)
 
-    # What was excluded and why. Printed even when nothing was, because "excluded: 0" and a silence
-    # are the same two states, and a reader has to be able to tell them apart.
+    # What the run excluded and why. The line prints even when the run excluded nothing. The text
+    # \"excluded: 0\" and a silence are the same two states, and a reader has to tell them apart.
     print("  excluded: %d" % ledger.total())
     for line in ledger.report():
         print(line)
@@ -329,11 +333,11 @@ def main():
                 % (os.path.basename(one), reconcile_command(one))
             )
 
-    # The one line that retains this report from claiming more than it measured. Four independent
-    # reasons a finding survives a gate, each sufficient alone: the hook is not installed, the
-    # declared roots exclude the file, no rule matches it, and the extension cannot be opened. This
-    # tool answers for the last two. The first two are per-repository decisions and belong to
-    # whoever owns that repository.
+    # The one line that keeps this report from a claim past what it measured. A finding survives a
+    # gate for four separate reasons, each enough alone. Nobody installed the hook, the declared
+    # roots leave the file out, no rule matches it, or the tool cannot open the extension. This tool
+    # answers for the last two. The first two are decisions of each repository, and belong to the
+    # owner of that repository.
     print(
         "  this run read %d file(s) under %d root(s) and nothing outside them. Whether a hook is "
         "installed and which roots a repository declares are that repository's decisions, not "
@@ -341,9 +345,8 @@ def main():
         "catches nothing." % (checked, len(roots))
     )
 
-    # Checking nothing is not passing. A run that reads no files and reports success is the failure
-    # a commit hook cannot see, and it is how a wrong path goes unnoticed for as long as it takes
-    # somebody to wonder why the count never moves.
+    # A check of nothing is no pass. A commit hook cannot see a run over no files that reports
+    # success. Thus a wrong path goes unnoticed until somebody asks why the count never moves.
     if checked == 0:
         # Under --staged, no file read means the commit stages nothing under the roots this gate
         # governs. There is nothing to hold, and that is a pass. Outside --staged the roots are the
@@ -358,17 +361,16 @@ def main():
             )
         return 2
 
-    # One for an error and two for the sentinel, never a count. A count makes a run with exactly
-    # two breaking findings indistinguishable from a run that read nothing, and the commit hook
-    # tests for 2 by name: it would print "the docs check read nothing" over a real pair of em
-    # dashes.
+    # One for an error and two for the sentinel, never a count. With a count, a run with exactly two
+    # breaking findings looks the same as a run that read nothing. The commit hook tests for 2 by
+    # name: it would print "the docs check read nothing" over a real pair of em dashes.
     #
-    # A count is the wrong shape for an exit status besides. They wrap at 256, so 256 findings
-    # exit 0.
+    # A count is the wrong shape for an exit status besides. Exit statuses wrap at 256. Thus 256
+    # findings exit 0.
     #
-    # Under --changed the status answers for what the change wrote and not for what it inherited. A
-    # commit that touches a file carrying an older em dash did not write that em dash, and failing
-    # on it makes the flag useless for the one job it has.
+    # Under --changed the status answers for what the change wrote, and not for what it inherited. A
+    # commit that touches a file with an older em dash did not write that em dash. A failure on it
+    # makes the flag useless for its one job.
     if added is not None:
         return 1 if (on_new_breaking or (strict and on_new_prose)) else 0
     if breaking or (strict and prose):

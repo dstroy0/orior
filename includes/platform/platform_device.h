@@ -74,6 +74,39 @@ extern "C"
     // lets the wait end, and the bound then ends it
     PLATFORM_DEVICE_EXPORT int platform_device_waited(void);
 
+    // A mark on a stream of the device: an event of the driver. The launches go on one stream, and the copy engines
+    // carry bytes on a second stream that does not wait for the first. A mark orders the two
+    typedef struct
+    {
+        void *event;
+    } PlatformDeviceMark;
+
+    // `bytes` of the host at `host` pinned for the copy engines, and then given back. 1, or 0 where the driver refuses
+    PLATFORM_DEVICE_EXPORT int platform_device_host_pinned(void *host, unsigned long long bytes);
+    PLATFORM_DEVICE_EXPORT int platform_device_host_unpinned(void *host);
+
+    // A mark made, and given back. The make gives 1, or 0 where the driver refuses
+    PLATFORM_DEVICE_EXPORT int platform_device_mark_begun(PlatformDeviceMark *mark);
+    PLATFORM_DEVICE_EXPORT void platform_device_mark_ended(PlatformDeviceMark *mark);
+
+    // The mark set after every launch before the call. The driver reaches the mark when those launches end
+    PLATFORM_DEVICE_EXPORT int platform_device_marked(PlatformDeviceMark *mark);
+
+    // Each launch after the call waits for the mark. The host does not wait
+    PLATFORM_DEVICE_EXPORT int platform_device_mark_ordered(const PlatformDeviceMark *mark);
+
+    // The host waits for the mark: 1, or 0 where the driver gives an error
+    PLATFORM_DEVICE_EXPORT int platform_device_mark_waited(const PlatformDeviceMark *mark);
+
+    // `count` bytes carried by the copy engines, into the device at `into` from `bytes` of the host, or out of the
+    // device at `from` into `bytes`. The copy starts after `after` where it is not NULL, and after each carry before
+    // it. The driver reaches `done` when the copy ends. The host does not wait. Bytes of the host that the driver does
+    // not pin make the copy wait for the host
+    PLATFORM_DEVICE_EXPORT int platform_device_carried_into(void *into, const void *bytes, unsigned long long count,
+                                                            const PlatformDeviceMark *after, PlatformDeviceMark *done);
+    PLATFORM_DEVICE_EXPORT int platform_device_carried_out(void *bytes, const void *from, unsigned long long count,
+                                                           const PlatformDeviceMark *after, PlatformDeviceMark *done);
+
 // the shared bytes that a block of any kernel holds, with no attribute of the kernel set
 #define PLATFORM_DEVICE_SHARED_BLOCK_BYTES 49152u
 

@@ -74,7 +74,11 @@ void panels_hover_ring_positioned(void)
 EMBED_INLINE unsigned long long panels_word_col(const PanelsCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word, .cap = CLI_PANELS_WORD});
-    for (unsigned long long at = 0ULL; (length != 0ULL) && (at + length <= args->size); at += 1ULL)
+    // A declaration has a name with bytes: a definition refuses an empty name, and a word has a byte at the least.
+    // Thus the length is never 0
+    for (unsigned long long at = 0ULL;
+         (length != 0ULL) && (at + length <= args->size); // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+         at += 1ULL)
     {
         if (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = args->word, .bytes = (embed_word)length}) == 0)
         {
@@ -165,7 +169,10 @@ EMBED_INLINE int panels_pointer_on_word(const PanelsCtx *args)
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
-    return g_cli_servers_panels.pointer_in_text && g_cli_servers_panels.hover_displayed && (key != NULL) &&
+    // The pointer is in the text only where a view was shown as it moved, and the view thread alone changes the view.
+    // Thus a pointer in the text finds a key
+    return g_cli_servers_panels.pointer_in_text && g_cli_servers_panels.hover_displayed &&
+           (key != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
            EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = key, .row = g_cli_servers_panels.pointer_row,
                       .column = g_cli_servers_panels.pointer_column, .line = &line, .col = &col) &&
            (line == g_cli_servers_panels.hover_line) && ((col + 1ULL) >= g_cli_servers_panels.hover_from) &&
@@ -345,11 +352,13 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         EMBED_CALL(panels_declaration_write, PanelsCtx, .text = "", .type = type, .path = ask->path, .line = found_line,
                    .out = out);
     }
-    if ((out != NULL) && !mmgr_line_ok(out))
-    {
+    // A hover's line holds CLI_PANELS_HOVER_MAX bytes, and a declaration's line and place fit in far fewer. Thus the
+    // Markdown always fits
+    if ((out != NULL) && !mmgr_line_ok(out)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    {                                        // GCOVR_EXCL_START
         out->at = begun;
         return 0;
-    }
+    } // GCOVR_EXCL_STOP
     ask->length = (out != NULL) ? (out->at - begun) : 0ULL;
     return 1;
 }
@@ -434,7 +443,9 @@ static void panels_hover_tree_run(void *context)
     {
         return;
     }
-    if ((parts == 0u) || !mmgr_line_ok(out))
+    // CLI_PANELS_HOVER_DECLARATIONS declarations, each a line of CLI_PANELS_LINE_MAX bytes at most with its place, fit
+    // in a hover's CLI_PANELS_HOVER_MAX bytes. Thus only a hover of no part goes back
+    if ((parts == 0u) || !mmgr_line_ok(out)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         out->at = begun;
     }
@@ -517,10 +528,12 @@ void panels_hover_answers_taken(const PanelsCtx *args)
     {
         void *job = NULL;
         embed_u64 seen = 0u;
-        if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_hover_turnstiles, address,
-                        &s_hover_ring, stamp, &job, &seen))
+        // the entry carries its push, and the view thread alone pops. Thus the pop of a pushed entry takes it
+        if (/* GCOVR_EXCL_BR_WITHOUT_HIT: 1/2 */ !EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg,
+                                                             &s_hover_turnstiles, address, &s_hover_ring, stamp, &job,
+                                                             &seen))
         {
-            break;
+            break; // GCOVR_EXCL_LINE
         }
         const CarcerMovableEntry *const landed = job;
         PanelsHoverLanded head;
@@ -530,8 +543,10 @@ void panels_hover_answers_taken(const PanelsCtx *args)
         {
             // the hide also stops the takes: the answer asked for is here
             EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
+            // a worker's answer is the Markdown of its own array of CLI_PANELS_HOVER_MAX bytes, which it never fills
             const unsigned long long retained =
-                (head.length < CLI_PANELS_HOVER_MAX) ? head.length : CLI_PANELS_HOVER_MAX - 1ULL;
+                /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/2 */ (head.length < CLI_PANELS_HOVER_MAX) ? head.length
+                                                                                          : CLI_PANELS_HOVER_MAX - 1ULL;
             if (retained != 0ULL)
             {
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -800,7 +815,7 @@ void panels_completion_rank(const PanelsCtx *args)
         }
     }
     s_ranking = list;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = ranked, .count = head.count, .size = sizeof(*ranked),
+    EMBED_CALL(cli_sort, CliSortCfg, .base = ranked, .count = head.count, .size = sizeof(ranked[0]),
                .order = panels_item_order);
     s_ranking = NULL;
     head.chosen = 0u;
@@ -816,7 +831,7 @@ void panels_completion_rank(const PanelsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
                                                                       .offset = offsetof(PanelsCompletion, ranked),
                                                                       .src = ranked,
-                                                                      .bytes = head.count * sizeof(*ranked)});
+                                                                      .bytes = head.count * sizeof(ranked[0])});
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = &head, .bytes = sizeof(head)});
 }

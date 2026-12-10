@@ -143,7 +143,7 @@ def cos_sin(angle, prec, pi):
             x = pi - x
             flip_cos = Decimal(-1)
         if x > quarter:
-            # cos(x) = sin(pi/2 - x), sin(x) = cos(pi/2 - x)
+            # the cosine of x is the sine of pi/2 - x, and the sine of x is the cosine of pi/2 - x
             y = half - x
             c = _sin_small(y, prec)
             s = _cos_small(y, prec)

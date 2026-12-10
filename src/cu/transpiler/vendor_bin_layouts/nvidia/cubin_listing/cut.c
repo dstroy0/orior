@@ -80,8 +80,8 @@ static unsigned int cubin_hex(char c)
                : (unsigned int)(EMBED_CALL(ascii.lower, AsciiCfg, .byte = code) - 'a') + 10u;
 }
 
-// 1 where the line from `begin` to `end` is an instruction, its first word past its space `/*<hex>*/`, the hex its
-// offset through `offset`
+// 1 where the line from `begin` to `end` is an instruction, its first word past its space a block comment of hex, the
+// hex its offset through `offset`
 static int cubin_instruction_line(const char *listing, size_t begin, size_t end, unsigned long long *offset)
 {
     size_t at = begin;

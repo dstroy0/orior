@@ -112,17 +112,17 @@ static int sass_cubin_run(const SassProbe *probe, const char *path, unsigned int
 }
 
 // the cubin at `path`, which our assembler wrote, checked against cubin_safe and run as sass_cubin_run runs one
-int sass_cubin_answer_first(SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
+int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
 {
     return sass_cubin_safe(probe, path) && sass_cubin_run(probe, path, first, answered, room);
 }
 
-int sass_cubin_answer(SassProbe *probe, const char *path, char *answered, size_t room)
+int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room)
 {
     return sass_cubin_answer_first(probe, path, 0x0000000bu, answered, room);
 }
 
-int sass_cubin_answer_toolchain(SassProbe *probe, const char *path, char *answered, size_t room)
+int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room)
 {
     return sass_cubin_run(probe, path, 0x0000000bu, answered, room);
 }
@@ -216,7 +216,7 @@ static int sass_prefer_loop(const char *coding, char *text, size_t room)
 
 // one coding written into a cubin, run, and timed; its answer through `answered` and its nanoseconds returned, 0
 // where it did not assemble or did not run
-static double sass_prefer_time(SassProbe *probe, const SassMachine *machine, const char *was, const char *coding,
+static double sass_prefer_time(const SassProbe *probe, const SassMachine *machine, const char *was, const char *coding,
                                char *answered, size_t room)
 {
     static char s_looped[8192];

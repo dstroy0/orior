@@ -222,6 +222,7 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
     (void)linux_call1(LINUX_CALL_EXIT_GROUP, (long)code);
     for (;;)
     {
+        // the call ends the process or the thread and never returns, and this loop tells the compiler so
     }
 }
 

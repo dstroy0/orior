@@ -79,7 +79,7 @@ static const unsigned int s_loop_counts[] = {2u, 1u, 3u, 5u, 0x40u};
 // the max forms that the program keeps as ones that come back
 #define SASS_LOOPS_MAX 64u
 
-int sass_cubin_answer_first(SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room);
+int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room);
 void sass_environment(const char *name, const char *value);
 double sass_cubin_nanoseconds(void);
 int sass_query_text(const char *was, const char *instruction, char *text, size_t room);

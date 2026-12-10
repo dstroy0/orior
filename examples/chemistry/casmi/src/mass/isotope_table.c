@@ -228,7 +228,7 @@ int program_main(int argument_count, char **arguments)
     TableIsotope current;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
     int refused = 0;
-    while (platform_file_text_read(line, (int)sizeof(line), input) != NULL)
+    while (!refused && (platform_file_text_read(line, (int)sizeof(line), input) != NULL))
     {
         line_number += 1u;
         const char *value = NULL;
@@ -258,7 +258,7 @@ int program_main(int argument_count, char **arguments)
                     engine_note_written(&engine_note);
                 }
                 refused = 1;
-                break;
+                continue;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = current.symbol, .src = value, .bytes = length);
             current.symbol[length] = '\0';
@@ -283,30 +283,28 @@ int program_main(int argument_count, char **arguments)
                     engine_note_written(&engine_note);
                 }
                 refused = 1;
-                break;
+                continue;
             }
         }
         else if ((value = table_field(line, "Isotopic Composition = ")) != NULL)
         {
             const char *const start = value + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value,
                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            if (*start != '\r' && *start != '\n' && *start != '\0')
+            if ((*start != '\r' && *start != '\n' && *start != '\0') &&
+                !table_decimal_read(start, TABLE_COMPOSITION_PLACES, &current.composition,
+                                    &current.composition_uncertainty, NULL))
             {
-                if (!table_decimal_read(start, TABLE_COMPOSITION_PLACES, &current.composition,
-                                        &current.composition_uncertainty, NULL))
                 {
-                    {
-                        EngineNote engine_note;
-                        engine_note_begun(&engine_note);
-                        mmgr_line_put(&engine_note.line, "line ");
-                        mmgr_line_decimal(&engine_note.line, line_number, 1u);
-                        mmgr_line_put(&engine_note.line, ": composition refused: ");
-                        mmgr_line_put(&engine_note.line, line);
-                        engine_note_written(&engine_note);
-                    }
-                    refused = 1;
-                    break;
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "line ");
+                    mmgr_line_decimal(&engine_note.line, line_number, 1u);
+                    mmgr_line_put(&engine_note.line, ": composition refused: ");
+                    mmgr_line_put(&engine_note.line, line);
+                    engine_note_written(&engine_note);
                 }
+                refused = 1;
+                continue;
             }
         }
         else if ((value = table_field(line, "Standard Atomic Weight = ")) != NULL)
@@ -323,7 +321,7 @@ int program_main(int argument_count, char **arguments)
                     engine_note_written(&engine_note);
                 }
                 refused = 1;
-                break;
+                continue;
             }
             if (!table_interval_read(value, &current.weight_low, &current.weight_high))
             {
@@ -337,7 +335,7 @@ int program_main(int argument_count, char **arguments)
                     engine_note_written(&engine_note);
                 }
                 refused = 1;
-                break;
+                continue;
             }
             s_isotope[count] = current;
             count += 1u;

@@ -2,15 +2,25 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
+#include "ui/cli/src/text/json_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_row_is_found_among_the_sorted_starts_of_the_cells(void);
 extern void test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row(void);
+extern void test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_whole(void);
+extern void test_the_edges_of_an_open_notebook_its_messages_and_its_save(void);
+extern void test_past_the_max_of_notebooks_open_the_next_is_refused(void);
+extern void test_a_script_whose_tree_passes_its_first_size_reads_again_larger(void);
+extern void test_a_notebook_that_does_not_read_or_store_is_not_open(void);
+extern void test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_as_empty(void);
+extern void test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes(void);
+extern void test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages(void);
 
 
 /*=======Mock Management=====*/
@@ -84,14 +94,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_edges_of_an_open_notebook_its_messages_and_its_save");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_past_the_max_of_notebooks_open_the_next_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_whose_tree_passes_its_first_size_reads_again_larger");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notebook_that_does_not_read_or_store_is_not_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_as_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_notebook_cells_rows/test_notebook_cells_rows.c");
-  run_test(test_a_row_is_found_among_the_sorted_starts_of_the_cells, "test_a_row_is_found_among_the_sorted_starts_of_the_cells", 69);
-  run_test(test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row, "test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row", 103);
+  run_test(test_a_row_is_found_among_the_sorted_starts_of_the_cells, "test_a_row_is_found_among_the_sorted_starts_of_the_cells", 193);
+  run_test(test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row, "test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row", 227);
+  run_test(test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_whole, "test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_whole", 333);
+  run_test(test_the_edges_of_an_open_notebook_its_messages_and_its_save, "test_the_edges_of_an_open_notebook_its_messages_and_its_save", 367);
+  run_test(test_past_the_max_of_notebooks_open_the_next_is_refused, "test_past_the_max_of_notebooks_open_the_next_is_refused", 421);
+  run_test(test_a_script_whose_tree_passes_its_first_size_reads_again_larger, "test_a_script_whose_tree_passes_its_first_size_reads_again_larger", 451);
+  run_test(test_a_notebook_that_does_not_read_or_store_is_not_open, "test_a_notebook_that_does_not_read_or_store_is_not_open", 478);
+  run_test(test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_as_empty, "test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_as_empty", 516);
+  run_test(test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes, "test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes", 548);
+  run_test(test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages, "test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages", 575);
 
   return UNITY_END();
 }

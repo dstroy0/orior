@@ -66,6 +66,9 @@
 // a row of the Definitions pane in its column at the right, `index` its row; and an action of its head, `index` which
 #define CLI_HIT_DEFINITIONS_ROW 37u
 #define CLI_HIT_DEFINITIONS_ACTION 38u
+// a row of the pane in the side at the right, `index` its row; and an action of its head, `index` which
+#define CLI_HIT_RIGHT_ROW 39u
+#define CLI_HIT_RIGHT_ACTION 40u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct
@@ -141,6 +144,7 @@ typedef struct
 // - a refusal by the system of Preferences' window.
 // - a pointer's picture that the view ordered, copied.
 // - Preferences' window closed as the view ordered. The system reads its raster no more.
+// - the system's scheme, `flag` 1 for light.
 #define CLI_VIEW_EVENT_INPUT 1u
 #define CLI_VIEW_EVENT_CLOSING 2u
 #define CLI_VIEW_EVENT_DISPLAYED 3u
@@ -149,6 +153,7 @@ typedef struct
 #define CLI_VIEW_EVENT_REFUSED 6u
 #define CLI_VIEW_EVENT_POINTER_TAKEN 7u
 #define CLI_VIEW_EVENT_CLOSED 8u
+#define CLI_VIEW_EVENT_SCHEME 9u
 
 typedef struct
 {

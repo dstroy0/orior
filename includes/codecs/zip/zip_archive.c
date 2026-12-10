@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// zip_archive.c: opening an archive and walking its entries
+// zip_archive.c: the open of an archive and the walk of its entries
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "zip_crc_tables.h"

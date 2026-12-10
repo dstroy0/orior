@@ -374,9 +374,9 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
         return;
     }
     const unsigned long long operand_value = sass_bits_read(low, high, place->value.first, place->value.bits);
-    const unsigned long long mask = (place->value.bits < 64u) ? ((1ULL << place->value.bits) - 1ULL) : ~0ULL;
+    const unsigned long long value_mask = (place->value.bits < 64u) ? ((1ULL << place->value.bits) - 1ULL) : ~0ULL;
     const unsigned long long value =
-        ((place->value.inverted != 0u) ? (~operand_value & mask) : operand_value) * place->value.scale;
+        ((place->value.inverted != 0u) ? (~operand_value & value_mask) : operand_value) * place->value.scale;
     switch (form->type[at])
     {
     case SASS_OPERAND_REGISTER: {

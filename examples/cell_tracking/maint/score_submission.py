@@ -145,7 +145,12 @@ def as_objects(frames):
                     if target >= 0:
                         went[target] += one["voxels"]
             ranked = [target for target, _ in went.most_common()]
-            forward = leader["object_link"] if (leader["object_links"] > 0) else (ranked[0] if ranked else -1)
+            if leader["object_links"] > 0:
+                forward = leader["object_link"]
+            elif ranked:
+                forward = ranked[0]
+            else:
+                forward = -1
             rows.append({
                 "leaf": identity,
                 "place": leader["place"],
@@ -390,16 +395,16 @@ def main():
         print("  %-8s %-10s %6s %12s %12s %12s" % ("grain", "policy", "n", "nodes", "jaccard", "SCORE"))
         for objects in (False, True):
             grain = "object" if objects else "body"
-            final, adjusted, jaccard, predicted, truth = score(
+            final, _adjusted, jaccard, predicted, truth = score(
                 dumped, directory, policy_is(), quiet=True, objects=objects)
             print("  %-8s %-10s %6s %12d %12.6f %12.6f  (target %d)"
                   % (grain, "is", "-", predicted, jaccard, final, truth))
-            final, adjusted, jaccard, predicted, _ = score(
+            final, _adjusted, jaccard, predicted, _ = score(
                 dumped, directory, policy_all, quiet=True, objects=objects)
             print("  %-8s %-10s %6s %12d %12.6f %12.6f" % (grain, "all", "-", predicted, jaccard, final))
             for name in ("largest", "held"):
                 for count in (200, 400, 700):
-                    final, adjusted, jaccard, predicted, _ = score(
+                    final, _adjusted, jaccard, predicted, _ = score(
                         dumped, directory, POLICIES[name](count), quiet=True, objects=objects)
                     print("  %-8s %-10s %6d %12d %12.6f %12.6f"
                           % (grain, name, count, predicted, jaccard, final))

@@ -22,8 +22,9 @@ import os
 import re
 import sys
 
-NUMBER = re.compile(r"-?\d+\.\d+")
-# Common design grids expressed in millimeters, plus the imperial hundredth that max tools default to
+# a number of a layout file, short and bounded, which keeps a walk back over its digits short
+NUMBER = re.compile(r"-?\d+\.\d+")  # NOSONAR
+# Common design grids expressed in millimeters, plus the imperial hundredth that the majority of tools use by default
 GRIDS = ((0.01, "0.01 mm"), (0.05, "0.05 mm"), (0.1, "0.1 mm"), (0.254, "10 mil"), (0.635, "25 mil"))
 
 

@@ -277,6 +277,6 @@ def chudnovsky(product, digits, guard=24):
     exactly those two roundings, and no accumulation, because there is no accumulation: everything before them is exact.
     """
     work = digits + guard
-    upper, lower, total = split(product, 0, terms_for(work))
+    _upper, lower, total = split(product, 0, terms_for(work))
     root = root_scaled(product, 10005, work)
     return divide(product, product(SCALE * root, lower), total, 0) // 10 ** guard

@@ -66,7 +66,7 @@ def mean_valuation(values):
     return sum(values) / float(len(values)) if values else 0.0
 
 
-def shuffle_band(residues, prime, draws, seed):
+def shuffle_band(residues, draws, seed):
     """The mean valuation a reshuffle of residues gives: the estimator's floor, drawn not derived.
 
     A reshuffle of the same residues has the same distribution. Its mean valuation is the null the
@@ -137,7 +137,7 @@ def main(argv):
     if "--check" in argv:
         return 1 if _check() else 0
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -155,7 +155,12 @@ def main(argv):
             residues = [value for value in residues if value != 0]
             live = mean_valuation([two_adic(value) for value in residues])
             band = uniform_band(prime, len(residues), 200, prime & 0xFFFF)
-            verdict = "OVER" if live > band[2] else ("under" if live < band[0] else "in band")
+            if live > band[2]:
+                verdict = "OVER"
+            elif live < band[0]:
+                verdict = "under"
+            else:
+                verdict = "in band"
             print("  %14s %6d %14.4f %10.4f to %.4f %10s"
                   % (name, prime >> 27, live, band[0], band[2], verdict))
     print("")

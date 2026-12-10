@@ -9,11 +9,11 @@
 //   file;
 // - a hook git runs as it reads the tree's state, `core.fsmonitor` naming a program in the tree's `.git/config`.
 //
-// The reader's answer is stored in trust.json in orior's home, by folder, and a folder's answer applies to every tree
-// under it, the nearest folder's answer located. A tree that contains code of its own and is not trusted has that code
-// disabled: rust-analyzer starts with its build scripts, its procedural macros and its checks off, the checkers the
-// reader names do not run, Prettier does not format where the tree's configuration is JavaScript, and git is instructed
-// to run no fsmonitor hook. A tree with no code of its own is never prompted about.
+// trust.json in orior's home keeps the user's answer by folder, and each tree takes the answer of the nearest folder
+// over it. A tree with code of its own and no trust runs none of that code. The tool
+// rust-analyzer starts with its build scripts, its procedural macros and its checks off. The checkers that the user
+// names do not run. Prettier does not format where the configuration of the tree is JavaScript, and git runs no
+// fsmonitor hook. The window never asks about a tree with no code of its own.
 #ifndef TRUST_H
 #define TRUST_H
 #include "../command_line/cli_internal.h"
@@ -28,8 +28,8 @@ typedef struct CliTrustTreeOutCfg CliTrustTreeOutCfg;
 typedef struct CliTrustFolderInnerCfg CliTrustFolderInnerCfg;
 typedef struct CliTrustCfg CliTrustCfg;
 
-// The files of a tree found to run as code, as the tree's paths: one after another, each with its zero after it, in a
-// cell of the temporary tier, the caller's for its one call, released through buf_release, and their count
+// The files of a tree that run as code, as paths of the tree, one after another, each with its zero after it. They lie
+// in a cell of the temporary tier, the caller's for one call, which buf_release gives back. Also their count
 typedef struct
 {
     char *paths;
@@ -37,26 +37,26 @@ typedef struct
     unsigned int count;
 } CliTrustCode;
 
-// the reader's answer for `tree`, the answer stored for the nearest folder that is the tree or contains it: 1 with
-// whether it is trusted into `trusted`, or 0 where no answer is stored
+// the user's answer for `tree`: the answer of the nearest folder that is the tree or holds it. 1 with the trust in
+// `trusted`, or 0 where the file keeps no answer
 int cli_trust_answer(const CliTrustTreeCfg *args);
-// the answer `trusted_value` stored for `folder` in the file at `path`, the home's file where `path` is NULL, an
-// answer the folder had taken out first: 1, or 0 with why given
+// the answer `trusted_value` for `folder` in the file at `path`, the file of the home where `path` is NULL. Any answer
+// of the folder goes out first. 1, or 0 with why
 int cli_trust_answer_set(const CliTrustFolderCfg *args);
-// the files of `tree` its tools run as code as they read it into `code`, cached for ten seconds before the tree is
-// looked through again: 1, or 0 with none into `code` where the cellblock could not meet them; and their cell given
-// back, `code` left containing none
+// the files of `tree` that its tools run as code as they read it, in `code`. The call keeps them for ten seconds before
+// it looks through the tree again. 1, or 0 with none in `code` where the cellblock has no room. Also their cell given
+// back, which leaves `code` with none
 int cli_trust_own_code(const CliTrustTreeCodeCfg *args);
-// whether `tree` contains code of its own the reader has not trusted, disabled until they do; and whether Prettier is
-// disabled there, its configuration there being JavaScript
+// whether `tree` holds code of its own that the user does not trust, off until they do. Also whether Prettier is off
+// there, where its configuration is JavaScript
 int cli_trust_block(const CliTrustTreeWordsCfg *args);
 int cli_trust_prettier_block(const CliTrustTreeWordsCfg *args);
-// the words git is started with in `tree` into `words`, sized for 2: that it run no fsmonitor hook, where the
-// configuration of the repository containing the tree names one and the tree is not trusted: their count
+// the words that start git in `tree`, in `words`, with room for 2. They tell git to run no fsmonitor hook, where the
+// repository of the tree names one and the user does not trust the tree. The return is their count
 unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args);
-// what the checks check: whether git's `core.fsmonitor`, as `config` sets it, names a program to run, and not git's own
-// monitor or none; whether `inner` is `folder` or under it; the answer `tree` has by the file of answers at `path`; the
-// answer for `folder` stored in the file at `path`; and the files of `tree` its tools run as code, looked for now, into
+// what the checks check. Whether git's `core.fsmonitor`, as `config` sets it, names a program to run, and not git's
+// own monitor or none. Whether `inner` is `folder` or under it. The answer of `tree` by the file of answers at `path`,
+// and the answer for `folder` in the file at `path`. The files of `tree` that its tools run as code, found now, in
 // `code` as cli_trust_own_code gives them
 int cli_trust_names_a_hook(const CliTrustCfg *args);
 int cli_trust_under(const CliTrustFolderInnerCfg *args);

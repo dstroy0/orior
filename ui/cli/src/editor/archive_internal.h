@@ -106,7 +106,8 @@ CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg);
 void cli_archive_release(CliLevels *levels);
 
 // Where in an archive a path leads: the bytes of the innermost archive that it runs into, and that archive's type and
-// name. Also the parts of the path left within it, from `left`
+// name. Also the parts of the path left within it, from `left`. Last, the code page of the names of the zips in the
+// file, 0 for their own reading (code_page.h)
 typedef struct
 {
     const unsigned char *bytes;
@@ -114,6 +115,7 @@ typedef struct
     unsigned int type;
     char name[CLI_PATH_MAX_LEN];
     unsigned int left;
+    unsigned int page;
 } CliDescent;
 
 // a path's parts, with its slashes between them and its empty ones left out, put into `parts` (archive_path.c)
@@ -167,6 +169,7 @@ struct CliArchiveBytesSizeErrMsgCtx
     const char *inner;
     CliByteBuffer *unpacked;
     unsigned long long *unpacked_size;
+    unsigned int page;
 };
 
 struct CliArchiveBytesSizeErrMsgMembersCtx

@@ -67,8 +67,13 @@ def _check():
     for value in (3329, 8380417, 2013265921, 2281701377, 3892314113, 1610612737):
         odd, power, _ = twiddle_proof.proth_form(value)
         theirs, _ = twiddle_proof.proth_prime(value)
-        verdict, witness, why, _ = certify(odd, power)
-        mine = "prime" if verdict else ("composite" if verdict is False else "inconclusive")
+        verdict, _witness, why, _ = certify(odd, power)
+        if verdict:
+            mine = "prime"
+        elif verdict is False:
+            mine = "composite"
+        else:
+            mine = "inconclusive"
         agree = mine == theirs
         lines.append("    %-12d host says %-9s device says %-9s %s"
                      % (value, theirs, mine, "agree" if agree else "DISAGREE"))
@@ -83,7 +88,7 @@ def _check():
     known = ((27, 40, True), (1, 40, False), (7, 50, True), (1, 50, False),
              (31, 60, True), (1, 60, False))
     for multiplier, power, wanted in known:
-        verdict, witness, why, spent = certify(multiplier, power)
+        verdict, _witness, why, spent = certify(multiplier, power)
         ok = verdict == wanted
         lines.append("    %-4d * 2^%-3d + 1  %-32s %.3fs  %s"
                      % (multiplier, power, why, spent, "as expected" if ok else "NOT AS EXPECTED"))
@@ -109,7 +114,7 @@ def _reach(ceiling):
         if power > ceiling:
             break
         value = multiplier * (1 << power) + 1
-        verdict, witness, why, spent = certify(multiplier, power)
+        verdict, _witness, why, spent = certify(multiplier, power)
         digits = len(str(value))
         mark = why if verdict is not None else "no witness in range"
         sys.stdout.write("  %12s %14s %12.2f %s\n"
@@ -138,7 +143,7 @@ if __name__ == "__main__":
         sys.exit(_reach(args.ceiling))
     if args.n:
         digit_engine.use_device()
-        verdict, witness, why, spent = certify(args.k, args.n)
+        verdict, _witness, why, spent = certify(args.k, args.n)
         value = args.k * (1 << args.n) + 1
         sys.stdout.write("%d * 2^%d + 1, %s digits\n" % (args.k, args.n, format(len(str(value)), ",")))
         sys.stdout.write("  %s in %.3f s\n" % (why, spent))

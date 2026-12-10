@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// coverage.h: the one rasterizer. A scene takes the frame's paths in 16.16 in paint order. Each path becomes sparse
-// strips of 4 by 4 tiles as it is filled, its edge pixels' shares stored in Morton order and its inside left as runs.
-// One render then composites every run over the target, a 256 by 4 wide tile at a time, reading and writing each pixel
-// once (coverage.c)
+// coverage.h: the one rasterizer. A scene takes the paths of the frame in 16.16 in paint order. The fill of each path
+// makes sparse strips of 4 by 4 tiles. It stores the shares of its edge pixels in Morton order, and leaves its inside
+// as runs. One render then composites each run over the target, a 256 by 4 wide tile at a time, with one read and write
+// of each pixel (coverage.c)
 #ifndef COVERAGE_H
 #define COVERAGE_H
 #include "embed_dispatch_layout.h"
@@ -121,8 +121,8 @@ typedef struct
 // stretch with nothing drawn on it.
 //
 // The parts of the scene lie in `block`, which the caller owns, of `block_bytes`. That is
-// COVERAGE_SCENE_BYTES_A_CAPACITY for each unit of `capacity`, as `bytes` counts them. A block that is too small refuses
-// the scene
+// COVERAGE_SCENE_BYTES_A_CAPACITY for each unit of `capacity`, as `bytes` counts them. A block that is too small
+// refuses the scene
 int coverage_scene_init(const CoverageSceneCfg *args);
 unsigned long long coverage_scene_bytes(const CoverageSceneCfg *args);
 void coverage_scene_free(const CoverageSceneCfg *args);

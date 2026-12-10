@@ -934,7 +934,7 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     if (!whole || !ssh_same(cipher, cipher_size, "none"))
     {
         cli_message_put(
-            &(CliMessageCfg){.id = (whole) ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
+            &(CliMessageCfg){.id = whole ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
                              .out = err_msg,
                              .names = (const char *const[]){"path"},
                              .values = (const char *const[]){path},

@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # A window of the sweep's own: the released window started on a tree of dummy files, with a home of its own. Thus a
-# sweep neither reads nor changes the reader's orior. On Windows it goes on the display that the sweep gets,
-# \\.\DISPLAY1 unless the caller names another. The sweep reads its pixels off the screen there.
+# sweep neither reads nor changes the reader's orior. It goes on the display that the sweep gets: \\.\DISPLAY1 on
+# Windows and the X server's first monitor elsewhere, unless the caller names another. The sweep reads its pixels off
+# the screen there. harness_window.screen() gives the calls of each system, the same on both.
 
 import json
 import os
@@ -73,7 +74,7 @@ class Window:
         self.home.mkdir(parents=True, exist_ok=True)
         self.tree.mkdir(parents=True, exist_ok=True)
         make_tree(self.tree)
-        self.display = display
+        self.display = display or harness_window.display_numbered(1)
         self.log = open(run / "window.log", "ab")
         self.env = dict(os.environ)
         self.env.update({"ORIOR_HOME": str(self.home), "ORIOR_ROOT": str(self.tree), "ORIOR_NO_REPORTS": "1"})
@@ -82,10 +83,7 @@ class Window:
     def start(self):
         """The window started on the sweep's home and tree, its frame waited for, and put on its display."""
         self.process = subprocess.Popen([str(GUI)], cwd=self.tree, env=self.env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
-        if os.name != "nt":
-            return
-        import harness_win32 as win
-
+        win = harness_window.screen()
         until = time.time() + DISPLAYED_S
         self.handle = None
         while time.time() < until and not self.handle:
@@ -102,20 +100,21 @@ class Window:
     def alive(self):
         return self.process.poll() is None
 
+    def dialog_shown(self):
+        """Whether the window shows a window of its own past its main window, as its dialog or Preferences."""
+        return self.alive() and len(harness_window.screen().windows_of(self.process.pid)) > 1
+
     def keys(self, *names):
         """The keys named sent to the window as real input, in order."""
-        if os.name == "nt" and self.alive():
-            import harness_win32 as win
-
-            win.keys_sent(self.handle, list(names))
+        if self.alive():
+            harness_window.screen().keys_sent(self.handle, list(names))
 
     def escaped(self):
         """What a form left open closed. Escape goes first to each other window of the process, as the dialog and
         Preferences. A modal dialog holds the main window's keys while it shows. Then each dialog of the system that
         the window opened closes. Last, Escape goes to the main window."""
-        if os.name == "nt" and self.alive():
-            import harness_win32 as win
-
+        if self.alive():
+            win = harness_window.screen()
             for handle in win.windows_of(self.process.pid):
                 if handle != self.handle:
                     win.keys_sent(handle, ["Escape"])
@@ -127,10 +126,9 @@ class Window:
         """Each window of the process moved back onto the sweep's display where a form took it off. The frame of a
         maximized window passes the working area by its border. Thus a window is on the display while its frame stays
         within EDGE_PX of the area on each side."""
-        if os.name != "nt" or not self.alive():
+        if not self.alive():
             return
-        import harness_win32 as win
-
+        win = harness_window.screen()
         areas = win.displays()
         if self.display not in areas:
             return
@@ -142,10 +140,9 @@ class Window:
 
     def shot(self, path):
         """The window's whole frame read off the screen into the PNG at `path`."""
-        if os.name != "nt" or not self.alive():
+        if not self.alive():
             return False
-        import harness_win32 as win
-
+        win = harness_window.screen()
         left, top, right, bottom = win.window_rect(self.handle)
         win.png_written(str(path), win.screen_pixels(left, top, right - left, bottom - top))
         return True

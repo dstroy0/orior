@@ -1836,7 +1836,7 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
 {
     const char *const text = args->text;
     CliPreviewItems *const items = args->items;
-    // a text the preview positions is far shorter than four gigabytes, so its places are words
+    // a text the preview positions is far shorter than four gigabytes. Thus its places are words
     const unsigned int length = (args->length < 0xffffffffULL) ? (unsigned int)args->length : 0xfffffffeu;
     // the lines are the newlines and one: the count is far inside what a word holds
     const unsigned int count = 1u + (unsigned int)EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text,

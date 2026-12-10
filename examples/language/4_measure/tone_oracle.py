@@ -45,6 +45,8 @@ sys.path.insert(0, os.path.join(ROOT, "src", "python", "engine", "nbody", "orior
 from corpus_gate import load  # noqa: E402
 from measure.web import web  # noqa: E402
 
+SOUND_MARKS = "marks for sounds, not tone"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 SAME_LENGTH = 400000
@@ -59,9 +61,9 @@ HELD = (
     ("vietnamese", "para_vietnamese.txt", "six tones, written as marks"),
     ("french", "para_french.txt", "accents, distinguishing few words"),
     ("spanish", "para_spanish.txt", "accents, mostly stress"),
-    ("czech", "para2_czech.txt", "marks for sounds, not tone"),
-    ("turkish", "para2_turkish.txt", "marks for sounds, not tone"),
-    ("romanian", "para_romanian.txt", "marks for sounds, not tone"),
+    ("czech", "para2_czech.txt", SOUND_MARKS),
+    ("turkish", "para2_turkish.txt", SOUND_MARKS),
+    ("romanian", "para_romanian.txt", SOUND_MARKS),
 )
 
 

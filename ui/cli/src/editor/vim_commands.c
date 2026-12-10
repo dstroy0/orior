@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_commands.c: Vim's operators and commands. That is what each does to the text through the view's own steps, and
+// vim_commands.c: Vim's operators and commands. That is the work of each on the text through the view's own steps, and
 // the registers that it fills and reads. Also insert mode entered and left, the search prompt opened, and the searches.
 // A text taken out of the view or written for an edit is in a cell of the command's own. The command takes it where it
 // runs and gives it back before it ends
@@ -25,12 +25,12 @@ EMBED_INLINE unsigned int commands_register_at(const CliVimCtx *args)
         return CLI_VIM_REGISTER_YANKED;
     }
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
+    if ((name < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)name}))
     {
         return CLI_VIM_REGISTER_CHARACTERS + (name - 'a');
     }
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
+    if ((name < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)name}))
     {
         return CLI_VIM_REGISTER_CHARACTERS + (name - 'A');
     }
@@ -93,7 +93,7 @@ void cli_vim_store(const CliVimCtx *args)
     // letter adds to its register, and a small letter replaces it. A letter is below 0x80
     const int lettered = (at >= CLI_VIM_REGISTER_CHARACTERS) && (at < CLI_VIM_REGISTERS);
     // Explicit cast reads the byte as its code point
-    const int added = lettered && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)});
+    const int added = lettered && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)name});
     if (lettered && !added)
     {
         (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = at, .text = args->text, .length = args->length);
@@ -335,15 +335,14 @@ EMBED_INLINE unsigned short commands_case(const CliVimCtx *args)
 {
     const unsigned int unit = args->character;
     // Explicit cast reads the byte as its code point
-    const int small = (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(unit)})) ||
+    const int small = ((unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)unit})) ||
                       ((unit >= 0xe0u) && (unit <= 0xfeu) && (unit != 0xf7u)) ||
                       ((unit >= 0x3b1u) && (unit <= 0x3c9u) && (unit != 0x3c2u)) ||
                       ((unit >= 0x430u) && (unit <= 0x44fu));
     // Explicit cast reads the byte as its code point
-    const int capital =
-        (((unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(unit)})) ||
-        ((unit >= 0xc0u) && (unit <= 0xdeu) && (unit != 0xd7u)) || ((unit >= 0x391u) && (unit <= 0x3a9u)) ||
-        ((unit >= 0x410u) && (unit <= 0x42fu));
+    const int capital = ((unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)unit})) ||
+                        ((unit >= 0xc0u) && (unit <= 0xdeu) && (unit != 0xd7u)) ||
+                        ((unit >= 0x391u) && (unit <= 0x3a9u)) || ((unit >= 0x410u) && (unit <= 0x42fu));
     unsigned int turned = unit;
     turned = small ? unit - 0x20u : turned;
     turned = capital ? unit + 0x20u : turned;

@@ -277,7 +277,7 @@ def _check():
     rows, entropy, zeros = measure()
     lines.append("  %d light sources measured" % len(rows))
 
-    named = dict((one["name"], one) for one in rows)
+    named = {one["name"]: one for one in rows}
     for want, should_be_lit in (("degenerate", False), ("csprng", True), ("chain", True)):
         if want not in named:
             continue

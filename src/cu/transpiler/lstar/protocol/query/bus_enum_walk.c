@@ -17,32 +17,38 @@ static unsigned long long bus_enum_walk_read(const QueryWalk *walk, const char *
     unsigned int *const types = (unsigned int *)answers;
     unsigned long long read = 0ULL;
     const char *at = lines;
-    while (read < given)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (read < given))
     {
         const char *end = NULL;
         const unsigned long long address =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         const unsigned long type = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         // the read-back word, read past
         EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &end, .base = 16);
         if (end == at)
         {
-            break;
+            going = 0;
+            continue;
         }
         at = end;
         if (address != (walk->from + ((next + read) * walk->stride)))
         {
-            break;
+            going = 0;
+            continue;
         }
         // a type is one of the few HostAddressType values, which an unsigned int represents
         types[next + read] = (unsigned int)type;

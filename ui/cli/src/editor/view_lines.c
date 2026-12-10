@@ -317,9 +317,11 @@ unsigned long long view_units_get(const ViewCtx *args)
         at += (consumed != 0ULL) ? consumed : 1ULL;
         if (character >= 0x10000u)
         {
-            if (count + 2ULL > args->capacity)
+            // Each caller gives a unit of room for each byte, and a character past the basic plane takes four bytes
+            // and two units. The check keeps the units inside their room for a caller that gives less
+            if (count + 2ULL > args->capacity) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
             {
-                break;
+                break; // GCOVR_EXCL_LINE
             }
             // a character past the basic plane as its two surrogates, each a unit
             args->units[count] = (unsigned short)(0xd800u + ((character - 0x10000u) >> 10u));

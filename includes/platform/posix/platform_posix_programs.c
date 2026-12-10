@@ -302,6 +302,7 @@ static int platform_exec_reported(kernel_pid child, int report, int *code)
     int status = 0;
     while ((kernel_waitpid(child, &status, 0) < 0) && (kernel_error_last() == KERNEL_EINTR))
     {
+        // a signal broke the wait, and the wait runs again
     }
     *code = failed;
     return 0;
@@ -465,7 +466,8 @@ void platform_program_terminal_hung_up(const PlatformProgram *program)
     kernel_kill(-(kernel_pid)program->process, KERNEL_SIGHUP);
 }
 
-void platform_program_terminal_closed(PlatformProgram *program)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+void platform_program_terminal_closed(PlatformProgram *program) // NOSONAR
 {
     // a reader of the leader meets its end once the shell and every process that holds the follower end
     (void)program;

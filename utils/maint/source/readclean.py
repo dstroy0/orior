@@ -1,47 +1,53 @@
 #!/usr/bin/env python3
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""Three reading passes over a source file. Writes nothing, ever.
+"""Three read passes over a source file. Writes nothing, ever.
 
-  code   <file> ...    comments stripped: the structure, with nothing to take on trust
-  blind  <file> ...    comments stripped AND every name this project chose replaced. The code
-                       is read for what it DOES instead of for what it is called
-  claims <file> ...    every comment paired with the code under it. The prose can be checked
-                       against what the code does instead of read as if it were true
+  code   <file> ...    comments stripped: the structure, with nothing to take on trust.
 
-  --retain a,b,c         names to leave alone under blind
-  --lang py|c|r|m      read the file as this language instead of guessing from its extension
+  blind  <file> ...    comments stripped AND each name of this project replaced. The read takes the
+                       code for what it DOES, and not for its names.
 
-WHY BLIND. A name is a claim, and it is the claim nobody checks. A function called `verify` is read
-as verifying. A variable called `clean` is read as clean. With the names replaced, only what the
-statements do is left, and anything that then looks wrong is wrong instead of being a mismatch the
-reader was primed not to see.
+  claims <file> ...    each comment paired with the code under it. A reader can check the prose
+                       against the code, and need not take it as true.
 
-WHY CLAIMS. A comment is a promise about the code under it, made when the code looked different.
-Pairing the two puts the promise beside what retained it or broke it. Everything else in this tree that
-reads comments is checking how they are written; this one is for whether they are still true.
+  --retain a,b,c       names to leave alone under blind.
 
-THE LANGUAGES ARE THE ONES src/ HAS
+  --lang py|c|r|m      read the file as this language, with no guess from its extension.
+
+WHY BLIND. A name is a claim, and it is the claim that nobody checks. A reader takes a function
+called `verify` as a check, and a variable called `clean` as clean. With the names replaced, only
+the work of the statements stays. Anything that then looks wrong is wrong. It is no mismatch that
+a primed reader misses.
+
+WHY CLAIMS. A comment is a promise about the code under it, made when the code looked different. A
+pair of the two puts the promise beside the code that kept it or broke it. All else in this tree that
+reads comments checks how their authors wrote them; this one asks whether they are still true.
+
+THE LANGUAGES ARE THE ONES OF src/
 
   .py            Python, and the majority of the tree is Python. The engine, the tools and the examples
-                 are Python and everything else is a port of the measure.
+                 are Python, and all else is a port of the measure.
+
   .c .h          C, the search kernel.
+
   .R .r          R, the measure port.
+
   .m             MATLAB and Octave, the other measure port.
 
-Python is read with tokenize. A `#` inside a string stays inside the string, and a docstring is
-recognized as the statement it is. The other three are read with a scanner that tracks string and
-character literals, which is enough for these files and is not a parser.
+The read of Python goes through tokenize. A `#` inside a string stays inside the string, and a
+docstring reads as the statement that it is. A scanner that tracks string and character literals
+reads the other three. That is enough for these files, and it is not a parser.
 
 WHERE THE SCANNER IS APPROXIMATE, AND IT SAYS SO
 
 MATLAB writes a transpose and a string delimiter with the same character. `a'` is a transpose and
-`'a'` is a string, and telling them apart needs to know whether the previous token was a value. The
-scanner uses that rule: a quote straight after an identifier, a digit, a closing bracket or a dot
-is a transpose, and anything else opens a string. That is right for ordinary code and it can be
-fooled. A file where it matters gets read with --lang and a human eye.
+`'a'` is a string. To tell them apart, the scanner needs to know whether the token before was a
+value, and it uses that rule. A quote straight after an identifier, a digit, a closing bracket or a dot
+is a transpose, and anything else opens a string. That is right for ordinary code, and it can go
+wrong. For a file where it matters, read with --lang and a human eye.
 
-Nothing here writes to the file it reads. Every mode prints.
+Nothing here writes to the file that it reads. Each mode prints.
 """
 
 import ast
@@ -62,7 +68,7 @@ LANGUAGES = {
 
 BY_SUFFIX = {".py": "py", ".c": "c", ".h": "c", ".R": "r", ".r": "r", ".m": "m"}
 
-# Names a language supplies. Blinding these would leave text nobody can read.
+# Names that a language supplies. With these blind, nobody could read the text.
 KEYWORDS = {
     "py": set(dir(__builtins__) if isinstance(__builtins__, type(sys)) else __builtins__) | {
         "self", "cls", "def", "class", "return", "import", "from", "as", "if", "elif", "else",
@@ -110,13 +116,13 @@ def language_of(path, given):
 
 
 def header_of(lines):
-    """The license block at the top, which states a license instead of describing code."""
+    """The license block at the top, which states a license and does not describe code."""
     if not lines:
         return []
 
-    # A C license block opens with /* and runs to its close, and it carries description lines
-    # after the SPDX line. Stopping at the first of those printed an opening with no closing,
-    # which reads as a file that will not compile.
+    # A C license block opens with /* and runs to its close, and it carries description lines after
+    # the SPDX line. A stop at the first of those printed an open with no close, which reads as a
+    # file that will not compile.
     if lines[0].lstrip().startswith("/*"):
         held = []
         for line in lines:
@@ -138,10 +144,10 @@ def header_of(lines):
 
 
 def split_python(text):
-    """Every line as (code, comment), using tokenize, which never guesses at a quote.
+    """Each line as (code, comment), by tokenize, which never guesses at a quote.
 
-    A docstring is an expression statement holding one string, and it is a comment for reading
-    purposes even though the language retains it at runtime.
+    A docstring is an expression statement that holds one string. For a read it is a comment, though
+    the language keeps it at runtime.
     """
     code = text.split("\n")
     comments = [[] for _ in code]
@@ -151,10 +157,9 @@ def split_python(text):
     except (tokenize.TokenError, IndentationError, SyntaxError):
         return code, comments
 
-    # A docstring is the first statement of a module, class or function body, and asking the
-    # parser is the only way to know that. Guessing from the token before it read every dict value
-    # after a colon as a docstring and deleted it: DOMAIN in catalog.py came out with every key
-    # present and every value gone.
+    # A docstring is the first statement of a module, class or function body, and only the parser
+    # can say so. A guess from the token before it read each dict value after a colon as a docstring,
+    # and deleted it. DOMAIN in catalog.py came out with each key present and each value gone.
     strings = set()
     try:
         tree = ast.parse(text)
@@ -284,13 +289,13 @@ def defined_names(text, language, retain):
 
 
 def blinded(code, names, language):
-    """The code with every chosen name replaced by its placeholder.
+    """The code with each chosen name replaced by its placeholder.
 
-    A name inside a string literal is data and stays. Rewriting those turned
-    os.path.join(ROOT, "examples") into os.path.join(var2, "fn2"), because this file happens to
-    define a function called examples, and the reader is then looking at a path that does not
-    exist. Python is masked with tokenize, which is exact. The others are masked by scanning for
-    quotes, the same approximation the comment scanner already makes.
+    A name inside a string literal is data, and stays. A rewrite of those turned
+    os.path.join(ROOT, "examples") into os.path.join(var2, "fn2"). This file happens to define
+    a function called examples. The reader then looks at a path that does not exist. The mask of
+    Python goes through tokenize, which is exact. The others take a mask from a scan for quotes, the
+    same approximation as the comment scanner already makes.
     """
     if not names:
         return code

@@ -9,9 +9,220 @@
 // test_query_writer.c: the query's programs and the writer: every role has a readable name, the C compiler is found on
 // the PATH, a program beside nvcc is looked for beside it, a missing program is reported by name, a run is started,
 // written, read and stopped, and a program's output is teed into the run
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// ---- stand-ins ----
+//
+// Where s_stand is 1, stand-ins take the member's calls into the run, the environment, the processes, the terminal and
+// the pause. Each is then a step by a name, and the step named in s_refused fails. Where s_stand is 0, each calls the
+// tree's own, and a run of the tree's own writer lives through them
+
+// the steps taken, each a word after a space
+static char s_calls[4096];
+
+static void called(const char *word)
+{
+    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, word);
+    (void)mmgr_line_finish(&line);
+}
+
+// Whether the stand-ins answer, and the step that fails, NULL for none. Then the .qry of the run that this process is
+// a member of, NULL for none, and whether a writer runs. Last, the output of a program
+static int s_stand;
+static const char *s_refused;
+static const char *s_member_of;
+static int s_writer_running;
+static const char *s_output;
+static unsigned long long s_output_at;
+
+// the step `step` taken: whether it fails
+static int refused(const char *step)
+{
+    called(step);
+    return (s_refused != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = step, .other = s_refused, .cap = 64u});
+}
+
+static int writer_runs_given(const char *path)
+{
+    return s_stand ? s_writer_running : qry_member_writer_runs(path);
+}
+
+static QryShared *joined_given(const char *path)
+{
+    static unsigned long long s_shared;
+    if (!s_stand)
+    {
+        return qry_member_joined(path);
+    }
+    return refused("join") ? NULL : (QryShared *)(void *)&s_shared;
+}
+
+static const char *path_given(void)
+{
+    return s_stand ? s_member_of : qry_member_path();
+}
+
+static void parted_given(void)
+{
+    if (!s_stand)
+    {
+        qry_member_parted();
+        return;
+    }
+    called("parted");
+}
+
+static void stopped_given(void)
+{
+    if (!s_stand)
+    {
+        qry_member_stopped();
+        return;
+    }
+    called("stopped");
+}
+
+static unsigned long long append_given(const char *name, const void *blob, unsigned long long blob_length,
+                                       unsigned int priority)
+{
+    if (!s_stand)
+    {
+        return qry_member_append(name, blob, blob_length, priority);
+    }
+    called("append");
+    called(name);
+    return refused("appended") ? 0ULL : blob_length;
+}
+
+static unsigned long long settled_given(void)
+{
+    if (!s_stand)
+    {
+        return qry_member_settled();
+    }
+    called("settled");
+    return 0ULL;
+}
+
+static unsigned long long filed_given(const char *path, const void *bytes, unsigned long long size)
+{
+    if (!s_stand)
+    {
+        return qry_member_filed(path, bytes, size);
+    }
+    (void)path;
+    (void)bytes;
+    called("filed");
+    return refused("written") ? 0ULL : size;
+}
+
+static int environment_given(const QueryNameCtx *args)
+{
+    if (!s_stand)
+    {
+        return query_environment_set(args);
+    }
+    called(args->name);
+    return 1;
+}
+
+static int start_given(const QueryStartedCtx *args)
+{
+    if (!s_stand)
+    {
+        return query_process_start(args);
+    }
+    args->started->process = 7ULL;
+    s_output_at = 0ULL;
+    return !refused("start");
+}
+
+// the output in pieces of up to four bytes
+static unsigned long long piece_given(const QueryProcessPieceCtx *args)
+{
+    if (!s_stand)
+    {
+        return query_process_read(args);
+    }
+    const unsigned long long left = CLI_UNITY_LENGTH(s_output) - s_output_at;
+    const unsigned long long piece = (left < 4ULL) ? left : 4ULL;
+    memor.cpy(&(MemoriaCfg){.dst = args->piece, .src = s_output + s_output_at, .bytes = (size_t)piece});
+    s_output_at += piece;
+    return piece;
+}
+
+static long long wait_given(const QueryProcessCtx *args)
+{
+    if (!s_stand)
+    {
+        return query_process_wait(args);
+    }
+    called("wait");
+    return 6LL;
+}
+
+static void terminal_given(const QueryErrorsCtx *args)
+{
+    if (!s_stand)
+    {
+        query_terminal_write(args);
+        return;
+    }
+    called("terminal");
+}
+
+static void pause_given(const QueryMillisecondsCtx *args)
+{
+    if (!s_stand)
+    {
+        query_pause(args);
+    }
+}
+
+static const QueryNameNsTable s_test_environment = {.environment_set = environment_given};
+static const QueryStartedNs s_test_start = {.process_start = start_given};
+static const QueryProcessPieceNs s_test_piece = {.process_read = piece_given};
+static const QueryProcessNs s_test_wait = {.process_wait = wait_given};
+static const QueryErrorsNs s_test_terminal = {.terminal_write = terminal_given, .terminal_sink = query_terminal_sink};
+static const QueryMillisecondsNs s_test_pause = {.pause = pause_given};
+
+// the source compiled here, with the test's member calls and steps
+#define qry_member_writer_runs writer_runs_given
+#define qry_member_joined joined_given
+#define qry_member_path path_given
+#define qry_member_parted parted_given
+#define qry_member_stopped stopped_given
+#define qry_member_append append_given
+#define qry_member_settled settled_given
+#define qry_member_filed filed_given
+#define query_name_internal s_test_environment
+#define query_started_internal s_test_start
+#define query_process_piece_internal s_test_piece
+#define query_process_internal s_test_wait
+#define query_errors_internal s_test_terminal
+#define query_milliseconds_internal s_test_pause
+#include "ui/query/src/runs/writer.c"
+#undef qry_member_writer_runs
+#undef qry_member_joined
+#undef qry_member_path
+#undef qry_member_parted
+#undef qry_member_stopped
+#undef qry_member_append
+#undef qry_member_settled
+#undef qry_member_filed
+#undef query_name_internal
+#undef query_started_internal
+#undef query_process_piece_internal
+#undef query_process_internal
+#undef query_errors_internal
+#undef query_milliseconds_internal
 
 // What a run's life showed, read once for the process
 typedef struct
@@ -171,6 +382,13 @@ void setUp(void)
 {
     cli_unity_begun();
     s_programs = query_on_path();
+    s_stand = 0;
+    s_refused = NULL;
+    s_member_of = NULL;
+    s_writer_running = 0;
+    s_output = "";
+    s_output_at = 0ULL;
+    s_calls[0] = '\0';
 }
 
 void tearDown(void)
@@ -326,4 +544,195 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
     TEST_ASSERT_EQUAL_INT64(3LL, code);
     CLI_TEST_ASSERT_CONTAINS("out", s_console);
     CLI_TEST_ASSERT_CONTAINS("err", s_console);
+}
+
+// ---- the writer's calls with the stand-ins ----
+
+// the writer of the run at runs/r.qry, a member of it as `member`
+static QueryWriter s_stood;
+static char s_why[CLI_ERR_MSG_MAX_LEN];
+static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+
+static const char *why_read(void)
+{
+    (void)mmgr_line_finish(&s_err);
+    return s_why;
+}
+
+static void stood_up(int member)
+{
+    s_stand = 1;
+    s_calls[0] = '\0';
+    s_refused = NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_stood, .val = 0, .bytes = sizeof(s_stood)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_stood.qry, .src = "runs/r.qry", .cap = sizeof(s_stood.qry)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_stood.binary, .src = "orior_qry_writer", .cap = 64u});
+    s_stood.member = member;
+    s_member_of = member ? "runs/r.qry" : NULL;
+    s_err.at = 0ULL;
+    s_why[0] = '\0';
+}
+
+void test_a_writer_that_does_not_start_says_so(void)
+{
+    stood_up(0);
+    unsigned long long process = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(query_writer_internal.writer_start, QueryWriterCtx, .writer = &s_stood,
+                                .process_u64s = &process, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_UINT64(7ULL, process);
+    TEST_ASSERT_EQUAL_STRING(" QRY QRY_TOP PATH start", s_calls);
+    s_refused = "start";
+    TEST_ASSERT_FALSE(EMBED_CALL(query_writer_internal.writer_start, QueryWriterCtx, .writer = &s_stood,
+                                 .process_u64s = &process, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("the run's writer did not start: orior_qry_writer", why_read());
+}
+
+void test_a_writer_that_never_runs_is_not_ready(void)
+{
+    stood_up(0);
+    TEST_ASSERT_FALSE(EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &s_stood));
+    s_writer_running = 1;
+    TEST_ASSERT_TRUE(EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &s_stood));
+    TEST_ASSERT_EQUAL_STRING(" terminal", s_calls);
+}
+
+void test_membership_is_the_run_this_process_is_in_or_one_it_joins_again(void)
+{
+    stood_up(1);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    // another run took its place: the writer joins its own again
+    s_member_of = "runs/other.qry";
+    TEST_ASSERT_TRUE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
+    TEST_ASSERT_EQUAL_STRING(" join", s_calls);
+    s_member_of = NULL;
+    s_refused = "join";
+    TEST_ASSERT_FALSE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
+    s_stood.member = 0;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = &s_stood));
+}
+
+void test_a_writer_parts_from_its_run_only_while_it_is_the_one_this_process_is_in(void)
+{
+    stood_up(1);
+    EMBED_CALL(query_err_msg_writer_internal.writer_part, QueryErrMsgWriterCtx, .writer_out = &s_stood);
+    TEST_ASSERT_EQUAL_STRING(" parted", s_calls);
+    TEST_ASSERT_EQUAL_INT(0, s_stood.member);
+    stood_up(1);
+    s_member_of = "runs/other.qry";
+    EMBED_CALL(query_err_msg_writer_internal.writer_part, QueryErrMsgWriterCtx, .writer_out = &s_stood);
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    stood_up(0);
+    EMBED_CALL(query_err_msg_writer_internal.writer_part, QueryErrMsgWriterCtx, .writer_out = &s_stood);
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+void test_a_writer_stops_through_its_run_or_one_it_joins_for_it(void)
+{
+    stood_up(1);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &s_stood,
+                                .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(" stopped", s_calls);
+    stood_up(0);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &s_stood,
+                                .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(" join stopped parted", s_calls);
+    stood_up(0);
+    s_refused = "join";
+    TEST_ASSERT_FALSE(EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx,
+                                 .writer_out = &s_stood, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("no writer runs runs/r.qry", why_read());
+}
+
+void test_an_append_or_a_file_goes_through_the_run_this_process_is_in(void)
+{
+    stood_up(1);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_stood,
+                                .name = "a.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = &s_stood,
+                                .path = "f.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(" append a.txt appended settled filed written settled", s_calls);
+    s_refused = "appended";
+    TEST_ASSERT_FALSE(EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_stood,
+                                 .name = "a.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("a.txt was not appended to the run", why_read());
+    s_refused = "written";
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = &s_stood,
+                                 .path = "f.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("f.txt was not written through the run's writer", why_read());
+}
+
+void test_an_append_or_a_file_outside_a_run_says_so(void)
+{
+    stood_up(0);
+    s_refused = "join";
+    TEST_ASSERT_FALSE(EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_stood,
+                                 .name = "a.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("a.txt: this process is a member of no run", why_read());
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = &s_stood,
+                                 .path = "f.txt", .bytes = "x", .size = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("f.txt: this process is a member of no run", why_read());
+}
+
+void test_a_file_left_goes_through_the_run_as_it_is_on_the_disk(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    cli_unity_folder("writer_leave", folder);
+    cli_unity_file(folder, "left.txt", "left");
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "left.txt", .joined = path);
+    stood_up(1);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
+                                .path = path, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(" filed written settled", s_calls);
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
+                                 .path = "/no/such/left.txt", .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("/no/such/left.txt: it could not be read", why_read());
+}
+
+// a program teed by `name` with the words `program`: whether it ran, its code into `code`
+static int teed_of(const char *name, long long *code)
+{
+    static const char *const s_words[2] = {"program", NULL};
+    QueryContext context;
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    context.root = "/tree";
+    s_err.at = 0ULL;
+    return EMBED_CALL(query_words_name_internal.writer_tee, QueryWordsNameCtx, .writer = &s_stood, .context = &context,
+                      .name = name, .words = s_words, .code = code, .err_msg = &s_err);
+}
+
+void test_a_teed_programs_output_goes_to_the_terminal_and_the_run_a_piece_at_a_time(void)
+{
+    long long code = 0LL;
+    stood_up(1);
+    s_output = "abcdef";
+    TEST_ASSERT_TRUE(teed_of("job", &code));
+    TEST_ASSERT_EQUAL_INT64(6LL, code);
+    TEST_ASSERT_EQUAL_STRING(" QRY QRY_TOP PATH start terminal append job.console appended terminal append "
+                             "job.console appended wait settled",
+                             s_calls);
+}
+
+void test_a_tee_that_cannot_start_or_name_its_console_runs_nothing(void)
+{
+    long long code = 0LL;
+    stood_up(1);
+    s_refused = "start";
+    TEST_ASSERT_FALSE(teed_of("job", &code));
+    TEST_ASSERT_EQUAL_STRING("program: it could not be started", why_read());
+    // a name with no room left for `.console` after it
+    static char s_long[QRY_NAME_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = sizeof(s_long) - 1u});
+    s_long[sizeof(s_long) - 1u] = '\0';
+    stood_up(1);
+    TEST_ASSERT_FALSE(teed_of(s_long, &code));
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    stood_up(0);
+    s_refused = "join";
+    TEST_ASSERT_FALSE(teed_of("job", &code));
+    TEST_ASSERT_EQUAL_STRING("job: this process is a member of no run", why_read());
 }

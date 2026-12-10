@@ -226,7 +226,7 @@ typedef struct
 static void cli_waiting_alloc_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliWatchJobWaitingAlloc *const call = (CliWatchJobWaitingAlloc *)context;
+    const CliWatchJobWaitingAlloc *const call = (const CliWatchJobWaitingAlloc *)context;
     cli_waiting_alloc_run(call->args);
 }
 

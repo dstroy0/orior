@@ -22,7 +22,8 @@ source "$QRY_TOP/includes/file_defs/file_defs.sh"
 source "$QRY_TOP/includes/exact_types/exact_types.sh"
 
 qry_writer_built() {
-    QRY_WRITER="$1/orior_qry_writer"
+    local folder="$1"
+    QRY_WRITER="$folder/orior_qry_writer"
     local binary="$QRY_WRITER" sources=("$QRY_TOP/includes/file_defs/qry/qry_writer.c" "$QRY_TOP/includes/file_defs/qry/writer"/*.c "${PLATFORM_QRY_RUN[@]}"
         "$QRY_TOP/includes/file_defs/qry/qry_read.c" "$QRY_TOP/includes/file_defs/ksg/ksg_seal.c"
         "$QRY_TOP/includes/file_defs/ksg/ksg_writing.c")
@@ -34,26 +35,27 @@ qry_writer_built() {
         [ "$source" -nt "$binary" ] && stale=1
     done
     if [ "$stale" -eq 1 ]; then
-        mkdir -p "$1"
+        mkdir -p "$folder"
         cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$QRY_WRITER" "${sources[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
             { echo "  build failed: orior_qry_writer did not compile"; exit 1; }
     fi
 }
 
 run_started() {
+    local folder="$1"
     if [ -n "${QRY:-}" ] && [ -f "$QRY" ]; then
         return 0
     fi
-    mkdir -p "$1"
+    mkdir -p "$folder"
     local highest=0 held number
-    for held in "$1"/query*-*.qry; do
+    for held in "$folder"/query*-*.qry; do
         [ -f "$held" ] || continue
         number="${held##*/query}"
         number="${number%%-*}"
-        case "$number" in '' | *[!0-9]*) continue ;; esac
+        case "$number" in '' | *[!0-9]*) continue ;; *) ;; esac
         [ "$number" -gt "$highest" ] && highest="$number"
     done
-    QRY="$1/query$((highest + 1))-$(date -u +%Y%m%dT%H%M%S).qry"
+    QRY="$folder/query$((highest + 1))-$(date -u +%Y%m%dT%H%M%S).qry"
     export QRY
     "$QRY_WRITER" "$QRY" "$QRY_TOP" &
     QRY_WRITER_PROCESS=$!
@@ -73,5 +75,6 @@ run_stopped() {
 }
 
 run_filed() {
-    "$QRY_WRITER" --filed "$QRY" "$1"
+    local named="$1"
+    "$QRY_WRITER" --filed "$QRY" "$named"
 }

@@ -30,7 +30,7 @@ Orior finds the pattern in anything, from a crystal to a language to a file. It 
 
 <div class="grid cards" markdown>
 
--   :material-play-circle-outline:{ .lg .middle } __[Using it](usage.md)__
+-   :material-play-circle-outline:{ .lg .middle } __[How to use it](usage.md)__
 
     ---
 
@@ -81,7 +81,7 @@ sh utils/maint/texbuild/build_theory.sh                             # the resear
 
 ## What is here
 
-Nothing here asks to be believed: every result is traceable, every validated measurement could have failed but did not, and every claim the work took back is retained in its workbook. The majority of the parts of this work are old and named as such. Their arrangements being glued together in orior using exact arithmetic with no exceptions even where the original authors allowed them or did not have access to vector calculus is what sets this work apart.
+Nothing here asks for belief. Each result is traceable, and each validated measurement had a chance to fail and did not. Each claim that the work took back stays in its workbook. The majority of the parts of this work are old, and named as such. What sets this work apart is their arrangement in orior. The tool glues them together in exact arithmetic with no exceptions, even where the original authors allowed them or had no vector calculus.
 
 <div class="grid cards" markdown>
 
@@ -141,7 +141,7 @@ Nothing here asks to be believed: every result is traceable, every validated mea
 
     [:octicons-arrow-right-24: Thought experiments](https://github.com/dstroy0/orior/tree/main/theory/thought_experiments/orior)
 
--   :material-clock-outline:{ .lg .middle } __What an input stops reaching is a clock__
+-   :material-clock-outline:{ .lg .middle } __What an input no longer reaches is a clock__
 
     ---
 
@@ -172,9 +172,9 @@ Nothing here asks to be believed: every result is traceable, every validated mea
 
 ## What it does not claim
 
-- It doesn't compute Kolmogorov complexity. It puts an upper limit on the complexity of a file by actually writing the file smaller, using its own categories of noise in the set N\* and lossless compression in exact integers modeled on JPEG 2000.
-- It doesn't claim any weakness in SHA-256. The point of measuring where SHA-256 is uneven is what the deformation of the field shows once the bits that carry the max change are known.
-- It can't hold every quantum state in a few numbers. A state as plain as 100 quantum bits all 0 or all 1 together fits in 792 numbers, and a general state of 100 quantum bits still needs 2^100. What it can do is run an operation on a file that represents the state: a continuous, error-corrected transform over a sliding window, in exact integers of any number of limbs and bits. The file bus is as wide as the machine allows and the max register width is respected. A wider register that no hardware has yet is supported by defining the platform and its register width; [`embedded_types`](https://github.com/dstroy0/orior/tree/main/includes/embedded_types) holds every platform switch for types.
-- It isn't a model, and nothing in it is trained. The engine is a search algorithm, and the transpiler uses binary relations and several algorithms. There is no neural network and no weighting.
-- Some results were found by other people first. Where we know that, the published work is named. I'm autistic and working this out as I go; I name prior art as I read it, and anyone who sees prior work that isn't cited is asked to point it out so it can be cited.
-- The thought experiments are ideas whose experiment can't be built as written. They are retained apart from the results, and none of them is one.
+- It doesn't compute Kolmogorov complexity. It puts an upper limit on the complexity of a file when it actually writes the file smaller. For that it uses its own categories of noise in the set N\*, and lossless compression in exact integers modeled on JPEG 2000.
+- It doesn't claim any weakness in SHA-256. A measurement of where SHA-256 is uneven matters for one reason. It shows the deformation of the field, once we know the bits that carry the largest change.
+- It can't hold every quantum state in a few numbers. A state as plain as 100 quantum bits all 0 or all 1 together fits in 792 numbers, and a general state of 100 quantum bits still needs 2^100. It can run an operation on a file that represents the state. That is a continuous, error-corrected transform over a window that slides, in exact integers of any number of limbs and bits. The file bus is as wide as the machine allows, and stays within the max register width. A definition of the platform and its register width supports a wider register that no hardware has yet; [`embedded_types`](https://github.com/dstroy0/orior/tree/main/includes/embedded_types) holds every platform switch for types.
+- It isn't a model, and it has no training. The engine is a search algorithm, and the transpiler uses binary relations and several algorithms. There is no neural network and no weighting.
+- Other people found some results first. Where we know that, the page names the published work. I'm autistic and working this out as I go; I name prior art as I read it, and anyone who sees prior work that isn't cited is asked to point it out so it can be cited.
+- The thought experiments are ideas whose experiment nobody can build as written. They stay apart from the results, and none of them is one.

@@ -41,20 +41,20 @@ def engine_milliseconds(path):
 
 
 def curve(rows):
-    max = min((len(row["draws"]) for row in rows), default=0)
+    shortest = min((len(row["draws"]) for row in rows), default=0)
     points = []
     draws = 1
-    while draws <= max:
+    while draws <= shortest:
         point = {"draws": draws}
         for group, wanted in (("correct", False), ("failing", True)):
             chosen = [row for row in rows if row["failed"] == wanted]
             beats = 0
             share = Fraction(0)
             for row in chosen:
-                best = max(row["draws"][:draws])
+                best = shortest(row["draws"][:draws])
                 delta = row["retained"] - best
                 beats += 1 if delta > 0 else 0
-                share += Fraction(delta, max(row["body_voxels"], 1))
+                share += Fraction(delta, shortest(row["body_voxels"], 1))
             point[group + "_edges"] = len(chosen)
             point[group + "_beats"] = beats
             point[group + "_share"] = share / len(chosen) if chosen else Fraction(0)

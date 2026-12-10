@@ -129,7 +129,7 @@ def read_packed(path):
         return int.from_bytes(handle.read(), "little")
 
 
-def device_multiply(left, right, retain=False):
+def device_multiply(left, right):
     """The product, by way of the card. Returns the value and the milliseconds the device spent.
 
     THROUGH A PIPE AND NOT THROUGH THE DISK. The three returned arrays at a billion digits are some
@@ -309,7 +309,8 @@ def _time():
         start = time.perf_counter()
         try:
             _, spent = device_multiply(left, right)
-        except SystemExit as trouble:
+        # device_multiply ends the run where no packer exists, and the bench reports that end and closes its table
+        except SystemExit as trouble:  # NOSONAR
             _say("    %14s  %s" % (format(digits, ","), trouble))
             break
         whole = time.perf_counter() - start

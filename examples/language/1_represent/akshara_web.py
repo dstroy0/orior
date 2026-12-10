@@ -67,7 +67,8 @@ def judge(out, source, label):
                   % ("yes" if not found["strays"] else "no, %s leaves" % ", ".join(found["strays"])))
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     plain = {}
@@ -89,7 +90,7 @@ def main():
         if (first is not None) and (second is not None):
             plain[language] = first
             held[language] = second
-            sizes[language] = len({unit for unit in aksharas(cut)})
+            sizes[language] = len(set(aksharas(cut)))
 
     names = sorted(held)
     if len(names) < 5:

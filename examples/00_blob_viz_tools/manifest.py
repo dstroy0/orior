@@ -53,6 +53,8 @@ if HERE not in sys.path:
 
 import data_check
 
+ONE_TEMPLATE = "one_template.html"
+
 RECORD = os.path.join(HERE, "viewers.json")
 
 # The template a builder fills, and the page it writes. Read out of the builder instead of declared
@@ -212,9 +214,11 @@ def check():
             failed += 1
 
     if recorded is None:
-        lines.append("  NO RECORD at %s" % os.path.relpath(RECORD, ROOT))
-        lines.append("    a first record is written with --write, and checked in, so that a page")
-        lines.append("    changing without the record changing is a change nobody wrote down")
+        lines.extend([
+            "  NO RECORD at %s" % os.path.relpath(RECORD, ROOT),
+            "    a first record is written with --write, and checked in, so that a page",
+            "    changing without the record changing is a change nobody wrote down",
+        ])
         failed += 1
     else:
         moved = differences(recorded, live)
@@ -235,16 +239,16 @@ def check():
 # A record and a tree that differ in one field each. Every branch of `differences` is exercised
 # against an answer known before it runs.
 KNOWN_WAS = {"viewers": [
-    {"builder": "build_a.py", "template": "one_template.html", "writes": "a.html",
+    {"builder": "build_a.py", "template": ONE_TEMPLATE, "writes": "a.html",
      "builder_digest": "aa", "template_digest": "tt", "requires": ["shell"], "optional": []},
-    {"builder": "build_gone.py", "template": "one_template.html", "writes": "g.html",
+    {"builder": "build_gone.py", "template": ONE_TEMPLATE, "writes": "g.html",
      "builder_digest": "gg", "template_digest": "tt", "requires": [], "optional": []},
 ]}
 
 KNOWN_NOW = {"viewers": [
-    {"builder": "build_a.py", "template": "one_template.html", "writes": "a.html",
+    {"builder": "build_a.py", "template": ONE_TEMPLATE, "writes": "a.html",
      "builder_digest": "aa", "template_digest": "TT", "requires": ["shell", "clock"], "optional": []},
-    {"builder": "build_new.py", "template": "one_template.html", "writes": "n.html",
+    {"builder": "build_new.py", "template": ONE_TEMPLATE, "writes": "n.html",
      "builder_digest": "nn", "template_digest": "TT", "requires": [], "optional": []},
 ]}
 
@@ -275,9 +279,11 @@ def _check():
     room = os.path.join(HERE, "room_view_template.html")
     if os.path.exists(room):
         need, ask = template_reads(room)
-        lines.append("  room template: %d required, %d optional" % (len(need), len(ask)))
-        lines.append("    required: %s" % ", ".join(need))
-        lines.append("    optional: %s" % ", ".join(ask))
+        lines.extend([
+            "  room template: %d required, %d optional" % (len(need), len(ask)),
+            "    required: %s" % ", ".join(need),
+            "    optional: %s" % ", ".join(ask),
+        ])
         if "clock" in need:
             lines.append("    FAIL clock is guarded everywhere and must not be required")
             failed += 1

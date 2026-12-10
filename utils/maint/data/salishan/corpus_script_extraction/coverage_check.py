@@ -2,31 +2,33 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Check that every token of the language in a paper reached the file extracted from it.
+# Check that each token of the language in a paper reached the file extracted from it.
 #
 #   Usage:  python maint/data/salishan/corpus_script_extraction/coverage_check.py
 #
-# A per-paper extractor is written against one paper's layout and can miss a section without saying so.
-# Story 3 of the Garcia narratives was numbered differently from stories 1 and 2 and came back empty.
+# A per-paper extractor fits the layout of one paper, and it can miss a section with no word about it.
+# Story 3 of the Garcia narratives had other numbers than stories 1 and 2, and came back empty.
 # Section 4 of the Matthewson paper fell from thirty-four blocks to two because a footnote marker matched
-# a heading. The Alexander story sits in subsections and reading the bare numbers returned two appendices
-# and none of the narrative. Every one of those was silent.
+# a heading. The Alexander story sits in subsections, and a read of the bare numbers returned two
+# appendices and none of the narrative. Each one of those was silent.
 #
-# The check that catches them is a diff. Every token in the source carrying a character of the language
-# should appear somewhere in the extraction, and the number that do not should be zero.
+# The check that catches them is a diff. Each token in the source with a character of the language
+# should appear in the extraction.
+# The count of misses should be zero.
 #
-# Both sides have to be put through the same transformation first, which the first version of this file
-# did not do. Some extractors repair the source before writing it: the space the PDF inserted after each
-# combining mark is closed, and two papers had a font that wrote plain characters in place of the
-# orthography. Comparing a repaired extraction against an unrepaired source reports every correctly
-# repaired word as missing, and that produced 173 false holes in one paper. So the repairs are
-# applied to the source lines here before either side is tokenized. It does not matter that a repair
-# is lossy as long as both sides receive it.
+# Both sides have to go through the same transformation first, which the first version of this file
+# did not do. Some extractors repair the source before they write it. They close the space that the
+# PDF put after each combining mark. Two papers had a font that wrote plain characters in place of
+# the orthography. A compare of a repaired extraction against an unrepaired source reports each
+# correctly repaired word as a hole: 173 false holes in one paper. Thus this file
+# applies the repairs to the source lines before it splits either side into tokens.
 #
-# What this reports that is not an error: a token is counted as covered if it appears anywhere in the
-# extraction. A form living only in a footnote is found wherever the extractor retained it. What it reports
-# that is an error: a form cited in prose that no section captures, an appendix nobody read, and a
-# sentence a splitter dropped.
+# A lossy repair does no harm while both sides receive it.
+#
+# What this reports that is not an error: the check counts a token as covered if it appears anywhere
+# in the extraction. A form that lives only in a footnote counts wherever the extractor kept it. What
+# it reports as an error: a form in prose that no section captures, an unread
+# appendix, and a sentence that a splitter dropped.
 
 import io
 import os
@@ -41,8 +43,8 @@ from inserted_space import closed_spaces
 from line_breaks import joined
 from mellesmoen_kye_repair import repaired as mellesmoen_repaired
 
-# Aliased because this file already calls the directory of paper texts PAPERS, and importing the
-# config under the same name shadowed it with a string that iterated as characters.
+# An alias, because this file already calls the directory of paper texts PAPERS. An import of the
+# config under the same name hid it behind a string that iterated as characters.
 from paper_config import PAPERS as EVERY_PAPER
 from salish_marking import MARKED, PRACTICAL, unligatured
 from salish_unsorted import is_language_token
@@ -50,17 +52,17 @@ from space_repair import joined_words
 
 
 def _repository_root():
-    """This repository, asked of git and not inferred from a marker directory.
+    """This repository, as git answers it, and not as a marker directory suggests.
 
-    A marker the repository produces, such as build/, is absent from a linked worktree and a
-    never-built clone, and a climb to it can pass this root and land in another checkout whose paths
-    look valid. A marker infers the root. Git answers it. The climb below serves only an exported tree
-    with no git directory. It looks for src/cu/engine, which the repository tracks and every checkout
-    of it holds.
+    A marker that the repository makes, such as build/, is absent from a linked worktree and from a
+    clone that nobody built. A climb to it can pass this root and land in another checkout whose
+    paths look valid. A marker infers the root. Git answers it. The climb below serves only an
+    exported tree with no git directory. It looks for src/cu/engine, which the repository tracks and
+    each checkout of it holds.
 
-    Git's own variables are cleared first. Inside a hook GIT_DIR is exported, and a rev-parse that
-    inherits it answers about that repository and not about the directory it was asked from,
-    returning the current directory instead of the root.
+    The call clears the own variables of git first. Inside a hook, GIT_DIR is in the environment.
+    A rev-parse that inherits it answers about that repository, and not about the directory of the
+    question. It returns the current directory in place of the root.
     """
     start = os.path.dirname(os.path.abspath(__file__))
     environment = dict(os.environ)
@@ -108,41 +110,42 @@ MARKER = re.compile(r"\b[TN](?:\.[^:\s{}]*)*:")
 # one paper cites a reduplication template written in them. Neither side may retain them.
 EDGES = ".,!?;:“”‘’\"'()[]…«»{}"
 
-# A token carrying any of these is the language. The union of every orthography in the set, since a
+# A token with any of these is the language. The union of every orthography in the set, since a
 # checker that knows one paper's alphabet reports the others as empty.
 MARKS = MARKED + PRACTICAL + "̓̔̕ʷ˽"
 
-"""The font substitution two of these papers needed lives in font_repair.py, and the guarded form
-of it is what belongs here. The readers apply every substitution inside a language column and the
-guarded one everywhere else, and the check has no columns to work from. It takes the guarded
-form for the whole source. That leaves an all-caps gloss label and an address alone, and that stops
-INCEPT and jmlyon@sfu.ca being counted as words of the language and then reported as holes.
+"""The font substitution that two of these papers needed lives in font_repair.py, and its guarded
+form belongs here. The readers apply each substitution inside a language column and the guarded
+one everywhere else, and the check has no columns to work from. It takes the guarded form for the
+whole source. That leaves an all-caps gloss label and an address alone. Thus INCEPT and
+jmlyon@sfu.ca do not count as words of the language, and do not show up as holes.
 
-The cost is that a word like Paks retains its capital here and so is not counted as a language token
-at all. The check under-counts by about ten tokens a paper and never invents a hole, the direction
-to be wrong in for a measurement."""
+The cost is that a word like Paks keeps its capital here, and the check does not count it as a
+language token at all. The check under-counts by about ten tokens a paper and never invents a hole,
+the right direction of error for a measurement."""
 
-# The marks whose following space the extraction inserted, closed by the Hall and Phillips reader
+# The marks after which the extraction put a space, which the Hall and Phillips reader closes
 JOINING = "̴̡̢̧̨̰̱̮̓̕"
 
-# The Lyon extraction ran a word's first two columns together wherever the segmentation opens at
-# the root, giving ’qwQaylqs√ ’qwQay=lqs where the paper prints a word above its own analysis. Both
-# readers split that. The source is split the same way here. Without it the source carries one
-# token the extraction has no reason to hold and 46 words of one paper were reported as holes while
-# sitting in the file under their own two names. The test is the reader's: a root marker with a
-# bare word before it is two columns, one with morpheme separators before it is a segmentation.
+# The Lyon extraction ran the first two columns of a word together wherever the segmentation opens
+# at the root. It gives ’qwQaylqs√ ’qwQay=lqs where the paper prints a word above its own analysis.
+# Both readers split that, and this check splits the source the same way. Without that split, the
+# source carries one token that the extraction has no reason to hold. The check then reported 46
+# words of one paper as holes, though they sat in the file under their own two names. The reader's
+# test: a root marker after a bare word is two columns, and one after morpheme
+# separators is a segmentation.
 COLUMN = re.compile(r"^([^-=•+√]+)(√.*)$")
 
-# paper, extraction, which repairs the extractor applied to the source, and what that paper writes
-# its language with.
+# paper, extraction, the repairs that the extractor applied to the source, and the alphabet of the
+# language of that paper.
 #
-# Every one of these was written out here a second time until this read the config. The alphabets
-# were literals duplicating hand_extraction/papers.py, and a paper added to one and not the other was
-# a paper this check read with the wrong alphabet and then reported as fully covered. paper_config.py
-# is where a paper is described, and the notes behind each entry are there.
+# Each one of these had a second copy here until this file read the config. The alphabets were
+# literals that copied hand_extraction/papers.py. This check read a paper added to one and not the
+# other with the wrong alphabet, and then reported it as fully covered. The file paper_config.py
+# describes each paper, and the notes behind each entry are there.
 #
-# Two of the repair lists still differ from the ones the oracle check applies, and neither difference
-# was deliberate. paper_config.Paper says which and why.
+# Two of the repair lists still differ from the lists of the oracle check, and neither difference
+# was deliberate. The class paper_config.Paper says which and why.
 PAIRS = tuple((one.stem, one.record, one.coverage, one.marks) for one in EVERY_PAPER)
 
 
@@ -157,7 +160,7 @@ def close_spaces(line):
 
 
 def font_repaired(line):
-    """Apply the substitution a paper's own reader would have applied to this line."""
+    """Apply to this line the substitution of the paper's own reader."""
     return repaired_line(line)
 
 
@@ -175,11 +178,11 @@ def split_columns(line):
 
 
 def vocabulary_beside(target):
-    """The word list a reader wrote out beside its record, if it wrote one.
+    """The word list that a reader wrote out beside its record, if it wrote one.
 
-    A reader that puts words back together publishes the list it used. Building a second list here
-    from the same paper gave a different one, which joined words the reader left apart and then
-    reported every one of them as a hole. The list is read here, never rebuilt.
+    A reader that puts words back together publishes the list that it used. A second list built here
+    from the same paper was a different one. It joined words that the reader left apart, and then
+    reported each one of them as a hole. The call reads the list here, and never builds it again.
     """
     path = target[:-4] + ".words.txt"
     if not os.path.isfile(path):
@@ -198,7 +201,7 @@ def vocabulary_beside(target):
 def prepared(line, repairs, vocabulary=None):
     """One source line put through the same transformation its extractor applied."""
     # Applied to every paper. A ligature is one codepoint for two characters and the readers take
-    # them out on the way in. A source retention them reports every repaired word as a hole.
+    # them out on the way in. A source that keeps them reports every repaired word as a hole.
     line = unligatured(line)
     if "font" in repairs:
         line = font_repaired(line)
@@ -218,11 +221,11 @@ def prepared(line, repairs, vocabulary=None):
 
 
 def marked_tokens(text, marks=MARKS):
-    """Every token holding a character of the language, stripped of surrounding punctuation.
+    """Each token with a character of the language, without the punctuation around it.
 
-    What counts as one is decided by salish_unsorted, which is where the readers get it too. Two
-    copies of that rule drift, and a check counting something the reader never looks for reports
-    holes that no amount of extraction can close.
+    The rule salish_unsorted decides what counts as one, and the readers get it there too. Two copies
+    of that rule drift apart. A check that counts something that the reader never looks for reports
+    holes that no extraction can close.
     """
     held = {}
     for token in text.split():
@@ -233,12 +236,12 @@ def marked_tokens(text, marks=MARKS):
 
 
 def source_tokens(path, repairs, vocabulary=None, marks=MARKS):
-    """The language tokens of a paper, with the page each was first seen on.
+    """The language tokens of a paper, with the page of the first sight of each.
 
-    Read whole where the reader put words back together across a line break, because that repair
-    cannot be applied a line at a time. Robertson's extraction breaks /ncéweʔ as /n above céweʔ,
-    the reader welds it, and a check reading one line at a time reported the half it could see as a
-    hole the extraction had no way to hold.
+    The read is whole where the reader joined words across a line break, because that
+    repair does not work a line at a time. Robertson's extraction breaks /ncéweʔ as /n above céweʔ,
+    and the reader welds it. A check that read a line at a time reported the visible half
+    as a hole that the extraction had no way to hold.
     """
     with open(path, encoding="utf-8", errors="replace") as handle:
         lines = [one.rstrip("\n") for one in handle]
@@ -262,13 +265,13 @@ def source_tokens(path, repairs, vocabulary=None, marks=MARKS):
 
 
 def extracted_tokens(path, marks=MARKS):
-    """The language tokens present anywhere in the content column of an extracted file.
+    """The language tokens anywhere in the content column of an extracted file.
 
-    Read from the whole content column instead of from the braces inside it. The record writes a
-    span as type:{text}, and one of these papers cites a reduplication template that is itself
-    written in braces, {C1aC2-ɬəχ.t.ana(n).θot}, which ends a span early and lost the token. The
-    span markers hold no character of any of these languages. Taking the column entire costs
-    nothing, and the column is the last field of every paper's format.
+    The read takes the whole content column, and not the braces inside it. The record writes a span
+    as type:{text}. One of these papers cites a reduplication template in braces,
+    {C1aC2-ɬəχ.t.ana(n).θot}, which ended a span early and lost the token. The span markers hold no
+    character of any of these languages. The whole column costs nothing, and the column is the last
+    field of the format of each paper.
     """
     held = {}
     with open(path, encoding="utf-8", errors="replace") as handle:
@@ -276,8 +279,8 @@ def extracted_tokens(path, marks=MARKS):
             if line.startswith("#"):
                 continue
             content = line.rstrip("\n").split("\t")[-1]
-            # The marker runs into the first word of its span, giving T.spoken.transcription:{iʔ
-            # as one token. It comes out before the column is split into words.
+            # The marker runs into the first word of its span, which gives T.spoken.transcription:{iʔ
+            # as one token. It comes out before the split of the column into words.
             content = MARKER.sub(" ", content).replace("{", " ").replace("}", " ")
             for token, times in marked_tokens(content, marks).items():
                 held[token] = held.get(token, 0) + times

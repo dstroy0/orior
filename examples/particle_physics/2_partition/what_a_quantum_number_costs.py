@@ -86,7 +86,7 @@ def summarize(out):
     out.write("\n  THE SWEEP. Every element read at each partition.\n\n")
     out.write("    %-12s %-22s %9s %9s %8s\n"
               % ("partition", "tells apart", "distinct", "capacity", "exact"))
-    total_electrons = sum(number for number in range(1, element.ELEMENT_COUNT + 1))
+    total_electrons = sum(range(1, element.ELEMENT_COUNT + 1))
     for retain, name, marks in LEVELS:
         distinct_total = 0
         capacity = 0

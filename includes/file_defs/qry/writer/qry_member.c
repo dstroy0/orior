@@ -721,8 +721,8 @@ unsigned long long qry_member_streamed(const char *name, const void *bytes, unsi
     const size_t qry_length =
         (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
     if ((qry == NULL) || (length == 0u) || (length >= QRY_NAME_MAX_LEN) ||
-        ((name[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                          .other = "/\\:")] != '\0')) ||
+        (name[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                         .other = "/\\:")] != '\0') ||
         ((qry_length + 1u + length) >= room))
     {
         return 0ULL;

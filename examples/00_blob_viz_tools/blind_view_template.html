@@ -48,10 +48,10 @@ right one flat. generate_template.py builds it through build_blind_view.py.
     <div class="stats" id="totals"></div>
   </header>
   <div class="maps">
-    <figure class="glass"><figcaption>Source weights <span id="weightsScale"></span></figcaption><canvas class="map" id="weights" role="img" aria-label="source weights of the chosen direction, equal-area map"></canvas></figure>
-    <figure class="glass"><figcaption>Boundary field <span id="fieldScale"></span></figcaption><canvas class="map" id="field" role="img" aria-label="boundary field of the chosen direction, equal-area map"></canvas></figure>
+    <figure class="glass"><figcaption>Source weights <span id="weightsScale"></span></figcaption><canvas class="map" id="weights">source weights of the chosen direction, equal-area map</canvas></figure>
+    <figure class="glass"><figcaption>Boundary field <span id="fieldScale"></span></figcaption><canvas class="map" id="field">boundary field of the chosen direction, equal-area map</canvas></figure>
   </div>
-  <figure class="glass"><figcaption>Singular values, largest first <span>the line marks the floor; past it the boundary is blind</span></figcaption><canvas id="spectrum" role="img" aria-label="singular values on a log scale, with the floor marked"></canvas></figure>
+  <figure class="glass"><figcaption>Singular values, largest first <span>the line marks the floor; past it the boundary is blind</span></figcaption><canvas id="spectrum">singular values on a log scale, with the floor marked</canvas></figure>
   <div class="glass stats" id="reading" aria-live="polite"></div>
 </main>
 <script>

@@ -62,7 +62,8 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         if (args->count >= 2u)
         {
             char *end = NULL;
-            const unsigned long rounds = (unsigned long)EMBED_CALL(
+            // the count read whole: an unsigned long is 32 bits on Windows, and it would cut a count past them
+            const unsigned long long rounds = (unsigned long long)EMBED_CALL(
                 cellul.to_ulong_in, TransfiguroCfg, .src = args->words[1], .end = (const char **)(&end), .base = 10);
             if ((end == args->words[1]) || (*end != '\0') || (rounds > 0xffffffffULL))
             {
@@ -246,7 +247,8 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         mmgr_line_decimal_columns(&line, s_counts[place], 7u);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, s_verdicts[place]);
-        if (mmgr_line_finish(&line) != 0ULL)
+        // the line always fits: the count's seven columns, a space and a verdict of 127 bytes at most
+        if (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = text);
         }

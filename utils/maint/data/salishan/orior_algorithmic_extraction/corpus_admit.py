@@ -34,8 +34,8 @@ for _category in os.scandir(
 ):
     if _category.is_dir():
         sys.path.insert(0, _category.path)
-# The engine's instrument directory, found by walking up to the repository. orior lives in the
-# engine and not beside this file, and nothing on the path above reaches it.
+# The instrument directory of the engine, found by a walk up to the repository. The package orior
+# lives in the engine and not beside this file, and nothing on the path above reaches it.
 _at = os.path.dirname(os.path.abspath(__file__))
 while (_at != os.path.dirname(_at)) and not os.path.isdir(
     os.path.join(_at, "src", "cu", "engine")
@@ -48,17 +48,17 @@ from corpus_growth import candidates_by_language, pure_by_language
 
 
 def _repository_root():
-    """This repository, asked of git and not inferred from a marker directory.
+    """This repository, as git answers it, and not as a marker directory suggests.
 
-    A marker the repository produces, such as build/, is absent from a linked worktree and a
-    never-built clone, and a climb to it can pass this root and land in another checkout whose paths
-    look valid. A marker infers the root. Git answers it. The climb below serves only an exported tree
-    with no git directory. It looks for src/cu/engine, which the repository tracks and every checkout
-    of it holds.
+    A marker that the repository makes, such as build/, is absent from a linked worktree and from a
+    clone that nobody built. A climb to it can pass this root and land in another checkout whose
+    paths look valid. A marker infers the root. Git answers it. The climb below serves only an
+    exported tree with no git directory. It looks for src/cu/engine, which the repository tracks and
+    each checkout of it holds.
 
-    Git's own variables are cleared first. Inside a hook GIT_DIR is exported, and a rev-parse that
-    inherits it answers about that repository and not about the directory it was asked from,
-    returning the current directory instead of the root.
+    The call clears the own variables of git first. Inside a hook, GIT_DIR is in the environment. A
+    rev-parse that inherits it answers about that repository, and not about the directory of the
+    question. It returns the current directory in place of the root.
     """
     start = os.path.dirname(os.path.abspath(__file__))
     environment = dict(os.environ)

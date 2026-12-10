@@ -272,7 +272,7 @@ int sass_class_read(const char *machines, const char *part)
         ksc_free(&s_file);
         return 0;
     }
-    // the file is the classification. What the program held before it reads the file is its own. The call keeps the
+    // the file is the classification. What the program had before it reads the file is its own. The call keeps the
     // equal writings that a pass already took beside those that the file holds
     s_classed_count = 0u;
     s_forms_length = 0u;

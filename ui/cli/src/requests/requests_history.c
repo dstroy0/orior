@@ -119,7 +119,7 @@ EMBED_INLINE int history_file(const RequestsHistoryCtx *args)
 // the bytes that JSON has as white
 #define HISTORY_WHITE " \t\r\n"
 
-// the answers that the file at `file` stores, an array of them. Its bytes go mapped into `*bytes`, `*size` of them, and
+// the answers that the file at `file` stores, as one array. Its bytes go mapped into `*bytes`, `*size` of them, and
 // where its first item can start goes into `*first`. 1, or 0 where there is none or it contains no array, with nothing
 // mapped then
 EMBED_INLINE int history_read(const RequestsHistoryCtx *args)

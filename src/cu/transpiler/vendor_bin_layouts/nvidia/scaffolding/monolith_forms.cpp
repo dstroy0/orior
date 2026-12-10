@@ -417,21 +417,6 @@ static void forms_text_fill(PlatformText *text, const char *name, const char *pu
     platform_text_ended(&filled);
 }
 
-// `text` set to the terminated `from`
-static void forms_text_set(PlatformText *text, const char *from)
-{
-    platform_text_reset(text);
-    mmgr_line_put(&text->line, from);
-}
-
-// a copy of the bytes of `text` in a text of the temporary tier `copy`, begun here; the caller ends it
-static const char *forms_text_copy(PlatformText *text, PlatformText *copy, size_t *size)
-{
-    forms_text_begun(copy);
-    forms_text_put(copy, text);
-    return forms_text_bytes(copy, size);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // the rulesets
 
@@ -557,14 +542,15 @@ static void krs_unescaped(const char *text, size_t length, char *into, size_t *a
         from = slash;
         if (from >= length)
         {
-            break;
+            continue;
         }
         if ((from + 1u) >= length)
         {
+            // a slash that ends the text stands for itself, and the read ends with it
             into[*at] = '\\';
             *at += 1u;
             from += 1u;
-            break;
+            continue;
         }
         const char next = text[from + 1u];
         into[*at] = (next == 't') ? '\t' : ((next == 'n') ? '\n' : next);
@@ -1828,10 +1814,10 @@ static void c_string(VerbaLinea *line, const char *text, size_t size)
             break;
         }
         const char character = text[at];
-        mmgr_line_put(line, (character == '\n')   ? "\\n"
-                            : (character == '\t') ? "\\t"
-                            : (character == '"')  ? "\\\""
-                                                  : "\\\\");
+        mmgr_line_put(line, (character == '\n')   ? R"(\n)"
+                            : (character == '\t') ? R"(\t)"
+                            : (character == '"')  ? R"(\")"
+                                                  : R"(\\)");
         at += 1u;
     }
 }
@@ -4810,7 +4796,7 @@ static void krs_escaped(VerbaLinea *line, const char *text)
         at += run;
         if (at < size)
         {
-            mmgr_line_put(line, (text[at] == '\t') ? "\\t" : ((text[at] == '\n') ? "\\n" : "\\\\"));
+            mmgr_line_put(line, (text[at] == '\t') ? R"(\t)" : ((text[at] == '\n') ? R"(\n)" : R"(\\)"));
             at += 1u;
         }
     }

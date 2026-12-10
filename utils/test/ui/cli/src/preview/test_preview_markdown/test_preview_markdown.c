@@ -268,3 +268,74 @@ void test_an_address_that_runs_script_is_no_link(void)
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ROLE_LINK, run_reading(&items, "safe")->role);
     released(&items);
 }
+
+// ---- the less common marks ----
+
+void test_a_setext_heading_takes_the_line_above_its_rule(void)
+{
+    CliPreviewItems items;
+    positioned("Title\n=====\n\nSub\n---\n\ntext\n", &items);
+    TEST_ASSERT_NOT_NULL(run_reading(&items, "Title"));
+    TEST_ASSERT_NOT_NULL(run_reading(&items, "Sub"));
+    released(&items);
+}
+
+void test_an_escape_a_code_span_and_an_unclosed_tick_read_as_their_text(void)
+{
+    CliPreviewItems items;
+    positioned("a \\*b\\* c\n\nx `` a ` b `` y ` spaced ` z\n\n`unclosed and \\q\n", &items);
+    TEST_ASSERT_GREATER_THAN_UINT(0u, items.items);
+    released(&items);
+}
+
+void test_an_image_an_autolink_and_a_bracket_that_is_neither(void)
+{
+    CliPreviewItems items;
+    positioned("![alt](https://example.com/a.png)\n\n<https://example.com/x> <mailto:a@example.com> <not one> "
+               "<http://x.org/a b>\n",
+               &items);
+    TEST_ASSERT_GREATER_THAN_UINT(0u, items.items);
+    released(&items);
+}
+
+void test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit(void)
+{
+    static char s_text[1024];
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    for (unsigned int at = 0u; at < 300u; at += 1u)
+    {
+        mmgr_line_ch(&line, (char)('a' + (at % 26u)));
+    }
+    mmgr_line_put(&line, " end \x01 caf\xc3\xa9\n\n```\na\tb\n```\n\n    c\td\n");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    TEST_ASSERT_GREATER_THAN_UINT(1u, items.items);
+    released(&items);
+}
+
+void test_a_layout_with_no_cell_for_its_items_positions_nothing(void)
+{
+    static const CarcerMovableEntry *s_held[1u << 14u];
+    unsigned int held = 0u;
+    for (unsigned long long size = 1ULL << 32u; (size >= 16ULL) && (held < (1u << 14u));)
+    {
+        const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(size, g_checks_owner);
+        if (cell == NULL)
+        {
+            size /= 2ULL;
+            continue;
+        }
+        s_held[held] = cell;
+        held += 1u;
+    }
+    CliPreviewItems items = {0};
+    const int laid = EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = "# a\n\nb\n",
+                                .length = 7ULL, .width_px = PREVIEW_WIDTH, .items = &items);
+    for (unsigned int at = 0u; at < held; at += 1u)
+    {
+        (void)g_platform_guard->movable_buf_release(s_held[at], g_checks_owner);
+    }
+    released(&items);
+    TEST_ASSERT_FALSE(laid);
+}

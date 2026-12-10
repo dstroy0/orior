@@ -87,20 +87,24 @@ static CubinRunStatus cubin_run_bounded(void *function, void **arguments, const 
             : ((bounded.status != 0) ? bounded.status : CUBIN_SAFE_STATUS_LAUNCH_FAILED);
     const unsigned long long began = cubin_run_host_now();
     unsigned long long waited = 0ULL;
-    while (status == 0)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going && (status == 0))
     {
         const int reached = platform_device_bounded_reached(&bounded);
         waited = cubin_run_host_now() - began;
         if (reached)
         {
-            break;
+            going = 0;
+            continue;
         }
         // a stream with no work left answers 0 before the done word reaches the host, which the call reads again
         const CubinRunStatus answered = (bounded.status == 0) ? CUBIN_SAFE_STATUS_NOT_READY : bounded.status;
         if ((answered != CUBIN_SAFE_STATUS_NOT_READY) || (cubin_safe_launch(answered, waited) != CUBIN_SAFE))
         {
             status = answered;
-            break;
+            going = 0;
+            continue;
         }
         cubin_run_host_yield();
     }
@@ -289,8 +293,8 @@ CubinRunStatus cubin_run_launch(const char *kernel, unsigned long long container
                                 unsigned int launches, unsigned long long *nanoseconds)
 {
     const unsigned long long count = (unsigned long long)shape->threads * shape->blocks;
-    const unsigned long long declared = (count * sizeof(s_cases[0])) +
-                                        (count * CUBIN_RUN_OUT_ROOM * sizeof(unsigned int)) + container_size;
+    const unsigned long long declared =
+        (count * sizeof(s_cases[0])) + (count * CUBIN_RUN_OUT_ROOM * sizeof(unsigned int)) + container_size;
     if (!cubin_run_job_admitted(s_container, container_size, declared))
     {
         *nanoseconds = 0ULL;

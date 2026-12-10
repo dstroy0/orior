@@ -93,7 +93,7 @@ def load_picture(path):
 def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     names = sorted(name for name in os.listdir(CORPORA)
-                   if name.endswith(".sym") or name.endswith(".txt"))
+                   if name.endswith((".sym", ".txt")))
 
     rows = []
     for name in names:
@@ -102,7 +102,7 @@ def main():
         if os.path.getsize(path) < 20000:
             continue
 
-        if label.startswith("art_") or label.startswith("img_"):
+        if label.startswith(("art_", "img_")):
             coords, values = load_picture(path)
             if coords is None:
                 continue

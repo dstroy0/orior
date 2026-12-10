@@ -116,7 +116,7 @@ int run_processors_named(unsigned long long processors);
 
 int run_start(PlatformProgram *child, char *const *words, int count, unsigned long long mask, RunChannel *channel);
 
-int run_ended(PlatformProgram *child, unsigned long long microseconds);
+int run_ended(const PlatformProgram *child, unsigned long long microseconds);
 
 int run_finish(PlatformProgram *child);
 
@@ -154,7 +154,7 @@ char **run_channel_open(RunChannel *channel, const RunRequest *request, char *co
 
 void run_channel_close(RunChannel *channel);
 
-void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
+void run_wait(const PlatformProgram *child, RunChannel *channel, const TesseraClient *client, TesseraTicket *ticket,
               EngineError *error);
 
 int run_child(const RunRequest *request, char **arguments, int count, unsigned long long mask, const char *label);

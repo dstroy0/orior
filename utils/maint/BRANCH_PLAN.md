@@ -1,8 +1,7 @@
 # Splitting the repository: `internal` for the advantage, `main` for the precision work
 
-Written 2026-09-11. **Every git command below is for Douglas to run.** Nothing here has been
-executed. Version control is his and the one time that rule was broken it was broken by branching
-without being asked.
+Written 2026-09-11. **Douglas runs each git command below.** Nobody ran any of it yet. Version
+control is his, and the one break of that rule was a branch that nobody asked for.
 
 ---
 
@@ -12,34 +11,34 @@ without being asked.
 
     git branch internal
 
-leaves every one of those commits on `main` as well. Both branches share the same ancestry. Anyone
-who clones `main` gets the advantage work out of the history whether a single advantage file
-is present in the working tree, and `git log -p` reads it back in full.
+leaves each one of those commits on `main` as well. Both branches share the same ancestry. Anyone
+who clones `main` gets the advantage work out of the history, even where no single advantage file
+is in the working tree. Then `git log -p` reads it back in full.
 
-So the split cannot be "branch off the internal work". It has to be **`main` starting over with no
-shared history**, while `internal` retains everything.
+Thus the split cannot be "branch off the internal work". It has to be **a new start of `main` with
+no shared history**, while `internal` keeps all of it.
 
     internal    the current history, untouched, everything in it
     main        a new ROOT commit containing only the external set, no ancestor in common
 
-That is an orphan branch. It is not a rewrite: nothing is deleted, nothing is rebased, and `internal`
-still holds every commit it holds now.
+That is an orphan branch. It is not a rewrite: nothing goes away, nothing gets a rebase, and
+`internal` still holds each commit that it holds now.
 
 ## 2. The external set cannot build or verify as it is
 
-Two dependencies reach out of the external set into withheld files. Both have to be resolved first or
-`main` ships hollow. That is the thing the gatekeeping test forbids.
+Two dependencies reach out of the external set into withheld files. Both need a fix first, or
+`main` ships hollow. That is the thing that the gatekeeper test forbids.
 
 **`bench_ntt_cuda.cu` must come along.** `gpu_multiply.py` runs `build/bench_ntt_cuda.exe` and says
 `build it first: powershell src/scripts/build_ntt.ps1`, which compiles `src/bench/bench_ntt_cuda.cu`.
-Searched for the advantage domain, that kernel returns nothing. It is external and it has to be,
+A search of that kernel for the advantage domain returns nothing. It is external and it has to be,
 or the device half of the engine does not exist on `main`.
 
-**`natural_constants.py` has to be split.** `digit_engine.py` imports it, and so does `host_bench.py`.
+**`natural_constants.py` needs a split.** `digit_engine.py` imports it, and so does `host_bench.py`.
 What they use is entirely general: `pi_machin`, `pi_euler`, `PI_PREFIX`, `golden_angle`,
-`harmonic_unit`, `displayed`. Those are the independent series the engine is GRADED AGAINST - without
-them `digit_engine.py --check` cannot run, and an external repository whose own verification cannot
-run is worth less than nothing.
+`harmonic_unit`, `displayed`. Those are the independent series that GRADE the engine. Without them
+`digit_engine.py --check` cannot run, and an external repository whose own verification cannot run is
+worth less than nothing.
 
 The SHA-256 content in that file is two functions, `round_constants()` and `starting_words()`, which
 recompute the published tables from cube and square roots of primes. They are the only part that
@@ -111,19 +110,19 @@ Run from the repository root, one at a time, reading the output of each.
 
 ## 5. Two things that can still leak after this
 
-**An untracked file is one `git add .` away from tracked.** On `main` every internal file is still
-sitting in the working tree, untracked. A `.gitignore` on `main` listing the internal paths
-stops a future `git add .` sweeping them into a public branch. Write it before the first commit and never
+**An untracked file is one `git add .` away from tracked.** On `main` each internal file still sits in
+the working tree, untracked. A `.gitignore` on `main` with the internal paths stops a future
+`git add .` that would sweep them into a public branch. Write it before the first commit, and never
 after.
 
 **`git push --all` pushes `internal` too.** If both branches share a remote, one careless push
-publishes everything. Either `internal` never goes to that remote, or it goes to a separate private
-one. Pushing `main` by name every time, never `--all` and never `--mirror`, is the habit that makes
-the mistake hard.
+publishes all of it. Either `internal` never goes to that remote, or it goes to a separate private one.
+A push of `main` by name each time, never `--all` and never `--mirror`, is the habit that makes the
+mistake hard.
 
 ## 6. What this does not do
 
-It does not remove the advantage work from anything already pushed. If `main` has ever been pushed
-to a remote with the advantage work in it, that history exists wherever it was fetched, and a new
-orphan `main` force-pushed over it does not recall the copies. That question is about what has
-already left this machine and no local command answers it.
+It does not remove the advantage work from anything already pushed. If a push ever put `main` on a
+remote with the advantage work in it, that history exists wherever a fetch took it. A new orphan
+`main` force-pushed over it does not recall the copies. That question is about what already left this
+machine, and no local command answers it.

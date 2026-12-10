@@ -105,7 +105,7 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
 // Where the pool closed, the process ends, and the reader writes nothing again
 static void read_errors(void *context)
 {
-    CliTestWorker *const worker = (CliTestWorker *)context;
+    const CliTestWorker *const worker = (const CliTestWorker *)context;
     char piece[4096];
     int fresh = 1;
     PlatformPoolPass pass;

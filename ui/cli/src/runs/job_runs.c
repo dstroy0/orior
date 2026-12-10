@@ -1,24 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// job_runs.c: the Run pane's store (job_runs.h): the catalog listed by group, the job chosen, the runs the pane starts
-// and stops, and the sink their threads report to. A report is a movable cell of its record and its text, its token
-// pushed on the reports' ticket ring under a ticket of the run's thread, which waits where the ring is a lap behind,
-// and the view's thread woken; the step pops the reports in ticket order on the view's thread and reads them into the
-// runs: a run's start a record, a line its plain text and its spans read once through the xterm into the run's three
-// rings, the oldest lines released as a new one needs the room, an end its state, and the oldest ended runs past
-// CLI_JOB_RUNS_RETAINED released with their cells
+// job_runs.c: the store of the Run pane (job_runs.h). The catalog by group, the chosen job, the runs that the pane
+// starts and stops, and the sink of their threads. A report is a movable cell of its record and its text.
+//
+// The thread of a run pushes the token of a report on the ticket ring, under a ticket of its own. It waits where the
+// ring is a lap behind, and wakes the view's thread.
+//
+// The step pops the reports in ticket order on the view's thread,
+// into the runs. The start of a run is a record. A line goes once through the xterm, as its plain text and its spans,
+// into the three rings of the run. The oldest lines go as a new one needs the room. An end is a state, and the oldest
+// ended runs past CLI_JOB_RUNS_RETAINED go with their cells
 #include "job_runs_internal.h"
 
 #include "../command_line/command_line_internal.h"
 #include "embed_atomic.h"
 
-// the sentence a start with no job chosen is refused with
+// the sentence that refuses a start with no chosen job
 #define JOB_RUNS_NONE_CHOSEN "Select a job."
 
 CliJobRunsStore g_cli_job_runs_store = {.chosen = CLI_CATALOG_NONE, .focus = CLI_JOB_RUNS_FILTER};
 
-// A report on its way: its type, its run, its line's stream, its text's bytes, which follow the record in the
-// report's movable cell, and for an end its code where it has one and whether the run was stopped
+// A report on its way: its type, its run, the stream of its line, and its text after the record in its movable
+// cell. For an end, its code where it has one, and whether a stop ended the run
 typedef struct
 {
     unsigned int type;
@@ -30,17 +33,17 @@ typedef struct
     int stopped;
 } JobRunsReport;
 
-// A group as it was before the catalog was read again: its name and whether it was open
+// A group as it stood before the next read of the catalog: its name and whether it stood open
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
     int open;
 } JobRunsGroupWas;
 
-// The reports' ticket ring, its slots the reports' part of the rings block, positioned as the pane begins; its
-// turnstiles, zeros at rest; the next ticket a run's thread takes and the next the view's thread pops, which that
-// thread alone touches; the wake a run's thread sleeps on while every slot is in flight; and the wake of the view's
-// thread
+// The ticket ring of the reports, over the part of the reports in the block of rings, as the pane begins. Its
+// turnstiles, zeros at rest. The next ticket of the thread of a run, and the next pop of the view's thread, which that
+// thread alone touches. The wake of the thread of a run while each place of the ring is in flight. The wake of the
+// view's thread
 static EmbedTicketRing s_reports = {.mask = (1u << CLI_JOB_RUNS_REPORTS_SHIFT) - 1u};
 static EmbedTurnstiles s_turnstiles;
 static embed_atomic_u32 s_ticket;
@@ -160,8 +163,8 @@ EMBED_INLINE void run_cells_released(const JobRunsCtx *args)
     }
 }
 
-// the run `at` released: its cells let go, its own with them, the runs after it moved up a place each, and the run
-// displayed let go where it was this one
+// the run `at` released: its cells let go, its own with them, and each run after it moved up a place. Also the run on
+// show, let go where it was this one
 EMBED_INLINE void run_released(const JobRunsCtx *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -179,9 +182,9 @@ EMBED_INLINE void run_released(const JobRunsCtx *args)
     store->runs -= 1u;
 }
 
-// a run's start read: where the runs are at their max, the oldest ended one released, the start dropped where
-// none has ended; the record put after the runs in a cell of its own, its job's id with its bytes in a cell of its own,
-// its job found in the catalog listed, and the run displayed where its job is the one chosen
+// the start of a run. At the max of runs, the oldest ended run goes, and the call drops the start where no run ended.
+// The record goes after the runs in a cell of its own, and the id of its job with its bytes in another. The call finds
+// the job in the catalog, and shows the run where its job is the chosen job
 EMBED_INLINE void start_read(const JobRunsCtx *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -217,8 +220,8 @@ EMBED_INLINE void start_read(const JobRunsCtx *args)
     run.live = 1;
     run.job_id = g_platform_guard->movable_buf_alloc(length + 1ULL, g_cli_job_runs_owner);
     run.job_id_length = length;
-    // the rings lie over the pane's part of the rings block, one set's span for each run the pane holds; a free set
-    // taken for this run
+    // the rings lie over the part of the pane in the block of rings, one set for each run of the pane. This run takes
+    // a free set
     static CliJobRunsRings s_rings[CLI_JOB_RUNS_MAX];
     static unsigned char s_rings_taken[CLI_JOB_RUNS_MAX];
     for (unsigned int set = 0u; (run.rings == NULL) && (set < CLI_JOB_RUNS_MAX); set += 1u)
@@ -289,9 +292,9 @@ EMBED_INLINE void oldest_released(const JobRunsCtx *args)
     anularis.seg_release(&(AnularisCfg){.ring = &rings->line});
 }
 
-// a line of the run `at` read: its text cut to CLI_JOB_RUNS_LINE_MAX bytes and read through the xterm into its plain
-// bytes and its spans, the run's oldest lines released until the rings have the room, the plain bytes put in the text
-// ring, each span published as a segment of the spans ring, and the line's record as a segment of the line ring
+// a line of the run `at`. Its text, cut to CLI_JOB_RUNS_LINE_MAX bytes, goes through the xterm into its plain bytes and
+// its spans. The oldest lines of the run go until the rings have the room. The plain bytes go in the text ring. Each
+// span goes as a segment of the spans ring, and the record of the line to the line ring
 EMBED_INLINE void line_read(const JobRunsCtx *args)
 {
     CliJobRunsRun run;
@@ -341,8 +344,8 @@ EMBED_INLINE void line_read(const JobRunsCtx *args)
     anularis.seg_publish(&(AnularisCfg){.ring = &rings->line});
 }
 
-// the ended runs of the job of the run `at` past CLI_JOB_RUNS_RETAINED released, the oldest first; a run that goes
-// is never released, and the run that ended is
+// the ended runs of the job of the run `at` past CLI_JOB_RUNS_RETAINED, released, the oldest first. The call never
+// releases a run that still goes; it releases the run that ended
 EMBED_INLINE void runs_retained(const JobRunsCtx *args)
 {
     const CliJobRunsStore *const store = &g_cli_job_runs_store;
@@ -392,7 +395,7 @@ EMBED_INLINE void runs_retained(const JobRunsCtx *args)
     }
 }
 
-// a run's end read: its state, its code where it has one and whether it was stopped, the job's ended runs retained
+// the end of a run: its state, its code where it has one, and whether a stop ended it. The job keeps its ended runs
 EMBED_INLINE void end_read(const JobRunsCtx *args)
 {
     CliJobRunsRun run;
@@ -410,7 +413,7 @@ EMBED_INLINE void end_read(const JobRunsCtx *args)
 void cli_job_runs_begin(const CliJobRunsWokenCfg *args)
 {
     s_woken = args->woken;
-    // the reports ring positioned over its slots, the reports' part of the rings block, before any run's thread reports
+    // the ring of reports over its places in the block of rings, before the thread of any run reports
     s_reports.slots =
         (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_JOB_RUNS_REPORTS);
     // the store's own catalog cell taken as the window starts and retained until it ends, the tree's jobs read into it
@@ -422,8 +425,8 @@ void cli_job_runs_begin(const CliJobRunsWokenCfg *args)
     }
 }
 
-// what a run the pane starts reports, on the run's thread, stored as the store's report: its type and its stream read
-// off the runner's words
+// what a run of the pane reports on its own thread, as a report of the store. Its type and its stream come from the
+// words of the runner
 static void job_runs_emit(const CliEachEventCfg *args)
 {
     const CliRunEvent *const event = args->event;
@@ -452,7 +455,7 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
         (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_LINES_TEXT}) : 0ULL;
     const JobRunsReport report = {args->type, args->stream,   args->run,    length,
                                   args->code, args->has_code, args->stopped};
-    // the report in a movable cell of its own, its text after its record; one the cells cannot meet is dropped
+    // the report in a movable cell of its own, its text after its record. The call drops a report with no room
     const CarcerMovableEntry *const cell =
         (s_reports.slots != NULL) ? g_platform_guard->movable_buf_alloc(sizeof(report) + length, g_cli_job_runs_owner)
                                   : NULL;
@@ -467,7 +470,7 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = sizeof(report), .src = text, .bytes = length});
     }
-    // a ticket taken, its slot waited for where the ring is a lap behind, the cell's token pushed under it; the view's
+    // a ticket, a wait for its place where the ring is a lap behind, and the token of the cell under it. The view's
     // thread pops in ticket order
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_ticket, 1u);
     for (;;)
@@ -480,7 +483,7 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_room, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the cell's token as the pass's entry, and as the word the slot holds
+    // Explicit cast carries the token of the cell as the entry of the pass, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 seen_word = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_turnstiles, address, &s_reports,
@@ -493,9 +496,9 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
     }
 }
 
-// the next report popped off the ring into `report`, its text into a cell of the temporary tier with its end: the
-// text's cell, or NULL where no report waits or the cells cannot meet the text, the report's own cell given back and
-// its slot released either way once it is read
+// the next report off the ring, in `report`, and its text in a cell of the temporary tier with its end. The cell of
+// the text, or NULL where no report waits or the text has no room. Either way the report's own cell and its place go
+// back once the call has it
 EMBED_INLINE char *report_popped(const JobRunsCtx *args)
 {
     JobRunsReport *const report = args->popped;
@@ -576,8 +579,8 @@ int cli_job_runs_step(const CliJobRunsWokenCfg *args)
 void cli_job_runs_read(const CliJobRunsRootCfg *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
-    // the groups' names and open flags copied out before the groups go, in a cell of the call's own: a group's name
-    // is the catalog's own text, which goes with it
+    // a copy of the names and open flags of the groups before they go, in a cell of the call's own. The name of a
+    // group is the catalog's own text, which goes with it
     const unsigned int was_groups = store->groups;
     JobRunsGroupWas *const was =
         (was_groups != 0u)
@@ -622,8 +625,8 @@ void cli_job_runs_read(const CliJobRunsRootCfg *args)
         store->passes = NULL;
         jobs = 0u;
     }
-    // the groups in the order their first jobs come, each with its jobs in the catalog's order after the groups before
-    // it, its open flag the one its name had
+    // the groups in the order of their first jobs. Each holds its jobs in the catalog's order after the groups before
+    // it, with the open flag of its name
     unsigned int placed = 0u;
     for (unsigned int job = 0u; job < jobs; job += 1u)
     {

@@ -1,8 +1,8 @@
 # The engine
 
-**Purpose:** how to use the engine: its calls and errors, one body on one lattice, n bodies across frames, the record
-machine with its programs and its config, and the daemon that shares a device among processes. Every name, limit and
-file below is read from this tree. The file table and the text from "The exact integer" on are orior's: its
+**Purpose:** how to use the engine. That is its calls and errors, one body on one lattice, and n bodies across
+frames. It is also the record machine with its programs and its config, and the daemon that shares a device among
+processes. Each name, limit and file below comes from this tree. The file table and the text from "The exact integer" on are orior's: its
 commands and its `src/`, `utils/maint/`, `docs/` and `build/` paths are in orior's tree.
 
 **Scope:** `engine/`. What calls the engine lives outside it, and this file names such a caller only where the engine
@@ -24,13 +24,13 @@ itself depends on it.
 A module's place depends on whether its request carries a body count. The folders below `nbody/` never see a body.
 The engine's folders are under `c/engine/`, with the device code of each under the same name in `cu/engine/`:
 
-- `analysis/` holds the measures of the lattice itself: the tower, the residual, the period, compression, the entropy
-  history, shift agreement, the noise detector and the rest, and the record compiler's keymath, key_schedule and
-  cycle machine.
+- `analysis/` holds the measures of the lattice itself. They are the tower, the residual, the period, compression,
+  the entropy history, shift agreement, the noise detector and the rest. It also holds the keymath, key_schedule and
+  cycle machine of the record compiler.
 - `runtime/` holds the seal (`obsignatio/`), the device pool, the scheduler, the radix keys, and tessera,
   the one daemon per device that admits every process's device jobs
   ([runtime/daemon/README.md](cu/engine/runtime/daemon/README.md)).
-- `nbody/` is defined over n ≥ 1 bodies, n = 1 being its base case. There is no single-body folder, because one body
+- `nbody/` holds over n ≥ 1 bodies, and n = 1 is its base case. There is no single-body folder, because one body
   is the case n = 1 instead of a separate machine.
 - `prg_sch/` holds the programs and schedules that compose the two: the cfgs and the n-body program.
   [prg_sch/README.md](cu/engine/prg_sch/README.md) is how to write a program for the machine. The tracker's run programs and
@@ -39,14 +39,14 @@ The engine's folders are under `c/engine/`, with the device code of each under t
 
 What the engine reads, writes and computes with is outside `c/engine/`:
 
-- `c/includes/formats/` reads and writes the source and stored formats (zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
-  the stack, cfg_json), and `c/includes/codecs/` holds their compressors and the CRC. krep, which
+- `c/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
+  the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
   frames every file the engine writes, and the other file types are in `includes/file_defs/`.
 - `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
 - `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
   languages, in `lstar/`. `cu/transpiler/vendor_bin_layouts/` is the vendors' folder: each vendor's binary layouts.
 - `includes/parsers/` reads the rulesets.
-- `sims/` holds the simulations. Each builds a lattice whose answer is known and grades a measurement against it, on
+- `sims/` holds the simulations. Each builds a lattice with a known answer, and grades a measurement against it, on
   the device, in exact integers.
 
 `cu/engine/engine_*.cu`, `c/engine/engine.h` and `c/engine/engine_config.h` sit at the top. `engine_*.cu` is the entry
@@ -131,11 +131,11 @@ are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom` and `
 
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
 
-- **Axes.** The source's axes are named by its metadata, or by the request's `axes` string (the `.cfg`'s `input.axes`),
-  one character per axis. The characters are `t`, `z`, `y` and `x`, each used at max once. One `c` may also be there, and the lanes
-  are read at the request's `channel` on it (the `.cfg`'s `input.channel`, 0 when unnamed), which must lie inside it. A
-  missing axis has extent 1.
-- **Elements.** 8-bit and 16-bit integers are read. A float errors. A signed element is offset by 2^15 exactly, and
+- **Axes.** The metadata of the source names its axes, or the `axes` string of the request does (the `.cfg`'s
+  `input.axes`), one character per axis. The characters are `t`, `z`, `y` and `x`, each used at max once. One `c`
+  may also be there. The read then takes the lanes at the `channel` of the request on it (the `.cfg`'s
+  `input.channel`, 0 when unnamed), which must lie inside it. An axis that is not there has extent 1.
+- **Elements.** The read takes 8-bit and 16-bit integers. A float errors. The read offsets a signed element by 2^15 exactly, and
   `lane_offset` returns 0x8000.
 - **Side bytes.** Everything the source holds besides the voxels comes back in `EngineSideBytes`: each member's name,
   bytes, CRC and length, and where its pixels lie.
@@ -162,23 +162,23 @@ For each sample, in the order named, `engine_ingest_set`:
 1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
 2. lifts the lanes on the device through the tower (`tower_lift`) and codes the coefficients (`compression_encode`)
    into the stored stream;
-3. seals it (`runtime/obsignatio`, keyed BLAKE3 at every level): a node per row, plane, volume and lane, a leaf per
-   stored chunk, then the stream, the side bytes stored and inflated, the members, and the sample's root over all of
-   them;
-4. writes the crystal (`krep_crystal_write`), reads it back, checks every chunk and root against the seal, lowers it
-   (`tower_lower`), and compares every rebuilt lane with the lanes it lifted;
+3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
+   and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
+   root of the sample over all of them;
+4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
+   It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
 5. reads the source again and compares every pixel with the rebuilt lanes.
 
 A sample that fails any step has its file removed, and the ingest stops there. The set's root is the keyed signum over
 every sample's root, in the order named, and it exists only when every sample passed. `EngineSampleRecord` says how far
-each sample got (`placed`, `source_read`, `crystal_written`, `crystal_read`, `held`), its floors, its bytes against
-the raw 16-bit bytes, its root, and what differed if the check failed: voxels, pixels, rows and the first row, chunks
-and the first chunk, roots, shape.
+each sample got (`placed`, `source_read`, `crystal_written`, `crystal_read`, `held`). It also gives its floors, its
+bytes against the raw 16-bit bytes, and its root. If the check failed, it says what differed: voxels, pixels, rows
+and the first row, chunks and the first chunk, roots, shape.
 
 The tower can position reversible lookup edges between its floors (`TowerEdge`: a permutation of a coefficient's low bits,
 up to 20 bits), which `tower_lower` undoes in reverse order. The ingest positions none.
 
-**Proving and loading.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
+**Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
 on past a sample that fails and reports every sample, and it errors if any failed. `engine_iapx_load` does
 the same for one sample and returns its lanes, extent, root and side bytes. `engine_iapx_head` reads only the head: the
@@ -199,7 +199,7 @@ smoothed lattice times 2^(sum of background orders), minus its background-smooth
 `ENGINE_RESIDUAL_LIMBS` (9) 32-bit limbs.
 
 An order n's window starts floor((n + 1) / 2) voxels before the voxel. A background order must be even, so that both
-terms are centerd on one point. A smooth order may be odd. On an axis where it is odd, both terms, and the residual
+terms share one center. A smooth order may be odd. On an axis where it is odd, both terms, and the residual
 with them, sit half a voxel before the voxel of the lane's index. `offset_halves` receives that place per axis in half
 voxels: -1 where the smooth order is odd, 0 where it is even. A request with an odd smooth order and no
 `offset_halves` errors.
@@ -216,26 +216,26 @@ engine_residual(&residual, &device_residual);   // one frame: depth × height ×
 
 - `ENGINE_RESIDUAL_BY_UNIT_SWEEP` (0): `analysis/unit_sweep` applies the unit steps directly.
 - `ENGINE_RESIDUAL_BY_KEY` (1): the imprinted key runs on `compiler/cycle`.
-- `ENGINE_RESIDUAL_BOTH_PROVED` (2): both run, and every lane is compared. A frame whose lanes differ errors as a
-  logic error.
+- `ENGINE_RESIDUAL_BOTH_PROVED` (2): both run, and the engine compares each lane. A frame whose lanes differ errors
+  as a logic error.
 
-The key is imprinted once and retained while the orders stay the same. The device buffers are retained while the voxel count
-stays the same. The returned pointer is the engine's, valid until the next call. A frame may hold at max
-2^32 − 1 lanes divided by 9. `engine_residual_results` returns the frames run, proved and differing, and the time spent
-in each route.
+The engine imprints the key once, and keeps it while the orders stay the same. It keeps the device buffers while the
+voxel count stays the same. The returned pointer belongs to the engine, valid until the next call. A frame may hold at
+max 2^32 − 1 lanes divided by 9. `engine_residual_results` returns the frames run, proved and with a difference, and
+the time spent in each route.
 
 ## One frame's bodies
 
 `engine_frame_bodies` runs the residual, then cuts it into bodies:
 
-1. `max_tree_objects` (device) ranks every voxel's residual value, contracts the lattice by those ranks, and picks the
-   cut level: the lowest level at which the count of components is largest. Each connected component above the cut is
-   one body. It fills at max `room` `EngineBody` records, erroring on more, plus a label per voxel (`labels`) and one bit
-   per admitted voxel (`positive_words`, (voxels + 63) / 64 words).
+1. `max_tree_objects` (device) ranks the residual value of each voxel, and contracts the lattice by those ranks.
+   It then picks the cut level: the lowest level with the largest count of components. Each connected component
+   above the cut is one body. It fills at max `room` `EngineBody` records, and errors on more. It also fills a label
+   per voxel (`labels`), and one bit per admitted voxel (`positive_words`, (voxels + 63) / 64 words).
 2. `grow_leaves` makes the bodies into `EngineLeaves`: each leaf's peak, size, sums, moments and touches.
 
 It returns the body count. An `EngineBody` carries the moments (6), the coordinate sums (3), its residual level
-(9 limbs), `peak`, `mass` and `touches`. It also carries the fields the relating steps fill: `code`, `sample`,
+(9 limbs), `peak`, `mass` and `touches`. It also carries the fields that the steps of relation fill: `code`, `sample`,
 `frame`, `id`, `state`, `parent`, `forward`, `backward` and `velocity`. `engine_group_voxels` lists the voxels of each
 leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, bodies and levels seen.
 
@@ -249,8 +249,8 @@ leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, b
 
 `engine_entropy_set` loads each crystal through its proof and projects the history
 (`analysis/entropy_history`). Each voxel's flips must retain parity with its net change, or the sample errors ("entropy
-not conserved"). It then writes the history, reads it back and compares. With `retain` set, a sample whose history was
-made from the crystal's current root is skipped. `engine_entropy_cloud` reads only the cloud.
+not conserved"). It then writes the history, reads it back and compares. With `retain` set, the step skips a sample whose
+history came from the current root of the crystal. `engine_entropy_cloud` reads only the cloud.
 
 `engine_bodies_write` writes the table, reads it back and compares, and removes the file if anything differs.
 
@@ -288,8 +288,8 @@ imprints and sweeps (next section):
 | `nbody/fingerprint` | `fingerprint_program`: a body's print from its mass, sums and moments | one |
 | `nbody/print_pair` | `print_pair_program`: two prints compared over 7 bands | one |
 
-`max_tree_layout` sets the record's fields (`MAX_TREE_FIELD_*`: 6 moments, 3 sums, peak, touches, mass, level, frame,
-sample), each as wide as the lattice's extents need, and `max_tree_pack` packs a frame's bodies into those records on
+`max_tree_layout` sets the fields of the record, each as wide as the extents of the lattice need. They are
+`MAX_TREE_FIELD_*`: 6 moments, 3 sums, peak, touches, mass, level, frame and sample. `max_tree_pack` packs the bodies of a frame into those records on
 the device. `flatten_set` stores a set's packed records, and `flatten_read` reads them back.
 
 The tracker's own modules (`bodies`, `group_objects`, `link_objects`, `relate_frames`) live in its tree instead of this one.
@@ -302,8 +302,9 @@ The tracker's own modules (`bodies`, `group_objects`, `link_objects`, `relate_fr
   `ENGINE_SCALE_SUBTRACT`) and imprints them into one exact key over the lattice's three axes. The residual is its
   program.
 - **The record machine** (`engine_record_encode`, `engine_record_sweep`, `engine_record_host`) runs a straight-line
-  program of exact integer steps over up to 3 members' records, one lane per output record, on the device or on the
-  host. The host run uses the exact integer library, and a program is proved by the two agreeing word for word.
+  program of exact integer steps. It runs over the records of up to 3 members, one lane per output record, on the
+  device or on the host. The host run uses the exact integer library. A program proves itself when the two agree
+  word for word.
 
 [prg_sch/README.md](cu/engine/prg_sch/README.md) is the guide to writing a program: the operations, the fields, the outputs,
 the index, the tables, a worked example, and the machine's limits:
@@ -314,14 +315,14 @@ the index, the tables, a worked example, and the machine's limits:
 The step count has no limit. Floors of steps stack in one program, and with register reuse a lane runs the whole
 stack in one launch.
 
-Every step is imprinted by `compiler/keymath`, arranged by `compiler/key_schedule` and run by `compiler/cycle`. The
-device arranges every program and writes every lane, from one source with the host's (`keymath_core.h`,
-`key_schedule_core.h`, `codegen_core.h`). The host's layout and lane are the check: the device's are loaded where they
-are the host's word for word, and a program whose layout or lane differs is an error.
+`compiler/keymath` imprints each step, `compiler/key_schedule` arranges it, and `compiler/cycle` runs it. The
+device arranges each program and writes each lane, from one source with the host's (`keymath_core.h`,
+`key_schedule_core.h`, `codegen_core.h`). The layout and lane of the host are the check. The load takes those of the
+device where they are the host's word for word. A program whose layout or lane differs is an error.
 
 ## The config (`.cfg`)
 
-A run is configured by one JSON object (the tracker's `run_cfg`, parsed by `formats/cfg_json`). Examples are in `prg_sch/cfg/`.
+One JSON object configures a run (the tracker's `run_cfg`, parsed by `formats/cfg_json`). Examples are in `prg_sch/cfg/`.
 `apply_cfg` errors on anything it does not know and names the line and column.
 
 | key | holds |
@@ -334,11 +335,11 @@ A run is configured by one JSON object (the tracker's `run_cfg`, parsed by `form
 | `output` | each a path or null. `edges`, `coherence`, `pool` and `nodes` are TSV files, opened with their header rows. `export` and `object` are directories. `vis` is a directory, and the run writes an `index.html` in it |
 | `view` | the renderer's settings, retained as written |
 
-`write_cfg` writes the effective config back in the same form, leaving out `arms`. `input.set`'s error message still says `.iapx`; the set holds `.kcr`.
+`write_cfg` writes the effective config back in the same form, without `arms`. `input.set`'s error message still says `.iapx`; the set holds `.kcr`.
 
 The tracker's `run_log` names the run log and records each run's rules. Its `answer_key` holds a truth graph's nodes
 and edges sorted for lookup. `runtime/schedule`'s `schedule_program` measures the device's free memory and plans against two
-thirds of it. It splits each sample's frames into chunks that fit, with consecutive chunks sharing one frame. It then
+thirds of it. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
 writes each chunk as a stage, with the bytes it needs, as JSON to the path the caller sets in `g_schedule_path`
 (`nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
 
@@ -443,13 +444,25 @@ never touch the device, and they submit nothing.
 
 ## The exact integer, and the arms that read it
 
-`arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact. It is the same value orior's `archive/src/python/types/integers/exact.py` ingests, in a different transform: Python carries the arbitrary precision form, this carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
+`arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact.
 
-Fixed width is the only bound the representation has, and it is declared instead of discovered. The default is 128 limbs, 4096 bits, holding the 1024 decimal digits the Python side ingests at (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). This tree's build fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`. A build selects any power of two from 1 limb up, given in limbs or in bits (`ORIOR_EXACT_BITS`), with no ceiling, and the header errors on any other width at compile time. Every arm is graded from 1 limb to 32768 by `check_exact_widths.sh`, and the portable reference to 4,194,304 bits by `utils/test/src/cu/types/integers/exact_transform_test.sh`. A power of two retains the top magnitude bit at one fixed position as the width doubles. The sign is stored apart from the limbs. A value that will not fit returns `ORIOR_EXACT_WILL_NOT_FIT` instead of wrapping.
+It is the same value that orior's `archive/src/python/types/integers/exact.py` ingests, in a different transform. Python carries the arbitrary precision form. This carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
 
-In this tree's copy the width has no ceiling. A build names it in bits (`ORIOR_EXACT_BITS`) or in 32-bit limbs (`ORIOR_EXACT_LIMBS`): any power of two from 32 bits up. The one not given follows from the other, and static asserts error on a width that is not a power of two, is below 32 bits, or where the two names disagree. `ORIOR_EXACT_DIGITS`, when not given, is the max decimal digits the width holds, up to the 1024 the Python side ingests at. The default 4096-bit build is unchanged. A call's width-sized working copies are one room, placed at compile time: on the stack up to `ORIOR_EXACT_STACK_LIMBS` (4096 limbs), and from the heap beyond it. A room that cannot be allocated returns `ORIOR_EXACT_WILL_NOT_FIT`. No width is bounded by a stack. The caller still holds its own values; at widths past the stack it holds them from the heap.
+Fixed width is the only bound of the representation, and a build declares it instead of a discovery. The default is 128 limbs, 4096 bits. That holds the 1024 decimal digits at which the Python side ingests (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). The build of this tree fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`.
 
-Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUBA_LIMBS`. Karatsuba runs from there: three half products, with unbalanced operands cut into slices of the shorter. Once both operands reach `ORIOR_EXACT_TRANSFORM_LIMBS`, the Schönhage–Strassen transform takes over. It works in the ring 2^n + 1, where 2 is a root of unity. Every twiddle of the transform is then a shift, and nothing is rounded. The pieces are weighted by ψ = 2^(n′/2^k), whose 2^k-th power is −1, which turns the cyclic transform into the negacyclic product the ring needs. The pointwise products recurse. The depth of each split is chosen by an integer cost model, which falls back to Karatsuba when that is cheaper. `orior_exact_multiply_transform` runs the transform at any size, for tests and timing. The rungs are measured in `utils/test/src/cu/types/integers/exact_transform_test.sh`, balanced operands on this host (x86-64, MSVC -O2), seconds per product:
+A build selects any power of two from 1 limb up, given in limbs or in bits (`ORIOR_EXACT_BITS`), with no ceiling. The header errors on any other width at compile time. `check_exact_widths.sh` grades each arm from 1 limb to 32768. `utils/test/src/cu/types/integers/exact_transform_test.sh` grades the portable reference to 4,194,304 bits.
+
+A power of two keeps the top magnitude bit at one fixed position as the width doubles. The sign lies apart from the limbs. A value that will not fit returns `ORIOR_EXACT_WILL_NOT_FIT` instead of a wrap.
+
+In this tree's copy the width has no ceiling. A build names it in bits (`ORIOR_EXACT_BITS`) or in 32-bit limbs (`ORIOR_EXACT_LIMBS`): any power of two from 32 bits up.
+
+The one not given follows from the other. Static asserts error on a width that is not a power of two or is below 32 bits. They also error where the two names disagree. `ORIOR_EXACT_DIGITS`, when not given, is the max decimal digits that the width holds, up to the 1024 at which the Python side ingests. The default 4096-bit build has no change.
+
+The working copies of a call, each the size of the width, are one room, placed at compile time. It is on the stack up to `ORIOR_EXACT_STACK_LIMBS` (4096 limbs), and from the heap beyond it. A room that the heap cannot give returns `ORIOR_EXACT_WILL_NOT_FIT`. No stack bounds a width. The caller still holds its own values; at widths past the stack it holds them from the heap.
+
+Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUBA_LIMBS`. Karatsuba runs from there: three half products, with unbalanced operands cut into slices of the shorter. Once both operands reach `ORIOR_EXACT_TRANSFORM_LIMBS`, the Schönhage–Strassen transform takes over. It works in the ring 2^n + 1, where 2 is a root of unity. Each twiddle of the transform is then a shift, and nothing rounds.
+
+The weight of the pieces is ψ = 2^(n′/2^k), whose 2^k-th power is −1. That turns the cyclic transform into the negacyclic product that the ring needs. The pointwise products recurse. An integer cost model chooses the depth of each split, and falls back to Karatsuba when that is cheaper. `orior_exact_multiply_transform` runs the transform at any size, for tests and timings. `utils/test/src/cu/types/integers/exact_transform_test.sh` measures the rungs, balanced operands on this host (x86-64, MSVC -O2), seconds per product:
 
 | limbs | long | Karatsuba | transform |
 |---|---|---|---|
@@ -463,7 +476,17 @@ Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUB
 
 Karatsuba beats long multiplication from 64 limbs, and it is 6.6× faster at 8192. The transform meets Karatsuba near 8192 limbs, which is `ORIOR_EXACT_TRANSFORM_LIMBS`'s default, and it leads by 1.85× at 65,536. At a 4M-bit width a call on small operands costs about 1e-4 s, because each call touches the whole fixed width. Static asserts hold Karatsuba's rung at 4 limbs or more and the transform's at or above it.
 
-Division is as exact as multiplication. `orior_exact_divide` is Knuth's algorithm D in base 2^32. It returns the quotient rounded toward zero and a remainder carrying the numerator's sign, and numerator = quotient · divisor + remainder holds. `orior_exact_divide_exact` handles a division known to leave no remainder. It shifts the divisor's twos out, multiplies by the inverse of its odd part modulo 2^(32·limbs), and masks. The inverse comes from Newton's step x(2 − dx), which doubles the bits that are right. Each step works only to the doubled precision, on the ladder; 2 − t is t's two's complement plus two. The quotient is multiplied back, and a remainder errors as `ORIOR_EXACT_NOT_EXACT`. `orior_exact_gcd` is Lehmer's (Knuth's algorithm L). The leading 32 bits run Euclid's steps in words while the quotient is certain, and their cofactors then advance both values in one pass, about thirty bits at a time; the last two words finish in a word. It returns a status. A zero divisor returns `ORIOR_EXACT_BY_ZERO`. The sims' rationals (`src/sims/cu/sim_rational.h`) use the gcd and the exact division to retain every value in lowest terms at any width. Once the divisor and the quotient both reach `ORIOR_EXACT_NEWTON_LIMBS` (8192), division switches to Newton's reciprocal. The reciprocal is grown at half precision, taken one Newton step and corrected exactly, and the quotient is then one product on the ladder. On the Karatsuba ladder alone, long division leads up to 4096 limbs, and Newton is 1.21× ahead at 8192, 1.06× at 16384, 1.81× at 32768 and 2.44× at 65536. The same four divisions are key primitives of the record machine (`ENGINE_RECORD_QUOTIENT`, `_REMAINDER`, `_GCD`, `_EXACT_QUOTIENT`). The device runs them on the register arrays with scratch that only a program that divides carries.
+Division is as exact as multiplication. `orior_exact_divide` is Knuth's algorithm D in base 2^32. It returns the quotient rounded toward zero, and a remainder with the sign of the numerator. numerator = quotient · divisor + remainder holds.
+
+`orior_exact_divide_exact` handles a division known to leave no remainder. It shifts the twos of the divisor out, multiplies by the inverse of its odd part modulo 2^(32·limbs), and masks. The inverse comes from Newton's step x(2 − dx), which doubles the bits that are right. Each step works only to the doubled precision, on the ladder; 2 − t is the two's complement of t plus two. The step multiplies the quotient back, and a remainder errors as `ORIOR_EXACT_NOT_EXACT`.
+
+`orior_exact_gcd` is Lehmer's (Knuth's algorithm L). The leading 32 bits run Euclid's steps in words while the quotient is certain. Their cofactors then advance both values in one pass, about thirty bits at a time. The last two words finish in a word.
+
+It returns a status. A zero divisor returns `ORIOR_EXACT_BY_ZERO`. The rationals of the sims (`src/sims/cu/sim_rational.h`) use the gcd and the exact division to keep each value in lowest terms at any width.
+
+Once the divisor and the quotient both reach `ORIOR_EXACT_NEWTON_LIMBS` (8192), division switches to Newton's reciprocal. The reciprocal grows at half precision, takes one Newton step, and gets an exact correction. The quotient is then one product on the ladder. On the Karatsuba ladder alone, long division leads up to 4096 limbs. Newton is 1.21× ahead at 8192, 1.06× at 16384, 1.81× at 32768 and 2.44× at 65536.
+
+The same four divisions are key primitives of the record machine (`ENGINE_RECORD_QUOTIENT`, `_REMAINDER`, `_GCD`, `_EXACT_QUOTIENT`). The device runs them on the register arrays, with scratch that only a program that divides carries.
 
 ```
 cmake -S src/cu -B build/engine_c -G Ninja -DORIOR_EXACT_LIMBS=32768
@@ -472,7 +495,9 @@ bash utils/maint/engine/check_exact_widths.sh
 bash utils/maint/engine/check_exact_widths.sh --gpu
 ```
 
-A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `nbody/orior/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and every arm build and grade down to 1 limb. `check_exact_widths.sh` builds each width in its own tree under `build/exact_widths/` and grades it three ways: the rows of `bench_exact` against Python integers, every host arm against portable, and `test_steer` from 8 limbs up. `--gpu` adds the CUDA arm through `build_gpu_arm.sh`, which prints whether the device itself answered as well as whether the arm agreed.
+A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `nbody/orior/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and each arm build and grade down to 1 limb.
+
+`check_exact_widths.sh` builds each width in its own tree under `build/exact_widths/`, and grades it three ways. They are the rows of `bench_exact` against Python integers, each host arm against portable, and `test_steer` from 8 limbs up. `--gpu` adds the CUDA arm through `build_gpu_arm.sh`, which prints whether the device itself answered as well as whether the arm agreed.
 
 The run shrinks as the width grows, from 4096 positions at 128 limbs and below to 64 from 8192 limbs up. At the widest width one position is 128 KiB on the host and twice that on the device.
 
@@ -489,11 +514,13 @@ Every arm is one file in `arithmetic/no_rounding/`, named for its instruction se
 | `arithmetic/no_rounding/arm_sve.c`      | `sve-unrun`                | `whilelo`, `cmpne`, whatever length the part has    |
 | `includes/exact_types/integers/arm.cu`    | `cuda`                     | one position per thread, not one limb per lane      |
 
-The AVX2 arm is one file for every x86 build. It carries both detection paths, MSVC's `cpuid` and the builtin GCC and Clang share, and reports the operating system in its own name so two builds running the same instructions are still told apart in a row. Every arm asks the processor at run time before it is used, because the build machine and the running machine are not the same machine.
+The AVX2 arm is one file for each x86 build. It carries both detection paths: MSVC's `cpuid`, and the builtin that GCC and Clang share. It reports the operating system in its own name. Thus a row still tells apart two builds that run the same instructions. Each arm asks the processor at run time before its first use, because the build machine and the run machine are not the same machine.
 
 ### Three grades, and they are never interchanged
 
-**agrees** means the arm was run on real hardware and compared against portable item by item. **builds** means it compiled for a target and real machine code was confirmed generated. **emits** means the object file was disassembled and the instructions it was written to use were confirmed present.
+- **agrees**: the arm ran on real hardware, and matched portable item by item.
+- **builds**: the arm compiled for a target, and a check confirmed real machine code.
+- **emits**: a disassembly of the object file confirmed the instructions that the arm exists to use.
 
 ```
 bash utils/maint/engine/verify_arm_asm.sh     what each arm emits
@@ -501,21 +528,21 @@ bash utils/maint/engine/verify_gpu_arch.sh    what the CUDA arm generates, per a
 ./build/engine_c/bench_exact_arms 8192  what each arm answers, against portable
 ```
 
-Reading emitted instructions rules out a header that silently fell back to scalar code, an intrinsic the compiler emulated instead of issuing, and a flag that was accepted and ignored. It says nothing about behavior. AVX-512 and SVE have no hardware in this project and carry `unrun` in their own names for that reason. A row of results then cannot show one beside a run arm without the difference being visible.
+A read of the emitted instructions rules out a header that silently fell back to scalar code. It also rules out an intrinsic that the compiler emulated instead of an issue, and a flag that the compiler accepted and ignored. It says nothing about behavior. AVX-512 and SVE have no hardware in this project, and thus carry `unrun` in their own names. A row of results then always shows the difference when it puts one beside an arm that ran.
 
 The SVE row expects `whilelo`: `svwhilelt_b32` on unsigned operands emits `whilelo`, since `WHILELT` is the signed form.
 
 ### Every arm runs one algorithm
 
-The measure asks the set for membership: is there a point exactly one lag away carrying the same value. That is a hash lookup, and `orior_exact_agreement_using` is the only implementation of it in the tree. An arm supplies its equality test and contributes nothing further.
+The measure asks the set for membership: is there a point exactly one lag away with the same value. That is a hash lookup, and `orior_exact_agreement_using` is the only implementation of it in the tree. An arm supplies its equality test and contributes nothing further.
 
 With every arm on the hash, AVX2 reads **1.19x** over portable, the only figure where the sole difference is the instruction.
 
-A vector arm timed against a reference doing work the problem never asked for measures its own speedup at a benchmark.
+Time a vector arm against a reference that does work the problem never asked for, and it measures its own speedup at a benchmark.
 
 ### What was measured
 
-Run against portable, agreeing on every lag at every size:
+Each ran against portable, and agreed on each lag at each size:
 
 | arm          | machine                    | 1,024     | 8,192          | 65,536 |
 | ------------ | -------------------------- | --------- | -------------- | ------ |
@@ -527,15 +554,17 @@ Run against portable, agreeing on every lag at every size:
 
 Widening the comparison is worth ten to forty percent. It cannot reach three times, because the comparison is not the majority of the work: the hash probe and the memory it touches are.
 
-**These are host clock timings and the host is not quiet.** `clock()` on this platform measures wall time. Anything else running on the machine moves the numbers. Other processor work ran in bursts through the afternoon. Every CUDA figure above is a median of five runs taken on an idle card. The spread across those five is 0.29 to 0.45 at a thousand positions and 7.82 to 9.13 at sixty five thousand. A lone run is worth about ten percent either way. The gcc-14 row is a median of five for the same reason, taken after one run read 0.89x, an outright loss.
+**These are host clock times, and the host is not quiet.** `clock()` on this platform measures wall time. Anything else that runs on the machine moves the numbers. Other processor work ran in bursts through the afternoon. Each CUDA figure above is a median of five runs on an idle card.
 
-Device side timing through CUDA events would be immune to this and the host arms would still not be. Both arms of a ratio run back to back in one process. Load moves them together and mostly cancels. The medians landed within ten percent of the single runs they replaced for that reason.
+The spread across those five is 0.29 to 0.45 at a thousand positions, and 7.82 to 9.13 at sixty five thousand. A lone run is worth about ten percent either way. The gcc-14 row is a median of five for the same reason, after one run read 0.89x, an outright loss.
 
-**Read the CUDA row from the left.** It **runs slower at a thousand positions**, breaks even near four thousand, and runs eight times faster at sixty five thousand. The bus sets the crossover. This arm copies the whole run to the device before it computes anything. The loss at small sizes is a property of the transfer and travels with the arm wherever it goes. Sizing a workload from the 8.63x alone would put it where the arm is three times slower than doing nothing special.
+Device side times through CUDA events would be immune to this, and the host arms would still not be. Both arms of a ratio run back to back in one process. Load moves them together and mostly cancels. The medians landed within ten percent of the single runs they replaced for that reason.
 
-A ratio holds only against the portable arm in **that same build**. The CUDA driver is compiled by MSVC and the CMake one by MinGW, and their portable arms are not the same object. A number in one row therefore does not compare to a number in another.
+**Read the CUDA row from the left.** It **runs slower at a thousand positions**, breaks even near four thousand, and runs eight times faster at sixty five thousand. The bus sets the crossover. This arm copies the whole run to the device before it computes anything. The loss at small sizes is a property of the transfer and travels with the arm wherever it goes. A workload sized from the 8.63x alone would land where the arm is three times slower than no special step at all.
 
-The CUDA arm generates real SASS for ten architectures, Turing through every Blackwell target and Hopper's HBM3 part. Only compute 8.6 has hardware here and only it is run.
+A ratio holds only against the portable arm in **that same build**. MSVC compiles the CUDA driver and MinGW the CMake one, and their portable arms are not the same object. A number in one row therefore does not compare to a number in another.
+
+The CUDA arm generates real SASS for ten architectures, Turing through every Blackwell target and Hopper's HBM3 part. Only compute 8.6 has hardware here, and only it runs.
 
 ## What is here
 
@@ -567,23 +596,30 @@ The CUDA arm generates real SASS for ten architectures, Turing through every Bla
 
 Nothing under `src/` comes from anywhere else. Nothing built here needs a corpus from outside, since `bench_corpora` fills every corpus with splitmix64.
 
-`bench_corpora` is shared so the scaling bench and the dispatch bench cannot disagree about what skewed means. One measures a rate against a prediction and the other scores a rule with a clock, and a rule scored on corpora the prediction never saw is a rule scored against nothing.
+The scaling bench and the dispatch bench share `bench_corpora`, and thus cannot disagree about what skewed means. One measures a rate against a prediction, and the other scores a rule with a clock. A rule scored on corpora that the prediction never saw is a rule scored against nothing.
 
 ## Rendering
 
-`render/` turns engine state into an image, as a sheet or a volume, with no export step between the state and the pixels. Each renderer has a host arm in C and a device arm in CUDA that produce the same bytes. A caller uses the dispatch and does not choose an arm. `orior_raster_render` for a sheet and `orior_volume_render` for a volume both prefer the device where one is present and fall back to the host where none is. Where a device is present, `bench_raster` grades the two arms against each other byte for byte on every configuration, twenty sheet combinations and twenty volume combinations, and a single differing pixel or voxel is a defect. `theory/workbooks/orior/rendering.md` is the guide: the configuration structures, the layouts and channels, what each is checked against, and what is not checked.
+`render/` turns engine state into an image, as a sheet or a volume, with no export step between the state and the pixels. Each renderer has a host arm in C and a device arm in CUDA that produce the same bytes. A caller uses the dispatch and does not choose an arm. `orior_raster_render` for a sheet and `orior_volume_render` for a volume both prefer the device where one is present and fall back to the host where none is.
+
+Where a device is present, `bench_raster` grades the two arms against each other byte for byte on each configuration. That is twenty sheet combinations and twenty volume combinations. A single pixel or voxel that differs is a defect. `theory/workbooks/orior/rendering.md` is the guide: the configuration structures, the layouts and channels, what each check holds it to, and what no check covers.
 
 ## bench_lattice, where the soundness claim is tested
 
-Its core takes a base list, a displacement list, and a callback answering whether two positions carry the same symbol. The core has no dimension parameter because the geometry is entirely inside the base list, and no symbol type because it only ever asks whether two agree. A core that cannot see either one cannot depend on either one.
+Its core takes a base list, a displacement list, and a callback that answers whether two positions carry the same symbol. The core has no dimension parameter, because the geometry is entirely inside the base list. It has no symbol type, because it only ever asks whether two agree. A core that cannot see either one cannot depend on either one.
 
-**3,421 rows, 465,546 true occurrences, none errored.** Alphabets of 2 to 256 symbols, patterns of 1 to 32 points, 1 to 32 anchors up to and including every point being one, dimensions 1 through 8, a complex alphabet with irrational parts compared over its storage, a rotated point set, a scatter no rectangle covers, three anchor rules that share nothing, and an order check against a permuted base list.
+**3,421 rows, 465,546 true occurrences, none errored.** The rows cover:
+- alphabets of 2 to 256 symbols, patterns of 1 to 32 points, and dimensions 1 through 8;
+- 1 to 32 anchors, up to an anchor at each point;
+- a complex alphabet with irrational parts, compared over its storage;
+- a rotated point set, and a scatter that no rectangle covers;
+- three anchor rules that share nothing, and an order check against a permuted base list.
 
-Occurrences are planted, and they have to be. A pattern of `p` points over `L` symbols occurs by chance about `positions / L^p` times, which is already under one at eight points over sixteen symbols. A row that checked nothing is not evidence that anything passed.
+The bench plants occurrences, and it has to. A pattern of `p` points over `L` symbols occurs by chance about `positions / L^p` times, which is already under one at eight points over sixteen symbols. A row that checked nothing is not evidence that anything passed.
 
 ## bench_scaling, and what it settles
 
-Reads and cycles come from two builds of one source, because counting perturbs the timing it would sit beside. `ORIOR_COUNT_READS` is inert at its default. The timed build is the object it was without the counters.
+Reads and cycles come from two builds of one source, because a count perturbs the time that it would sit beside. `ORIOR_COUNT_READS` is inert at its default. The timed build is the object it was without the counters.
 
 ### The asymptotic question, and what the sweep answers
 
@@ -595,27 +631,29 @@ Reads and cycles come from two builds of one source, because counting perturbs t
 | skewed     | 1.380587 → 1.376459                | 0.013459 → 0.013260         |
 | periodic16 | 1.188197 → 1.187501                | 0.062732 → 0.062500         |
 
-Nothing drifts. The sift is linear in N with a constant that belongs to the distribution. The total work is `O(N)` per needle and the coefficient is fixed by `H2` before the search starts. The small rise in the uniform column is the entropy estimate filling out, from `H2 = 7.9189` at 4 KB to `7.9999` at 4 MB, and the probe rate tracks it to the fourth place.
+Nothing drifts. The sift is linear in N with a constant that belongs to the distribution. The total work is `O(N)` per needle, and `H2` fixes the coefficient before the search starts. The small rise in the uniform column is the entropy estimate as it fills out. It goes from `H2 = 7.9189` at 4 KB to `7.9999` at 4 MB, and the probe rate tracks it to the fourth place.
 
-**Is the histogram bound right?** It is exact where the corpus has no arrangement and it is wrong by a bounded constant where it has one, and in both cases the error is flat in N.
+**Is the histogram bound right?** It is exact where the corpus has no arrangement. It is wrong by a bounded constant where the corpus has one. In both cases the error is flat in N.
 
 - Uniform: predicted `1 + 2^-8 = 1.003906`, measured 1.003923. Nothing survives to verification.
-- Skewed: measured 0.013260 against a predicted 0.011917, a ratio of 1.11 that holds at every length. The excess belongs to the 32 needles instead of the corpus: the survival of a needle is the product of its four anchor symbol probabilities, that product is heavy tailed on a skewed alphabet, and the same 32 needles are used at every N. A fixed sample cannot drift.
-- Periodic16: predicted `2^-16`, measured exactly `1/16`, a ratio converging on 4096.
+- Skewed: measured 0.013260 against a predicted 0.011917, a ratio of 1.11 that holds at every length. The excess belongs to the 32 needles instead of the corpus. The survival of a needle is the product of its four anchor symbol probabilities. That product is heavy tailed on a skewed alphabet, and the bench uses the same 32 needles at each N. A fixed sample cannot drift.
+- Periodic16: predicted `2^-16`, measured exactly `1/16`, a ratio that converges on 4096.
 
-**So the failure is asymptotically well behaved too.** Where the bound breaks it breaks to a constant and not to a growing function of N. The sift stays `O(N)`; it filters less than the histogram promised and it filters by a fixed factor less.
+**So the failure is asymptotically well behaved too.** Where the bound breaks, it breaks to a constant and not to a function of N that grows. The sift stays `O(N)`; it filters less than the histogram promised and it filters by a fixed factor less.
 
 ### Why periodic16 misses by exactly 4096
 
 The ratio converges from above as N grows: 4111, 4100, 4097, 4096, 4096, 4096.
 
-The reason is not that the anchor offsets collide. At a needle length of 64 they are 0, 23, 46 and 53, which are 0, 7, 14 and 5 modulo sixteen, and no two of them agree. The reason is that a corpus of period sixteen is a single orbit under translation. Position `p` carries `p mod 16`. A needle taken at offset `s` therefore has `needle[o] = (s + o) mod 16`, and an alignment at `at` matches that anchor when `(at + o) ≡ (s + o) mod 16`. The offset cancels. Whatever offset an anchor was placed at, it tests `at ≡ s (mod 16)`. Four probes therefore ask one question four times, and one alignment in sixteen survives all of them.
+The reason is not that the anchor offsets collide. At a needle length of 64 they are 0, 23, 46 and 53, which are 0, 7, 14 and 5 modulo sixteen, and no two of them agree. The reason is that a corpus of period sixteen is a single orbit under translation.
+
+Position `p` carries `p mod 16`. A needle taken at offset `s` therefore has `needle[o] = (s + o) mod 16`, and an alignment at `at` matches that anchor when `(at + o) ≡ (s + o) mod 16`. The offset cancels. At any offset, an anchor tests `at ≡ s (mod 16)`. Thus four probes ask one question four times, and one alignment in sixteen survives all of them.
 
 The probe count confirms the mechanism to four places. One probe always runs, it succeeds one time in sixteen, and the three behind it then succeed for certain, which is `1 + 3/16 = 1.1875`. Measured: 1.187501.
 
 ## bench_coherence, the reading taken before the search
 
-The miss above does not have to be met. It can be computed before the search, from one pass over lags that is cheap next to the search itself.
+The miss above is avoidable. A computation before the search finds it, from one pass over lags that is cheap next to the search itself.
 
 Where `k` anchors collapse onto one independent probe, the histogram overstates the filter by exactly `2^((k-1) * H2)`. For four anchors on a corpus of period sixteen at `H2 = 4.0`, that is `2^12 = 4096`.
 
@@ -631,13 +669,13 @@ Where `k` anchors collapse onto one independent probe, the histogram overstates 
 | skewed     | 4                   | 0.011789708    | 0.011789708    | 0.013251748 | 1.1              | 1.12             |
 | periodic16 | 1                   | 0.000015259    | 0.062500000    | 0.062503577 | **4096.2**       | **1.00**         |
 
-The period is recovered with nothing supplied. Each candidate is scored against its own multiples, not by taking the tallest lag: a period of sixteen agrees with itself at 32, 48 and 64 alike, and which of those is tallest is settled by noise. Scoring against multiples is the same reading `measure.periodicity.sequence_period` performs in the Python engine, where it was caught against a period chemistry fixes at three. The two share no code.
+The bench recovers the period with nothing supplied. It scores each candidate against its own multiples, and not by the tallest lag. A period of sixteen agrees with itself at 32, 48 and 64 alike, and noise settles which of those is tallest. A score against multiples is the same reading that `measure.periodicity.sequence_period` performs in the Python engine. There, a period that chemistry fixes at three caught it. The two share no code.
 
-**What this changes about the order of operations.** Coherence is read first and everything downstream follows from it: how many anchors carry information, what spacing retains them off one residue class, and which of the two predictions to believe. Collision entropy is permutation invariant. No bound built from H2 alone can see arrangement, because a corpus and its own shuffle carry identical H2. Coherence is the reading that can, and it takes one pass.
+**What this changes about the order of operations.** Read coherence first, and all that comes after follows from it. That is how many anchors carry information, what spacing keeps them off one residue class, and which of the two predictions to believe. Collision entropy is permutation invariant. No bound built from H2 alone can see arrangement, because a corpus and its own shuffle carry identical H2. Coherence is the reading that can, and it takes one pass.
 
 ### Setting the anchor count from the recovered size
 
-`orior_run` takes the plan and places the anchors the coherence reading calls for. Where a period is found the anchors after the first refute nothing the first did not already refute. The count drops to one.
+`orior_run` takes the plan and places the anchors the coherence reading calls for. Where it finds a period, the anchors after the first refute nothing that the first did not already refute. The count drops to one.
 
 | corpus     | anchors placed | probes per alignment at 4 | at the chosen count | saved     | survivors |
 | ---------- | -------------- | ------------------------- | ------------------- | --------- | --------- |
@@ -645,19 +683,21 @@ The period is recovered with nothing supplied. Each candidate is scored against 
 | skewed     | 4              | 4.000000                  | 4.000000            | 0.0%      | unmoved   |
 | periodic16 | 1              | 1.187511                  | 1.000000            | **15.8%** | unmoved   |
 
-Survivors have to stay put and do. The anchors dropped were refuting nothing. The bench checks it on every row instead of assuming it.
+Survivors have to stay put, and they do. The dropped anchors refuted nothing. The bench checks it on each row, and does not assume it.
 
-**Be clear about the size of this.** Fifteen percent of the probes is a few percent of the search, because the probes are one byte each and the verification behind them reads the whole needle. The reason to read coherence first is not this saving. It is that a corpus with a period cannot be filtered below `1/P` by anchors, however many are placed, and knowing that before the search is the difference between choosing a different discriminator and probing four times over for one bit.
+**Be clear about the size of this.** Fifteen percent of the probes is a few percent of the search. The probes are one byte each, and the verification behind them reads the whole needle. The reason to read coherence first is not this gain. No count of anchors can filter a corpus with a period below `1/P`. Know that before the search, and you choose a different discriminator instead of four probes for one bit.
 
-**What it does not settle.** The periodic corpus here is a clean single orbit, the extreme case. On a clean orbit no anchor spacing helps, since the offset cancels out of the test entirely. A real corpus carries partial coherence, and the collapse would be partial with it. The spacing is computed and reported but not acted on: justifying that needs a partially coherent corpus, and there is not one here. `orior_anchors_for` returns 1 on any corpus that clears the detection floor, where a partially coherent corpus would want a count somewhere between one and four.
+**What it does not settle.** The periodic corpus here is a clean single orbit, the extreme case. On a clean orbit no anchor spacing helps, since the offset cancels out of the test entirely. A real corpus carries partial coherence, and the collapse would be partial with it.
+
+The bench computes and reports the spacing, but does not act on it. A reason for that needs a partially coherent corpus, and there is not one here. `orior_anchors_for` returns 1 on any corpus that clears the detection floor, where a partially coherent corpus would want a count somewhere between one and four.
 
 That is permutation invariance in the open. The histogram sees sixteen symbols at H2 exactly 4.0 and cannot see that the positions are one orbit, and no statistic of that order can.
 
-**The verification floor is an artifact of a small corpus.** At 2789 bytes, one guaranteed occurrence per needle is a large share of the alignments, and the arms converge. At 4 MB the 32 guaranteed occurrences sit in 134 million alignment tests and the floor is gone.
+**The verification floor is an artifact of a small corpus.** At 2789 bytes, one guaranteed occurrence per needle is a large share of the alignments, and the arms converge. At 4 MB the 32 guaranteed occurrences sit in 134 million alignment tests, and the floor goes away.
 
 ## bench_dispatch, which chose the rule the kernel now ships
 
-`bench_dispatch` does not take the documented rule, because the documented rule is wrong. It sweeps both thresholds over every combination instead of scoring the two written by hand, and reports what it finds per corpus as well as overall.
+`bench_dispatch` does not take the documented rule, because the documented rule is wrong. It sweeps both thresholds over each combination, and does not just score the two written by hand. It reports what it finds per corpus, and overall.
 
 | rule                                | picked fastest | cycles given up |
 | ----------------------------------- | -------------- | --------------- |
@@ -667,9 +707,9 @@ That is permutation invariance in the open. The histogram sees sixteen symbols a
 | flatness then length, as documented | 33 of 42       | 153,483,501     |
 | flatness alone                      | 41 of 42       | 1,975,242       |
 
-**The flatness threshold survives the sweep and the needle length ceiling does not.** Every threshold from 0.34 to 0.96 scores identically, because the three corpora read 0.96, 0.33 and 1.00 and nothing lies between them. The 0.85 the kernel carried sits inside that interval and stays. The ceiling of 16 is beaten by having no ceiling: the free order arm is faster on a skewed corpus at every needle length from 4 to 256, by 2.95 times on average and 3.42 times at its widest.
+**The flatness threshold survives the sweep and the needle length ceiling does not.** Every threshold from 0.34 to 0.96 scores identically, because the three corpora read 0.96, 0.33 and 1.00 and nothing lies between them. The 0.85 the kernel carried sits inside that interval and stays. No ceiling beats the ceiling of 16. The free order arm is faster on a skewed corpus at each needle length from 4 to 256. It is 2.95 times faster on average, and 3.42 times at its widest.
 
-Counting rows is the weaker of the two scores and both are printed. A rule that gets a row wrong where the arms differ by one percent has cost one percent, and cycles given up is what a dispatcher exists to minimize. On that score the shipped rule was giving up ninety times what the fixed one gives up.
+A count of rows is the weaker of the two scores, and the bench prints both. A rule that gets a row wrong where the arms differ by one percent costs one percent. Cycles given up is what a dispatcher exists to minimize. On that score the shipped rule gave up ninety times what the fixed one gives up.
 
 Per corpus, for a caller who holds one:
 

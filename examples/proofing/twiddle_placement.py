@@ -252,12 +252,14 @@ def _check():
 
     table, root = table_of(MODULUS, length)
     clean = reading(table, MODULUS)
-    lines.append("  THE CLEAN TABLE, length %s, root %d" % (format(length, ","), root))
-    lines.append("    w_0                        %d" % clean["first"])
-    lines.append("    sum of w_j                 %d" % clean["sum"])
-    lines.append("    sum of w_j squared         %d" % clean["square_sum"])
-    lines.append("    group law, %d pairs       %d failed" % (clean["law_tried"], clean["law_bad"]))
-    lines.append("    a single corruption would escape with chance %.2e" % clean["miss"])
+    lines.extend([
+        "  THE CLEAN TABLE, length %s, root %d" % (format(length, ","), root),
+        "    w_0                        %d" % clean["first"],
+        "    sum of w_j                 %d" % clean["sum"],
+        "    sum of w_j squared         %d" % clean["square_sum"],
+        "    group law, %d pairs       %d failed" % (clean["law_tried"], clean["law_bad"]),
+        "    a single corruption would escape with chance %.2e" % clean["miss"],
+    ])
     if not is_clean(clean):
         lines.append("    THE CLEAN TABLE DOES NOT READ CLEAN")
         failed += 1
@@ -268,7 +270,6 @@ def _check():
     lines.append("  THE SUM IS ZERO AT EVERY POWER THE LENGTH DOES NOT DIVIDE")
     for power in (1, 2, 3, 5, 17):
         got = power_sum(table, MODULUS, power)
-        wanted = 0 if length % power or power < length else None
         ok = got == 0
         lines.append("    power %-3d sum %-12d %s" % (power, got, "zero" if ok else "NOT ZERO"))
         if not ok:
@@ -322,9 +323,11 @@ def _floor():
         drifted = float_sum(length)
         lines.append("    %10s %22d %18.6e" % (format(length, ","), exact, drifted))
 
-    lines.append("")
-    lines.append("  The left column is an integer and it is zero. The right column is a floor, and")
-    lines.append("  anything a fault does below that floor cannot be seen from there at all.")
+    lines.extend([
+        "",
+        "  The left column is an integer and it is zero. The right column is a floor, and",
+        "  anything a fault does below that floor cannot be seen from there at all.",
+    ])
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
 

@@ -206,7 +206,8 @@ extern const char __ehdr_start;
     typedef struct
     {
         EngineErrorType type;
-        EngineModule module;
+        // the part of the engine that raised the error; C has no module keyword, and C++ reads it as a name here
+        EngineModule module; // NOSONAR
         unsigned int site;
         int status;
         const void *execaddr;
@@ -216,7 +217,7 @@ extern const char __ehdr_start;
         const void *frames[ENGINE_ERROR_FRAMES];
     } EngineError;
 
-    static inline void engine_error_raise(EngineError *error, EngineErrorType type, EngineModule module,
+    static inline void engine_error_raise(EngineError *error, EngineErrorType type, EngineModule module, // NOSONAR
                                           unsigned int site, int status, const void *execaddr, const void *evacaddr)
     {
         if (error->type == ENGINE_ERROR_NONE)
@@ -232,7 +233,7 @@ extern const char __ehdr_start;
         }
     }
 
-    ENGINE_NOINLINE_HELPER int engine_error_check(int condition, EngineErrorType type, EngineModule module,
+    ENGINE_NOINLINE_HELPER int engine_error_check(int condition, EngineErrorType type, EngineModule module, // NOSONAR
                                                   unsigned int site, const void *evacaddr, EngineError *error)
     {
         if (condition == 0)
@@ -242,7 +243,7 @@ extern const char __ehdr_start;
         return (condition != 0) ? 1 : 0;
     }
 
-    ENGINE_NOINLINE_HELPER int engine_status_check(int status, EngineModule module, unsigned int site,
+    ENGINE_NOINLINE_HELPER int engine_status_check(int status, EngineModule module, unsigned int site, // NOSONAR
                                                    const void *evacaddr, EngineError *error)
     {
         if (status != 0)
@@ -252,7 +253,7 @@ extern const char __ehdr_start;
         return (status == 0) ? 1 : 0;
     }
 
-    ENGINE_NOINLINE_HELPER int engine_io_check(int condition, EngineModule module, unsigned int site,
+    ENGINE_NOINLINE_HELPER int engine_io_check(int condition, EngineModule module, unsigned int site, // NOSONAR
                                                const void *evacaddr, EngineError *error)
     {
         if (condition == 0)

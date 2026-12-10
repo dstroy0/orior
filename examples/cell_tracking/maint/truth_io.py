@@ -5,6 +5,8 @@ import sys
 
 from compression import zstd
 
+GEFF = ".geff"
+
 SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
                       "build", "data", "source")
 
@@ -86,8 +88,8 @@ def read(path):
 def every(directory):
     held = []
     for name in sorted(os.listdir(directory)):
-        if name.endswith(".geff"):
-            held.append(name[:-len(".geff")])
+        if name.endswith(GEFF):
+            held.append(name[:-len(GEFF)])
     return held
 
 
@@ -100,7 +102,7 @@ def main():
     total_edges = 0
     total_divisions = 0
     for name in names:
-        truth = read(os.path.join(directory, name + ".geff"))
+        truth = read(os.path.join(directory, name + GEFF))
         frames = len(truth.times)
         divisions = len(truth.divisions())
         total_nodes += len(truth.nodes)

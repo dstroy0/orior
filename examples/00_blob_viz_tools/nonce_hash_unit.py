@@ -90,7 +90,7 @@ def leading_zeros(bits):
     return count
 
 
-def matched_null_order(nonce_weight, digest, leading, window, draws, seed):
+def matched_null_order(nonce_weight, leading, window, draws, seed):
     """Local order of units drawn with the same leading zeros: a random nonce, then zeros, then a tail."""
     generator = random.Random(seed)
     scores = []
@@ -123,7 +123,8 @@ def _check():
     flat = sliding_local_order(noise, window)
     say("  solid unit local order %.1f, random unit %.1f: %s"
         % (solid, flat, "solid is more ordered" if solid > 5 * flat else "WRONG WAY"))
-    if not (solid > 5 * flat):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 5 * flat):  # NOSONAR
         say("    FAIL a solid unit is not far above a random one")
         failed += 1
 
@@ -133,7 +134,7 @@ def _check():
     zeros_then_noise = [generator.getrandbits(1) for _ in range(32)] + [0] * 78 + \
         [generator.getrandbits(1) for _ in range(178)]
     live = sliding_local_order(zeros_then_noise, window)
-    band = matched_null_order(16, None, 78, window, 300, 11)
+    band = matched_null_order(16, 78, window, 300, 11)
     say("  a 78-zero unit: local order %.2f, matched null %.2f to %.2f, in band %s"
         % (live, band[0], band[2], band[0] <= live <= band[2]))
     if not (band[0] <= live <= band[2]):
@@ -158,7 +159,7 @@ def main(argv):
     if "--window" in argv:
         window = int(argv[argv.index("--window") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -185,7 +186,7 @@ def main(argv):
         key = (leading, sum(nonce))
         band = band_cache.get(key)
         if band is None:
-            band = matched_null_order(sum(nonce), bits, leading, window, draws, 1000 + leading)
+            band = matched_null_order(sum(nonce), leading, window, draws, 1000 + leading)
             band_cache[key] = band
         excess += live - band[1]
         if live > band[2]:

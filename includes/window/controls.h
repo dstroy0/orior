@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// controls.h: the three window controls at the top menu's right end, minimize, maximize and close: each control a
-// bead of water over its glyph on the table alone, no pane and no shadow under them, and which control the pointer
-// is on (controls.c)
+// controls.h: the three window controls at the right end of the top menu: minimize, maximize and close. Each control
+// is a bead of water over its glyph on the table alone, with no pane and no shadow under them. Also the control that
+// the pointer is on (controls.c)
 #ifndef GUI_WINDOW_CONTROLS_H
 #define GUI_WINDOW_CONTROLS_H
-#include "frame.h"
-#include "palette.h"
 #include "button.h"
 #include "embed_dispatch_layout.h"
+#include "frame.h"
+#include "palette.h"
 
 typedef struct GuiControlsRasterCfg GuiControlsRasterCfg;
 typedef struct GuiControlsCfg GuiControlsCfg;

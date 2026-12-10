@@ -294,7 +294,7 @@
       if (c.length === 3) {
         c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
       }
-      var n = parseInt(c, 16);
+      var n = Number.parseInt(c, 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
 
@@ -305,9 +305,9 @@
 
     function ceilingOf(rows) {
       var max = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
-          var v = Math.abs(rows[r][c]);
+      for (var row of rows) {
+        for (var cell of row) {
+          var v = Math.abs(cell);
           if (v > max) {
             max = v;
           }
@@ -353,9 +353,8 @@
     function restless(rows) {
       var total = 0;
       var count = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
-          var v = rows[r][c];
+      for (var row of rows) {
+        for (var v of row) {
           if (type.signed) {
             total += v * v;
           } else {

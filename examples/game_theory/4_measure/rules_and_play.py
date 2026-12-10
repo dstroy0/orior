@@ -69,7 +69,10 @@ def pairing(black, white, games):
         final = positions[-1]
         live.append(clumping(final))
         null.append(statistics.fmean(clumping(scattered(final, draw)) for draw in range(DRAWS)))
-        won += 1.0 if counts[0] > counts[1] else (0.5 if counts[0] == counts[1] else 0.0)
+        if counts[0] > counts[1]:
+            won += 1.0
+        elif counts[0] == counts[1]:
+            won += 0.5
     return statistics.fmean(live), statistics.fmean(null), won / games
 
 

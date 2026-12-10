@@ -63,6 +63,8 @@ import arm_draw
 import boundary_read
 import sphere_field
 
+FAILED_TAIL = "\n\n%d check(s) failed\n"
+
 TAU = 2.0 * math.pi
 
 # Sizes the shipped nulls run at. Small enough to run in a second, large enough that a floor
@@ -182,12 +184,12 @@ def null_torsion_under_whole_turn():
     points = boundary_read.ring_place(RINGS, WIDTH)
     angles = boundary_read.as_angles(points)
     live = a_lit_set(RINGS * WIDTH)
-    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP), TOP)
+    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP))
     worst = 0.0
     for turns in (1, 2, 3):
         moved = rotated_by_rings(live, turns * WIDTH)
         table = boundary_read.complex_coefficients(angles, moved, TOP)
-        got = boundary_read.turn_between(base, boundary_read.torsion(table, TOP))
+        got = boundary_read.turn_between(base, boundary_read.torsion(table))
         if got is None:
             return float("nan")
         worst = max(worst, abs(wrapped(got)))
@@ -199,11 +201,11 @@ def known_torsion_recovers_the_angle():
     points = boundary_read.ring_place(RINGS, WIDTH)
     angles = boundary_read.as_angles(points)
     live = a_lit_set(RINGS * WIDTH)
-    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP), TOP)
+    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP))
     worst = 0.0
     for steps in (1, 2, 5, 8, 13, 17):
         table = boundary_read.complex_coefficients(angles, rotated_by_rings(live, steps), TOP)
-        got = boundary_read.turn_between(base, boundary_read.torsion(table, TOP))
+        got = boundary_read.turn_between(base, boundary_read.torsion(table))
         if got is None:
             return float("nan")
         worst = max(worst, abs(wrapped(got - TAU * steps / float(WIDTH))))
@@ -274,12 +276,13 @@ NULLS = (
 
 def floors():
     """Every shipped null, measured now, as {name: residual}."""
-    return dict((name, run()) for name, _, run in NULLS)
+    return {name: run() for name, _, run in NULLS}
 
 
 def quantize(value, floor):
     """Snap a value to its floor. Anything under the grain reads as no move at all."""
-    if floor <= 0.0 or not (floor == floor):
+    # only a NaN is not equal to itself
+    if floor <= 0.0 or not (floor == floor):  # NOSONAR
         return value
     return round(value / floor) * floor
 
@@ -321,16 +324,18 @@ def _check():
     caught, quiet = self_test()
     say("    a move that is not a null, declared as one   %.3e" % caught)
     say("    a move that is a null                        %.3e" % quiet)
-    if not (caught > 1e-3):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (caught > 1e-3):  # NOSONAR
         say("  FAIL the harness did not catch a move that is not a null")
         failed += 1
-    if not (quiet < 1e-12):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (quiet < 1e-12):  # NOSONAR
         say("  FAIL the harness reported a genuine null as a move")
         failed += 1
     if failed:
         say("")
         say("  floors withheld, since the harness has not displayed it works")
-        sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+        sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
         return failed
 
     if quiet == 0.0:
@@ -349,7 +354,7 @@ def _check():
         failed += 1
         say("")
         say("  floors withheld, since the harness has not displayed it works")
-        sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+        sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
         return failed
     say("")
 
@@ -370,7 +375,8 @@ def _check():
     say("  a known answer, which is a different question from a null")
     known = known_torsion_recovers_the_angle()
     say("    torsion recovers a known angle to %.3e radians" % known)
-    if not (known < 1e-9):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (known < 1e-9):  # NOSONAR
         say("  FAIL torsion did not recover the angle it was given")
         failed += 1
     say("")
@@ -391,7 +397,7 @@ def _check():
         say("    a share moving by less than %.3e is a null permutation" % grain)
     say("    live_modes takes its floor as an argument. Hand it the spectrum figure above")
 
-    sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+    sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
     return failed
 
 

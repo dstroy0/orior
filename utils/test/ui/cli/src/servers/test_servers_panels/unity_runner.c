@@ -5,12 +5,32 @@
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/plugins/plugins.h"
+#include "ui/cli/src/servers/servers_internal.h"
+#include "ui/cli/src/servers/servers_panels_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_definition_is_the_declaration_the_hover_shows_first(void);
+extern void test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes(void);
+extern void test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further(void);
+extern void test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not(void);
+extern void test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes(void);
+extern void test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii(void);
+extern void test_the_hover_lingers_where_the_pointer_leaves_its_word_and_stays_where_it_comes_back(void);
+extern void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answer(void);
+extern void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarations(void);
+extern void test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_while_the_tree_walks(void);
+extern void test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_thread_takes_one(void);
+extern void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_and_a_name(void);
+extern void test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head(void);
+extern void test_the_walk_reads_its_lines_a_chunk_at_a_time_and_no_further_than_its_max(void);
+extern void test_a_run_past_its_line_or_past_a_words_bytes_is_no_word(void);
+extern void test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files_own_language(void);
+extern void test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations(void);
 
 
 /*=======Mock Management=====*/
@@ -82,13 +102,61 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_definition_is_the_declaration_the_hover_shows_first");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_hover_lingers_where_the_pointer_leaves_its_word_and_stays_where_it_comes_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarations");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_while_the_tree_walks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_thread_takes_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_and_a_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_walk_reads_its_lines_a_chunk_at_a_time_and_no_further_than_its_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_past_its_line_or_past_a_words_bytes_is_no_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files_own_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_panels/test_servers_panels.c");
-  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 78);
+  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 466);
+  run_test(test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes, "test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes", 502);
+  run_test(test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further, "test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further", 539);
+  run_test(test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not, "test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not", 588);
+  run_test(test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes, "test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes", 658);
+  run_test(test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii, "test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii", 701);
+  run_test(test_the_hover_lingers_where_the_pointer_leaves_its_word_and_stays_where_it_comes_back, "test_the_hover_lingers_where_the_pointer_leaves_its_word_and_stays_where_it_comes_back", 732);
+  run_test(test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answer, "test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answer", 814);
+  run_test(test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarations, "test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarations", 862);
+  run_test(test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_while_the_tree_walks, "test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_while_the_tree_walks", 902);
+  run_test(test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_thread_takes_one, "test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_thread_takes_one", 940);
+  run_test(test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_and_a_name, "test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_and_a_name", 971);
+  run_test(test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head, "test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head", 1034);
+  run_test(test_the_walk_reads_its_lines_a_chunk_at_a_time_and_no_further_than_its_max, "test_the_walk_reads_its_lines_a_chunk_at_a_time_and_no_further_than_its_max", 1080);
+  run_test(test_a_run_past_its_line_or_past_a_words_bytes_is_no_word, "test_a_run_past_its_line_or_past_a_words_bytes_is_no_word", 1100);
+  run_test(test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files_own_language, "test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files_own_language", 1119);
+  run_test(test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations, "test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations", 1133);
 
   return UNITY_END();
 }

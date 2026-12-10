@@ -42,6 +42,7 @@ case "$(uname -s)" in
         fi
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
         ;;
+    *) ;;
 esac
 
 # the answer key: the tagged monolith built once, and its listing
@@ -70,6 +71,7 @@ OBJECTS=()
 for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$HERE/sass_target.cu"; do
     case "$(basename "$source")" in
         asm_printer_*.cu | codegen*.cu) continue ;;
+        *) ;;
     esac
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then

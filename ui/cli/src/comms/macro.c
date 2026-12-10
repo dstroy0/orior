@@ -653,7 +653,7 @@ static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
         char head[64];
         VerbaLinea count = {head, sizeof(head), 0ULL};
         cli_message_put(
-            &(CliMessageCfg){.id = ((s_macros.ran == 1ULL)) ? "macro.step-every-host" : "macro.steps-every-host",
+            &(CliMessageCfg){.id = (s_macros.ran == 1ULL) ? "macro.step-every-host" : "macro.steps-every-host",
                              .out = &count,
                              .number_names = (const char *const[]){"ran"},
                              .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.ran)},

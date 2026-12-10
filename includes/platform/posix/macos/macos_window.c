@@ -1159,6 +1159,11 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
         system_send(workspace, "notificationCenter"), system_selector("addObserver:selector:name:object:"),
         system->delegate, system_selector("motionChanged:"),
         NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, (id)NULL);
+    // the change of the light or dark scheme comes to the same delegate from the center of notes of every program
+    ((void (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
+        system_send(system_class("NSDistributedNotificationCenter"), "defaultCenter"),
+        system_selector("addObserver:selector:name:object:"), system->delegate, system_selector("motionChanged:"),
+        system_string("AppleInterfaceThemeChangedNotification"), (id)NULL);
     system_send_bool(system_application(), "activateIgnoringOtherApps:", YES);
     system_window_shown(system);
     if (args->place->maximized)
@@ -1494,6 +1499,17 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
     (void)args;
     const id workspace = system_send(system_class("NSWorkspace"), "sharedWorkspace");
     return system_bool(workspace, "accessibilityDisplayShouldReduceMotion") ? 1 : 0;
+}
+
+int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+{
+    (void)args;
+    // The reader's defaults hold AppleInterfaceStyle only for the dark scheme, as the word Dark
+    const id pool = system_pool_open();
+    const id defaults = system_send(system_class("NSUserDefaults"), "standardUserDefaults");
+    const id style = system_send_id(defaults, "stringForKey:", system_string("AppleInterfaceStyle"));
+    system_pool_close(pool);
+    return style == (id)NULL;
 }
 
 // The own surface of a pointer on macOS: a window of no border at the cursor's level over every window. It is clear

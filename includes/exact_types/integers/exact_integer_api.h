@@ -93,6 +93,27 @@ extern "C"
                                           OriorExactInteger *result);
 
     /**
+     * @brief Sets an integer to the value of a signed 64 bit number.
+     *
+     * @param[in]  number The value.
+     * @param[out] value  Integer to set [BORROWS].
+     * @note Each number fits, the least number -2^63 too.
+     */
+    void orior_exact_from_i64(embed_i64 number, OriorExactInteger *value);
+
+    /**
+     * @brief Multiplies an integer by two raised to a power, which moves its bits up.
+     *
+     * @param[in,out] value Integer to shift [BORROWS].
+     * @param[in]     bits  How many bits to move the magnitude up.
+     * @return              ORIOR_EXACT_OK, or ORIOR_EXACT_WILL_NOT_FIT where the result needs more bits than the
+     *                      width holds.
+     * @note The sign stays. Zero stays zero.
+     * @note On an error the call does not change `value`.
+     */
+    OriorExactStatus orior_exact_shift_left(OriorExactInteger *value, embed_u32 bits);
+
+    /**
      * @brief Multiplies two integers.
      *
      * @param[in]  left   First factor [BORROWS].

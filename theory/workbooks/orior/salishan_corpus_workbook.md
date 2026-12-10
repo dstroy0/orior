@@ -42,7 +42,7 @@ the paper states in its ops header, or the one recorded in `paper_config.PAPERS`
 extracted before ops files existed, or the language of 70% or more of the paper's own placed form rows.
 
 Salish form rows placed, by branch: Northern Interior 10,585; Central 9,755; Nuxalk 2,993; Southern
-Interior 2,500; Tsamosan 332; Tillamook 52. 209 form rows stay unplaced. Max carry a label for a group
+Interior 2,500; Tsamosan 332; Tillamook 52. 209 form rows stay unplaced. The majority carry a label for a group
 ("Salish" 82, "Interior Salish" 23) or a language outside the family cited in a typological comparison;
 14 name a person in a paper that states no language. 6,343 segmentation rows pair with a gloss row. The
 tables are weighted toward modern syntax and semantics papers, and it matters for every entry below:

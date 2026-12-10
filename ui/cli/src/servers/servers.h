@@ -141,6 +141,53 @@ typedef struct
     unsigned long long to;
 } CliHoverPanel;
 
+// The max hints that the panels keep, and the max bytes of a hint's text with its end. Then what a hint names: any
+// other thing, a type, or a parameter. Then the hints that the window asks for, as bits: the types, and the names of
+// the parameters
+#define CLI_HINTS_MAX 1024u
+#define CLI_HINT_TEXT 64u
+#define CLI_HINT_OTHER 0u
+#define CLI_HINT_TYPE 1u
+#define CLI_HINT_PARAMETER 2u
+#define CLI_HINTS_TYPES 1u
+#define CLI_HINTS_PARAMETERS 2u
+
+// One hint, a text that the editor shows in the text and not in it. It has its line and the column in UTF-16 units
+// that it comes before. Then its type and the cells that it takes, with a cell for each space about it. Then whether
+// a space comes before it, and its text of `length` bytes with its end
+typedef struct
+{
+    unsigned long long line;
+    unsigned long long col;
+    unsigned int type;
+    unsigned int cells;
+    int before;
+    unsigned int length;
+    char text[CLI_HINT_TEXT];
+} CliHint;
+
+// The hints that the panels show: the key of the view that they are for, and their count. The hints are in the order
+// of their places, by line and then by column
+typedef struct
+{
+    char key[CLI_NAME_MAX_LEN];
+    unsigned int count;
+    CliHint hint[CLI_HINTS_MAX];
+} CliHintsShown;
+
+// The hints that the server of the file at `path` gives on the lines `from` to `to` (servers_hints.c). Each goes to
+// `each_hinted` with `context`. A file that its server gets as slices gets none from it. 1 where the server answered,
+// else 0
+typedef struct
+{
+    const char *path;
+    unsigned int from;
+    unsigned int to;
+    void (*each_hinted)(const CliHintedCfg *args);
+    void *context;
+} CliServersHintsCfg;
+int cli_servers_hints(const CliServersHintsCfg *args);
+
 // the rows of the completion's list displayed at once
 #define CLI_COMPLETION_ROWS 10u
 
@@ -204,7 +251,13 @@ typedef struct
     CliCompletionPanel *panel;
     unsigned int row;
     CliCompletionRow *out;
+    unsigned int hints;
 } CliServersPanelsCfg;
+// The hints that the window asks for, `hints` as CLI_HINTS_TYPES and CLI_HINTS_PARAMETERS set them, 0 for none. The
+// panels ask for them on the lines about the view displayed, once the view rests (servers_panels_hints.c). Then the
+// hints that they show
+void cli_servers_panels_hints_want(const CliServersPanelsCfg *args);
+const CliHintsShown *cli_servers_panels_hints(void);
 void cli_servers_panels_begin(const CliServersPanelsCfg *args);
 void cli_servers_panels_end(void);
 void cli_servers_panels_hide(void);

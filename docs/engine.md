@@ -4,11 +4,11 @@ The engine is the machine every measurement runs on.
 
 - The C code is under [`src/cu/`](https://github.com/dstroy0/orior/tree/main/src/cu), and so is its device code.
 - Its simulations are under [`src/sims/`](https://github.com/dstroy0/orior/tree/main/src/sims).
-- [engine_table.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/engine/engine_table.md) describes it part by part: what each part computes, the exact math it follows, what it does today, what it still needs, every idea tried, its status, and the next step.
+- [engine_table.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/engine/engine_table.md) describes it part by part. For each part it gives what the part computes, its exact math, what it does today and what it still needs. It also gives each idea tried, the status of the part, and the next step.
 
-**The engine is not tuned for any one size.** No size, spacing, order, window, width, cell count or voxel count is built into it. Each one either comes with the request or is read from the data. The engine is exact at every size its words can hold. When a word is too narrow, it says so (a request error, or `needed_bits`) and never rounds.
+**The engine has no tune for any one size.** No size, spacing, order, window, width, cell count or voxel count is part of it. Each one either comes with the request or comes from a read of the data. The engine is exact at every size its words can hold. When a word is too narrow, it says so (a request error, or `needed_bits`) and never rounds.
 
-A sample is stored as 16-bit lanes along the axes (t, z, y, x). The whole object under examination is stored as one whole number. Every value is a whole number (in ℤ), and nothing is rounded.
+The engine stores a sample as 16-bit lanes along the axes (t, z, y, x). It stores the whole object under examination as one whole number. Each value is a whole number (in ℤ), and nothing rounds.
 
 | step        | from → to               | what happens                                                                                        |
 | ----------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
@@ -74,7 +74,7 @@ The k-files are the file types the compiler reads and writes.
 | `.g`   | gnascor high order language             | semantic plain language, plus the shortcut operators |
 | `.gsm` | gnascor assembly language               | the same program with the switch thrown              |
 
-**A file is named `<concept or thing>.<filetype>`.** The first part says what it is about, and the suffix says what type of file it is.
+**The name of a file is `<concept or thing>.<filetype>`.** The first part says what it is about, and the suffix says what type of file it is.
 
 - `sass.krs` is how to write SASS.
 - `sm_86.krs` is the operations ruleset for sm_86, and it goes with `sm_86.kdm`.
@@ -91,13 +91,13 @@ Files with the same first part belong together, whatever that first part is. `pa
 5. the member tables and names;
 6. EOF.
 
-Every file the engine writes is checked by reading it back. Pixels are checked voxel by voxel against a second read of the source, and every part is checked against its seal. Integer lifting can always be reversed exactly.
+The engine checks each file that it writes with a read back. It checks pixels voxel by voxel against a second read of the source, and each part against its seal. An integer lift always reverses exactly.
 
-The engine can read zarr v2/v3/N5 with every codec, TIFF, HDF5, npy/npz, NRRD, NIfTI, DICOM, zip and `.stack`. It can write the crystal back out in any of these source formats: the DICOM zip (byte for byte, from the side bytes), npy, NIfTI, TIFF and zarr.
+The engine can read zarr v2/v3/N5 with every codec, TIFF, HDF5, npy/npz, NRRD, NIfTI, DICOM, zip and `.stack`. It can write the crystal back out in any of these source formats: the DICOM zip, npy, NIfTI, TIFF and zarr. The DICOM zip comes back byte for byte, from the side bytes.
 
 ## Compression
 
-The true floor for a set of data is its Kolmogorov complexity, K(x): the length of the shortest program that prints it. K can't be computed, and it can't be measured directly. What can be measured is a ladder of bounds. Each one is exact for a named type of coder, and each is lower than the one before because the coder is allowed to see more. [compression_table.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/compression/compression_table.md) gives the ladder for each set.
+The true floor for a set of data is its Kolmogorov complexity, K(x): the length of the shortest program that prints it. Nobody can compute K, or measure it directly. What a measurement can reach is a ladder of bounds. Each one is exact for a named type of coder. Each is lower than the one before, because its coder may see more. [compression_table.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/compression/compression_table.md) gives the ladder for each set.
 
 | rung | the bound                        | exact for                                                                   |
 | ---- | -------------------------------- | --------------------------------------------------------------------------- |
@@ -109,7 +109,7 @@ The true floor for a set of data is its Kolmogorov complexity, K(x): the length 
 | F4   | the noise floor                  | every coder: what is left of one frame after all structure is taken         |
 | F5   | the integrated noise functionals | a coder driven by the functionals' exact counts                             |
 
-Each bound is a whole number of bits: the bit length of an exact whole number. Stating it takes no logarithm and no floating point.
+Each bound is a whole number of bits: the bit length of an exact whole number. A statement of it takes no logarithm and no floating point.
 
 | set                                    | `.kcr` bytes               | of raw | status   |
 | -------------------------------------- | -------------------------- | ------ | -------- |
@@ -122,7 +122,7 @@ Every crystal is rebuilt exactly: voxel for voxel, pixel for pixel and node for 
 
 ## The transforms
 
-The engine has a large set of transforms. A transform turns the object into a different representation and, when it can be reversed, turns it back. All of them use exact whole numbers. Any transform that can be reversed gives back the input exactly, to the bit, after a round trip.
+The engine has a large set of transforms. A transform turns the object into another representation and, when it is reversible, turns it back. All of them use exact whole numbers. Any reversible transform gives back the input exactly, to the bit, after a round trip.
 
 **The number-theoretic transform.** This is one transform modulo the prime 998244353. It is the exact stand-in for the Fourier transform: it never forms a floating-point number and never approximates a root of unity.
 
@@ -130,28 +130,28 @@ The engine has a large set of transforms. A transform turns the object into a di
 - `ntt_double_transform_inverts.py` shows that the transform applied twice is a reflection. So the transform is its own inverse, apart from a reversal and a scale.
 - `ntt_twiddle_certificate.py` certifies the prime, the primitive root and the order the transform rests on.
 
-**Layout and space-filling maps.** Every render layout matches each cell index to exactly one place, computed in whole numbers. `bench_raster` checks that no two cells ever land in the same place. There are four layouts for a sheet (rows, serpentine, columns, diagonal) and four for a volume (slabs, boustrophedon, Morton, helix). The grouping step uses the same idea for reading: a Morton interleave and a Hilbert curve can flatten any number of dimensions into one, without being told the shape.
+**Layout and space-filling maps.** Every render layout matches each cell index to exactly one place, computed in whole numbers. `bench_raster` checks that no two cells ever land in the same place. There are four layouts for a sheet (rows, serpentine, columns, diagonal) and four for a volume (slabs, boustrophedon, Morton, helix). The group step uses the same idea for a read. A Morton interleave and a Hilbert curve can flatten any number of dimensions into one, with no word about the shape.
 
 **Representation embeddings.**
 
 - A file stored row by row goes back into the flat image it came from, given its width.
-- Re-seating renumbers the alphabet so its values are spread as little as any numbering allows.
+- A re-seat renumbers the alphabet, and spreads its values as little as any numbers allow.
 - Exact decimal input retains every digit the source wrote, as a pair of whole numbers, and never forms a floating-point number.
-- A Gray-coded embedding places any body of text as points in a binary volume, with one bit changing between neighbors.
+- A Gray-coded embedding places any body of text as points in a binary volume, with a change of one bit between neighbors.
 
 **Exact codes.**
 
 - A redundant residue number system stores a whole number as its residues over moduli that share no factors. The Chinese remainder theorem reconstructs it, and the extra moduli let it detect errors.
 - Hamming(7,4) stores four data bits as seven and corrects any single flipped bit.
 
-**Reference backgrounds.** A max-entropy background is built by a transform that removes one property.
+**Reference backgrounds.** A transform that removes one property builds a max-entropy background.
 
 - A permutation or a block shuffle draws the baseline the whole engine measures against.
 - A phase fold groups positions that match modulo a period, and puts them back together.
 - A windowed median and a self-similar context map each build a background, one by nearness and the other by shared context.
 
-**The image transform program.** [`theory/theory/image_transforms`](https://github.com/dstroy0/orior/tree/main/theory/theory/image_transforms) is a research paper on exact image transforms: translation, rotation with scale and perspective, observed motion, and waves on a surface. Translation is built, and it is the number-theoretic transform above. The others are described in the research paper but not yet built, and the paper says which is which.
+**The image transform program.** [`theory/theory/image_transforms`](https://github.com/dstroy0/orior/tree/main/theory/theory/image_transforms) is a research paper on exact image transforms: translation, rotation with scale and perspective, observed motion, and waves on a surface. Translation exists, and it is the number-theoretic transform above. The research paper describes the others, which do not exist yet, and the paper says which is which.
 
-The full set lives one per file under `archive/src/python/` and in the C renderer. The workbook records what each one has been displayed to do. A fair count is eleven families of transforms that can be reversed, or seventeen if each render layout is counted on its own, along with several one-way maps.
+The full set lives one per file under `archive/src/python/` and in the C renderer. The workbook records what each one showed it can do. A fair count is eleven families of reversible transforms, or seventeen with a count of each render layout on its own. There are also several one-way maps.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
