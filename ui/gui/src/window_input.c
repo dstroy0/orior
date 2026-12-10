@@ -256,6 +256,14 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         }
+        // a press on a review's row goes to the row's file at its line
+        char went[CLI_PATH_MAX_LEN];
+        unsigned int line = 0u;
+        if (gui_reviewview_went(went, &line))
+        {
+            const CliPosition place = {line, 0ULL};
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = went, .place = &place);
+        }
         window->pending = 1;
         break;
     }

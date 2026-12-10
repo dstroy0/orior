@@ -57,9 +57,10 @@ typedef struct
     unsigned int count;
 } CliReviewPiece;
 
-// A review: the files, their texts, the pieces, their texts and calls, and the files named apart. The texts and the
-// calls are in one cell at their max, and the comparison's capacity is a cell of cli_review_compared_bytes(). The code
-// takes each for one review, and gives each back before that review ends
+// A review: the files, their texts, the pieces, their texts and calls, and the files named apart. The files' texts are
+// in a cell of their size. The pieces' texts and the calls are in one cell, the texts at cli_review_texts_bytes() and
+// the calls at their max. The comparison's capacity is a cell of cli_review_compared_bytes(). The code takes each for
+// one review, and gives each back before that review ends
 typedef struct CliReview
 {
     void *compared;
@@ -93,6 +94,8 @@ int cli_review_text_add(const CliReviewLineCtx *args);
 void cli_review_compare(CliReview *review);
 // the bytes that the comparison's capacity takes
 unsigned long long cli_review_compared_bytes(void);
+// the most bytes that the comparison of the review's files puts in the pieces' texts (review_compare.c)
+unsigned long long cli_review_texts_bytes(const CliReview *review);
 
 // `length` bytes of `text` with the whitespace at either end left off (review_text.c)
 void cli_review_trim(const CliReviewTextLengthTypeCtx *args);

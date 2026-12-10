@@ -1170,6 +1170,25 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "review-structure"))
+    {
+        // The change of the tree against its last commit, reviewed by its structure over the editor. A word names a
+        // commit, whose change against its first parent the review shows
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        ran = EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = cli_command_line_root(),
+                         .commit = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg);
+        if (ran)
+        {
+            EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_reviewview_table,
+                       .frame = &window->frame);
+        }
+        else if (mmgr_line_finish(&err_msg) != 0ULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_comms_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {

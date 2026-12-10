@@ -572,6 +572,54 @@ static void cli_moves(CliReview *review)
     }
 }
 
+// The declarations of one side as the count reads them: how many, and the bytes of their names and types, each with
+// its zero
+typedef struct
+{
+    unsigned long long decls;
+    unsigned long long bytes;
+} CliDeclsCounted;
+
+static void cli_declare_counted(const CliDeclaredCfg *args)
+{
+    CliDeclsCounted *const counted = (CliDeclsCounted *)args->context;
+    counted->decls += 1ULL;
+    counted->bytes += args->length + cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES}) + 2ULL;
+}
+
+// The declarations come in the order of their lines. Thus the texts of a side's declarations and its head do not
+// overlap, and all of them together hold no more bytes than the side. Each has its zero. A side's declarations put
+// their names and types in the texts. Each piece of a declaration puts its path there too. A file puts its empty text
+// there once
+unsigned long long cli_review_texts_bytes(const CliReview *review)
+{
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at < review->files; at += 1u)
+    {
+        const CliReviewFile *const file = &review->file[at];
+        const char *const path = review->text + file->path;
+        if (!EMBED_CALL(cli_symbols_path_name.reads, CliSymbolsPathNameCfg, .path = path))
+        {
+            continue;
+        }
+        bytes += 1ULL;
+        for (unsigned int side = 0u; side < 2u; side += 1u)
+        {
+            const int has = (side == 0u) ? file->has_was : file->has_now;
+            const char *const text = has ? (review->text + ((side == 0u) ? file->was : file->now)) : "";
+            const unsigned long long size = has ? ((side == 0u) ? file->was_size : file->now_size) : 0ULL;
+            const char *const side_path = (side == 0u) ? (review->text + file->was_path) : path;
+            CliDeclsCounted counted = {0ULL, 0ULL};
+            EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = side_path, .text = text,
+                       .size = size, .each_declared = cli_declare_counted, .context = &counted);
+            const unsigned long long path_bytes =
+                cellul.len(&(CatenaFinitaCfg){.src = side_path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+            bytes += size + counted.decls + 1ULL + counted.bytes + (counted.decls * path_bytes);
+        }
+    }
+    return bytes;
+}
+
 // capacity made for one call more. 1, or 0 where the review contains the max or the pool refuses the cell
 static int compare_call_capacity(const CliReview *review)
 {
