@@ -252,6 +252,7 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
     const float matrix[6] = {font_scale, 0.0f, shear, font_scale, 0.0f, 0.0f};
     s_work_state->contours.points = 0u;
     s_work_state->contours.contours = 0u;
+    s_work_state->contours.matrices = 0u;
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = &s_work_state->contours);
     CliCachedGlyph *const cached = &s_typefaces->glyphs[bucket];

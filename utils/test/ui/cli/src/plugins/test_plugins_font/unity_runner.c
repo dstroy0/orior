@@ -12,6 +12,7 @@ extern void tearDown(void);
 extern void test_a_font_that_declares_a_right_past_reads_is_refused(void);
 extern void test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason(void);
 extern void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void);
+extern void test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character(void);
 extern void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void);
 
 
@@ -88,6 +89,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_font_that_declares_reads_alone_reads_as_a_kept_program");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part");
       UNITY_PRINT_EOL();
       return 0;
@@ -99,7 +102,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_font_that_declares_a_right_past_reads_is_refused, "test_a_font_that_declares_a_right_past_reads_is_refused", 43);
   run_test(test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason, "test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason", 57);
   run_test(test_a_font_that_declares_reads_alone_reads_as_a_kept_program, "test_a_font_that_declares_reads_alone_reads_as_a_kept_program", 69);
-  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 81);
+  run_test(test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character, "test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character", 81);
+  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 107);
 
   return UNITY_END();
 }

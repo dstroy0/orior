@@ -391,58 +391,6 @@ EMBED_INLINE float glyphs_darkening(const GlyphsCtx *args)
     return GUI_DARKEN_MAX + ((GUI_DARKEN_MIN - GUI_DARKEN_MAX) * along);
 }
 
-// the strokes of the contours, expanded by `reach` pixels a side. Each point moves along the miter of the normals of
-// its two edges, to the side away from the ink. The ink lies to the right of the travel of a contour, as TrueType
-// winds it with y up.
-//
-// An outer contour grows and a counter shrinks, and both make the stroke wider. At a sharp turn, the miter stops at
-// twice the reach
-EMBED_INLINE void glyphs_darken(const GlyphsCtx *args)
-{
-    unsigned int first = 0u;
-    for (unsigned int contour = 0u; contour < args->contours->contours; contour += 1u)
-    {
-        const unsigned int end = args->contours->end[contour];
-        const unsigned int count = (end > first) ? end - first : 0u;
-        if (count < 3u)
-        {
-            first = end;
-            continue;
-        }
-        float moved_x[FONT_OUTLINE_POINTS];
-        float moved_y[FONT_OUTLINE_POINTS];
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            const unsigned int here = first + at;
-            const unsigned int before = first + ((at + count - 1u) % count);
-            const unsigned int after = first + ((at + 1u) % count);
-            float in_x = args->contours->x[here] - args->contours->x[before];
-            float in_y = args->contours->y[here] - args->contours->y[before];
-            float out_x = args->contours->x[after] - args->contours->x[here];
-            float out_y = args->contours->y[after] - args->contours->y[here];
-            const float in_length = arith_root_f32((in_x * in_x) + (in_y * in_y));
-            const float out_length = arith_root_f32((out_x * out_x) + (out_y * out_y));
-            in_x = (in_length > 0.0f) ? in_x / in_length : 0.0f;
-            in_y = (in_length > 0.0f) ? in_y / in_length : 0.0f;
-            out_x = (out_length > 0.0f) ? out_x / out_length : 0.0f;
-            out_y = (out_length > 0.0f) ? out_y / out_length : 0.0f;
-            // each edge's normal to the left of its travel, away from the ink, and their miter
-            const float normal_x = -(in_y + out_y);
-            const float normal_y = in_x + out_x;
-            const float dot = 1.0f + (in_x * out_x) + (in_y * out_y);
-            const float scale = (dot > 0.5f) ? (2.0f * args->reach) / dot : 4.0f * args->reach;
-            moved_x[at] = args->contours->x[here] + (normal_x * scale * 0.5f);
-            moved_y[at] = args->contours->y[here] + (normal_y * scale * 0.5f);
-        }
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            args->contours->x[first + at] = moved_x[at];
-            args->contours->y[first + at] = moved_y[at];
-        }
-        first = end;
-    }
-}
-
 // the coverage, lifted through the gamma of the blend. The code raises each share of 255 to one over GUI_TEXT_GAMMA,
 // in a table made once. That brings the partly covered edge pixels of a stroke up toward its whole pixels. The text
 // then reads crisper and bolder
@@ -469,7 +417,7 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
 {
     GuiMask *mask_bits = args->mask_bits;
     FontMask measured;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours,
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .reach = args->reach,
                .mask_bits = &measured, .cover = NULL, .capacity = 0ULL);
     mask_bits->width = 0u;
     mask_bits->height = 0u;
@@ -502,8 +450,9 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
         return 0;
     }
     FontMask drawn;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .mask_bits = &drawn,
-               .cover = floats, .capacity = capacity, .scratch = floats + capacity, .scratch_bytes = scratch_bytes);
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .reach = args->reach,
+               .mask_bits = &drawn, .cover = floats, .capacity = capacity, .scratch = floats + capacity,
+               .scratch_bytes = scratch_bytes);
     for (unsigned long long at = 0ULL; at < (drawn.width * drawn.height); at += 1ULL)
     {
         // a coverage from 0 to 1 by 255, rounded, is a byte
@@ -718,13 +667,12 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
     GuiCachedGlyph *const entry = &made;
     args->glyphs->contours->points = 0u;
     args->glyphs->contours->contours = 0u;
+    args->glyphs->contours->matrices = 0u;
     const float matrix[6] = {scale, 0.0f, 0.0f, scale, 0.0f, 0.0f};
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = args->glyphs->contours);
-    EMBED_CALL(glyphs_darken, GlyphsCtx, .contours = args->glyphs->contours,
-               .reach = EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = size));
     if (!EMBED_CALL(glyphs_rasterize, GlyphsCtx, .glyphs = args->glyphs, .glyphs_read = args->glyphs,
-                    .mask_bits = &entry->mask_bits))
+                    .mask_bits = &entry->mask_bits, .reach = EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = size)))
     {
         return NULL;
     }
@@ -775,15 +723,15 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
     const float advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
     glyphs->contours->points = 0u;
     glyphs->contours->contours = 0u;
+    glyphs->contours->matrices = 0u;
     // the outline moves right a quarter of a pixel for each place
     const float matrix[6] = {scale, 0.0f, 0.0f, scale, (float)phase * 0.25f, 0.0f};
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = glyphs->contours);
-    EMBED_CALL(glyphs_darken, GlyphsCtx, .contours = glyphs->contours,
-               .reach = EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = args->size));
+    const float reach = EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = args->size);
     FontMask measured;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = glyphs->contours, .mask_bits = &measured,
-               .cover = NULL, .capacity = 0ULL);
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = glyphs->contours, .reach = reach,
+               .mask_bits = &measured, .cover = NULL, .capacity = 0ULL);
     // an advance in pixels is a few hundred at the most, far inside 16.16
     const embed_i32 fixed_advance = (embed_i32)((advance * 65536.0f) + 0.5f);
     if (measured.width == 0ULL)
@@ -806,8 +754,9 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
         return GUI_COMPOSITOR_NO_GLYPH;
     }
     FontMask drawn;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = glyphs->contours, .mask_bits = &drawn,
-               .cover = floats, .capacity = capacity, .scratch = floats + capacity, .scratch_bytes = scratch_bytes);
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = glyphs->contours, .reach = reach,
+               .mask_bits = &drawn, .cover = floats, .capacity = capacity, .scratch = floats + capacity,
+               .scratch_bytes = scratch_bytes);
     unsigned char *const bytes = (unsigned char *)(void *)(floats + capacity) + scratch_bytes;
     for (unsigned long long at = 0ULL; at < (drawn.width * drawn.height); at += 1ULL)
     {

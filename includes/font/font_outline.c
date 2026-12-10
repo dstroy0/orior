@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// font_outline.c: a glyph's outline read from glyf, its curves cut into lines, and the lines passed to the one
-// rasterizer (coverage.h) as the glyph's mask
+// font_outline.c: a glyph's outline read from glyf in font units, with its quadratic curves and the matrix of each
+// glyph that it places. The inverse-mapped rasterizer (font_inverse.h) draws the outline as the glyph's mask
 #include "../arith/arith.h"
 #include "font.h"
+#include "font_inverse.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../coverage/coverage.h"
-
-// the steps that the outline cuts a quadratic curve into
-#define FONT_CURVE_STEPS 8u
+_Static_assert(FONT_OUTLINE_MATRICES <= FONT_INVERSE_MATRICES,
+               "the rasterizer holds the inverse of each matrix of an outline");
+_Static_assert(FONT_OUTLINE_MATRICES <= 256u, "a byte names the matrix of a contour");
 
 typedef struct
 {
@@ -17,6 +17,7 @@ typedef struct
     const float *matrix;
     float x;
     float y;
+    unsigned char off_curve;
     const float *from;
     const float *control;
     const float *to;
@@ -29,33 +30,27 @@ typedef struct
     float *ys;
     unsigned int start;
     unsigned int end;
+    unsigned int place;
 } FontOutlineCtx;
-// a point put after the outline's, placed by the matrix
+// a point put after the outline's in font units, the control of a curve where `off_curve` is 1
 EMBED_INLINE void outline_point(const FontOutlineCtx *args)
 {
     if (args->out->points >= FONT_OUTLINE_POINTS)
     {
         return;
     }
-    args->out->x[args->out->points] = (args->matrix[0] * args->x) + (args->matrix[2] * args->y) + args->matrix[4];
-    args->out->y[args->out->points] = (args->matrix[1] * args->x) + (args->matrix[3] * args->y) + args->matrix[5];
+    args->out->x[args->out->points] = args->x;
+    args->out->y[args->out->points] = args->y;
+    args->out->control[args->out->points] = args->off_curve;
     args->out->points += 1u;
 }
 
-// A quadratic curve cut into lines, each point placed by the matrix
+// a quadratic curve to `to`: its control point, then its end on the outline
 EMBED_INLINE void outline_curve(const FontOutlineCtx *args)
 {
-    const float *from = args->from;
-    const float *control = args->control;
-    const float *to = args->to;
-    for (unsigned int step = 1u; step <= FONT_CURVE_STEPS; step += 1u)
-    {
-        const float t = (float)step / (float)FONT_CURVE_STEPS;
-        const float u = 1.0f - t;
-        EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .matrix = args->matrix,
-                   .x = (u * u * from[0]) + (2.0f * u * t * control[0]) + (t * t * to[0]),
-                   .y = (u * u * from[1]) + (2.0f * u * t * control[1]) + (t * t * to[1]));
-    }
+    EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .x = args->control[0], .y = args->control[1],
+               .off_curve = 1u);
+    EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .x = args->to[0], .y = args->to[1]);
 }
 
 // A glyph made of other glyphs: each part outlined with its own matrix after the one given
@@ -121,8 +116,8 @@ EMBED_INLINE void outline_composite(const FontOutlineCtx *args)
                                        (matrix[1] * c) + (matrix[3] * d),
                                        (matrix[0] * dx) + (matrix[2] * dy) + matrix[4],
                                        (matrix[1] * dx) + (matrix[3] * dy) + matrix[5]};
-        EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = child,
-                   .matrix = child_matrix, .depth = depth + 1u, .out = out);
+        EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = child, .matrix = child_matrix,
+                   .depth = depth + 1u, .out = out);
         if ((flags & 0x20u) == 0u)
         {
             return;
@@ -189,8 +184,8 @@ EMBED_INLINE void outline_coords_read(const FontOutlineCtx *args)
     }
 }
 
-// the contour of the points from `start` to `end` put after the outline's, its curves cut into lines. It starts at a
-// point on the curve: the first that is, or the middle of the first two
+// the contour of the points from `start` to `end` put after the outline's, with its curves, placed by the matrix
+// `place`. It starts at a point on the outline: the first that is, or the middle of the first two
 EMBED_INLINE void outline_contour(const FontOutlineCtx *args)
 {
     const unsigned int start = args->start;
@@ -206,7 +201,7 @@ EMBED_INLINE void outline_contour(const FontOutlineCtx *args)
     const float begin[2] = {(first_on < ring) ? xs[start + first_on] : ((xs[start] + xs[second]) / 2.0f),
                             (first_on < ring) ? ys[start + first_on] : ((ys[start] + ys[second]) / 2.0f)};
     const unsigned int shift = (first_on < ring) ? first_on : 0u;
-    EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .x = begin[0], .y = begin[1]);
+    EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .x = begin[0], .y = begin[1]);
     int controlled = 0;
     float control[2] = {0.0f, 0.0f};
     float pen[2] = {begin[0], begin[1]};
@@ -217,19 +212,16 @@ EMBED_INLINE void outline_contour(const FontOutlineCtx *args)
         const int on_curve = (args->flags[index] & 1u) != 0u;
         if (on_curve && controlled)
         {
-            EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .from = pen,
-                       .control = control, .to = point);
+            EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .from = pen, .control = control, .to = point);
         }
         else if (on_curve)
         {
-            EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .x = point[0],
-                       .y = point[1]);
+            EMBED_CALL(outline_point, FontOutlineCtx, .out = args->out, .x = point[0], .y = point[1]);
         }
         else if (controlled)
         {
             const float middle[2] = {(control[0] + point[0]) / 2.0f, (control[1] + point[1]) / 2.0f};
-            EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .from = pen,
-                       .control = control, .to = middle);
+            EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .from = pen, .control = control, .to = middle);
             pen[0] = middle[0];
             pen[1] = middle[1];
         }
@@ -241,12 +233,13 @@ EMBED_INLINE void outline_contour(const FontOutlineCtx *args)
     }
     if (controlled)
     {
-        EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .from = pen, .control = control,
-                   .to = begin);
+        EMBED_CALL(outline_curve, FontOutlineCtx, .out = args->out, .from = pen, .control = control, .to = begin);
     }
     if (args->out->contours < FONT_OUTLINE_CONTOURS)
     {
         args->out->end[args->out->contours] = args->out->points;
+        // the place is below FONT_OUTLINE_MATRICES, inside a byte
+        args->out->placed[args->out->contours] = (unsigned char)args->place;
         args->out->contours += 1u;
     }
 }
@@ -259,8 +252,8 @@ void font_outline(const FontGlyphMatrixCfg *args)
     static float s_ys[FONT_OUTLINE_POINTS];
     unsigned long long at = 0ULL;
     unsigned long long to = 0ULL;
-    if (!EMBED_CALL(font_glyph_table.glyph_range, FontGlyphCfg, .font = args->font, .glyph = args->glyph,
-                    .from = &at, .to = &to))
+    if (!EMBED_CALL(font_glyph_table.glyph_range, FontGlyphCfg, .font = args->font, .glyph = args->glyph, .from = &at,
+                    .to = &to))
     {
         return;
     }
@@ -279,17 +272,21 @@ void font_outline(const FontGlyphMatrixCfg *args)
         s_ends[index] = EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = at + 10u + (index * 2ULL));
     }
     const unsigned int points = (count != 0u) ? (s_ends[count - 1u] + 1u) : 0u;
-    if (points > FONT_OUTLINE_POINTS)
+    FontContours *const out = args->out;
+    if ((points > FONT_OUTLINE_POINTS) || (out->matrices >= FONT_OUTLINE_MATRICES))
     {
         return;
     }
+    const unsigned int place = out->matrices;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->matrix[place], .src = args->matrix, .bytes = sizeof(out->matrix[0]));
+    out->matrices += 1u;
     const unsigned int instructions =
         EMBED_CALL(font_at.u16, FontAtCfg, .font = args->font, .at = at + 10u + (count * 2ULL));
     const unsigned long long coords =
-        EMBED_CALL(outline_flags_read, FontOutlineCtx, .font = args->font, .at = at + 12u + (count * 2ULL) + instructions,
-                   .flags = s_flags, .points = points);
-    EMBED_CALL(outline_coords_read, FontOutlineCtx, .font = args->font, .at = coords, .flags = s_flags, .points = points,
-               .xs = s_xs, .ys = s_ys);
+        EMBED_CALL(outline_flags_read, FontOutlineCtx, .font = args->font,
+                   .at = at + 12u + (count * 2ULL) + instructions, .flags = s_flags, .points = points);
+    EMBED_CALL(outline_coords_read, FontOutlineCtx, .font = args->font, .at = coords, .flags = s_flags,
+               .points = points, .xs = s_xs, .ys = s_ys);
     unsigned int start = 0u;
     for (unsigned int contour = 0u; contour < count; contour += 1u)
     {
@@ -298,31 +295,88 @@ void font_outline(const FontGlyphMatrixCfg *args)
         {
             break;
         }
-        EMBED_CALL(outline_contour, FontOutlineCtx, .out = args->out, .matrix = args->matrix, .flags = s_flags, .xs = s_xs,
-                   .ys = s_ys, .start = start, .end = end);
+        EMBED_CALL(outline_contour, FontOutlineCtx, .out = out, .flags = s_flags, .xs = s_xs, .ys = s_ys,
+                   .start = start, .end = end, .place = place);
         start = end + 1u;
     }
 }
 
 unsigned long long font_rasterize_bytes(const FontContoursCfg *args)
 {
-    return EMBED_CALL(coverage.draw_bytes, CoverageCfg, .end = args->contours->end,
-                      .contours = args->contours->contours);
+    return (unsigned long long)args->contours->points * sizeof(FontInverseCurve);
+}
+
+// The curves of the contours into `curves`. A line goes from each point on the outline to the next, or a quadratic
+// curve where a control comes between them. The result is the count of the curves
+typedef struct
+{
+    const FontContours *contours;
+    FontInverseCurve *curves;
+} FontCurvesCtx;
+EMBED_INLINE unsigned int outline_curves_made(const FontCurvesCtx *args)
+{
+    const FontContours *const contours = args->contours;
+    unsigned int made = 0u;
+    unsigned int first = 0u;
+    for (unsigned int contour = 0u; contour < contours->contours; contour += 1u)
+    {
+        const unsigned int end =
+            (contours->end[contour] < contours->points) ? contours->end[contour] : contours->points;
+        const unsigned int count = (end > first) ? (end - first) : 0u;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            const unsigned int here = first + at;
+            if (contours->control[here] != 0u)
+            {
+                continue;
+            }
+            const unsigned int next = first + ((at + 1u) % count);
+            const unsigned int last = first + ((at + 2u) % count);
+            const int curved = contours->control[next] != 0u;
+            FontInverseCurve *const curve = &args->curves[made];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = sizeof(*curve));
+            curve->degree = curved ? 2u : 1u;
+            curve->matrix = contours->placed[contour];
+            curve->end = 1.0f;
+            curve->x[0] = contours->x[here];
+            curve->y[0] = contours->y[here];
+            curve->x[1] = contours->x[next];
+            curve->y[1] = contours->y[next];
+            curve->x[2] = contours->x[last];
+            curve->y[2] = contours->y[last];
+            made += 1u;
+        }
+        first = end;
+    }
+    return made;
 }
 
 void font_rasterize(const FontContoursCfg *args)
 {
+    const FontContours *const contours = args->contours;
     float *cover = args->cover;
     float min_x = ARITH_F32_MAX;
     float min_y = ARITH_F32_MAX;
     float max_x = -ARITH_F32_MAX;
     float max_y = -ARITH_F32_MAX;
-    for (unsigned int at = 0u; at < args->contours->points; at += 1u)
+    unsigned int first = 0u;
+    // the hull of the points in pixels holds each curve of the outline
+    for (unsigned int contour = 0u; contour < contours->contours; contour += 1u)
     {
-        min_x = (args->contours->x[at] < min_x) ? args->contours->x[at] : min_x;
-        max_x = (args->contours->x[at] > max_x) ? args->contours->x[at] : max_x;
-        min_y = (args->contours->y[at] < min_y) ? args->contours->y[at] : min_y;
-        max_y = (args->contours->y[at] > max_y) ? args->contours->y[at] : max_y;
+        const unsigned int end =
+            (contours->end[contour] < contours->points) ? contours->end[contour] : contours->points;
+        const unsigned int place = contours->placed[contour];
+        const float *const matrix = contours->matrix[(place < contours->matrices) ? place : 0u];
+        for (unsigned int at = first; (place < contours->matrices) && (at < end); at += 1u)
+        {
+            const float x = (matrix[0] * contours->x[at]) + (matrix[2] * contours->y[at]) + matrix[4];
+            const float y = (matrix[1] * contours->x[at]) + (matrix[3] * contours->y[at]) + matrix[5];
+            min_x = arith_min_f32(min_x, x);
+            max_x = arith_max_f32(max_x, x);
+            min_y = arith_min_f32(min_y, y);
+            max_y = arith_max_f32(max_y, y);
+        }
+        first = end;
     }
     args->mask_bits->width = 0ULL;
     args->mask_bits->height = 0ULL;
@@ -333,6 +387,11 @@ void font_rasterize(const FontContoursCfg *args)
     {
         return;
     }
+    // the reach moves each edge out, and the mask grows to hold it
+    min_x -= args->reach;
+    min_y -= args->reach;
+    max_x += args->reach;
+    max_y += args->reach;
     // a glyph's place in pixels is far inside what an int represents
     const int left = (int)arith_floor_f32(min_x);
     const int top = (int)arith_ceil_f32(max_y);
@@ -348,15 +407,18 @@ void font_rasterize(const FontContoursCfg *args)
         args->mask_bits->top = top;
         return;
     }
-    if (((width * height) + 4ULL) > args->capacity)
+    if ((((width * height) + 4ULL) > args->capacity) || (args->scratch == NULL) ||
+        (args->scratch_bytes < font_rasterize_bytes(args)))
     {
         return;
     }
-    // the one rasterizer gives each pixel its share, the mask's top left corner at the outline's (left, top)
-    EMBED_CALL(coverage.draw, CoverageCfg, .x = args->contours->x, .y = args->contours->y,
-               .end = args->contours->end, .contours = args->contours->contours, .origin_x = (float)left,
-               .origin_y = (float)top, .cover = cover, .width = width, .height = height, .scratch = args->scratch,
-               .scratch_bytes = args->scratch_bytes);
+    FontInverseCurve *const curves = (FontInverseCurve *)args->scratch;
+    const unsigned int count = EMBED_CALL(outline_curves_made, FontCurvesCtx, .contours = contours, .curves = curves);
+    // each pixel goes back through the inverse of its curves' matrices, the mask's top left corner at (left, top)
+    EMBED_CALL(font_inverse.draw, FontInverseCfg, .curves = curves, .count = count,
+               .matrix = (const float (*)[6])contours->matrix, .matrices = contours->matrices, .fill = 1,
+               .reach = args->reach, .origin_x = (float)left, .origin_y = (float)top, .cover = cover, .width = width,
+               .height = height);
     args->mask_bits->width = width;
     args->mask_bits->height = height;
     args->mask_bits->left = left;

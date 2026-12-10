@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // font.h: a TrueType font, read and drawn (font.c reads it, font_outline.c outlines and draws a glyph). Its tables come
 // from a .ttf or the first font of a .ttc, and its cmap finds a character. The outline of a glyph comes from glyf,
-// simple or made of other glyphs. Its quadratic curves become short lines, and the lines go to the one rasterizer
-// (../coverage/coverage.h) for the share of each pixel in the glyph. The bytes of the font and the ranges of its
+// simple or made of other glyphs. Its quadratic curves and its matrices go to the inverse-mapped rasterizer
+// (font_inverse.h) for the share of each pixel in the glyph. The bytes of the font and the ranges of its
 // character map are the caller's. The read of a font goes over the file that the caller holds
 #ifndef FONT_H
 #define FONT_H
@@ -48,14 +48,26 @@ typedef struct
     unsigned int ranges;
 } Font;
 
-// A glyph's outline: closed contours of points in pixels, each contour's last point's place after the one before's
+// the glyphs that one outline places at most, each with a matrix of its own
+#define FONT_OUTLINE_MATRICES 64u
+
+// A glyph's outline: closed contours of points in font units, each contour's last point's place after the one
+// before's. A point with `control` 1 is the control of a quadratic curve between the points on each side of it. The
+// other points are on the outline, and a line joins two of them that come one after the other. The last point of a
+// contour goes back to its first.
+//
+// `placed` names the matrix of each contour, of the `matrices` in `matrix`
 typedef struct
 {
     float x[FONT_OUTLINE_POINTS];
     float y[FONT_OUTLINE_POINTS];
+    unsigned char control[FONT_OUTLINE_POINTS];
     unsigned int points;
     unsigned int end[FONT_OUTLINE_CONTOURS];
+    unsigned char placed[FONT_OUTLINE_CONTOURS];
     unsigned int contours;
+    float matrix[FONT_OUTLINE_MATRICES][6];
+    unsigned int matrices;
 } FontContours;
 
 // A glyph drawn as coverage: its width and height in pixels, and where its top left is from the pen on the baseline.
@@ -79,12 +91,14 @@ float font_advance(const FontGlyphCfg *args);
 int font_glyph_range(const FontGlyphCfg *args);
 unsigned int font_u16(const FontAtCfg *args);
 int font_i16(const FontAtCfg *args);
-// the outline of a glyph, put after the contours of `out`, and moved by `matrix`. The matrix is [a, b, c, d, e, f],
-// for x' = a x + c y + e, y' = b x + d y + f (font_outline.c)
+// The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
+// The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
+// FONT_OUTLINE_MATRICES puts no contour (font_outline.c)
 void font_outline(const FontGlyphMatrixCfg *args);
-// `contours`, in pixels with y up from the baseline, drawn as coverage into `mask`. Its cover goes in `cover`, sized
-// for `capacity`. Its edges go in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them for the contours.
-// A mask too large for the capacity draws as none.
+// `contours`, with their matrices, drawn as coverage into `mask` by the inverse-mapped rasterizer (font_inverse.h).
+// `reach` moves each edge away from the ink, in pixels. The cover goes in `cover`, sized for `capacity`. The curves go
+// in `scratch` of `scratch_bytes`, as `font_rasterize_bytes` counts them. A mask too large for the capacity draws as
+// none.
 //
 // With `cover` NULL, the call only measures the mask. It sets its size and place, and draws nothing. The caller can
 // then take a cover of `width` by `height` and four more for it
@@ -111,6 +125,7 @@ struct FontGlyphCfg
 struct FontContoursCfg
 {
     const FontContours *contours;
+    float reach;
     FontMask *mask_bits;
     float *cover;
     unsigned long long capacity;

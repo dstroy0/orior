@@ -8,8 +8,8 @@
 //
 // test_font.c: the rasterizer covers a square fully inside and by half on its edge, and a system monospace font draws
 // its glyphs
-#include "includes/coverage/coverage.h"
 #include "includes/font/font.h"
+#include "includes/font/font_inverse.h"
 #include "ui/cli/src/print/font_families.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -17,7 +17,7 @@ static FontContours s_contours;
 
 static float s_cover[1u << 20u];
 
-static unsigned char s_scratch[FONT_OUTLINE_POINTS * COVERAGE_EDGE_BYTES];
+static FontInverseCurve s_scratch[FONT_OUTLINE_POINTS];
 
 static char s_paths[4][CLI_PATH_MAX_LEN];
 
@@ -32,6 +32,14 @@ static void square_rasterized(float left, float bottom, float right, float top, 
 {
     s_contours.points = 4u;
     s_contours.contours = 1u;
+    s_contours.matrices = 1u;
+    s_contours.placed[0] = 0u;
+    s_contours.matrix[0][0] = 1.0f;
+    s_contours.matrix[0][1] = 0.0f;
+    s_contours.matrix[0][2] = 0.0f;
+    s_contours.matrix[0][3] = 1.0f;
+    s_contours.matrix[0][4] = 0.0f;
+    s_contours.matrix[0][5] = 0.0f;
     s_contours.end[0] = 4u;
     s_contours.x[0] = left;
     s_contours.y[0] = bottom;
@@ -67,6 +75,7 @@ static void outlined(unsigned int glyph)
     const float matrix[6] = {scale, 0.0f, 0.0f, scale, 0.0f, 0.0f};
     s_contours.points = 0u;
     s_contours.contours = 0u;
+    s_contours.matrices = 0u;
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = &s_contours);
 }
@@ -85,6 +94,14 @@ static void triangle_rasterized(FontMask *mask)
 {
     s_contours.points = 3u;
     s_contours.contours = 1u;
+    s_contours.matrices = 1u;
+    s_contours.placed[0] = 0u;
+    s_contours.matrix[0][0] = 1.0f;
+    s_contours.matrix[0][1] = 0.0f;
+    s_contours.matrix[0][2] = 0.0f;
+    s_contours.matrix[0][3] = 1.0f;
+    s_contours.matrix[0][4] = 0.0f;
+    s_contours.matrix[0][5] = 0.0f;
     s_contours.end[0] = 3u;
     s_contours.x[0] = 0.0f;
     s_contours.y[0] = 0.0f;

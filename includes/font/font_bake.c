@@ -3,41 +3,32 @@
 // font_bake.c: a font program baked into a sheet of records. Each glyph with a character gets one record, and each kern
 // pair its pixels. A locale layer puts its form of a glyph and its order array in place of the base's.
 //
-// A frame draws one glyph. A stroke becomes one closed contour. The contour follows the left side of the pen along the
-// stroke's path. It turns at the end by the stroke's tip, and comes back along the right side.
+// A frame draws one glyph. Each stroke keeps its Bezier path, and the place of its components becomes its matrix. The
+// inverse-mapped rasterizer (font_inverse.h) takes each pixel back through that matrix to the path itself. The pen's
+// half width there, less the distance to the path, gives the pixel's share. A start and a stop end round.
 //
-// The pen's width goes from the width at the start to the width at the end. All the contours of a glyph go to the one
-// rasterizer (coverage.h) in one draw by the nonzero rule. The draw's floats and edges lie in the caller's room.
+// The pen's width goes from the width at the start to the width at the end. A hook adds a short line from the end,
+// back to the right side, that comes to a point. The draw's floats lie in the caller's room.
 //
 // The sheet is one movable cell of the caller's owner. The window's glyph cache (glyphs.c) keeps the masks that the
-// frames draw. The tables of points are static arrays at compile-time bounds
+// frames draw. The curves and the matrices of a glyph are static arrays at compile-time bounds
 #include "../arith/arith.h"
-#include "../coverage/coverage.h"
 #include "../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "font_inverse.h"
 #include "font_program.h"
 #include "memoria_operor/memoria_operor.h"
 
-// The segments of a path and the segments of the half turn at a stop. Then the points that the contour of one stroke
-// holds at most, and the points of one glyph
+// the segments of the sum that measures the length of a stroke's path
 #define FONT_BAKE_STEPS 16u
-#define FONT_BAKE_CAP 8u
-#define FONT_BAKE_STROKE_POINTS ((2u * (FONT_BAKE_STEPS + 1u)) + (2u * FONT_BAKE_CAP) + 2u)
-#define FONT_BAKE_POINTS (FONT_PROGRAM_STROKES * FONT_BAKE_STROKE_POINTS)
+// the curves of one glyph: each stroke, and the hook of each stroke
+#define FONT_BAKE_CURVES (2u * FONT_PROGRAM_STROKES)
 
-// the share of a sweep's path, at its end, where the pen's width goes down to nothing
-#define FONT_BAKE_SWEEP 0.25f
+_Static_assert(FONT_PROGRAM_STROKES <= FONT_INVERSE_MATRICES, "the rasterizer holds the matrix of each stroke");
 
-// the cosine and the sine of k eighths of a half turn, for k from 0 to 8
-static const float s_cosines[FONT_BAKE_CAP + 1u] = {1.0f,         0.92387953f,  0.70710678f,  0.38268343f, 0.0f,
-                                                    -0.38268343f, -0.70710678f, -0.92387953f, -1.0f};
-static const float s_sines[FONT_BAKE_CAP + 1u] = {0.0f,        0.38268343f, 0.70710678f, 0.92387953f, 1.0f,
-                                                  0.92387953f, 0.70710678f, 0.38268343f, 0.0f};
-
-// the points of the contours of one glyph in pixels with y up, and the end of each contour
-static float s_x[FONT_BAKE_POINTS];
-static float s_y[FONT_BAKE_POINTS];
-static unsigned int s_end[FONT_PROGRAM_STROKES];
+// the curves of one glyph in design units, and the matrix of each stroke into pixels with y up
+static FontInverseCurve s_curve[FONT_BAKE_CURVES];
+static float s_matrix[FONT_PROGRAM_STROKES][6];
 
 // the move and the scale that the components around a stroke give it, in design units
 typedef struct
@@ -47,13 +38,13 @@ typedef struct
     float scale;
 } FontPlace;
 
-// The counts of the points and the contours of one glyph as they fill. Then the number of the next stroke in the order
+// The counts of the curves and the matrices of one glyph as they fill. Then the number of the next stroke in the order
 // of the program. `amount` holds the share of each stroke to draw, from 0 to 1, and NULL draws each stroke whole.
 // Where `length` is there, the walk draws nothing and puts the length of each stroke in it, in design units
 typedef struct
 {
-    unsigned int points;
-    unsigned int contours;
+    unsigned int curves;
+    unsigned int matrices;
     unsigned int number;
     const float *amount;
     float *length;
@@ -70,9 +61,6 @@ typedef struct
     float at;
     float center_x;
     float center_y;
-    float half;
-    float sign;
-    float share;
     float *point_out;
     float *way_out;
     float *across_out;
@@ -141,128 +129,6 @@ EMBED_INLINE void font_way_unit(const FontBakeCtx *args)
     args->across_out[1] = way[0];
 }
 
-// The half width of the pen at `at` along the stroke, in design units. A sweep goes down to nothing over its last
-// quarter
-EMBED_INLINE float font_half_width(const FontBakeCtx *args)
-{
-    const FontStroke *const stroke = args->stroke;
-    // a width is from 0 to FONT_PROGRAM_EM_MAX, which a float holds whole
-    const float from = (float)stroke->width_from;
-    const float to = (float)stroke->width_to;
-    float half = 0.5f * args->pen * (from + ((to - from) * args->at));
-    if ((stroke->tip == FONT_TIP_SWEEP) && (args->at > 1.0f - FONT_BAKE_SWEEP))
-    {
-        half *= (1.0f - args->at) / FONT_BAKE_SWEEP;
-    }
-    return half;
-}
-
-// The design point at `center_x` and `center_y`, placed by the components, put after the glyph's points in pixels
-EMBED_INLINE void font_point_put(const FontBakeCtx *args)
-{
-    FontMade *const made = args->made;
-    if (made->points >= FONT_BAKE_POINTS)
-    {
-        return;
-    }
-    const float x = args->place.dx + (args->place.scale * args->center_x);
-    const float y = args->place.dy + (args->place.scale * args->center_y);
-    s_x[made->points] = x * args->pixels_a_unit;
-    s_y[made->points] = -y * args->pixels_a_unit;
-    made->points += 1u;
-}
-
-// The half turn of a stop around the center. It goes from the side `across_out` through the way `way_out` to the
-// other side, at the radius `half`
-EMBED_INLINE void font_cap_put(const FontBakeCtx *args)
-{
-    const float *const across = args->across_out;
-    const float *const way = args->way_out;
-    for (unsigned int step = 1u; step < FONT_BAKE_CAP; step += 1u)
-    {
-        EMBED_CALL(
-            font_point_put, FontBakeCtx, .made = args->made, .place = args->place, .pixels_a_unit = args->pixels_a_unit,
-            .center_x = args->center_x + (args->half * ((across[0] * s_cosines[step]) + (way[0] * s_sines[step]))),
-            .center_y = args->center_y + (args->half * ((across[1] * s_cosines[step]) + (way[1] * s_sines[step]))));
-    }
-}
-
-// A dot: a whole turn of the pen's half width around its point, in the turn of the contour of a line
-EMBED_INLINE void font_dot_made(const FontBakeCtx *args)
-{
-    const FontStroke *const stroke = args->stroke;
-    const float half = EMBED_CALL(font_half_width, FontBakeCtx, .stroke = stroke, .pen = args->pen, .at = 0.0f);
-    for (unsigned int step = 0u; step < 2u * FONT_BAKE_CAP; step += 1u)
-    {
-        const unsigned int angle = step % FONT_BAKE_CAP;
-        const float sign = (step < FONT_BAKE_CAP) ? 1.0f : -1.0f;
-        // a coordinate is within twice FONT_PROGRAM_EM_MAX of 0, which a float holds whole
-        EMBED_CALL(font_point_put, FontBakeCtx, .made = args->made, .place = args->place,
-                   .pixels_a_unit = args->pixels_a_unit,
-                   .center_x = (float)stroke->x[0] + (sign * half * s_sines[angle]),
-                   .center_y = (float)stroke->y[0] + (sign * half * s_cosines[angle]));
-    }
-}
-
-// One side of a stroke from its start to `share` of its path. The left side goes forward where `sign` is 1, and the
-// right side goes back where it is -1
-EMBED_INLINE void font_side_made(const FontBakeCtx *args)
-{
-    const FontStroke *const stroke = args->stroke;
-    const unsigned int steps = ((stroke->kind == FONT_STROKE_LINE) && (stroke->tip != FONT_TIP_SWEEP) &&
-                                (stroke->width_from == stroke->width_to))
-                                   ? 1u
-                                   : FONT_BAKE_STEPS;
-    float point[2];
-    float way[2];
-    float across[2];
-    for (unsigned int step = 0u; step <= steps; step += 1u)
-    {
-        // a step is at most FONT_BAKE_STEPS, which a float holds whole
-        const float part = (args->sign > 0.0f) ? ((float)step / (float)steps) : ((float)(steps - step) / (float)steps);
-        const float at = args->share * part;
-        EMBED_CALL(font_way_unit, FontBakeCtx, .stroke = stroke, .at = at, .point_out = point, .way_out = way,
-                   .across_out = across);
-        const float half = EMBED_CALL(font_half_width, FontBakeCtx, .stroke = stroke, .pen = args->pen, .at = at);
-        EMBED_CALL(font_point_put, FontBakeCtx, .made = args->made, .place = args->place,
-                   .pixels_a_unit = args->pixels_a_unit, .center_x = point[0] + (args->sign * half * across[0]),
-                   .center_y = point[1] + (args->sign * half * across[1]));
-    }
-}
-
-// The turn of a stroke at one end: at `share` of its path where `sign` is 1, and at the start where it is -1. The start
-// always stops, and so does a stroke that the pen has not ended. The end stops, hooks back to the right side, or comes
-// to a point as a sweep
-EMBED_INLINE void font_end_made(const FontBakeCtx *args)
-{
-    const FontStroke *const stroke = args->stroke;
-    const float at = (args->sign > 0.0f) ? args->share : 0.0f;
-    const unsigned int tip = (args->share < 1.0f) ? FONT_TIP_STOP : stroke->tip;
-    float point[2];
-    float way[2];
-    float across[2];
-    EMBED_CALL(font_way_unit, FontBakeCtx, .stroke = stroke, .at = at, .point_out = point, .way_out = way,
-               .across_out = across);
-    const float half = EMBED_CALL(font_half_width, FontBakeCtx, .stroke = stroke, .pen = args->pen, .at = at);
-    if ((args->sign > 0.0f) && (tip == FONT_TIP_HOOK))
-    {
-        EMBED_CALL(font_point_put, FontBakeCtx, .made = args->made, .place = args->place,
-                   .pixels_a_unit = args->pixels_a_unit,
-                   .center_x = point[0] - (3.0f * half * across[0]) - (half * way[0]),
-                   .center_y = point[1] - (3.0f * half * across[1]) - (half * way[1]));
-        return;
-    }
-    if ((args->sign > 0.0f) && (tip == FONT_TIP_SWEEP))
-    {
-        return;
-    }
-    float side[2] = {args->sign * across[0], args->sign * across[1]};
-    float along[2] = {args->sign * way[0], args->sign * way[1]};
-    EMBED_CALL(font_cap_put, FontBakeCtx, .made = args->made, .place = args->place,
-               .pixels_a_unit = args->pixels_a_unit, .center_x = point[0], .center_y = point[1], .half = half,
-               .across_out = side, .way_out = along);
-}
-
 // The length of a stroke's path in design units, after the scale of its components, along FONT_BAKE_STEPS segments. A
 // dot is as long as its width
 EMBED_INLINE float font_length_of(const FontBakeCtx *args)
@@ -290,14 +156,41 @@ EMBED_INLINE float font_length_of(const FontBakeCtx *args)
     return args->place.scale * length;
 }
 
-// One stroke as one closed contour, put after the glyph's contours. The stroke takes the next number of the order of
-// the program. A walk that measures puts the stroke's length at its number, and draws nothing
+// The hook at the end of a whole stroke into `curve`. It is a line from the end back to the right side, three half
+// widths across and one back. The pen's width goes down to nothing along it
+typedef struct
+{
+    const FontStroke *stroke;
+    float half;
+    FontInverseCurve *curve_out;
+} FontHookCtx;
+EMBED_INLINE void font_hook_made(const FontHookCtx *args)
+{
+    float point[2];
+    float way[2];
+    float across[2];
+    EMBED_CALL(font_way_unit, FontBakeCtx, .stroke = args->stroke, .at = 1.0f, .point_out = point, .way_out = way,
+               .across_out = across);
+    FontInverseCurve *const curve = args->curve_out;
+    curve->degree = 1u;
+    curve->x[0] = point[0];
+    curve->y[0] = point[1];
+    curve->x[1] = point[0] - (3.0f * args->half * across[0]) - (args->half * way[0]);
+    curve->y[1] = point[1] - (3.0f * args->half * across[1]) - (args->half * way[1]);
+    curve->half_from = args->half;
+    curve->half_to = 0.0f;
+    curve->end = 1.0f;
+}
+
+// One stroke as one curve, put after the glyph's curves with the matrix of its place. A whole stroke with a hook puts
+// its hook after it. The stroke takes the next number of the order of the program. A walk that measures puts the
+// stroke's length at its number, and draws nothing
 EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
 {
     FontMade *const made = args->made;
     const unsigned int number = made->number;
     made->number += 1u;
-    if ((made->contours >= FONT_PROGRAM_STROKES) || (number >= FONT_PROGRAM_STROKES))
+    if ((made->matrices >= FONT_PROGRAM_STROKES) || (number >= FONT_PROGRAM_STROKES))
     {
         return;
     }
@@ -306,29 +199,48 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
         made->length[number] = EMBED_CALL(font_length_of, FontBakeCtx, .stroke = args->stroke, .place = args->place);
         return;
     }
-    const float share = (made->amount != NULL) ? made->amount[number] : 1.0f;
-    if (share <= 0.0f)
+    const FontStroke *const stroke = args->stroke;
+    const float share =
+        (stroke->kind == FONT_STROKE_DOT) ? 1.0f : ((made->amount != NULL) ? made->amount[number] : 1.0f);
+    if ((made->amount != NULL) && (made->amount[number] <= 0.0f))
     {
         return;
     }
-    if (args->stroke->kind == FONT_STROKE_DOT)
+    // the matrix of the place: design units, moved and scaled by the components, into pixels with y up
+    const float scale = args->pixels_a_unit * args->place.scale;
+    float *const matrix = s_matrix[made->matrices];
+    matrix[0] = scale;
+    matrix[1] = 0.0f;
+    matrix[2] = 0.0f;
+    matrix[3] = -scale;
+    matrix[4] = args->pixels_a_unit * args->place.dx;
+    matrix[5] = -args->pixels_a_unit * args->place.dy;
+    FontInverseCurve *const curve = &s_curve[made->curves];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = sizeof(*curve));
+    curve->degree = (stroke->kind == FONT_STROKE_CUBIC) ? 3u : ((stroke->kind == FONT_STROKE_QUAD) ? 2u : 1u);
+    for (unsigned int control = 0u; control < 4u; control += 1u)
     {
-        EMBED_CALL(font_dot_made, FontBakeCtx, .stroke = args->stroke, .made = made, .place = args->place,
-                   .pixels_a_unit = args->pixels_a_unit, .pen = args->pen);
+        // a coordinate is within twice FONT_PROGRAM_EM_MAX of 0, which a float holds whole
+        curve->x[control] = (float)stroke->x[(stroke->kind == FONT_STROKE_DOT) ? 0u : control];
+        curve->y[control] = (float)stroke->y[(stroke->kind == FONT_STROKE_DOT) ? 0u : control];
     }
-    else
+    // a width is from 0 to FONT_PROGRAM_EM_MAX, which a float holds whole
+    curve->half_from = 0.5f * args->pen * (float)stroke->width_from;
+    curve->half_to =
+        0.5f * args->pen * (float)((stroke->kind == FONT_STROKE_DOT) ? stroke->width_from : stroke->width_to);
+    curve->sweep = (stroke->kind != FONT_STROKE_DOT) && (stroke->tip == FONT_TIP_SWEEP);
+    curve->end = share;
+    curve->matrix = made->matrices;
+    made->curves += 1u;
+    if ((share >= 1.0f) && (stroke->kind != FONT_STROKE_DOT) && (stroke->tip == FONT_TIP_HOOK))
     {
-        for (unsigned int side = 0u; side < 2u; side += 1u)
-        {
-            const float sign = (side == 0u) ? 1.0f : -1.0f;
-            EMBED_CALL(font_side_made, FontBakeCtx, .stroke = args->stroke, .made = made, .place = args->place,
-                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign, .share = share);
-            EMBED_CALL(font_end_made, FontBakeCtx, .stroke = args->stroke, .made = made, .place = args->place,
-                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign, .share = share);
-        }
+        FontInverseCurve *const hook = &s_curve[made->curves];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = hook, .val = 0, .bytes = sizeof(*hook));
+        EMBED_CALL(font_hook_made, FontHookCtx, .stroke = stroke, .half = curve->half_to, .curve_out = hook);
+        hook->matrix = made->matrices;
+        made->curves += 1u;
     }
-    s_end[made->contours] = made->points;
-    made->contours += 1u;
+    made->matrices += 1u;
 }
 
 // The strokes of the glyph `glyph` in their order, with its components at their places. The read holds the depth of
@@ -503,9 +415,8 @@ unsigned long long font_bake_frame_bytes(const FontBakeCfg *args)
     {
         return 0ULL;
     }
-    // the floats of a cell two columns wide, then the edges of the draw
-    return ((unsigned long long)args->pixels * 2ULL * FONT_PROGRAM_COLUMN(args->pixels) * sizeof(float)) +
-           (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
+    // the floats of a cell two columns wide
+    return (unsigned long long)args->pixels * 2ULL * FONT_PROGRAM_COLUMN(args->pixels) * sizeof(float);
 }
 
 // A design length in pixels, rounded to the nearest
@@ -516,8 +427,7 @@ EMBED_INLINE int font_pixels_of(const FontBakeCtx *args)
 }
 
 // The cell of the glyph `glyph`, `width` cells wide, drawn into `bytes_out` at a byte a pixel, `width` columns a row.
-// The share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover` and
-// its edges in `edges`
+// The share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover`
 typedef struct
 {
     const FontProgram *program;
@@ -529,7 +439,6 @@ typedef struct
     float pen;
     const float *amount;
     float *cover;
-    void *edges;
     unsigned char *bytes_out;
 } FontCoverCtx;
 EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
@@ -542,9 +451,10 @@ EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
                                    .pixels_a_unit = args->pixels_a_unit,
                                    .pen = args->pen});
     const unsigned int width = args->width * args->column;
-    EMBED_CALL(coverage.draw, CoverageCfg, .x = s_x, .y = s_y, .end = s_end, .contours = made.contours,
-               .origin_x = 0.0f, .origin_y = 0.0f, .cover = args->cover, .width = width, .height = args->pixels,
-               .scratch = args->edges, .scratch_bytes = FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
+    // each pixel goes back through its stroke's matrix to the path, the cell's top left corner at (0, 0)
+    EMBED_CALL(font_inverse.draw, FontInverseCfg, .curves = s_curve, .count = made.curves,
+               .matrix = (const float (*)[6])s_matrix, .matrices = made.matrices, .fill = 0, .reach = 0.0f,
+               .origin_x = 0.0f, .origin_y = 0.0f, .cover = args->cover, .width = width, .height = args->pixels);
     const unsigned long long pixels = (unsigned long long)args->pixels * width;
     for (unsigned long long at = 0ULL; at < pixels; at += 1ULL)
     {
@@ -732,10 +642,9 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
     EMBED_CALL(font_amounts_put, FontAmountCtx, .record = record, .length = s_length, .amount = s_amount,
                .stroke = args->stroke, .share = args->share);
     const unsigned int column = FONT_PROGRAM_COLUMN(args->pixels);
-    const unsigned long long floats = (unsigned long long)args->pixels * 2ULL * column * sizeof(float);
     EMBED_CALL(font_cover_drawn, FontCoverCtx, .program = program, .glyph = drawn, .width = record->width,
                .pixels = args->pixels, .column = column, .pixels_a_unit = pixels_a_unit, .pen = pen, .amount = s_amount,
-               .cover = (float *)(void *)args->room, .edges = args->room + floats, .bytes_out = args->cover_out);
+               .cover = (float *)(void *)args->room, .bytes_out = args->cover_out);
     return FONT_READ;
 }
 

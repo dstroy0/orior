@@ -96,10 +96,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/font/test_font/test_font.c");
-  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 60);
-  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 66);
-  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 76);
-  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 82);
+  run_test(test_the_system_font_has_a_glyph_for_h, "test_the_system_font_has_a_glyph_for_h", 61);
+  run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 67);
+  run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 77);
+  run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 83);
 
   return UNITY_END();
 }
