@@ -78,7 +78,8 @@ void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void)
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 
-// The font `id` that comes with orior, read whole into `program`. The read must pass
+// The font `id` that comes with orior, read whole into `program`. The read must pass. The call counts the code, takes
+// one cell at that count, and gives the cell back once the program reads
 static void builtin_read(const char *id, FontProgram *program)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -86,13 +87,14 @@ static void builtin_read(const char *id, FontProgram *program)
     unsigned long long bytes = 0ULL;
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = id, .err_msg = &err_msg, .bytes_out = &bytes));
-    static char s_code[1u << 16u];
-    TEST_ASSERT_TRUE(bytes < sizeof(s_code));
-    VerbaLinea code = {s_code, sizeof(s_code), 0ULL};
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_cli_plugins_owner);
+    TEST_ASSERT_NOT_NULL(text);
+    VerbaLinea code = mmgr_line_over(text, bytes + 1ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = id, .err_msg = &err_msg, .out = &code));
     (void)mmgr_line_finish(&code);
-    const int read = EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = id, .text = s_code, .size = code.at,
+    const int read = EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = id, .text = text, .size = code.at,
                                 .program_out = program, .err_msg = &err_msg);
+    g_platform_guard->buf_release(text, g_cli_plugins_owner);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(read, why);
 }
@@ -119,10 +121,11 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
                                            "each stroke of the CJK Strokes block has a glyph");
     }
     // the characters one, ten, mouth, sun, tree, water and heart. Then the first and the last
-    // character of four strokes in the table, and U+20676 above the basic plane.
-    static const unsigned int s_built[10] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u,
-                                             0x6c34u, 0x5fc3u, 0x4e30u, 0x5e7bu, 0x20676u};
-    for (unsigned int each = 0u; each < 10u; each += 1u)
+    // character of four strokes and of five strokes in the table. Then U+20676 and U+2C8D9 above
+    // the basic plane.
+    static const unsigned int s_built[13] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u, 0x6c34u, 0x5fc3u,
+                                             0x4e30u, 0x5e7bu, 0x7389u, 0x4e1du, 0x20676u, 0x2c8d9u};
+    for (unsigned int each = 0u; each < 13u; each += 1u)
     {
         TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, s_built[each]),
                                            "a character of strokes has a glyph");
