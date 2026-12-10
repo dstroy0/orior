@@ -261,16 +261,32 @@ void test_a_block_left_open_or_an_end_at_the_top_is_refused(void)
 
 // the program s_whole baked at 32 pixels for the locale `tag` into s_sheet: the answer
 static FontSheet s_sheet;
-static unsigned char s_cover[32u * 32u];
 static unsigned int bake_whole(const char *tag, unsigned long long budget)
 {
     unsigned int line = 0u;
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
-    return EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag, .pen = 100u,
+    return EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag,
                       .budget = budget, .owner = g_checks_owner, .sheet_out = &s_sheet);
 }
 
-void test_a_bake_keeps_a_record_and_a_cell_for_each_character(void)
+// one frame of `code` from the program at 32 pixels for `tag` into s_frame, with the pen at `pen` percent and
+// `room_bytes` of room: the answer
+static unsigned char s_frame[32u * 32u];
+static unsigned char s_room[1u << 20u];
+static FontSheetGlyph s_frame_glyph;
+static unsigned int frame_drawn(unsigned int code, const char *tag, unsigned int stroke, unsigned int share,
+                                unsigned int pen, unsigned long long room_bytes)
+{
+    return EMBED_CALL(font_bake_table.frame, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag, .pen = pen,
+                      .code = code, .stroke = stroke, .share = share, .glyph_out = &s_frame_glyph, .cover_out = s_frame,
+                      .room = s_room, .room_bytes = room_bytes);
+}
+static unsigned int frame_of(unsigned int code, const char *tag, unsigned int stroke, unsigned int share)
+{
+    return frame_drawn(code, tag, stroke, share, 100u, sizeof(s_room));
+}
+
+void test_a_bake_keeps_a_record_for_each_character(void)
 {
     TEST_ASSERT_EQUAL_UINT(FONT_READ, bake_whole("", 1ULL << 20u));
     TEST_ASSERT_EQUAL_UINT(2u, s_sheet.glyphs);
@@ -286,12 +302,6 @@ void test_a_bake_keeps_a_record_and_a_cell_for_each_character(void)
     TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_NONE, glyph.step);
     TEST_ASSERT_EQUAL_UINT(0u, glyph.joins);
     TEST_ASSERT_EQUAL_UINT(2u, glyph.pieces);
-    TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(font_sheet.cover, FontSheetCfg, .sheet = &s_sheet, .glyph = &glyph, .cover = s_cover));
-    // the cross of ten: its bar at row 14, its stem at column 16, and nothing at the corner
-    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_cover[(14u * 32u) + 8u]);
-    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_cover[(24u * 32u) + 16u]);
-    TEST_ASSERT_EQUAL_UINT8(0u, s_cover[(30u * 32u) + 1u]);
     TEST_ASSERT_EQUAL_INT(
         0, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = 0x41u, .glyph = &glyph));
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
@@ -330,16 +340,6 @@ void test_a_layer_gives_its_forms_its_orders_and_its_step(void)
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
 }
 
-// one frame of the playback of `code` from s_whole at 32 pixels for `tag` into s_frame: the answer
-static unsigned char s_frame[32u * 32u];
-static FontSheetGlyph s_frame_glyph;
-static unsigned int frame_of(unsigned int code, const char *tag, unsigned int stroke, unsigned int share)
-{
-    return EMBED_CALL(font_bake_table.frame, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag, .pen = 100u,
-                      .owner = g_checks_owner, .code = code, .stroke = stroke, .share = share,
-                      .glyph_out = &s_frame_glyph, .cover_out = s_frame);
-}
-
 void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
 {
     unsigned int line = 0u;
@@ -362,23 +362,26 @@ void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
     TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 8u]);
     TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, frame_of(0x41u, "", 0u, 0u));
     TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_of(0x5341u, "", 0u, 1001u));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_drawn(0x5341u, "", 0u, 0u, 0u, sizeof(s_room)));
+    const unsigned long long needed =
+        EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = &s_program, .pixels = 32u);
+    TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed - 1ULL));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed));
 }
 
-void test_the_last_frame_is_the_baked_cell(void)
+void test_a_frame_past_the_last_stroke_draws_the_whole_glyph(void)
 {
-    TEST_ASSERT_EQUAL_UINT(FONT_READ, bake_whole("", 1ULL << 20u));
-    const unsigned int codes[2] = {0x69u, 0x5341u};
-    for (unsigned int at = 0u; at < 2u; at += 1u)
-    {
-        FontSheetGlyph glyph;
-        TEST_ASSERT_EQUAL_INT(
-            1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = codes[at], .glyph = &glyph));
-        TEST_ASSERT_EQUAL_INT(
-            1, EMBED_CALL(font_sheet.cover, FontSheetCfg, .sheet = &s_sheet, .glyph = &glyph, .cover = s_cover));
-        TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(codes[at], "", FONT_PROGRAM_STROKES, 0u));
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(s_cover, s_frame, sizeof(s_cover));
-    }
-    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
+    static unsigned char s_last[sizeof(s_frame)];
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 1u, 1000u));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_last, .src = s_frame, .bytes = sizeof(s_frame));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", FONT_PROGRAM_STROKES, 0u));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_last, s_frame, sizeof(s_frame));
+    // the cross of ten, two columns wide: its bar at row 14, its stem at column 16, and nothing at the corner
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(14u * 32u) + 8u]);
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(24u * 32u) + 16u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(30u * 32u) + 1u]);
 }
 
 void test_pieces_that_the_order_joins_sweep_as_one_stroke(void)
@@ -387,13 +390,14 @@ void test_pieces_that_the_order_joins_sweep_as_one_stroke(void)
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nglyph l U+6C\nline 100 200 100 600\nline 100 600 400 600\n"
                                                 "order 1+2\nend\n",
                                                 &line));
-    // the two pieces are 400 and 300 units long: half of 700 is 350 units along the first, and the second has not begun
+    // the two pieces are 400 and 300 units long: half of 700 is 350 units along the first, and the second has not
+    // begun. The glyph is one column wide, 16 pixels a row
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x6Cu, "", 0u, 500u));
     TEST_ASSERT_EQUAL_UINT(2u, s_frame_glyph.pieces);
-    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(15u * 32u) + 3u]);
-    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(19u * 32u) + 10u]);
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(15u * 16u) + 3u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(19u * 16u) + 10u]);
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x6Cu, "", 0u, 1000u));
-    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(19u * 32u) + 10u]);
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(19u * 16u) + 10u]);
 }
 
 void test_each_neighbor_moves_one_cell_and_none_moves_nothing(void)
@@ -421,9 +425,9 @@ void test_a_component_that_a_rule_puts_last_goes_last_in_the_order(void)
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nglyph dot\ndot 0 0\nend\nglyph j U+6A\nuse dot 0 0\n"
                                                 "line 0 0 0 9\nline 0 9 5 9\nend\nrule last dot\n",
                                                 &line));
-    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program,
-                                                 .pixels = 16u, .pen = 100u, .budget = 1ULL << 20u,
-                                                 .owner = g_checks_owner, .sheet_out = &s_sheet));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ,
+                           EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program, .pixels = 16u,
+                                      .budget = 1ULL << 20u, .owner = g_checks_owner, .sheet_out = &s_sheet));
     FontSheetGlyph glyph;
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = 0x6Au, .glyph = &glyph));
@@ -438,12 +442,9 @@ void test_a_bake_past_its_budget_or_its_size_is_refused(void)
 {
     TEST_ASSERT_EQUAL_UINT(FONT_BUDGET, bake_whole("", 64ULL));
     TEST_ASSERT_NULL(s_sheet.cell);
-    TEST_ASSERT_EQUAL_UINT(FONT_PIXELS, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program,
-                                                   .pixels = 3u, .pen = 100u, .budget = 1ULL << 20u,
-                                                   .owner = g_checks_owner, .sheet_out = &s_sheet));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program,
-                                                  .pixels = 16u, .pen = 0u, .budget = 1ULL << 20u,
-                                                  .owner = g_checks_owner, .sheet_out = &s_sheet));
+    TEST_ASSERT_EQUAL_UINT(FONT_PIXELS,
+                           EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &s_program, .pixels = 3u,
+                                      .budget = 1ULL << 20u, .owner = g_checks_owner, .sheet_out = &s_sheet));
 }
 
 void test_strokes_past_the_bound_of_a_glyph_are_refused(void)

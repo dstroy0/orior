@@ -94,27 +94,24 @@ The editor is a grid of glyph cells. The font gives every fact of the layout:
 The TrueType reader in `font.h` reads `cmap` and `glyf`. TrueType does not hold stroke paths, stroke order or a cell
 grid. The font file is orior's own format. A type designer writes a font in it, or a tool converts a font into it.
 
-## 5. Memory: the sheet
+## 5. Memory: the program, the sheet and the glyph cache
 
-The memory of a font is n glyphs at a fixed cost each. The bake counts the glyphs, takes one cell for the sheet sized
-once, and fills it. This is the order of MMgr: count, take, fill.
+The read counts the statements of each kind, takes one cell for the program sized once, and fills it. This is the
+order of MMgr: count, take, fill. The program stays resident while the window uses its face, as the file of a
+TrueType face does.
 
-The font program runs once to bake the sheet. Its curves, rules and strokes then leave memory, and the sheet alone
-stays resident. At one byte of coverage for each pixel:
+The window already has a glyph cache with a ring of masks (`includes/window/glyphs.c`), and the font adds no second
+one. The window draws a glyph from the program when its text first needs it, and the cache keeps the mask. A size or
+a zoom draws again into the same cache. The ring has a fixed size, and a CJK font costs no more of it than the
+glyphs on the screen.
 
-| cell | 20 000 CJK glyphs | 100 Latin glyphs |
-|---|---|---|
-| 16 x 16 px | about 5 MB | about 25 KB |
-| 32 x 32 px | about 20 MB | |
+The rules that run on each key bake into fixed tables, the sheet:
 
-orior knows the cost before the bake. Thus orior refuses a font that does not fit the budget, and gives the reason.
+- a fixed record for each glyph: the facts of its category and its order array.
+- the kern pairs in pixels, sorted once at a known count, with a binary search to find a pair.
 
-The rules that run on each key also bake into fixed tables, so that no part of the program stays resident:
-
-- a fixed record for each glyph: the facts of its category.
-- the kern pairs, sorted once at a known count, with a binary search to find a pair.
-
-A second size, or a zoom, reads the font file again and bakes again. The file stays on disk.
+orior knows the cost of the sheet before the bake. Thus orior refuses a sheet that does not fit the budget, and gives
+the reason.
 
 ## 6. The prism
 
@@ -126,8 +123,8 @@ The font program is the single source. Each bake projects it through a set of pa
 - **display**: the pixel density, and the color scheme.
 - **time**: stroke playback is the projection with each stroke swept part way, frame by frame.
 
-A sheet is disposable. The same file and the same parameters give the same sheet. Thus a test compares a sheet with
-the sheet that it must equal.
+A sheet and a frame are disposable. The same file and the same parameters give the same sheet and the same frame.
+Thus a test compares a frame with the frame that it must equal.
 
 ## 7. Input in the font
 
@@ -170,7 +167,7 @@ The font declares:
 - the channels it sends on: the text-entry macros of section 7 alone, under one channel prefix. Never `command`.
 - what it reads: its own file and its dictionary.
 - no writes, no reaches, no secrets, no starts.
-- its resources: the sheet, n glyphs at the size of a cell, known before the bake.
+- its resources: the program's cell and the sheet of records. orior knows the size of each before it takes it.
 
 orior is the broker. Before it loads the ruleset it checks:
 
@@ -222,11 +219,12 @@ data, or drafts it from the published standards of section 3.
 
 1. The instruction set of the font program, and the format document.
 2. The interpreter: total and bounded. It refuses with a reason.
-3. The bake: the sheet, the glyph records and the kern table. Then the frames of stroke playback.
-4. The editor's grid read from the baked tables: cell width, steps, categories, kern and join forms.
+3. The bake: the sheet of glyph records and the kern table. Then the frames of stroke playback.
+4. The editor's grid: the program as the pen face of the glyph cache. Then the grid reads the sheet's records and
+   kerns.
 5. A Latin font in the format, then a CJK font with the four locale layers.
 6. The font as a plugin: its declaration, the broker's checks, and its key on the comms layer.
 7. The macros on the comms layer. Then input in the font: chords, Hangul, shape codes, the phonetic tables and the
    candidate list.
 8. The locale message files.
-9. Stroke playback for learning.
+9. Stroke playback to teach the strokes.

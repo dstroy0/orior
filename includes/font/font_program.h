@@ -36,6 +36,11 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_PROGRAM_EM_MAX 4096
 #define FONT_PROGRAM_PIXELS_MIN 4u
 #define FONT_PROGRAM_PIXELS_MAX 256u
+// the pixels of one column of a cell `pixels_` high, half the height rounded up. A cell of width 1 is one column
+#define FONT_PROGRAM_COLUMN(pixels_) (((pixels_) + 1u) / 2u)
+// the bounds of the pen of a frame in percent of its width
+#define FONT_PROGRAM_PEN_MIN 1u
+#define FONT_PROGRAM_PEN_MAX 400u
 
 // The kinds of stroke: a line, a quadratic curve, a cubic curve, and a dot. Then the tips of a stroke: a stop, a hook
 // and a sweep
@@ -271,8 +276,8 @@ struct FontProgramCfg
 };
 
 // The record of a glyph of a sheet: its character, and the facts of its category. Those are its width in cells and the
-// step after it. Then the mask of the neighbors that it joins, and the neighbor whose cell it draws onto. Last, the
-// place of its cell of coverage, and its order array as the locale gives it
+// step after it. Then the mask of the neighbors that it joins, and the neighbor whose cell it draws onto. Last, its
+// order array as the locale gives it
 typedef struct
 {
     unsigned int code;
@@ -280,47 +285,48 @@ typedef struct
     unsigned int step;
     unsigned int joins;
     unsigned int onto;
-    unsigned int cell;
     unsigned int pieces;
     unsigned char piece[FONT_PROGRAM_STROKES];
     unsigned char joined[FONT_PROGRAM_STROKES];
 } FontSheetGlyph;
 
-// The cell's height and the width of one column in pixels come first in a sheet. Then the bytes of a
-// glyph's cell, which holds two columns for every glyph. The step of the cursor from cell to cell and from line to
-// line follows. Then come the font's baseline in pixels and the counts of the glyphs and the kern pairs.
+// The cell's height and the width of one column in pixels come first in a sheet. The step of the cursor from cell to
+// cell and from line to line follows. Then come the font's baseline in pixels and the counts of the glyphs and the kern
+// pairs.
 //
-// A movable cell of the caller's owner holds the glyph records in the order of their characters. The kern pairs follow in the order of
-// their two characters. Last come the cells of coverage, a byte a pixel
+// A movable cell of the caller's owner holds the glyph records in the order of their characters. The kern pairs follow
+// in the order of their two characters. The sheet holds no coverage. The window's glyph cache keeps the masks that a
+// frame draws
 typedef struct
 {
     unsigned int height;
     unsigned int column;
-    unsigned long long cell_bytes;
     unsigned int step;
     unsigned int line;
     unsigned int baseline;
     unsigned int glyphs;
     unsigned int kerns;
     unsigned long long kern_at;
-    unsigned long long cells_at;
     const CarcerMovableEntry *cell;
     const CellOwner *owner;
 } FontSheet;
 
-// The program baked at `pixels` a cell's height, for the locale `tag`, empty for the base, with the pen at `pen`
-// percent of its width. The sheet goes in `sheet_out`, its cell taken from `owner`. A sheet whose bytes pass
-// `budget` is a refusal before the bake takes a cell. The answer is FONT_READ, or the reason of the refusal
+// The program baked at `pixels` a cell's height, for the locale `tag`, empty for the base, into its records and its
+// kern pairs. The sheet goes in `sheet_out`, its cell taken from `owner`. A sheet whose bytes pass `budget` is a
+// refusal before the bake takes a cell. The answer is FONT_READ, or the reason of the refusal
 unsigned int font_bake(const FontBakeCfg *args);
 // the bytes a bake of `program` at `pixels` takes, known before it
 unsigned long long font_bake_bytes(const FontBakeCfg *args);
-// One frame of the playback of the glyph of `code` for the locale `tag`, as its order array teaches it. The strokes
-// before the stroke `stroke` of the order are whole, that stroke goes `share` thousandths of its length, and the frame
-// draws no stroke after it. Pieces that the order joins go as one stroke. The cell goes into `cover_out`, a byte
-// a pixel, two columns a row, and the glyph's record into `glyph_out`. The frame reads the program, and the sheet has
-// no part in it. The answer is FONT_READ, FONT_NAME_UNKNOWN where no glyph has the character, or the reason of the
-// refusal
+// One frame of the glyph of `code` for the locale `tag`, as its order array teaches it, with the pen at `pen` percent
+// of its width. The strokes before the stroke `stroke` of the order are whole, that stroke goes `share` thousandths of
+// its length, and the frame draws no stroke after it. Pieces that the order joins go as one stroke. A frame with
+// `stroke` past the last stroke draws the whole glyph.
+//
+// The cell goes into `cover_out`, a byte a pixel, `pixels` rows of the glyph's width in columns. The glyph's record
+// goes into `glyph_out`. The draw works in `room`, `room_bytes` of it, and the second call gives the bytes it needs.
+// The answer is FONT_READ, or FONT_NAME_UNKNOWN where no glyph has the character. Else it is the reason of the refusal
 unsigned int font_bake_frame(const FontBakeCfg *args);
+unsigned long long font_bake_frame_bytes(const FontBakeCfg *args);
 struct FontBakeCfg
 {
     const FontProgram *program;
@@ -335,15 +341,16 @@ struct FontBakeCfg
     unsigned int share;
     FontSheetGlyph *glyph_out;
     unsigned char *cover_out;
+    unsigned char *room;
+    unsigned long long room_bytes;
 };
 
 // The record of `code` read from the sheet into `glyph`: 1, or 0 where the sheet has none. Then the kern between two
-// characters in pixels, 0 where the pair has none. Then the cell of `glyph` read into `cover`, `cell_bytes` bytes.
-// Then the sheet's cell given back. Last, the move of one step to the neighbor `direction` into `across_out` and
-// `down_out`, each -1, 0 or 1 in cells, with y down. FONT_DIRECTION_NONE moves 0 and 0, and the answer is 0 there
+// characters in pixels, 0 where the pair has none. Then the sheet's cell given back. Last, the move of one step to
+// the neighbor `direction` into `across_out` and `down_out`, each -1, 0 or 1 in cells, with y down.
+// FONT_DIRECTION_NONE moves 0 and 0, and the answer is 0 there
 int font_sheet_glyph(const FontSheetCfg *args);
 int font_sheet_kern(const FontSheetCfg *args);
-int font_sheet_cover(const FontSheetCfg *args);
 void font_sheet_release(const FontSheetCfg *args);
 int font_sheet_move(const FontSheetCfg *args);
 struct FontSheetCfg
@@ -352,7 +359,6 @@ struct FontSheetCfg
     unsigned int code;
     unsigned int right;
     FontSheetGlyph *glyph;
-    unsigned char *cover;
     FontSheet *sheet_out;
     unsigned int direction;
     int *across_out;
@@ -375,27 +381,27 @@ typedef struct
     unsigned int (*bake)(const FontBakeCfg *args);
     unsigned long long (*bytes)(const FontBakeCfg *args);
     unsigned int (*frame)(const FontBakeCfg *args);
+    unsigned long long (*frame_bytes)(const FontBakeCfg *args);
 } FontBakeNs;
-EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes, frame);
+EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes, frame, frame_bytes);
 EMBED_TABLE_STORAGE FontBakeNs font_bake_table EMBED_UNUSED = {
     .bake = font_bake,
     .bytes = font_bake_bytes,
     .frame = font_bake_frame,
+    .frame_bytes = font_bake_frame_bytes,
 };
 
 typedef struct
 {
     int (*glyph)(const FontSheetCfg *args);
     int (*kern)(const FontSheetCfg *args);
-    int (*cover)(const FontSheetCfg *args);
     void (*release)(const FontSheetCfg *args);
     int (*move)(const FontSheetCfg *args);
 } FontSheetNs;
-EMBED_TABLE_LAYOUT(FontSheetNs, glyph, kern, cover, release, move);
+EMBED_TABLE_LAYOUT(FontSheetNs, glyph, kern, release, move);
 EMBED_TABLE_STORAGE FontSheetNs font_sheet EMBED_UNUSED = {
     .glyph = font_sheet_glyph,
     .kern = font_sheet_kern,
-    .cover = font_sheet_cover,
     .release = font_sheet_release,
     .move = font_sheet_move,
 };

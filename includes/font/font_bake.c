@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// font_bake.c: a font program baked into a sheet of glyph cells. Each glyph with a character gets one record and one
-// cell. A locale layer puts its form of a glyph and its order array in place of the base's.
+// font_bake.c: a font program baked into a sheet of records. Each glyph with a character gets one record, and each kern
+// pair its pixels. A locale layer puts its form of a glyph and its order array in place of the base's.
 //
-// A stroke becomes one closed contour. The contour follows the left side of the pen along the stroke's path. It turns
-// at the end by the stroke's tip, and comes back along the right side. The pen's width goes from the width at the start
-// to the width at the end. All the contours of a glyph go to the one rasterizer (coverage.h) in one draw by the nonzero
-// rule. The draw's floats and edges lie in one cell of the temporary tier, which goes back before the bake returns.
+// A frame draws one glyph. A stroke becomes one closed contour. The contour follows the left side of the pen along the
+// stroke's path. It turns at the end by the stroke's tip, and comes back along the right side.
 //
-// The sheet is one movable cell of the caller's owner. The tables of points are static arrays at compile-time bounds.
-// The shape is the read of png.c: one temporary cell, given back before the return
+// The pen's width goes from the width at the start to the width at the end. All the contours of a glyph go to the one
+// rasterizer (coverage.h) in one draw by the nonzero rule. The draw's floats and edges lie in the caller's room.
+//
+// The sheet is one movable cell of the caller's owner. The window's glyph cache (glyphs.c) keeps the masks that the
+// frames draw. The tables of points are static arrays at compile-time bounds
 #include "../arith/arith.h"
 #include "../coverage/coverage.h"
 #include "../platform/platform_pool.h"
@@ -23,10 +24,6 @@
 #define FONT_BAKE_CAP 8u
 #define FONT_BAKE_STROKE_POINTS ((2u * (FONT_BAKE_STEPS + 1u)) + (2u * FONT_BAKE_CAP) + 2u)
 #define FONT_BAKE_POINTS (FONT_PROGRAM_STROKES * FONT_BAKE_STROKE_POINTS)
-
-// the bounds of the pen in percent of its width
-#define FONT_BAKE_PEN_MIN 1u
-#define FONT_BAKE_PEN_MAX 400u
 
 // the share of a sweep's path, at its end, where the pen's width goes down to nothing
 #define FONT_BAKE_SWEEP 0.25f
@@ -502,12 +499,6 @@ EMBED_INLINE unsigned int font_layer_of(const FontBakeCfg *args)
     return FONT_BASE;
 }
 
-// the pixels of one column of a cell at a height of `pixels`, half the height rounded up
-EMBED_INLINE unsigned int font_column_of(unsigned int pixels)
-{
-    return (pixels + 1u) / 2u;
-}
-
 unsigned long long font_bake_bytes(const FontBakeCfg *args)
 {
     if ((args->pixels < FONT_PROGRAM_PIXELS_MIN) || (args->pixels > FONT_PROGRAM_PIXELS_MAX))
@@ -515,9 +506,19 @@ unsigned long long font_bake_bytes(const FontBakeCfg *args)
         return 0ULL;
     }
     const FontProgram *const program = args->program;
-    const unsigned long long cell = (unsigned long long)args->pixels * 2ULL * font_column_of(args->pixels);
-    return ((unsigned long long)program->coded * (sizeof(FontSheetGlyph) + cell)) +
+    return ((unsigned long long)program->coded * sizeof(FontSheetGlyph)) +
            ((unsigned long long)program->kerns * sizeof(FontKern));
+}
+
+unsigned long long font_bake_frame_bytes(const FontBakeCfg *args)
+{
+    if ((args->pixels < FONT_PROGRAM_PIXELS_MIN) || (args->pixels > FONT_PROGRAM_PIXELS_MAX))
+    {
+        return 0ULL;
+    }
+    // the floats of a cell two columns wide, then the edges of the draw
+    return ((unsigned long long)args->pixels * 2ULL * FONT_PROGRAM_COLUMN(args->pixels) * sizeof(float)) +
+           (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
 }
 
 // A design length in pixels, rounded to the nearest
@@ -527,9 +528,9 @@ EMBED_INLINE int font_pixels_of(const FontBakeCtx *args)
     return (int)arith_round_f32(args->center_x * args->pixels_a_unit);
 }
 
-// The cell of the glyph `glyph`, `width` cells wide, drawn into `bytes_out` at a byte a pixel, two columns a row. The
-// share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover` and its
-// edges in `edges`
+// The cell of the glyph `glyph`, `width` cells wide, drawn into `bytes_out` at a byte a pixel, `width` columns a row.
+// The share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover` and
+// its edges in `edges`
 typedef struct
 {
     const FontProgram *program;
@@ -553,46 +554,32 @@ EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
                                    .made = &made,
                                    .pixels_a_unit = args->pixels_a_unit,
                                    .pen = args->pen});
-    const unsigned int row = 2u * args->column;
     const unsigned int width = args->width * args->column;
     EMBED_CALL(coverage.draw, CoverageCfg, .x = s_x, .y = s_y, .end = s_end, .contours = made.contours,
                .origin_x = 0.0f, .origin_y = 0.0f, .cover = args->cover, .width = width, .height = args->pixels,
                .scratch = args->edges, .scratch_bytes = FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->bytes_out, .val = 0,
-               .bytes = (unsigned long long)args->pixels * row);
-    for (unsigned int down = 0u; down < args->pixels; down += 1u)
+    const unsigned long long pixels = (unsigned long long)args->pixels * width;
+    for (unsigned long long at = 0ULL; at < pixels; at += 1ULL)
     {
-        for (unsigned int across = 0u; across < width; across += 1u)
-        {
-            // a share is from 0 to 1, and its byte from 0 to 255
-            args->bytes_out[(down * row) + across] =
-                (unsigned char)arith_round_f32(255.0f * args->cover[(down * width) + across]);
-        }
+        // a share is from 0 to 1, and its byte from 0 to 255
+        args->bytes_out[at] = (unsigned char)arith_round_f32(255.0f * args->cover[at]);
     }
 }
 
-// The record and the cell of each glyph with a character, into the sheet. The draw's floats, edges and one cell of
-// bytes lie in `room`. The answer is FONT_READ, or FONT_NO_CELL where a write passes the sheet
+// The record of each glyph with a character, and each kern pair in pixels, into the sheet. The answer is FONT_READ, or
+// FONT_NO_CELL where a write passes the sheet
 typedef struct
 {
     const FontBakeCfg *bake;
     FontSheet *sheet;
-    unsigned char *room;
     unsigned int layer;
 } FontSheetFillCtx;
 EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
 {
     const FontProgram *const program = args->bake->program;
     const FontSheet *const sheet = args->sheet;
-    const unsigned int pixels = args->bake->pixels;
-    const unsigned int row = 2u * sheet->column;
-    float *const cover = (float *)(void *)args->room;
-    // the room holds the floats of the draw first, its edges next, and one cell of bytes last
-    void *const edges = args->room + ((unsigned long long)pixels * row * sizeof(float));
-    unsigned char *const bytes = (unsigned char *)edges + (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
     // the em is from FONT_PROGRAM_EM_MIN to FONT_PROGRAM_EM_MAX and the pixels at most 256, which floats hold whole
-    const float pixels_a_unit = (float)pixels / (float)program->em;
-    const float pen = (float)args->bake->pen / 100.0f;
+    const float pixels_a_unit = (float)args->bake->pixels / (float)program->em;
     static FontSheetGlyph s_record;
     for (unsigned int at = 0u; at < program->coded; at += 1u)
     {
@@ -603,23 +590,12 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_record, .val = 0, .bytes = sizeof(s_record));
         s_record.code = code;
         EMBED_CALL(font_facts_put, FontBakeCtx, .program = program, .code = code, .record = &s_record);
-        s_record.cell = at;
         EMBED_CALL(font_order_put, FontBakeCtx, .program = program, .glyph = drawn, .layer = args->layer,
                    .record = &s_record);
-        EMBED_CALL(font_cover_drawn, FontCoverCtx, .program = program, .glyph = drawn, .width = s_record.width,
-                   .pixels = pixels, .column = sheet->column, .pixels_a_unit = pixels_a_unit, .pen = pen,
-                   .amount = NULL, .cover = cover, .edges = edges, .bytes_out = bytes);
-        const embed_bool written =
-            g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = sheet->cell,
-                                                                    .offset = at * sizeof(FontSheetGlyph),
-                                                                    .src = &s_record,
-                                                                    .bytes = sizeof(FontSheetGlyph)}) &&
-            g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = sheet->cell,
-                                    .offset = sheet->cells_at + (at * sheet->cell_bytes),
-                                    .src = bytes,
-                                    .bytes = sheet->cell_bytes});
-        if (!written)
+        if (!g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = sheet->cell,
+                                                                     .offset = at * sizeof(FontSheetGlyph),
+                                                                     .src = &s_record,
+                                                                     .bytes = sizeof(FontSheetGlyph)}))
         {
             return FONT_NO_CELL;
         }
@@ -651,10 +627,6 @@ unsigned int font_bake(const FontBakeCfg *args)
     {
         return FONT_PIXELS;
     }
-    if ((args->pen < FONT_BAKE_PEN_MIN) || (args->pen > FONT_BAKE_PEN_MAX))
-    {
-        return FONT_RANGE;
-    }
     const unsigned long long bytes = font_bake_bytes(args);
     if (bytes > args->budget)
     {
@@ -664,8 +636,7 @@ unsigned int font_bake(const FontBakeCfg *args)
     // the em is from FONT_PROGRAM_EM_MIN to FONT_PROGRAM_EM_MAX and the pixels at most 256, which floats hold whole
     const float pixels_a_unit = (float)args->pixels / (float)program->em;
     sheet->height = args->pixels;
-    sheet->column = font_column_of(args->pixels);
-    sheet->cell_bytes = (unsigned long long)args->pixels * 2ULL * sheet->column;
+    sheet->column = FONT_PROGRAM_COLUMN(args->pixels);
     const int stepped = (layer != FONT_BASE) && (program->layer[layer].step != FONT_DIRECTION_NONE);
     sheet->step = stepped ? program->layer[layer].step : program->step;
     sheet->line = stepped ? program->layer[layer].line : program->line;
@@ -675,21 +646,12 @@ unsigned int font_bake(const FontBakeCfg *args)
     sheet->glyphs = program->coded;
     sheet->kerns = program->kerns;
     sheet->kern_at = (unsigned long long)program->coded * sizeof(FontSheetGlyph);
-    sheet->cells_at = sheet->kern_at + ((unsigned long long)program->kerns * sizeof(FontKern));
     sheet->owner = args->owner;
-    const unsigned long long room_bytes = ((unsigned long long)args->pixels * 2ULL * sheet->column * sizeof(float)) +
-                                          (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES) + sheet->cell_bytes;
-    unsigned char *const room = g_platform_guard->temporary_buf_alloc(room_bytes, args->owner);
-    if (room == NULL)
-    {
-        return FONT_NO_CELL;
-    }
     sheet->cell = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, args->owner) : NULL;
     unsigned int answer = ((sheet->cell == NULL) && (bytes != 0ULL)) ? FONT_NO_CELL : FONT_READ;
-    answer = (answer == FONT_READ) ? EMBED_CALL(font_sheet_filled, FontSheetFillCtx, .bake = args, .sheet = sheet,
-                                                .room = room, .layer = layer)
-                                   : answer;
-    g_platform_guard->buf_release(room, args->owner);
+    answer = (answer == FONT_READ)
+                 ? EMBED_CALL(font_sheet_filled, FontSheetFillCtx, .bake = args, .sheet = sheet, .layer = layer)
+                 : answer;
     if ((answer != FONT_READ) && (sheet->cell != NULL))
     {
         (void)g_platform_guard->movable_buf_release(sheet->cell, args->owner);
@@ -748,9 +710,13 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
     {
         return FONT_PIXELS;
     }
-    if ((args->pen < FONT_BAKE_PEN_MIN) || (args->pen > FONT_BAKE_PEN_MAX) || (args->share > 1000u))
+    if ((args->pen < FONT_PROGRAM_PEN_MIN) || (args->pen > FONT_PROGRAM_PEN_MAX) || (args->share > 1000u))
     {
         return FONT_RANGE;
+    }
+    if ((args->room == NULL) || (args->room_bytes < font_bake_frame_bytes(args)))
+    {
+        return FONT_NO_CELL;
     }
     const unsigned int base = font_program_coded(program, args->code);
     if (base == FONT_BASE)
@@ -778,18 +744,11 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
                                    .pen = pen});
     EMBED_CALL(font_amounts_put, FontAmountCtx, .record = record, .length = s_length, .amount = s_amount,
                .stroke = args->stroke, .share = args->share);
-    const unsigned int column = font_column_of(args->pixels);
+    const unsigned int column = FONT_PROGRAM_COLUMN(args->pixels);
     const unsigned long long floats = (unsigned long long)args->pixels * 2ULL * column * sizeof(float);
-    unsigned char *const room =
-        g_platform_guard->temporary_buf_alloc(floats + (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES), args->owner);
-    if (room == NULL)
-    {
-        return FONT_NO_CELL;
-    }
     EMBED_CALL(font_cover_drawn, FontCoverCtx, .program = program, .glyph = drawn, .width = record->width,
                .pixels = args->pixels, .column = column, .pixels_a_unit = pixels_a_unit, .pen = pen, .amount = s_amount,
-               .cover = (float *)(void *)room, .edges = room + floats, .bytes_out = args->cover_out);
-    g_platform_guard->buf_release(room, args->owner);
+               .cover = (float *)(void *)args->room, .edges = args->room + floats, .bytes_out = args->cover_out);
     return FONT_READ;
 }
 
@@ -844,22 +803,6 @@ int font_sheet_kern(const FontSheetCfg *args)
         high = before ? high : middle;
     }
     return 0;
-}
-
-int font_sheet_cover(const FontSheetCfg *args)
-{
-    const FontSheet *const sheet = args->sheet;
-    if (args->glyph->cell >= sheet->glyphs)
-    {
-        return 0;
-    }
-    return g_platform_guard->movable_buf_read(
-               &(CarcerMovableCfg){.cell = sheet->cell,
-                                   .offset = sheet->cells_at + (args->glyph->cell * sheet->cell_bytes),
-                                   .dst = args->cover,
-                                   .bytes = sheet->cell_bytes})
-               ? 1
-               : 0;
 }
 
 int font_sheet_move(const FontSheetCfg *args)

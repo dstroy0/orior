@@ -9,6 +9,7 @@
 
 #include "../arith/arith.h"
 #include "block.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../utf8/utf8.h"
@@ -184,6 +185,27 @@ void gui_glyphs_free(const GuiGlyphsCfg *args)
         args->glyphs->has[face] = 0;
         args->glyphs->data[face] = NULL;
     }
+    args->glyphs->pen = NULL;
+}
+
+int gui_glyphs_pen_put(const GuiGlyphsPenCfg *args)
+{
+    GuiGlyphs *const glyphs = args->glyphs;
+    const size_t length =
+        (args->tag != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->tag, .cap = FONT_PROGRAM_TAG) : 0u;
+    if ((args->program != NULL) &&
+        ((args->pen < FONT_PROGRAM_PEN_MIN) || (args->pen > FONT_PROGRAM_PEN_MAX) || (length >= FONT_PROGRAM_TAG)))
+    {
+        return 0;
+    }
+    // the masks and the cells of the face that goes are not valid after the call
+    EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = glyphs);
+    EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = glyphs);
+    glyphs->pen = args->program;
+    memor.set(&(MemoriaCfg){.dst = glyphs->pen_tag, .val = 0, .bytes = sizeof(glyphs->pen_tag)});
+    memor.cpy(&(MemoriaCfg){.dst = glyphs->pen_tag, .src = args->tag, .bytes = length});
+    glyphs->pen_width = args->pen;
+    return 1;
 }
 
 int gui_glyphs_head_bold_read(const GuiGlyphsCfg *args)
@@ -223,6 +245,10 @@ EMBED_INLINE int glyphs_symbol_read(const GlyphsCtx *args)
 
 unsigned int gui_face_had(const GuiGlyphsFaceCfg *args)
 {
+    if (args->face == GUI_FACE_PEN)
+    {
+        return (args->glyphs_read->pen != NULL) ? GUI_FACE_PEN : GUI_FACE_CODE;
+    }
     if ((args->face == GUI_FACE_HEAD_BOLD) && !args->glyphs_read->has[args->face] &&
         args->glyphs_read->has[GUI_FACE_HEAD])
     {
@@ -475,11 +501,23 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
 
 // The glyph of `character` in the face that draws `face`, into `glyph_out`, and that face into `face_out`. Where its
 // face does not hold the character and the symbol face does, the symbol face draws it. The text of the system does
-// the same
+// the same. Where neither holds it and the pen face does, the pen face draws it. A glyph of the pen face is its
+// character. The pen face asked for draws the code face's glyph of a character that its program does not hold
 static void glyphs_found(GuiGlyphs *glyphs, unsigned int face, unsigned int character, unsigned int *face_out,
                          unsigned int *glyph_out)
 {
     unsigned int had = EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
+    const int pen_holds = (glyphs->pen != NULL) && (font_program_coded(glyphs->pen, character) != FONT_BASE);
+    if (had == GUI_FACE_PEN)
+    {
+        had = pen_holds ? GUI_FACE_PEN : GUI_FACE_CODE;
+    }
+    if (had == GUI_FACE_PEN)
+    {
+        *face_out = GUI_FACE_PEN;
+        *glyph_out = character;
+        return;
+    }
     unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = &glyphs->face[had], .character = character);
     if ((glyph == 0u) && (character > 0x20u) && (had != GUI_FACE_SYMBOL) &&
         EMBED_CALL(glyphs_symbol_read, GlyphsCtx, .glyphs = glyphs))
@@ -492,8 +530,99 @@ static void glyphs_found(GuiGlyphs *glyphs, unsigned int face, unsigned int char
             glyph = symbol;
         }
     }
+    if ((glyph == 0u) && (character > 0x20u) && pen_holds)
+    {
+        had = GUI_FACE_PEN;
+        glyph = character;
+    }
     *face_out = had;
     *glyph_out = glyph;
+}
+
+// The pen face's baseline at `size` pixels: the pixels from the top of the cell down to it, rounded
+EMBED_INLINE int glyphs_pen_baseline(const GlyphsCtx *args)
+{
+    const FontProgram *const program = args->glyphs_read->pen;
+    // the baseline is from 0 to the em and the size at most FONT_PROGRAM_PIXELS_MAX, which floats hold whole
+    return (int)arith_round_f32((float)program->baseline * (float)args->size / (float)program->em);
+}
+
+// The glyph of `character` in the pen face at `size` pixels, drawn whole by a frame of its program. The draw's room
+// and the cover lie in the work part of the glyphs. The mask goes into `mask_bits` with its cover there, and the
+// advance into `advance`: the glyph's width in columns. The result is 1, or 0 where the program cannot draw it at this
+// size or the work part has no room
+EMBED_INLINE int glyphs_pen_drawn(const GlyphsCtx *args)
+{
+    const GuiGlyphs *const glyphs = args->glyphs_read;
+    const FontBakeCfg sized = {.program = glyphs->pen, .pixels = args->size};
+    const unsigned long long room_bytes = font_bake_table.frame_bytes(&sized);
+    const unsigned int column = FONT_PROGRAM_COLUMN(args->size);
+    // the room first, then the cover of a cell two columns wide
+    unsigned char *const room = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK,
+                                           .bytes = room_bytes + ((unsigned long long)args->size * 2ULL * column));
+    if ((room_bytes == 0ULL) || (room == NULL))
+    {
+        return 0;
+    }
+    FontSheetGlyph record;
+    const unsigned int answer = EMBED_CALL(
+        font_bake_table.frame, FontBakeCfg, .program = glyphs->pen, .pixels = args->size, .tag = glyphs->pen_tag,
+        .pen = glyphs->pen_width, .code = args->character, .stroke = FONT_PROGRAM_STROKES, .share = 0u,
+        .glyph_out = &record, .cover_out = room + room_bytes, .room = room, .room_bytes = room_bytes);
+    if (answer != FONT_READ)
+    {
+        return 0;
+    }
+    args->mask_bits->width = record.width * column;
+    args->mask_bits->height = args->size;
+    args->mask_bits->left = 0;
+    args->mask_bits->top = EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .glyphs_read = glyphs, .size = args->size);
+    args->mask_bits->cover = room + room_bytes;
+    // a width of at most 2 columns of at most FONT_PROGRAM_PIXELS_MAX is a float whole
+    *args->advance = (float)(record.width * column);
+    return 1;
+}
+
+// The mask of `character` in the pen face at `size`, kept in the cache as gui_glyph keeps a mask, with its advance
+// into `advance`. The result is the mask, or NULL where the code cannot draw it
+static const GuiMask *glyphs_pen_masked(const GlyphsCtx *args)
+{
+    GuiGlyphs *const glyphs = args->glyphs;
+    const GuiCachedGlyph *const found = EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = glyphs, .face = GUI_FACE_PEN,
+                                                   .glyph = args->character, .size = args->size);
+    if (found != NULL)
+    {
+        *args->advance = found->advance;
+        return &found->mask_bits;
+    }
+    GuiMask drawn;
+    if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .glyphs_read = glyphs, .character = args->character,
+                    .size = args->size, .mask_bits = &drawn, .advance = args->advance))
+    {
+        return NULL;
+    }
+    // the cover goes from the work part to the masks ring. Where the ring has no room for it, the call first empties
+    // the ring, as it empties the cache of its entries
+    const unsigned long long bytes = (unsigned long long)drawn.width * drawn.height;
+    unsigned char *cover = EMBED_CALL(gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_MASKS,
+                                      .cursor = &glyphs->masks_used, .bytes = bytes);
+    if (cover == NULL)
+    {
+        EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = glyphs);
+        cover = EMBED_CALL(gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_MASKS,
+                           .cursor = &glyphs->masks_used, .bytes = bytes);
+    }
+    if (cover == NULL)
+    {
+        return NULL;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = cover, .src = drawn.cover, .bytes = bytes});
+    drawn.cover = cover;
+    const unsigned int place = glyphs->cached;
+    glyphs->entry[place] = (GuiCachedGlyph){1, GUI_FACE_PEN, args->character, args->size, *args->advance, drawn};
+    glyphs_place_noted(&glyphs->entry_order, (GuiGlyphPlace){{GUI_FACE_PEN, args->character, args->size, 0u}, place});
+    glyphs->cached += 1u;
+    return &glyphs->entry[place].mask_bits;
 }
 
 const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
@@ -503,6 +632,11 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
     unsigned int had = 0u;
     unsigned int glyph = 0u;
     glyphs_found(args->glyphs, args->face, args->character, &had, &glyph);
+    if (had == GUI_FACE_PEN)
+    {
+        return glyphs_pen_masked(
+            &(GlyphsCtx){.glyphs = args->glyphs, .character = args->character, .size = size, .advance = advance});
+    }
     const Font *const font = &args->glyphs->face[had];
     const float scale = (float)size / font->units;
     *advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
@@ -555,6 +689,22 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
     unsigned int had = 0u;
     unsigned int glyph = 0u;
     glyphs_found(glyphs, args->face, args->character, &had, &glyph);
+    if (had == GUI_FACE_PEN)
+    {
+        // the pen face draws at whole pixels, the same at each place across a pixel
+        GuiMask drawn;
+        float pen_advance = 0.0f;
+        if (!EMBED_CALL(glyphs_pen_drawn, GlyphsCtx, .glyphs_read = glyphs, .character = args->character,
+                        .size = args->size, .mask_bits = &drawn, .advance = &pen_advance))
+        {
+            return GUI_COMPOSITOR_NO_GLYPH;
+        }
+        // an advance of at most 2 columns of at most FONT_PROGRAM_PIXELS_MAX is far inside 16.16
+        return EMBED_CALL(gui_compositor_atlas.bake, GuiCompositorGlyphBakeCfg, .compositor = args->compositor,
+                          .face = args->face, .size = args->size, .glyph = args->character, .phase = phase,
+                          .coverage = drawn.cover, .width = drawn.width, .height = drawn.height, .left = drawn.left,
+                          .top = drawn.top, .advance = (embed_i32)(pen_advance * 65536.0f));
+    }
     const Font *const font = &glyphs->face[had];
     const float scale = (float)args->size / font->units;
     const float advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
@@ -608,13 +758,25 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
 
 float gui_glyphs_ascent(const GuiGlyphsFaceCfg *args)
 {
-    const Font *const font = &args->glyphs_read->face[gui_glyphs_face.face_had(args)];
+    const unsigned int had = gui_glyphs_face.face_had(args);
+    if (had == GUI_FACE_PEN)
+    {
+        // a baseline of at most FONT_PROGRAM_PIXELS_MAX is a float whole
+        return (float)EMBED_CALL(glyphs_pen_baseline, GlyphsCtx, .glyphs_read = args->glyphs_read, .size = args->size);
+    }
+    const Font *const font = &args->glyphs_read->face[had];
     return font->ascent * (float)args->size / font->units;
 }
 
 float gui_glyphs_descent(const GuiGlyphsFaceCfg *args)
 {
-    const Font *const font = &args->glyphs_read->face[gui_glyphs_face.face_had(args)];
+    const unsigned int had = gui_glyphs_face.face_had(args);
+    if (had == GUI_FACE_PEN)
+    {
+        // the pen face's cell goes down from the baseline to its foot, at most FONT_PROGRAM_PIXELS_MAX
+        return (float)args->size - gui_glyphs_face.ascent(args);
+    }
+    const Font *const font = &args->glyphs_read->face[had];
     return arith_abs_f32(font->descent) * (float)args->size / font->units;
 }
 

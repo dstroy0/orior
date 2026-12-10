@@ -8,6 +8,7 @@
 #define GUI_GLYPHS_H
 #include "../compositor/compositor.h"
 #include "../font/font.h"
+#include "../font/font_program.h"
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "verba_scribo/verba_linea.h"
@@ -18,6 +19,7 @@ typedef struct GuiGlyphsRasterCfg GuiGlyphsRasterCfg;
 typedef struct GuiGlyphsFaceCfg GuiGlyphsFaceCfg;
 typedef struct GuiGlyphsCfg GuiGlyphsCfg;
 typedef struct GuiGlyphsBakeCfg GuiGlyphsBakeCfg;
+typedef struct GuiGlyphsPenCfg GuiGlyphsPenCfg;
 
 // the faces. They are the code face regular, bold, italic and bold italic, and the interface face. Then come the
 // reading face, the bold interface face and the face of the large name. The last is the symbol face, which draws a
@@ -31,6 +33,9 @@ typedef struct GuiGlyphsBakeCfg GuiGlyphsBakeCfg;
 #define GUI_FACE_HEAD_BOLD 6u
 #define GUI_FACE_SYMBOL 7u
 #define GUI_FACES 8u
+// The face of a font program, past the faces of the system's files. It draws where the caller puts a program, and a
+// face asked for it draws the code face where the caller puts none. It also draws a character that no other face holds
+#define GUI_FACE_PEN 8u
 // the drawn glyphs that the cache keeps at once. Past three quarters of them, the cache lets each go and draws it again
 // when a caller asks for it
 #define GUI_GLYPH_CACHE_ENTRIES 4096u
@@ -141,7 +146,10 @@ typedef struct
 // are in use and the order of their keys. They hold the cells, one glyph in one color each, how many are in use and
 // the order of their keys. The entries and the cells are in use from the first place on. They hold the ASCII tables,
 // the last table found and the next table to take. They hold how far the lanes of the cells and the masks of the
-// entries took their rings of the block
+// entries took their rings of the block.
+//
+// They hold the font program of the pen face, NULL where the caller puts none. The caller owns it. They hold its
+// locale tag and its pen in percent of its width
 typedef struct
 {
     const GuiGlyphsFaces *faces;
@@ -149,6 +157,9 @@ typedef struct
     int has[GUI_FACES];
     const unsigned char *data[GUI_FACES];
     unsigned long long data_size[GUI_FACES];
+    const FontProgram *pen;
+    char pen_tag[FONT_PROGRAM_TAG];
+    unsigned int pen_width;
     int symbol_looked;
     FontContours *contours;
     GuiCachedGlyph *entry;
@@ -176,6 +187,10 @@ unsigned int gui_face_had(const GuiGlyphsFaceCfg *args);
 // with the masks of its characters
 int gui_glyphs_head_bold_read(const GuiGlyphsCfg *args);
 void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args);
+// The font program `program` put as the pen face, for the locale `tag` with the pen at `pen` percent of its width.
+// NULL takes the pen face away. The masks and the cells go, and the code draws each again when a caller asks for it.
+// The result is 1, or 0 with no change where the pen is past its range or the tag passes its bound
+int gui_glyphs_pen_put(const GuiGlyphsPenCfg *args);
 // the glyph of `character` in `face` at `size` pixels an em, drawn and kept. Where `face` does not hold the character
 // and the symbol face does, the glyph comes from the symbol face. The code reads that face from the fonts of the system
 // the first time a character needs it.
@@ -269,6 +284,14 @@ struct GuiGlyphsCfg
     VerbaLinea *err_msg;
 };
 
+struct GuiGlyphsPenCfg
+{
+    GuiGlyphs *glyphs;
+    const FontProgram *program;
+    const char *tag;
+    unsigned int pen;
+};
+
 typedef struct
 {
     int (*init)(const GuiGlyphsCfg *args);
@@ -282,6 +305,15 @@ EMBED_TABLE_STORAGE GuiGlyphsNs gui_glyphs EMBED_UNUSED = {
     .free = gui_glyphs_free,
     .head_bold_read = gui_glyphs_head_bold_read,
     .head_bold_free = gui_glyphs_head_bold_free,
+};
+
+typedef struct
+{
+    int (*put)(const GuiGlyphsPenCfg *args);
+} GuiGlyphsPenNs;
+EMBED_TABLE_LAYOUT(GuiGlyphsPenNs, put);
+EMBED_TABLE_STORAGE GuiGlyphsPenNs gui_glyphs_pen EMBED_UNUSED = {
+    .put = gui_glyphs_pen_put,
 };
 
 typedef struct

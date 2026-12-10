@@ -167,23 +167,33 @@ end
 
 ## The bake
 
-A bake (`font_bake.c`) takes the program, a height in pixels, a locale tag, the pen in percent of its width and a
-budget of bytes. An empty tag, or a tag that no layer has, bakes the base. The sheet holds one record and one cell
-for each glyph with a character.
+A bake (`font_bake.c`) takes the program, a height in pixels, a locale tag and a budget of bytes. An empty tag, or a
+tag that no layer has, bakes the base. The sheet holds one record for each glyph with a character, and the kern pairs
+after the records in pixels. The record holds the character, the facts of its category and its order array. A sheet
+past its budget refuses the bake before it takes a cell.
 
-The record holds the character, the facts of its category and its order array. The cell holds a byte of coverage for
-each pixel, two columns wide. The kern pairs go after the records in pixels. A sheet past its budget refuses the bake
-before it takes a cell.
+The sheet holds no coverage. The window draws a glyph from the program when its text first needs it, and its glyph
+cache keeps the mask.
 
-## Playback
+## Frames
 
-A frame (`font_bake_frame`) draws one glyph as its order array teaches it, for a stroke of the order and a share of
-that stroke in thousandths. The strokes before that stroke are whole, and the frame draws no stroke after it. The
-pen draws the stroke itself along its path, as far as the share of its length goes. A round end shows where the pen
-is. Pieces that the order joins go as one stroke, one piece after the other.
+A frame (`font_bake_frame`) draws one glyph at a height in pixels, for a locale and with the pen in percent of its
+width. The cell is a byte of coverage for each pixel, one column wide for a width of 1 and two for a width of 2. A
+column is half the height, rounded up. The frame draws in a room that the caller gives, and `font_bake_frame_bytes`
+gives the size of the room.
 
-A frame reads the program and not the sheet, at the height, the locale and the pen of a bake. The frame past the last
-stroke is the cell of the bake, byte for byte.
+A frame draws its glyph as its order array teaches it, for a stroke of the order and a share of that stroke in
+thousandths. The strokes before that stroke are whole, and the frame draws no stroke after it. The pen draws the
+stroke itself along its path, as far as the share of its length goes. A round end shows where the pen is. Pieces that
+the order joins go as one stroke, one piece after the other. A frame past the last stroke draws the whole glyph, and
+the window draws its text with that frame.
+
+## The pen face of the window
+
+The window puts a program as its pen face (`gui_glyphs_pen_put` in `includes/window/glyphs.c`). A character that no
+face of the system holds then comes from the program. A text in the pen face takes each character from the program.
+Where the program does not hold a character, the code face draws it. The mask of a glyph is its cell, with its top
+at the baseline and its advance the cell's width.
 
 ## The answers
 
