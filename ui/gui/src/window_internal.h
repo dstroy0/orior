@@ -311,6 +311,9 @@ void window_hints_want(const GuiWindowCtx *args);
 void window_theme_colored(const GuiWindowCtx *args);
 int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);
+// The chosen theme's image over the editor's ground and the ground of its split, in the raster's clip. The base draws
+// first, and the frame keeps both as its base (window_themes.c)
+void window_theme_image_draw(const GuiWindowCtx *args);
 int window_setting_on(const GuiWindowCtx *args);
 unsigned int window_tool_named(const GuiWindowCtx *args);
 // the dock that the word `name` names, one of GUI_TOOL_DOCK_*: `left`, `bottom` or `right`. Past the docks for any

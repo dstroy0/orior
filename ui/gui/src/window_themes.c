@@ -3,6 +3,8 @@
 // window_themes.c: the themes. It reads and saves the list of themes, draws the chosen theme over the scheme's
 // colors, and runs the theme commands.
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/text/reply.h"
+#include "png.h"
 #include "window_internal.h"
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color
@@ -32,6 +34,208 @@ EMBED_INLINE const GuiTheme *window_theme_displayed(const GuiWindowCtx *args)
     const GuiWindow *const window = args->window_read;
     return ((window->themes.cell != NULL) && (window->theme_chosen < window->themes.count)) ? &window->theme_displayed
                                                                                             : NULL;
+}
+
+// The PNG file at `name` read into the raster of the theme's image. The raster sits in its part of the window's block,
+// at most the largest monitor's size. 1, or 0 with a notice of why and the raster's pixels as they were
+EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    // the largest monitor, or the window where the system tells no monitor
+    const unsigned int width_max = (window->display_width != 0u) ? window->display_width : window->raster->width;
+    const unsigned int height_max = (window->display_height != 0u) ? window->display_height : window->raster->height;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int read = 1;
+    if (window->theme_image.pixels == NULL)
+    {
+        read = EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &window->theme_image, .width = width_max,
+                          .height = height_max, .part = GUI_BLOCK_THEME_IMAGE) &&
+               (window->theme_image.pixels != NULL);
+        window->theme_image.width = 0u;
+        window->theme_image.height = 0u;
+        if (!read)
+        {
+            window->theme_image.pixels = NULL;
+            cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"what"},
+                                             .values = (const char *const[]){args->name},
+                                             .count = 1u});
+        }
+    }
+    CliReply mapped = {NULL, 0ULL};
+    if (read && !EMBED_CALL(cli_reply_path.read, CliReplyPathCfg, .path = args->name, .reply_out = &mapped))
+    {
+        read = 0;
+        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-read",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
+    }
+    else if (read)
+    {
+        // a file's bytes are the bytes that the PNG holds
+        read = EMBED_CALL(gui_png.read, GuiPngCfg, .bytes = (const unsigned char *)(const void *)mapped.text,
+                          .size = mapped.size, .name = args->name, .raster = &window->theme_image,
+                          .capacity = (unsigned long long)width_max * height_max, .width_max = width_max,
+                          .height_max = height_max, .owner = g_cli_view_owner, .err_msg = &err_msg);
+        EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .path = args->name, .reply_out = &mapped);
+    }
+    if (!read)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
+        return 0;
+    }
+    VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
+    mmgr_line_put(&path, args->name);
+    (void)mmgr_line_finish(&path);
+    return 1;
+}
+
+// The raster of the theme's image made to follow the chosen theme. The call reads the theme's image where its path is
+// not the path of the raster's pixels. Where the theme has no image, the raster's pages go back to the system. A read
+// that fails keeps the path, and the raster then shows nothing until the theme's image changes
+EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
+    const char *const image = (theme != NULL) ? theme->image : "";
+    if (cellul.eq(&(CatenaFinitaCfg){.src = image, .other = window->theme_image_path, .cap = GUI_THEME_IMAGE}))
+    {
+        return;
+    }
+    if ((image[0] == '\0') ||
+        !EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = image))
+    {
+        if (image[0] == '\0')
+        {
+            EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_THEME_IMAGE, .segment = 0u);
+            window->theme_image.pixels = NULL;
+        }
+        window->theme_image.width = 0u;
+        window->theme_image.height = 0u;
+        VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
+        mmgr_line_put(&path, image);
+        (void)mmgr_line_finish(&path);
+    }
+}
+
+// two colors to mix, and the 256ths of the second in the mix
+typedef struct
+{
+    GuiColor from;
+    GuiColor to;
+    unsigned int share;
+} WindowImageMixCtx;
+
+// the colors `from` and `to` mixed by `share` 256ths of `to`, each of the four bytes apart
+EMBED_INLINE GuiColor window_image_mix(const WindowImageMixCtx *args)
+{
+    // each byte times at most 256 stays inside its two bytes
+    const GuiColor kept = 256u - args->share;
+    const GuiColor red_blue =
+        ((((args->from & 0x00ff00ffu) * kept) + ((args->to & 0x00ff00ffu) * args->share)) >> 8u) & 0x00ff00ffu;
+    const GuiColor alpha_green =
+        ((((args->from >> 8u) & 0x00ff00ffu) * kept) + (((args->to >> 8u) & 0x00ff00ffu) * args->share)) & 0xff00ff00u;
+    return red_blue | alpha_green;
+}
+
+// The theme's image over the part `caret` of the window's raster, inside the editor's ground `other`. The image
+// covers the whole of `other` with its own shape, about the middle of each. Each pixel mixes the four pixels of the
+// image about its place. It then goes over the ground by `percent` of the share, times its alpha. The ground keeps its
+// alpha
+EMBED_INLINE void window_theme_image_put(const GuiWindowCtx *args)
+{
+    const GuiRaster *const image = &args->window->theme_image;
+    GuiRaster *const raster = args->window->raster;
+    const GuiRect place = args->other;
+    const GuiRect part = args->caret;
+    // the part of the image that shows: one whole side, and the middle of the other side at the shape of the place
+    const unsigned long long image_width = image->width;
+    const unsigned long long image_height = image->height;
+    // the place's sides are not negative
+    const unsigned long long place_width = (unsigned long long)place.width;
+    const unsigned long long place_height = (unsigned long long)place.height;
+    const int wide = (image_width * place_height) > (image_height * place_width);
+    unsigned long long shown_width = wide ? ((image_height * place_width) / place_height) : image_width;
+    unsigned long long shown_height = wide ? image_height : ((image_width * place_height) / place_width);
+    shown_width = (shown_width == 0ULL) ? 1ULL : shown_width;
+    shown_height = (shown_height == 0ULL) ? 1ULL : shown_height;
+    // The image's steps for each pixel of the place, and the place of the first pixel's middle in the image. Each is in
+    // 65536ths of a pixel of the image. The sides of the image are far inside what a long long holds at that scale
+    const long long across = (long long)((shown_width << 16u) / place_width);
+    const long long down = (long long)((shown_height << 16u) / place_height);
+    const long long left = (long long)(((image_width - shown_width) << 16u) / 2ULL) + (across / 2) - 32768;
+    const long long top = (long long)(((image_height - shown_height) << 16u) / 2ULL) + (down / 2) - 32768;
+    const long long right_edge = (long long)((image_width - 1ULL) << 16u);
+    const long long bottom_edge = (long long)((image_height - 1ULL) << 16u);
+    const unsigned int share = ((args->percent * 256u) + 50u) / 100u;
+    for (int y = part.y; y < part.y + part.height; y += 1)
+    {
+        long long at_y = top + ((long long)(y - place.y) * down);
+        at_y = (at_y < 0) ? 0 : ((at_y > bottom_edge) ? bottom_edge : at_y);
+        // the rows are inside the image, and the fraction is a byte
+        const unsigned long long row = (unsigned long long)at_y >> 16u;
+        const unsigned long long below = (row + 1ULL < image_height) ? (row + 1ULL) : row;
+        const unsigned int down_part = (unsigned int)((at_y >> 8) & 0xff);
+        const GuiColor *const upper = &image->pixels[row * image_width];
+        const GuiColor *const lower = &image->pixels[below * image_width];
+        // the part is inside the raster
+        GuiColor *const out = &raster->pixels[((unsigned long long)y * raster->width) + (unsigned long long)part.x];
+        for (int x = 0; x < part.width; x += 1)
+        {
+            long long at_x = left + ((long long)((part.x + x) - place.x) * across);
+            at_x = (at_x < 0) ? 0 : ((at_x > right_edge) ? right_edge : at_x);
+            // the columns are inside the image, and the fraction is a byte
+            const unsigned long long column = (unsigned long long)at_x >> 16u;
+            const unsigned long long beside = (column + 1ULL < image_width) ? (column + 1ULL) : column;
+            const unsigned int across_part = (unsigned int)((at_x >> 8) & 0xff);
+            const GuiColor color = EMBED_CALL(
+                window_image_mix, WindowImageMixCtx,
+                .from = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = upper[column], .to = upper[beside],
+                                   .share = across_part),
+                .to = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = lower[column], .to = lower[beside],
+                                 .share = across_part),
+                .share = down_part);
+            const GuiColor ground = out[x];
+            const GuiColor mixed = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = ground, .to = color,
+                                              .share = (share * GUI_ALPHA_OF(color)) / 255u);
+            out[x] = (mixed & 0x00ffffffu) | (ground & 0xff000000u);
+        }
+    }
+}
+
+void window_theme_image_draw(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
+    const GuiRaster *const raster = window->raster;
+    if ((theme == NULL) || (theme->image_share == 0u) || (window->theme_image.pixels == NULL) ||
+        (window->theme_image.width == 0u) || (window->theme_image.height == 0u) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = theme->image, .other = window->theme_image_path, .cap = GUI_THEME_IMAGE}))
+    {
+        return;
+    }
+    // the raster's sides are far inside what an int represents
+    GuiRect whole = {0, 0, (int)raster->width, (int)raster->height};
+    if ((raster->clip.width > 0) && (raster->clip.height > 0))
+    {
+        whole = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = whole, .other = raster->clip);
+    }
+    const GuiRect places[2] = {window->frame.editor, window->frame.split};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const GuiRect part =
+            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = places[at], .other = whole);
+        if ((places[at].width > 0) && (places[at].height > 0) &&
+            !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = part))
+        {
+            EMBED_CALL(window_theme_image_put, GuiWindowCtx, .window = window, .caret = part, .other = places[at],
+                       .percent = theme->image_share);
+        }
+    }
 }
 
 // the place of the palette's color named `name`, the count where none is
@@ -71,7 +275,7 @@ void window_preference_row_value(const GuiWindowCtx *args)
 
 // The palette made anew: the scheme's colors and the displayed file's tokens. The color settings go over them, and the
 // chosen theme's colors over those. Then the frame lays out again, and Preferences' chosen palette comes again from it.
-// Last, the chosen theme's icons go to the explorer
+// Last, the chosen theme's icons go to the explorer, and its image to the raster behind the editor
 void window_palette_rebuild(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -132,6 +336,7 @@ void window_palette_rebuild(const GuiWindowCtx *args)
                    .color = accent);
     }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
+    EMBED_CALL(window_theme_image_follow, GuiWindowCtx, .window = window);
     // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
     window->editor.colored_palette = NULL;
     window->beside.colored_palette = NULL;
@@ -257,6 +462,8 @@ EMBED_INLINE void window_theme_choose(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     window->theme_chosen = (args->at < window->themes.count) ? args->at : window->themes.count;
+    // the record of the chosen theme read again, so that the setting gets the name of this theme
+    EMBED_CALL(window_theme_displayed_read, GuiWindowCtx, .window = window);
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     const char *const name = (theme != NULL) ? theme->name : GUI_THEME_BASE_NAME;
     EMBED_CALL(window_setting_save, GuiWindowCtx, .key = window_theme_key(window), .value = name);
@@ -278,6 +485,7 @@ EMBED_INLINE void window_theme_of_scheme(const GuiWindowCtx *args)
     window->theme_chosen = (chosen != NULL) ? EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg,
                                                          .themes_read = &window->themes, .name = chosen)
                                             : window->themes.count;
+    EMBED_CALL(window_theme_displayed_read, GuiWindowCtx, .window = window);
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = window_theme_key(window),
                .value = (theme != NULL) ? theme->name : GUI_THEME_BASE_NAME);
@@ -493,6 +701,11 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
                        .pattern = read->icon[icon].pattern, .mark = read->icon[icon].mark,
                        .color = read->icon[icon].color);
         }
+        if (taken && (read->image[0] != '\0'))
+        {
+            EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes, .at = at,
+                       .image = read->image, .share = read->image_share);
+        }
         if (taken)
         {
             EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
@@ -598,12 +811,93 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// theme-image [file]: the PNG image `file` behind the editor in the chosen theme, or in a new theme from the scheme's
+// colors. The words of a path with spaces join again, and a path that is not whole starts at the tree's folder. The
+// image reads before the theme changes. The image keeps the share of the theme's image before it, else the default
+// share. 1, or 0 where the image does not read or the themes are full
+EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if ((args->count == 0u) || (args->words[0][0] == '\0'))
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "theme-image");
+    }
+    char given[GUI_THEME_IMAGE];
+    VerbaLinea words = {given, sizeof(given), 0ULL};
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        mmgr_line_put(&words, (at != 0u) ? " " : "");
+        mmgr_line_put(&words, args->words[at]);
+    }
+    char path[GUI_THEME_IMAGE];
+    VerbaLinea full = {path, sizeof(path), 0ULL};
+    if (mmgr_line_finish(&words) != 0ULL)
+    {
+        EMBED_CALL(cli_path_join_internal.onto, CliPathJoinCtx, .root = cli_command_line_root(), .path = given,
+                   .out = &full);
+    }
+    if (mmgr_line_finish(&full) == 0ULL)
+    {
+        char said[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea line = {said, sizeof(said), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+                                         .out = &line,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->words[0]},
+                                         .count = 1u});
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->words[0],
+                                         .failed = 1});
+        return 0;
+    }
+    if (!EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = path))
+    {
+        return 0;
+    }
+    const GuiTheme *const displayed = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
+    const unsigned int share =
+        ((displayed != NULL) && (displayed->image[0] != '\0')) ? displayed->image_share : GUI_THEME_IMAGE_SHARE;
+    const unsigned int at = EMBED_CALL(window_theme_own, GuiWindowCtx, .window = window);
+    if (at >= window->themes.count)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.full"), .failed = 1});
+        return 0;
+    }
+    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes, .at = at,
+               .image = path, .share = share);
+    EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+    return 1;
+}
+
+// theme-image-share <percent>: the share of the chosen theme's image, a whole percent up to 100, with a `%` after it
+// or not. A value that does not read asks for the words again. 1, or 0 where it asks
+EMBED_INLINE int window_theme_image_share_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const value = (args->count != 0u) ? args->words[0] : "";
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = GUI_PREFERENCES_TEXT});
+    unsigned long long end = 0ULL;
+    const unsigned long long percent =
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
+    if ((end == 0ULL) || ((end != size) && ((end + 1ULL != size) || (value[end] != '%'))) ||
+        (percent > GUI_THEME_IMAGE_SHARE_MAX))
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "theme-image-share");
+    }
+    // the percent is at most its max
+    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes,
+               .at = window->theme_chosen, .image = window->theme_displayed.image, .share = (unsigned int)percent);
+    EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+    return 1;
+}
+
 // whether `name` is one of the theme commands the window runs
 int window_theme_is(const GuiWindowCtx *args)
 {
-    static const char *const s_theme_commands[] = {"theme-choose", "theme-new",    "theme-delete",
-                                                   "theme-rename", "theme-export", "theme-import",
-                                                   "theme-color",  "theme-icon",   "theme-icon-remove"};
+    static const char *const s_theme_commands[] = {
+        "theme-choose", "theme-new",  "theme-delete",      "theme-rename",      "theme-export",       "theme-import",
+        "theme-color",  "theme-icon", "theme-icon-remove", "theme-image",       "theme-image-share", "theme-image-remove"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_theme_commands,
                       .count = sizeof(s_theme_commands) / sizeof(s_theme_commands[0]));
 }
@@ -656,6 +950,11 @@ int window_theme_run(const GuiWindowCtx *args)
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
         return 1;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "theme-image"))
+    {
+        return EMBED_CALL(window_theme_image_run, GuiWindowCtx, .window = window, .words = args->words,
+                          .count = args->count);
+    }
     // the rest change the theme displayed, and the scheme's own colors are no theme of the reader's
     if (window->theme_chosen >= window->themes.count)
     {
@@ -694,6 +993,19 @@ int window_theme_run(const GuiWindowCtx *args)
                    .name = free_name);
         EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
         EMBED_CALL(window_theme_choose, GuiWindowCtx, .window = window, .at = window->theme_chosen);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "theme-image-share"))
+    {
+        return EMBED_CALL(window_theme_image_share_run, GuiWindowCtx, .window = window, .words = args->words,
+                          .count = args->count);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "theme-image-remove"))
+    {
+        EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes,
+                   .at = window->theme_chosen, .image = "", .share = window->theme_displayed.image_share);
+        EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
         return 1;
     }
     // theme-icon-remove

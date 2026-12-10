@@ -335,6 +335,10 @@ typedef struct GuiWindow
     GuiThemes themes;
     unsigned int theme_chosen;
     GuiTheme theme_displayed;
+    // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
+    // that its pixels come from, empty where the raster holds none
+    GuiRaster theme_image;
+    char theme_image_path[GUI_THEME_IMAGE];
     int system_scale;
     GuiAutohide claim;
     int autohide_moving;

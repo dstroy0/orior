@@ -1083,6 +1083,11 @@ static void window_draw_called(const GuiWindowCfg *args)
         EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &args->window->base, .raster = raster,
                    .background_fill = background_fill, .color = palette->deep);
     }
+    // the theme's image over the editor's ground, where the base drew anew and the view shows
+    if (view_displayed && !(clipped && retained_fits))
+    {
+        EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window = args->window);
+    }
     if (!clipped)
     {
         // the base a whole frame positioned retained for the frames of changes alone after it

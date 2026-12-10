@@ -2348,11 +2348,28 @@ static const GuiTheme *theme_at(unsigned int at)
     return &s_theme_read;
 }
 
+// whether the home's setting of the dark scheme's theme names `name`
+static int choice_saved(const char *name)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return 0;
+    }
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    char chosen_text[CLI_NAME_MAX_LEN];
+    const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = sizeof(chosen_text)});
+    const int named = (chosen != NULL) && same(chosen, name);
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    return named;
+}
+
 // The theme commands through the interface. The check makes a theme from the scheme's colors and chooses it. It
 // renames the theme, gives it an icon the explorer's marks take, and a color the palette takes. It shares the theme to
 // the clipboard, leaves it for the scheme's own colors, and chooses it again. It reads the clipboard back as a theme
-// of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state, and the image
-// commands stay refused.
+// of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state.
 static void themes_checked(void)
 {
     GuiThemes *const themes = &s_window.themes;
@@ -2362,7 +2379,9 @@ static void themes_checked(void)
     cli_check(asked("theme-new", NULL), "theme-new runs through the interface");
     cli_check((themes->count == 1u) && (s_window.theme_chosen == 0u) && same(theme_at(0u)->name, "Dark 2"),
               "a theme from the scheme's colors is named after it and chosen");
-    cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night"), "theme-rename renames it");
+    cli_check(choice_saved("Dark 2"), "the home's setting names the new theme");
+    cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night") && choice_saved("Night"),
+              "theme-rename renames it, and the setting names it by its new name");
     const char *const icon_words[3] = {"*.txt", "Tx", "accent"};
     cli_check(asked_words("theme-icon", icon_words, 3u) && (theme_at(0u)->icons == 1u),
               "theme-icon gives the theme an icon");
@@ -2397,7 +2416,7 @@ static void themes_checked(void)
     cli_check(asked("theme-choose", "Dark") && (s_window.theme_chosen == 1u) && (s_window.palette->signal == accent),
               "theme-choose Dark puts the scheme's colors back");
     cli_check(asked("theme-choose", "Night") && (s_window.theme_chosen == 0u) &&
-                  (s_window.palette->signal == GUI_RGB(0x10u, 0x20u, 0x30u)),
+                  (s_window.palette->signal == GUI_RGB(0x10u, 0x20u, 0x30u)) && choice_saved("Night"),
               "theme-choose by name positions the theme's colors again");
     cli_check(!asked("theme-choose", "Nowhere"), "a name no theme has is refused");
     cli_check(asked("theme-import", NULL) && (themes->count == 2u) && (s_window.theme_chosen == 1u) &&
@@ -2429,7 +2448,67 @@ static void themes_checked(void)
               "the home's state retains the themes as they are");
     cli_check((chosen != NULL) && same(chosen, "Dark"), "and the choice");
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
-    cli_check(!asked("theme-image", NULL), "theme-image stays refused: the window reads no image files");
+}
+
+// the pixel of the window's raster near the bottom right corner of the editor, where no text is
+static GuiColor editor_corner(void)
+{
+    EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
+    const GuiRect editor = s_window.frame.editor;
+    // the editor is inside the raster
+    const unsigned long long x = (unsigned long long)(editor.x + editor.width - 4);
+    const unsigned long long y = (unsigned long long)(editor.y + editor.height - 4);
+    return s_window.raster->pixels[(y * s_window.raster->width) + x];
+}
+
+// The image commands through the interface. `theme-image` reads a PNG of the tree into a new theme from the scheme's
+// colors and chooses it. A frame then draws the image over the editor's ground by its share. `theme-image-share` sets
+// the share, and a value that does not read leaves it. The window refuses a file that is no PNG or is not there, and
+// the theme keeps its image. `theme-image-remove` takes the image off and gives its pages back, and the frame draws
+// the ground alone again
+static void theme_image_checked(void)
+{
+    // a PNG 2 by 2, RGB at 8 bits, every pixel red
+    static const unsigned char s_red[76] = {
+        0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u,
+        0x00u, 0x00u, 0x00u, 0x02u, 0x00u, 0x00u, 0x00u, 0x02u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0xfdu, 0xd4u, 0x9au,
+        0x73u, 0x00u, 0x00u, 0x00u, 0x13u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0x9cu, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0xf0u,
+        0x9fu, 0x01u, 0x8cu, 0xffu, 0x33u, 0x30u, 0x00u, 0x00u, 0x1fu, 0xeeu, 0x03u, 0xfdu, 0x35u, 0x1bu, 0x00u, 0x33u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
+    char path[CLI_PATH_MAX_LEN];
+    tree_path("red.png", path);
+    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_red,
+                     .size = sizeof(s_red), .fresh = 1);
+    file_written("not.png", "no image\n");
+    GuiThemes *const themes = &s_window.themes;
+    const GuiColor ground = editor_corner();
+    const unsigned int before = themes->count;
+    cli_check(asked("theme-image", "red.png") && (themes->count == before + 1u) && (s_window.theme_chosen == before) &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
+                  (theme_at(before)->image_share == GUI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
+              "theme-image reads the tree's PNG into a new theme from the scheme's colors");
+    const GuiColor tenth = editor_corner();
+    cli_check((GUI_RED_OF(tenth) > GUI_RED_OF(ground)) && (GUI_GREEN_OF(tenth) <= GUI_GREEN_OF(ground)) &&
+                  (GUI_BLUE_OF(tenth) <= GUI_BLUE_OF(ground)),
+              "the frame draws the red image over the editor's ground by its share");
+    cli_check(asked("theme-image-share", "40%") && (theme_at(before)->image_share == 40u),
+              "theme-image-share sets the share, with a percent sign or not");
+    const GuiColor more = editor_corner();
+    cli_check(GUI_RED_OF(more) > GUI_RED_OF(tenth), "a larger share draws more of the image");
+    (void)asked("theme-image-share", "most");
+    (void)asked("theme-image-share", "101");
+    cli_check(theme_at(before)->image_share == 40u, "a share that does not read, or past 100, leaves the share");
+    cli_check(!asked("theme-image", "not.png") && !asked("theme-image", "gone.png") &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
+                  (s_window.theme_image.width == 2u),
+              "a file that is no PNG, or is not there, is refused and the theme keeps its image");
+    cli_check(asked("theme-image-remove", NULL) && (theme_at(before)->image[0] == '\0') &&
+                  (s_window.theme_image.pixels == NULL),
+              "theme-image-remove takes the image off and gives its pages back");
+    cli_check(editor_corner() == ground, "the frame draws the ground alone again");
+    cli_check(asked("theme-delete", NULL) && (themes->count == before), "the theme of the check goes");
 }
 
 // whether the View menu's row `label` shows checked
@@ -4140,6 +4219,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"raw", raw_checked},
                                        {"map_collapses", map_collapses_checked},
                                        {"themes", themes_checked},
+                                       {"theme_image", theme_image_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},

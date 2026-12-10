@@ -213,6 +213,8 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->stage = NULL;
     args->window->base_retained.pixels = NULL;
     args->window->base_retained_whole = 0;
+    args->window->theme_image = (GuiRaster){0};
+    args->window->theme_image_path[0] = '\0';
     args->window->preferences_raster.pixels = NULL;
     args->window->preferences_raster.width = 0u;
     args->window->preferences_raster.height = 0u;

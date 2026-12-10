@@ -888,7 +888,7 @@ def cmd_source_byte_loops(a):
     def loops_of(source):
         said = subprocess.run(
             [query, *words, source, "--", "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE",
-             "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)",
+             "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)",
              *byte_loop_target(source)],
             cwd=ROOT, capture_output=True, text=True, errors="replace",
         )
