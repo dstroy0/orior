@@ -749,15 +749,17 @@ typedef struct
 #define RANK_GRAPH_CUT_THREADS 128u
 #define RANK_GRAPH_CUT_BLOCKS 4096u
 
-// The masses of a thread's room in the cut: the test of a fragment takes four, a split one more, a fragment of the
-// first step one more, the split of the whole graph one more, and the thread's own reached mass one more
-#define RANK_GRAPH_TESTED_MASSES 4u
+// The masses of a thread's room in the cut: the test of a fragment takes four and the place of a fit four more, a split
+// one more, a fragment of the first step one more, the split of the whole graph one more, and the thread's own reached
+// mass one more
+#define RANK_GRAPH_TESTED_MASSES 8u
 #define RANK_GRAPH_THREAD_MASSES (RANK_GRAPH_TESTED_MASSES + 4u)
 
 // What one block of the cut reads for its neighbor: the graph, the query's bins of each kind and their widest range,
 // the charge, the mass of hydrogen, the table of atom masses, the whole mass, each a mass of `limbs` limbs, and the
-// neighbor's rooms of allowed atoms, explained peaks, the least energy of the bonds cut to explain each peak, and
-// its shallowest cut: the fewest bonds cut, above bit 16, and the least energy of them, below it
+// neighbor's rooms of allowed atoms, explained peaks, the least energy of the bonds cut to explain each peak, its
+// shallowest cut, as RANK_GRAPH_SHALLOW_BROKEN sets it, and its fit nearest the centre of its bin, as
+// rank_graph_device_offset sets it
 typedef struct
 {
     const RankGraphCompact *graph;
@@ -773,6 +775,7 @@ typedef struct
     unsigned int *explained;
     unsigned int *least;
     unsigned int *shallow;
+    unsigned int *offset;
 } RankGraphCutBlock;
 
 // the limbs of a block's masses in a device function built for LIMBS limbs: LIMBS, or the block's where LIMBS is 0
@@ -805,10 +808,64 @@ __device__ static const unsigned int *rank_graph_device_atom_mass(const RankGrap
     return &block->atom_mass[kind * RANK_GRAPH_LIMBS(block)];
 }
 
-// The fragment of atoms `member`, mass `mass` and `broken` bonds cut, of `spent` kJ/mol, against each bin of each kind.
-// Its mass with (c + h) hydrogens, |h| at most `broken`, inside a stayed bin allows the atoms outside it, and inside a
-// moved bin less the whole mass allows its atoms. The peak of the bin is explained, its least energy is at most
-// `spent`, and its shallowest cut at most (`broken`, `spent`). The room holds RANK_GRAPH_TESTED_MASSES masses
+// The energy of a cut and the bond of its first step, in one word: the energy in kJ/mol below bit 16, and the bond of
+// the first step above it. A cut breaks at most 4 bonds of at most 1072 kJ/mol, below 2^13, and so a sum of energies
+// never reaches the bond. A bond's number is below RANK_GRAPH_BONDS, below 2^9
+#define RANK_GRAPH_SPENT_BOND 16u
+#define RANK_GRAPH_SPENT_ENERGY 0xFFFFu
+
+// A peak's shallowest cut, in one word that orders by the fewest bonds, then by the least energy, then by the bond of
+// the first step: the bonds from bit 22, the energy from bit 9, the bond below
+#define RANK_GRAPH_SHALLOW_BROKEN 22u
+#define RANK_GRAPH_SHALLOW_ENERGY 9u
+#define RANK_GRAPH_SHALLOW_BOND_MASK 0x1FFu
+#define RANK_GRAPH_SHALLOW_ENERGY_MASK 0x1FFFu
+static_assert(RANK_GRAPH_BONDS <= (RANK_GRAPH_SHALLOW_BOND_MASK + 1u), "a bond's number passes the shallow key's bits");
+static_assert(RANK_GRAPH_BONDS == RANK_GRAPH_VOTED_BONDS, "the voted record's bonds differ from the graph's");
+
+// The place of `value` in the bin from `bin_low` to `bin_high`, in one key that orders by the distance from the bin's
+// centre: the distance in whole slots of RANK_GRAPH_OFFSET_SLOTS a half width, from bit 1, and bit 0 set where the
+// value is below the centre. The slots are the most k whose width times k is at most the scaled distance, and so the
+// key is exact with no division. The room holds four masses
+template <unsigned int LIMBS>
+__device__ static unsigned int rank_graph_device_offset(const RankGraphCutBlock *block, const unsigned int *value,
+                                                        const unsigned int *bin_low, const unsigned int *bin_high,
+                                                        unsigned int *room)
+{
+    const unsigned int limbs = RANK_GRAPH_LIMBS(block);
+    unsigned int *const twice = room;
+    unsigned int *const width = &room[limbs];
+    unsigned int *const scaled = &room[2u * limbs];
+    unsigned int *const trial = &room[3u * limbs];
+    // twice the distance from the centre: 2 (value - low) - width, as its size and its sign
+    rank_mass_difference(bin_high, bin_low, width, limbs);
+    rank_mass_difference(value, bin_low, twice, limbs);
+    rank_mass_sum(twice, twice, twice, limbs);
+    rank_mass_difference(twice, width, twice, limbs);
+    const unsigned int below = rank_mass_negative(twice, limbs) ? 1u : 0u;
+    if (below != 0u)
+    {
+        rank_mass_negated(twice, twice, limbs);
+    }
+    rank_mass_times(twice, (long long)RANK_GRAPH_OFFSET_SLOTS, scaled, limbs);
+    unsigned int first = 0u;
+    unsigned int last = RANK_GRAPH_OFFSET_SLOTS;
+    while (first < last)
+    {
+        const unsigned int middle = first + ((last - first + 1u) / 2u);
+        rank_mass_times(width, (long long)middle, trial, limbs);
+        const int inside = rank_mass_compare(trial, scaled, limbs) <= 0;
+        first = inside ? middle : first;
+        last = inside ? last : (middle - 1u);
+    }
+    return (first << 1u) | below;
+}
+
+// The fragment of atoms `member`, mass `mass` and `broken` bonds cut, the energy and first bond `spent`, against each
+// bin of each kind. Its mass with (c + h) hydrogens, |h| at most `broken`, inside a stayed bin allows the atoms outside
+// it, and inside a moved bin less the whole mass allows its atoms. The peak of the bin is explained, its least energy is
+// at most the energy of `spent`, its shallowest cut at most (`broken`, the energy, the bond), and its offset at most
+// the least place of a fit. The room holds RANK_GRAPH_TESTED_MASSES masses
 template <unsigned int LIMBS>
 __device__ static void rank_graph_device_tested(const RankGraphCutBlock *block, const unsigned long long *member,
                                                 const unsigned int *mass, unsigned int broken, unsigned int spent,
@@ -845,16 +902,21 @@ __device__ static void rank_graph_device_tested(const RankGraphCutBlock *block, 
             const unsigned int *const bin = &bins[at * words];
             const unsigned int *const bin_low = &bin[RANK_GRAPH_BIN_LOW];
             const unsigned int *const bin_high = &bin[RANK_GRAPH_BIN_LOW + limbs];
-            // the mass with (c + h) hydrogens, h from -broken up, a hydrogen more at each step
-            int fits = 0;
+            // the mass with (c + h) hydrogens, h from -broken up, a hydrogen more at each step, and the place of each
+            // that fits
+            unsigned int offset = RANK_GRAPH_OFFSET_NONE;
             rank_mass_copy(lowest, value, limbs);
             for (long long moved = -shift; moved <= shift; moved += 1LL)
             {
-                fits = fits || ((rank_mass_compare(value, bin_low, limbs) >= 0) &&
-                                (rank_mass_compare(value, bin_high, limbs) <= 0));
+                if ((rank_mass_compare(value, bin_low, limbs) >= 0) && (rank_mass_compare(value, bin_high, limbs) <= 0))
+                {
+                    const unsigned int place =
+                        rank_graph_device_offset<LIMBS>(block, value, bin_low, bin_high, &room[4u * limbs]);
+                    offset = (place < offset) ? place : offset;
+                }
                 rank_mass_sum(value, block->hydrogen, value, limbs);
             }
-            if (!fits)
+            if (offset == RANK_GRAPH_OFFSET_NONE)
             {
                 continue;
             }
@@ -873,16 +935,20 @@ __device__ static void rank_graph_device_tested(const RankGraphCutBlock *block, 
             {
                 atomicOr(&block->explained[peak], mark);
             }
-            if (spent < block->least[peak])
+            const unsigned int energy = spent & RANK_GRAPH_SPENT_ENERGY;
+            if (energy < block->least[peak])
             {
-                atomicMin(&block->least[peak], spent);
+                atomicMin(&block->least[peak], energy);
             }
-            // the fewest bonds above bit 16 and their energy below it: a cut breaks at most 4 bonds of at most 1072
-            // kJ/mol, below 2^16
-            const unsigned int shallow = (broken << 16u) | spent;
+            const unsigned int shallow = (broken << RANK_GRAPH_SHALLOW_BROKEN) |
+                                         (energy << RANK_GRAPH_SHALLOW_ENERGY) | (spent >> RANK_GRAPH_SPENT_BOND);
             if (shallow < block->shallow[peak])
             {
                 atomicMin(&block->shallow[peak], shallow);
+            }
+            if (offset < block->offset[peak])
+            {
+                atomicMin(&block->offset[peak], offset);
             }
         }
     }
@@ -1078,6 +1144,7 @@ typedef struct
     unsigned int *explained;
     unsigned int *least;
     unsigned int *shallow;
+    unsigned int *offset;
     RankGraphVoted *voted;
 } RankGraphCutLaunch;
 
@@ -1101,6 +1168,7 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
     unsigned int *const explained = launch->explained;
     unsigned int *const least = launch->least;
     unsigned int *const shallow = launch->shallow;
+    unsigned int *const offset = launch->offset;
     RankGraphVoted *const voted = launch->voted;
     const unsigned int bin_words = RANK_GRAPH_BIN_WORDS(limbs);
     unsigned int *const reached_mass = thread_room;
@@ -1138,6 +1206,7 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
         block.explained = &explained[block_room];
         block.least = &least[block_room];
         block.shallow = &shallow[block_room];
+        block.offset = &offset[block_room];
         for (unsigned int at = threadIdx.x; at < (query.rooms * RANK_GRAPH_WORDS); at += blockDim.x)
         {
             block.allowed[at] = 0ULL;
@@ -1147,6 +1216,7 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
             block.explained[at] = 0u;
             block.least[at] = 0xFFFFFFFFu;
             block.shallow[at] = 0xFFFFFFFFu;
+            block.offset[at] = 0xFFFFFFFFu;
         }
         if (threadIdx.x == 0u)
         {
@@ -1188,7 +1258,9 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
                 continue;
             }
             put += rank_graph_device_first_split<LIMBS>(&block, whole, graph->atoms, block.whole_mass, reached, count,
-                                                        reached_mass, 1u, graph->energy[bond], split_room);
+                                                        reached_mass, 1u,
+                                                        (bond << RANK_GRAPH_SPENT_BOND) | graph->energy[bond],
+                                                        split_room);
         }
         __syncthreads();
         const unsigned int ring_count = rings;
@@ -1212,7 +1284,8 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
             }
             put += rank_graph_device_first_split<LIMBS>(&block, whole, graph->atoms, block.whole_mass, reached, count,
                                                         reached_mass, 2u,
-                                                        graph->energy[ring[one]] + graph->energy[ring[other]],
+                                                        ((unsigned int)ring[one] << RANK_GRAPH_SPENT_BOND) |
+                                                            (graph->energy[ring[one]] + graph->energy[ring[other]]),
                                                         split_room);
         }
         atomicAdd(&fragments, put);
@@ -1249,8 +1322,10 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
             }
             if (mark != 0u)
             {
-                const unsigned int fewest = block.shallow[peak] >> 16u;
-                const unsigned int fewest_energy = block.shallow[peak] & 0xFFFFu;
+                const unsigned int fewest = block.shallow[peak] >> RANK_GRAPH_SHALLOW_BROKEN;
+                const unsigned int fewest_energy =
+                    (block.shallow[peak] >> RANK_GRAPH_SHALLOW_ENERGY) & RANK_GRAPH_SHALLOW_ENERGY_MASK;
+                const unsigned int fewest_bond = block.shallow[peak] & RANK_GRAPH_SHALLOW_BOND_MASK;
                 atomicAdd(&cut_sum[RANK_GRAPH_CUT_LEAST], (unsigned long long)block.least[peak]);
                 atomicAdd(&cut_peaks[RANK_GRAPH_CUT_LEAST], 1u);
                 atomicAdd(&cut_sum[RANK_GRAPH_CUT_FEWEST], (unsigned long long)fewest);
@@ -1266,16 +1341,23 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
                 {
                     atomicAdd(&cut_sum[RANK_GRAPH_CUT_ONE], (unsigned long long)fewest_energy);
                     atomicAdd(&cut_peaks[RANK_GRAPH_CUT_ONE], 1u);
+                    atomicOr(&voted[each].single_bonds[fewest_bond / 32u], 1u << (fewest_bond % 32u));
                 }
             }
             if (peaks_fit && (mark != 0u))
             {
                 atomicOr(&voted[each].peak_bits[peak / 32u], 1u << (peak % 32u));
+                // an explained peak's key is at most twice RANK_GRAPH_OFFSET_SLOTS and one, inside a byte
+                voted[each].peak_offset[peak] = (unsigned char)block.offset[peak];
             }
         }
         if (threadIdx.x == 0u)
         {
             voted[each].peaks_past = peaks_fit ? 0u : 1u;
+        }
+        for (unsigned int bond = threadIdx.x; bond < graph->bonds; bond += blockDim.x)
+        {
+            voted[each].bond_energy[bond] = graph->energy[bond];
         }
         __syncthreads();
         if (threadIdx.x == 0u)
@@ -1819,6 +1901,8 @@ typedef struct
     size_t least_room;
     unsigned int *shallow;
     size_t shallow_room;
+    unsigned int *offset;
+    size_t offset_room;
     RankGraphVoted *voted;
     size_t voted_room;
     RankGraphStep *steps;
@@ -2022,7 +2106,7 @@ int rank_graph_cut(SimResults *results, const RankGraphNeighbor *neighbor, RankG
             : ((unsigned long long)RANK_GRAPH_CUT_THREADS * RANK_GRAPH_THREAD_MASSES * limbs * sizeof(unsigned int));
     const unsigned long long block_bytes =
         ((unsigned long long)rooms_most *
-         ((RANK_GRAPH_WORDS * sizeof(unsigned long long)) + (3u * sizeof(unsigned int)))) +
+         ((RANK_GRAPH_WORDS * sizeof(unsigned long long)) + (4u * sizeof(unsigned int)))) +
         thread_block_bytes + 1ULL;
     unsigned long long free_bytes = 0ULL;
     ok = ok && platform_device_free_read(&free_bytes);
@@ -2044,6 +2128,8 @@ int rank_graph_cut(SimResults *results, const RankGraphNeighbor *neighbor, RankG
          rank_device_taken((void **)&device.allowed, &device.allowed_room,
                            (size_t)(room_total + 1ULL) * RANK_GRAPH_WORDS * sizeof(unsigned long long)) &&
          rank_device_taken((void **)&device.explained, &device.explained_room,
+                           (size_t)(room_total + 1ULL) * sizeof(unsigned int)) &&
+         rank_device_taken((void **)&device.offset, &device.offset_room,
                            (size_t)(room_total + 1ULL) * sizeof(unsigned int)) &&
          rank_device_taken((void **)&device.shallow, &device.shallow_room,
                            (size_t)(room_total + 1ULL) * sizeof(unsigned int)) &&
@@ -2075,6 +2161,7 @@ int rank_graph_cut(SimResults *results, const RankGraphNeighbor *neighbor, RankG
                                        device.explained,
                                        device.least,
                                        device.shallow,
+                                       device.offset,
                                        device.voted};
     ok = ok && rank_graph_cut_launched(blocks, launch);
     ok = ok && platform_device_waited();
@@ -2084,8 +2171,9 @@ int rank_graph_cut(SimResults *results, const RankGraphNeighbor *neighbor, RankG
                                 device.jobs, jobs, device.steps, device.voted) &&
          platform_device_waited() && platform_device_crossed_out(voted, device.voted, voted_bytes);
     *pair_microseconds += engine_clock_microseconds() - pair_started;
-    void *const device_cells[] = {device.shallow,      device.least,         device.steps,         device.voted,
-                                  device.explained,    device.allowed,       device.thread_masses,
+    void *const device_cells[] = {device.offset,       device.shallow,       device.least,
+                                  device.steps,        device.voted,         device.explained,
+                                  device.allowed,      device.thread_masses,
                                   device.masses,       device.whole_masses,  device.widest,
                                   device.moved_bins,   device.stayed_bins,   device.queries,
                                   device.jobs,         device.graphs};

@@ -16,9 +16,10 @@ static const char *const RANK_PRECURSOR_PATH = "precursor_mz";
 static const char *const RANK_MZ_PATH = "ms2_mzs.list.element";
 static const char *const RANK_INTENSITY_PATH = "ms2_normalized_intensities.list.element";
 static const char *const RANK_ENERGY_PATH = "collision_energy_ev.list.element";
+static const char *const RANK_ERROR_PATH = "precursor_error_ppm";
 
-// the double columns: the precursor, the m/z, the intensities and the collision energies
-#define RANK_DOUBLES 4u
+// the double columns: the precursor, the m/z, the intensities, the collision energies and the precursor's error
+#define RANK_DOUBLES 5u
 static const char *const RANK_TEXT_PATH[RANK_TEXTS] = {
     "ingest_lib", "ionization_mode",   "adduct",      "molecular_formula",
     "inchikey14", "normalized_smiles", "molecule_id", "instrument_type"};
@@ -238,7 +239,7 @@ static int rank_footer_read(SimResults *results, const char *path)
 static int rank_set_bounded(SimResults *results, const char *const *paths, unsigned int files, RankBounds *bounds)
 {
     static const char *const s_double_path[RANK_DOUBLES] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH,
-                                                            RANK_ENERGY_PATH};
+                                                            RANK_ENERGY_PATH, RANK_ERROR_PATH};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bounds, .bytes = sizeof(*bounds), .val = 0);
     for (unsigned int file = 0u; file < files; file += 1u)
     {
@@ -453,6 +454,24 @@ static void rank_load_released(RankLoad *load)
     }
 }
 
+// A row group's rows of a double column that a file need not hold, none or more values a row. A file with no such leaf
+// gives each of its `rows` rows none. 0 where the leaf did not read or its rows are not the row group's
+static int rank_double_optional_load(const char *path, unsigned int group, const char *leaf_path, RankColumn *out,
+                                     unsigned long long rows)
+{
+    if (rank_leaf_of(leaf_path, CASMI_PARQUET_DOUBLE) < 0LL)
+    {
+        for (unsigned long long row = 0ULL; (row < rows) && ((out->rows + 1ULL) <= out->rows_room); row += 1ULL)
+        {
+            out->row_start[out->rows + 1ULL] = out->values;
+            out->rows += 1ULL;
+        }
+        return 1;
+    }
+    unsigned long long read_rows = 0ULL;
+    return rank_double_load(path, group, leaf_path, out, &read_rows) && (read_rows == rows);
+}
+
 // the second pass over one file: every row group read into the set's cells in order. 0 where a row group did not read
 static int rank_file_filled(SimResults *results, const char *path, RankLoad *load, RankSet *out)
 {
@@ -479,21 +498,8 @@ static int rank_file_filled(SimResults *results, const char *path, RankLoad *loa
                   (out->intensity.row_start[row + 1ULL] - out->intensity.row_start[row]));
             s_load_reason = ok ? s_load_reason : "a row is not one precursor and as many intensities as m/z";
         }
-        // Each row's collision energies, none or more. A file with no such leaf gives each row none
-        if (ok && (rank_leaf_of(RANK_ENERGY_PATH, CASMI_PARQUET_DOUBLE) < 0LL))
-        {
-            for (unsigned long long row = 0ULL; (row < rows) && ((out->energy.rows + 1ULL) <= out->energy.rows_room);
-                 row += 1ULL)
-            {
-                out->energy.row_start[out->energy.rows + 1ULL] = out->energy.values;
-                out->energy.rows += 1ULL;
-            }
-        }
-        else if (ok)
-        {
-            unsigned long long energy_rows = 0ULL;
-            ok = rank_double_load(path, group, RANK_ENERGY_PATH, &out->energy, &energy_rows) && (energy_rows == rows);
-        }
+        ok = ok && rank_double_optional_load(path, group, RANK_ENERGY_PATH, &out->energy, rows) &&
+             rank_double_optional_load(path, group, RANK_ERROR_PATH, &out->error, rows);
         for (unsigned int text = 0u; ok && (text < RANK_TEXTS); text += 1u)
         {
             ok = rank_text_load(path, group, text, first, rows, load, out);
@@ -523,7 +529,8 @@ int rank_set_load(SimResults *results, const char *const *paths, unsigned int fi
         return 0;
     }
     // the set's cells on the persistent tier, which the process keeps; the load's work on the temporary tier
-    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy};
+    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy,
+                                              &out->error};
     for (unsigned int each = 0u; each < RANK_DOUBLES; each += 1u)
     {
         column[each]->values_room = bounds.values[each];
