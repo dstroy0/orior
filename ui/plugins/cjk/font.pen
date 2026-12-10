@@ -1,0 +1,466 @@
+font cjk
+em 1000
+baseline 880
+pen 60
+step e s
+category wide U+2E80..U+2FDF U+3000..U+303F U+3040..U+30FF U+3100..U+31EF U+3200..U+4DBF U+4E00..U+9FFF U+F900..U+FAFF U+FE30..U+FE4F U+FF01..U+FF60 U+20000..U+3FFFF
+width 2
+end
+glyph uni31C0 U+31C0
+line 300 650 720 420 w 90 30 tip sweep
+end
+glyph uni31C1 U+31C1
+cubic 470 150 580 330 580 600 480 820
+line 480 820 360 740
+order 1+2
+end
+glyph uni31C2 U+31C2
+cubic 260 160 420 450 600 690 820 840
+line 820 840 830 660
+order 1+2
+end
+glyph uni31C3 U+31C3
+cubic 200 420 260 800 640 860 840 640
+line 840 640 690 660
+order 1+2
+end
+glyph uni31C4 U+31C4
+line 300 150 300 680
+quad 300 680 300 800 430 800
+line 430 800 820 800
+order 1+2+3
+end
+glyph uni31C5 U+31C5
+line 180 300 560 300
+line 560 300 560 560
+line 560 560 840 560
+order 1+2+3
+end
+glyph uni31C6 U+31C6
+line 200 250 760 250
+line 760 250 760 820
+line 760 820 650 740
+order 1+2+3
+end
+glyph uni31C7 U+31C7
+line 250 260 700 260
+quad 700 260 560 600 240 800 w 60 30 tip sweep
+order 1+2
+end
+glyph uni31C8 U+31C8
+line 180 280 520 280
+line 520 280 500 660
+quad 500 660 500 800 640 800
+line 640 800 840 800
+line 840 800 840 660
+order 1+2+3+4+5
+end
+glyph uni31C9 U+31C9
+line 280 150 280 360
+line 280 360 680 360
+cubic 680 360 700 600 680 800 520 820
+line 520 820 430 760
+order 1+2+3+4
+end
+glyph uni31CA U+31CA
+line 260 250 460 250
+line 460 250 460 700
+line 460 700 680 540
+order 1+2+3
+end
+glyph uni31CB U+31CB
+line 200 240 600 240
+line 600 240 430 440
+line 430 440 700 440
+quad 700 440 600 700 280 850 w 60 30 tip sweep
+order 1+2+3+4
+end
+glyph uni31CC U+31CC
+line 300 180 560 180
+line 560 180 420 380
+quad 420 380 680 470 580 700
+line 580 700 440 650
+order 1+2+3+4
+end
+glyph uni31CD U+31CD
+line 200 300 500 300
+line 500 300 470 650
+quad 470 650 470 800 620 800
+line 620 800 850 800
+order 1+2+3+4
+end
+glyph uni31CE U+31CE
+line 200 250 460 250
+line 460 250 460 460
+line 460 460 700 460
+line 700 460 700 820
+order 1+2+3+4
+end
+glyph uni31CF U+31CF
+cubic 260 180 400 450 560 700 860 800 w 30 130
+end
+glyph uni31D0 U+31D0
+line 150 500 850 500
+end
+glyph uni31D1 U+31D1
+line 500 150 500 850
+end
+glyph uni31D2 U+31D2
+quad 660 150 620 600 200 850 w 100 30 tip sweep
+end
+glyph uni31D3 U+31D3
+line 560 150 560 500
+quad 560 500 560 760 240 860 w 80 30 tip sweep
+order 1+2
+end
+glyph uni31D4 U+31D4
+line 420 380 570 530 w 50 120
+end
+glyph uni31D5 U+31D5
+line 200 250 760 250
+line 760 250 760 820
+order 1+2
+end
+glyph uni31D6 U+31D6
+line 150 450 800 450
+line 800 450 690 560
+order 1+2
+end
+glyph uni31D7 U+31D7
+line 300 180 300 760
+line 300 760 820 760
+order 1+2
+end
+glyph uni31D8 U+31D8
+line 560 150 560 560
+quad 560 560 560 780 300 800
+order 1+2
+end
+glyph uni31D9 U+31D9
+line 360 150 360 780
+line 360 780 640 600
+order 1+2
+end
+glyph uni31DA U+31DA
+line 520 150 520 820
+line 520 820 400 730
+order 1+2
+end
+glyph uni31DB U+31DB
+quad 560 180 480 420 300 560
+line 300 560 560 720 w 60 110
+order 1+2
+end
+glyph uni31DC U+31DC
+quad 540 180 440 420 300 620
+line 300 620 740 560
+order 1+2
+end
+glyph uni31DD U+31DD
+line 220 620 420 480
+cubic 420 480 520 620 640 760 860 820 w 40 120
+order 1+2
+end
+glyph uni31DE U+31DE
+line 260 180 260 520
+line 260 520 700 520
+line 700 520 700 840
+order 1+2+3
+end
+glyph uni31DF U+31DF
+line 280 150 280 680
+quad 280 680 280 800 420 800
+line 420 800 780 800
+line 780 800 790 640
+order 1+2+3+4
+end
+glyph uni31E0 U+31E0
+line 180 250 520 250
+line 520 250 420 520
+quad 420 520 380 780 560 800
+line 560 800 820 800
+line 820 800 830 640
+order 1+2+3+4+5
+end
+glyph uni31E1 U+31E1
+line 200 200 460 200
+line 460 200 460 400
+line 460 400 720 400
+line 720 400 720 820
+line 720 820 600 740
+order 1+2+3+4+5
+end
+glyph uni31E2 U+31E2
+quad 640 180 560 500 320 720
+line 320 720 420 560
+order 1+2
+end
+glyph uni31E3 U+31E3
+cubic 500 160 300 160 160 330 160 500
+cubic 160 500 160 670 300 840 500 840
+cubic 500 840 700 840 840 670 840 500
+cubic 840 500 840 330 700 160 500 160
+order 1+2+3+4
+end
+glyph uni31E4 U+31E4
+line 180 260 560 260
+cubic 560 260 600 500 700 720 840 840
+line 840 840 850 660
+order 1+2+3
+end
+glyph uni31E5 U+31E5
+line 300 160 300 520
+line 300 520 680 520
+quad 680 520 580 740 280 860 w 60 30 tip sweep
+order 1+2+3
+end
+glyph uni3007 U+3007
+cubic 500 160 300 160 160 330 160 500
+cubic 160 500 160 670 300 840 500 840
+cubic 500 840 700 840 840 670 840 500
+cubic 840 500 840 330 700 160 500 160
+order 1+2+3+4
+end
+glyph uni4E00 U+4E00
+line 120 500 880 500
+end
+glyph uni4E8C U+4E8C
+line 260 300 740 300
+line 130 720 870 720
+end
+glyph uni4E09 U+4E09
+line 220 220 780 220
+line 280 500 720 500
+line 130 800 870 800
+end
+glyph uni5341 U+5341
+line 130 430 870 430
+line 500 130 500 880
+end
+glyph uni4EBA U+4EBA
+quad 500 130 480 600 130 860 w 90 30 tip sweep
+cubic 490 420 560 640 680 790 880 860 w 40 120
+end
+glyph uni5165 U+5165
+quad 540 330 460 650 130 860 w 90 30 tip sweep
+cubic 340 130 480 420 640 720 880 860 w 40 120
+end
+glyph uni516B U+516B
+quad 380 300 360 620 130 820 w 90 30 tip sweep
+cubic 600 280 640 520 740 700 880 820 w 40 120
+end
+glyph uni5927 U+5927
+line 130 380 870 380
+line 500 130 500 420
+quad 500 420 470 700 130 880 w 80 30 tip sweep
+cubic 510 470 580 660 700 800 880 870 w 40 120
+order 1 2+3 4
+end
+glyph uni5929 U+5929
+line 210 200 790 200
+line 130 460 870 460
+line 500 200 500 500
+quad 500 500 470 740 130 890 w 80 30 tip sweep
+cubic 510 540 590 700 710 820 880 880 w 40 120
+order 1 2 3+4 5
+end
+glyph uni53E3 U+53E3
+line 220 240 220 800
+line 220 240 780 240
+line 780 240 780 800
+line 220 760 780 760
+order 1 2+3 4
+end
+glyph uni65E5 U+65E5
+line 270 140 270 880
+line 270 140 730 140
+line 730 140 730 880
+line 270 500 730 500
+line 270 840 730 840
+order 1 2+3 4 5
+end
+glyph uni76EE U+76EE
+line 290 110 290 900
+line 290 110 710 110
+line 710 110 710 900
+line 290 370 710 370
+line 290 620 710 620
+line 290 860 710 860
+order 1 2+3 4 5 6
+end
+glyph uni7530 U+7530
+line 180 180 180 840
+line 180 180 820 180
+line 820 180 820 840
+line 180 500 820 500
+line 500 180 500 800
+line 180 800 820 800
+order 1 2+3 4 5 6
+end
+glyph uni4E2D U+4E2D
+line 200 300 200 680
+line 200 300 800 300
+line 800 300 800 680
+line 200 640 800 640
+line 500 110 500 900
+order 1 2+3 4 5
+end
+glyph uni4E0A U+4E0A
+line 460 140 460 820
+line 460 460 780 460
+line 130 820 870 820
+end
+glyph uni4E0B U+4E0B
+line 130 200 870 200
+line 460 200 460 880
+line 530 430 680 580 w 50 120
+end
+glyph uni5C0F U+5C0F
+line 500 120 500 840
+line 500 840 400 760
+quad 330 360 300 560 160 720 w 80 30 tip sweep
+line 660 380 800 600 w 50 120
+order 1+2 3 4
+end
+glyph uni5C71 U+5C71
+line 500 120 500 800
+line 180 360 180 800
+line 180 800 820 800
+line 820 360 820 840
+order 1 2+3 4
+end
+glyph uni5DDD U+5DDD
+line 230 150 230 520
+quad 230 520 230 760 110 880 w 80 30 tip sweep
+line 500 200 500 760
+line 780 120 780 900
+order 1+2 3 4
+end
+glyph uni6728 U+6728
+line 130 330 870 330
+line 500 110 500 900
+quad 480 340 400 600 130 790 w 80 30 tip sweep
+cubic 520 360 600 560 720 700 880 790 w 40 120
+end
+glyph uni738B U+738B
+line 200 180 800 180
+line 240 480 760 480
+line 500 180 500 820
+line 130 820 870 820
+end
+glyph uni571F U+571F
+line 220 400 780 400
+line 500 130 500 820
+line 130 820 870 820
+end
+glyph uni5DE5 U+5DE5
+line 200 200 800 200
+line 500 200 500 800
+line 130 800 870 800
+end
+glyph uni5343 U+5343
+quad 760 120 560 200 260 250 w 80 30 tip sweep
+line 130 480 870 480
+line 500 220 500 900
+end
+glyph uni5B50 U+5B50
+line 240 180 720 180
+line 720 180 520 360
+line 520 360 520 860
+line 520 860 400 780
+line 130 520 870 520
+order 1+2 3+4 5
+end
+glyph uni5973 U+5973
+quad 480 120 380 420 300 620
+line 300 620 820 860 w 60 120
+quad 680 320 600 700 160 890 w 80 30 tip sweep
+line 130 450 870 450
+order 1+2 3 4
+end
+glyph uni6708 U+6708
+line 280 140 280 560
+quad 280 560 280 780 130 880 w 80 30 tip sweep
+line 280 140 740 140
+line 740 140 740 840
+line 740 840 640 770
+line 280 380 740 380
+line 280 610 740 610
+order 1+2 3+4+5 6 7
+end
+glyph uni706B U+706B
+line 230 330 330 520 w 50 110
+line 790 300 680 500 w 110 50
+quad 500 130 500 600 140 880 w 80 30 tip sweep
+cubic 510 520 580 700 700 820 880 880 w 40 120
+end
+glyph uni6C34 U+6C34
+line 500 120 500 840
+line 500 840 390 760
+line 160 360 400 360
+quad 400 360 330 620 140 760 w 60 30 tip sweep
+quad 820 260 700 380 560 420 w 80 30 tip sweep
+cubic 540 360 620 600 740 760 880 840 w 40 120
+order 1+2 3+4 5 6
+end
+glyph uni5FC3 U+5FC3
+line 200 480 270 640 w 50 110
+cubic 330 280 360 820 640 860 820 660
+line 820 660 690 680
+line 470 230 590 360 w 50 110
+line 760 360 860 520 w 50 110
+order 1 2+3 4 5
+end
+glyph uni4E5D U+4E5D
+line 400 120 400 420
+quad 400 420 380 700 120 880 w 80 30 tip sweep
+line 180 340 560 340
+line 560 340 540 700
+quad 540 700 540 840 680 840
+line 680 840 860 840
+line 860 840 860 680
+order 1+2 3+4+5+6+7
+end
+glyph uni4E03 U+4E03
+quad 130 500 500 460 870 360
+line 380 140 380 700
+quad 380 700 380 840 520 840
+line 520 840 840 840
+line 840 840 850 680
+order 1 2+3+4+5
+end
+glyph uni56DB U+56DB
+line 160 180 160 860
+line 160 180 840 180
+line 840 180 840 860
+quad 400 200 400 480 280 600 w 70 30 tip sweep
+line 600 200 600 520
+quad 600 520 600 600 680 600
+line 680 600 760 600
+line 160 820 840 820
+order 1 2+3 4 5+6+7 8
+end
+glyph uni4E94 U+4E94
+line 200 160 800 160
+line 460 160 360 800
+line 300 480 700 480
+line 700 480 700 820
+line 130 820 870 820
+order 1 2 3+4 5
+end
+glyph uni516D U+516D
+line 440 110 560 240 w 50 120
+line 130 400 870 400
+quad 380 560 330 720 170 840 w 80 30 tip sweep
+line 620 560 800 800 w 50 120
+end
+glyph uni767E U+767E
+line 130 140 870 140
+quad 500 140 470 250 400 320 w 70 30 tip sweep
+line 260 320 260 900
+line 260 320 740 320
+line 740 320 740 900
+line 260 610 740 610
+line 260 860 740 860
+order 1 2 3 4+5 6 7
+end
