@@ -271,9 +271,15 @@ typedef struct CliPluginsFontCfg CliPluginsFontCfg;
 // The second call loads every font plugin, in the order of the plugins, at most CLI_PLUGINS_FONTS of them. Each font
 // that passes becomes a part of the comms layer with a key that names no channel. The programs go into
 // `programs_out`, sized for CLI_PLUGINS_FONTS, and their count into `count_out`. Each refused font posts a failure
-// notice with its reason. A load first gives back the programs and the keys of the load before it
+// notice with its reason. A load first gives back the programs and the keys of the load before it.
+//
+// The third call gives the cells of the grid that the character `code` takes. The first loaded font whose category
+// holds the character gives the width of that category. A font that draws the character and puts it in no category
+// gives width 1. Where no font names the character, the width is 1, the default of the font format. The CLI's view and
+// the window step a character by this width
 int cli_plugins_font_read(const CliPluginsFontCfg *args);
 void cli_plugins_fonts_load(const CliPluginsFontCfg *args);
+unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args);
 
 struct CliPluginsFontCfg
 {
@@ -285,6 +291,7 @@ struct CliPluginsFontCfg
     VerbaLinea *err_msg;
     const FontProgram **programs_out;
     unsigned int *count_out;
+    unsigned int code;
 };
 // a name as an id into `id`, sized for CLI_NAME_MAX_LEN: its characters and digits in lower case, every run of anything
 // else one dash
@@ -661,11 +668,13 @@ typedef struct
 {
     int (*read)(const CliPluginsFontCfg *args);
     void (*load)(const CliPluginsFontCfg *args);
+    unsigned int (*width)(const CliPluginsFontCfg *args);
 } CliPluginsFontNs;
-EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load);
+EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width);
 EMBED_TABLE_STORAGE CliPluginsFontNs cli_plugins_font EMBED_UNUSED = {
     .read = cli_plugins_font_read,
     .load = cli_plugins_fonts_load,
+    .width = cli_plugins_font_width,
 };
 
 #endif

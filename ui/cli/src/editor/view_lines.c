@@ -646,12 +646,39 @@ unsigned long long view_column_width(const ViewCtx *args)
     return (width != 0ULL) ? width : view_column_measured(args);
 }
 
+// The cells that the unit `unit` at `col` of `line` takes: the width that the loaded fonts give its character. The
+// first unit of a surrogate pair takes the width of the pair's character, and the second takes none. Thus a character
+// takes the same cells here as in the window, which steps it whole
+EMBED_INLINE unsigned long long view_unit_cells(const ViewCtx *args)
+{
+    const unsigned int unit = args->unit;
+    if ((unit >= 0xd800u) && (unit < 0xdc00u))
+    {
+        const unsigned int next =
+            EMBED_CALL(view_unit, ViewCtx, .view = args->view, .line = args->line, .col = args->col + 1ULL);
+        const unsigned int code =
+            ((next >= 0xdc00u) && (next < 0xe000u)) ? (0x10000u + ((unit - 0xd800u) << 10u) + (next - 0xdc00u)) : unit;
+        return EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = code);
+    }
+    if ((unit >= 0xdc00u) && (unit < 0xe000u) && (args->col > 0ULL))
+    {
+        const unsigned int before =
+            EMBED_CALL(view_unit, ViewCtx, .view = args->view, .line = args->line, .col = args->col - 1ULL);
+        if ((before >= 0xd800u) && (before < 0xdc00u))
+        {
+            return 0ULL;
+        }
+    }
+    return EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = unit);
+}
+
 // `position` moved past the unit `unit` of a line. A table's quote character toggles the quoted state and takes one
 // cell. The delimiter character, outside a quoted field, ends the field, and the next field begins at its column
 // offset. That offset is the sum of the previous offset, the previous column's width and one cell for the delimiter.
 // Where the offset is less than the current cell, the field begins at the next cell.
 //
-// A tab character moves to the next multiple of the tab width. Any other unit takes one cell
+// A tab character moves to the next multiple of the tab width. Any other unit takes the width that the fonts give its
+// character, as view_unit_cells reads it
 EMBED_INLINE void view_cell_position_increment(const ViewCtx *args)
 {
     ViewCellPosition *const position = args->position;
@@ -675,7 +702,8 @@ EMBED_INLINE void view_cell_position_increment(const ViewCtx *args)
     }
     else
     {
-        position->cell += 1ULL;
+        position->cell += EMBED_CALL(view_unit_cells, ViewCtx, .view = args->view, .line = args->line, .col = args->col,
+                                     .unit = args->unit);
     }
 }
 
@@ -687,7 +715,8 @@ unsigned long long view_cell_get(const ViewCtx *args)
     ViewCellPosition position = {0ULL, 0ULL, 0u, 0};
     for (unsigned long long at = 0ULL; at < args->col; at += 1ULL)
     {
-        EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = args->view, .position = &position, .tab = tab,
+        EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = args->view, .view = args->view,
+                   .line = args->line, .col = at, .position = &position, .tab = tab,
                    .unit = EMBED_CALL(view_unit, ViewCtx, .view = args->view, .line = args->line, .col = at));
     }
     return position.cell;
@@ -702,7 +731,8 @@ unsigned long long view_col_at(const ViewCtx *args)
     while (at < length)
     {
         const unsigned long long before = position.cell;
-        EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = args->view, .position = &position, .tab = tab,
+        EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = args->view, .view = args->view,
+                   .line = args->line, .col = at, .position = &position, .tab = tab,
                    .unit = EMBED_CALL(view_unit, ViewCtx, .view = args->view, .line = args->line, .col = at));
         if (position.cell > args->cell)
         {
@@ -758,7 +788,7 @@ EMBED_INLINE void view_column_line_measure(const ViewCtx *args)
         }
         else
         {
-            width += 1ULL;
+            width += EMBED_CALL(view_unit_cells, ViewCtx, .view = view, .line = line, .col = at, .unit = unit);
         }
     }
 }
@@ -851,8 +881,8 @@ const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args)
             }
             if (at < length)
             {
-                EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = view, .position = &position, .tab = tab,
-                           .unit = unit);
+                EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = view, .view = view, .line = line,
+                           .col = at, .position = &position, .tab = tab, .unit = unit);
             }
             start = ends ? position.cell : start;
         }

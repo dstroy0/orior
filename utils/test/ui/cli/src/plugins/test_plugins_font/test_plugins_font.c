@@ -86,6 +86,9 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     file_written(home, "plugins/corner/plugin.json",
                  "{\"id\": \"corner\", \"name\": \"Corner\", \"version\": \"1.0.0\", \"type\": \"font\"}");
     file_written(home, "plugins/corner/font.pen", s_corner);
+    file_written(home, "plugins/wide/plugin.json",
+                 "{\"id\": \"wide\", \"name\": \"Wide\", \"version\": \"1.0.0\", \"type\": \"font\"}");
+    file_written(home, "plugins/wide/font.pen", "font wide\ncategory wide U+4E00..U+9FFF\nwidth 2\nend\n");
     file_written(home, "plugins/writer/plugin.json",
                  "{\"id\": \"writer\", \"name\": \"Writer\", \"version\": \"1.0.0\", \"type\": \"font\", "
                  "\"writes\": [\"out\"]}");
@@ -102,10 +105,16 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     const FontProgram *programs[CLI_PLUGINS_FONTS];
     unsigned int count = 0u;
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "the font that declares a write loads no part");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "the font that declares a write loads no part");
     TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(programs[0], 0x10fffdu));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x4e2du),
+                                   "a category of the font file gives its width, with no glyph");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x10fffdu),
+                                   "a glyph in no category is 1 wide");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 'a'),
+                                   "a character that no font names is 1 wide");
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "a second load gives back the first and loads the same fonts");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "a second load gives back the first and loads the same fonts");
     cli_unity_folder("plugins_font_empty_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     cli_plugins_languages_changed();

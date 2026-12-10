@@ -1299,6 +1299,22 @@ unsigned int font_program_coded(const FontProgram *program, unsigned int code)
     return FONT_BASE;
 }
 
+const FontCategory *font_program_category(const FontProgram *program, unsigned int code)
+{
+    // the ranges go by first character, and the search finds the last range that begins at or before the character
+    unsigned int low = 0u;
+    unsigned int high = program->ranges;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int before = program->range[middle].first <= code;
+        low = before ? (middle + 1u) : low;
+        high = before ? high : middle;
+    }
+    const FontRange *const range = (low > 0u) ? &program->range[low - 1u] : NULL;
+    return ((range != NULL) && (range->last >= code)) ? &program->category[range->category] : NULL;
+}
+
 // the check that each letter that joins, and each of its forms, is a glyph of the base
 EMBED_INLINE unsigned int font_forms_checked(const FontReadCtx *args)
 {

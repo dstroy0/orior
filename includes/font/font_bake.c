@@ -442,24 +442,11 @@ EMBED_INLINE void font_order_put(const FontBakeCtx *args)
 
 // The facts of the category of the character `code` into the record: its width, its step, its joins and the neighbor
 // that it draws onto. A character in no category is 1 cell wide, steps as the font steps, joins nothing and takes a
-// cell of its own. The ranges go by first character. A binary search finds the last range that begins at or before
-// the character
+// cell of its own
 EMBED_INLINE void font_facts_put(const FontBakeCtx *args)
 {
-    const FontProgram *const program = args->program;
     FontSheetGlyph *const record = args->record;
-    unsigned int low = 0u;
-    unsigned int high = program->ranges;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int before = program->range[middle].first <= args->code;
-        low = before ? (middle + 1u) : low;
-        high = before ? high : middle;
-    }
-    const FontRange *const range = (low > 0u) ? &program->range[low - 1u] : NULL;
-    const FontCategory *const category =
-        ((range != NULL) && (range->last >= args->code)) ? &program->category[range->category] : NULL;
+    const FontCategory *const category = font_program_category(args->program, args->code);
     record->width = (category != NULL) ? category->width : 1u;
     record->step = (category != NULL) ? category->step : FONT_DIRECTION_NONE;
     record->joins = (category != NULL) ? category->joins : 0u;

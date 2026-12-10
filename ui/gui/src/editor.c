@@ -11,6 +11,7 @@
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/plugins/plugins.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../cli/src/text/text.h"
 #include "gutter.h"
@@ -111,7 +112,7 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 }
 
 // `position` incremented past `character`, as the CLI increments it. A tab character increments to the next multiple
-// of `tab`. A character that is not a tab and not a table's mark occupies one cell.
+// of `tab`. A character that is not a tab and not a table's mark occupies the width that the loaded fonts give it.
 //
 // A table's quote character toggles the quoted state and occupies one cell. The delimiter character, outside a quoted
 // field, ends the field. The next field begins at its column offset from the frame. It begins at the next cell where
@@ -139,7 +140,7 @@ EMBED_INLINE void editor_cell_next(const EditorCtx *args)
     }
     else
     {
-        position->cell += 1ULL;
+        position->cell += EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = args->character);
     }
 }
 

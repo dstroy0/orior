@@ -264,6 +264,8 @@ unsigned int font_program_read(const FontProgramCfg *args);
 void font_program_release(const FontProgramCfg *args);
 // the place of the glyph of the base whose character is `code`, FONT_BASE where none has it
 unsigned int font_program_coded(const FontProgram *program, unsigned int code);
+// the category whose range holds the character `code`, NULL where no range holds it
+const FontCategory *font_program_category(const FontProgram *program, unsigned int code);
 
 struct FontProgramCfg
 {

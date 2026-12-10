@@ -108,6 +108,24 @@ int cli_plugins_font_read(const CliPluginsFontCfg *args)
     return 1;
 }
 
+unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args)
+{
+    for (unsigned int at = 0u; at < s_fonts_loaded; at += 1u)
+    {
+        const FontCategory *const category = font_program_category(&s_fonts[at], args->code);
+        // a category that no link of its chain gives a width takes the default
+        if (category != NULL)
+        {
+            return (category->width != FONT_WIDTH_NONE) ? category->width : 1u;
+        }
+        if (font_program_coded(&s_fonts[at], args->code) != FONT_BASE)
+        {
+            return 1u;
+        }
+    }
+    return 1u;
+}
+
 // The ids of the font plugins in the order of the plugins, the first CLI_PLUGINS_FONTS of them. An id comes once: the
 // reader's plugin of an id takes the place of the one that comes with orior. Then the count of the fonts past the bound
 typedef struct

@@ -208,6 +208,11 @@ A font plugin is a folder that holds `plugin.json` of type `font`. Its code is t
 A font that fails a check does not load, and a notice gives its reason. The window loads every font that passes, in
 the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that names no channel.
 
+The loaded fonts give the width of each character on the grid, in the CLI's view and in the window. The first font
+whose category holds a character gives the width of that category. A font that draws the character and puts it in no
+category gives width 1. Where no font names the character, its width is 1. Thus a category with no glyphs sets the
+width of a range of characters, and the font file sets every width.
+
 ## The answers
 
 | Answer | Reason |
