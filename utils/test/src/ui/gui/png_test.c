@@ -47,8 +47,7 @@ static void chunk_put(const char *type, const unsigned char *data, unsigned long
 
 // The signature and the head of an image `width` by `height` at `depth` bits of the color type `type`. Its pixels
 // take Adam7's order where `adam7` is 1
-static void head_put(unsigned int width, unsigned int height, unsigned int depth, unsigned int type,
-                     unsigned int adam7)
+static void head_put(unsigned int width, unsigned int height, unsigned int depth, unsigned int type, unsigned int adam7)
 {
     static const unsigned char s_signature[8] = {0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au};
     s_size = 0ULL;
@@ -89,9 +88,8 @@ static void data_put(unsigned long long size)
 {
     s_packed[0] = 0x78u;
     s_packed[1] = 0x01u;
-    const unsigned long long packed =
-        EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = s_rows, .size = size, .out = s_packed + 2u,
-                   .capacity = sizeof(s_packed) - 6u);
+    const unsigned long long packed = EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = s_rows,
+                                                 .size = size, .out = s_packed + 2u, .capacity = sizeof(s_packed) - 6u);
     const unsigned int adler = adler_of(s_rows, size);
     s_packed[packed + 2u] = (unsigned char)(adler >> 24u);
     s_packed[packed + 3u] = (unsigned char)((adler >> 16u) & 0xffu);
@@ -207,8 +205,8 @@ static void adam7_rgb_put(const unsigned char *pixels)
         {
             for (unsigned int x = 0u; x < width; x += 1u)
             {
-                const unsigned int from = (((s_row[pass] + (y * s_down[pass])) * 9u) + s_column[pass] +
-                                           (x * s_across[pass])) * 3u;
+                const unsigned int from =
+                    (((s_row[pass] + (y * s_down[pass])) * 9u) + s_column[pass] + (x * s_across[pass])) * 3u;
                 memor.cpy(&(MemoriaCfg){.dst = s_pass + (((y * width) + x) * 3u), .src = pixels + from, .bytes = 3u});
             }
         }
@@ -232,8 +230,8 @@ int program_main(int word_count, char **words)
     data_put(sizeof(s_rgba));
     cli_check(read_into(64u, 64u, 64u * 64u) && (s_raster.width == 2u) && (s_raster.height == 2u) &&
                   (pixel_at(0u, 0u) == GUI_RGBA(10u, 20u, 30u, 255u)) &&
-                  (pixel_at(1u, 0u) == GUI_RGBA(40u, 50u, 60u, 128u)) &&
-                  (pixel_at(0u, 1u) == 0u) && (pixel_at(1u, 1u) == GUI_RGBA(1u, 2u, 3u, 4u)),
+                  (pixel_at(1u, 0u) == GUI_RGBA(40u, 50u, 60u, 128u)) && (pixel_at(0u, 1u) == 0u) &&
+                  (pixel_at(1u, 1u) == GUI_RGBA(1u, 2u, 3u, 4u)),
               "RGBA reads pixel for pixel with its alpha, and a clear pixel is 0");
 
     // RGB at 8 bits, 4 by 5, a filter a row
@@ -320,7 +318,7 @@ int program_main(int word_count, char **words)
     // columns 0 and 8 of row 0, and pass 2 holds column 4 of row 0, all white. Pass 3 has no row in this image. Pass 4
     // holds the columns 2 and 6 of row 0, and pass 5 the even columns of row 2, all white. Pass 6 holds the odd
     // columns of the rows 0 and 2, all dark. Pass 7 holds row 1, white at the odd columns
-    static const unsigned char s_bit_rows[15] = {0u, 0xc0u, 0u, 0x80u, 0u, 0xc0u, 0u, 0xf8u,
+    static const unsigned char s_bit_rows[15] = {0u, 0xc0u, 0u, 0x80u, 0u, 0xc0u, 0u,   0xf8u,
                                                  0u, 0x00u, 0u, 0x00u, 0u, 0x55u, 0x00u};
     head_put(9u, 3u, 1u, 0u, 1u);
     memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_bit_rows, .bytes = sizeof(s_bit_rows)});

@@ -238,8 +238,8 @@ EMBED_INLINE int png_chunks_walk(const PngCtx *args)
         {
             return EMBED_CALL(png_unread, PngCtx, .png = png);
         }
-        const unsigned int crc = EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = type,
-                                            .size = length + 4ULL);
+        const unsigned int crc =
+            EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = type, .size = length + 4ULL);
         if (crc != EMBED_CALL(png_word, PngCtx, .bytes = data + length))
         {
             return EMBED_CALL(png_unread, PngCtx, .png = png);
@@ -438,7 +438,8 @@ EMBED_INLINE GuiColor png_pixel(const PngCtx *args)
         const unsigned long long bit = (unsigned long long)args->x * image->depth;
         const unsigned int mask = (1u << image->depth) - 1u;
         // the shift is inside a byte
-        const unsigned int value = ((unsigned int)row[bit >> 3u] >> (8u - image->depth - (unsigned int)(bit & 7ULL))) & mask;
+        const unsigned int value =
+            ((unsigned int)row[bit >> 3u] >> (8u - image->depth - (unsigned int)(bit & 7ULL))) & mask;
         if (image->type == PNG_INDEXED)
         {
             return (value < image->palette_count)
@@ -456,9 +457,9 @@ EMBED_INLINE GuiColor png_pixel(const PngCtx *args)
     for (unsigned int channel = 0u; channel < (image->bits / image->depth); channel += 1u)
     {
         high[channel] = pixel[channel * wide];
-        sample[channel] =
-            (wide == 2u) ? (((unsigned int)pixel[channel * 2u] << 8u) | (unsigned int)pixel[(channel * 2u) + 1u])
-                         : (unsigned int)pixel[channel];
+        sample[channel] = (wide == 2u)
+                              ? (((unsigned int)pixel[channel * 2u] << 8u) | (unsigned int)pixel[(channel * 2u) + 1u])
+                              : (unsigned int)pixel[channel];
     }
     if (image->type == PNG_INDEXED)
     {
@@ -468,13 +469,12 @@ EMBED_INLINE GuiColor png_pixel(const PngCtx *args)
     }
     if ((image->type == PNG_GRAY) || (image->type == PNG_GRAY_ALPHA))
     {
-        const unsigned int alpha = (image->type == PNG_GRAY_ALPHA)
-                                       ? high[1]
-                                       : ((image->keyed && (sample[0] == image->key[0])) ? 0u : 0xffu);
+        const unsigned int alpha =
+            (image->type == PNG_GRAY_ALPHA) ? high[1] : ((image->keyed && (sample[0] == image->key[0])) ? 0u : 0xffu);
         return GUI_RGBA(high[0], high[0], high[0], alpha);
     }
-    const int clear = image->keyed && (sample[0] == image->key[0]) && (sample[1] == image->key[1]) &&
-                      (sample[2] == image->key[2]);
+    const int clear =
+        image->keyed && (sample[0] == image->key[0]) && (sample[1] == image->key[1]) && (sample[2] == image->key[2]);
     return GUI_RGBA(high[0], high[1], high[2], (image->type == PNG_RGBA) ? high[3] : (clear ? 0u : 0xffu));
 }
 
@@ -556,16 +556,15 @@ int gui_png_read(const GuiPngCfg *args)
     }
     if (((unsigned long long)width * height) > args->capacity)
     {
-        return EMBED_CALL(png_refused, PngCtx, .png = args, .id = "archive.larger-than-impero-supports",
-                          .key = "name");
+        return EMBED_CALL(png_refused, PngCtx, .png = args, .id = "archive.larger-than-impero-supports", .key = "name");
     }
     // One cell of this call: the boxes of a row of the raster, then the data, then the bytes it inflates to. Where
     // Adam7 orders the pixels, the rows of the whole image come last
     const unsigned long long boxes_bytes = (unsigned long long)width * sizeof(PngBox);
     const unsigned long long raw_bytes = EMBED_CALL(png_raw_bytes, PngCtx, .image_read = &image);
     const unsigned long long rows_bytes = image.adam7 ? ((unsigned long long)image.height * image.stride) : 0ULL;
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        boxes_bytes + image.data_bytes + raw_bytes + rows_bytes, args->owner);
+    unsigned char *const cell =
+        g_platform_guard->temporary_buf_alloc(boxes_bytes + image.data_bytes + raw_bytes + rows_bytes, args->owner);
     if (cell == NULL)
     {
         return EMBED_CALL(png_refused, PngCtx, .png = args, .id = "archive-path.not-enough-memory", .key = "what");
@@ -579,8 +578,8 @@ int gui_png_read(const GuiPngCfg *args)
     int read = EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image, .out = data);
     if (read)
     {
-        const long long inflated = inflate_zlib_decode(&(EngineBytesRequest){
-            .in = data, .in_bytes = image.data_bytes, .out = raw, .out_capacity = raw_bytes});
+        const long long inflated = inflate_zlib_decode(
+            &(EngineBytesRequest){.in = data, .in_bytes = image.data_bytes, .out = raw, .out_capacity = raw_bytes});
         // a count that is not an error is not negative
         read = (inflated != ENGINE_BYTES_ERROR) && ((unsigned long long)inflated == raw_bytes) &&
                EMBED_CALL(png_rows_unfiltered, PngCtx, .image_read = &image, .out = raw, .row = rows);

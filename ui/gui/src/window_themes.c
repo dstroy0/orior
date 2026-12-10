@@ -106,8 +106,7 @@ EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
     {
         return;
     }
-    if ((image[0] == '\0') ||
-        !EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = image))
+    if ((image[0] == '\0') || !EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = image))
     {
         if (image[0] == '\0')
         {
@@ -192,13 +191,13 @@ EMBED_INLINE void window_theme_image_put(const GuiWindowCtx *args)
             const unsigned long long column = (unsigned long long)at_x >> 16u;
             const unsigned long long beside = (column + 1ULL < image_width) ? (column + 1ULL) : column;
             const unsigned int across_part = (unsigned int)((at_x >> 8) & 0xff);
-            const GuiColor color = EMBED_CALL(
-                window_image_mix, WindowImageMixCtx,
-                .from = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = upper[column], .to = upper[beside],
-                                   .share = across_part),
-                .to = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = lower[column], .to = lower[beside],
-                                 .share = across_part),
-                .share = down_part);
+            const GuiColor color =
+                EMBED_CALL(window_image_mix, WindowImageMixCtx,
+                           .from = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = upper[column],
+                                              .to = upper[beside], .share = across_part),
+                           .to = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = lower[column],
+                                            .to = lower[beside], .share = across_part),
+                           .share = down_part);
             const GuiColor ground = out[x];
             const GuiColor mixed = EMBED_CALL(window_image_mix, WindowImageMixCtx, .from = ground, .to = color,
                                               .share = (share * GUI_ALPHA_OF(color)) / 255u);
@@ -845,8 +844,8 @@ EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->words[0]},
                                          .count = 1u});
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->words[0],
-                                         .failed = 1});
+        cli_notice_post(
+            &(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->words[0], .failed = 1});
         return 0;
     }
     if (!EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = path))
@@ -862,8 +861,8 @@ EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.full"), .failed = 1});
         return 0;
     }
-    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes, .at = at,
-               .image = path, .share = share);
+    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes, .at = at, .image = path,
+               .share = share);
     EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
     EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     return 1;
@@ -896,8 +895,8 @@ EMBED_INLINE int window_theme_image_share_run(const GuiWindowCtx *args)
 int window_theme_is(const GuiWindowCtx *args)
 {
     static const char *const s_theme_commands[] = {
-        "theme-choose", "theme-new",  "theme-delete",      "theme-rename",      "theme-export",       "theme-import",
-        "theme-color",  "theme-icon", "theme-icon-remove", "theme-image",       "theme-image-share", "theme-image-remove"};
+        "theme-choose", "theme-new",  "theme-delete",      "theme-rename", "theme-export",      "theme-import",
+        "theme-color",  "theme-icon", "theme-icon-remove", "theme-image",  "theme-image-share", "theme-image-remove"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_theme_commands,
                       .count = sizeof(s_theme_commands) / sizeof(s_theme_commands[0]));
 }

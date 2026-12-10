@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes.h: the reader's color themes. A theme is a name, and the scheme that it sits over. Also the colors that it
 // sets in place of the scheme's, by the palette's names. Also the icons that it gives files by patterns of their names,
-// and the image behind the editor. The themes are the state store's `themes` entry, read from its JSON and written back to it. One theme goes out as
-// text, and reads back from such text (themes.c).
+// and the image behind the editor. The themes are the state store's `themes` entry, read from its JSON and written back
+// to it. One theme goes out as text, and reads back from such text (themes.c).
 #ifndef GUI_THEMES_H
 #define GUI_THEMES_H
 #include "../../../includes/raster/raster.h"

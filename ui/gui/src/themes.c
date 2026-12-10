@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes.c: the reader's color themes, read from the state store's entry and written back to it. The call finds, adds,
-// renames and takes out themes, and sets their colors, icons and images. It matches an icon to a file's name, and shares one
-// theme as text. The themes are records in one movable cell that their holder owns, each read into a record of the call
-// that reads it
+// renames and takes out themes, and sets their colors, icons and images. It matches an icon to a file's name, and
+// shares one theme as text. The themes are records in one movable cell that their holder owns, each read into a record
+// of the call that reads it
 #include "themes.h"
 #include "embed_types.h"
 
@@ -182,11 +182,11 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     // The image's path, none where the path passes its bound. Then its share, which stays the default where the
     // theme gives no whole number up to the max
     unsigned long long image_length = 0ULL;
-    const char *const image = EMBED_CALL(
-        cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                           .object = args->node, .name = "image"),
-        .length_pointer = &image_length);
+    const char *const image =
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                      .object = args->node, .name = "image"),
+                   .length_pointer = &image_length);
     if ((image != NULL) && (image_length < GUI_THEME_IMAGE))
     {
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = image, .out_text = theme->image,
@@ -702,10 +702,10 @@ static int theme_image_changed(const ThemesCtx *args)
 
 void gui_theme_image_set(const GuiThemesAtImageCfg *args)
 {
-    (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_image_changed,
-                        &(ThemesCtx){.image = args->image,
-                                     .share = (args->share <= GUI_THEME_IMAGE_SHARE_MAX) ? args->share
-                                                                                         : GUI_THEME_IMAGE_SHARE_MAX});
+    (void)theme_changed(
+        &(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_image_changed,
+        &(ThemesCtx){.image = args->image,
+                     .share = (args->share <= GUI_THEME_IMAGE_SHARE_MAX) ? args->share : GUI_THEME_IMAGE_SHARE_MAX});
 }
 
 // a byte in lower case where it is an ASCII capital
