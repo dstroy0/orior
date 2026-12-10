@@ -10,6 +10,7 @@
 #include "../command_line/command_line.h"
 #include "../command_line/pool.h"
 #include "../comms/comms.h"
+#include "../comms/entry.h"
 #include "../messages/messages.h"
 #include "../scripts/scripts.h"
 #include "plugins.h"
@@ -246,9 +247,12 @@ EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
     VerbaLinea named = {part, sizeof(part), 0ULL};
     mmgr_line_put(&named, "font/");
     mmgr_line_put(&named, args->id);
-    const int keyed =
-        (mmgr_line_finish(&named) != 0ULL) && EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = part,
-                                                         .key_out = s_font_keys[args->place], .err_msg = args->err_msg);
+    // a font sends the macros of text entry alone, and listens on nothing
+    static const char *const s_font_send[1] = {CLI_ENTRY_GRANT};
+    const int keyed = (mmgr_line_finish(&named) != 0ULL) &&
+                      EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = part,
+                                 .send_grant = s_font_send, .send_grants = 1u, .key_out = s_font_keys[args->place],
+                                 .err_msg = args->err_msg);
     if (!keyed)
     {
         EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_fonts[args->place]);
@@ -265,6 +269,13 @@ void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
     }
     s_fonts_loaded = 0u;
     s_fonts_west = 0;
+    // the part that takes the fonts' macros of text entry opens before the first font that sends them
+    char entry_why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea entry_err = {entry_why, sizeof(entry_why), 0ULL};
+    if (!EMBED_CALL(cli_entry.open, CliEntryCfg, .err_msg = &entry_err) && (mmgr_line_finish(&entry_err) != 0ULL))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = entry_why, .failed = 1});
+    }
     PluginsFontIds *const ids =
         (PluginsFontIds *)g_platform_guard->temporary_buf_alloc(sizeof(PluginsFontIds), g_cli_plugins_owner);
     if (ids != NULL)

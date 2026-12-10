@@ -161,6 +161,9 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args);
 // closed come the folded mark and the closer's text. Then a box goes around each bracket of the pair and around the
 // current match, and the caret goes on.
 //
+// Where the editor shows the view on display, the text entry of the comms layer goes at the cursor (entry.h). The
+// composition goes over the cursor's cells with a line under it, and the candidate list under the cursor's row.
+//
 // Last, find's bar at the top right where it is open. It has its field with the query, the caret where the keys are
 // its own, its toggles and its count
 void gui_editor_draw(const GuiEditorPositionScaleCfg *args);

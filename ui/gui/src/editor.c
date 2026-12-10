@@ -9,6 +9,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/code/symbols.h"
 #include "../../cli/src/command_line/pool.h"
+#include "../../cli/src/comms/entry.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/plugins/plugins.h"
@@ -82,6 +83,8 @@ typedef struct
     unsigned long long from;
     unsigned long long to;
     unsigned long long past;
+    const char *text;
+    unsigned long long length;
 } EditorCtx;
 
 // The steps of the row that the editor draws, and the steps of the line of a place that a call asks for. Each is a
@@ -1493,6 +1496,117 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     }
 }
 
+// the cells of the grid that `length` bytes of `text` take, each character at the width that the loaded fonts give it
+EMBED_INLINE unsigned long long editor_text_cells(const EditorCtx *args)
+{
+    unsigned long long cells = 0ULL;
+    unsigned long long at = 0ULL;
+    while (at < args->length)
+    {
+        unsigned long long consumed = 0ULL;
+        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+                                                  .size = args->length, .at = at, .length = &consumed);
+        at += (consumed != 0ULL) ? consumed : 1ULL;
+        cells += EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = character);
+    }
+    return cells;
+}
+
+// The text entry of the comms layer (entry.h) drawn at the cursor, where the editor shows the view on display. The
+// composition goes over the cursor's cells on the editor's ground, with a line under it. The candidate list goes
+// under the cursor's row, a row for each candidate after its number. The candidate selected is on the selection's
+// ground
+EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
+{
+    const CliEntry *const entry = cli_entry_state();
+    const CliViewFrame *const frame = args->editor->frame;
+    if ((entry->length == 0ULL) && (entry->candidates == 0u))
+    {
+        return;
+    }
+    const int displayed = cli_view_displayed();
+    char key[CLI_NAME_MAX_LEN];
+    // the place of the view on display is not negative where it is among the views
+    if ((displayed < 0) || !cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = frame->key, .cap = CLI_NAME_MAX_LEN}))
+    {
+        return;
+    }
+    GuiRect at = {0, 0, 0, 0};
+    if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
+                    .place = args->place, .cell = args->cell, .scale = args->scale, .line = frame->cursor.line,
+                    .col = frame->cursor.col, .past = frame->cursor_past, .rect = &at))
+    {
+        return;
+    }
+    const int pixel = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = args->scale);
+    if (entry->length != 0ULL)
+    {
+        const unsigned long long cells =
+            EMBED_CALL(editor_text_cells, EditorCtx, .text = entry->compose, .length = entry->length);
+        // the cells of a composition are far inside what a float and an int represent
+        const GuiRect ground = {at.x, at.y, (int)arith_round_f32((float)cells * args->cell), at.height};
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ground, .other = args->clip),
+                   .color = args->palette->editor_background);
+        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)at.x,
+                         .y = at.y + args->baseline, .text = entry->compose, .length = entry->length,
+                         .color = args->palette->editor_text, .clip = args->clip);
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                                      .one = (GuiRect){at.x, at.y + at.height - (2 * pixel), ground.width, pixel},
+                                      .other = args->clip),
+                   .color = args->palette->editor_text);
+    }
+    if (entry->candidates == 0u)
+    {
+        return;
+    }
+    unsigned long long widest = 0ULL;
+    for (unsigned int each = 0u; each < entry->candidates; each += 1u)
+    {
+        const unsigned long long cells = EMBED_CALL(editor_text_cells, EditorCtx, .text = entry->candidate[each],
+                                                    .length = entry->candidate_length[each]);
+        widest = (cells > widest) ? cells : widest;
+    }
+    // The list's box: a cell before each number, the number and a cell after it, then the widest candidate and a cell.
+    // Its cells and its rows are far inside what a float and an int represent
+    const GuiRect list = {at.x, at.y + at.height, (int)arith_round_f32((float)(widest + 4ULL) * args->cell),
+                          (int)entry->candidates * args->line_height};
+    const GuiRect shown = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = list, .other = args->place);
+    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = shown))
+    {
+        return;
+    }
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = shown,
+               .color = args->palette->surface);
+    for (unsigned int each = 0u; each < entry->candidates; each += 1u)
+    {
+        const GuiRect row = {list.x, list.y + ((int)each * args->line_height), list.width, args->line_height};
+        if (each == entry->selected)
+        {
+            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = row,
+                                          .other = args->place),
+                       .color = args->palette->selection);
+        }
+        // the number that takes the candidate: 1 to 9, then 0 for the tenth
+        const char number = (char)('0' + ((each + 1u) % 10u));
+        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size,
+                         .x_f32 = (float)list.x + args->cell, .y = row.y + args->baseline, .text = &number,
+                         .length = 1ULL, .color = args->palette->text_3, .clip = args->place);
+        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size,
+                         .x_f32 = (float)list.x + (3.0f * args->cell), .y = row.y + args->baseline,
+                         .text = entry->candidate[each], .length = entry->candidate_length[each],
+                         .color = args->palette->editor_text, .clip = args->place);
+    }
+    EMBED_CALL(editor_box_draw, EditorCtx, .raster = args->raster, .rect = list, .thick = pixel,
+               .color = args->palette->widget_line, .clip = args->place);
+}
+
 void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -1649,6 +1763,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                        .color = args->palette->line);
         }
     }
+    EMBED_CALL(editor_entry_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = glyphs,
+               .palette = args->palette, .place = args->place, .clip = text_clip, .scale = scale, .size = size,
+               .cell = cell, .line_height = line_height, .baseline = baseline);
     if (args->editor->frame->find.open)
     {
         EMBED_CALL(editor_find_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = glyphs,

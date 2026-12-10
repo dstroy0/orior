@@ -269,10 +269,12 @@ typedef struct CliPluginsFontCfg CliPluginsFontCfg;
 // `declared`. The program goes into `program_out`. 1, or 0 with why given. The caller gives the program back with
 // font_program_release.
 //
-// The second call loads every font plugin, in the order of the plugins, at most CLI_PLUGINS_FONTS of them. Each font
-// that passes becomes a part of the comms layer with a key that names no channel. The programs go into
-// `programs_out`, sized for CLI_PLUGINS_FONTS, and their count into `count_out`. Each refused font posts a failure
-// notice with its reason. A load first gives back the programs and the keys of the load before it.
+// The second call loads every font plugin, in the order of the plugins, at most CLI_PLUGINS_FONTS of them. The
+// programs go into `programs_out`, sized for CLI_PLUGINS_FONTS, and their count into `count_out`. Each refused font
+// posts a failure notice with its reason. A load first gives back the programs and the keys of the load before it.
+//
+// Each font that passes becomes a part of the comms layer. Its key sends on the channels under input/ alone, the
+// macros of text entry (entry.h). It listens on no channel. The load opens the part that takes those macros first.
 //
 // The third call gives the cells of the grid that the character `code` takes. The first loaded font whose category
 // holds the character gives the width of that category. A font that draws the character and puts it in no category

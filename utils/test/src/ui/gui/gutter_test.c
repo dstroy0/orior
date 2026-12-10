@@ -5,13 +5,16 @@
 // its own. A row that the change leaves has no mark. A press on the marks' column lands on it, and a press on the
 // numbers does not. A text stored against the same file leaves no mark.
 //
-// A line of a font that steps west puts its caret and its presses from its right
+// A line of a font that steps west puts its caret and its presses from its right. The text entry of the comms layer
+// shows its composition and its candidate list at the caret
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../ui/cli/src/editor/document_changes.h"
 #include "../../../../../ui/gui/src/editor.h"
 #include "../../../../../ui/gui/src/gutter.h"
+#include "../../../../../ui/cli/src/comms/comms.h"
+#include "../../../../../ui/cli/src/comms/entry.h"
 #include "../../../../../ui/cli/src/plugins/plugins.h"
 #include "../../../../../ui/gui/src/problems.h"
 #include "../../../../../ui/query/src/query_internal.h"
@@ -259,6 +262,56 @@ int program_main(int word_count, char **words)
                          .row = &west_row, .column = &west_column) &&
                   (west_column == 3ULL),
               "a press on the left half of the leftmost letter goes after the last letter");
+
+    // A composition and a candidate list that a font's key sends on the comms layer show at the caret of the view on
+    // display. A cancel lets them go
+    for (unsigned int view_at = 0u; view_at < cli_view_count(); view_at += 1u)
+    {
+        char named[CLI_NAME_MAX_LEN];
+        if (cli_view_key(&(CliViewAtCfg){.at = view_at, .key_out = named}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = named, .other = s_west_key, .cap = CLI_NAME_MAX_LEN}))
+        {
+            cli_view_show(&(CliViewAtCfg){.at = view_at});
+        }
+    }
+    char sender[CLI_COMMS_KEY];
+    static const char *const s_send[1] = {CLI_ENTRY_GRANT};
+    cli_check(EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = "font/gutter-check",
+                         .send_grant = s_send, .send_grants = 1u, .key_out = sender, .err_msg = &view_err),
+              "a part that sends the macros of text entry registers");
+    static const char *const s_bodies[2][2] = {{"input/compose", "{\"text\": \"ni\"}"},
+                                               {"input/candidates", "{\"items\": [\"\xe4\xbd\xa0\", \"\xe5\xb0\xbc\"]}"}};
+    for (unsigned int each = 0u; each < 2u; each += 1u)
+    {
+        unsigned long long delivered = 0ULL;
+        (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = sender,
+                         .channel = s_bodies[each][0], .body = s_bodies[each][1],
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = s_bodies[each][1], .cap = 256u}),
+                         .delivered = &delivered, .err_msg = &view_err);
+    }
+    cli_check((cli_entry_state()->length == 2ULL) && (cli_entry_state()->candidates == 2u),
+              "the text entry takes the composition and the list");
+    const int list_x = before.x + (int)arith_round_f32(cell);
+    const int list_y = GUI_CODE_LINE + (GUI_CODE_LINE / 2);
+    memor.set(&(MemoriaCfg){.dst = raster.pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
+               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_west_key);
+    cli_check(pixel_at(&raster, list_x, list_y) != 0u, "the candidate list shows under the caret's row");
+    cli_check(pixel_at(&raster, before.x + 1, GUI_CODE_LINE - 2) == palette->editor_text,
+              "a line goes under the composition");
+    unsigned long long cancelled = 0ULL;
+    (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = sender,
+                     .channel = "input/cancel", .body = "{}", .size = 2ULL, .delivered = &cancelled,
+                     .err_msg = &view_err);
+    memor.set(&(MemoriaCfg){.dst = raster.pixels,
+                            .val = 0,
+                            .bytes = (unsigned long long)raster.width * raster.height * sizeof(*raster.pixels)});
+    EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &west, .raster = &raster,
+               .glyphs = &glyphs, .palette = palette, .place = place, .scale = 100, .key = s_west_key);
+    cli_check(pixel_at(&raster, list_x, list_y) == 0u, "a cancel lets the list go");
+    EMBED_CALL(cli_comms_process.leave, CliCommsProcessCfg, .key = sender);
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_west_key);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_west_key);
 
