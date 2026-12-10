@@ -13,7 +13,8 @@
 // its name names the stream, and the write comes as the writer takes it.
 // As the run ends, the writer takes each record whose name is a path under the top of the tree. It writes the latest
 // whole write of each file in the place of that file, then the additions after it (qry.h, QRY_ADDED). A whole write
-// whose record names a stream of the .qry is the bytes of that stream (QRY_HANDED).
+// whose record names a stream of the .qry is the bytes of that stream (QRY_HANDED). A run that dropped a record,
+// because the run or the schedule had no room for it, places no file.
 //
 //   - orior_qry_writer <qry> <top of the tree>      the writer of the run, until a stop request.
 //   - orior_qry_writer --stop <qry>                 a request, as a member, that the writer of the run of <qry> stops.
@@ -121,7 +122,8 @@ static void qry_writer_noted(unsigned long long hash)
 
 // The `bytes` bytes of the record at `record`, put at the end of the records of the run, at the next place of the
 // schedule. The call also writes them at the end of the .qry. The result is 1, or 0 where the write was not whole.
-// The call counts a record that does not fit the run or the schedule, and it goes nowhere
+// The call counts a record that does not fit the run or the schedule, and it goes nowhere. The run then places no
+// file as it ends (program_main)
 static int qry_writer_record_put(QryShared *shared, const unsigned char *record, unsigned long long bytes,
                                  long long file)
 {
@@ -588,7 +590,9 @@ int program_main(int count, char **words)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(s_record) - 8u, .src = &crc, .bytes = sizeof(crc));
     whole &= qry_writer_record_put(shared, s_record, sizeof(s_record), file);
     whole &= qry_writer_file_closed(file);
-    whole &= qry_writer_files_placed(shared);
+    // A run that dropped a record places no file. The latest write of a file can be the record that it dropped
+    whole &= (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->unplaced) == 0ULL) &&
+             qry_writer_files_placed(shared);
     // the run written whole: a member reading the stop sees the writer ended
     EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &shared->stop, 2u);
     qry_writer_shared_released(shared);

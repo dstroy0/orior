@@ -28,6 +28,8 @@
 #     frame forms and the named ruleset.
 #   - `frame_relation_check` holds the frame relations' host answers, their tuple places, and the thread that their
 #     fields come from. It holds the channel's fill word and block to the carrier's own.
+#   - `wide_relation_check` holds the wide relations' host answers in 64 bits and the case's pair. It holds the word
+#     that one question of a wide form reads, and the registers of the pair.
 #   - `turning_check` holds a ladder form's case of a turn. That is the first case of its relation whose three readings
 #     in the register pass are apart, the shift up's (3, 4) among them.
 #   - `standing_check` holds one form located for the encodings that answer as it does. A turn outside its operands is
@@ -42,7 +44,8 @@
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
-#     joined on one line, and the class of an encoding.
+#     joined on one line, and the class of an encoding. Also the encoding of a class from its fields, and the seed of
+#     a wide parameter that the set gives.
 #   - `constant_check` holds rule 13: a read of the constant bank past the bank, or of a bank the container does not
 #     have.
 #   - `naming_check` holds the vendor's writer's texts on forms written by hand. These are the name by relation, the
@@ -84,142 +87,191 @@ source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/engine"
 mkdir -p "$OUT"
-# the checks are programs of the platform. They link MMgr's line, the platform and the carcer, which the cc of the
-# checks compiles once. The libraries of the system come after them. The list goes last in each command, as the
-# libraries come after every source
-CHAIN_LINEA=()
-for source in "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}"; do
-    object="$OUT/$(basename "$source" .c)_chain.o"
-    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${FILE_DEFS_MMGR_FLAGS[@]}" -c "$source" -o "$object" || exit 1
-    CHAIN_LINEA+=("$object")
-done
-CHAIN_LINEA+=("${EXACT_TYPES_LIBRARIES[@]}")
-
-for one in "$TOP/includes/file_defs/kdm/kdm_write.c" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/chain_check.c"; do
-    name="$(basename "$one" .c)"
-    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/$name" "$one" \
-        "$TOP/src/cu/transpiler/lstar/protocol/gate/chain_build.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-done
-
-# the descent is orior's own, and orior reads exact integers
+# The checks are programs of the platform. Each source compiles one time into an object of build/shared_objects, and
+# compiles again only where it or a header that it reads changed (shared_objects.sh). All the objects take one set of
+# words. Thus a source that two checks link is one object. The words hold the include folders of every check, and no
+# header name is in two of them. The compiles run at the same time, as many as the host has processors
+PROTOCOL="$TOP/src/cu/transpiler/lstar/protocol"
+INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
+CHECKS="$TOP/utils/test/src/cu/transpiler"
+NVIDIA="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia"
+LAYOUTS="$TOP/src/cu/transpiler/vendor_bin_layouts"
 SIFT="$TOP/src/cu/engine/nbody/orior"
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -I"$SIFT" "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/gate_descent" \
-    "$TOP/utils/test/src/cu/transpiler/lstar/protocol/gate_descent.c" "$TOP/src/cu/transpiler/lstar/protocol/gate/chain_build.c" \
-    "$SIFT/orior_core.c" "$SIFT/orior_field.c" "$SIFT/orior_steer.c" \
-    "$SIFT/orior_steer_count.c" "$SIFT/orior_steer_plan.c" "$SIFT/scan.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/hadamard_order_check" \
-    "$TOP/utils/test/src/cu/transpiler/lstar/protocol/hadamard_order_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/order/hadamard_order.c" \
-    "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/query_put_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/query/query_put.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/answer_read_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/answer_read_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/query/answer_read.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/frame_relation_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/frame_relation_check.c" \
-    "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/turning_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/turning_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/turning.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/standing_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/standing_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/standing.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-# the relation's check links the teacher's sources but its program, khw_learn.c
+CHAIN_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra
+    "${EXACT_TYPES_FLAGS[@]}" -I "$PROTOCOL/teacher" -I "$PROTOCOL/query" -I "$PROTOCOL/gate" -I "$PROTOCOL/order"
+    -I "$TOP/src/cu/engine" -I "$SIFT")
+# the words of a link. Each object holds the words of its compile, and the link of LTO gets the optimization again
+CHAIN_LINK=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2)
+
+# The sources that many checks link: MMgr's line, the platform and the carcer, then the formats with them. Last are the
+# exact integers, which hold the platform themselves
+CHAIN_BASE=("${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}")
+CHAIN_FORMATS=("${FILE_DEFS_FORMATS[@]}" "${CHAIN_BASE[@]}")
+CHAIN_INTEGERS=("${EXACT_TYPES_ARITHMETIC[@]}")
+# the run channel, the overseer and the interface, which the checks of a round link
+CHAIN_ROUND=("$PROTOCOL"/teacher/run_channel/*.c "$PROTOCOL"/overseer/*.c "$INTERFACE/lstar_interface.c"
+    "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c")
+# the teacher's sources but its program, khw_learn.c, which the relation's check and the frame round's check link
 TEACHER=()
-for source in "$TOP"/src/cu/transpiler/lstar/protocol/khw_learn/*.c; do
+for source in "$PROTOCOL"/khw_learn/*.c; do
     [ "$(basename "$source")" = khw_learn.c ] || TEACHER+=("$source")
 done
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/relation_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/relation_check.c" \
-    -I "$TOP/src/cu/transpiler/lstar/protocol/teacher" -I "$TOP/src/cu/transpiler/lstar/protocol/query" \
-    -I "$TOP/src/cu/transpiler/lstar/protocol/gate" -I "$TOP/src/cu/transpiler/lstar/protocol/order" \
-    "${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c" \
-    "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c \
-    "$TOP/src/cu/transpiler/lstar/protocol/query/answer_read.c" "$TOP/src/cu/transpiler/lstar/protocol/gate/survivors.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/order/scheduler.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" \
-    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/frame_round_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/frame_round_check.c" \
-    -I "$TOP/src/cu/transpiler/lstar/protocol/teacher" -I "$TOP/src/cu/transpiler/lstar/protocol/query" \
-    -I "$TOP/src/cu/transpiler/lstar/protocol/gate" -I "$TOP/src/cu/transpiler/lstar/protocol/order" \
-    "${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c" \
-    "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c \
-    "$TOP/src/cu/transpiler/lstar/protocol/query/answer_read.c" "$TOP/src/cu/transpiler/lstar/protocol/gate/survivors.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/order/scheduler.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" \
-    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/machine_kept_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/machine_kept_check.c" \
-    "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/tables_funnel_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_funnel_check.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.c" "$TOP/includes/parsers/line_read.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/tables_read_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_read_check.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c" "$TOP/includes/parsers/line_read.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/constant_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/constant_check.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c" "$TOP/includes/parsers/line_read.c" \
-    "$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/naming_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/naming_check.c" \
-    "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" \
-    "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c \
-    "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/container_write.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/container_pattern.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/cubin_listing_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing_check.c" \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing/cut.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/kqr_check" "$TOP/utils/test/src/cu/types/file_defs/kqr/kqr_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/who_check" "$TOP/utils/test/src/cu/types/file_defs/who/who_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/qry_rows_check" "$TOP/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/qry_files_check" "$TOP/utils/test/src/cu/types/file_defs/qry/qry_files_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/ksc_check" "$TOP/utils/test/src/cu/types/file_defs/ksc/ksc_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/krf_check" "$TOP/utils/test/src/cu/types/file_defs/krf/krf_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/frame_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/frame_check.c" \
-    "$TOP/includes/file_defs/krs/krs_write/head.c" \
-    "$TOP/includes/file_defs/krs/krs_write/fixed.c" \
-    "$TOP/includes/file_defs/krs/krs_write/frame_forms.c" \
-    "$TOP/includes/file_defs/krs/krs_write/krs_write_words.c" \
-    "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/kdm_check" "$TOP/utils/test/src/cu/types/file_defs/kdm/kdm_check.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/survivors_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/survivors_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/gate/survivors.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/scheduler_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/scheduler_check.c" \
-    "$TOP/src/cu/transpiler/lstar/protocol/order/scheduler.c" "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c \
-    "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" \
-    "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/overseer_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/overseer_check.c" \
-    "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c \
-    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" \
-    "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/overseer_carrier" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/overseer_carrier.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-# the walk runs as its own program, in a child the cell can lose
-BOOT="$TOP/src/cu/transpiler/lstar/protocol"
-INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/query_walk" "$BOOT/query/query_walk.c" "$BOOT/query/query_put.c" \
-    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -I"$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -o "$OUT/query_interface_check" \
-    "$TOP/utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c" "$BOOT/query/query_interface.c" "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" \
-    "$INTERFACE/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/query_order_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c" \
-    "$BOOT/order/query_order.c" "$BOOT/query/query_put.c" "$BOOT/order/hadamard_order.c" \
-    "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/stem_group_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/stem_group_check.c" \
-    "$BOOT/order/stem_group.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/branch_side_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/branch_side_check.c" \
-    "$BOOT/order/query_order.c" "$BOOT/query/query_put.c" "$BOOT/order/hadamard_order.c" \
-    "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/gnascor_trace" "$TOP/utils/maint/engine/gnascor_trace.c" "$BOOT/query/query_put.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/host_entry_check" "$TOP/utils/test/src/cu/transpiler/lstar/protocol/host_entry_check.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/classify_walk" "$BOOT/query/classify_walk.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -I"$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -o "$OUT/bus_enum_check" \
-    "$TOP/utils/test/src/cu/transpiler/lstar/protocol/bus_enum_check.c" "$BOOT/query/bus_enum.c" "$BOOT/query/bus_enum_walk.c" "$BOOT/query/query_interface.c" \
-    "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+CHAIN_TEACHER=("${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c"
+    "$PROTOCOL/query/answer_read.c" "$PROTOCOL/gate/survivors.c" "$PROTOCOL/order/scheduler.c"
+    "$LAYOUTS/container_layout.c" "${CHAIN_ROUND[@]}")
+
+# chain_program NAME SOURCE...: the program NAME of build/engine and its sources. In the phase "sources", the call adds
+# each source that the list does not hold yet to CHAIN_SOURCES. In the phase "objects", it adds the name, the count of
+# its objects and the objects to CHAIN_PLAN
+declare -A CHAIN_SEEN=()
+CHAIN_SOURCES=()
+CHAIN_PLAN=()
+chain_program()
+{
+    local name="$1"
+    shift
+    local source
+    if [ "$CHAIN_PHASE" = sources ]; then
+        for source in "$@"; do
+            shared_objects_plain "$source"
+            [ -n "${CHAIN_SEEN[$SHARED_OBJECTS_PLAIN]+set}" ] && continue
+            CHAIN_SEEN[$SHARED_OBJECTS_PLAIN]=1
+            CHAIN_SOURCES+=("$SHARED_OBJECTS_PLAIN")
+        done
+        return 0
+    fi
+    shared_objects_built CHAIN_WORDS "$@" || exit 1
+    CHAIN_PLAN+=("$name" "${#SHARED_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
+}
+
+# every program of the chain, with the sources that it links
+chain_programs()
+{
+    chain_program kdm_write "$TOP/includes/file_defs/kdm/kdm_write.c" "$PROTOCOL/gate/chain_build.c" "${CHAIN_FORMATS[@]}"
+    chain_program chain_check "$CHECKS/lstar/protocol/chain_check.c" "$PROTOCOL/gate/chain_build.c" "${CHAIN_FORMATS[@]}"
+    # the descent is orior's own, and orior reads exact integers
+    chain_program gate_descent "$CHECKS/lstar/protocol/gate_descent.c" "$PROTOCOL/gate/chain_build.c" \
+        "$SIFT/orior_core.c" "$SIFT/orior_field.c" "$SIFT/orior_steer.c" "$SIFT/orior_steer_count.c" \
+        "$SIFT/orior_steer_plan.c" "$SIFT/scan.c" "${FILE_DEFS_FORMATS[@]}" "${CHAIN_INTEGERS[@]}"
+    chain_program hadamard_order_check "$CHECKS/lstar/protocol/hadamard_order_check.c" "$PROTOCOL/order/hadamard_order.c" \
+        "${CHAIN_INTEGERS[@]}"
+    chain_program query_put_check "$CHECKS/lstar/protocol/query_put_check.c" "$PROTOCOL/query/query_put.c" "${CHAIN_BASE[@]}"
+    chain_program answer_read_check "$CHECKS/lstar/protocol/answer_read_check.c" "$PROTOCOL/query/answer_read.c" \
+        "${CHAIN_BASE[@]}"
+    chain_program frame_relation_check "$CHECKS/lstar/parser/frame_relation_check.c" "${CHAIN_BASE[@]}"
+    chain_program wide_relation_check "$CHECKS/lstar/parser/wide_relation_check.c" "${CHAIN_BASE[@]}"
+    chain_program turning_check "$CHECKS/lstar/parser/turning_check.c" "$PROTOCOL/khw_learn/turning.c" "${CHAIN_BASE[@]}"
+    chain_program standing_check "$CHECKS/lstar/parser/standing_check.c" "$PROTOCOL/khw_learn/standing.c" "${CHAIN_BASE[@]}"
+    chain_program relation_check "$CHECKS/lstar/parser/relation_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program frame_round_check "$CHECKS/lstar/parser/frame_round_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program machine_kept_check "$CHECKS/lstar/parser/machine_kept_check.c" \
+        "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${CHAIN_FORMATS[@]}"
+    chain_program tables_funnel_check "$CHECKS/vendor_bin_layouts/nvidia/tables_funnel_check.c" "$NVIDIA/tables/funnel.c" \
+        "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
+    chain_program tables_read_check "$CHECKS/vendor_bin_layouts/nvidia/tables_read_check.c" "$NVIDIA/tables/nvidia_read.c" \
+        "$NVIDIA/tables/seed.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
+    chain_program constant_check "$CHECKS/vendor_bin_layouts/nvidia/constant_check.c" "$NVIDIA/cubin_safe/constant.c" \
+        "$NVIDIA/tables/nvidia_read.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
+        "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
+    chain_program naming_check "$CHECKS/vendor_bin_layouts/nvidia/naming_check.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" "$NVIDIA/tables/nvidia_read.c" \
+        "$NVIDIA"/sass_machine/*.c "$NVIDIA"/sass_assemble/*.c "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" \
+        "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"
+    chain_program cubin_listing_check "$CHECKS/vendor_bin_layouts/nvidia/cubin_listing_check.c" \
+        "$NVIDIA/cubin_listing/cut.c" "${CHAIN_BASE[@]}"
+    local format
+    for format in kqr who ksc krf kdm; do
+        chain_program "${format}_check" "$TOP/utils/test/src/cu/types/file_defs/$format/${format}_check.c" "${CHAIN_FORMATS[@]}"
+    done
+    chain_program qry_rows_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c" "${CHAIN_FORMATS[@]}"
+    chain_program qry_files_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_files_check.c" "${CHAIN_FORMATS[@]}"
+    chain_program frame_check "$CHECKS/lstar/protocol/frame_check.c" "$TOP/includes/file_defs/krs/krs_write/head.c" \
+        "$TOP/includes/file_defs/krs/krs_write/fixed.c" "$TOP/includes/file_defs/krs/krs_write/frame_forms.c" \
+        "$TOP/includes/file_defs/krs/krs_write/krs_write_words.c" "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" \
+        "${CHAIN_FORMATS[@]}"
+    chain_program survivors_check "$CHECKS/lstar/protocol/survivors_check.c" "$PROTOCOL/gate/survivors.c" "${CHAIN_BASE[@]}"
+    chain_program scheduler_check "$CHECKS/lstar/protocol/scheduler_check.c" "$PROTOCOL/order/scheduler.c" \
+        "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program overseer_check "$CHECKS/lstar/protocol/overseer_check.c" "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program overseer_carrier "$CHECKS/lstar/protocol/overseer_carrier.c" "${CHAIN_FORMATS[@]}"
+    # the walk runs as its own program, in a child the cell can lose
+    chain_program query_walk "$PROTOCOL/query/query_walk.c" "$PROTOCOL/query/query_put.c" "${CHAIN_FORMATS[@]}"
+    chain_program query_interface_check "$CHECKS/lstar/protocol/query_interface_check.c" "$PROTOCOL/query/query_interface.c" \
+        "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "${CHAIN_FORMATS[@]}"
+    chain_program query_order_check "$CHECKS/lstar/protocol/query_order_check.c" "$PROTOCOL/order/query_order.c" \
+        "$PROTOCOL/query/query_put.c" "$PROTOCOL/order/hadamard_order.c" "${CHAIN_INTEGERS[@]}"
+    chain_program stem_group_check "$CHECKS/lstar/protocol/stem_group_check.c" "$PROTOCOL/order/stem_group.c" "${CHAIN_BASE[@]}"
+    chain_program branch_side_check "$CHECKS/lstar/protocol/branch_side_check.c" "$PROTOCOL/order/query_order.c" \
+        "$PROTOCOL/query/query_put.c" "$PROTOCOL/order/hadamard_order.c" "${CHAIN_INTEGERS[@]}"
+    chain_program gnascor_trace "$TOP/utils/maint/engine/gnascor_trace.c" "$PROTOCOL/query/query_put.c" "${CHAIN_BASE[@]}"
+    chain_program host_entry_check "$CHECKS/lstar/protocol/host_entry_check.c" "${CHAIN_BASE[@]}"
+    chain_program classify_walk "$PROTOCOL/query/classify_walk.c" "${CHAIN_FORMATS[@]}"
+    chain_program bus_enum_check "$CHECKS/lstar/protocol/bus_enum_check.c" "$PROTOCOL/query/bus_enum.c" \
+        "$PROTOCOL/query/bus_enum_walk.c" "$PROTOCOL/query/query_interface.c" "$INTERFACE/lstar_interface.c" \
+        "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "${CHAIN_FORMATS[@]}"
+}
+
+# every source of every program compiled at the same time, then the objects of each program found
+CHAIN_PHASE=sources
+chain_programs
+shared_objects_built CHAIN_WORDS "${CHAIN_SOURCES[@]}" || exit 1
+echo "  chain: ${#CHAIN_SOURCES[@]} sources, $SHARED_OBJECTS_COMPILED compiled"
+CHAIN_PHASE=objects
+chain_programs
+
+# chain_linked NAME OBJECT...: the program NAME linked from its objects, where no program is there or an object is
+# newer than it. A link that fails puts the name in CHAIN_FAILED, and its words stay in build/engine/NAME.link.log
+CHAIN_FAILED="$OUT/chain_links.failed"
+rm -f "$CHAIN_FAILED"
+chain_linked()
+{
+    local name="$1"
+    shift
+    local program="$OUT/$name"
+    [ -f "$program.exe" ] && program="$program.exe"
+    local object
+    local stale=1
+    if [ -f "$program" ]; then
+        stale=0
+        for object in "$@"; do
+            [ "$object" -nt "$program" ] && stale=1 && break
+        done
+    fi
+    [ "$stale" -eq 1 ] || return 0
+    if "${CHAIN_LINK[@]}" -o "$OUT/$name" "$@" "${EXACT_TYPES_LIBRARIES[@]}" > "$OUT/$name.link.log" 2>&1; then
+        rm -f "$OUT/$name.link.log"
+    else
+        echo "$name" >> "$CHAIN_FAILED"
+    fi
+}
+
+# the links of the programs at the same time, as many as the host has processors
+CHAIN_LINKS=0
+CHAIN_RUNNING=0
+at=0
+while [ "$at" -lt "${#CHAIN_PLAN[@]}" ]; do
+    name="${CHAIN_PLAN[$at]}"
+    count="${CHAIN_PLAN[$((at + 1))]}"
+    if [ "$CHAIN_RUNNING" -ge "$SHARED_OBJECTS_JOBS" ]; then
+        wait -n
+        CHAIN_RUNNING=$((CHAIN_RUNNING - 1))
+    fi
+    chain_linked "$name" "${CHAIN_PLAN[@]:$((at + 2)):$count}" &
+    CHAIN_RUNNING=$((CHAIN_RUNNING + 1))
+    CHAIN_LINKS=$((CHAIN_LINKS + 1))
+    at=$((at + 2 + count))
+done
+wait
+if [ -f "$CHAIN_FAILED" ]; then
+    while read -r name; do
+        echo "  build failed: $name did not link"
+        tail -20 "$OUT/$name.link.log"
+    done < "$CHAIN_FAILED"
+    rm -f "$CHAIN_FAILED"
+    exit 1
+fi
+echo "  chain: $CHAIN_LINKS programs, each linked where an object is newer than it"
 WALK="$OUT/query_walk"
 if [ -f "$WALK.exe" ]; then
     WALK="$WALK.exe"
@@ -244,6 +296,7 @@ fi
 "$OUT/query_put_check" || exit 1
 "$OUT/answer_read_check" || exit 1
 "$OUT/frame_relation_check" || exit 1
+"$OUT/wide_relation_check" || exit 1
 "$OUT/turning_check" || exit 1
 "$OUT/standing_check" || exit 1
 "$OUT/machine_kept_check" || exit 1
@@ -282,6 +335,12 @@ fi
 "$OUT/qry_files_check" "$OUT" placed || exit 1
 # orior_kdecode's select over the tables of that run, read once it ended
 bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || exit 1
+# a run that drops a record places none of its files, on a writer of its own
+(
+    source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
+    qry_writer_built "$OUT"
+    bash "$TOP/utils/test/src/cu/types/file_defs/qry/qry_dropped_check.sh" "$QRY_WRITER" "$OUT/qry_dropped" "$TOP"
+) || exit 1
 "$OUT/survivors_check" || exit 1
 # the scheduler's check in a run of its own, ended with the subshell
 (

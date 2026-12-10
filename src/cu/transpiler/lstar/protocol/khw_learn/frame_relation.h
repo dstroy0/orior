@@ -5,6 +5,7 @@
 #ifndef FRAME_RELATION_H
 #define FRAME_RELATION_H
 
+#include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../teacher/run_channel.h"
 
 #ifdef __cplusplus
@@ -113,8 +114,8 @@ extern "C"
     {
         return ((relation == FRAME_LANE) || (relation == FRAME_BLOCK) || (relation == FRAME_DIM)) ? 0u
                : ((relation == FRAME_NUMBER) || (relation == FRAME_PARAMETER))                    ? 1u
-               : (relation == FRAME_LOAD)                                                         ? 2u
-                                                                                                  : FRAME_PLACE_NONE;
+               : (relation == FRAME_LOAD) ? KERNEL_BLOB_LOAD_DESTINATION
+                                          : FRAME_PLACE_NONE;
     }
 
     static inline unsigned int frame_place_address(unsigned int relation)
@@ -131,7 +132,7 @@ extern "C"
 
     static inline unsigned int frame_place_register(unsigned int relation)
     {
-        return (relation == FRAME_STORE) ? 1u : FRAME_PLACE_NONE;
+        return (relation == FRAME_STORE) ? KERNEL_BLOB_STORE_REGISTER : FRAME_PLACE_NONE;
     }
 
     static inline unsigned int frame_place_guard(unsigned int relation)

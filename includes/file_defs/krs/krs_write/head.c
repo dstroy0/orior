@@ -15,9 +15,11 @@ unsigned int krs_head_written(char *out, size_t cap, size_t *at, const char *ksc
     int returned = 0;
     int least = 0;
     ksc_read(&s_file, ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        if (!ksc_row_read(s_file.line[line], "run", &s_row) ||
+        const char *const text = kfile_lines_line(&s_file, &walk, line);
+        if ((text == NULL) || !ksc_row_read(text, "run", &s_row) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "answers", .ci = EMBED_FALSE)))
         {
@@ -29,6 +31,7 @@ unsigned int krs_head_written(char *out, size_t cap, size_t *at, const char *ksc
         least = least || (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "opening least", .ci = EMBED_FALSE));
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     unsigned int written = 0u;
     if (returned)

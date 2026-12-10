@@ -16,6 +16,7 @@ const char *const g_query_file_defs[] = {"includes/file_defs/qry/writer/qry_memb
                                          "src/cu/transpiler/lstar/protocol/table_text.c",
                                          "includes/file_defs/krep/krep_records/*.c",
                                          "includes/file_defs/kfile_lines/kfile_lines.c",
+                                         "includes/file_paging/*.c",
                                          "includes/file_defs/kqr/kqr_record/*.c",
                                          "includes/file_defs/ksc/ksc.c",
                                          "includes/file_defs/kdm/kdm.c",
@@ -217,10 +218,13 @@ static const char *const s_khw_machine_write[] = {"includes/file_defs/khw/khw_ma
                                                   "src/cu/transpiler/vendor_bin_layouts/container_layout.c",
                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c",
                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",
+                                                  "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                                   NULL};
 
 static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds.c",
-                                                   NULL};
+                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.c",
+                                                   "includes/parsers/line_read.c", NULL};
 
 static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", "includes/file_defs/krs/krs_write/*.c",
                                           "includes/file_defs/vendor_writer_run.c", NULL};
@@ -420,7 +424,7 @@ const QueryTool g_query_tools[] = {
      s_none,
      s_none},
     {"orior_sass_listing_seeds",
-     {s_sass_listing_seeds, NULL},
+     {s_sass_listing_seeds, s_member_c, NULL},
      {NULL},
      s_none,
      0,

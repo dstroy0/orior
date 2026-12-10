@@ -37,6 +37,16 @@
 // failures to the standard error
 #define KDECODE_DISPLAYED "orior_kdecode"
 
+// The longest line of a record of R, other than a text of its own. It is a query of KQR_WORDS words in hex, each word
+// 16 digits and a space, and the identity, the answer and the refusal in 512 bytes
+#define KDECODE_RECORD_LINE ((KQR_WORDS * 17u) + 512u)
+
+// The records of R that the decoder renders in one call. After a pass, the room of s_displayed holds at the least half
+// of its bytes free. A slice of the longest lines fits in that half
+#define KDECODE_RECORDS_SLICE 128u
+_Static_assert((unsigned long long)KDECODE_RECORDS_SLICE *KDECODE_RECORD_LINE <= (QRY_WRITER_RING_BYTES / 4ULL),
+               "KDECODE_RECORDS_SLICE: a slice of the longest lines of R is past half the room of s_displayed");
+
 // A code an oracle gives: the family its `where` names, its name and its value
 typedef struct
 {

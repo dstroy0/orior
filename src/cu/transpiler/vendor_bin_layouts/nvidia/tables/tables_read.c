@@ -116,7 +116,7 @@ int program_main(int count, char **words)
     // it. A file that the process holds in one cell has a size that a size_t counts
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
-    TablesSet set = {NULL, 0u, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
     if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (size_t)size) ||
         (set.count == 0u))
     {
@@ -126,6 +126,12 @@ int program_main(int count, char **words)
             mmgr_line_put(&engine_note.line, "orior_tables_read: ");
             mmgr_line_put(&engine_note.line, words[1]);
             mmgr_line_put(&engine_note.line, " contains no instruction set");
+            // the line of the text that passed a bound, where the reader refused the text
+            if (set.refused[0] != '\0')
+            {
+                mmgr_line_put(&engine_note.line, ": ");
+                mmgr_line_put(&engine_note.line, set.refused);
+            }
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }

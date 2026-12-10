@@ -162,17 +162,19 @@ void stall_fields(const char *ksc, StallFields *fields)
                                                                                   platform_place_g_program_owner,
                                                                                   PLATFORM_TIER_PERSISTENT)
                                        : NULL;
+    KfileLinesWalk walk = {};
     for (unsigned int at = 0u; (fields->field != NULL) && (at < file.lines); at += 1u)
     {
         StallFieldNamed *const named = &fields->field[fields->count];
         named->field.first = 0u;
         named->field.bits = 0u;
-        if (ksc_field_read(file.line[at], named->name.text, sizeof(named->name.text), &named->field.first,
-                           &named->field.bits))
+        if (ksc_field_read(kfile_lines_line(&file, &walk, at), named->name.text, sizeof(named->name.text),
+                           &named->field.first, &named->field.bits))
         {
             fields->count += 1ULL;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&file);
     // the fields by name, a name the .ksc gives twice at its last field
     if ((fields->field != NULL) &&
@@ -441,9 +443,10 @@ static void records_read(const char *ksc)
     }
     unsigned long long count = 0ULL;
     QueryRecorded *const records = (QueryRecorded *)s_identity_record.records.cell;
+    KfileLinesWalk walk = {};
     for (unsigned int at = 0u; at < ksc_file.lines; at += 1u)
     {
-        if (!ksc_row_read(ksc_file.line[at], "run", &s_row) ||
+        if (!ksc_row_read(kfile_lines_line(&ksc_file, &walk, at), "run", &s_row) ||
             (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "query ", .ci = EMBED_FALSE)))
         {
@@ -488,6 +491,7 @@ static void records_read(const char *ksc)
         (void)identity_name_set(retained->refusal, sizeof(retained->refusal), refusal, refusal_length);
         count += 1ULL;
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&ksc_file);
     (void)platform_array_counted(&s_identity_record.records, count);
     if (!records_settled(&s_identity_record))

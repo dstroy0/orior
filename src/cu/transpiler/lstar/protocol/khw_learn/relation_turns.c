@@ -7,7 +7,10 @@
 // The turn case of `form` into `stage`. For a ladder form, it is the first case of its relation that the register
 // pass reads apart (khw_turning_words). The words go in the order that the form reads them. Thus a changed answer is
 // a real change and not a coincidence. For a frame form, it is the words 3 and 5 over the shape of the frame, and for a
-// parameter over every case of the frame. The return is 1, or 0 where the relation holds no such case
+// parameter over every case of the frame. For a wide form, it is the turn words of the wide relations
+// (WIDE_TURN_FIRST), read in the low word.
+//
+// The return is 1, or 0 where the relation holds no such case
 int khw_turning_case(KhwAnswered *form, KhwStaged *stage)
 {
     stage->form = form;
@@ -24,6 +27,14 @@ int khw_turning_case(KhwAnswered *form, KhwStaged *stage)
     }
     stage->count = 1u;
     stage->read_at = 0u;
+    if (khw_form_is_wide(form))
+    {
+        // the turn words of a wide form, read in the low word of the answer
+        stage->word[0][0] = WIDE_TURN_FIRST;
+        stage->word[0][1] = WIDE_TURN_SECOND;
+        stage->expected = khw_stage_expected(stage, NULL);
+        return 1;
+    }
     unsigned int gave = 0u;
     if (ladder_predicate(form->anchor))
     {
@@ -38,8 +49,22 @@ int khw_turning_case(KhwAnswered *form, KhwStaged *stage)
     return found;
 }
 
+unsigned long long khw_stage_expected(const KhwStaged *stage, const RunQuestion *question)
+{
+    if (!khw_form_is_wide(stage->form))
+    {
+        return stage->expected;
+    }
+    unsigned int word[WIDE_CASE_WORDS] = {stage->word[0][0], stage->word[0][1], 0u, 0u};
+    wide_case_words(word);
+    unsigned long long answered = 0ULL;
+    (void)wide_answer(stage->form->wide, word, (question != NULL) ? question->cases_address : 0ULL, &answered);
+    return wide_recorded(stage->form->wide, word, answered, WIDE_LOW);
+}
+
 // `low` and `high` pooled as a question of the shape of `stage`. A ladder form goes at the probe place over its one
-// case, and a frame form goes whole over its cases. Each case has the words of the stage
+// case, and a frame form goes whole over its cases. Each case has the words of the stage. A question of a wide frame
+// form goes over the wide cases (khw_wide_cases)
 unsigned int khw_staged_pooled(const KhwStaged *stage, unsigned long long low, unsigned long long high)
 {
     static unsigned int s_words[RUN_CASES_MAX][2];
@@ -51,6 +76,17 @@ unsigned int khw_staged_pooled(const KhwStaged *stage, unsigned long long low, u
     if (stage->form->frame != (unsigned int)FRAME_RELATION_COUNT)
     {
         return khw_frame_pooled(low, high, s_words, stage->count);
+    }
+    if (khw_form_is_wide(stage->form))
+    {
+        // the question of a wide form reads the low word in the wide kernel. Where the frame forms do not arrange it,
+        // the question reads the plain kernel, and the turn case does not answer as the host expects
+        (void)khw_wide_put(WIDE_LOW);
+        khw_wide_cases(khw_form_is_wide_frame(stage->form));
+        const unsigned int wide_at = khw_pooled(s_probe_place, low, high, s_words, stage->count);
+        khw_wide_cases(0);
+        (void)khw_wide_put(WIDE_NONE);
+        return wide_at;
     }
     // the call puts the questions of a predicate form with the predicate that the form writes as the guard of the store
     khw_store_guarded(ladder_predicate(stage->form->anchor));
@@ -76,30 +112,37 @@ static void khw_turns_pooled(const KhwStaged *stage)
     }
 }
 
-// The turns of `form`, read from the carried round. Its turns are at `at` in s_pool and after, and the call reads each
-// at the case `read_at`. A bit whose turn changed the answer `base` goes into the runs that the operands can sit in.
-// The call cuts the runs where the fields that the .ksc of the part names end (khw_runs_gathered). It does not yet
-// query whether a run carries a register. The runs are the candidates that a register pass reads, and the phase
-// becomes turned.
+// The turns of the form of `stage`, read from the carried round. Its turns are at the place of the stage in s_pool and
+// after, and the call reads each at the case of the stage. A bit whose turn changed the answer goes into the runs that
+// the operands can sit in. The call cuts the runs where the fields that the .ksc of the part names end
+// (khw_runs_gathered). It does not yet query whether a run carries a register. The runs are the candidates that a
+// register pass reads, and the phase becomes turned.
+//
+// The answer of a wide frame form is the record of its own question (khw_stage_expected). The answer of any other form
+// is the base of the stage.
 //
 // For a predicate form, the turns over a turn case after its first (`turning` above 0) join the
 // bits of the runs that its earlier cases turned
-static void khw_turns_read(KhwAnswered *form, unsigned int at, unsigned long long base, unsigned int read_at,
-                           unsigned int turning)
+static void khw_turns_read(const KhwStaged *stage)
 {
+    KhwAnswered *const form = stage->form;
     int turned[KHW_TURN_LAST + 1u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
-    for (unsigned int run = 0u; (turning != 0u) && (form->phase == KHW_PHASE_TURNED) && (run < form->runs); run += 1u)
+    for (unsigned int run = 0u; (stage->turning != 0u) && (form->phase == KHW_PHASE_TURNED) && (run < form->runs);
+         run += 1u)
     {
         for (unsigned int bit = form->first[run]; (bit <= form->last[run]) && (bit <= KHW_TURN_LAST); bit += 1u)
         {
             turned[bit] = 1;
         }
     }
+    const int wide_frame_form = khw_form_is_wide_frame(form);
     for (unsigned int bit = KHW_TURN_FIRST; bit <= KHW_TURN_LAST; bit += 1u)
     {
-        const RunQuestion *const question = &s_pool[at + (bit - KHW_TURN_FIRST)];
-        turned[bit] = turned[bit] || ((question->outcome == RUN_ANSWERED) && (question->answered[read_at] != base));
+        const RunQuestion *const question = &s_pool[stage->at + (bit - KHW_TURN_FIRST)];
+        const unsigned long long against = wide_frame_form ? khw_stage_expected(stage, question) : stage->base;
+        turned[bit] =
+            turned[bit] || ((question->outcome == RUN_ANSWERED) && (question->answered[stage->read_at] != against));
     }
     unsigned int field_first[KHW_FIELDS];
     unsigned int field_bits[KHW_FIELDS];
@@ -229,8 +272,8 @@ static unsigned int khw_turning_read(KhwStaged *staged, unsigned int first, unsi
     for (unsigned int at = first; at < count; at += 1u)
     {
         const RunQuestion *const question = &s_pool[staged[at].at];
-        const int answered =
-            (question->outcome == RUN_ANSWERED) && (question->answered[staged[at].read_at] == staged[at].expected);
+        const int answered = (question->outcome == RUN_ANSWERED) &&
+                             (question->answered[staged[at].read_at] == khw_stage_expected(&staged[at], question));
         staged[at].base = question->answered[staged[at].read_at];
         staged[on] = staged[at];
         on += answered ? 1u : 0u;
@@ -293,8 +336,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
             khw_round_carried();
             for (unsigned int read = first; read < at; read += 1u)
             {
-                khw_turns_read(s_staged[read].form, s_staged[read].at, s_staged[read].base, s_staged[read].read_at,
-                               s_staged[read].turning);
+                khw_turns_read(&s_staged[read]);
             }
             first = at;
             khw_round_emptied();
@@ -307,8 +349,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
         khw_round_carried();
         for (unsigned int read = first; read < on; read += 1u)
         {
-            khw_turns_read(s_staged[read].form, s_staged[read].at, s_staged[read].base, s_staged[read].read_at,
-                           s_staged[read].turning);
+            khw_turns_read(&s_staged[read]);
         }
         khw_round_emptied();
     }

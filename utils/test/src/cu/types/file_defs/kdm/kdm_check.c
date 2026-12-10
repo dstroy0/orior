@@ -34,6 +34,16 @@
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
 
+// line `at` of `file`, read through a walk over its pages (kfile_lines.h), or "" where it does not read. The
+// text stays until the next call
+static const char *line_of(KfileLines *file, unsigned int at)
+{
+    static KfileLinesWalk s_walk;
+    const char *const line = kfile_lines_line(file, &s_walk, at);
+    kfile_lines_walk_end(&s_walk);
+    return (line != NULL) ? line : "";
+}
+
 static void check_that(int passed, const char *what)
 {
     s_checks += 1u;
@@ -56,12 +66,13 @@ static char s_before_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
 // `file`'s lines from `from` joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where
 // they did not fit
-static const char *joined(const KdmFile *file, unsigned int from, char *bytes, size_t room)
+static const char *joined(KdmFile *file, unsigned int from, char *bytes, size_t room)
 {
     size_t written = 0u;
     for (unsigned int at = from; at < file->lines; at += 1u)
     {
-        written = verba_textus.put(&(VerbaTextusCfg){.out = bytes, .cap = room, .at = written, .text = file->line[at]});
+        written =
+            verba_textus.put(&(VerbaTextusCfg){.out = bytes, .cap = room, .at = written, .text = line_of(file, at)});
         written = verba_littera.ch(&(VerbaLitteraCfg){.out = bytes, .cap = room, .at = written, .ch = '\n'});
     }
     if (!verba_finis.ok(&(VerbaFinisCfg){.cap = room, .at = written}))
@@ -142,7 +153,7 @@ int program_main(int count, char **words)
     }
     check_that(kdm_read(&s_file, path) && (s_file.lines == 15u), "a .kdm is read, a line each");
     static KdmRow s_row;
-    check_that(kdm_row_read(s_file.line[3], &s_row) &&
+    check_that(kdm_row_read(line_of(&s_file, 3), &s_row) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "add", .ci = EMBED_FALSE)) &&
                    (s_row.nodes == 1u) &&
@@ -152,13 +163,13 @@ int program_main(int count, char **words)
                                .other = "-", .ci = EMBED_FALSE)) &&
                    (s_row.runs == 0u) && (s_row.verdict == -1),
                "a row is read with its five fields and no verdict");
-    check_that(kdm_row_read(s_file.line[4], &s_row) &&
+    check_that(kdm_row_read(line_of(&s_file, 4), &s_row) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.cost, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "3/1", .ci = EMBED_FALSE)) &&
                    (s_row.runs == 4u) && (s_row.verdict == 1),
                "a descent's row is read with its verdict");
-    check_that(!kdm_row_read(s_file.line[0], &s_row) && !kdm_row_read(s_file.line[1], &s_row) &&
-                   !kdm_row_read(s_file.line[2], &s_row) && !kdm_row_read(s_file.line[6], &s_row) &&
+    check_that(!kdm_row_read(line_of(&s_file, 0), &s_row) && !kdm_row_read(line_of(&s_file, 1), &s_row) &&
+                   !kdm_row_read(line_of(&s_file, 2), &s_row) && !kdm_row_read(line_of(&s_file, 6), &s_row) &&
                    !kdm_row_read("who -", &s_row),
                "the first line, a comment, the head of the rows, a line of a block and a who line are no rows");
     check_that(kdm_tail_at(&s_file) == 5u, "the tail starts after the last row");
@@ -248,7 +259,7 @@ int program_main(int count, char **words)
     unsigned int pipe_lines = 0u;
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
-        pipe_lines += (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_file.line[at],
+        pipe_lines += (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line_of(&s_file, at),
                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "pipe ", .ci = EMBED_FALSE))
                           ? 1u
                           : 0u;
@@ -333,6 +344,40 @@ int program_main(int count, char **words)
     }
     check_that(!on_disk, "and not on the disk while the run runs");
 
+    // a k-file that the run writes goes from its pages into a stream of the .qry. The record `@<name>` names that
+    // stream, and no record of the plain name holds a blob of the file
+    char paged_path[1024];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(paged_path, sizeof(paged_path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/kdm_check_paged.kdm");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    kfile_lines_line_add(&s_file, "kdm paged");
+    kfile_lines_line_add(&s_file, "# a line from the pages");
+    check_that(kdm_write(&s_file, paged_path), "a k-file is written into the run");
+    kdm_free(&s_file);
+    char paged_name[QRY_NAME_MAX_LEN + 1u];
+    char paged_marked[QRY_NAME_MAX_LEN + 2u];
+    const int paged_named = qry_member_file_name(paged_path, paged_name, sizeof(paged_name));
+    {
+        VerbaLinea buffer_line = mmgr_line_over(paged_marked, sizeof(paged_marked));
+        mmgr_line_ch(&buffer_line, '@');
+        mmgr_line_put(&buffer_line, paged_name);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const QryRecord *paged_record = NULL;
+    check_that(paged_named && qry_member_latest(paged_marked, &paged_record, NULL),
+               "and the run holds a record `@<name>` that names its stream");
+    check_that(paged_named && !qry_member_latest(paged_name, &paged_record, NULL),
+               "and no record of the plain name holds a blob of it");
+    check_that(kdm_read(&s_file, paged_path) && (s_file.lines == 2u) &&
+                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line_of(&s_file, 1u),
+                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "# a line from the pages",
+                              .ci = EMBED_FALSE),
+               "and reads back as the stream holds it");
+    kdm_free(&s_file);
+
     if (count >= 3)
     {
         check_that(kdm_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .kdm reads");
@@ -377,23 +422,17 @@ int program_main(int count, char **words)
         const char *const before = joined(&s_file, 0u, s_before_bytes, sizeof(s_before_bytes));
         const unsigned int lines = s_file.lines;
         const unsigned int tail = kdm_tail_at(&s_file);
-        const char **const part_lines =
-            (const char **)platform_cell_cleared((size_t)tail + 1u, sizeof(char *), platform_place_g_program_owner, 0);
-        unsigned int section_lines = 0u;
-        for (unsigned int at = 1u; (part_lines != NULL) && (at < tail); at += 1u)
-        {
-            part_lines[section_lines] = s_file.line[at];
-            section_lines += 1u;
-        }
-        // the section's lines are in the file until it is written again: they are copied first
+        // the section's lines, each after the first to the tail, copied out of the file before the write
         static char s_copied_bytes[QRY_WRITER_RING_BYTES / 2ULL];
         size_t copied = 0u;
-        for (unsigned int at = 0u; at < section_lines; at += 1u)
+        unsigned int section_lines = 0u;
+        for (unsigned int at = 1u; at < tail; at += 1u)
         {
             copied = verba_textus.put(&(VerbaTextusCfg){
-                .out = s_copied_bytes, .cap = sizeof(s_copied_bytes), .at = copied, .text = part_lines[at]});
+                .out = s_copied_bytes, .cap = sizeof(s_copied_bytes), .at = copied, .text = line_of(&s_file, at)});
             copied = verba_littera.ch(
                 &(VerbaLitteraCfg){.out = s_copied_bytes, .cap = sizeof(s_copied_bytes), .at = copied, .ch = '\n'});
+            section_lines += 1u;
         }
         const char **cut = NULL;
         unsigned int cuts = 0u;
@@ -440,7 +479,6 @@ int program_main(int count, char **words)
         check_that(same, "a part's section written again as it contains it leaves it as it was, a who line after its "
                          "first");
         platform_cell_released(cut, platform_place_g_program_owner);
-        platform_cell_released(part_lines, platform_place_g_program_owner);
         kdm_free(&s_file);
     }
 

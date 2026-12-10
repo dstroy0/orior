@@ -223,6 +223,7 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
         else if (kqr_line_type(s_line, "query"))
         {
             s_query.words = 0u;
+            s_query.cases_address = 0ULL;
             s_query.refusal[0] = '\0';
             stopped = kqr_line_identity(s_line, &s_query.identity, &s_query.answer, &rest)
                           ? NULL
@@ -240,6 +241,12 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
                     }
                     s_query.words += 1u;
                     rest = after + ((*after == ' ') ? 1 : 0);
+                }
+                // a word after the word of every case is the address of the cases
+                if (s_query.words > s_query.identity.cases)
+                {
+                    s_query.cases_address = s_query.word[s_query.identity.cases];
+                    s_query.words = s_query.identity.cases;
                 }
             }
             else if (stopped == NULL)

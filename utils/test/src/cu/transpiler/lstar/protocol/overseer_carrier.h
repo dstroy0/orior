@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// overseer_carrier.h: the encodings that the `frame` carrier of the checks answers at the probe place of a question.
-// The check that puts a kernel of these encodings and the carrier that answers it read them here.
+// overseer_carrier.h: the values of the carriers of the checks. The `frame` carrier answers its encodings at the probe
+// place of a question. The `fault` carrier faults the part at one question. The `keyed` pop gives one answer, and the
+// `clear` cross reads one encoding. The checks and the carrier read them here.
 #ifndef OVERSEER_CARRIER_H
 #define OVERSEER_CARRIER_H
 
@@ -16,5 +17,19 @@
 // The exit encoding. At the probe place, and as each other encoding there, each case answers the fill word
 #define OVERSEER_CARRIER_EXIT_LOW 0x000000000000794dULL
 #define OVERSEER_CARRIER_EXIT_HIGH 0x000fea0003800000ULL
+
+// The question of the first list of the `fault` carrier that faults the part, counted from 0
+#define OVERSEER_CARRIER_FAULT_AT 2u
+// The mark of each case that the `fault` carrier answers before the fault, and the mark after it
+#define OVERSEER_CARRIER_MARK_BEFORE 1ULL
+#define OVERSEER_CARRIER_MARK_AFTER 2ULL
+
+// The answer of the `keyed` pop to each question: the block of the gate's key rule (run_channel.h, RUN_GATE_KEY_RULE)
+#define OVERSEER_CARRIER_KEYED                                                                                         \
+    "skipped 5 an operation key unknown or containing a control transfer or a wait at byte 0\n"
+
+// The encoding that the `clear` cross reads clear at the probe of each question
+#define OVERSEER_CARRIER_CLEAR_LOW 0x0000000706067424ULL
+#define OVERSEER_CARRIER_CLEAR_HIGH 0x03ffde00078e00ffULL
 
 #endif

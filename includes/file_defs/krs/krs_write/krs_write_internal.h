@@ -28,10 +28,12 @@
 #define KRS_WORDS ((unsigned int)(sizeof(s_word_web) / sizeof(s_word_web[0])))
 
 // the names under which the writer passes back the relation of a form, as khw_write writes them. There is one for a
-// ladder relation, and one for a frame relation (Open 6.4)
+// ladder relation, one for a frame relation (Open 6.4), and one for a wide relation
 #define KRS_READS_LADDER "ladder."
 
 #define KRS_READS_FRAME "frame."
+
+#define KRS_READS_WIDE "wide."
 
 // the max frame forms the vendor's writer passes back
 #define KRS_FRAME_FORMS 64u

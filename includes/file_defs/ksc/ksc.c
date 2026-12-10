@@ -35,7 +35,7 @@ int ksc_read(KscFile *file, const char *path)
     return kfile_lines_read(file, path);
 }
 
-int ksc_write_by(const KscFile *file, const char *path, Who who)
+int ksc_write_by(KscFile *file, const char *path, Who who)
 {
     return kfile_lines_write_by(file, path, who);
 }
@@ -71,7 +71,7 @@ static int ksc_word_read(const char *text, size_t *at, char *word, size_t room)
 int ksc_row_read(const char *line, const char *channel, KscRow *row)
 {
     size_t at = 0u;
-    if (!ksc_word_read(line, &at, row->channel, sizeof(row->channel)) ||
+    if ((line == NULL) || !ksc_word_read(line, &at, row->channel, sizeof(row->channel)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->channel, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = channel, .ci = EMBED_FALSE)) ||
         !ksc_word_read(line, &at, row->answer, sizeof(row->answer)) ||
@@ -123,41 +123,78 @@ int ksc_rows_replaced_by(KscFile *file, const char *channel, const char *questio
     return ksc_rows_replaced_traced_by(file, channel, question_prefix, rows, count, who, NULL);
 }
 
+// 1 where the row `line` of the question is one that no row of `rows`, `count` of them, gives again
+static int ksc_row_dropped(const char *line, const char *const *rows, unsigned int count)
+{
+    unsigned int same = 0u;
+    while ((same < count) && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows[same],
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = line, .ci = EMBED_FALSE)))
+    {
+        same += 1u;
+    }
+    return same == count;
+}
+
+// The rows of the question in `file` that no row of `rows` gives again, into `removed` in the order of the file. The
+// call counts them and their longest first, then takes the cell of the table, then fills it. 1, or 0 where a read did
+// not go in or the pool gives no cell
+static int ksc_rows_removed(KscFile *file, const char *channel, const char *question_prefix, const char *const *rows,
+                            unsigned int count, KfileLineTable *removed)
+{
+    KfileLinesWalk walk = {0};
+    unsigned int dropped = 0u;
+    size_t longest = 0u;
+    int ok = 1;
+    for (unsigned int at = 0u; ok && (at < file->lines); at += 1u)
+    {
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        if (ok && ksc_row_question_starts(line, channel, question_prefix) && ksc_row_dropped(line, rows, count))
+        {
+            const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = KFILE_LINE_BYTES);
+            longest = (length > longest) ? length : longest;
+            dropped += 1u;
+        }
+    }
+    ok = ok && kfile_line_table_taken(removed, dropped, longest + 1u);
+    for (unsigned int at = 0u; ok && (dropped != 0u) && (at < file->lines); at += 1u)
+    {
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        if (ok && ksc_row_question_starts(line, channel, question_prefix) && ksc_row_dropped(line, rows, count))
+        {
+            ok = kfile_line_table_add(removed, line);
+        }
+    }
+    kfile_lines_walk_end(&walk);
+    return ok;
+}
+
 int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *question_prefix,
-                                const char *const *rows, unsigned int count, Who who, KfileLines *removed)
+                                const char *const *rows, unsigned int count, Who who, KfileLineTable *removed)
 {
     static KscRow s_row;
     // the rows let go that no row put gives again, in the order the file contains them, before any line moves
-    for (unsigned int at = 0u; (removed != NULL) && (at < file->lines); at += 1u)
+    if ((removed != NULL) && !ksc_rows_removed(file, channel, question_prefix, rows, count, removed))
     {
-        if (!ksc_row_question_starts(file->line[at], channel, question_prefix))
-        {
-            continue;
-        }
-        unsigned int same = 0u;
-        while ((same < count) &&
-               (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rows[same], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = file->line[at], .ci = EMBED_FALSE)))
-        {
-            same += 1u;
-        }
-        if ((same == count) && !kfile_lines_line_add(removed, file->line[at]))
-        {
-            return 0;
-        }
+        return 0;
     }
     // the rows go where the first row of the question was, and thus a row put again keeps its place. Where the file
     // has none of the question, they go after the last row of the channel that it keeps. Where it keeps none of the
     // channel, they go after its last line
+    KfileLinesWalk walk = {0};
+    int ok = 1;
     unsigned int place = file->lines;
     unsigned int first_match = file->lines;
-    for (unsigned int at = 0u; at < file->lines; at += 1u)
+    for (unsigned int at = 0u; ok && (at < file->lines); at += 1u)
     {
-        if (!ksc_row_read(file->line[at], channel, &s_row))
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        if (!ok || !ksc_row_read(line, channel, &s_row))
         {
             continue;
         }
-        if (ksc_row_question_starts(file->line[at], channel, question_prefix))
+        if (ksc_row_question_starts(line, channel, question_prefix))
         {
             first_match = (first_match == file->lines) ? at : first_match;
         }
@@ -167,30 +204,39 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
         }
     }
     place = (first_match != file->lines) ? first_match : place;
-    const unsigned int put = kfile_lines_put_by(file, place, rows, count, who);
-    if ((put == 0u) && (count != 0u))
+    const unsigned int put = ok ? kfile_lines_put_by(file, place, rows, count, who) : 0u;
+    if (!ok || ((put == 0u) && (count != 0u)))
     {
+        kfile_lines_walk_end(&walk);
         return 0;
     }
-    // every row matched let go but those just put
+    // Every row matched let go but those just put. A run of such rows goes in one put, from the line after `at` to
+    // before `run_to`
     unsigned int at = file->lines;
-    while (at != 0u)
+    unsigned int run_to = 0u;
+    int in_run = 0;
+    while (ok && (at != 0u))
     {
         at -= 1u;
-        if (((at < place) || (at >= (place + put))) &&
-            ksc_row_question_starts(file->line[at], channel, question_prefix))
-        {
-            kfile_lines_line_drop(file, at);
-        }
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        const int matched =
+            ok && ((at < place) || (at >= (place + put))) && ksc_row_question_starts(line, channel, question_prefix);
+        run_to = (matched && !in_run) ? (at + 1u) : run_to;
+        ok = ok && (matched || !in_run || kfile_lines_replaced(file, at + 1u, run_to, NULL, 0u));
+        in_run = matched;
     }
-    kfile_lines_who_tidied(file);
+    ok = ok && (!in_run || kfile_lines_replaced(file, 0u, run_to, NULL, 0u));
+    ok = ok && kfile_lines_who_tidied(file);
     // each answer of the channel and the rows that give it, then each count of the channel written again over them
     char answers[KSC_ANSWERS][KSC_ANSWER];
     unsigned int counted[KSC_ANSWERS];
     unsigned int distinct = 0u;
-    for (at = 0u; at < file->lines; at += 1u)
+    for (at = 0u; ok && (at < file->lines); at += 1u)
     {
-        if (!ksc_row_read(file->line[at], channel, &s_row))
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        if (!ok || !ksc_row_read(line, channel, &s_row))
         {
             continue;
         }
@@ -213,10 +259,12 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
         }
         counted[seen] += (seen < distinct) ? 1u : 0u;
     }
-    for (at = 0u; at < file->lines; at += 1u)
+    for (at = 0u; ok && (at < file->lines); at += 1u)
     {
         char answer[KSC_ANSWER];
-        if (!ksc_count_read(file->line[at], channel, answer))
+        const char *const read = kfile_lines_line(file, &walk, at);
+        ok = read != NULL;
+        if (!ok || !ksc_count_read(read, channel, answer))
         {
             continue;
         }
@@ -238,9 +286,13 @@ int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *
             mmgr_line_decimal(&buffer_line, (seen < distinct) ? counted[seen] : 0u, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        kfile_lines_line_replaced(file, at, line);
+        // the call does not put again a count that holds already
+        ok = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = line,
+                        .ci = EMBED_FALSE) ||
+             kfile_lines_line_replaced(file, at, line);
     }
-    return 1;
+    kfile_lines_walk_end(&walk);
+    return ok;
 }
 
 int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from, unsigned int *width)
@@ -249,7 +301,7 @@ int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from
     unsigned long long first = 0ULL;
     unsigned long long bits = 0ULL;
     const char *at = line;
-    if (!line_word(&at, type, sizeof(type)) ||
+    if ((line == NULL) || !line_word(&at, type, sizeof(type)) ||
         (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "field",
                      .ci = EMBED_FALSE)) ||
         !line_word(&at, name, room) || !line_number(&at, 0, &first) || !line_number(&at, 0, &bits) ||

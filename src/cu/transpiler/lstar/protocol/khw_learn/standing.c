@@ -5,12 +5,14 @@
 #include "khw_learn_internal.h"
 
 // 1 where `form` and `other` answer alike, with the same relation of the ladder or of the frame. They read the words in
-// the same order, with the same signedness. A frame form must also have the same reading. Two encodings that the part
-// answers alike for over every case are one form of the protocol. Nothing that the protocol queries tells them apart
+// the same order, with the same signedness. A frame form must also have the same reading, and a wide form the same wide
+// relation. Two encodings that the part answers alike for over every case are one form of the protocol. Nothing that
+// the protocol queries tells them apart
 int khw_answers_alike(const KhwAnswered *form, const KhwAnswered *other)
 {
     return (form->anchor == other->anchor) && (form->frame == other->frame) && (form->swapped == other->swapped) &&
-           (form->signed_read == other->signed_read) &&
+           (form->signed_read == other->signed_read) && (khw_form_is_wide(form) == khw_form_is_wide(other)) &&
+           (!khw_form_is_wide(form) || (form->wide == other->wide)) &&
            ((form->frame == (unsigned int)FRAME_RELATION_COUNT) || (form->reading == other->reading));
 }
 

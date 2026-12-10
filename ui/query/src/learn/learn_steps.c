@@ -4,6 +4,7 @@
 // enumeration
 #include "../../../cli/src/messages/messages.h"
 #include "learn_internal.h"
+#include "tables_internal.h"
 
 typedef struct
 {
@@ -130,16 +131,31 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
                            .paths_characters = read, .count = reads, .err_msg = err_msg);
     if (whole && (args->step->type == QUERY_LEARN_SEED))
     {
+        // The vendor's instruction set of the part gives the seeds that the listing writes none of. The seeds refuse a
+        // set that does not read, as the tables pass has not pulled it
         static char s_seeds[QUERY_PATH_MAX_LEN];
-        const char *const seeds[4] = {s_seeds, args->step->word_text, "--modifiers", NULL};
+        static char s_instructions[QUERY_PATH_MAX_LEN];
+        char out[QUERY_PATH_MAX_LEN];
+        char latencies[QUERY_PATH_MAX_LEN];
+        EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
+                   .under = QUERY_TABLES_OUT, .path_out = out);
+        EMBED_CALL(query_tables_out_internal.get, QueryTablesOutCtx, .out = out, .arch = "sm_86",
+                   .instructions = s_instructions, .latencies = latencies);
+        // The words name the listing from the folder this process runs in. The run reads a file at a path under its
+        // top, and so the seeds get the full path
+        char listing[QUERY_PATH_MAX_LEN];
+        const int listed = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
+                                      .path = args->step->word_text, .full = listing, .capacity = sizeof(listing));
+        const char *const seeds[6] = {s_seeds, listing, "--modifiers", "--table", s_instructions, NULL};
         long long seeded = -1LL;
         whole =
+            listed &&
             EMBED_CALL(query_loops_err_msg_context.context_tool, QueryLoopsErrMsgContextCfg, .context_read = context,
                        .name = "orior_sass_listing_seeds", .binary = s_seeds, .err_msg = err_msg) &&
             EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                        .context = context, .run = &s_run, .name = "seeds.txt", .words = seeds, .code = &seeded,
                        .err_msg = err_msg);
-        if (whole && (seeded != 0LL))
+        if (!listed || (whole && (seeded != 0LL)))
         {
             mmgr_line_put(err_msg, cli_message("learn-steps.seeds-not-passed"));
             whole = 0;
@@ -296,9 +312,27 @@ EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
 EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
 {
     const QueryFiles *const files = args->files;
+    // The gate reads the list against the kernel's places, as it reads each round of the teacher. The vendor's writer
+    // writes them in its gate mode to a file under the working folder. The machine file of the pass holds no place
+    char gate[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(query_work_by_name, LearnStepsCtx, .context_read = args->context, .name = "sm_86_gate.khw",
+               .path = gate);
+    const char *const placed[8] = {args->writer,     "sm_86",     gate,   files->layout,
+                                   files->mnemonics, "forms.txt", "gate", NULL};
+    long long written_code = -1LL;
+    if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
+                    .context = args->context, .run = args->run, .name = "orior_khw_machine_write", .words = placed,
+                    .code = &written_code, .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    if (written_code != 0LL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("learn-steps.gate-not-written"));
+        return 0;
+    }
     char line[QUERY_PATH_MAX_LEN + 128u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
-    // the gate reads the list against the tree's machine file, whose forms are whatever the dry pass wrote
     mmgr_line_put(&print_line, "  the protocol put ");
     mmgr_line_decimal(&print_line, args->questions, 0u);
     mmgr_line_put(&print_line, " questions; each checked by cubin_safe with the part taken out:");
@@ -308,8 +342,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
     }
-    const char *const carried[7] = {args->transport, "--dry", files->machine, files->layout, "--list",
-                                    "questions.txt", NULL};
+    const char *const carried[7] = {args->transport, "--dry", gate, files->layout, "--list", "questions.txt", NULL};
     long long transferred_code = -1LL;
     int whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = args->context, .run = args->run, .name = "orior_cubin_run", .words = carried,
@@ -349,8 +382,8 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
     if (dry)
     {
         return EMBED_CALL(query_dry_carried, LearnStepsCtx, .context = args->context, .files = args->files,
-                          .run = args->run, .transport = args->transport, .questions = questions,
-                          .err_msg = args->err_msg);
+                          .run = args->run, .writer = args->writer, .transport = args->transport,
+                          .questions = questions, .err_msg = args->err_msg);
     }
     char line[QUERY_PATH_MAX_LEN + 128u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
@@ -430,8 +463,9 @@ EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
                                 .code = &code, .err_msg = err_msg);
     if (whole && (args->step->type != QUERY_LEARN_ROUNDS))
     {
-        whole = EMBED_CALL(query_offline_checked, LearnStepsCtx, .context = context, .files = files, .step = args->step,
-                           .run = &s_run, .transport = args->transport, .code = code, .err_msg = err_msg);
+        whole =
+            EMBED_CALL(query_offline_checked, LearnStepsCtx, .context = context, .files = files, .step = args->step,
+                       .run = &s_run, .writer = writer, .transport = args->transport, .code = code, .err_msg = err_msg);
         code = 0LL;
     }
     if (!EMBED_CALL(query_loops_context_run.context_end, QueryLoopsContextRunCfg, .context = context, .run_out = &s_run,

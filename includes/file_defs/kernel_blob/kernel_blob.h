@@ -14,6 +14,15 @@
 // the probe place where the part's .ksc names none or names a place past the kernel
 #define KERNEL_BLOB_PLACE_NONE 0xffffffffu
 
+// the tuple place of the destination of a frame.load form, and of the register that a frame.store form stores
+// (frame_relation.h). Then the register that the wide arrangement of the kernel loads the first word into. That is the
+// low register of the pair
+#define KERNEL_BLOB_LOAD_DESTINATION 2u
+
+#define KERNEL_BLOB_STORE_REGISTER 1u
+
+#define KERNEL_BLOB_WIDE_REGISTER 6u
+
 // the kernel's head: its places, the registers a thread of it uses, the place the least opening begins at, and the
 // probe place
 typedef struct

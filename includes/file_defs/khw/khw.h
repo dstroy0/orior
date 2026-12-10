@@ -105,12 +105,12 @@ extern "C"
     typedef KfileLines KhwFile;
 
     // the .khw at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines
-    // where there is no such file. It is 0 where there was no memory for a line
+    // where there is no such file. It is 0 where the pages did not open or read
     int khw_read(KhwFile *file, const char *path);
 
     // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is
     // 1, or 0 where the write failed
-    int khw_write_by(const KhwFile *file, const char *path, Who who);
+    int khw_write_by(KhwFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again
     void khw_free(KhwFile *file);
@@ -134,7 +134,7 @@ extern "C"
 
     // Every line of `file` replaced by the machine's: `forms 2`, the comment, `part <part>` and a line for each of
     // `forms`, `count` of them, written by `who` (kfile_lines_written_by), `forms 2` before any who line. 1, or 0 where
-    // there was no memory for them, the file as it was
+    // a read or the put did not go in, the file as it was
     int khw_written_by(KhwFile *file, const char *part, const KhwForm *forms, unsigned int count, Who who);
 
 // each, the who the code that calls it

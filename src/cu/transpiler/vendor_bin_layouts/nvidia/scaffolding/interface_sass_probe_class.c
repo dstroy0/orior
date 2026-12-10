@@ -288,11 +288,14 @@ int sass_class_read(const char *machines, const char *part)
         block = s_file.lines;
         block_past = s_file.lines;
     }
+    // a line longer than the walk's room reads as empty
+    KfileLinesWalk walk = {0};
     for (unsigned int at = block; at < block_past; at += 1u)
     {
+        const char *const text = kfile_lines_line(&s_file, &walk, at);
         {
             VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, s_file.line[at]);
+            mmgr_line_put(&buffer_line, (text != NULL) ? text : "");
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -307,9 +310,10 @@ int sass_class_read(const char *machines, const char *part)
     {
         // each line with its end, as the classification keeps the lines that it carries whole. A who line belongs to
         // the file and not to the classification. The call read the block, its opener and its closer above
+        const char *const text = kfile_lines_line(&s_file, &walk, at);
         {
             VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, s_file.line[at]);
+            mmgr_line_put(&buffer_line, (text != NULL) ? text : "");
             mmgr_line_put(&buffer_line, "\n");
             (void)mmgr_line_finish(&buffer_line);
         }
@@ -391,6 +395,7 @@ int sass_class_read(const char *machines, const char *part)
             }
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return 1;
 }
@@ -605,19 +610,21 @@ int sass_pipe_read(const char *machines, const char *part)
         kdm_free(&s_file);
         return 0;
     }
+    KfileLinesWalk walk = {0};
     for (unsigned int at = kdm_tail_at(&s_file); at < s_file.lines; at += 1u)
     {
         char one[SASS_TEXT];
         char other[SASS_TEXT];
         unsigned int least = 0u;
         unsigned int over = 0u;
-        const char *read = s_file.line[at];
-        if (line_characters(&read, "pipe ") && line_word(&read, one, sizeof(one)) &&
+        const char *read = kfile_lines_line(&s_file, &walk, at);
+        if ((read != NULL) && line_characters(&read, "pipe ") && line_word(&read, one, sizeof(one)) &&
             line_word(&read, other, sizeof(other)) && line_unsigned(&read, &least) && line_unsigned(&read, &over))
         {
             sass_pipe_take(one, other, least, over);
         }
     }
+    kfile_lines_walk_end(&walk);
     kdm_free(&s_file);
     return 1;
 }

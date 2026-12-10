@@ -368,6 +368,11 @@ size_t kqr_text_sliced(const KqrRecord *record, char *out, size_t cap, size_t at
                 text_character(' ');
                 text_hex(s_query.word[place], 0u);
             }
+            if ((s_query.answer == KQR_ANSWERS) && (s_query.cases_address != 0ULL))
+            {
+                text_character(' ');
+                text_hex(s_query.cases_address, 0u);
+            }
             text_put((s_query.refusal[0] != '\0') ? " " : "");
             text_put(s_query.refusal);
             text_character('\n');

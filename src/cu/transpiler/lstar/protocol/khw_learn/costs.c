@@ -216,7 +216,7 @@ unsigned int khw_costs_queried(const char *path)
     // it whole to the writer of the run (ksc.h). It records the rows that it let go in the .krf of the part beside it
     // (krf.h)
     static KscFile s_file;
-    static KfileLines s_removed;
+    KfileLineTable removed = {0};
     static char s_rows[KHW_FORMS][128];
     static const char *s_row[KHW_FORMS];
     const Who who = WHO_HERE;
@@ -239,7 +239,7 @@ unsigned int khw_costs_queried(const char *path)
         s_row[at] = s_rows[at];
     }
     const int written = (timed != 0u) && ksc_read(&s_file, path) &&
-                        ksc_rows_replaced_traced_by(&s_file, "run", "cost", s_row, timed, who, &s_removed) &&
+                        ksc_rows_replaced_traced_by(&s_file, "run", "cost", s_row, timed, who, &removed) &&
                         ksc_write_by(&s_file, path, who);
     if ((timed != 0u) && !written)
     {
@@ -250,15 +250,15 @@ unsigned int khw_costs_queried(const char *path)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    else if (s_removed.lines != 0u)
+    else if (removed.lines != 0u)
     {
         char krf[1200];
         krf_path_beside(path, krf, sizeof(krf));
-        if (!krf_removed_by(krf, "ksc", "replaced", (const char *const *)s_removed.line, s_removed.lines, who))
+        if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  khw_write: ");
-            mmgr_line_decimal(output_line, s_removed.lines, 1u);
+            mmgr_line_decimal(output_line, removed.lines, 1u);
             mmgr_line_put(output_line, " cost rows let go from ");
             mmgr_line_put(output_line, path);
             mmgr_line_put(output_line, " could not be recorded in ");
@@ -267,7 +267,7 @@ unsigned int khw_costs_queried(const char *path)
             platform_line_out_ended();
         }
     }
-    kfile_lines_free(&s_removed);
+    kfile_line_table_free(&removed);
     ksc_free(&s_file);
     return timed;
 }
@@ -294,20 +294,28 @@ void khw_fields_written(const char *path)
         }
         return;
     }
-    static KscFile s_read;
     static KscFile s_stored;
     const Who who = WHO_HERE;
-    ksc_read(&s_read, path);
-    for (unsigned int at = 0u; at < s_read.lines; at += 1u)
+    int ok = ksc_read(&s_stored, path);
+    // Every `field` line let go. A run of such lines goes in one put, from the line after `back` to before `run_to`
+    KfileLinesWalk walk = {0};
+    unsigned int back = s_stored.lines;
+    unsigned int run_to = 0u;
+    int in_run = 0;
+    while (ok && (back != 0u))
     {
-        if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_read.line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "field ", .ci = EMBED_FALSE))
-        {
-            ksc_line_add(&s_stored, s_read.line[at]);
-        }
+        back -= 1u;
+        const char *const line = kfile_lines_line(&s_stored, &walk, back);
+        ok = line != NULL;
+        const int field = ok && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "field ", .ci = EMBED_FALSE);
+        run_to = (field && !in_run) ? (back + 1u) : run_to;
+        ok = ok && (field || !in_run || kfile_lines_replaced(&s_stored, back + 1u, run_to, NULL, 0u));
+        in_run = field;
     }
-    ksc_free(&s_read);
-    for (unsigned int at = 0u; at < s_table.rows; at += 1u)
+    ok = ok && (!in_run || kfile_lines_replaced(&s_stored, 0u, run_to, NULL, 0u));
+    kfile_lines_walk_end(&walk);
+    for (unsigned int at = 0u; ok && (at < s_table.rows); at += 1u)
     {
         if (s_table.row[at].type != LAYOUT_FIELD)
         {
@@ -324,9 +332,9 @@ void khw_fields_written(const char *path)
             mmgr_line_decimal(&buffer_line, s_table.row[at].width, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        ksc_line_add(&s_stored, line);
+        ok = ksc_line_add(&s_stored, line);
     }
-    if (!ksc_write_by(&s_stored, path, who))
+    if (!ok || !ksc_write_by(&s_stored, path, who))
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  khw_write: the fields could not be written to ");

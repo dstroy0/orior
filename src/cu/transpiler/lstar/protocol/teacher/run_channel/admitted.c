@@ -94,7 +94,9 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         char identity[96];
         run_channel_identity(questions[at], &numbered);
         kqr_identity_text(&numbered, identity, sizeof(identity));
-        // the accounts: the cross's reading, the gate's block, and what the record contains of the identity
+        // the accounts: the cross's reading, the gate's block, and what the record contains of the identity. The record
+        // blocks an answer of the part, and a query that the vendor blocked. It admits a query that the gate blocked
+        // under a rule of its own, as the part never saw it (run_channel.h, RUN_GATE_VENDOR_RULE)
         char account[512];
         VerbaLinea account_line = {account, sizeof(account), 0ULL};
         mmgr_line_put(&account_line, "reads ");
@@ -115,10 +117,13 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         {
             mmgr_line_put(&account_line, "contains no answer of it; admit");
         }
-        else if ((s_recorded.answer == KQR_CENSORED) && run_channel_key_gated(s_recorded.refusal))
+        else if ((s_recorded.answer == KQR_CENSORED) && !run_channel_vendor_gated(s_recorded.refusal))
         {
+            // R gives a query that the gate blocked under a rule of its own as open, as run_channel_recorded reads it
             mmgr_line_put(&account_line,
-                          "contains it censored under the gate's key rule, the part never saw it; admit");
+                          "contains it censored under a rule of the gate's own, the part never saw it: ");
+            mmgr_line_put(&account_line, s_recorded.refusal);
+            mmgr_line_put(&account_line, "; admit");
         }
         else if (s_recorded.answer == KQR_ANSWERS)
         {
@@ -126,7 +131,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         }
         else
         {
-            mmgr_line_put(&account_line, "contains it");
+            mmgr_line_put(&account_line, "contains it ");
             mmgr_line_put(&account_line, kqr_answer_name(s_recorded.answer));
             mmgr_line_put(&account_line, ": ");
             mmgr_line_put(&account_line, s_recorded.refusal);

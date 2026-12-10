@@ -68,6 +68,7 @@ int run_channel_recorded(RunQuestion *question)
     {
         question->answered[place] = s_found.word[place];
     }
+    question->cases_address = answers ? s_found.cases_address : 0ULL;
     return 1;
 }
 
@@ -133,6 +134,7 @@ void run_channel_stored(const RunQuestion *question)
         s_stored.word[place] = question->answered[place];
         s_stored.words += 1u;
     }
+    s_stored.cases_address = (question->outcome == RUN_ANSWERED) ? question->cases_address : 0ULL;
     kqr_store(&s_record, &s_stored);
 }
 
@@ -142,9 +144,10 @@ int run_channel_registers_past(const char *ksc)
     static KscRow s_row;
     s_registers_past = RUN_REGISTERS_UNANSWERED;
     ksc_read(&s_file, ksc);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        if (ksc_row_read(s_file.line[line], "run", &s_row) &&
+        if (ksc_row_read(kfile_lines_line(&s_file, &walk, line), "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -155,6 +158,7 @@ int run_channel_registers_past(const char *ksc)
             s_registers_past = (unsigned int)s_row.value;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return s_registers_past != RUN_REGISTERS_UNANSWERED;
 }

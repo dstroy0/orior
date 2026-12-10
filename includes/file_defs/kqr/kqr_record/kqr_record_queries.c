@@ -270,11 +270,19 @@ int kqr_query_of(const KqrRecord *record, const KrepRecord *entry, KqrQuery *que
     }
     query->answer = kqr_identity_of_words(entry->word, &query->identity);
     query->words = 0u;
+    query->cases_address = 0ULL;
     query->refusal[0] = '\0';
     if (query->answer == KQR_ANSWERS)
     {
+        // the word of every case, then the address of the cases where the record holds one more word
+        const unsigned int cases_end = KQR_QUERY_WORDS + query->identity.cases;
         for (unsigned int place = KQR_QUERY_WORDS; (place < entry->count) && (query->words < KQR_WORDS); place += 1u)
         {
+            if (place == cases_end)
+            {
+                query->cases_address = entry->word[place];
+                break;
+            }
             query->word[query->words] = entry->word[place];
             query->words += 1u;
         }
@@ -297,6 +305,11 @@ unsigned int kqr_query_words(KqrRecord *record, const KqrQuery *query, unsigned 
         for (unsigned int place = 0u; (place < query->words) && (place < KQR_WORDS); place += 1u)
         {
             words[count] = query->word[place];
+            count += 1u;
+        }
+        if (query->cases_address != 0ULL)
+        {
+            words[count] = query->cases_address;
             count += 1u;
         }
     }

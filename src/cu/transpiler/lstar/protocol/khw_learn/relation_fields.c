@@ -67,6 +67,16 @@ static void khw_registers_read(KhwAnswered *form, unsigned int at, const KhwStag
         (stage_number == 0u) ? khw_frame_addresses_read(form, at, stage) : khw_frame_registers_read(form, at, stage);
         return;
     }
+    if (khw_form_is_wide_frame(form))
+    {
+        khw_wide_frame_registers_read(form, at, stage);
+        return;
+    }
+    if (khw_form_is_wide(form))
+    {
+        khw_wide_registers_read(form, at, stage);
+        return;
+    }
     if (ladder_predicate(form->anchor))
     {
         khw_predicate_runs_read(form);
@@ -295,6 +305,13 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
         {
             KhwStaged *const stage = &s_staged[staged];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+            // a wide frame form queries nothing in the first stage. Its address comes from the kept form, because a
+            // 64-bit access through the index or the record register is not always at a multiple of 8
+            if ((stage_number == 0u) && khw_form_is_wide_frame(forms[at]))
+            {
+                (void)khw_wide_address_read(forms[at]);
+                continue;
+            }
             const unsigned int pooled = khw_stage_pooled(forms[at], stage_number, NULL);
             // a predicate form queries nothing. The call reads its runs from its own encoding in the first stage
             if ((pooled == 0u) && (stage_number == 0u) && (forms[at]->frame == (unsigned int)FRAME_RELATION_COUNT) &&

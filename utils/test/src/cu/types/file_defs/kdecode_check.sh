@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# kdecode_check.sh: orior_kdecode's select over a run's tables (kdecode.c) held to what the run holds, on the run the checks
-# of R, the who and the rows wrote (chain_check.sh):
+# kdecode_check.sh: orior_kdecode's select over a run's tables (kdecode.c) held to what the run holds. The checks of
+# R, the who and the rows wrote the run (chain_check.sh):
 #
-#   files    a file's row decoded names the blob of its bytes by its key and that blob's name, and its path by its
-#            text, the two the same
-#   raw      a table raw and decoded is the same rows, by the same keys in the same order
-#   range    --from and --count select the row of a key, and --from and --to the rows from one key through another
-#   texts    a text the run numbers is in its table once, decoded to its bytes
-#   queries  a k-file's table opens with its head, the type and the file's name, and a record put is named by its
-#            format's oracle
-#   links    a link a file's write makes is from the blob of the file's bytes
-#   bare     a table with no oracle and no head is given raw, decoded or not
-#   oracles  the run holds the oracle of every table it holds, put in as it ended, and is decoded through them with no
-#            tree to read an oracle from
-#   run      a run given with no table is told to name one
+#   - `files`    a k-file's row decoded names the record `@<path>` by its key and that record's name. That record
+#                names the stream of the .qry that holds the file. The row names the path by its text, the same
+#                path.
+#   - `raw`      a table raw and decoded is the same rows, by the same keys in the same order.
+#   - `range`    --from and --count select the row of a key, and --from and --to the rows from one key through
+#                another.
+#   - `texts`    a text the run numbers is in its table once, decoded to its bytes.
+#   - `queries`  a k-file's table opens with its head, the type and the file's name. Its format's oracle names a
+#                record put.
+#   - `links`    a link a file's write makes is from the blob of the file's bytes.
+#   - `bare`     kdecode gives a table with no oracle and no head raw, decoded or not.
+#   - `oracles`  the run holds the oracle of every table it holds, put in as it ended. `kdecode` decodes the run
+#                through them with no tree to read an oracle from.
+#   - `run`      kdecode tells a run given with no table to name one.
+#   - `whole`    the tree's sm_86.kqr decoded is one line for each record, as many lines as raw. Its text is larger
+#                than the text that kdecode passes at one time.
 #
 #     utils/test/src/cu/types/file_defs/kdecode_check.sh <run.qry>
 set -u
@@ -45,8 +49,8 @@ lines()
 files="$(bash "$KDECODE" --table files "$RUN")"
 put="$(lines "$files" | grep -F 'build/engine/kdm_check.kdm]' | head -1)"
 blob="$(lines "$put" | cut -d' ' -f3)"
-[ -n "$put" ] && [ "${blob#*:}" = "build/engine/kdm_check.kdm" ]
-check_that $? "files: the row of kdm_check's file names its bytes' blob by the file's path, and its path the same"
+[ -n "$put" ] && [ "${blob#*:}" = "@build/engine/kdm_check.kdm" ]
+check_that $? "files: the row of kdm_check's file names the record of its stream, @ and the file's path"
 
 # raw
 raw="$(bash "$KDECODE" --raw --table files "$RUN")"
@@ -115,6 +119,13 @@ bash "$KDECODE" "$RUN" > /dev/null 2> "$TOP/build/engine/kdecode_check.err"
 status=$?
 [ "$status" -eq 1 ] && grep -qF 'is a run: name its table with --table' "$TOP/build/engine/kdecode_check.err"
 check_that $? "run: a run given with no table is told to name one"
+
+# whole
+RECORD="$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.kqr"
+raw_lines="$(bash "$KDECODE" --raw "$RECORD" | wc -l)"
+decoded_lines="$(bash "$KDECODE" "$RECORD" | wc -l)"
+[ "$raw_lines" -gt 0 ] && [ "$decoded_lines" -eq "$raw_lines" ]
+check_that $? "whole: the tree's sm_86.kqr decoded is one line for each record, $decoded_lines of $raw_lines"
 
 echo "kdecode_check: $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

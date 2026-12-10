@@ -40,5 +40,5 @@ int cubin_class_control_or_wait(const struct TablesSetTag *tables, unsigned long
 int cubin_class_illegal(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
 {
     const TablesClass *const class_ = tables_class_of(tables, low, high);
-    return (class_ != NULL) && !tables_class_legal(class_, low, high, NULL);
+    return (class_ != NULL) && !tables_class_legal(tables, class_, low, high, NULL);
 }

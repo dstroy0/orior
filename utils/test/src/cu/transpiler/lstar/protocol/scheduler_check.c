@@ -1,27 +1,36 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scheduler_check.c: a round checked against P13 on the run channel's dry carrier, which writes each question it is
-// passed in the order it is passed them and answers none
+// scheduler_check.c: the check of a round against P13 on the dry carrier of the run channel. The dry carrier writes
+// each question in the order that the channel gives it, and answers none.
 //
-//   order      the question that settles the max entries is put first, and two that settle as many in the order
-//              passed
-//   all        every question of a round is put, a round past SCHEDULER_ROUND_MAX to more than one process
-//   gated      a question nothing carried answers nothing, and the round counts none answered
-//   halted     a carrier that puts a panic on the line as it carries a round's first process ends that process, its
-//              ending the first question's answer; every question after is blocked with the line's reason, and no
-//              second process starts, the carrier having run once (overseer_carrier panic)
-//   stopped    a panic on the line ruled stops the run, and every question put after it is refused with that reason; a
-//              refusal the conference rules the instruction's own, the carrier ended clean, closes the line and
-//              stops nothing
+//   order      The scheduler puts first the question that settles the max entries. Two that settle as many keep
+//              the order that the round gives them.
+//
+//   all        The scheduler puts every question of a round. A round past SCHEDULER_ROUND_MAX goes to more than
+//              one process.
+//
+//   gated      A question that nothing carried answers nothing, and the round counts none answered.
+//
+//   halted     A carrier puts a panic on the line as it carries the first process of a round. Its ending ends that
+//              process and answers the first question. The line blocks every question after it with its reason.
+//              No second process starts, and the carrier runs once (overseer_carrier panic).
+//
+//   stopped    A decision on a panic stops the run. The channel refuses every question after it with that reason.
+//              A clean refusal closes the line and stops nothing. The conference finds the instruction the cause,
+//              and the carrier ended clean.
+//
+//   faulted    A process faults the part after it answered some questions. The channel lets go of those answers,
+//              and a new process carries those questions again (overseer_carrier fault).
 //
 //     scheduler_check <folder> [<overseer_carrier>]
 //
-// The dry channel appends every question to the run (qry_member.h). The check runs in a run of its own, QRY naming
-// it, and reads the round back from it. The halted round is checked where the check's carrier is given
+// The dry channel appends every question to the run (qry_member.h). The check runs in a run of its own that QRY
+// names, and reads the round back from it. The check runs the halted and faulted rounds where it has its carrier.
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/order/scheduler.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h"
+#include "overseer_carrier.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -46,6 +55,8 @@ static void check_that(int passed, const char *what)
 }
 
 #define CHECK_QUESTIONS 300u
+// the questions of the round that the faulting carrier carries
+#define CHECK_FAULTED 8u
 
 // the records `name` of the run counted: each is one line
 static unsigned int check_records_counted(const char *name)
@@ -75,8 +86,8 @@ int program_main(int count, char **words)
     // the run the check runs in
     (void)words;
     check_that(qry_member_run() != NULL, "the check runs in a run");
-    // the airlock lets a round through a channel whose carrier reads a gated list alone (run_channel_checked): the dry
-    // carrier reads none, and the list is named so that the round passes the airlock as a live one does
+    // the airlock lets a round through only where the carrier reads a gated list (run_channel_checked). The dry
+    // carrier reads none. The check names a list, and thus the round passes the airlock as a live round does
     const char *const carrier[] = {"dry", "--gated", "gated.txt", NULL};
     check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens");
     RunQuestion *const pool =
@@ -96,7 +107,7 @@ int program_main(int count, char **words)
     static unsigned long long s_case_answered[CHECK_QUESTIONS];
     RunQuestion *question[CHECK_QUESTIONS];
     unsigned int settles[CHECK_QUESTIONS];
-    // each question's code its own number, so that the order written shows which was put when
+    // the code of each question holds its own number. Thus the order on the list shows when the channel put each
     for (unsigned int at = 0u; at < CHECK_QUESTIONS; at += 1u)
     {
         s_code[at][0] = (unsigned char)(at & 0xffu);
@@ -152,7 +163,7 @@ int program_main(int count, char **words)
         }
     }
     check_that(written_count == CHECK_QUESTIONS, "the dry channel passed every question of the round");
-    // within each process the three-settling questions come first, in the order passed, then the rest
+    // in each process, the questions that settle three come first, in the order of the round, then the rest
     int ordered = 1;
     for (unsigned int first = 0u; first < written_count; first += SCHEDULER_ROUND_MAX)
     {
@@ -181,8 +192,8 @@ int program_main(int count, char **words)
         run_channel_close();
         check_that((carried == 0u) && (run_channel_on_line() != 0ULL),
                    "a carrier that panics on its first question answers nothing, and its panic is on the line");
-        // the scheduler puts the max settling question first: whichever it was, the carrier's ending is its answer,
-        // and every other question of the round is blocked by the line
+        // the scheduler puts first the question that settles the max. The ending of the carrier is its answer. The
+        // line blocks every other question of the round
         unsigned int ended = 0u;
         unsigned int halted = 0u;
         for (unsigned int at = 2u; at < CHECK_QUESTIONS; at += 1u)
@@ -207,8 +218,8 @@ int program_main(int count, char **words)
         check_that(!run_channel_panic_ruled(), "the halt is the line's, not a ruling's: nothing has stopped the run");
     }
 
-    // the stop: a panic on the line ruled, and every question of the round after it refused with the stop's reason, on
-    // the dry channel as on a live one
+    // the stop: a decision on a panic stops the run. The channel refuses every question of the round after it with the
+    // reason of the stop, on the dry channel as on a live one
     check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens again");
     check_that(!run_channel_panic_ruled(), "the run is not stopped before a panic");
     // a clean refusal: the carrier ended clean, and every account the conference receives reads the cause as the
@@ -243,6 +254,40 @@ int program_main(int count, char **words)
     run_channel_line_ruled(question[0]);
     check_that(!run_channel_panic_ruled() && (qry_member_panicked() == 0ULL),
                "a clean refusal ruled the instruction's own closes the line and stops nothing");
+    // a fault inside a round: the check's carrier answers the round's first questions, then faults the part on the
+    // question OVERSEER_CARRIER_FAULT_AT of its list. The context of that process can be corrupt before its fault
+    // shows. Thus the channel lets go of each answer that the process gave before the fault, and a new process carries
+    // those questions again. The faulted question keeps its refusal, and a process after it carries the rest
+    if (count == 3)
+    {
+        run_channel_close();
+        const char *const faulting[] = {words[2], "fault", "--gated", "gated.txt", NULL};
+        check_that(run_channel_open(faulting, 1000000ULL) == 1, "the faulting carrier's channel opens");
+        unsigned int even[CHECK_FAULTED];
+        for (unsigned int at = 0u; at < CHECK_FAULTED; at += 1u)
+        {
+            even[at] = 1u;
+        }
+        const unsigned int carried = scheduler_round(question + 2, even, CHECK_FAULTED);
+        run_channel_close();
+        check_that(!run_channel_panic_ruled() && (run_channel_on_line() == 0ULL),
+                   "a fault ruled the question's own instruction closes the line, and the run goes on");
+        unsigned int fresh = 0u;
+        for (unsigned int at = 0u; at < CHECK_FAULTED; at += 1u)
+        {
+            const RunQuestion *const faulted = &pool[2u + at];
+            fresh += ((at != OVERSEER_CARRIER_FAULT_AT) && (faulted->outcome == RUN_ANSWERED) &&
+                      (faulted->answered[0] == OVERSEER_CARRIER_MARK_AFTER))
+                         ? 1u
+                         : 0u;
+        }
+        check_that(fresh == (CHECK_FAULTED - 1u),
+                   "every question but the faulted one carries the answer of a process after the fault");
+        check_that(carried == (CHECK_FAULTED - 1u), "the round counts each question answered once");
+        check_that(pool[2u + OVERSEER_CARRIER_FAULT_AT].outcome == RUN_ILLEGAL,
+                   "the faulted question keeps the part's refusal");
+        check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens after the fault");
+    }
     // a panic no conference received an account of, on a question of its own: the line stays open and the run stops
     qry_member_append("panic.txt", (const unsigned char *)"faulted", 7ULL, QRY_PANIC);
     check_that(qry_member_panicked() != 0ULL, "a panic opens the line");

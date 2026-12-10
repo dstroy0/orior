@@ -135,18 +135,24 @@ static void fixed_answers_read(const char *ksc_path, int *answered, unsigned lon
     static KscRow s_row;
     *top = 0ULL;
     ksc_read(&s_file, ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
         unsigned long long first = 0ULL;
         unsigned long long bits = 0ULL;
-        const char *read = s_file.line[line];
+        const char *const text = kfile_lines_line(&s_file, &walk, line);
+        const char *read = text;
+        if (text == NULL)
+        {
+            continue;
+        }
         if (line_characters(&read, "field") && line_characters(&read, "rd ") && line_number(&read, 0, &first) &&
             line_number(&read, 0, &bits))
         {
             *top = (bits >= 64u) ? 0xffffffffffffffffULL : ((1ULL << bits) - 1ULL);
             continue;
         }
-        if (!ksc_row_read(s_file.line[line], "run", &s_row) ||
+        if (!ksc_row_read(text, "run", &s_row) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "answers", .ci = EMBED_FALSE)) ||
             (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -164,6 +170,7 @@ static void fixed_answers_read(const char *ksc_path, int *answered, unsigned lon
             }
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
 }
 

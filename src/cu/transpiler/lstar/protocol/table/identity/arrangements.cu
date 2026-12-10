@@ -237,10 +237,14 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
         (unsigned long long *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned long long),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int whole = (rows->line != NULL) && (rows->row != NULL) && (rows->by_operator != NULL);
+    KfileLinesWalk walk = {};
     for (unsigned long long at = 0ULL; whole && (at < count); at += 1ULL)
     {
-        whole = IDENTITY_SET_TEXT(rows->line[at], kdm_file.line[at]);
+        // a .kdm holds fewer lines than an unsigned int counts
+        const char *const line = kfile_lines_line(&kdm_file, &walk, (unsigned int)at);
+        whole = (line != NULL) && IDENTITY_SET_TEXT(rows->line[at], line);
     }
+    kfile_lines_walk_end(&walk);
     kdm_free(&kdm_file);
     if (!whole)
     {

@@ -20,9 +20,10 @@ unsigned int khw_fixed_register(const char *name)
     }
     unsigned int found = KHW_FIXED_NONE;
     ksc_read(&s_file, s_ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
-        if (ksc_row_read(s_file.line[at], "run", &s_row) &&
+        if (ksc_row_read(kfile_lines_line(&s_file, &walk, at), "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -32,6 +33,7 @@ unsigned int khw_fixed_register(const char *name)
             found = (unsigned int)s_row.value;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return found;
 }
@@ -43,12 +45,13 @@ int khw_field_read(const char *name, unsigned int *first, unsigned int *bits)
     static KscFile s_file;
     int found = 0;
     ksc_read(&s_file, s_ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(s_file.line[at], read, sizeof(read), &from, &width) &&
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = name,
                         .ci = EMBED_FALSE)))
         {
@@ -57,6 +60,7 @@ int khw_field_read(const char *name, unsigned int *first, unsigned int *bits)
             found = 1;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return found;
 }
@@ -68,13 +72,14 @@ int khw_field_covering(unsigned int first, unsigned int last, char *name, size_t
     int found = 0;
     unsigned int narrowest = 0u;
     ksc_read(&s_file, s_ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(s_file.line[at], read, sizeof(read), &from, &width) && (width != 0u) && (from <= first) &&
-            (last < (from + width)) && (!found || (width < narrowest)))
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) && (width != 0u) &&
+            (from <= first) && (last < (from + width)) && (!found || (width < narrowest)))
         {
             {
                 VerbaLinea buffer_line = mmgr_line_over(name, room);
@@ -87,6 +92,7 @@ int khw_field_covering(unsigned int first, unsigned int last, char *name, size_t
             found = 1;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return found;
 }
@@ -96,18 +102,20 @@ unsigned int khw_fields_listed(unsigned int *first, unsigned int *bits, unsigned
     static KscFile s_file;
     unsigned int count = 0u;
     ksc_read(&s_file, s_ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; (at < s_file.lines) && (count < room); at += 1u)
     {
         char read[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(s_file.line[at], read, sizeof(read), &from, &width) && (width != 0u))
+        if (ksc_field_read(kfile_lines_line(&s_file, &walk, at), read, sizeof(read), &from, &width) && (width != 0u))
         {
             first[count] = from;
             bits[count] = width;
             count += 1u;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return count;
 }
@@ -300,6 +308,7 @@ int khw_frame_of(const RunQuestion *question, KhwAnswered *form)
     unsigned char survives[GATE_CANDIDATES];
     form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
     form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->wide = (unsigned int)WIDE_RELATION_COUNT;
     form->swapped = 0;
     form->signed_read = 0;
     form->signedness_queried = 0;

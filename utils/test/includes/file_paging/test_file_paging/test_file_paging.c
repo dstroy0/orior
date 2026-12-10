@@ -6,7 +6,10 @@
 //
 // A file opens and its index reads. Its lines read from anywhere, across the starts that the index records. A put
 // takes the place of the lines that it reaches, and a later put cuts the piece of an earlier one. A write gives the
-// file's bytes with every put in place. The code refuses a put past the text. A close removes the shadow
+// file's bytes with every put in place.
+//
+// The code refuses a put past the text. A file opened with no shadow reads, and
+// the code refuses each put to it. A close removes the shadow
 #include "includes/file_paging/file_paging.h"
 #include "includes/platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
@@ -177,6 +180,21 @@ void test_a_put_past_the_text_is_refused_and_changes_nothing(void)
     TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, put(2ULL, 1ULL, "x\n"));
     TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
     line_is(1ULL, "two");
+}
+
+void test_a_file_opened_with_no_shadow_reads_and_refuses_each_put(void)
+{
+    char path[PLATFORM_PATH_BYTES];
+    path_joined("read_only.txt", path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "one\ntwo\n", 8ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = path, .shadow = "", .owner = g_checks_owner));
+    s_open = 1;
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    line_is(1ULL, "two");
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNWRITTEN, put(0ULL, 1ULL, "uno\n"));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total_whole());
+    line_is(0ULL, "one");
 }
 
 void test_a_close_removes_the_shadow_that_a_put_wrote(void)

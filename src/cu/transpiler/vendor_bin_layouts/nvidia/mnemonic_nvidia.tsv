@@ -8,7 +8,7 @@
 #
 # IADD3 is an integer add of three sources, and IADD3.X takes the carry that an earlier one left. ISETP.GE.U32.AND
 # compares as unsigned words, and joins its flag to another. The type is the row whose reads hold the relation. A
-# relation that no type row reads takes none: S2R, not IS2R.
+# relation that no type row reads takes no type. Thus the name S2R has no I before it.
 #
 # Each row is a kind, then `<piece>`, `<reads>` and `<gloss>`, with a tab between each two. The kinds:
 #
@@ -21,12 +21,15 @@
 # - `test`: the test that a comparison makes, after the operation and before the qualifier.
 # - `join`: how the flag of a comparison joins the predicate that it reads, written last.
 # - `order`: the order of the operands of a comparison in its text, one character for each operand.
+# - `qualified`: the relations whose forms take the qualifiers that the instruction set of NVIDIA gives the encoding.
+#   These qualifiers come after the other pieces.
 #
-# `<reads>` names what puts the piece in the name: ladder.<relation> (ladder.h), hol.<word> (gnascor_hol_lng.tsv), or
-# <set> (the coherence sets of the query protocol table, P13)
+# `<reads>` names what puts the piece in the name. That is ladder.<relation> (ladder.h), frame.<relation>
+# (frame_relation.h) or wide.<relation> (wide_relation.h). It can also be hol.<word> (gnascor_hol_lng.tsv), or <set>
+# (the coherence sets of the query protocol table, P13)
 
 # the type of value
-type	I	ladder.same ladder.add ladder.take ladder.up ladder.down ladder.product ladder.less ladder.at_max ladder.more ladder.at_least ladder.apart hol.i<n>_t hol.u<n>_t	an integer
+type	I	ladder.same ladder.add ladder.take ladder.up ladder.down ladder.product ladder.less ladder.at_max ladder.more ladder.at_least ladder.apart wide.product wide.product_add hol.i<n>_t hol.u<n>_t	an integer
 type	F	hol.efloat<n>	a float of 32 bits
 type	D	hol.edouble<n>	a float of 64 bits
 type	H	hol.efloat<n>	a float of 16 bits
@@ -35,8 +38,8 @@ type	P	hol.==0	a predicate
 
 # the relation answered
 operation	ADD	ladder.add ladder.take hol.add hol.sub	a sum, a difference being a sum with the second word negated
-operation	MUL	ladder.product hol.mul	a product
-operation	MAD	ladder.product ladder.add hol.mul hol.add	a product with a sum added to it
+operation	MUL	ladder.product wide.product hol.mul	a product
+operation	MAD	ladder.product ladder.add wide.product_add hol.mul hol.add	a product with a sum added to it
 operation	MNMX	hol.lt hol.gt	the least or the max of two
 operation	ABS	hol.neg	a value's magnitude
 operation	SETP	ladder.same ladder.less ladder.at_max ladder.more ladder.at_least ladder.apart comparison_coherence	a comparison, its answer a predicate
@@ -45,8 +48,8 @@ operation	SHF	ladder.up ladder.down hol.shl hol.shr	a shift of the pair (high, l
 operation	SEL	comparison_coherence	one of two values, chosen by a predicate
 operation	MOV	verb_coherence frame.number frame.dim frame.parameter	a copy
 operation	PRMT	range_coherence	bytes of two words put in a new order
-operation	LD	verb_coherence frame.load	a load
-operation	ST	verb_coherence frame.store	a store
+operation	LD	verb_coherence frame.load wide.load wide.parameter	a load
+operation	ST	verb_coherence frame.store wide.store	a store
 operation	S2R	verb_coherence frame.lane frame.block	a special register read into a register
 operation	EXIT	control_coherence frame.exit	the thread's end
 operation	BRA	control_coherence	a branch
@@ -77,8 +80,8 @@ mark	-	ladder.take	the word taken away, negated
 qualifier	X	range_coherence	takes the carry an earlier one of the chain left, a later limb
 qualifier	HI	range_coherence	the high word of the result
 qualifier	EX	range_coherence	the high word compared, the low word's predicate taken in
-qualifier	WIDE	unknown_coherence	a result of two words
-qualifier	U32	qualifier_coherence	read as an unsigned word
+qualifier	WIDE	unknown_coherence wide.product wide.product_add	a result of two words
+qualifier	U32	qualifier_coherence wide.product wide.product_add	read as an unsigned word
 qualifier	S32	qualifier_coherence	read as a signed word
 qualifier	U8	qualifier_coherence	read as an unsigned byte
 qualifier	S8	qualifier_coherence	read as a signed byte
@@ -103,3 +106,7 @@ qualifier	IADD	structural_coherence	a multiply-add whose multiplier is 1: a sum
 qualifier	SHL	structural_coherence	a multiply-add whose multiplier is a power of two: a shift
 qualifier	E	qualifier_coherence	an address of two words
 qualifier	CONSTANT	qualifier_coherence	memory nothing writes while the kernel runs
+
+# the relations whose forms take the qualifiers of the instruction set of NVIDIA, as its table gives them for the
+# encoding
+qualified	instructions	frame.lane frame.block frame.load frame.store frame.exit frame.number frame.dim frame.parameter wide.load wide.store wide.parameter	the qualifiers that the instruction set gives the encoding

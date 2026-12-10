@@ -772,23 +772,25 @@ static unsigned int forms_costed_written(const CostHeld *held, unsigned long lon
 static int kdm_costs_written(const CostRows *rows, const char *kdm)
 {
     KdmFile written = {};
-    int written_ok = 1;
-    for (unsigned long long at = 0ULL; at < rows->line_count; at += 1ULL)
+    // the rows' lines go into the file in one put. A .kdm holds fewer lines than an unsigned int counts
+    const unsigned int count = (unsigned int)rows->line_count;
+    const char **const section = (const char **)platform_cell_taken(
+        ((count != 0u) ? count : 1u) * sizeof(const char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    for (unsigned int at = 0u; (section != NULL) && (at < count); at += 1u)
     {
-        written_ok = written_ok && kfile_lines_line_add(&written, rows->line[at].text);
+        section[at] = rows->line[at].text;
     }
-    const unsigned int tail = kdm_tail_at(&written);
-    const char **const section =
-        (const char **)platform_cell_taken(((written.lines != 0u) ? written.lines : 1u) * sizeof(const char *),
-                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int written_ok = (section != NULL) && kfile_lines_replaced(&written, 0u, 0u, section, count);
+    const unsigned int tail = written_ok ? kdm_tail_at(&written) : 0u;
+    // the section is each line after the first to the tail, but a who line, put back in `section` from its start
     unsigned int section_count = 0u;
     Who who;
     int who_present = 0;
-    for (unsigned int at = 1u; (section != NULL) && (at < tail); at += 1u)
+    for (unsigned int at = 1u; at < tail; at += 1u)
     {
-        if (!kfile_lines_who_line(written.line[at], &who, &who_present))
+        if (!kfile_lines_who_line(section[at], &who, &who_present))
         {
-            section[section_count] = written.line[at];
+            section[section_count] = section[at];
             section_count += 1u;
         }
     }

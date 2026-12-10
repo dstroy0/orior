@@ -10,11 +10,17 @@
 //   accounts that a refusal carries (cubin_run.c).
 // - `hang`: the carrier outlasts its time and answers nothing.
 // - `pop`: the pop pops nothing and ends clean.
+// - `keyed`, with a round's list: the pop gives each question of its list the block of the gate's key rule as its
+//   answer (OVERSEER_CARRIER_KEYED). Then it ends clean (overseer_check).
 // - `panic`, with a round's list: the carrier gives one record of its start. It puts a panic on the line in place of
 //   the answer of the first question. Then it ends with code 3, as a carrier that lost its mind. The check that gives
 //   it a round holds that the channel carries nothing after it (scheduler_check).
 // - `frame`, with a round's list: the carrier answers each question as a part answers a question of the frame. The
 //   encoding at the probe place sets the answer (overseer_carrier.h, frame_round_check).
+// - `fault`, with a round's list: the first start answers the questions of its list before the question
+//   OVERSEER_CARRIER_FAULT_AT, each case with the mark 1. That question gets the refusal of a launch that faulted the
+//   part, put on the line as a panic. Then the carrier ends clean, as cubin_run ends after a fault. Each later start
+//   answers every question of its list, each case with the mark 2 (scheduler_check).
 //
 // The modes of the cross. The words of the cross start with the round's list:
 //
@@ -24,6 +30,8 @@
 // - `registers`: the cross gives an empty gated list. It refuses each question of fewer than OVERSEER_CARRIER_CLEARING
 //   registers, for a register past its count. Each refusal that it gives the teacher names that count.
 // - `illegal`: the cross refuses each question for an instruction that no count clears.
+// - `clear`: the cross gives an empty gated list and refuses nothing. It reads the probe of each question clear, as the
+//   encoding OVERSEER_CARRIER_CLEAR_LOW and OVERSEER_CARRIER_CLEAR_HIGH, and gives each reading in its read list.
 //
 // A cross that refuses some questions ends as the cross does.
 //
@@ -35,7 +43,11 @@
 //
 //     overseer_carrier frame [--gated <name>] --list <list>
 //
-//     overseer_carrier <list> cross|unread|silent|registers|illegal <gated> [<refusals> [<read>]]
+//     overseer_carrier fault [--gated <name>] --list <list>
+//
+//     overseer_carrier keyed --list <list>
+//
+//     overseer_carrier <list> cross|unread|silent|registers|illegal|clear <gated> [<refusals> [<read>]]
 //
 // The exit code is 0 where the carrier answered, popped, crossed or outlasted its time. It is 1 where the carrier
 // could not give the answer. It is 2 where the words are none of these, or where the cross did not read. It is 3 where
@@ -68,6 +80,18 @@
 #define OVERSEER_CARRIER_STARTED "carrier_started"
 #define OVERSEER_CARRIER_PANIC                                                                                         \
     "carrier: the part faulted on the first question of the list, and the carrier lost its mind\n"
+
+// the record that the carrier of `fault` gives as it faults. A start that finds it is a start after the fault
+#define OVERSEER_CARRIER_FAULTED "carrier_faulted"
+
+// the refusal and its accounts, as cubin_run reports them after a launch that faulted the part. Each account reads the
+// cause as the question's own instruction
+static const char s_faulted[] =
+    "refused CUDA_ERROR_ILLEGAL_INSTRUCTION the part faulted\n"
+    "proctor: the launch of question.bin, 32 bytes of code, 16 registers, 32 threads in 1 blocks over 1 cases, 0 "
+    "launches timed after it, was refused, the part faulted: the driver's status CUDA_ERROR_ILLEGAL_INSTRUCTION (715); "
+    "cause instruction\n"
+    "listener: the part stamped 1 Xid critical errors against the launch, Xid 13; cause instruction\n";
 
 // the refusal and its accounts, as the carrier reports them after a launch the part refused
 static const char s_refused[] =
@@ -143,6 +167,70 @@ static int overseer_carrier_gated(const char *mode, const char *list_name, const
         return 2;
     }
     return (length != 0u) ? 1 : 0;
+}
+
+// The questions of the list `list_name` of the run, read by the `keyed` pop or the `clear` cross. Where `read_name` is
+// NULL, the call is the pop. It gives the answers of each question the block of the key rule (OVERSEER_CARRIER_KEYED).
+// Else the call is the cross. It gives one line for each question in the read list `read_name`: the stem of its
+// answers, an operation and the encoding that it reads clear.
+//
+// The return is 0 where the call gave each, and 1 where it did not have the list or could not give one
+static int overseer_carrier_keyed(const char *list_name, const char *read_name)
+{
+    const unsigned char *list = NULL;
+    unsigned long long size = 0ULL;
+    if (!qry_member_blob(list_name, &list, &size, NULL))
+    {
+        return 1;
+    }
+    char read_text[4096];
+    VerbaLinea read_line = mmgr_line_over(read_text, sizeof(read_text));
+    for (unsigned long long at = 0ULL; at < size;)
+    {
+        // Explicit cast reads the found place as the bytes of the list
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = list + at,
+                                                                           .bytes = (size_t)(size - at), .val = '\n');
+        const size_t line_length = (end != NULL) ? (size_t)(end - (list + at)) : (size_t)(size - at);
+        char line[512];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put_max(&buffer_line, (const char *)(list + at), (size_t)((int)line_length));
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        at += (unsigned long long)line_length + 1ULL;
+        char code[256];
+        char cases[256];
+        char answers[256];
+        unsigned int registers = 0u;
+        PlatformFields scanned;
+        if (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, code, 256u) &&
+              platform_field_u32(&scanned, &registers) && platform_field_word(&scanned, cases, 256u) &&
+              platform_field_word(&scanned, answers, 256u)))
+        {
+            continue;
+        }
+        if (read_name == NULL)
+        {
+            if (qry_member_append(answers, OVERSEER_CARRIER_KEYED, sizeof(OVERSEER_CARRIER_KEYED) - 1u, QRY_ORDINARY) ==
+                0ULL)
+            {
+                return 1;
+            }
+            continue;
+        }
+        answers[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = ".")] = '\0';
+        mmgr_line_put(&read_line, answers);
+        mmgr_line_put(&read_line, " IMAD ");
+        mmgr_line_hex(&read_line, OVERSEER_CARRIER_CLEAR_LOW, 16u);
+        mmgr_line_ch(&read_line, ' ');
+        mmgr_line_hex(&read_line, OVERSEER_CARRIER_CLEAR_HIGH, 16u);
+        mmgr_line_ch(&read_line, '\n');
+    }
+    return ((read_name == NULL) ||
+            (mmgr_line_ok(&read_line) && (qry_member_append(read_name, read_text, read_line.at, QRY_ORDINARY) != 0ULL)))
+               ? 0
+               : 1;
 }
 
 // The questions of the list `list_name` of the run. The call answers each as a part answers a question of the frame.
@@ -238,8 +326,103 @@ static int overseer_carrier_framed(const char *list_name)
     return 0;
 }
 
+// The questions of the list `list_name` of the run, carried as `fault` carries them. A start that does not find
+// OVERSEER_CARRIER_FAULTED in the run gives the mark 1 to each question before OVERSEER_CARRIER_FAULT_AT. It gives
+// that question the refusal of a fault as a panic, passes OVERSEER_CARRIER_FAULTED, and stops. A start that finds it
+// answers each question of its list with the mark 2.
+//
+// The return is 0 where the call answered as it must. It is 1 where it did not have a blob, or could not give an
+// answer
+static int overseer_carrier_faulting(const char *list_name)
+{
+    static char s_answered_text[16u + (RUN_CASES_MAX * 17u)];
+    const unsigned char *list = NULL;
+    unsigned long long size = 0ULL;
+    const unsigned char *faulted = NULL;
+    unsigned long long faulted_size = 0ULL;
+    if (!qry_member_blob(list_name, &list, &size, NULL) ||
+        (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL))
+    {
+        return 1;
+    }
+    const int after_fault = qry_member_blob(OVERSEER_CARRIER_FAULTED, &faulted, &faulted_size, NULL);
+    const unsigned long long mark = after_fault ? OVERSEER_CARRIER_MARK_AFTER : OVERSEER_CARRIER_MARK_BEFORE;
+    unsigned int question = 0u;
+    for (unsigned long long at = 0ULL; at < size; question += 1u)
+    {
+        // Explicit cast reads the found place as the bytes of the list
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = list + at,
+                                                                           .bytes = (size_t)(size - at), .val = '\n');
+        const size_t line_length = (end != NULL) ? (size_t)(end - (list + at)) : (size_t)(size - at);
+        char line[512];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+            mmgr_line_put_max(&buffer_line, (const char *)(list + at), (size_t)((int)line_length));
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        at += (unsigned long long)line_length + 1ULL;
+        char code_name[256];
+        char cases_name[256];
+        char answers_name[256];
+        unsigned int registers = 0u;
+        PlatformFields scanned;
+        if (!(platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u) &&
+              platform_field_u32(&scanned, &registers) && platform_field_word(&scanned, cases_name, 256u) &&
+              platform_field_word(&scanned, answers_name, 256u)))
+        {
+            continue;
+        }
+        if (!after_fault && (question == OVERSEER_CARRIER_FAULT_AT))
+        {
+            return ((qry_member_append(answers_name, s_faulted, sizeof(s_faulted) - 1u, QRY_PANIC) == 0ULL) ||
+                    (qry_member_append(OVERSEER_CARRIER_FAULTED, "faulted\n", 8ULL, QRY_ORDINARY) == 0ULL))
+                       ? 1
+                       : 0;
+        }
+        const unsigned char *cases = NULL;
+        unsigned long long cases_size = 0ULL;
+        if (!qry_member_blob(cases_name, &cases, &cases_size, NULL))
+        {
+            return 1;
+        }
+        // the cases: one line each
+        unsigned int case_count = 0u;
+        for (unsigned long long case_at = 0ULL; case_at < cases_size;)
+        {
+            // Explicit cast reads the found place as the bytes of the cases
+            const unsigned char *const case_end = (const unsigned char *)EMBED_CALL(
+                memor.chr, MemoriaCfg, .src = cases + case_at, .bytes = (size_t)(cases_size - case_at), .val = '\n');
+            case_at = (case_end != NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
+            case_count += 1u;
+        }
+        VerbaLinea answered_line = mmgr_line_over(s_answered_text, sizeof(s_answered_text));
+        mmgr_line_put(&answered_line, "answered");
+        for (unsigned int thread = 0u; (thread < case_count) && (thread < RUN_CASES_MAX); thread += 1u)
+        {
+            mmgr_line_ch(&answered_line, ' ');
+            mmgr_line_hex(&answered_line, mark, 0u);
+        }
+        mmgr_line_ch(&answered_line, '\n');
+        if (!mmgr_line_ok(&answered_line) ||
+            (qry_member_append(answers_name, s_answered_text, answered_line.at, QRY_ORDINARY) == 0ULL))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int program_main(int count, char **words)
 {
+    if ((count >= 4) &&
+        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "fault",
+                    .ci = EMBED_FALSE)) &&
+        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = "--list", .ci = EMBED_FALSE)))
+    {
+        // the fault carrier gates nothing, and it does not read the gated list before the round's list
+        return overseer_carrier_faulting(words[count - 1]);
+    }
     if ((count >= 4) &&
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "frame",
                     .ci = EMBED_FALSE)) &&
@@ -248,6 +431,14 @@ int program_main(int count, char **words)
     {
         // the frame carrier gates nothing, and it does not read the gated list before the round's list
         return overseer_carrier_framed(words[count - 1]);
+    }
+    if ((count >= 4) &&
+        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "keyed",
+                    .ci = EMBED_FALSE)) &&
+        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = "--list", .ci = EMBED_FALSE)))
+    {
+        return overseer_carrier_keyed(words[count - 1], NULL);
     }
     if ((count >= 2) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = "pop", .ci = EMBED_FALSE)))
@@ -287,7 +478,9 @@ int program_main(int count, char **words)
          (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                      .other = "registers", .ci = EMBED_FALSE)) ||
          (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                     .other = "illegal", .ci = EMBED_FALSE))))
+                     .other = "illegal", .ci = EMBED_FALSE)) ||
+         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "clear",
+                     .ci = EMBED_FALSE))))
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "unread", .ci = EMBED_FALSE))
@@ -295,6 +488,16 @@ int program_main(int count, char **words)
             return 2;
         }
         QryShared *const run = qry_member_run();
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "clear", .ci = EMBED_FALSE))
+        {
+            // the empty gated list and no refusals before the read list
+            return ((run == NULL) || (count < 6) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
+                    (qry_member_append(words[4], "", 0ULL, QRY_ORDINARY) == 0ULL) ||
+                    (overseer_carrier_keyed(words[1], words[5]) != 0))
+                       ? 2
+                       : 0;
+        }
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "registers", .ci = EMBED_FALSE)) ||
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,

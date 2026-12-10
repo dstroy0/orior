@@ -11,6 +11,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_run_starts_its_writer(void);
 extern void test_a_failed_loop_still_stops_its_writer_and_stores_its_run(void);
+extern void test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0(void);
 extern void test_a_step_joins_a_run_left_open(void);
 extern void test_a_steps_end_leaves_the_writer_running_with_its_line(void);
 extern void test_no_step_joins_a_run_whose_writer_has_stopped(void);
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_failed_loop_still_stops_its_writer_and_stores_its_run");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_step_joins_a_run_left_open");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_steps_end_leaves_the_writer_running_with_its_line");
@@ -117,17 +120,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_query_run/test_query_run.c");
-  run_test(test_a_run_starts_its_writer, "test_a_run_starts_its_writer", 137);
-  run_test(test_a_failed_loop_still_stops_its_writer_and_stores_its_run, "test_a_failed_loop_still_stops_its_writer_and_stores_its_run", 148);
-  run_test(test_a_step_joins_a_run_left_open, "test_a_step_joins_a_run_left_open", 159);
-  run_test(test_a_steps_end_leaves_the_writer_running_with_its_line, "test_a_steps_end_leaves_the_writer_running_with_its_line", 173);
-  run_test(test_no_step_joins_a_run_whose_writer_has_stopped, "test_no_step_joins_a_run_whose_writer_has_stopped", 195);
-  run_test(test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere, "test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere", 209);
-  run_test(test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf, "test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf", 255);
-  run_test(test_a_file_whose_path_passes_the_room_of_a_record_is_refused, "test_a_file_whose_path_passes_the_room_of_a_record_is_refused", 283);
-  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 335);
-  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 360);
-  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 390);
+  run_test(test_a_run_starts_its_writer, "test_a_run_starts_its_writer", 156);
+  run_test(test_a_failed_loop_still_stops_its_writer_and_stores_its_run, "test_a_failed_loop_still_stops_its_writer_and_stores_its_run", 167);
+  run_test(test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0, "test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0", 178);
+  run_test(test_a_step_joins_a_run_left_open, "test_a_step_joins_a_run_left_open", 197);
+  run_test(test_a_steps_end_leaves_the_writer_running_with_its_line, "test_a_steps_end_leaves_the_writer_running_with_its_line", 211);
+  run_test(test_no_step_joins_a_run_whose_writer_has_stopped, "test_no_step_joins_a_run_whose_writer_has_stopped", 233);
+  run_test(test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere, "test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere", 247);
+  run_test(test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf, "test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf", 293);
+  run_test(test_a_file_whose_path_passes_the_room_of_a_record_is_refused, "test_a_file_whose_path_passes_the_room_of_a_record_is_refused", 321);
+  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 373);
+  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 398);
+  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 428);
 
   return UNITY_END();
 }

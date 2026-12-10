@@ -435,9 +435,19 @@ int query_run_stop(const QueryContextErrMsgRunCtx *args)
     const int stopped = EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx,
                                    .writer_out = &args->run->writer, .err_msg = args->err_msg);
     PlatformProgram waited = {process, 0ULL};
-    EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &waited);
+    const long long ended = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &waited);
     EMBED_CALL(query_folder_max_internal.runs_prune, QueryFolderMaxCtx, .folder = args->run->folder,
                .max = query_retain_max());
+    // A writer that ends with an exit other than 0 dropped a record or a file, and placed no file of the run
+    if (ended != 0LL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "run.not-whole",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"qry"},
+                                         .values = (const char *const[]){args->run->writer.qry},
+                                         .count = 1u});
+        return 0;
+    }
     return stopped;
 }
 

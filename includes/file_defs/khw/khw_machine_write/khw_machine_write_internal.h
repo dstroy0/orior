@@ -99,6 +99,10 @@ const char *khw_piece_reading(const char *type, const char *word);
 // guard. A predicate run outside it prints as an operand in its order. With neither set, each predicate run is the
 // guard
 void khw_guard_field_set(unsigned int first, unsigned int bits);
+// The vendor's instruction set that gives the qualifiers of a form of a relation that the `qualified` row reads
+// (read.h). With NULL, no form takes a qualifier of the instruction set
+struct TablesSetTag;
+void khw_tables_set(const struct TablesSetTag *tables);
 void khw_text_composed(const KhwForm *form, char *written, size_t room);
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 // `machine` begun for the part `part` with the forms of the `size` bytes at `found`, the machine file as the pass found
@@ -107,6 +111,28 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part);
 int khw_kernel_read(const char *path);
 unsigned int khw_kernel_forms_store(void);
+// the bits of the low word that hold the key of a form, as the teacher reads the key
+#define KHW_KEY_BITS 12u
+// The wide arrangement of the kernel, as the teacher arranges it (khw_learn_queries.c):
+//   - the encoding of the frame.load form of the found machine.
+//   - the bits that the load writes its destination from, then the bits that the frame.store form stores its register
+//     from.
+typedef struct
+{
+    unsigned long long load_low;
+    unsigned int load_first;
+    unsigned int load_last;
+    unsigned int store_first;
+    unsigned int store_last;
+} KhwWide;
+// The run of the destination of the first frame.load form of `found`, and the run of the register of the first
+// frame.store form, into `wide`. The result is 1, or 0 where `found` holds no such form
+int khw_wide_runs_read(const SassMachine *found, KhwWide *wide);
+// The wide places of the kernel, each stored in s_machine whole, as khw_kernel_forms_store stores a place. The first
+// load from `from` to the probe place `probe` loads into the low register of the pair. The store after the probe
+// stores the low register. The kernel's own load and store already use the high register. The result is the count
+// stored, 0 where the kernel has no place after `probe`
+unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsigned int probe);
 unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room);
 // the blob that carries back the assembled texts that the protocol passes. Then the most instructions in a text
 #define KHW_ASSEMBLED "assembled.bin"

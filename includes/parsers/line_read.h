@@ -15,6 +15,10 @@ extern "C"
     // fits. `*at` moves past it. The result is 1, or 0 where no line stays
     int line_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at, char *line, size_t room);
 
+    // the bytes of the longest line of the `size` bytes at `bytes`, without its newline. A line buffer of one byte more
+    // takes each line of the text whole through line_read
+    unsigned long long line_longest(const unsigned char *bytes, unsigned long long size);
+
     // the word at `*at`, past the spaces and tabs before it, up to the next space, tab or end of line. It goes into
     // `word`, which has room for `room`, and `*at` moves past it. The result is 1, or 0 where no word stays or it does
     // not fit

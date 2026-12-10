@@ -14,18 +14,22 @@
 
 #define KRS_FRAME_TEXT 512u
 
-// one frame form the vendor's writer passes back: its relation, frame.<relation>, and its text with each operand of
-// the relation's tuple written as {<place>}
+// one frame form that the writer of the vendor passes back. It holds its relation, frame.<relation> or
+// wide.<relation>. It holds its text, with each operand of the tuple of the relation written as {<place>}
 typedef struct
 {
     char relation[KRS_FRAME_RELATION];
     char text[KRS_FRAME_TEXT];
 } KrsFrameForm;
 
-// The rows of the table of frame forms, relation, form and places, read into the module from `path`. Where `path` is
-// NULL, they come from frame_forms.tsv beside this header in the tree of its build. The result is the count read, 0
-// where none
+// The rows of the table of frame forms, relation, form, qualifiers and places, read into the module from `path`. Where
+// `path` is NULL, they come from frame_forms.tsv beside this header in the tree of its build. The result is the count
+// read, 0 where none. A row past the count of rows, or a column past its bound, gives 0 and a reason on the output
 unsigned int krs_frame_read(const char *path);
+
+// 1 where the name of `relation` makes its form go out as a form of the schema: a frame relation or a wide relation.
+// A predicate relation of the ladder also goes out so, but its anchor tells the caller, and its name does not
+int krs_frame_relation(const char *relation);
 
 // The ruleset line of `form`, `form <name> <parameters> = <text>\n`, into `line`, which has room for `room`:
 //   - the name that the table gives its relation, by the row whose places are as many as the text holds.

@@ -196,6 +196,10 @@ int cubin_run_clock_read(unsigned const int *word);
 unsigned int cubin_run_clock_offset(void);
 void cubin_run_clock_close(void);
 
+// the device address of the cases that the last launch passed the kernel as its first parameter, 0 before a launch
+// (launch.c)
+unsigned long long cubin_run_cases_address(void);
+
 unsigned long long cubin_run_input(const char *name, unsigned char *bytes, unsigned long long room);
 unsigned long long cubin_run_query_key(const char *code_path);
 void cubin_run_verdict_row(unsigned long long query_key, unsigned int verdict, unsigned long long at, int dry);

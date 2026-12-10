@@ -35,9 +35,55 @@
 //              round at its own count, after the rows of the question before it. The round is full when its rows
 //              are, and an emptied round pools again from its first row.
 //
+//   cases      while the wide cases are on, a pooled row holds the words 2 and 3 of a wide case past its pair. While
+//              they are off, each word of a row past its pair is 0.
+//
+//   wide       khw_wide_of reads a wide relation from two questions, the low word and the high word of the answer.
+//              Questions that leave the loaded words read none. A wide form has the name wide.<relation>, and a
+//              working-set line of that name reads back as that form.
+//
+//   wide frame khw_wide_frame_of reads the load, the store and the parameter from two questions over the wide cases.
+//              It reads each at the cases' address of its question. A candidate that answers as nothing does reads
+//              none. A refused half and a product also read none. An address that is not that of the cases reads
+//              none. khw_wide_of reads no relation of the frame.
+//
+//   arranged   the wide kernel moves the destination of the first load to the low register of the pair. The store
+//              after the probe stores the register of the half that the question reads. The fields come from the
+//              runs of the frame forms in the machine file that the pass keeps. The plain kernel stays as it was.
+//
+//   seeded frame
+//              a seed of nvcc's listing can have the key of the kept load or store. Such a seed takes each field that
+//              a run of that form lies in. A run that no field holds goes in alone. Then the load writes R6 and reads
+//              word 2, and the store stores R6. A seed of another key stays as it was.
+//
+//   wide fields
+//              the turn case of a wide frame form answers the host's record of the low word at the cases' address of
+//              each question. A wide load or store takes its address from the kept load or store. That address is
+//              the field of the address operand, and the runs inside it give way to it. A parameter has no address.
+//
+//              In the second stage, an offset run takes its own value and the value one step past it. Each other run
+//              takes the low register of the pair and the zero register. A load, a store and a parameter read their
+//              places from the answers of the second stage. A parameter that answers another address reads void.
+//              A load with no destination also reads void.
+//
+//              A question of a wide frame form goes over the wide cases, and one of a product does not.
+//
+//   seeded     a wide seed writes the low register of the pair at the answer. It reads the low register at the first
+//              word and the high register at the second. An open field keeps the register of the seed. It also goes
+//              in once with the zero register and once with the pair.
+//
+//   registers  a wide form turns over its turn words and reads the low word. Each run takes the two registers of the
+//              pair. The answer is at the run that leaves the first word when it goes to the high register. The first
+//              word is at the run that then reads the second word twice, and the second word is the reverse. The
+//              third source of product_add is the pair that it adds.
+//
+//              A run that answers one word with both registers goes. A form short of a place of its tuple is void. A
+//              question of a wide form reads the wide kernel.
+//
 //     relation_check <the part's .khw>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 static unsigned int s_checks = 0u;
@@ -124,6 +170,37 @@ static void window_checked(void)
     khw_round_emptied();
 }
 
+// The questions pooled while the wide cases are on, then on the same rows while they are off
+static void wide_cases_checked(void)
+{
+    khw_round_emptied();
+    khw_wide_cases(1);
+    const unsigned int wide_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+    khw_wide_cases(0);
+    int cased = (wide_at == 0u);
+    for (unsigned int place = 0u; cased && (place < s_union_cases); place += 1u)
+    {
+        unsigned int expected[WIDE_CASE_WORDS] = {s_union_word[place][0], s_union_word[place][1], 0u, 0u};
+        wide_case_words(expected);
+        cased = (s_pool[wide_at].word[place][0] == expected[0]) && (s_pool[wide_at].word[place][1] == expected[1]) &&
+                (s_pool[wide_at].word[place][2] == expected[2]) && (s_pool[wide_at].word[place][3] == expected[3]);
+    }
+    check_that(cased,
+               "cases: while the wide cases are on, each row holds its pair and the words 2 and 3 of a wide case");
+    khw_round_emptied();
+    const unsigned int plain_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+    int cleared = (plain_at == 0u);
+    for (unsigned int place = 0u; cleared && (place < s_union_cases); place += 1u)
+    {
+        for (unsigned int word = 2u; word < RUN_IN_WORDS; word += 1u)
+        {
+            cleared = cleared && (s_pool[plain_at].word[place][word] == 0u);
+        }
+    }
+    check_that(cleared, "cases: while the wide cases are off, each word of a row past its pair is 0");
+    khw_round_emptied();
+}
+
 // A working set of five forms of the same relation. The first has the classified phase and no tied run. The second has
 // a tied run. The third is an add, the fourth has the turned phase and the fifth is a frame form. The list takes the
 // first only, and once
@@ -152,6 +229,615 @@ static void untied_checked(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
 }
 
+// Two questions over the cases of the union, the low word and the high word of the answer. Where `relation` is a wide
+// relation, the host's 64-bit answer of it answers each case. Else each question answers the word that the kernel
+// loaded into the register of its half, as a form that writes no register leaves it
+static void wide_answered(RunQuestion *low, RunQuestion *high, unsigned int relation)
+{
+    RunQuestion *const question[2] = {low, high};
+    for (unsigned int half = 0u; half < 2u; half += 1u)
+    {
+        unsigned int (*const word)[RUN_IN_WORDS] = question[half]->word;
+        unsigned long long *const answered = question[half]->answered;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = sizeof(*question[half]), .val = 0);
+        question[half]->word = word;
+        question[half]->answered = answered;
+        question[half]->outcome = RUN_ANSWERED;
+        question[half]->cases = s_union_cases;
+        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        {
+            question[half]->word[place][0] = s_union_word[place][0];
+            question[half]->word[place][1] = s_union_word[place][1];
+            unsigned long long host = 0ULL;
+            question[half]->answered[place] = wide_answer(relation, question[half]->word[place], 0ULL, &host)
+                                                  ? (unsigned long long)wide_half(host, half)
+                                                  : (unsigned long long)s_union_word[place][half];
+        }
+    }
+}
+
+// the wide read, the name of a wide form and its working-set line read back
+static void wide_checked(void)
+{
+    static unsigned int s_low_word[GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_low_answered[GATE_CASES];
+    static unsigned int s_high_word[GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_high_answered[GATE_CASES];
+    static RunQuestion s_low;
+    static RunQuestion s_high;
+    s_low.word = s_low_word;
+    s_low.answered = s_low_answered;
+    s_high.word = s_high_word;
+    s_high.answered = s_high_answered;
+    KhwAnswered form;
+    wide_answered(&s_low, &s_high, WIDE_PRODUCT_ADD);
+    form_cleared(&form);
+    check_that(khw_wide_of(&s_low, &s_high, &form) && (form.wide == WIDE_PRODUCT_ADD) &&
+                   (form.anchor == (unsigned int)LADDER_ANCHOR_COUNT) &&
+                   (form.frame == (unsigned int)FRAME_RELATION_COUNT),
+               "wide: the halves of the product added to the pair read as product_add");
+    wide_answered(&s_low, &s_high, WIDE_PRODUCT);
+    form_cleared(&form);
+    check_that(khw_wide_of(&s_low, &s_high, &form) && (form.wide == WIDE_PRODUCT),
+               "wide: the halves of the product read as product");
+    wide_answered(&s_low, &s_high, WIDE_RELATION_COUNT);
+    form_cleared(&form);
+    check_that(!khw_wide_of(&s_low, &s_high, &form), "wide: questions that leave the loaded words read none");
+    wide_answered(&s_low, &s_high, WIDE_PRODUCT_ADD);
+    s_high.outcome = RUN_ILLEGAL;
+    form_cleared(&form);
+    check_that(!khw_wide_of(&s_low, &s_high, &form), "wide: a refused half reads none");
+
+    form_cleared(&form);
+    form.anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    form.wide = WIDE_PRODUCT_ADD;
+    char named[64];
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, sizeof(named)),
+                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "wide.product_add", .ci = EMBED_FALSE),
+               "wide: a wide form has the name wide.<relation>");
+    form_cleared(&form);
+    form.anchor = (unsigned int)LADDER_ADD;
+    form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    form.wide = WIDE_RELATION_COUNT;
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = khw_relation_named(&form, 1, named, sizeof(named)),
+                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "ladder.add", .ci = EMBED_FALSE),
+               "wide: a ladder form keeps the name ladder.<anchor>");
+    KhwAnswered read;
+    check_that(
+        khw_form_line_answered("1 0 wide.product_add 0 0 0x00000006060672a5 0x000fe400078e0006 1 16 23 2", &read) &&
+            (read.wide == WIDE_PRODUCT_ADD) && (read.anchor == (unsigned int)LADDER_ANCHOR_COUNT) &&
+            (read.frame == (unsigned int)FRAME_RELATION_COUNT) && (read.phase == KHW_PHASE_TURNED) &&
+            (read.low == 0x00000006060672a5ULL) && (read.runs == 1u),
+        "wide: a working-set line of a wide form reads back as that form");
+    check_that(khw_form_line_answered("1 0 ladder.add 0 0 0x0000000700077210 0x004fca0007ffe0ff 1 18 18 2", &read) &&
+                   (read.wide == WIDE_RELATION_COUNT) && (read.anchor == (unsigned int)LADDER_ADD),
+               "wide: a working-set line of a ladder form reads no wide relation");
+}
+
+// Two questions over the wide cases of the union, the low word and the high word of the record, launched with the cases
+// at `address`. Where `relation` is a relation of the frame in two words, each record is the host's (wide_recorded).
+// Else each record holds the word that the kernel loaded into the register of its half, as nothing leaves it
+static void wide_frame_answered(RunQuestion *low, RunQuestion *high, unsigned int relation, unsigned long long address)
+{
+    RunQuestion *const question[2] = {low, high};
+    for (unsigned int half = 0u; half < 2u; half += 1u)
+    {
+        unsigned int (*const word)[RUN_IN_WORDS] = question[half]->word;
+        unsigned long long *const answered = question[half]->answered;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half], .bytes = sizeof(*question[half]), .val = 0);
+        question[half]->word = word;
+        question[half]->answered = answered;
+        question[half]->outcome = RUN_ANSWERED;
+        question[half]->cases = s_union_cases;
+        question[half]->cases_address = address;
+        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = question[half]->word[place],
+                       .bytes = sizeof(question[half]->word[place]), .val = 0);
+            question[half]->word[place][0] = s_union_word[place][0];
+            question[half]->word[place][1] = s_union_word[place][1];
+            wide_case_words(question[half]->word[place]);
+            unsigned long long host = 0ULL;
+            question[half]->answered[place] =
+                (wide_frame(relation) && wide_answer(relation, question[half]->word[place], address, &host))
+                    ? wide_recorded(relation, question[half]->word[place], host, half)
+                    : (unsigned long long)s_union_word[place][half];
+        }
+    }
+}
+
+// The wide frame read: the load, the store and the parameter read apart from nothing. A candidate that answers as
+// nothing does, a refused half, a product and a parameter at another address read none. The wide read of the products
+// reads no relation of the frame
+static void wide_frame_checked(void)
+{
+    static unsigned int s_word[4][GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_answered[4][GATE_CASES];
+    static RunQuestion s_question[4];
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        s_question[at].word = s_word[at];
+        s_question[at].answered = s_answered[at];
+    }
+    RunQuestion *const low = &s_question[0];
+    RunQuestion *const high = &s_question[1];
+    RunQuestion *const nothing_low = &s_question[2];
+    RunQuestion *const nothing_high = &s_question[3];
+    const unsigned long long address = 0x00007f0012345600ULL;
+    wide_frame_answered(nothing_low, nothing_high, WIDE_RELATION_COUNT, address);
+    static const char *const s_read_what[3] = {"wide frame: the load of the case's words 2 and 3 reads as load",
+                                               "wide frame: the store of the case's pair reads as store",
+                                               "wide frame: the address of the cases reads as parameter"};
+    for (unsigned int relation = WIDE_LOAD; relation <= WIDE_PARAMETER; relation += 1u)
+    {
+        KhwAnswered form;
+        form_cleared(&form);
+        wide_frame_answered(low, high, relation, address);
+        check_that(khw_wide_frame_of(low, high, nothing_low, nothing_high, &form) && (form.wide == relation) &&
+                       (form.anchor == (unsigned int)LADDER_ANCHOR_COUNT) &&
+                       (form.frame == (unsigned int)FRAME_RELATION_COUNT),
+                   s_read_what[relation - WIDE_LOAD]);
+        form_cleared(&form);
+        check_that(!khw_wide_of(low, high, &form), "wide frame: the wide read of the products reads no frame relation");
+    }
+    KhwAnswered form;
+    wide_frame_answered(low, high, WIDE_RELATION_COUNT, address);
+    form_cleared(&form);
+    check_that(!khw_wide_frame_of(low, high, nothing_low, nothing_high, &form),
+               "wide frame: questions that answer as nothing does read none");
+    wide_frame_answered(low, high, WIDE_LOAD, address);
+    high->outcome = RUN_ILLEGAL;
+    form_cleared(&form);
+    check_that(!khw_wide_frame_of(low, high, nothing_low, nothing_high, &form),
+               "wide frame: a refused half reads none");
+    wide_frame_answered(low, high, WIDE_PARAMETER, address);
+    low->cases_address = address + 0x100ULL;
+    high->cases_address = address + 0x100ULL;
+    form_cleared(&form);
+    check_that(!khw_wide_frame_of(low, high, nothing_low, nothing_high, &form),
+               "wide frame: an address that is not the cases' address of the question reads none");
+    for (unsigned int half = 0u; half < 2u; half += 1u)
+    {
+        RunQuestion *const question = (half == 0u) ? low : high;
+        question->outcome = RUN_ANSWERED;
+        question->cases_address = address;
+        for (unsigned int place = 0u; place < s_union_cases; place += 1u)
+        {
+            unsigned long long host = 0ULL;
+            (void)wide_answer(WIDE_PRODUCT_ADD, question->word[place], 0ULL, &host);
+            question->answered[place] = (unsigned long long)wide_half(host, half);
+        }
+    }
+    form_cleared(&form);
+    check_that(!khw_wide_frame_of(low, high, nothing_low, nothing_high, &form),
+               "wide frame: the halves of a product read no frame relation");
+}
+
+// The wide variants of an IMAD.WIDE seed, over the runs of the probe form. The answer is at bit 18, the first word at
+// 24 to 31 and the second word at 32 to 39. The register fields are those of the destination and of the two sources.
+// The third source is at 64 to 71
+static void seeded_checked(void)
+{
+    KhwAnswered kernel;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kernel, .bytes = sizeof(kernel), .val = 0);
+    kernel.runs = 3u;
+    kernel.first[0] = 18u;
+    kernel.last[0] = 18u;
+    kernel.place[0] = 2u;
+    kernel.first[1] = 24u;
+    kernel.last[1] = 31u;
+    kernel.place[1] = 0u;
+    kernel.first[2] = 32u;
+    kernel.last[2] = 39u;
+    kernel.place[2] = 1u;
+    static const unsigned int s_first[4] = {16u, 24u, 32u, 64u};
+    static const unsigned int s_last[4] = {23u, 31u, 39u, 71u};
+    unsigned long long low[KHW_WIDE_VARIANTS];
+    unsigned long long high[KHW_WIDE_VARIANTS];
+    const unsigned long long seed_low = 0x0000000302047225ULL;
+    const unsigned long long seed_high = 0x000fe200078e0005ULL;
+    const unsigned int variants = khw_wide_seeded(&kernel, s_first, s_last, 4u, seed_low, seed_high, 255u, low, high);
+    check_that(variants == 3u, "seeded: a wide seed of one open field has three variants");
+    int registers = (variants == 3u);
+    for (unsigned int at = 0u; registers && (at < variants); at += 1u)
+    {
+        registers = (khw_run_read(low[at], high[at], 16u, 23u) == WIDE_LOW_REGISTER) &&
+                    (khw_run_read(low[at], high[at], 24u, 31u) == WIDE_LOW_REGISTER) &&
+                    (khw_run_read(low[at], high[at], 32u, 39u) == WIDE_HIGH_REGISTER) &&
+                    ((low[at] & 0xffffULL) == (seed_low & 0xffffULL));
+    }
+    check_that(registers, "seeded: each variant writes the low register and reads the low and the high registers");
+    check_that((variants == 3u) && (khw_run_read(low[0], high[0], 64u, 71u) == 5u) &&
+                   (khw_run_read(low[1], high[1], 64u, 71u) == 255u) &&
+                   (khw_run_read(low[2], high[2], 64u, 71u) == WIDE_LOW_REGISTER),
+               "seeded: the open field keeps the seed's register, then the zero register, then the pair");
+    check_that(khw_wide_seeded(&kernel, s_first, s_last, 4u, seed_low, seed_high, KHW_FIXED_NONE, low, high) == 2u,
+               "seeded: where the part answered no zero register, the open field has no zero variant");
+}
+
+// A wide form of `relation` over the IMAD.WIDE seed, with its runs as the turns found them. The destination is at 16 to
+// 23, and the two sources are at 24 to 31 and 32 to 39. The third source is at 64 to 71, and a modifier is at bit 72
+static void wide_form_turned(KhwAnswered *form, unsigned int relation)
+{
+    static const unsigned int s_first[5] = {16u, 24u, 32u, 64u, 72u};
+    static const unsigned int s_last[5] = {23u, 31u, 39u, 71u, 72u};
+    form_cleared(form);
+    form->low = 0x0000000706067225ULL;
+    form->high = 0x000fe200078e0006ULL;
+    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->wide = relation;
+    form->phase = KHW_PHASE_TURNED;
+    form->runs = 5u;
+    for (unsigned int run = 0u; run < 5u; run += 1u)
+    {
+        form->first[run] = s_first[run];
+        form->last[run] = s_last[run];
+        form->place[run] = KHW_PLACE_NONE;
+    }
+}
+
+// The questions of the register pass of a wide form, two for each of its runs, pooled over the turn case. Each run
+// answers `answered` with the low register of the pair, then with the high register
+static unsigned int wide_settings_answered(const KhwStaged *stage, const unsigned long long answered[5][2])
+{
+    khw_round_emptied();
+    const unsigned int at = s_pooled;
+    for (unsigned int run = 0u; run < 5u; run += 1u)
+    {
+        for (unsigned int setting = 0u; setting < 2u; setting += 1u)
+        {
+            const unsigned int pooled = khw_pooled(KHW_PLACES, 0ULL, 0ULL, stage->word, 1u);
+            s_pool[pooled].outcome = RUN_ANSWERED;
+            s_pool[pooled].answered[0] = answered[run][setting];
+        }
+    }
+    return at;
+}
+
+// The turn case, the settings and the register read of a wide form. The part's answers are those of the host where a
+// run reads the register of the setting. The destination at the high register leaves the first word in the low one.
+// The modifier answers one word with both settings
+static void wide_registers_checked(void)
+{
+    KhwAnswered form;
+    KhwStaged stage;
+    wide_form_turned(&form, WIDE_PRODUCT_ADD);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    const unsigned int turn[WIDE_CASE_WORDS] = {WIDE_TURN_FIRST, WIDE_TURN_SECOND, 0u, 0u};
+    unsigned long long host = 0ULL;
+    (void)wide_answer(WIDE_PRODUCT_ADD, turn, 0ULL, &host);
+    check_that(khw_turning_case(&form, &stage) && (stage.word[0][0] == WIDE_TURN_FIRST) &&
+                   (stage.word[0][1] == WIDE_TURN_SECOND) && (stage.count == 1u) && (stage.read_at == 0u) &&
+                   (stage.expected == wide_half(host, WIDE_LOW)),
+               "registers: the turn case of a wide form is its turn words, read in the low word");
+    unsigned int settings[KHW_SETTINGS];
+    check_that((khw_run_settings(&form, 0u, 0u, settings) == 2u) && (settings[0] == WIDE_LOW_REGISTER) &&
+                   (settings[1] == WIDE_HIGH_REGISTER) && (khw_run_settings(&form, 1u, 0u, settings) == 0u),
+               "registers: each run of a wide form takes the two registers of the pair in the first stage alone");
+    for (unsigned int relation = 0u; relation < WIDE_RELATION_COUNT; relation += 1u)
+    {
+        // a relation of the frame takes the fields of the frame, and the register pass of the pair does not read it
+        if (wide_frame(relation))
+        {
+            continue;
+        }
+        wide_form_turned(&form, relation);
+        (void)khw_turning_case(&form, &stage);
+        unsigned long long first_twice = 0ULL;
+        unsigned long long second_twice = 0ULL;
+        unsigned long long pair_moved = 0ULL;
+        (void)wide_read_as(relation, turn, turn[1], turn[1], &first_twice);
+        (void)wide_read_as(relation, turn, turn[0], turn[0], &second_twice);
+        (void)wide_read_as(WIDE_PRODUCT, turn, turn[0], turn[1], &pair_moved);
+        const unsigned long long expected = stage.expected;
+        // the third source of the product reads the zero register as the seed has it. Either register of the pair
+        // adds a word that the host does not add
+        const unsigned long long third[2] = {(relation == WIDE_PRODUCT_ADD) ? expected : (expected + turn[0]),
+                                             wide_half(pair_moved + turn[1], WIDE_LOW)};
+        const unsigned long long answered[5][2] = {{expected, turn[0]},
+                                                   {expected, wide_half(first_twice, WIDE_LOW)},
+                                                   {wide_half(second_twice, WIDE_LOW), expected},
+                                                   {third[0], third[1]},
+                                                   {expected, expected}};
+        khw_wide_registers_read(&form, wide_settings_answered(&stage, answered), &stage);
+        const int product_add = (relation == WIDE_PRODUCT_ADD);
+        check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 4u) && (form.place[0] == WIDE_PLACE_ANSWER) &&
+                       (form.place[1] == WIDE_PLACE_FIRST) && (form.place[2] == WIDE_PLACE_SECOND) &&
+                       (form.place[3] == (product_add ? WIDE_PLACE_ADDED : KHW_PLACE_NONE)) && (form.first[3] == 64u) &&
+                       (form.type[3] == KHW_TYPE_REGISTER),
+                   product_add ? "registers: product_add reads its answer, its two words and the pair that it adds"
+                               : "registers: product reads its answer and its two words, the third source no place");
+    }
+    wide_form_turned(&form, WIDE_PRODUCT);
+    (void)khw_turning_case(&form, &stage);
+    const unsigned long long none[5][2] = {{1ULL, 2ULL}, {3ULL, 4ULL}, {5ULL, 6ULL}, {7ULL, 8ULL}, {9ULL, 9ULL}};
+    khw_wide_registers_read(&form, wide_settings_answered(&stage, none), &stage);
+    check_that((form.phase == KHW_PHASE_VOID) && (form.runs == 4u),
+               "registers: a wide form with no run at a place of its tuple reads void, its operands kept");
+    khw_round_emptied();
+}
+
+// The wide frame seeds of three seeds of nvcc's listing, over the frame forms of the part's .khw that the pass keeps.
+// `LDG.E.64 R6, [R8.64]` takes the address and the run past the offset of the kept load. Then its destination goes to
+// R6 and its offset to word 2. `STG.E.64 [R2.64], R4` takes the address and the offset of the kept store, and stores
+// R6. `IMAD.WIDE R2, R3, R4, R2` has the key of no frame form
+static void wide_frame_seeded_checked(void)
+{
+    unsigned long long low = 0x0000000408067981ULL;
+    unsigned long long high = 0x000ea2000c1e1b00ULL;
+    unsigned int relation = WIDE_RELATION_COUNT;
+    check_that(khw_wide_frame_seeded(&low, &high, &relation) && (relation == WIDE_LOAD) &&
+                   (low == 0x0000080402067981ULL) && (high == 0x000ea2000c1e1b00ULL),
+               "seeded frame: the wide load reads through the kept address at word 2, into R6");
+    low = 0x0000000402007986ULL;
+    high = 0x000fe2000c101b24ULL;
+    relation = WIDE_RELATION_COUNT;
+    check_that(khw_wide_frame_seeded(&low, &high, &relation) && (relation == WIDE_STORE) &&
+                   (low == 0x0000040604007986ULL) && (high == 0x000fe2000c101b24ULL),
+               "seeded frame: the wide store stores R6 through the kept address and offset");
+    low = 0x0000000302047225ULL;
+    high = 0x000fe200078e0005ULL;
+    relation = WIDE_RELATION_COUNT;
+    check_that(!khw_wide_frame_seeded(&low, &high, &relation) && (relation == WIDE_RELATION_COUNT) &&
+                   (low == 0x0000000302047225ULL) && (high == 0x000fe200078e0005ULL),
+               "seeded frame: a seed of the key of no frame form stays as it was");
+}
+
+// A wide frame form of `relation` at `low` and `high`, with the runs `first` to `last` as the turns found them, `runs`
+// of them
+static void wide_frame_form_turned(KhwAnswered *form, unsigned int relation, unsigned long long low,
+                                   unsigned long long high, const unsigned int *first, const unsigned int *last,
+                                   unsigned int runs)
+{
+    form_cleared(form);
+    form->low = low;
+    form->high = high;
+    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->wide = relation;
+    form->phase = KHW_PHASE_TURNED;
+    form->runs = runs;
+    for (unsigned int run = 0u; run < runs; run += 1u)
+    {
+        form->first[run] = first[run];
+        form->last[run] = last[run];
+        form->place[run] = KHW_PLACE_NONE;
+        form->type[run] = KHW_TYPE_REGISTER;
+    }
+}
+
+// The questions of the second stage of a wide frame form, two for each of its `count` runs with settings, pooled over
+// the turn case of `stage`. Each question answers its entry of `answered`, launched with the cases at `address`
+static unsigned int wide_frame_stage_answered(const KhwStaged *stage, unsigned int count,
+                                              const unsigned long long answered[][2], unsigned long long address)
+{
+    khw_round_emptied();
+    const unsigned int at = s_pooled;
+    for (unsigned int run = 0u; run < count; run += 1u)
+    {
+        for (unsigned int setting = 0u; setting < 2u; setting += 1u)
+        {
+            const unsigned int pooled = khw_pooled(KHW_PLACES, 0ULL, 0ULL, stage->word, 1u);
+            s_pool[pooled].outcome = RUN_ANSWERED;
+            s_pool[pooled].cases_address = address;
+            s_pool[pooled].answered[0] = answered[run][setting];
+        }
+    }
+    return at;
+}
+
+// The fields of a wide load, a wide store and a wide parameter over the frame forms of the part's .khw that the pass
+// keeps. The load is `LDG.E.64 R6, [R2.64+0x8]` as the wide frame round seeds it, and the store is
+// `STG.E.64 [R4.64+0x4], R6`. The parameter is `LDC.64 R6, c[0x0][0x160]`
+static void wide_frame_fields_checked(void)
+{
+    const unsigned long long address = 0x00007f0012345600ULL;
+    const unsigned int turn[WIDE_CASE_WORDS] = {WIDE_TURN_FIRST, WIDE_TURN_SECOND, ~WIDE_TURN_SECOND, ~WIDE_TURN_FIRST};
+    const unsigned long long load_expected = (unsigned long long)turn[2];
+    const unsigned long long store_expected = wide_pair(turn);
+    const unsigned long long parameter_expected = address & 0xffffffffULL;
+    unsigned long long kept_low = 0ULL;
+    unsigned long long kept_high = 0ULL;
+    unsigned int kept_first[KHW_RUNS];
+    unsigned int kept_last[KHW_RUNS];
+    unsigned int kept_place[KHW_RUNS];
+    unsigned int kept_type[KHW_RUNS];
+    const unsigned int kept =
+        khw_frame_runs_kept("frame.store", &kept_low, &kept_high, kept_first, kept_last, kept_place, kept_type);
+    int typed = (kept != 0u);
+    for (unsigned int run = 0u; run < kept; run += 1u)
+    {
+        typed = typed && (kept_type[run] == ((kept_first[run] == 24u) ? KHW_TYPE_ADDRESS : KHW_TYPE_REGISTER));
+    }
+    check_that(typed, "wide fields: the run of the address operand of the kept store is typed an address");
+
+    // the turn case and the answer that each question expects
+    KhwAnswered form;
+    KhwStaged stage;
+    static const unsigned int s_load_first[4] = {16u, 25u, 43u, 72u};
+    static const unsigned int s_load_last[4] = {23u, 27u, 45u, 72u};
+    wide_frame_form_turned(&form, WIDE_LOAD, 0x0000080402067981ULL, 0x000ea2000c1e1b00ULL, s_load_first, s_load_last,
+                           4u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
+    check_that(khw_turning_case(&form, &stage) && (stage.word[0][0] == WIDE_TURN_FIRST) &&
+                   (stage.word[0][1] == WIDE_TURN_SECOND) && (stage.count == 1u) && (stage.read_at == 0u) &&
+                   (stage.expected == load_expected),
+               "wide fields: the turn case of a wide load reads word 2 of the turn words in the low word");
+    RunQuestion asked;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
+    asked.cases_address = address;
+    KhwAnswered store_form = form;
+    store_form.wide = WIDE_STORE;
+    KhwStaged store_stage = stage;
+    store_stage.form = &store_form;
+    KhwAnswered parameter_form = form;
+    parameter_form.wide = WIDE_PARAMETER;
+    KhwStaged parameter_stage = stage;
+    parameter_stage.form = &parameter_form;
+    check_that((khw_stage_expected(&stage, &asked) == load_expected) &&
+                   (khw_stage_expected(&store_stage, &asked) == store_expected) &&
+                   (khw_stage_expected(&parameter_stage, &asked) == parameter_expected),
+               "wide fields: each question expects the host's record of the low word at its own cases' address");
+
+    // the address from the kept load, and the settings of the second stage
+    check_that(khw_wide_address_read(&form) && (form.runs == 4u) && (form.first[1] == 24u) && (form.last[1] == 31u) &&
+                   (form.place[1] == wide_frame_place_address(WIDE_LOAD)) && (form.type[1] == KHW_TYPE_ADDRESS) &&
+                   (form.first[0] == 16u) && (form.first[2] == 43u),
+               "wide fields: the address of a wide load is the field of the address operand of the kept load");
+    unsigned int settings[KHW_SETTINGS];
+    check_that((khw_run_settings(&form, 0u, 0u, settings) == 0u) && (khw_run_settings(&form, 1u, 1u, settings) == 0u),
+               "wide fields: no run of a wide frame form takes a setting in the first stage, nor its address");
+    // the offset run from bit 43 counts units of 8 bytes, and the seed reads at offset 8, one unit
+    check_that((khw_run_settings(&form, 1u, 2u, settings) == 2u) && (settings[0] == 1u) &&
+                   (settings[1] == (1u + WIDE_OFFSET_STEP)),
+               "wide fields: an offset run takes its own value and the value one step past it");
+    check_that((khw_run_settings(&form, 1u, 0u, settings) == 2u) && (settings[0] == WIDE_LOW_REGISTER) &&
+                   (settings[1] == khw_fixed_register("zero")),
+               "wide fields: each other run takes the low register of the pair and the zero register");
+
+    // the load: the destination, the offset, and a modifier that answers one word with both settings
+    const unsigned long long load_answered[3][2] = {
+        {load_expected, turn[0]}, {load_expected, 0ULL}, {load_expected, load_expected}};
+    khw_wide_frame_registers_read(&form, wide_frame_stage_answered(&stage, 3u, load_answered, address), &stage);
+    check_that((form.phase == KHW_PHASE_CLASSIFIED) && (form.runs == 3u) &&
+                   (form.place[0] == wide_frame_place_destination(WIDE_LOAD)) && (form.type[0] == KHW_TYPE_REGISTER) &&
+                   (form.place[1] == wide_frame_place_address(WIDE_LOAD)) &&
+                   (form.place[2] == wide_frame_place_offset(WIDE_LOAD)) && (form.type[2] == KHW_TYPE_IMMEDIATE),
+               "wide fields: a wide load reads its destination, its address and its offset");
+
+    // the store: the address from the kept store, the register that it stores and the offset
+    static const unsigned int s_store_first[3] = {26u, 32u, 43u};
+    static const unsigned int s_store_last[3] = {27u, 39u, 51u};
+    wide_frame_form_turned(&store_form, WIDE_STORE, 0x0000040604007986ULL, 0x000fe2000c101b24ULL, s_store_first,
+                           s_store_last, 3u);
+    (void)khw_turning_case(&store_form, &store_stage);
+    const int store_addressed = khw_wide_address_read(&store_form) && (store_form.runs == 3u) &&
+                                (store_form.first[0] == 24u) &&
+                                (store_form.place[0] == wide_frame_place_address(WIDE_STORE));
+    const unsigned long long store_answered[2][2] = {{store_expected, turn[0]}, {store_expected, turn[0]}};
+    khw_wide_frame_registers_read(&store_form, wide_frame_stage_answered(&store_stage, 2u, store_answered, address),
+                                  &store_stage);
+    check_that(store_addressed && (store_form.phase == KHW_PHASE_CLASSIFIED) && (store_form.runs == 3u) &&
+                   (store_form.place[1] == wide_frame_place_register(WIDE_STORE)) &&
+                   (store_form.place[2] == wide_frame_place_offset(WIDE_STORE)),
+               "wide fields: a wide store reads its address, the register that it stores and its offset");
+
+    // the parameter: no address, the destination at the cases' address of its question, and the offset in the bank
+    static const unsigned int s_parameter_first[2] = {16u, 41u};
+    static const unsigned int s_parameter_last[2] = {23u, 58u};
+    wide_frame_form_turned(&parameter_form, WIDE_PARAMETER, 0x00005800ff067b82ULL, 0x000e660000000a00ULL,
+                           s_parameter_first, s_parameter_last, 2u);
+    (void)khw_turning_case(&parameter_form, &parameter_stage);
+    const int parameter_unaddressed = !khw_wide_address_read(&parameter_form) && (parameter_form.runs == 2u);
+    const unsigned long long parameter_answered[2][2] = {{parameter_expected, turn[0]}, {parameter_expected, 0ULL}};
+    khw_wide_frame_registers_read(&parameter_form,
+                                  wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address),
+                                  &parameter_stage);
+    check_that(parameter_unaddressed && (parameter_form.phase == KHW_PHASE_CLASSIFIED) &&
+                   (parameter_form.place[0] == wide_frame_place_destination(WIDE_PARAMETER)) &&
+                   (parameter_form.place[1] == wide_frame_place_offset(WIDE_PARAMETER)) &&
+                   (parameter_form.type[1] == KHW_TYPE_CONSTANT),
+               "wide fields: a wide parameter has no address, and reads its destination and its offset in the bank");
+    wide_frame_form_turned(&parameter_form, WIDE_PARAMETER, 0x00005800ff067b82ULL, 0x000e660000000a00ULL,
+                           s_parameter_first, s_parameter_last, 2u);
+    khw_wide_frame_registers_read(
+        &parameter_form, wide_frame_stage_answered(&parameter_stage, 2u, parameter_answered, address + 0x100ULL),
+        &parameter_stage);
+    check_that(parameter_form.phase == KHW_PHASE_VOID,
+               "wide fields: a parameter that answers the address of other cases reads void");
+
+    // a load whose destination answers neither setting as the host does
+    wide_frame_form_turned(&form, WIDE_LOAD, 0x0000080402067981ULL, 0x000ea2000c1e1b00ULL, s_load_first, s_load_last,
+                           4u);
+    (void)khw_wide_address_read(&form);
+    const unsigned long long void_answered[3][2] = {{1ULL, 2ULL}, {load_expected, 0ULL}, {3ULL, 3ULL}};
+    khw_wide_frame_registers_read(&form, wide_frame_stage_answered(&stage, 3u, void_answered, address), &stage);
+    check_that(form.phase == KHW_PHASE_VOID, "wide fields: a wide load with no destination reads void");
+
+    // the cases of a question of a wide frame form, and of a product
+    khw_round_emptied();
+    const unsigned int frame_at = khw_staged_pooled(&stage, form.low, form.high);
+    KhwAnswered product;
+    KhwStaged product_stage;
+    wide_form_turned(&product, WIDE_PRODUCT);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &product_stage, .bytes = sizeof(product_stage), .val = 0);
+    (void)khw_turning_case(&product, &product_stage);
+    const unsigned int product_at = khw_staged_pooled(&product_stage, product.low, product.high);
+    check_that((s_pool[frame_at].word[0][2] == turn[2]) && (s_pool[frame_at].word[0][3] == turn[3]) &&
+                   (s_pool[product_at].word[0][2] == 0u) && (s_pool[product_at].word[0][3] == 0u),
+               "wide fields: a question of a wide frame form goes over the wide cases, and one of a product does not");
+    khw_round_emptied();
+}
+
+// The kernel that the arrangement reads: the first load at R0, the second at R7, the probe, the store of R7 and the
+// exit. The loads and the store are the frame forms of the part's .khw. The call arranges it plain, then for each half
+static void arranged_checked(void)
+{
+    static const unsigned long long s_text[5][2] = {{0x0000000402007981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000402077981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000700077210ULL, 0x004fca0007ffe0ffULL},
+                                                    {0x0000040704007986ULL, 0x000fe8000c101904ULL},
+                                                    {0x000000000000794dULL, 0x000fea0003800000ULL}};
+    static unsigned char s_arranged[KHW_PLACES * KHW_INSTRUCTION];
+    for (unsigned int place = 0u; place < 5u; place += 1u)
+    {
+        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_text[place][0]);
+        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_text[place][1]);
+    }
+    s_kernel_places = 5u;
+    s_probe_place = 2u;
+    khw_wide_put(WIDE_NONE);
+    khw_kernel_put(s_arranged);
+    check_that(EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_arranged, .other = s_kernel_text,
+                          .bytes = 5u * KHW_INSTRUCTION) == 0,
+               "arranged: the plain kernel stays as it was");
+    for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
+    {
+        khw_wide_put(half);
+        khw_kernel_put(s_arranged);
+        const unsigned long long first_low = khw_word_read(&s_arranged[0u], 0u);
+        const unsigned long long second_low = khw_word_read(&s_arranged[KHW_INSTRUCTION], 0u);
+        const unsigned long long store_low = khw_word_read(&s_arranged[3u * KHW_INSTRUCTION], 0u);
+        check_that((khw_run_read(first_low, 0ULL, 16u, 23u) == WIDE_LOW_REGISTER) &&
+                       (khw_run_read(second_low, 0ULL, 16u, 23u) == WIDE_HIGH_REGISTER),
+                   "arranged: the first load writes the low register of the pair, and the second the high");
+        check_that((khw_run_read(store_low, 0ULL, 32u, 39u) == wide_half_register(half)) &&
+                       ((first_low & ~(0xffULL << 16u)) == (s_text[0][0] & ~(0xffULL << 16u))) &&
+                       ((store_low & ~(0xffULL << 32u)) == (s_text[3][0] & ~(0xffULL << 32u))),
+                   (half == WIDE_LOW) ? "arranged: the store of the low half stores the low register, no bit else"
+                                      : "arranged: the store of the high half stores the high register, no bit else");
+    }
+    khw_wide_put(WIDE_NONE);
+    // a question of a wide form pooled through its stage, then one of a ladder form
+    KhwAnswered wide_form;
+    KhwAnswered plain_form;
+    KhwStaged wide_stage;
+    KhwStaged plain_stage;
+    wide_form_turned(&wide_form, WIDE_PRODUCT_ADD);
+    form_cleared(&plain_form);
+    plain_form.anchor = (unsigned int)LADDER_ADD;
+    plain_form.frame = (unsigned int)FRAME_RELATION_COUNT;
+    plain_form.wide = WIDE_RELATION_COUNT;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide_stage, .bytes = sizeof(wide_stage), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &plain_stage, .bytes = sizeof(plain_stage), .val = 0);
+    (void)khw_turning_case(&wide_form, &wide_stage);
+    (void)khw_turning_case(&plain_form, &plain_stage);
+    khw_round_emptied();
+    const unsigned int wide_at = khw_staged_pooled(&wide_stage, wide_form.low, wide_form.high);
+    const unsigned int plain_at = khw_staged_pooled(&plain_stage, plain_form.low, plain_form.high);
+    check_that(khw_run_read(khw_word_read(&s_pool[wide_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
+                   WIDE_LOW_REGISTER,
+               "arranged: a question of a wide form reads the low word in the wide kernel");
+    check_that(khw_run_read(khw_word_read(&s_pool[plain_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
+                   khw_run_read(s_text[3][0], 0ULL, 32u, 39u),
+               "arranged: a question of a ladder form after it reads the plain kernel");
+    khw_round_emptied();
+    s_kernel_places = 0u;
+    s_probe_place = 0u;
+}
+
 int program_main(int argc, char **argv)
 {
     static unsigned int s_plain_word[GATE_CASES][RUN_IN_WORDS];
@@ -165,7 +851,12 @@ int program_main(int argc, char **argv)
     khw_union_written();
     check_that(s_union_cases != 0u, "union: the union holds cases");
     window_checked();
+    wide_cases_checked();
     untied_checked();
+    wide_checked();
+    wide_frame_checked();
+    seeded_checked();
+    wide_registers_checked();
     s_plain.word = s_plain_word;
     s_plain.answered = s_plain_answered;
     s_guarded.word = s_guarded_word;
@@ -252,6 +943,17 @@ int program_main(int argc, char **argv)
         check_that(khw_machine_kept(argv[1]) && khw_predicates_kept(KHW_TURN_FIRST, &low, &high) &&
                        (low == s_seed_low[0]) && (high == s_listed_high[0]),
                    "kept: the machine file that the pass keeps gives P0 and PT");
+        // the fields of the instruction word from the part's .ksc beside its .khw
+        const size_t stem = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[1], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(s_ksc_path, sizeof(s_ksc_path));
+            mmgr_line_put_max(&buffer_line, argv[1], (stem > 4u) ? (stem - 4u) : stem);
+            mmgr_line_put(&buffer_line, ".ksc");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        arranged_checked();
+        wide_frame_seeded_checked();
+        wide_frame_fields_checked();
     }
     else
     {

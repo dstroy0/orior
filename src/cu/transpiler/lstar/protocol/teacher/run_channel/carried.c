@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // carried.c: the round carried: one question or many passed critical, carried by the carrier and answered
+#include "memoria_operor/memoria_operor.h"
 #include "run_channel_internal.h"
 
 unsigned long long run_channel_now(void)
@@ -218,7 +219,10 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
     char list_name[] = "questions.txt";
     // each process carries the questions from `first` on, and the next carries those after the first that it left
     // unanswered. The airlock reads the whole round once, before the first process. The gated list that it passes
-    // covers every process after, each with questions that it read
+    // covers every process after, each with questions that it read. Each question keeps its place in the round, and
+    // thus its name on the gated list. A round has at max RUN_QUESTIONS_MAX questions (run_channel_put_some), and no
+    // question of it faulted the part yet
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_faulted, .bytes = count, .val = 0);
     unsigned int first = 0u;
     int airlocked = 0;
     while (first < count)
@@ -233,6 +237,10 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
         int written = 1;
         for (unsigned int at = first; written && (at < count); at += 1u)
         {
+            if (s_faulted[at] != 0u)
+            {
+                continue;
+            }
             char code_name[RUN_NAME_MAX_LEN];
             char cases_name[RUN_NAME_MAX_LEN];
             char answers_name[RUN_NAME_MAX_LEN];
@@ -316,11 +324,17 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             return answered;
         }
         // every question the process answered, in order, up to the first it left unanswered: an answer is one the
-        // carrier passed after the round
+        // carrier passed after the round. A question that faulted the part ends the read
         unsigned int at = first;
         const unsigned int answered_before = answered;
+        unsigned int faulted = count;
+        unsigned int read = 0u;
         for (; at < count; at += 1u)
         {
+            if (s_faulted[at] != 0u)
+            {
+                continue;
+            }
             char answers_name[RUN_NAME_MAX_LEN];
             char code_name[RUN_NAME_MAX_LEN];
             char cases_name[RUN_NAME_MAX_LEN];
@@ -333,8 +347,16 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
                 break;
             }
             s_channel.carrier_clean = (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL);
+            s_channel.context_lost = 0;
+            read += 1u;
             run_channel_read(questions[at], answers_name, after);
             answered += (questions[at]->outcome == RUN_ANSWERED) ? 1u : 0u;
+            if (s_channel.context_lost != 0)
+            {
+                faulted = at;
+                at += 1u;
+                break;
+            }
         }
         // where a process did not end clean, the first question that it left unanswered ended it, and its ending is
         // its answer. Where a process ended clean, a question that it left waited on a refusal before it, and the call
@@ -366,12 +388,29 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             run_channel_halted(questions, at, count);
             return answered;
         }
-        if (at == first)
+        // the part faulted or hung on a question, and a clean refusal closed the line. The context of the process can
+        // be corrupt before the fault shows. Thus the call lets go of each answer that the process gave before the
+        // fault, and the next process carries those questions again from `first`. The faulted question keeps its
+        // refusal, and no process carries it again
+        if (faulted < count)
+        {
+            s_faulted[faulted] = 1u;
+            for (unsigned int before = first; before < faulted; before += 1u)
+            {
+                answered -= ((s_faulted[before] == 0u) && (questions[before]->outcome == RUN_ANSWERED)) ? 1u : 0u;
+            }
+            continue;
+        }
+        if ((read == 0u) && clean)
         {
             // a process that answered nothing and ended clean carried nothing, and the call does not carry the
             // questions after it again
-            for (; at < count; at += 1u)
+            for (at = first; at < count; at += 1u)
             {
+                if (s_faulted[at] != 0u)
+                {
+                    continue;
+                }
                 questions[at]->outcome = RUN_NO_CHANNEL;
                 run_channel_refused(questions[at], "the carrier answered none of the questions");
             }

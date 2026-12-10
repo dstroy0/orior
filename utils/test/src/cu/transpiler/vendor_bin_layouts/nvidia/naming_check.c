@@ -8,6 +8,9 @@
 //   Mark     A take form carries the vendor's mark on the operand at the relation's second word, in any bit order of
 //            the operands.
 //
+//   Wide     A wide form takes each qualifier whose reads hold its relation, in the order of the table. Its
+//            qualifiers are a result of two words and a read as unsigned words.
+//
 //   Flag     A run of one bit with no place prints nothing and stays past the operand count. A wider run with no
 //            place prints as a register.
 //
@@ -23,9 +26,21 @@
 //   Final    The final mode begins from the forms of the machine file as the pass found it. A form of the pass
 //            goes in beside them. Where the pass found no machine file, the machine begins with no form.
 //
+//   Gate     The gate's file holds the wide places of the kernel whole. These are the first load to the low
+//            register of the pair, and the store of that register. Their fields come from the frame forms of the
+//            machine file as the pass found it.
+//
+//   Qualified
+//            A frame form and a wide frame form take the qualifiers that the instruction set of the vendor gives
+//            their encoding. These come after the pieces of the name. A form of another relation takes none. Where
+//            the writer has no
+//            instruction set, no form takes any.
+//
 //     naming_check <mnemonics>
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/khw_machine_write_internal.h"
+#include "../../../../../../../includes/file_defs/khw/khw_machine_write/opening.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -100,6 +115,179 @@ static void check_text(const KhwForm *form, const char *expected, const char *wh
 
 static SassMachine s_test_machine;
 
+// The loads and the store of the vendor's instruction set, as the vendor gives them for the part. The fields are only
+// those that the forms below print and the qualifiers read. Row 4 of the memory table reads CONSTANT, and row 0 reads
+// WEAK, the default
+static const char s_vendor[] =
+    "REGISTERS\n"
+    "E \"noe\"=0 , \"E\"=1;\n"
+    "SEM \"CONSTANT\"=0 , \"WEAK\"=1 , \"STRONG\"=2 , \"MMIO\"=3;\n"
+    "SCO \"nosco\"=0 , \"CTA\"=1 , \"SM\"=2 , \"VC\"=3 , \"GPU\"=4 , \"SYS\"=5;\n"
+    "PRIVATE \"noprivate\"=0 , \"PRIVATE\"=1;\n"
+    "SZ_U8_S8_U16_S16_32_64 \"U8\"=0 , \"S8\"=1 , \"U16\"=2 , \"S16\"=3 , \"_32\"=4 , \"32\"=4 , \"_64\"=5 , "
+    "\"64\"=5;\n"
+    "\n"
+    "TABLES\n"
+    "\n"
+    "TABLES_mem_1\n"
+    "0 0 0 -> 4\n"
+    "1 0 0 -> 0\n"
+    ";\n"
+    "\n"
+    "CLASS \"ldg__sImmOffset\"\n"
+    "FORMAT PREDICATE @[!]Predicate(PT):Pg Opcode /E(\"noe\"):e /SZ_U8_S8_U16_S16_32_64(\"32\"):sz "
+    "/SEM(\"WEAK\"):sem /SCO(\"nosco\"):sco /PRIVATE(\"noprivate\"):private\n"
+    "Register:Rd\n"
+    "',' [ NonZeroRegister:Ra + SImm(24/0)*:Ra_offset ];\n"
+    "\n"
+    "OPCODES\n"
+    "        LDG =  0b100110000001;\n"
+    "\n"
+    "ENCODING\n"
+    "BITS_13_91_91_11_0_opcode=Opcode;\n"
+    "BITS_8_23_16_Rd=Rd;\n"
+    "BITS_8_31_24_Ra=Ra;\n"
+    "BITS_24_63_40_Ra_offset=Ra_offset;\n"
+    "BITS_1_72_72_e=e;\n"
+    "BITS_3_75_73_sz=sz;\n"
+    "BITS_4_80_77_mem=TABLES_mem_1(sem,sco,private);\n"
+    "\n"
+    "CLASS \"stg__sImmOffset\"\n"
+    "FORMAT PREDICATE @[!]Predicate(PT):Pg Opcode /E(\"noe\"):e /SZ_U8_S8_U16_S16_32_64(\"32\"):sz "
+    "/SEM(\"WEAK\"):sem /SCO(\"nosco\"):sco /PRIVATE(\"noprivate\"):private\n"
+    " [ NonZeroRegister:Ra + SImm(24/0)*:Ra_offset ]\n"
+    "','Register:Rb;\n"
+    "\n"
+    "OPCODES\n"
+    "        STG =  0b100110000110;\n"
+    "\n"
+    "ENCODING\n"
+    "BITS_13_91_91_11_0_opcode=Opcode;\n"
+    "BITS_8_31_24_Ra=Ra;\n"
+    "BITS_24_63_40_Ra_offset=Ra_offset;\n"
+    "BITS_8_39_32_Rb=Rb;\n"
+    "BITS_1_72_72_e=e;\n"
+    "BITS_3_75_73_sz=sz;\n"
+    "BITS_4_80_77_mem=TABLES_mem_1(sem,sco,private);\n"
+    "\n"
+    "CLASS \"ldc__RaRZ\"\n"
+    "FORMAT PREDICATE @[!]Predicate(PT):Pg Opcode /SZ_U8_S8_U16_S16_32_64(\"32\"):sz\n"
+    "Register:Rd\n"
+    "','C:Sa[UImm(5/0*):Sa_bank]*   [ZeroRegister(\"RZ\"):Ra + SImm(17/0)*:Ra_offset];\n"
+    "\n"
+    "OPCODES\n"
+    "        LDC =  0b101110000010;\n"
+    "\n"
+    "ENCODING\n"
+    "BITS_13_91_91_11_0_opcode=Opcode;\n"
+    "BITS_8_23_16_Rd=Rd;\n"
+    "BITS_5_58_54_Sc_bank,BITS_14_53_40_Sc_addr=ConstBankAddress2(Sa_bank,Ra_offset);\n"
+    "BITS_3_75_73_sz=sz;\n"
+    "\n";
+
+// The bits of the high word of a load or a store. Bit 72 is E, and bits 73 to 75 are the size. Bits 77 to 80 are the
+// row of the memory table
+#define NAMING_E (1ULL << 8u)
+#define NAMING_SIZE(choice_) ((unsigned long long)(choice_) << 9u)
+#define NAMING_MEMORY(row_) ((unsigned long long)(row_) << 13u)
+
+// Gate: the wide places of the kernel come from the frame forms of the found machine, which `found` holds after the
+// call. The kernel is the first load at R0, the second at R7, the probe, the store of R7 and the exit. The first load
+// to R6 and the store of R6 go in whole, as the kernel's places do. With no place after the probe, none goes in
+static void gate_checks(SassMachine *found)
+{
+    static const char s_found[] =
+        "forms 2\npart sm_86\nform LD register,address,immediate,register 0x0000000402077981 0x000ea8000c1e9900 "
+        "0:18-18:2;1:24-31:0;2:42-44:1;2:53-60:1;3:63-67:- frame.load 0 LD R1, [R2.64], 0x0, R0\n"
+        "form ST address,register,immediate 0x0000040704007986 0x000fe8000c101904 "
+        "8:12-15:-;0:24-31:-;1:32-34:1;2:42-51:0;2:53-60:0 frame.store 0 ST [R4.64], R7, 0x1\n";
+    static const char s_load_alone[] =
+        "forms 1\npart sm_86\nform LD register,address,immediate,register 0x0000000402077981 0x000ea8000c1e9900 "
+        "0:18-18:2;1:24-31:0;2:42-44:1;2:53-60:1;3:63-67:- frame.load 0 LD R1, [R2.64], 0x0, R0\n";
+    static const unsigned long long s_text[5][2] = {{0x0000000402007981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000402077981ULL, 0x000ea8000c1e9900ULL},
+                                                    {0x0000000700077210ULL, 0x004fca0007ffe0ffULL},
+                                                    {0x0000040704007986ULL, 0x000fe8000c101904ULL},
+                                                    {0x000000000000794dULL, 0x000fea0003800000ULL}};
+    KhwWide wide;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &wide, .bytes = sizeof(wide), .val = 0);
+    check_that(khw_machine_begun(found, (const unsigned char *)s_found, sizeof(s_found) - 1u, "sm_86") &&
+                   khw_wide_runs_read(found, &wide) && (wide.load_low == 0x0000000402077981ULL) &&
+                   (wide.load_first == 18u) && (wide.load_last == 18u) && (wide.store_first == 32u) &&
+                   (wide.store_last == 34u),
+               "gate: the runs are the destination of the frame.load form and the register of the frame.store form");
+    check_that(khw_machine_begun(found, (const unsigned char *)s_load_alone, sizeof(s_load_alone) - 1u, "sm_86") &&
+                   !khw_wide_runs_read(found, &wide),
+               "gate: a found machine with no frame.store form gives no runs");
+    for (unsigned int place = 0u; place < 5u; place += 1u)
+    {
+        const unsigned long long low = s_text[place][0];
+        const unsigned long long high = s_text[place][1];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION], .src = &low,
+                   .bytes = sizeof(low));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_kernel_text[(place * KHW_INSTRUCTION) + 8u], .src = &high,
+                   .bytes = sizeof(high));
+    }
+    s_kernel_places = 5u;
+    const KhwWide fields = {0x0000000402077981ULL, 16u, 23u, 32u, 39u};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+    check_that(
+        (khw_kernel_wide_store(&fields, 0u, 2u) == 2u) && (s_machine.forms == 2u) &&
+            (s_machine.form[0].low == 0x0000000402067981ULL) && (s_machine.form[0].high == 0x000ea8000c1e9900ULL) &&
+            (s_machine.form[1].low == 0x0000040604007986ULL) && (s_machine.form[1].high == 0x000fe8000c101904ULL),
+        "gate: the first load to R6 and the store of R6 go in whole");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+    check_that((khw_kernel_wide_store(&fields, 0u, 4u) == 0u) && (s_machine.forms == 0u) &&
+                   (khw_kernel_wide_store(&fields, 0u, KHW_PROBE_PLACE_NONE) == 0u) && (s_machine.forms == 0u),
+               "gate: with no place after the probe, no wide place goes in");
+    s_kernel_places = 0u;
+}
+
+// Qualified: a frame form and a wide frame form take the qualifiers that the vendor's instruction set gives their
+// encoding. The writer writes them after the pieces of the name. A form of another relation takes none. Where the
+// writer has no instruction set, no form takes any
+static void qualified_checks(void)
+{
+    static TablesSet s_tables;
+    check_that(tables_set_read(&s_tables, (const unsigned char *)s_vendor, sizeof(s_vendor) - 1u) &&
+                   (s_tables.count == 3u),
+               "qualified: the vendor's loads and store are read");
+    const HandRun load_runs[3] = {
+        {16u, 23u, 2u, KHW_TYPE_REGISTER}, {24u, 31u, 0u, KHW_TYPE_ADDRESS}, {40u, 63u, 1u, KHW_TYPE_IMMEDIATE}};
+    const unsigned long long load_low = 0x0000000002017981ULL;
+    KhwForm constant;
+    hand_form(&constant, "frame.load", load_low, NAMING_E | NAMING_SIZE(4u) | NAMING_MEMORY(4u), load_runs, 3u);
+    khw_tables_set(NULL);
+    check_text(&constant, "LD R1, [R2.64], 0x0", "qualified: with no instruction set a load takes no qualifier");
+    khw_tables_set(&s_tables);
+    check_text(&constant, "LD.E.CONSTANT R1, [R2.64], 0x0",
+               "qualified: a load of the constant row takes E and CONSTANT");
+    KhwForm word;
+    hand_form(&word, "frame.load", load_low, NAMING_E | NAMING_SIZE(4u) | NAMING_MEMORY(0u), load_runs, 3u);
+    check_text(&word, "LD.E R1, [R2.64], 0x0", "qualified: a load of the default row takes E alone");
+    KhwForm wide_load;
+    hand_form(&wide_load, "wide.load", 0x0000080002067981ULL, NAMING_E | NAMING_SIZE(5u) | NAMING_MEMORY(0u), load_runs,
+              3u);
+    check_text(&wide_load, "LD.E.64 R6, [R2.64], 0x8", "qualified: a wide load takes E and 64");
+    const HandRun store_runs[3] = {
+        {24u, 31u, 2u, KHW_TYPE_ADDRESS}, {32u, 39u, 1u, KHW_TYPE_REGISTER}, {40u, 63u, 0u, KHW_TYPE_IMMEDIATE}};
+    KhwForm wide_store;
+    hand_form(&wide_store, "wide.store", 0x0000000604007986ULL, NAMING_E | NAMING_SIZE(5u) | NAMING_MEMORY(0u),
+              store_runs, 3u);
+    check_text(&wide_store, "ST.E.64 [R4.64], R6, 0x0", "qualified: a wide store takes E and 64");
+    const HandRun parameter_runs[2] = {{16u, 23u, 1u, KHW_TYPE_REGISTER}, {40u, 53u, 0u, KHW_TYPE_CONSTANT}};
+    KhwForm wide_parameter;
+    hand_form(&wide_parameter, "wide.parameter", 0x0000000000067b82ULL, NAMING_SIZE(5u), parameter_runs, 2u);
+    check_text(&wide_parameter, "LD.64 R6, c[0x0][0x0]", "qualified: a wide parameter takes 64");
+    const HandRun add_runs[3] = {
+        {16u, 23u, 2u, KHW_TYPE_REGISTER}, {24u, 31u, 0u, KHW_TYPE_REGISTER}, {40u, 63u, 1u, KHW_TYPE_IMMEDIATE}};
+    KhwForm add;
+    hand_form(&add, "ladder.add", load_low, NAMING_E | NAMING_SIZE(4u) | NAMING_MEMORY(4u), add_runs, 3u);
+    check_text(&add, "IADD R1, R2, 0x0", "qualified: a form of a ladder relation takes no qualifier of the table");
+    khw_tables_set(NULL);
+    tables_set_freed(&s_tables);
+}
+
 int program_main(int count, char **words)
 {
     if (count < 2)
@@ -137,6 +325,26 @@ int program_main(int count, char **words)
     KhwForm swapped;
     hand_form(&swapped, "ladder.take", add_low, add_high | (1ULL << 8u), swapped_runs, 4u);
     check_text(&swapped, "IADD3 R7, -R0, R7", "and on the second word where it is first in the bits");
+
+    // The wide seed at the probe place. It writes R6 and reads R6 and R7, and adds the pair R6 at bits 64 to 71. The
+    // product reads the zero register there, with no place
+    const unsigned long long wide_low = 0x0000000706067225ULL;
+    const unsigned long long wide_high = 0x000fe200078e0006ULL;
+    const HandRun wide_runs[4] = {{16u, 23u, 2u, KHW_TYPE_REGISTER},
+                                  {24u, 31u, 0u, KHW_TYPE_REGISTER},
+                                  {32u, 39u, 1u, KHW_TYPE_REGISTER},
+                                  {64u, 71u, 3u, KHW_TYPE_REGISTER}};
+    KhwForm wide;
+    hand_form(&wide, "wide.product_add", wide_low, wide_high, wide_runs, 4u);
+    check_text(&wide, "IMAD.WIDE.U32 R6, R6, R7, R6",
+               "a wide product added to the pair is a multiply-add of two words, read as unsigned words");
+    const HandRun product_runs[4] = {{16u, 23u, 2u, KHW_TYPE_REGISTER},
+                                     {24u, 31u, 0u, KHW_TYPE_REGISTER},
+                                     {32u, 39u, 1u, KHW_TYPE_REGISTER},
+                                     {64u, 71u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
+    KhwForm product;
+    hand_form(&product, "wide.product", wide_low, (wide_high & ~0xffULL) | 0xffULL, product_runs, 4u);
+    check_text(&product, "IMUL.WIDE.U32 R6, R6, R7, RZ", "a wide product is a product of two words");
 
     // The lane form with its special register, a run of eight bits with no place, prints it as a register.
     const HandRun lane_runs[2] = {{16u, 23u, 0u, KHW_TYPE_REGISTER}, {72u, 79u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
@@ -307,6 +515,8 @@ int program_main(int count, char **words)
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),
                "final: where the pass found no machine file, the machine begins with no form, for the part");
+    gate_checks(&s_final_machine);
+    qualified_checks();
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "naming_check: ");

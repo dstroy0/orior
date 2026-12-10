@@ -170,6 +170,11 @@ FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
     {
         return FILE_PAGE_PUT_LARGER;
     }
+    // a file opened with no shadow is for reads alone, and no put changes it
+    if (paged->shadow[0] == '\0')
+    {
+        return FILE_PAGE_SHADOW_UNWRITTEN;
+    }
     // the put's bytes go after the shadow's, and the shadow starts new where it holds none
     const unsigned long long from = paged->shadow_used;
     const int written =

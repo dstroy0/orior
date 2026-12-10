@@ -41,6 +41,12 @@ static void *s_out = NULL;
 
 static size_t s_out_room = 0u;
 
+unsigned long long cubin_run_cases_address(void)
+{
+    // the device pointer is the address that the kernel reads as its first parameter, and a uintptr_t holds it
+    return (unsigned long long)(uintptr_t)s_in;
+}
+
 // The memory of the part at `*address`, `*room` bytes of it, grown to `needed`. The call gives it back and takes it
 // again where it is smaller, and keeps it where it is not. The cell outlasts each question and grows across them,
 // and the process alone holds its life: the persistent tier of the pool of the device. 0, or

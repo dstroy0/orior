@@ -115,6 +115,181 @@ int khw_store_is_guarded(void)
     return s_store_guarded;
 }
 
+// whether the questions pooled now go over wide cases (khw_wide_cases)
+static int s_wide_cases;
+
+void khw_wide_cases(int on)
+{
+    s_wide_cases = on;
+}
+
+// The wide arrangement of the kernel: the word of the answer that the store after the probe stores, or WIDE_NONE. It
+// also holds the key of the load, the destination field of the load and the register field of the store
+static unsigned int s_wide_half = WIDE_NONE;
+static unsigned long long s_load_key;
+static unsigned int s_load_first;
+static unsigned int s_load_bits;
+static unsigned int s_store_first;
+static unsigned int s_store_bits;
+
+// The field of the instruction word that covers the run at place `place` of the first frame form of `relation` in the
+// kept machine file, into `first` and `bits`. The encoding of the form goes into `low`. The result is 1, or 0 where
+// the form, its run or the field does not read
+static int khw_wide_field(unsigned int relation, unsigned int place, unsigned long long *low, unsigned int *first,
+                          unsigned int *bits)
+{
+    char named[64];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        mmgr_line_put(&buffer_line, FRAME_READS);
+        mmgr_line_put(&buffer_line, s_frame_text[relation]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    unsigned long long high = 0ULL;
+    unsigned int run_first = 0u;
+    unsigned int run_last = 0u;
+    char field[64];
+    return khw_frame_run_kept(named, place, low, &high, &run_first, &run_last) &&
+           khw_field_covering(run_first, run_last, field, sizeof(field), first, bits);
+}
+
+int khw_wide_put(unsigned int half)
+{
+    // the two fields stay read for the pass, as the machine file and the .ksc do
+    static int s_wide_fields_read;
+    s_wide_half = WIDE_NONE;
+    if ((half != WIDE_LOW) && (half != WIDE_HIGH))
+    {
+        return 1;
+    }
+    unsigned long long store_low = 0ULL;
+    s_wide_fields_read = s_wide_fields_read ||
+                         (khw_wide_field((unsigned int)FRAME_LOAD, frame_place_destination((unsigned int)FRAME_LOAD),
+                                         &s_load_key, &s_load_first, &s_load_bits) &&
+                          khw_wide_field((unsigned int)FRAME_STORE, frame_place_register((unsigned int)FRAME_STORE),
+                                         &store_low, &s_store_first, &s_store_bits));
+    if (!s_wide_fields_read)
+    {
+        return 0;
+    }
+    s_wide_half = half;
+    return 1;
+}
+
+unsigned int khw_wide_frame_kept(unsigned int relation, unsigned long long *low, unsigned long long *high,
+                                 unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type)
+{
+    if ((relation != (unsigned int)WIDE_LOAD) && (relation != (unsigned int)WIDE_STORE))
+    {
+        return 0u;
+    }
+    char named[64];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+        mmgr_line_put(&buffer_line, FRAME_READS);
+        mmgr_line_put(&buffer_line, s_frame_text[(relation == (unsigned int)WIDE_LOAD) ? FRAME_LOAD : FRAME_STORE]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    return khw_frame_runs_kept(named, low, high, first, last, place, type);
+}
+
+// The call arranges the listing seed from the first frame form of the load or the store in the kept machine file. It
+// does this where the seed has the key of that form. First, each field that a run of the form lies in comes from the
+// form. A run that no
+// field holds comes alone. Thus the seed reads and writes through the address and the offset of the kernel. Then the
+// pair goes in:
+//
+// - The load writes the low register of the pair, and its first offset run holds word 2. An offset run counts words,
+//   as the register pass reads it.
+// - The store stores the low register of the pair.
+int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, unsigned int *relation)
+{
+    static const unsigned int s_wide[2] = {(unsigned int)WIDE_LOAD, (unsigned int)WIDE_STORE};
+    const unsigned long long key = (1ULL << KHW_TURN_FIRST) - 1ULL;
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const unsigned int frame =
+            (s_wide[at] == (unsigned int)WIDE_LOAD) ? (unsigned int)FRAME_LOAD : (unsigned int)FRAME_STORE;
+        unsigned long long kept_low = 0ULL;
+        unsigned long long kept_high = 0ULL;
+        unsigned int first[KHW_RUNS];
+        unsigned int last[KHW_RUNS];
+        unsigned int place[KHW_RUNS];
+        unsigned int type[KHW_RUNS];
+        const unsigned int runs = khw_wide_frame_kept(s_wide[at], &kept_low, &kept_high, first, last, place, type);
+        if ((runs == 0u) || (((*low ^ kept_low) & key) != 0ULL))
+        {
+            continue;
+        }
+        unsigned long long seeded_low = *low;
+        unsigned long long seeded_high = *high;
+        unsigned int field_first[KHW_RUNS];
+        unsigned int field_bits[KHW_RUNS];
+        int fielded[KHW_RUNS];
+        for (unsigned int run = 0u; run < runs; run += 1u)
+        {
+            char field[64];
+            fielded[run] =
+                khw_field_covering(first[run], last[run], field, sizeof(field), &field_first[run], &field_bits[run]);
+            const unsigned int from = fielded[run] ? field_first[run] : first[run];
+            const unsigned int to = fielded[run] ? (field_first[run] + field_bits[run] - 1u) : last[run];
+            khw_run_write(&seeded_low, &seeded_high, from, to, khw_run_read(kept_low, kept_high, from, to));
+        }
+        const unsigned int pair_place =
+            (frame == (unsigned int)FRAME_LOAD) ? frame_place_destination(frame) : frame_place_register(frame);
+        int offset_written = (frame != (unsigned int)FRAME_LOAD);
+        for (unsigned int run = 0u; run < runs; run += 1u)
+        {
+            if ((place[run] == pair_place) && fielded[run])
+            {
+                khw_run_write(&seeded_low, &seeded_high, field_first[run], field_first[run] + field_bits[run] - 1u,
+                              WIDE_LOW_REGISTER);
+            }
+            else if (!offset_written && (place[run] == frame_place_number(frame)))
+            {
+                khw_run_write(&seeded_low, &seeded_high, first[run], last[run], WIDE_LOAD_WORD);
+                offset_written = 1;
+            }
+        }
+        *low = seeded_low;
+        *high = seeded_high;
+        *relation = s_wide[at];
+        return 1;
+    }
+    return 0;
+}
+
+// The kernel at `code` arranged for the wide half that khw_wide_put set. The first load is the first instruction before
+// the probe with the key of the load. Its destination goes to the low register of the pair. The store after the
+// probe stores the register of the half. The second load already writes the high register
+static void khw_wide_arranged(unsigned char *code)
+{
+    if ((s_wide_half == WIDE_NONE) || ((s_probe_place + 1u) >= s_kernel_places))
+    {
+        return;
+    }
+    const unsigned long long key = (1ULL << KHW_TURN_FIRST) - 1ULL;
+    for (unsigned int place = 0u; place < s_probe_place; place += 1u)
+    {
+        unsigned char *const load = &code[place * KHW_INSTRUCTION];
+        unsigned long long low = khw_word_read(load, 0u);
+        unsigned long long high = khw_word_read(load, 8u);
+        if (((low ^ s_load_key) & key) == 0ULL)
+        {
+            khw_run_write(&low, &high, s_load_first, s_load_first + s_load_bits - 1u, WIDE_LOW_REGISTER);
+            khw_word_write(load, 0u, low);
+            khw_word_write(load, 8u, high);
+            break;
+        }
+    }
+    unsigned char *const store = &code[(s_probe_place + 1u) * KHW_INSTRUCTION];
+    unsigned long long low = khw_word_read(store, 0u);
+    unsigned long long high = khw_word_read(store, 8u);
+    khw_run_write(&low, &high, s_store_first, s_store_first + s_store_bits - 1u, wide_half_register(s_wide_half));
+    khw_word_write(store, 0u, low);
+    khw_word_write(store, 8u, high);
+}
+
 // the kernel into `code`, as the part accepted it. Where the question is a predicate one, P0 guards the store after the
 // probe. The store then writes the second word of the probe where the predicate of the probe is true. Where it is not,
 // the store leaves the fill word of the record. P0 is false at the probe for every lane that reached it.
@@ -125,6 +300,7 @@ void khw_kernel_put(unsigned char *code)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code, .src = s_kernel_text,
                .bytes = (size_t)s_kernel_places * KHW_INSTRUCTION);
+    khw_wide_arranged(code);
     static unsigned int s_guard_first;
     static unsigned int s_guard_bits;
     static int s_guard_read;
@@ -231,10 +407,18 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
     question->place = (place < s_kernel_places)                  ? place
                       : (s_kernel_probe_place < s_kernel_places) ? s_kernel_probe_place
                                                                  : RUN_PLACE_NONE;
+    // a row holds its pair, then 0 in each word past it. While the wide cases are on, the words 2 and 3 are those of a
+    // wide frame case
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = question->word, .bytes = (size_t)count * sizeof(question->word[0]),
+               .val = 0);
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         question->word[each][0] = word[each][0];
         question->word[each][1] = word[each][1];
+        if (s_wide_cases)
+        {
+            wide_case_words(question->word[each]);
+        }
     }
     s_pool_question[at] = question;
     s_pool_settles[at] = 1u;

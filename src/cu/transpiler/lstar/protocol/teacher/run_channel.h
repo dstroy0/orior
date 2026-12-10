@@ -114,6 +114,9 @@ typedef struct
     // the address of the timer register that timed the launches, read through the BAR0 driver (bus_clock.c). 0 where
     // the driver's event timer timed them
     unsigned int clock_address;
+    // the device address that the carrier gave the cases, the first parameter of the launch. R keeps it with the
+    // answer. 0 where no launch answered, as in a dry run
+    unsigned long long cases_address;
     unsigned int outcome;
     // what the carrier reported where the outcome differs from RUN_ANSWERED
     char refused[128];

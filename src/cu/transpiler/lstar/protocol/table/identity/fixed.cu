@@ -15,9 +15,10 @@ static unsigned int fixed_opening_read(const char *ksc)
     static KscRow s_row;
     unsigned int from = 0u;
     ksc_read(&file, ksc);
+    KfileLinesWalk walk = {};
     for (unsigned int at = 0u; at < file.lines; at += 1u)
     {
-        if (ksc_row_read(file.line[at], "run", &s_row) &&
+        if (ksc_row_read(kfile_lines_line(&file, &walk, at), "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -27,6 +28,7 @@ static unsigned int fixed_opening_read(const char *ksc)
             from = (unsigned int)s_row.value;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&file);
     return from;
 }

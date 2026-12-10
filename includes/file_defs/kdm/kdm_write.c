@@ -85,9 +85,11 @@ static void kdm_costs_read(const char *path)
 {
     static KdmRow s_row;
     kdm_read(&s_file, path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; (at < s_file.lines) && (s_cost_row_count < KDM_ROWS); at += 1u)
     {
-        if (!kdm_row_read(s_file.line[at], &s_row) ||
+        const char *const line = kfile_lines_line(&s_file, &walk, at);
+        if ((line == NULL) || !kdm_row_read(line, &s_row) ||
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_row.chain, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
              sizeof(s_cost_rows[0].text)))
         {
@@ -116,6 +118,7 @@ static void kdm_costs_read(const char *path)
         }
         s_cost_row_count += 1u;
     }
+    kfile_lines_walk_end(&walk);
 }
 
 // the row `text` was in the last time, or NULL where nothing timed it

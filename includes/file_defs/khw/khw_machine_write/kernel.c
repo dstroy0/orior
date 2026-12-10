@@ -134,6 +134,97 @@ unsigned int khw_kernel_forms_store(void)
     return stored_count;
 }
 
+// the bits `first` to `last` of the instruction that `low` and `high` make, set to `value`
+static void kernel_run_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
+                             unsigned long long value)
+{
+    for (unsigned int bit = first; bit <= last; bit += 1u)
+    {
+        unsigned long long *const word = (bit < 64u) ? low : high;
+        const unsigned long long one = (value >> (bit - first)) & 1ULL;
+        *word = (*word & ~(1ULL << (bit % 64u))) | (one << (bit % 64u));
+    }
+}
+
+// The run at the tuple place `place` of the first form of `found` whose relation is `relation`. The encoding of the
+// form goes into `low`, and the first and last bit of the run into `first` and `last`. The result is 1, or 0 where no
+// form of that relation has an untied run at that place
+static int kernel_frame_run(const SassMachine *found, const char *relation, unsigned int place, unsigned long long *low,
+                            unsigned int *first, unsigned int *last)
+{
+    for (unsigned int at = 0u; at < found->forms; at += 1u)
+    {
+        const SassForm *const form = &found->form[at];
+        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation, .cap = sizeof(form->relation),
+                        .other = relation, .ci = EMBED_FALSE))
+        {
+            continue;
+        }
+        for (unsigned int run = 0u; run < form->runs; run += 1u)
+        {
+            if ((form->run[run].place == place) && !form->run[run].tied)
+            {
+                *low = form->low;
+                *first = form->run[run].first;
+                *last = form->run[run].last;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+int khw_wide_runs_read(const SassMachine *found, KhwWide *wide)
+{
+    unsigned long long store_low = 0ULL;
+    return kernel_frame_run(found, "frame.load", KERNEL_BLOB_LOAD_DESTINATION, &wide->load_low, &wide->load_first,
+                            &wide->load_last) &&
+           kernel_frame_run(found, "frame.store", KERNEL_BLOB_STORE_REGISTER, &store_low, &wide->store_first,
+                            &wide->store_last);
+}
+
+// The encoding `low` and `high`, stored in s_machine whole under the text of its encoding. That is how
+// khw_kernel_forms_store stores a place. The result is 1 where it went in, and 0 where the machine is full
+static unsigned int kernel_place_store(unsigned long long low, unsigned long long high)
+{
+    char text[KHW_NAME];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_put(&buffer_line, "0x");
+        mmgr_line_hex(&buffer_line, low, 16u);
+        mmgr_line_hex(&buffer_line, high, 16u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    SassForm *taken = NULL;
+    return sass_machine_take(&s_machine, text, low, high, &taken) ? 1u : 0u;
+}
+
+unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsigned int probe)
+{
+    if ((probe >= s_kernel_places) || ((probe + 1u) >= s_kernel_places))
+    {
+        return 0u;
+    }
+    const unsigned long long key = (1ULL << KHW_KEY_BITS) - 1ULL;
+    unsigned int stored = 0u;
+    for (unsigned int place = from; place < probe; place += 1u)
+    {
+        unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
+        unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        if (((low ^ wide->load_low) & key) == 0ULL)
+        {
+            kernel_run_write(&low, &high, wide->load_first, wide->load_last, KERNEL_BLOB_WIDE_REGISTER);
+            stored += kernel_place_store(low, high);
+            break;
+        }
+    }
+    unsigned long long low = khw_word_read(&s_kernel_text[(probe + 1u) * KHW_INSTRUCTION], 0u);
+    unsigned long long high = khw_word_read(&s_kernel_text[(probe + 1u) * KHW_INSTRUCTION], 8u);
+    kernel_run_write(&low, &high, wide->store_first, wide->store_last, KERNEL_BLOB_WIDE_REGISTER);
+    stored += kernel_place_store(low, high);
+    return stored;
+}
+
 // the runs of `answered_form` read from `text`, `answered_form->runs` of them:
 //   - three words a run: its first bit, its last, and its place with the character of its type after it, a register
 //     where none.

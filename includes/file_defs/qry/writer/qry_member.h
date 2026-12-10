@@ -48,6 +48,11 @@ extern "C"
     // where there is no run
     const char *qry_member_top(void);
 
+    // The path of the file whose name from the top of the tree is `name`, into `path`, which has room for `room`. In a
+    // run, the path is the run's top, then `/`, then `name`. With no run, the path is `name`, from the folder the
+    // process runs in. The result is 1, or 0 where the path does not fit
+    int qry_member_top_path(const char *name, char *path, size_t room);
+
     // this process made a member of the run of the .qry at `path`, in place of its old run. The result is its shared
     // memory, or NULL where no writer made it
     QryShared *qry_member_joined(const char *path);
@@ -135,6 +140,15 @@ extern "C"
     // free to write. The result is 1, or 0 where the file is neither the run's nor the disk's
     int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size);
 
+    // The file at `path` as the run stores it, whole in a file that pages open (file_paging.h). Its path goes into
+    // `whole`, which has room for `room`. Where the latest whole write of the file is a record that names a stream,
+    // and no addition follows it, the file is that stream. Else the call writes the file as qry_member_file_blob gives
+    // it into a new stream of the .qry. No record of the run names that stream.
+    //
+    // With no run, the file is the disk's, at `path`. The result is 1, or 0 where neither the run nor the disk holds
+    // the file, or where a path does not fit
+    int qry_member_file_stream(const char *path, char *whole, size_t room);
+
     // qry_member_file_blob, and the sequence of the record that holds the blob in `*time`. The sequence is 0 where
     // the call joined the blob into a cell, or where there is no run. A blob of a sequence stays where the run holds
     // it, and a reader finds it again by its sequence
@@ -146,6 +160,23 @@ extern "C"
     // ring holds goes into a stream of the .qry, and its record names the stream (QRY_HANDED). The result is the time
     // of the record, or 0 where the path is outside the top or the record did not go in
     unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size);
+
+    // The `size` bytes at `bytes`, handed to the run as the blob of `name`. This process writes them into a stream of
+    // the .qry. It then appends a record `@<name>` whose blob names the stream (QRY_HANDED). Thus no ring and no place
+    // of the records of the run holds the bytes. As the run ends, the writer places the bytes as a file only where
+    // `name` is a path under the top of the tree. The result is the time of the record, or 0 where the bytes or the
+    // record did not go in
+    unsigned long long qry_member_handed(const char *name, const void *bytes, unsigned long long size);
+
+    // A new stream of the .qry of the run, which this process writes. Its name goes into `stream`, which has room for
+    // `room`. Its path goes into `path`, which has room for `path_room`. No bytes go into it. The result is 1, or 0
+    // where there is no run or a room is too small
+    int qry_member_stream_named(char *stream, size_t room, char *path, size_t path_room);
+
+    // A record `@<name>` whose blob is `stream`, the name of a stream of the .qry that holds the file `name`
+    // (QRY_HANDED). The caller writes the stream first. The result is the time of the record, or 0 where it did not
+    // go in
+    unsigned long long qry_member_stream_handed(const char *name, const char *stream);
 
     // The `size` bytes at `bytes`, at max a record of half a ring, added at the end of the file at `path`. In a run,
     // the call appends them as a record of an addition to the file (QRY_ADDED). As the run ends, the file in its place
@@ -159,13 +190,14 @@ extern "C"
     // or 0 where the bytes did not go in
     unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size);
 
-    // The `size` bytes at `bytes`, appended critical as `:<name>`. The writer writes them to the path `<qry>:<name>` as
-    // it takes them. On Windows, that path is a named stream of the .qry of the run. On POSIX, it is a file beside the
-    // .qry with that name. This is for a program that reads its input only from the path of a file, as the
-    // disassembler of the vendor does.
+    // The `size` bytes at `bytes`, written by this process to the path `<qry>:<name>`. On Windows, that path is a named
+    // stream of the .qry of the run. On POSIX, it is a file beside the .qry with that name. No record of the run holds
+    // the bytes. This is for a program that reads its input only from the path of a file, as the disassembler of the
+    // vendor does.
     //
-    // The path of the stream goes into `path`, which has room for `room`. The result is the time of the record once the
-    // stream holds the bytes. It is 0 where the call cannot get the stream: no run, or a name with `/`, `\` or `:`
+    // The path of the stream goes into `path`, which has room for `room`. The result is the time of the write once the
+    // stream holds the bytes. It is 0 where the call cannot get the stream: no run, a name with `/`, `\` or `:`, or a
+    // write that failed
     unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,
                                            size_t room);
 

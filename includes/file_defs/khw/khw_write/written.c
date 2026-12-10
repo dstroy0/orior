@@ -193,11 +193,18 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
 }
 
 // the relation that `form` answered, as the answers and the working set write it, into `written` of `room` bytes. It
-// is `ladder.<anchor>` or `frame.<relation>`. Where `with_reading` is not 0, the read of the frame comes after a dot.
-// The text
+// is `wide.<relation>`, `ladder.<anchor>` or `frame.<relation>`. Where `with_reading` is not 0, the read of the frame
+// comes after a dot. The text
 const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room)
 {
-    if (answered->frame == (unsigned int)FRAME_RELATION_COUNT)
+    if (khw_form_is_wide(answered))
+    {
+        VerbaLinea buffer_line = mmgr_line_over(written, room);
+        mmgr_line_put(&buffer_line, WIDE_READS);
+        mmgr_line_put(&buffer_line, s_wide_text[answered->wide]);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    else if (answered->frame == (unsigned int)FRAME_RELATION_COUNT)
     {
         VerbaLinea buffer_line = mmgr_line_over(written, room);
         mmgr_line_put(&buffer_line, KHW_READS_LADDER);

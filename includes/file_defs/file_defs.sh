@@ -13,6 +13,8 @@ FILE_DEFS=("$FILE_DEFS_SOURCE"/qry/writer/qry_member.c
     "$FILE_DEFS_SOURCE"/qry/qry_read.c "$FILE_DEFS_SOURCE"/../parsers/who.c
     "$FILE_DEFS_SOURCE"/../../src/cu/transpiler/lstar/protocol/table_text.c
     "$FILE_DEFS_SOURCE"/krep/krep_records/*.c "$FILE_DEFS_SOURCE"/kfile_lines/kfile_lines.c
+    "$FILE_DEFS_SOURCE"/../file_paging/file_paging_edit.c "$FILE_DEFS_SOURCE"/../file_paging/file_paging_index.c
+    "$FILE_DEFS_SOURCE"/../file_paging/file_paging_lines.c
     "$FILE_DEFS_SOURCE"/kqr/kqr_record/*.c
     "$FILE_DEFS_SOURCE"/ksc/ksc.c "$FILE_DEFS_SOURCE"/kdm/kdm.c "$FILE_DEFS_SOURCE"/krf/krf.c
     "$FILE_DEFS_SOURCE"/ksg/ksg_seal.c "$FILE_DEFS_SOURCE"/ksg/ksg_writing.c)

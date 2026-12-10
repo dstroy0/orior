@@ -456,6 +456,7 @@ int program_main(int count, char **words)
     s_resolved.identity = identity_of("00000000000000aa 12 0 0 0 3 00000000000000bb");
     kqr_store(&s_record, &s_resolved);
     s_resolved.identity = identity_of("00000000000000f0 12 0 0 0 2 00000000000000bb");
+    s_resolved.cases_address = 0x00007f0012345600ULL;
     const Who put = WHO_HERE;
     kqr_store_by(&s_record, &s_resolved, put);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
@@ -486,6 +487,11 @@ int program_main(int count, char **words)
                "a query stored that did not time out retains its answer");
     identity = identity_of("00000000000000f0 12 0 0 0 2 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.word[1] == 9ULL), "a new query is stored");
+    check_that((s_found.words == 2u) && (s_found.cases_address == 0x00007f0012345600ULL),
+               "with the address of its cases after the word of every case");
+    identity = identity_of("00000000000000ad 12 0 0 0 2 00000000000000bb");
+    check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.cases_address == 0ULL),
+               "and a query stored with no address of its cases reads 0 there");
     check_that(kqr_sample_read(&s_record, 2u, &s_sample) && s_sample.launched && (s_sample.least == 2ULL) &&
                    (s_sample.max == 5ULL),
                "a sample is read back with its launches' least and max");
@@ -519,6 +525,10 @@ int program_main(int count, char **words)
     check_that(kqr_write(&s_record, path) == 1, "the record is written as records");
     check_that(written_from(path, key), "its bytes are linked to the rows they were written from");
     check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 1, "and read back");
+    identity = identity_of("00000000000000f0 12 0 0 0 2 00000000000000bb");
+    check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.words == 2u) &&
+                   (s_found.cases_address == 0x00007f0012345600ULL),
+               "the address of the cases of a query is read back with it");
     text = rendered(&s_record, &size, 1u);
     char put_code[WHO_CODE_CHARACTERS + 1u];
     who_code(put, put_code, sizeof(put_code));
@@ -561,8 +571,8 @@ int program_main(int count, char **words)
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = put_line, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL) &&
             (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "answers 7 9\nsample 00000000000000f1", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .ci = EMBED_FALSE) != NULL),
+                        .other = "answers 7 9 7f0012345600\nsample 00000000000000f1",
+                        .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
         "that who's code the who the run's records were put by, one who over them all");
     check_that(
         (text != NULL) &&

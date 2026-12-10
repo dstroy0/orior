@@ -127,7 +127,8 @@ typedef struct
 } FilePageLines;
 
 // the file at `path` open as `paged`, its shadow at `shadow`, every cell taken for `owner`. Its index has its first
-// start and has not read. The caller reads it through file_paging_index_read (file_paging_index.c)
+// start and has not read. The caller reads it through file_paging_index_read. An empty `shadow` opens the file for
+// reads alone, and each put gives FILE_PAGE_SHADOW_UNWRITTEN (file_paging_index.c)
 FilePageAnswer file_paging_open(const FilePagingOpenCfg *args);
 // the index of `paged` read a chunk at a time to the file's end, or until its `cancel` is 1. The read holds a pass
 // of the pool between chunks. It ends where the pool refuses a pass (file_paging_index.c)

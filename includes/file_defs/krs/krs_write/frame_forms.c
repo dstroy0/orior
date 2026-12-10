@@ -31,22 +31,42 @@ static inline int frame_forms_text_order(const char *left, const char *right, si
     return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
 }
 
-// The max rows the table contains, and the max places a row gives a form's parameters.
-#define KRS_FRAME_ROWS 32u
+// 1 where `relation` starts with the frame's name or the wide relations' name, as khw_write writes them
+int krs_frame_relation(const char *relation)
+{
+    static const char *const s_named[] = {KRS_READS_FRAME, KRS_READS_WIDE};
+    for (unsigned int each = 0u; each < (unsigned int)(sizeof(s_named) / sizeof(s_named[0])); each += 1u)
+    {
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = s_named[each], .ci = EMBED_FALSE))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The max rows the table contains, the max places a row gives a form's parameters, and the longest qualifiers that a
+// row gives.
+#define KRS_FRAME_ROWS 64u
 
 #define KRS_FRAME_PLACES 8u
+
+#define KRS_FRAME_QUALIFIERS 32u
 
 // The max form lines a ruleset gives, and the longest line.
 #define KRS_FRAME_GIVEN_MAX 256u
 
 #define KRS_FRAME_LINE (KRS_FRAME_TEXT * 2u)
 
-// One row of the table: the relation and the schema's form the writer writes it as. The row also holds the place of
-// the relation's tuple each of the form's parameters takes, in the parameters' order.
+// One row of the table: the relation and the schema's form the writer writes it as. The row also holds the qualifiers
+// that the mnemonic of the form holds past its first dot, `-` for any. It also holds the place of the relation's tuple
+// that each of the form's parameters takes, in the parameters' order.
 typedef struct
 {
     char relation[KRS_FRAME_RELATION];
     char form[KRS_NAME];
+    char qualifiers[KRS_FRAME_QUALIFIERS];
     unsigned int place[KRS_FRAME_PLACES];
     unsigned int places;
 } KrsFrameRow;
@@ -97,7 +117,7 @@ unsigned int krs_frame_read(const char *path)
         return 0u;
     }
     char line[1024];
-    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)) && (s_rows < KRS_FRAME_ROWS))
+    while (line_read(file_bytes, file_size, &file_at, line, sizeof(line)))
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\r\n")] = '\0';
@@ -108,15 +128,21 @@ unsigned int krs_frame_read(const char *path)
         // each tab reached through the line itself, which the loop writes
         const char *const form_found =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
-        if (form_found == NULL)
+        const char *const qualifiers_found = (form_found != NULL)
+                                                 ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form_found + 1,
+                                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t')
+                                                 : NULL;
+        if (qualifiers_found == NULL)
         {
             continue;
         }
         char *const form = &line[form_found - line];
+        char *const qualifiers = &line[qualifiers_found - line];
         *form = '\0';
+        *qualifiers = '\0';
         // The places column can be empty, a form of no parameters, and a line can end before it.
-        const char *const places_found =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = form + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
+        const char *const places_found = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = qualifiers + 1,
+                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\t');
         char *const places = (places_found != NULL) ? &line[places_found - line] : NULL;
         if (places != NULL)
         {
@@ -128,15 +154,41 @@ unsigned int krs_frame_read(const char *path)
         {
             continue;
         }
+        // The table refuses a row past its count, or a column past its bound, and reads no row.
+        if ((s_rows == KRS_FRAME_ROWS) ||
+            (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
+             KRS_FRAME_RELATION) ||
+            (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = form + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
+             KRS_NAME) ||
+            (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qualifiers + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
+             KRS_FRAME_QUALIFIERS))
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  orior_krs_write: ");
+            mmgr_line_put(output_line, path);
+            mmgr_line_put(output_line, ": the row of ");
+            mmgr_line_put(output_line, line);
+            mmgr_line_put(output_line,
+                          (s_rows == KRS_FRAME_ROWS) ? " is past the count of rows" : " has a column past its bound");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+            s_rows = 0u;
+            return 0u;
+        }
         KrsFrameRow *const row = &s_row[s_rows];
         {
             VerbaLinea buffer_line = mmgr_line_over(row->relation, sizeof(row->relation));
-            mmgr_line_put_max(&buffer_line, line, (size_t)((int)(sizeof(row->relation) - 1u)));
+            mmgr_line_put(&buffer_line, line);
             (void)mmgr_line_finish(&buffer_line);
         }
         {
             VerbaLinea buffer_line = mmgr_line_over(row->form, sizeof(row->form));
-            mmgr_line_put_max(&buffer_line, form + 1, (size_t)((int)(sizeof(row->form) - 1u)));
+            mmgr_line_put(&buffer_line, form + 1);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(row->qualifiers, sizeof(row->qualifiers));
+            mmgr_line_put(&buffer_line, qualifiers + 1);
             (void)mmgr_line_finish(&buffer_line);
         }
         row->places = 0u;
@@ -178,13 +230,46 @@ static unsigned int frame_places_count(const char *text)
     return count;
 }
 
-// Return 1 if `row` names `form`: the row is of the form's relation, and its places are as many as the form's text
-// contains.
+// Return 1 if the qualifiers of `row` fit the mnemonic of `text`. The row's `-` fits each mnemonic. Other qualifiers
+// fit where they are the same as the mnemonic past its first dot. A mnemonic with no dot has empty qualifiers. A guard
+// before the mnemonic is not part of the mnemonic.
+static int frame_qualifiers_fit(const KrsFrameRow *row, const char *text)
+{
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->qualifiers, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-",
+                   .ci = EMBED_FALSE))
+    {
+        return 1;
+    }
+    const char *mnemonic = text;
+    if (mnemonic[0] == '@')
+    {
+        const char *const space =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ' ');
+        mnemonic = (space != NULL) ? (space + 1) : "";
+    }
+    const size_t length =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = mnemonic, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
+    const char *const dot = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mnemonic, .cap = length, .byte = '.');
+    const char *const qualifiers = (dot != NULL) ? (dot + 1) : &mnemonic[length];
+    // the dot is inside the mnemonic, and the qualifiers end where the mnemonic ends
+    const size_t qualifiers_length = (size_t)(&mnemonic[length] - qualifiers);
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->qualifiers, .cap = PLATFORM_TEXT_TO_TERMINATOR) !=
+        qualifiers_length)
+    {
+        return 0;
+    }
+    return (qualifiers_length == 0u) ||
+           (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = qualifiers, .cap = qualifiers_length,
+                       .other = row->qualifiers, .ci = EMBED_FALSE) >= qualifiers_length);
+}
+
+// Return 1 if `row` names `form`. The row is of the relation of the form, and its qualifiers fit the mnemonic of the
+// form. Its places are as many as the text of the form contains.
 static int frame_row_fits(const KrsFrameRow *row, const KrsFrameForm *form)
 {
     return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row->relation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = form->relation, .ci = EMBED_FALSE)) &&
-           (row->places == frame_places_count(form->text));
+           frame_qualifiers_fit(row, form->text) && (row->places == frame_places_count(form->text));
 }
 
 // Return the first row that names `form`, or NULL if none does.

@@ -39,11 +39,33 @@ static void lng_check_read(const char *path)
     }
 }
 
+// every line of `file`, read from `path`, copied into `lines` (kfile_lines_table), or the run ended where a line does
+// not read. The caller frees `lines` before its function returns
+static void lng_check_lines(KfileLines *file, const char *path, KfileLineTable *lines)
+{
+    if (!kfile_lines_table(file, lines))
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "lng_check: the lines of ");
+            mmgr_line_put(&engine_note.line, path);
+            mmgr_line_put(&engine_note.line, " could not be read");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        platform_process_ended(2);
+    }
+}
+
 // the table at `path` read into `table`, the defects of its form appended to `defects`
 static void lng_check_table(const char *path, LngTable *table, LngList *defects)
 {
     lng_check_read(path);
-    lng_table_read((const char *const *)s_file.line, s_file.lines, table, defects);
+    KfileLineTable lines = {0};
+    lng_check_lines(&s_file, path, &lines);
+    lng_table_read(lines.line, lines.lines, table, defects);
+    kfile_line_table_free(&lines);
 }
 
 // The words of one file, `file_used`, against `table` for the file at `path`, each defect appended to `defects`.
@@ -74,11 +96,15 @@ int program_main(int argc, char **argv)
     // each anchor a row names is an anchor of the ladder, the text of an `anchor_(NAME, "text"` of ladder.h
     LngList ladder_anchors = {NULL, 0u, 0u};
     lng_check_read(LNG_LADDER);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
+        const char *const text_line = kfile_lines_line(&s_file, &walk, line);
         const char *const opened =
-            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_file.line[line], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "anchor_(", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+            (text_line == NULL)
+                ? NULL
+                : EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "anchor_(", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
         const char *const quote = (opened != NULL) ? EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = opened,
                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '"')
                                                    : NULL;
@@ -98,6 +124,7 @@ int program_main(int argc, char **argv)
             lng_list_free(&text);
         }
     }
+    kfile_lines_walk_end(&walk);
     for (unsigned int row = 0u; row < table.rows; row += 1u)
     {
         const char *const anchor = lng_cell(&table, row, "anchor");
@@ -128,8 +155,10 @@ int program_main(int argc, char **argv)
     lng_check_read(LNG_SCHEMA);
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        lng_schema_forms(s_file.line[line], &used_names);
+        const char *const text_line = kfile_lines_line(&s_file, &walk, line);
+        lng_schema_forms((text_line != NULL) ? text_line : "", &used_names);
     }
+    kfile_lines_walk_end(&walk);
     for (unsigned int name = 0u; name < used_names.count; name += 1u)
     {
         LngList words = {NULL, 0u, 0u};
@@ -160,7 +189,10 @@ int program_main(int argc, char **argv)
     for (unsigned int at = 0u; at < rulesets.count; at += 1u)
     {
         kfile_lines_read(&s_file, rulesets.text[at]);
-        lng_ruleset_words(rulesets.text[at], (const char *const *)s_file.line, s_file.lines, &file_used);
+        KfileLineTable lines = {0};
+        lng_check_lines(&s_file, rulesets.text[at], &lines);
+        lng_ruleset_words(rulesets.text[at], lines.line, lines.lines, &file_used);
+        kfile_line_table_free(&lines);
         lng_check_file_words(&table, rulesets.text[at], &file_used, &used, &defects);
     }
     for (unsigned int at = 0u; at < kscs.count; at += 1u)
@@ -186,11 +218,15 @@ int program_main(int argc, char **argv)
     size_t joined = 0u;
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        joined = verba_textus.put(&(VerbaTextusCfg){
-            .out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = joined, .text = s_file.line[line]});
+        const char *const text_line = kfile_lines_line(&s_file, &walk, line);
+        joined = verba_textus.put(&(VerbaTextusCfg){.out = s_text_bytes,
+                                                    .cap = sizeof(s_text_bytes),
+                                                    .at = joined,
+                                                    .text = (text_line != NULL) ? text_line : ""});
         joined = verba_littera.ch(
             &(VerbaLitteraCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = joined, .ch = '\n'});
     }
+    kfile_lines_walk_end(&walk);
     (void)verba_finis.finish(&(VerbaFinisCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = joined});
     LngList listed[3] = {{NULL, 0u, 0u}, {NULL, 0u, 0u}, {NULL, 0u, 0u}};
     static const char *const s_listed_type[3] = {"doing", "gluing", "thing"};
@@ -294,7 +330,10 @@ int program_main(int argc, char **argv)
         const int proven = kfile_lines_read(&s_proof, proof_path.text[0]);
         if (proven)
         {
-            lng_theorem_names((const char *const *)s_proof.line, s_proof.lines, &theorems);
+            KfileLineTable lines = {0};
+            lng_check_lines(&s_proof, proof_path.text[0], &lines);
+            lng_theorem_names(lines.line, lines.lines, &theorems);
+            kfile_line_table_free(&lines);
         }
         lng_target_proofs(read, name, proof_path.text[0], proven ? &theorems : NULL, &findings);
         lng_list_free(&theorems);
@@ -389,7 +428,8 @@ int program_main(int argc, char **argv)
     kfile_lines_read(&s_file, LNG_FORMS);
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        const char *const text_line = s_file.line[line];
+        const char *const read_line = kfile_lines_line(&s_file, &walk, line);
+        const char *const text_line = (read_line != NULL) ? read_line : "";
         const char *const equals =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text_line, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '=');
         if ((!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = text_line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -418,6 +458,7 @@ int program_main(int argc, char **argv)
         lng_list_free(&cut);
         lng_list_add(&form_texts, equals + 1);
     }
+    kfile_lines_walk_end(&walk);
     lng_form_findings(&table, &form_names, &form_texts, &findings);
     lng_hol_check(&table, &hol, &defects, &findings);
     lng_asm_check(&asm_table, &defects, &findings);

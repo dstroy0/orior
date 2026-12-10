@@ -40,9 +40,10 @@ int cubin_run_clock_open(const char *machine_path)
     int named = 0;
     if (ksc_read(&file, ksc))
     {
+        KfileLinesWalk walk = {0};
         for (unsigned int at = 0u; !named && (at < file.lines); at += 1u)
         {
-            if (ksc_row_read(file.line[at], "run", &s_row) &&
+            if (ksc_row_read(kfile_lines_line(&file, &walk, at), "run", &s_row) &&
                 (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "answers", .ci = EMBED_FALSE)) &&
                 (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -53,6 +54,7 @@ int cubin_run_clock_open(const char *machine_path)
                 named = 1;
             }
         }
+        kfile_lines_walk_end(&walk);
     }
     ksc_free(&file);
     if (!named)

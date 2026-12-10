@@ -16,7 +16,7 @@ int krf_read(KrfFile *file, const char *path)
     return kfile_lines_read(file, path);
 }
 
-int krf_write_by(const KrfFile *file, const char *path, Who who)
+int krf_write_by(KrfFile *file, const char *path, Who who)
 {
     return kfile_lines_write_by(file, path, who);
 }
@@ -155,40 +155,39 @@ int krf_removed_by(const char *path, const char *type, const char *reason, const
     }
     char query[KRF_QUERY];
     krf_query_named(query, sizeof(query));
-    char **const lines =
-        (count == 0u) ? NULL : platform_cell_cleared(count, sizeof(char *), platform_place_g_program_owner, 0);
-    int made = (count == 0u) || (lines != NULL);
-    for (unsigned int at = 0u; made && (at < count); at += 1u)
+    // the removal lines, in one table sized at the count of the rows and the longest of them
+    const size_t fixed =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "removed ", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 4u;
+    size_t longest = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
         const size_t length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "removed ", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 4u;
-        lines[at] = platform_cell_taken(length, platform_place_g_program_owner, 0);
-        made = lines[at] != NULL;
-        if (made)
-        {
-            VerbaLinea buffer_line = mmgr_line_over(lines[at], length);
-            mmgr_line_put(&buffer_line, "removed ");
-            mmgr_line_put(&buffer_line, type);
-            mmgr_line_put(&buffer_line, " ");
-            mmgr_line_put(&buffer_line, query);
-            mmgr_line_put(&buffer_line, " ");
-            mmgr_line_put(&buffer_line, reason);
-            mmgr_line_put(&buffer_line, " ");
-            mmgr_line_put(&buffer_line, rows[at]);
-            (void)mmgr_line_finish(&buffer_line);
-        }
+            fixed + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rows[at], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        longest = (length > longest) ? length : longest;
     }
-    const unsigned int put = made ? kfile_lines_put_by(&file, file.lines, (const char *const *)lines, count, who) : 0u;
-    const int written = made && ((put != 0u) || (count == 0u)) && kfile_lines_write_by(&file, path, who);
-    for (unsigned int at = 0u; (lines != NULL) && (at < count); at += 1u)
+    KfileLineTable lines = {0};
+    int made = kfile_line_table_taken(&lines, count, longest);
+    char line[KFILE_LINE_BYTES];
+    for (unsigned int at = 0u; made && (at < count); at += 1u)
     {
-        platform_cell_released(lines[at], platform_place_g_program_owner);
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "removed ");
+        mmgr_line_put(&buffer_line, type);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_put(&buffer_line, query);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_put(&buffer_line, reason);
+        mmgr_line_put(&buffer_line, " ");
+        mmgr_line_put(&buffer_line, rows[at]);
+        (void)mmgr_line_finish(&buffer_line);
+        made = mmgr_line_ok(&buffer_line) && kfile_line_table_add(&lines, line);
     }
-    platform_cell_released(lines, platform_place_g_program_owner);
+    const unsigned int put = made ? kfile_lines_put_by(&file, file.lines, lines.line, count, who) : 0u;
+    const int written = made && ((put != 0u) || (count == 0u)) && kfile_lines_write_by(&file, path, who);
+    kfile_line_table_free(&lines);
     kfile_lines_free(&file);
     return written;
 }

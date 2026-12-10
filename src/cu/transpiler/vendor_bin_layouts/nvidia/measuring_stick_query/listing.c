@@ -49,9 +49,9 @@ int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const voi
     return 1;
 }
 
-// `count` runs at `runs`, read by the vendor as one raw run. The call passes them to the writer of the run as the
-// stream of the reader of the .qry (qry_streamed). It points the disassembler at that stream, and runs it over it. It
-// stores everything that it printed in the output of the reader, and passes it to the run as the trace of the cross.
+// `count` runs at `runs`, read by the vendor as one raw run. The call writes them into the stream of the reader of the
+// .qry (qry_member_streamed). It points the disassembler at that stream, and runs it over it. It stores everything that
+// it printed in the output of the reader, and hands it to the run as the trace of the cross.
 //
 // Only the writer of the run writes a file. The return is 0 where the disassembler ended clean, 1 where it did not,
 // and -1 where it could not run
@@ -117,7 +117,8 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - vendor_began);
     reader->output_size =
         (answer.output_bytes < reader->output_room) ? answer.output_bytes : (reader->output_room - 1ULL);
-    // what the vendor printed of the run, the cross's trace (qry_member.h)
+    // What the vendor printed of the run, the cross's trace. A stream of the .qry holds it, and the record
+    // `@run_<reader>_<call>` names that stream (qry_member_handed). Thus the records of the run hold no trace bytes
     if (qry_member_run() != NULL)
     {
         char name[64];
@@ -129,7 +130,7 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
             mmgr_line_decimal(&buffer_line, reader->calls, 1u);
             (void)mmgr_line_finish(&buffer_line);
         }
-        qry_member_append(name, reader->output, reader->output_size, QRY_ORDINARY);
+        (void)qry_member_handed(name, reader->output, reader->output_size);
     }
     return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
 }

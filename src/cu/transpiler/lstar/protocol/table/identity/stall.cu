@@ -596,9 +596,11 @@ static void stall_rows_answered(const char *ksc, const StallPair *answered, unsi
     KscFile entry = {};
     static KscRow s_row;
     ksc_read(&entry, ksc);
+    KfileLinesWalk walk = {};
     for (unsigned int at = 0u; at < entry.lines; at += 1u)
     {
-        if (!ksc_row_read(entry.line[at], "run", &s_row))
+        const char *const line = kfile_lines_line(&entry, &walk, at);
+        if (!ksc_row_read(line, "run", &s_row))
         {
             continue;
         }
@@ -626,9 +628,10 @@ static void stall_rows_answered(const char *ksc, const StallPair *answered, unsi
             continue;
         }
         StallRow row;
-        (void)IDENTITY_SET_TEXT(row, entry.line[at]);
+        (void)IDENTITY_SET_TEXT(row, line);
         (void)platform_array_appended(rows, &row);
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&entry);
 }
 

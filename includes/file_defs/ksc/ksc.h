@@ -38,26 +38,26 @@ extern "C"
     } KscRow;
 
     // the .ksc at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines
-    // where there is no such file. It is 0 where there was no memory for a line
+    // where there is no such file. It is 0 where the pages did not open or read
     int ksc_read(KscFile *file, const char *path);
 
     // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is
     // 1, or 0 where the write failed
-    int ksc_write_by(const KscFile *file, const char *path, Who who);
+    int ksc_write_by(KscFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again
     void ksc_free(KscFile *file);
 
-    // `text`, a line without its end, added after every line `file` contains: 1, or 0 where there was no memory for it
+    // `text`, a line without its end, added after every line `file` contains: 1, or 0 where the put did not go in
     int ksc_line_add(KscFile *file, const char *text);
 
-    // 1 with the row `line` is in `row` where it is a row of `channel`, its channel the line's first word and a word
-    // after its answer; 0 otherwise
+    // 1 with the row `line` is in `row` where it is a row of `channel`. Its channel is the line's first word, and a
+    // word after its answer. The result is 0 otherwise, and 0 where `line` is NULL
     int ksc_row_read(const char *line, const char *channel, KscRow *row);
 
     // the field line `field <name> <from> <width>` at `line`. Its name goes into `name`, which has room for `room`. Its
-    // first bit goes into `from`, and its width into `width`. The result is 1, or 0 where `line` is no field line or a
-    // value does not fit
+    // first bit goes into `from`, and its width into `width`. The result is 1, or 0 where `line` is NULL, is no field
+    // line, or holds a value that does not fit
     int ksc_field_read(const char *line, char *name, size_t room, unsigned int *from, unsigned int *width);
 
     // Each row of `channel` whose question begins with the words `question_prefix`, let go, whatever came back. Then
@@ -66,17 +66,19 @@ extern "C"
     // it keeps none of the channel, they go after its last line (kfile_lines_put_by).
     //
     // The call takes each count of the channel, `count <channel> <answer> <number>`, again over the rows that it then
-    // holds. It drops each who line that is over no line. The result is 1, or 0 where there was no memory for the rows,
-    // and the file stays as it was
+    // holds. It drops each who line that is over no line. Each run of rows that it lets go goes in one put. The result
+    // is 1, or 0 where a read or a put did not go in
     int ksc_rows_replaced_by(KscFile *file, const char *channel, const char *question_prefix, const char *const *rows,
                              unsigned int count, Who who);
 
-    // As ksc_rows_replaced_by. Each row that the call lets go, and that no put row gives again, goes in `removed`. That
-    // is a file of the caller (kfile_lines_free), for the .krf of the part (krf.h). Each row is as it was in the file,
-    // and in its order. NULL records none. The result is 1, or 0 where there was no memory for the rows, and the file
-    // stays as it was
+    // As ksc_rows_replaced_by. Each row that the call lets go, and that no put row gives again, goes in `removed`, for
+    // the .krf of the part (krf.h). Each row is as it was in the file, and in its order.
+    //
+    // The call takes the cell of the table at the count of those rows, on the temporary tier. The caller frees it
+    // (kfile_line_table_free) before its function returns. NULL records none. The result is 1, or 0 where a read or a
+    // put did not go in
     int ksc_rows_replaced_traced_by(KscFile *file, const char *channel, const char *question_prefix,
-                                    const char *const *rows, unsigned int count, Who who, KfileLines *removed);
+                                    const char *const *rows, unsigned int count, Who who, KfileLineTable *removed);
 
 // each, the who the code that calls it
 #define ksc_write(file_, path_) ksc_write_by((file_), (path_), WHO_HERE)

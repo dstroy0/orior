@@ -145,6 +145,7 @@ void run_channel_read(RunQuestion *question, const char *answers_name, unsigned 
     question->least = 0ULL;
     question->max = 0ULL;
     question->clock_address = 0u;
+    question->cases_address = 0ULL;
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
     unsigned long long sequence = 0ULL;
@@ -188,6 +189,13 @@ void run_channel_read(RunQuestion *question, const char *answers_name, unsigned 
             // the timer register's address, in hex as the carrier writes it
             question->clock_address =
                 (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14, .end = NULL, .base = 16);
+        }
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "cases address ", .ci = EMBED_FALSE))
+        {
+            // the device address of the cases, in hex as the carrier writes it
+            question->cases_address =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 14, .end = NULL, .base = 16);
         }
     }
     unsigned int launches = 0u;

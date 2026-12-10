@@ -81,14 +81,18 @@ typedef struct
     unsigned long long cases_hash;
 } KqrIdentity;
 
-// one untimed query and what came back: its identity; its answer, one of the five codes. And the word of every case
-// where it answered, or the refusal where it did not
+// One untimed query and what came back: its identity; its answer, one of the five codes. And the word of every case
+// where it answered, or the refusal where it did not.
+//
+// Where it answered, the record also holds the device address that the carrier gave its cases, after the word of every
+// case. A query with no address there reads 0
 typedef struct
 {
     KqrIdentity identity;
     unsigned int answer;
     unsigned long long word[KQR_WORDS];
     unsigned int words;
+    unsigned long long cases_address;
     char refusal[KQR_REFUSAL];
 } KqrQuery;
 

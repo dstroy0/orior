@@ -13,7 +13,7 @@ int kdm_read(KdmFile *file, const char *path)
     return kfile_lines_read(file, path);
 }
 
-int kdm_write_by(const KdmFile *file, const char *path, Who who)
+int kdm_write_by(KdmFile *file, const char *path, Who who)
 {
     return kfile_lines_write_by(file, path, who);
 }
@@ -70,26 +70,27 @@ int kdm_row_read(const char *line, KdmRow *row)
     return 1;
 }
 
-unsigned int kdm_tail_at(const KdmFile *file)
+unsigned int kdm_tail_at(KdmFile *file)
 {
+    KfileLinesWalk walk = {0};
     unsigned int head = file->lines;
     for (unsigned int at = 0u; (at < file->lines) && (head == file->lines); at += 1u)
     {
-        head = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = file->line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                           .other = KDM_ROWS_HEAD, .ci = EMBED_FALSE))
-                   ? at
-                   : head;
-    }
-    if (head == file->lines)
-    {
-        return file->lines;
+        const char *const line = kfile_lines_line(file, &walk, at);
+        head =
+            ((line != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                          .other = KDM_ROWS_HEAD, .ci = EMBED_FALSE))
+                ? at
+                : head;
     }
     static KdmRow s_row;
-    unsigned int tail = head + 1u;
-    for (unsigned int at = head + 1u; at < file->lines; at += 1u)
+    unsigned int tail = (head == file->lines) ? file->lines : (head + 1u);
+    for (unsigned int at = head + 1u; (head != file->lines) && (at < file->lines); at += 1u)
     {
-        tail = kdm_row_read(file->line[at], &s_row) ? (at + 1u) : tail;
+        const char *const line = kfile_lines_line(file, &walk, at);
+        tail = ((line != NULL) && kdm_row_read(line, &s_row)) ? (at + 1u) : tail;
     }
+    kfile_lines_walk_end(&walk);
     return tail;
 }
 
@@ -98,10 +99,18 @@ int kdm_section_written_by(KdmFile *file, const char *part, const char *const *l
     const unsigned int tail = kdm_tail_at(file);
     Who there;
     const int there_has_who = (tail < file->lines) && kfile_lines_who_at(file, tail, &there);
+    // the line at the tail, then the first line, each read and judged before the next read takes the room
+    KfileLinesWalk walk = {0};
+    const char *const at_tail = (tail < file->lines) ? kfile_lines_line(file, &walk, tail) : NULL;
     Who own;
     int own_has_who = 0;
-    const int tail_own = (tail < file->lines) && kfile_lines_who_line(file->line[tail], &own, &own_has_who);
-    KdmFile written = {NULL, 0u, 0u};
+    const int tail_own = (at_tail != NULL) && kfile_lines_who_line(at_tail, &own, &own_has_who);
+    const char *const head = (file->lines != 0u) ? kfile_lines_line(file, &walk, 0u) : NULL;
+    const int headed =
+        (head != NULL) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = head, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                      .other = "kdm ", .ci = EMBED_FALSE));
+    const int read = ((tail >= file->lines) || (at_tail != NULL)) && ((file->lines == 0u) || (head != NULL));
+    kfile_lines_walk_end(&walk);
     char first[KDM_OPERATOR + 8u];
     {
         VerbaLinea buffer_line = mmgr_line_over(first, sizeof(first));
@@ -109,46 +118,74 @@ int kdm_section_written_by(KdmFile *file, const char *part, const char *const *l
         mmgr_line_put(&buffer_line, part);
         (void)mmgr_line_finish(&buffer_line);
     }
-    const int headed =
-        (file->lines != 0u) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = file->line[0],
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "kdm ", .ci = EMBED_FALSE));
-    int ok = kfile_lines_line_add(&written, headed ? file->line[0] : first) &&
-             ((count == 0u) || (kfile_lines_put_by(&written, written.lines, lines, count, who) != 0u));
-    if (ok && (tail < file->lines) && !tail_own &&
-        (!there_has_who || (there.source != who.source) || (there.line != who.line) || (there.program != who.program)))
+    char code[WHO_CODE_CHARACTERS + 1u];
+    char whose[WHO_CODE_CHARACTERS + 8u];
+    char again[WHO_CODE_CHARACTERS + 8u];
+    who_code(who, code, sizeof(code));
     {
-        char code[WHO_CODE_CHARACTERS + 1u];
-        char whose[WHO_CODE_CHARACTERS + 8u];
+        VerbaLinea buffer_line = mmgr_line_over(whose, sizeof(whose));
+        mmgr_line_put(&buffer_line, "who ");
+        mmgr_line_put(&buffer_line, code);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const int restored =
+        (tail < file->lines) && !tail_own &&
+        (!there_has_who || (there.source != who.source) || (there.line != who.line) || (there.program != who.program));
+    if (restored)
+    {
         who_code(there, code, sizeof(code));
-        {
-            VerbaLinea buffer_line = mmgr_line_over(whose, sizeof(whose));
-            mmgr_line_put(&buffer_line, "who ");
-            mmgr_line_put(&buffer_line, there_has_who ? code : "-");
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        ok = kfile_lines_line_add(&written, whose);
+        VerbaLinea buffer_line = mmgr_line_over(again, sizeof(again));
+        mmgr_line_put(&buffer_line, "who ");
+        mmgr_line_put(&buffer_line, there_has_who ? code : "-");
+        (void)mmgr_line_finish(&buffer_line);
     }
-    for (unsigned int at = tail; ok && (at < file->lines); at += 1u)
+    // The lines put in place of the section, in one cell of pointers on the temporary tier. They are `kdm <part>` where
+    // the file has no such first line. Then they are a who line of `who`, the lines, and the who that was in force at
+    // the tail
+    const unsigned int put = (headed ? 0u : 1u) + ((count != 0u) ? (count + 1u) : 0u) + (restored ? 1u : 0u);
+    const char **const made =
+        (put == 0u) ? NULL
+                    : (const char **)platform_cell_taken((unsigned long long)put * sizeof(char *),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (!read || ((put != 0u) && (made == NULL)))
     {
-        ok = kfile_lines_line_add(&written, file->line[at]);
-    }
-    if (!ok)
-    {
-        kfile_lines_free(&written);
+        platform_cell_released(made, platform_place_g_program_owner);
         return 0;
     }
-    kfile_lines_free(file);
-    *file = written;
-    return 1;
+    unsigned int next = 0u;
+    if (!headed)
+    {
+        made[next] = first;
+        next += 1u;
+    }
+    if (count != 0u)
+    {
+        made[next] = whose;
+        next += 1u;
+    }
+    for (unsigned int line = 0u; line < count; line += 1u)
+    {
+        made[next] = lines[line];
+        next += 1u;
+    }
+    if (restored)
+    {
+        made[next] = again;
+        next += 1u;
+    }
+    const unsigned int from = headed ? 1u : 0u;
+    const int ok = kfile_lines_replaced(file, from, (tail > from) ? tail : from, made, next);
+    platform_cell_released(made, platform_place_g_program_owner);
+    return ok;
 }
 
 int kdm_pipes_replaced_by(KdmFile *file, const char *const *comment, unsigned int comments, const char *const *pipes,
                           unsigned int count, Who who)
 {
     // the lines put, made before the call touches the file: a blank line, the comment and the pipes
-    const char **const put = (const char **)platform_cell_cleared((unsigned long long)((size_t)comments + count + 2u),
-                                                                  (unsigned long long)(sizeof(char *)),
-                                                                  (unsigned int)platform_place_g_program_owner, 0);
+    const char **const put = (const char **)platform_cell_cleared(
+        (unsigned long long)((size_t)comments + count + 2u), (unsigned long long)(sizeof(char *)),
+        (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (put == NULL)
     {
         return 0;
@@ -167,28 +204,35 @@ int kdm_pipes_replaced_by(KdmFile *file, const char *const *comment, unsigned in
         putting += 1u;
     }
     const unsigned int tail = kdm_tail_at(file);
+    KfileLinesWalk walk = {0};
+    int ok = 1;
     unsigned int at = file->lines;
-    while (at > tail)
+    while (ok && (at > tail))
     {
         at -= 1u;
-        int dropped = (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = file->line[at],
-                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "pipe ", .ci = EMBED_FALSE));
-        for (unsigned int line = 0u; (line < comments) && !dropped; line += 1u)
+        const char *const line = kfile_lines_line(file, &walk, at);
+        ok = line != NULL;
+        int dropped = ok && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                        .other = "pipe ", .ci = EMBED_FALSE));
+        for (unsigned int each = 0u; ok && (each < comments) && !dropped; each += 1u)
         {
-            dropped = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = file->line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                  .other = comment[line], .ci = EMBED_FALSE));
+            dropped = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = comment[each], .ci = EMBED_FALSE));
         }
-        if (dropped)
-        {
-            kfile_lines_line_drop(file, at);
-        }
+        ok = ok && (!dropped || kfile_lines_line_drop(file, at));
     }
-    kfile_lines_who_tidied(file);
-    while ((file->lines != 0u) && (file->line[file->lines - 1u][0] == '\0'))
+    ok = ok && kfile_lines_who_tidied(file);
+    // the blank lines at the end of the file let go
+    int blank = 1;
+    while (ok && blank && (file->lines != 0u))
     {
-        kfile_lines_line_drop(file, file->lines - 1u);
+        const char *const line = kfile_lines_line(file, &walk, file->lines - 1u);
+        ok = line != NULL;
+        blank = ok && (line[0] == '\0');
+        ok = ok && (!blank || kfile_lines_line_drop(file, file->lines - 1u));
     }
-    const int ok = (count == 0u) || (kfile_lines_put_by(file, file->lines, put, putting, who) != 0u);
+    kfile_lines_walk_end(&walk);
+    ok = ok && ((count == 0u) || (kfile_lines_put_by(file, file->lines, put, putting, who) != 0u));
     platform_cell_released(put, (unsigned int)platform_place_g_program_owner);
     return ok;
 }

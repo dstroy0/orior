@@ -188,12 +188,36 @@ int program_main(int count, char **words)
                 read = 0;
                 continue;
             }
-            // the record's text taken into the text passed whole, the text before it passed first
+            // The decoder passes the text before the record first. Then it renders the record one slice of records at
+            // a time, and passes the text where it holds past half its room. A text of R that is longer than that
+            // half is a failure
             kdecode_displayed_passed(1);
-            s_displayed.at = kqr_text_sliced(&s_record, s_displayed.out, s_displayed.capacity, s_displayed.at, 1,
-                                             record_from, record_slice);
+            const unsigned int records = s_record.file.records;
+            const unsigned int past = (record_from >= records)
+                                          ? record_from
+                                          : (((record_slice == 0u) || (record_slice > (records - record_from)))
+                                                 ? records
+                                                 : (record_from + record_slice));
+            int whole = 1;
+            for (unsigned int at = record_from; whole && (at < past); at += KDECODE_RECORDS_SLICE)
+            {
+                const unsigned int slice_records =
+                    ((past - at) < KDECODE_RECORDS_SLICE) ? (past - at) : KDECODE_RECORDS_SLICE;
+                s_displayed.at = kqr_text_sliced(&s_record, s_displayed.out, s_displayed.capacity, s_displayed.at, 1,
+                                                 at, slice_records);
+                whole = mmgr_line_ok(&s_displayed);
+                kdecode_displayed_passed(0);
+            }
             kdecode_displayed_passed(1);
             kqr_free(&s_record);
+            if (!whole)
+            {
+                mmgr_line_put(&s_displayed, "orior_kdecode: ");
+                mmgr_line_put(&s_displayed, words[given]);
+                mmgr_line_put(&s_displayed, ": a text of the record is longer than the room of the decoder's text\n");
+                kdecode_failure_passed();
+                read = 0;
+            }
             continue;
         }
         if (krep_read(&s_file, words[given], type, error, sizeof(error)) != 1)

@@ -8,6 +8,7 @@
 
 #include "../../../../src/cu/transpiler/lstar/protocol/counterexample/ladder.h"
 #include "../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
+#include "../../../../src/cu/transpiler/lstar/protocol/khw_learn/wide_relation.h"
 #include "../../../parsers/line_read.h"
 #include "../../qry/writer/qry_member.h"
 #include "../../vendor_writer_run.h"
@@ -101,6 +102,10 @@ typedef struct
     // or the constant of a number
     unsigned int frame;
     unsigned long long reading;
+    // the wide relation that the form answered in its two questions, the low word and the high word. The form is wide
+    // only where its `anchor` is LADDER_ANCHOR_COUNT and its `frame` is FRAME_RELATION_COUNT. Else no read uses this
+    // field, and a form with a cleared record keeps the relation of its anchor
+    unsigned int wide;
     // the count of the relation read's candidates that survived the gate, its reading (Q11)
     unsigned int survivors;
     // how far the queries of the form went, one of KHW_PHASE_*
@@ -145,7 +150,41 @@ void khw_machine_arranged(const char *mode);
 // 0 where the bytes did not go in
 int khw_machine_settled(const char *path);
 const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room);
+// 1 where `answered` is a wide form: no relation of the ladder, no frame relation, and a wide relation
+static inline int khw_form_is_wide(const KhwAnswered *answered)
+{
+    return (answered->anchor == (unsigned int)LADDER_ANCHOR_COUNT) &&
+           (answered->frame == (unsigned int)FRAME_RELATION_COUNT) &&
+           (answered->wide < (unsigned int)WIDE_RELATION_COUNT);
+}
+// 1 where `answered` is a wide form of a relation of the frame in two words: the load, the store or the parameter
+static inline int khw_form_is_wide_frame(const KhwAnswered *answered)
+{
+    return khw_form_is_wide(answered) && wide_frame(answered->wide);
+}
 int khw_runs_read(KhwAnswered *answered, const char *text);
+// One line of the forms of a run into `answered`: a line of the working set, `<phase> <swapped> <relation> ...`, or a
+// line of the answers of the vendor, `<relation> ...`. The relation reads back to its anchor, its frame relation and
+// its read, or its wide relation. The result is 1, or 0 where the line is not a form
+int khw_form_line_answered(const char *line, KhwAnswered *answered);
+// The run of the first form of the machine file whose relation is `relation`, such as `frame.load`, at the tuple place
+// `place`. The machine file is `size` bytes at `bytes`. The call gives the encoding of the form, and the first and last
+// bit of the run. The result is 1, or 0 where no form has that relation and a run at that place
+int khw_frame_run_listed(const unsigned char *bytes, unsigned long long size, const char *relation, unsigned int place,
+                         unsigned long long *low, unsigned long long *high, unsigned int *first, unsigned int *last);
+// khw_frame_run_listed over the machine file that the pass keeps (khw_machine_kept). 0 where the pass keeps none
+int khw_frame_run_kept(const char *relation, unsigned int place, unsigned long long *low, unsigned long long *high,
+                       unsigned int *first, unsigned int *last);
+// Every untied run of the first form of the machine file whose relation is `relation`. The call gives the encoding of
+// the form. For each run, at max KHW_RUNS of them, it gives the first bit, the last bit, the tuple place and the type.
+// The type is KHW_TYPE_ADDRESS for a run of an address operand, and KHW_TYPE_REGISTER for any other. The return is the
+// count of runs, or 0 where no form has that relation
+unsigned int khw_frame_runs_listed(const unsigned char *bytes, unsigned long long size, const char *relation,
+                                   unsigned long long *low, unsigned long long *high, unsigned int *first,
+                                   unsigned int *last, unsigned int *place, unsigned int *type);
+// khw_frame_runs_listed over the machine file that the pass keeps (khw_machine_kept). 0 where the pass keeps none
+unsigned int khw_frame_runs_kept(const char *relation, unsigned long long *low, unsigned long long *high,
+                                 unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type);
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
                     unsigned long long high);
 int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,

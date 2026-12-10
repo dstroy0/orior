@@ -471,7 +471,7 @@ unsigned int chain_registers(const char *engine, const char *number)
 int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count, Who who)
 {
     KscFile file = {};
-    KfileLines removed = {};
+    KfileLineTable removed = {};
     const int written = ksc_read(&file, ksc) &&
                         ksc_rows_replaced_traced_by(&file, "run", queried, rows, count, who, &removed) &&
                         ksc_write_by(&file, ksc, who);
@@ -493,7 +493,7 @@ int ksc_answers_written(const char *ksc, const char *queried, const char *const 
             platform_line_out_ended();
         }
     }
-    kfile_lines_free(&removed);
+    kfile_line_table_free(&removed);
     return written;
 }
 

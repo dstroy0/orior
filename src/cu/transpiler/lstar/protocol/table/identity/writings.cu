@@ -311,15 +311,17 @@ static unsigned int writings_ksc_word(const char *ksc, const char *question, uns
     static KscRow s_row;
     unsigned int word = none;
     ksc_read(&file, ksc);
+    KfileLinesWalk walk = {};
     for (unsigned int at = 0u; at < file.lines; at += 1u)
     {
-        if (ksc_row_read(file.line[at], "run", &s_row) && identity_same(s_row.answer, "answers") &&
+        if (ksc_row_read(kfile_lines_line(&file, &walk, at), "run", &s_row) && identity_same(s_row.answer, "answers") &&
             identity_same(s_row.question, question))
         {
             // the row's word is a place or a register, at max eight hex digits
             word = (unsigned int)s_row.value;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&file);
     return word;
 }

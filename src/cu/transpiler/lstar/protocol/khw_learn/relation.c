@@ -3,6 +3,7 @@
 // relation.c: the relation: the union of the candidates written, a form's relation found, read and queried, and the
 // first round
 #include "khw_learn_internal.h"
+#include "memoria_operor/memoria_operor.h"
 
 void khw_union_written(void)
 {
@@ -74,6 +75,7 @@ int khw_relation_of(const RunQuestion *question, KhwAnswered *form, int guarded)
     static unsigned char s_fails[GATE_CANDIDATES][GATE_CASES];
     form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
     form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->wide = (unsigned int)WIDE_RELATION_COUNT;
     form->swapped = 0;
     form->signed_read = 0;
     form->signedness_queried = 0;
@@ -115,6 +117,86 @@ int khw_relation_of(const RunQuestion *question, KhwAnswered *form, int guarded)
         return 1;
     }
     return 0;
+}
+
+// The gate reads each case of each wide relation against the 64-bit answer of the host, the low word in `low` and the
+// high word in `high`. A relation fails a case where either half does not leave the record of the host
+// (wide_recorded). The host reads the parameter at the cases' address of each half. The survivors are the conjunction
+// over every case.
+//
+// Where `frame` is 0, a relation of the frame fails every case, because the wide frame round reads it. Where `frame`
+// is 1, a product fails every case. Also a relation fails every case where both halves of nothing (`nothing_low` and
+// `nothing_high`) leave its record on every case
+static int khw_wide_read(const RunQuestion *low, const RunQuestion *high, const RunQuestion *nothing_low,
+                         const RunQuestion *nothing_high, int frame, KhwAnswered *form)
+{
+    static unsigned char s_fails[GATE_CANDIDATES][GATE_CASES];
+    form->anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    form->frame = (unsigned int)FRAME_RELATION_COUNT;
+    form->wide = (unsigned int)WIDE_RELATION_COUNT;
+    form->swapped = 0;
+    form->signed_read = 0;
+    form->signedness_queried = 0;
+    form->survivors = 0u;
+    const unsigned int cases = (low->cases < GATE_CASES) ? low->cases : GATE_CASES;
+    if ((cases == 0u) || (high->cases != low->cases))
+    {
+        return 0;
+    }
+    const RunQuestion *const half_question[2] = {low, high};
+    const RunQuestion *const half_nothing[2] = {nothing_low, nothing_high};
+    const int nothing_read = (nothing_low != NULL) && (nothing_high != NULL) && (nothing_low->cases >= cases) &&
+                             (nothing_high->cases >= cases);
+    for (unsigned int relation = 0u; relation < (unsigned int)WIDE_RELATION_COUNT; relation += 1u)
+    {
+        int as_nothing = nothing_read;
+        for (unsigned int place = 0u; place < cases; place += 1u)
+        {
+            unsigned char fails = (wide_frame(relation) != (frame != 0)) ? 1u : 0u;
+            for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
+            {
+                const RunQuestion *const question = half_question[half];
+                unsigned long long host = 0ULL;
+                (void)wide_answer(relation, low->word[place], question->cases_address, &host);
+                const unsigned long long recorded = wide_recorded(relation, low->word[place], host, half);
+                const AnswerBracket bracket = {1, recorded, recorded};
+                fails |= ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = question->word[place], .other = low->word[place],
+                                      .bytes = WIDE_CASE_WORDS * sizeof(low->word[place][0])) != 0) ||
+                          (answer_read(&bracket, question->outcome, question->answered[place]) != ANSWER_ALIKE))
+                             ? 1u
+                             : 0u;
+                as_nothing = as_nothing && (half_nothing[half]->outcome == RUN_ANSWERED) &&
+                             (half_nothing[half]->answered[place] == recorded);
+            }
+            s_fails[relation][place] = fails;
+        }
+        for (unsigned int place = 0u; as_nothing && (place < cases); place += 1u)
+        {
+            s_fails[relation][place] = 1u;
+        }
+    }
+    unsigned char survives[GATE_CANDIDATES];
+    form->survivors = gate_survivors(s_fails, (unsigned int)WIDE_RELATION_COUNT, cases, survives);
+    for (unsigned int relation = 0u; relation < (unsigned int)WIDE_RELATION_COUNT; relation += 1u)
+    {
+        if (survives[relation] != 0u)
+        {
+            form->wide = relation;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int khw_wide_of(const RunQuestion *low, const RunQuestion *high, KhwAnswered *form)
+{
+    return khw_wide_read(low, high, NULL, NULL, 0, form);
+}
+
+int khw_wide_frame_of(const RunQuestion *low, const RunQuestion *high, const RunQuestion *nothing_low,
+                      const RunQuestion *nothing_high, KhwAnswered *form)
+{
+    return khw_wide_read(low, high, nothing_low, nothing_high, 1, form);
 }
 
 // The relation the code in s_code answers, queried of the part in one query over the cases khw_union_written writes and

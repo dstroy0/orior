@@ -30,6 +30,8 @@
 //   check       a question the cross refuses only for a register past the count its kernel allots is put again with the
 //               count that clears it, read again and carried; one refused for what no count clears retains its count;
 //               each refusal and each count given is a line of the teacher's trace
+//   admission   its conference admits a question that the gate blocks for its key unknown, that the cross reads
+//               clear, and that R holds censored under a rule of the gate's own: the part never saw it
 //
 //     overseer_check <overseer_carrier> [<orior_cubin_run> <machine file> <layout> <cross> <nvdisasm>]
 //
@@ -565,6 +567,43 @@ int program_main(int count, char **words)
                "check: a question refused for what no count clears retains its count, and is traced still refused");
     run_channel_close();
     s_question.registers = 16u;
+
+    // admission: R holds the question censored under a rule of the gate's own. The part never saw it, and thus the
+    // record admits it. The gate blocks its key unknown, the cross reads it clear, and the conference admits it
+    const char *const keyed[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
+                                 "keyed",  "--cross", words[1],  "clear",     "gated.txt", NULL};
+    check_that(run_channel_open(keyed, 10000000ULL) == 1,
+               "admission: the channel opens on a pop that blocks by the key rule and a cross that reads clear");
+    s_code[1] = 0xc2u;
+    check_identity(&s_question, identity);
+    char record_path[1024];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(record_path, sizeof(record_path));
+        mmgr_line_put_max(&buffer_line, words[1], (size_t)((int)folder));
+        mmgr_line_put(&buffer_line, "overseer_record.kqr");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    char record_text[512];
+    VerbaLinea record_line = mmgr_line_over(record_text, sizeof(record_text));
+    mmgr_line_put(&record_line, "kqr part\ncycle 1 queue\nquery ");
+    mmgr_line_put(&record_line, identity);
+    mmgr_line_put(&record_line, " censored skipped 2 an instruction no form holds at byte 0\n");
+    check_that(mmgr_line_ok(&record_line) && (qry_member_filed(record_path, record_text, record_line.at) != 0ULL) &&
+                   (run_channel_record(record_path, "part", "check") == 1),
+               "admission: R holds the question censored under the gate's rule 2");
+    run_channel_put(&s_question);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: admitted by its conference");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    check_that(check_joined_contains(run, "trace", line) &&
+                   check_conference_contains(run, identity, "record: contains it censored"),
+               "admission: a refusal of the gate's own in R does not block, and the conference admits the question");
+    run_channel_close();
+    overseer_lessons_cleared();
 
     // airlock, with the real tools where they are given: the carrier's dry pop and the vendor's cross read the round
     // through the run's streams, a clean code passes with nothing gated, and an illegal instruction is gated by its

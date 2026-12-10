@@ -1045,21 +1045,34 @@ void lng_ruleset_words(const char *path, const char *const *line, unsigned int l
 // Each line of `file` cut at the blocks of the ruleset's language (klang.h). The part of a line in the text of a
 // block goes into `inside`. The part outside every block goes into `outside`, and a block's opener and closer are
 // part of the block. Each list gets one text for each line, and "" where the line has no such part
-static void lng_block_parts(const KfileLines *file, LngList *inside, LngList *outside)
+static void lng_block_parts(KfileLines *file, LngList *inside, LngList *outside)
 {
-    // the lines joined, each ended by a newline, and where each starts
+    // the lines joined, each ended by a newline, and where each starts. The entry past the last line is where the
+    // text ends
     static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     size_t length = 0u;
-    size_t *const starts = (size_t *)lng_allocated(
-        platform_cell_cleared((size_t)file->lines + 1u, sizeof(size_t), platform_place_g_program_owner, 0));
+    size_t *const starts = (size_t *)lng_allocated(platform_cell_cleared(
+        (size_t)file->lines + 1u, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
+        const char *const line = kfile_lines_line(file, &walk, at);
+        if (line == NULL)
+        {
+            const char *const error_text = "lng: a line of the file passes KFILE_LINE_BYTES\n";
+            platform_terminal_write(1, error_text,
+                                    (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR));
+            platform_process_ended(2);
+        }
         starts[at] = length;
         length = verba_textus.put(
-            &(VerbaTextusCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = length, .text = file->line[at]});
+            &(VerbaTextusCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = length, .text = line});
         length = verba_littera.ch(
             &(VerbaLitteraCfg){.out = s_text_bytes, .cap = sizeof(s_text_bytes), .at = length, .ch = '\n'});
     }
+    kfile_lines_walk_end(&walk);
+    starts[file->lines] = length;
     if (!verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_text_bytes), .at = length}))
     {
         lng_allocated(NULL);
@@ -1080,8 +1093,8 @@ static void lng_block_parts(const KfileLines *file, LngList *inside, LngList *ou
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
         const size_t start = starts[at];
-        const size_t end =
-            start + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file->line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        // the line ends before the newline that the join put after it
+        const size_t end = starts[at + 1u] - 1u;
         static char s_in_bytes[QRY_WRITER_RING_BYTES / 2ULL];
         size_t in = 0u;
         static char s_out_bytes[QRY_WRITER_RING_BYTES / 2ULL];
@@ -1133,7 +1146,7 @@ static void lng_block_parts(const KfileLines *file, LngList *inside, LngList *ou
     platform_cell_released(starts, platform_place_g_program_owner);
 }
 
-void lng_ruleset_lines(const KfileLines *file, LngList *lines)
+void lng_ruleset_lines(KfileLines *file, LngList *lines)
 {
     LngList outside = {NULL, 0u, 0u};
     lng_block_parts(file, lines, &outside);
@@ -1170,7 +1183,7 @@ static void lng_folds(const char *line, LngList *folds, LngList *puts)
     }
 }
 
-void lng_ksc_words(const char *path, const KfileLines *file, LngMap *used)
+void lng_ksc_words(const char *path, KfileLines *file, LngMap *used)
 {
     LngList inside = {NULL, 0u, 0u};
     LngList outside = {NULL, 0u, 0u};

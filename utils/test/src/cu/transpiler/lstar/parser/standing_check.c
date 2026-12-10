@@ -1,14 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// standing_check.c: one form located for the encodings that answer as it does, so that the working set contains one
-// form for each answer and the widening's turns of a form's bits outside its operands do not fill it
+// standing_check.c: one form takes the place of the encodings that answer as it does. Thus the working set holds one
+// form for each answer. The turns of the bits of a form outside its operands do not fill the set.
 //
-//   alike      two forms answer alike where their relation, read order, signedness and a frame's reading are one
-//   turned     a form carrying its runs is for an encoding carrying none that answers alike and differs from it in
-//              bits of the turned range outside its placed runs; one differing inside a placed run, in the key or in
-//              the scheduler's word, or answering another relation, is alone
-//   runs       two forms carrying the same runs and answering alike are one form; the same runs placed apart are two
-//   folded     the set folded retains the oldest of the forms one is for, in their order
+// Two forms answer alike where they have one relation, one read order and one signedness. A frame form must also have
+// the same reading, and a wide form the same wide relation.
+//
+// A form with its runs takes the place of an encoding with no runs that answers alike. The two differ only in bits of
+// the turned range outside the placed runs. An encoding that differs inside a placed run stays alone. So does an
+// encoding that differs in the key or in the word of the scheduler, or that answers another relation.
+//
+// Two forms with the same runs that answer alike are one form. The same runs at other places make two forms.
+//
+// The folded set keeps the oldest of the forms that one form takes the place of, in their order.
 //
 //     standing_check
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
@@ -60,7 +64,7 @@ static KhwAnswered add_form(unsigned long long low, unsigned long long high)
     return form;
 }
 
-// an encoding discovered and not yet turned, answering add
+// an encoding that the discovery found and no turn reached yet, which answers add
 static KhwAnswered add_found(unsigned long long low, unsigned long long high)
 {
     KhwAnswered form;
@@ -96,6 +100,17 @@ int program_main(int argc, char **argv)
     check_that(khw_answers_alike(&number, &number_other), "alike: a frame form answers alike with its reading");
     number_other.reading = 0x20ULL;
     check_that(!khw_answers_alike(&number, &number_other), "alike: a frame form read another constant answers apart");
+    KhwAnswered product = add_found(0x00000006060672a5ULL, 0x000fe400078e0006ULL);
+    product.anchor = (unsigned int)LADDER_ANCHOR_COUNT;
+    product.frame = (unsigned int)FRAME_RELATION_COUNT;
+    product.wide = (unsigned int)WIDE_PRODUCT;
+    KhwAnswered product_add = product;
+    product_add.wide = (unsigned int)WIDE_PRODUCT_ADD;
+    check_that(khw_answers_alike(&product, &product) && !khw_answers_alike(&product, &product_add),
+               "alike: a wide form answers apart from a form of another wide relation");
+    KhwAnswered none = product;
+    none.wide = (unsigned int)WIDE_RELATION_COUNT;
+    check_that(!khw_answers_alike(&product, &none), "alike: a wide form answers apart from a form of no relation");
 
     // bit 40 lies in the turned range outside the placed runs; bit 20 inside the destination; bit 3 in the key; bit
     // 110 in the scheduler's word

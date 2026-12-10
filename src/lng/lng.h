@@ -148,13 +148,13 @@ extern "C"
     // The lines of a .kdm or a .ksc that a ruleset reads, appended to `lines` with one text for each line of `file`.
     // The text of a line is the text of the blocks of the ruleset's language on it, and a block in a block counts. For
     // every other line the text is "", and each line keeps its number
-    void lng_ruleset_lines(const KfileLines *file, LngList *lines);
+    void lng_ruleset_lines(KfileLines *file, LngList *lines);
 
     // Every word of a ksc at `path`, `file`, into `used` with the place of its first use. The words are the record a
     // line opens with and the channel and class names. The folds of a compile line and the parameter of each fold are
     // words too. A who line is not the ksc's. The lines of a block of the ruleset's language, its opener and closer
     // too, are not the ksc's
-    void lng_ksc_words(const char *path, const KfileLines *file, LngMap *used);
+    void lng_ksc_words(const char *path, KfileLines *file, LngMap *used);
 
     // The words gnascor's word map, `text`, lists, by the type it lists them under, into the sets `thing`, `doing` and
     // `gluing`

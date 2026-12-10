@@ -104,6 +104,32 @@ unsigned long long khw_run_read(unsigned long long low, unsigned long long high,
 void khw_run_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
                    unsigned long long value);
 void khw_kernel_put(unsigned char *code);
+// The kernels that khw_kernel_put gives from now on, arranged for the word `half` of a wide answer (WIDE_LOW or
+// WIDE_HIGH), or plain (WIDE_NONE). The arrangement reads the destination field of the load from a frame form of the
+// machine file that the pass keeps. It reads the register field of the store the same way. The .ksc gives each field
+// that covers the run of the form. The result is 1, or 0 where a field does not read, and the kernel is then plain
+int khw_wide_put(unsigned int half);
+// The wide relation of a form that `low` and `high` answer, the low word and the high word of its answer over the cases
+// of the union. The call keeps in `form` the first wide relation that both questions answer on every case, with no
+// relation of the ladder and no frame relation. The result is 1 where one survived, 0 where none did
+int khw_wide_of(const RunQuestion *low, const RunQuestion *high, KhwAnswered *form);
+// The relation of the frame in two words that `low` and `high` answer, read against what `nothing_low` and
+// `nothing_high` answer with the unreached encoding at the probe place. The four questions go over the wide cases. The
+// return is 1 where one relation survived, with it in `form`
+int khw_wide_frame_of(const RunQuestion *low, const RunQuestion *high, const RunQuestion *nothing_low,
+                      const RunQuestion *nothing_high, KhwAnswered *form);
+// the most variants of one wide seed: the seed, and two for each open field
+#define KHW_WIDE_VARIANTS (1u + (2u * KHW_RUNS))
+// The wide variants of the seed `low` and `high` into `variant_low` and `variant_high`, room for KHW_WIDE_VARIANTS.
+// `fields` register fields of the layout are at `field_first` to `field_last`. A run of the form `kernel` of the kernel
+// can lie within a field. That field then takes the register of the pair at the place of the run (wide_place_register).
+// The first variant keeps each open field as the seed has it. Each open field then goes in once with the register
+// `zero` and once with the low register of the pair.
+//
+// No zero variant goes in where `zero` is KHW_FIXED_NONE. The return is the count of variants
+unsigned int khw_wide_seeded(const KhwAnswered *kernel, const unsigned int *field_first, const unsigned int *field_last,
+                             unsigned int fields, unsigned long long low, unsigned long long high, unsigned int zero,
+                             unsigned long long *variant_low, unsigned long long *variant_high);
 void khw_code_put(unsigned char *code, unsigned int place, unsigned long long low, unsigned long long high);
 int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned int place,
                      unsigned long long *answered);
@@ -120,6 +146,12 @@ unsigned int khw_candidate_answer(const KhwCandidate *candidate, const unsigned 
 // whether the questions put now are predicate ones, the store after the probe place guarded by P0 (khw_kernel_put)
 void khw_store_guarded(int on);
 int khw_store_is_guarded(void);
+// The listing seed `low` and `high` as a seed of the wide frame round, where its key is that of the kept frame load or
+// store. The return is 1 with the wide relation in `relation`, or 0 with the seed as it was
+int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, unsigned int *relation);
+// whether the questions pooled now go over wide cases: each row holds the words 2 and 3 of a wide frame case past its
+// pair (wide_case_words). While off, each word of a row past its pair is 0
+void khw_wide_cases(int on);
 void khw_union_written(void);
 // the relation that `question` answers. The call judges it against the register relations where `guarded` is 0, and
 // against the predicate relations where it is 1. Then the program put the question with P0 as the guard of the store
@@ -233,7 +265,23 @@ typedef struct
 } KhwStaged;
 
 int khw_turning_case(KhwAnswered *form, KhwStaged *stage);
+// The answer that `question` of the form of `stage` must give over the turn case of the stage. For a wide form, it is
+// the record that the host computes for the low word (wide_recorded). The parameter reads the address of the cases of
+// `question`, or 0 where `question` is NULL. For any other form, it is the answer of the stage
+unsigned long long khw_stage_expected(const KhwStaged *stage, const RunQuestion *question);
+// The address of the wide frame form `form`, from the load or the store of the frame that the pass keeps, with no
+// question. The address is the field that holds the run of the address operand of the kept form. The runs of `form`
+// inside that field give way to one run, the field, at the address place and typed an address. The return is 1, or 0
+// where the relation has no address or the pass keeps no such form, and the form stays as it was
+int khw_wide_address_read(KhwAnswered *form);
+// The runs of the frame form that the pass keeps for the wide frame relation `relation` (khw_frame_runs_kept). That
+// form is the load for the wide load, and the store for the wide store. The return is the count of runs, or 0 where
+// the relation is neither of the two or the pass keeps no such form
+unsigned int khw_wide_frame_kept(unsigned int relation, unsigned long long *low, unsigned long long *high,
+                                 unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type);
+void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
 void khw_ladder_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
+void khw_wide_registers_read(KhwAnswered *wide_form, unsigned int at, const KhwStaged *stage);
 void khw_frame_addresses_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
 void khw_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
 void khw_frame_cases_written(void);

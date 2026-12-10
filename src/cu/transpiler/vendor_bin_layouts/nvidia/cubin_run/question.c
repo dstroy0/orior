@@ -471,6 +471,10 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
                       (unsigned long long)(((unsigned long long)s_answers[place][1] << 32u) | s_answers[place][0]), 0u);
     }
     mmgr_line_put(answers, "\n");
+    // the device address of the cases, which a form that reads the first parameter of the launch answers
+    mmgr_line_put(answers, "cases address ");
+    mmgr_line_hex(answers, cubin_run_cases_address(), 0u);
+    mmgr_line_put(answers, "\n");
     // the own count of the registers of the kernel from the part, beside the count that the question declared. The
     // call reads it from the part, and has the register boundary in hand with no query that walks up to it
     if (s_part_registers != CUBIN_RUN_REGISTERS_UNREAD)

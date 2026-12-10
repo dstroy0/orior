@@ -90,6 +90,9 @@ typedef struct
     // 1 where the carrier whose answers the call now reads ended clean, with exit code 0. A refusal that it wrote is
     // the own word of the part, read where a conference decides on it (run_channel_line_ruled)
     int carrier_clean;
+    // 1 where the conference closed a panic on the line as a clean refusal. The part faulted or hung on that question,
+    // and the context of the process that carried it can be corrupt (run_channel_carried_many)
+    int context_lost;
     // the run that the call passes every blob of the channel to
     QryShared *buffer;
     // the bytes of the list of a round in s_channel_list
@@ -116,6 +119,9 @@ extern char s_carrier_output[RUN_CARRIER_OUTPUT];
 // the list of a round: the dry run's every question, passed whole once the channel closes, or a carried round's,
 // passed before its carrier starts
 extern char s_channel_list[RUN_LIST_ROOM];
+// the questions of the round that run_channel_carried_many carries, 1 at each question that faulted the part. The list
+// of a round leaves out each of them, and no process carries it again
+extern unsigned char s_faulted[RUN_QUESTIONS_MAX];
 extern char s_carrier_text[RUN_CARRIER_ENDING + RUN_CARRIER_OUTPUT];
 extern char s_cases_text[RUN_CASES_TEXT];
 extern KqrRecord s_record;

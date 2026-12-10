@@ -21,4 +21,10 @@ unsigned int khw_probe_place_read(const char *ksc_path);
 // where no such row is or the file is not there
 int khw_guard_field_read(const char *ksc_path, unsigned int *first, unsigned int *bits);
 
+// The narrowest field of the part's .ksc at `ksc_path`, `field <name> <first> <bits>`, that covers the bits `first` to
+// `last`. It goes into `field_first` and `field_bits`. The result is 1, or 0 where no row covers them or no file is
+// there
+int khw_field_covering_read(const char *ksc_path, unsigned int first, unsigned int last, unsigned int *field_first,
+                            unsigned int *field_bits);
+
 #endif

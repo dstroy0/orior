@@ -39,6 +39,7 @@ unsigned int s_registers_past = RUN_REGISTERS_UNANSWERED;
 char s_answer_line[RUN_ANSWER_MAX_LEN];
 char s_carrier_output[RUN_CARRIER_OUTPUT];
 char s_channel_list[RUN_LIST_ROOM];
+unsigned char s_faulted[RUN_QUESTIONS_MAX];
 char s_carrier_text[RUN_CARRIER_ENDING + RUN_CARRIER_OUTPUT];
 char s_cases_text[RUN_CASES_TEXT];
 
@@ -168,8 +169,9 @@ unsigned long long run_channel_on_line(void)
 //
 // A clean refusal stops nothing, and the round goes on past it. In a clean refusal, the carrier ended clean. The cause
 // that the conference decided is the own instruction of the question, an encoding that the part refused as P9 reads it.
-// Every other decision stops the run, and the program carries no question after its panic (run_channel_panic_ruled).
-// The call traces the decision
+// The call then sets the mark that the process lost its context (run_channel_carried_many). Every other
+// decision stops the run, and the program carries no question after its panic (run_channel_panic_ruled). The call
+// traces the decision
 void run_channel_line_ruled(const RunQuestion *question)
 {
     const unsigned long long panic = run_channel_on_line();
@@ -198,6 +200,7 @@ void run_channel_line_ruled(const RunQuestion *question)
     else if (clean_refusal)
     {
         qry_member_line_closed(panic);
+        s_channel.context_lost = 1;
         mmgr_line_put(&message_line, "the line closed on the ruling, a clean refusal, and the round goes on: ");
         mmgr_line_put(&message_line, ruling.text);
     }

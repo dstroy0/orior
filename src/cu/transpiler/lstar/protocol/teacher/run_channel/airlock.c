@@ -207,14 +207,18 @@ size_t run_channel_list_line_written(char *line, size_t room, const char *code_n
 }
 
 // The questions of `questions` from `first` to `count`, put on the list of the channel again, one line each. Their
-// blobs are as the call passed them, named as run_channel_named names them. The return is 1, or 0 where there was no
-// memory for the list
+// blobs are as the call passed them, named as run_channel_named names them. In a round, the list leaves out each
+// question that faulted the part (s_faulted). The return is 1, or 0 where there was no memory for the list
 int run_channel_relisted(RunQuestion *const *questions, unsigned int first, unsigned int count, int alone)
 {
     s_channel.list_size = 0u;
     int listed = 1;
     for (unsigned int at = first; listed && (at < count); at += 1u)
     {
+        if (!alone && (s_faulted[at] != 0u))
+        {
+            continue;
+        }
         char code_name[RUN_NAME_MAX_LEN];
         char cases_name[RUN_NAME_MAX_LEN];
         char answers_name[RUN_NAME_MAX_LEN];

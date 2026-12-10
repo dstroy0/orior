@@ -562,11 +562,12 @@ static void sass_answers_read(SassMachine *machine, const char *path)
     static KscFile s_file;
     static KscRow s_row;
     ksc_read(&s_file, ksc);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
         char writer[SASS_MACHINE_TOKEN];
         char reader[SASS_MACHINE_TOKEN];
-        if (!ksc_row_read(s_file.line[line], "run", &s_row) ||
+        if (!ksc_row_read(kfile_lines_line(&s_file, &walk, line), "run", &s_row) ||
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                          .other = "answers", .ci = EMBED_FALSE)))
         {
@@ -617,6 +618,7 @@ static void sass_answers_read(SassMachine *machine, const char *path)
         }
         machine->soonest[at].stall = (stall > machine->soonest[at].stall) ? stall : machine->soonest[at].stall;
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
 }
 

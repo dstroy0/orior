@@ -48,7 +48,7 @@ static int bus_clock_recorded(const char *ksc, unsigned int offset)
         (void)mmgr_line_finish(&buffer_line);
     }
     KscFile file = {0};
-    KfileLines removed = {0};
+    KfileLineTable removed = {0};
     const char *const rows[1] = {row};
     const Who who = WHO_HERE;
     const int written = ksc_read(&file, ksc) &&
@@ -59,7 +59,7 @@ static int bus_clock_recorded(const char *ksc, unsigned int offset)
     {
         char krf[1200];
         krf_path_beside(ksc, krf, sizeof(krf));
-        if (!krf_removed_by(krf, "ksc", "replaced", (const char *const *)removed.line, removed.lines, who))
+        if (!krf_removed_by(krf, "ksc", "replaced", removed.line, removed.lines, who))
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  orior_bus_clock: the clock row let go from ");
@@ -70,7 +70,7 @@ static int bus_clock_recorded(const char *ksc, unsigned int offset)
             platform_line_out_ended();
         }
     }
-    kfile_lines_free(&removed);
+    kfile_line_table_free(&removed);
     return written;
 }
 

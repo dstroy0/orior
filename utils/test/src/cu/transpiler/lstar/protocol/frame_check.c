@@ -2,18 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_check.c: the frame's queries checked against what reads them (Open 6.3)
 //
-//   walk       the halving walk reads the greatest number a counted relation is true at, querying fewer times than the
-//              span, and 0 where nothing past 0 is true
-//   head       orior_krs_write's two head lines come from the .ksc's rows, each left out where its row is missing and
-//              named
-//   opening    the kernel mode's place comes from the .ksc's row, 0 where none is, and its probe place from the
-//              probe place's row, none where none is
-//   fixed      a register's reading at the probe place is classified from its values over the cases, each type once,
-//              and orior_krs_write's fixed lines come from the .ksc's rows, the ruleset's own line retained where no
-//              row is, each left out where it has neither and named
-//   frame      orior_krs_write's frame lines come from the table of frame forms and the named ruleset's parameters, the
-//              writers of one placed text being one, the ruleset's own line retained where the run passes none and
-//              stored in the .krf where a written one replaces it
+//   walk       The walk halves the span to read the greatest number at which a counted relation is true. It asks
+//              fewer times than the span holds. It gives 0 where nothing past 0 is true.
+//
+//   head       orior_krs_write takes its two head lines from the rows of the .ksc. Where a row is not there, the
+//              writer leaves out its line and names it.
+//
+//   opening    The place of the kernel mode comes from its row in the .ksc, and 0 where no row is there. The probe
+//              place comes from its own row, and none where no row is there.
+//
+//   fixed      The values of a register at the probe place over the cases give its type, each type once. The
+//              writer takes its fixed lines from the rows of the .ksc. Where no row is there, the line of the
+//              ruleset stays. Where neither is there, the writer leaves out the line and names it.
+//
+//   frame      orior_krs_write takes its frame lines from the table of frame forms and the parameters of the named
+//              ruleset. The writers of one placed text write one line. Where the run passes no form, the line of the
+//              ruleset stays. Where a written line replaces it, the .krf keeps the line that it replaced.
 //
 //     frame_check <folder>
 //
@@ -33,6 +37,16 @@
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
 
+// line `at` of `file`, read through a walk over its pages (kfile_lines.h), or "" where it does not read. The
+// text stays until the next call
+static const char *line_of(KfileLines *file, unsigned int at)
+{
+    static KfileLinesWalk s_walk;
+    const char *const line = kfile_lines_line(file, &s_walk, at);
+    kfile_lines_walk_end(&s_walk);
+    return (line != NULL) ? line : "";
+}
+
 static void check_that(int passed, const char *what)
 {
     s_checks += 1u;
@@ -49,7 +63,7 @@ static void check_that(int passed, const char *what)
     }
 }
 
-// a relation that is true at every number up to its bound, counting how often it is queried
+// a relation that is true at every number up to its bound. It counts the queries that the walk makes of it
 typedef struct
 {
     unsigned long long bound;
@@ -200,6 +214,37 @@ int program_main(int count, char **words)
     }
     check_that(khw_probe_place_read(path) == KHW_PROBE_PLACE_NONE, "and none where there is no .ksc");
 
+    // the narrowest field that covers a run, read from the field rows of the .ksc
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_fields.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const char *const field_rows =
+        "ksc part\nfield guard 12 3\nfield rd 16 8\nfield rb 32 8\nfield immediate 32 32\nfield stall 105 4\n";
+    check_that(qry_member_filed(path, field_rows,
+                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field_rows,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
+               "a .ksc with field rows is written");
+    unsigned int field_first = 0u;
+    unsigned int field_bits = 0u;
+    check_that(khw_field_covering_read(path, 18u, 18u, &field_first, &field_bits) && (field_first == 16u) &&
+                   (field_bits == 8u),
+               "the field that covers a run of one bit is the field the bit is in");
+    check_that(khw_field_covering_read(path, 32u, 34u, &field_first, &field_bits) && (field_first == 32u) &&
+                   (field_bits == 8u),
+               "of two fields that cover a run, the narrower is the field");
+    check_that(!khw_field_covering_read(path, 90u, 91u, &field_first, &field_bits),
+               "and none where no field covers the run");
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_absent.ksc");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    check_that(!khw_field_covering_read(path, 18u, 18u, &field_first, &field_bits), "and none where there is no .ksc");
+
     // a register's reading at the probe place, classified from its values over eight cases with the case's words made
     // up
     unsigned long long values[8];
@@ -321,8 +366,8 @@ int program_main(int count, char **words)
                           .other = "zero, lane_number, record, index", .ci = EMBED_FALSE),
                "and all four are named missing");
 
-    // the lines the ruleset gave before are retained where no row replaces them, the queried four in their order and
-    // the rest as given
+    // the lines that the ruleset gave before stay where no row replaces them. The four that the run asked come in
+    // their order, and the rest as the ruleset gave them
     char ruleset_path[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
@@ -377,7 +422,7 @@ int program_main(int count, char **words)
     static KrfFile s_removed;
     static KrfRow s_removal;
     check_that(krf_read(&s_removed, removals) && (s_removed.lines == 3u) &&
-                   krf_row_read(s_removed.line[2], &s_removal) &&
+                   krf_row_read(line_of(&s_removed, 2), &s_removal) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_removal.type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "krs", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_removal.reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -387,11 +432,38 @@ int program_main(int count, char **words)
                "the given line the row replaced is stored in the .krf beside the .ksc, under a who line");
     krf_free(&s_removed);
 
-    // the frame forms: the table's rows, eight frame relations', ten the ladder's predicate relations' and eight their
-    // mirrors', and a form's line as the schema's form through a ruleset naming the eight
-    check_that(krs_frame_read(NULL) == 27u,
-               "the table of frame forms beside its source contains twenty-seven rows, the "
-               "frame's nine, the tests' ten and their mirrors' eight");
+    // The table holds 64 rows at most. The module reads a table of 64 rows whole, and it refuses a 65th row
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, words[1]);
+        mmgr_line_put(&buffer_line, "/frame_check_rows.tsv");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    static char s_rows_bytes[4096];
+    for (unsigned int rows = 64u; rows <= 65u; rows += 1u)
+    {
+        VerbaLinea table = {s_rows_bytes, sizeof(s_rows_bytes), 0ULL};
+        mmgr_line_put(&table, "relation\tform\tqualifiers\tplaces\n");
+        for (unsigned int each = 0u; each < rows; each += 1u)
+        {
+            mmgr_line_put(&table, "frame.lane\tthread_idx_x\t-\t0\n");
+        }
+        (void)mmgr_line_finish(&table);
+        check_that(qry_member_filed(path, table.out, table.at) != 0ULL, "a table of rows at the bound is written");
+        check_that(krs_frame_read(path) == ((rows == 64u) ? 64u : 0u),
+                   (rows == 64u) ? "a table of sixty-four rows is read whole"
+                                 : "a table of sixty-five rows is refused, and no row of it is read");
+    }
+
+    // The frame forms: the rows of the table. There are ten rows of frame relations, ten of the predicate relations
+    // of the ladder and eight of their mirrors. There is one of the wide product added, and three of the wide frame
+    // relations. The line of a form is the form of the schema, through a ruleset that names those forms
+    check_that(krs_frame_read(NULL) == 32u,
+               "the table of frame forms beside its source contains thirty-two rows, the frame's ten, the tests' ten, "
+               "their mirrors' eight, the wide product added's one and the wide frame's three");
+    check_that(krs_frame_relation("frame.load") && krs_frame_relation("wide.product_add") &&
+                   !krs_frame_relation("ladder.add") && !krs_frame_relation("wide"),
+               "a frame relation and a wide relation go out as the schema's forms, and a ladder relation does not");
     char named[1024];
     {
         VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
@@ -407,24 +479,60 @@ int program_main(int count, char **words)
         "= "
         "blockIdx.x;\\n\nform exit_if where =     if ({where})\\n    {\\n        return;\\n    }\\n\nform block_dim_x "
         "to =     "
-        "{to} = blockDim.x;\\n\nerr parameter_load_word to offset\n";
+        "{to} = blockDim.x;\\n\nerr parameter_load_word to offset\nform wide_mul_word_add to left right added =     "
+        "{to} = ((unsigned long long){left} * {right}) + {added};\\n\nerr parameter_load_wide to offset\nform "
+        "global_load_word to address offset =     {to} = *(const unsigned int *)({address} + {offset}ull);\\n\nform "
+        "global_load_wide to address offset =     {to} = *(const unsigned long long *)({address} + "
+        "{offset}ull);\\n\nform global_store_wide address offset from =     *(unsigned long long *)({address} + "
+        "{offset}ull) = {from};\\n\n";
     check_that(qry_member_filed(
                    named, naming,
                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = naming, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
-               "a ruleset naming the schema's nine forms is written");
+               "a ruleset naming the schema's fourteen forms is written");
     const KrsFrameForm lane = {"frame.lane", "S2R {0}"};
     char line[1024];
     check_that(krs_frame_named(&lane, named, line, sizeof(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form thread_idx_x to = S2R {to}\\n\n", .ci = EMBED_FALSE)),
                "a lane form is named thread_idx_x, its destination as to");
-    const KrsFrameForm load = {"frame.load", "LD {2}, [{0}.64], {1}"};
+    const KrsFrameForm load = {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {1}"};
     check_that(krs_frame_named(&load, named, line, sizeof(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "form global_load_constant_word to address offset = LD {to}, [{address}.64], "
+                               .other = "form global_load_constant_word to address offset = LD.E.CONSTANT {to}, "
+                                        "[{address}.64], {offset}\\n\n",
+                               .ci = EMBED_FALSE)),
+               "a load of the qualifiers E and CONSTANT is named global_load_constant_word, its places as to, "
+               "address and offset");
+    const KrsFrameForm word = {"frame.load", "LD.E {2}, [{0}.64], {1}"};
+    check_that(krs_frame_named(&word, named, line, sizeof(line)) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "form global_load_word to address offset = LD.E {to}, [{address}.64], "
                                         "{offset}\\n\n",
                                .ci = EMBED_FALSE)),
-               "a load form is named global_load_constant_word, its places as to, address and offset");
+               "a load of the qualifier E alone is named global_load_word");
+    const KrsFrameForm bare_load = {"frame.load", "LD {2}, [{0}.64], {1}"};
+    check_that(!krs_frame_named(&bare_load, named, line, sizeof(line)),
+               "a load with no qualifier is named by no row, as each load row gives its qualifiers");
+    const KrsFrameForm wide_load = {"wide.load", "LD.E.64 {2}, [{0}.64], {1}"};
+    check_that(krs_frame_named(&wide_load, named, line, sizeof(line)) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "form global_load_wide to address offset = LD.E.64 {to}, [{address}.64], "
+                                        "{offset}\\n\n",
+                               .ci = EMBED_FALSE)),
+               "a wide load is named global_load_wide, its places as to, address and offset");
+    const KrsFrameForm wide_store = {"wide.store", "ST.E.64 [{2}.64], {1}, {0}"};
+    check_that(krs_frame_named(&wide_store, named, line, sizeof(line)) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "form global_store_wide address offset from = ST.E.64 [{address}.64], "
+                                        "{from}, {offset}\\n\n",
+                               .ci = EMBED_FALSE)),
+               "a wide store is named global_store_wide, its places as address, offset and from");
+    const KrsFrameForm wide_parameter = {"wide.parameter", "LD.64 {1}, c[0x0][0x160+{0}]"};
+    check_that(krs_frame_named(&wide_parameter, named, line, sizeof(line)) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "form parameter_load_wide to offset = LD.64 {to}, c[0x0][0x160+{offset}]\\n\n",
+                               .ci = EMBED_FALSE)),
+               "a wide parameter is named parameter_load_wide, its places as to and offset");
     const KrsFrameForm number = {"frame.number", "MOV {1}, {0}"};
     check_that(krs_frame_named(&number, named, line, sizeof(line)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -452,14 +560,21 @@ int program_main(int count, char **words)
                                .ci = EMBED_FALSE)),
                "a parameter form is named parameter_load_word, its destination as to and its place among the "
                "parameters as offset");
-    const KrsFrameForm stray = {"frame.load", "LD {2}, [{0}.64], {3}"};
+    const KrsFrameForm wide = {"wide.product_add", "IMAD.WIDE.U32 {2}, {0}, {1}, {3}"};
+    check_that(krs_frame_named(&wide, named, line, sizeof(line)) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                               .other = "form wide_mul_word_add to left right added = IMAD.WIDE.U32 {to}, {left}, "
+                                        "{right}, {added}\\n\n",
+                               .ci = EMBED_FALSE)),
+               "a wide product added to the pair is named wide_mul_word_add, its places as to, left, right and added");
+    const KrsFrameForm stray = {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {3}"};
     check_that(!krs_frame_named(&stray, named, line, sizeof(line)),
                "a text containing a place no parameter takes is not named");
     const KrsFrameForm unknown = {"frame.bank", "BANK {0}"};
     check_that(!krs_frame_named(&unknown, named, line, sizeof(line)), "and nor is a relation the table maps none of");
 
-    // the frame lines written: two loads of one text are one line, a lane's line replaces the given one and the
-    // given goes to the .krf, and a row the run passes none for retains its given line, in the table's order
+    // the frame lines written, in the order of the table. Two loads of one text write one line. The line of a lane
+    // replaces the given one, and the given one goes to the .krf. A row with no form from the run keeps its given line
     {
         VerbaLinea buffer_line = mmgr_line_over(ruleset_path, sizeof(ruleset_path));
         mmgr_line_put(&buffer_line, words[1]);
@@ -489,7 +604,7 @@ int program_main(int count, char **words)
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = frame_fresh,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "and the .krf beside its .ksc, its head alone");
-    const KrsFrameForm passed[4] = {load, {"frame.load", "LD {2}, [{0}.64], {1}"}, lane, guarded};
+    const KrsFrameForm passed[4] = {load, {"frame.load", "LD.E.CONSTANT {2}, [{0}.64], {1}"}, lane, guarded};
     static char s_frame_forms_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     VerbaLinea frame_forms = {s_frame_forms_bytes, sizeof(s_frame_forms_bytes), 0ULL};
     check_that(krs_frame_written(frame_forms.out, frame_forms.capacity, &frame_forms.at, passed, 4u, named,
@@ -498,15 +613,16 @@ int program_main(int count, char **words)
     check_that((mmgr_line_finish(&frame_forms) != 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = frame_forms.out, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "form thread_idx_x to = S2R {to}\\n\nform block_idx_x to = S2R {to}, "
-                                        "SR_CTAID.X\\n\nform global_load_constant_word to address offset = LD "
-                                        "{to}, [{address}.64], {offset}\\n\nform return = EXIT\\n\nform exit_if "
+                                        "SR_CTAID.X\\n\nform global_load_constant_word to address offset = "
+                                        "LD.E.CONSTANT {to}, [{address}.64], {offset}\\n\nform return = "
+                                        "EXIT\\n\nform exit_if "
                                         "where = @{where} EXIT\\n\n",
                                .ci = EMBED_FALSE)),
                "in the table's order: the lane's line, the block's given line, one load line, and return then exit_if "
                "from the one guarded exit");
     static KrfFile s_frame_removed;
     check_that(krf_read(&s_frame_removed, removals) && (s_frame_removed.lines == 3u) &&
-                   krf_row_read(s_frame_removed.line[2], &s_removal) &&
+                   krf_row_read(line_of(&s_frame_removed, 2), &s_removal) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_removal.type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "krs", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_removal.reason, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -516,8 +632,8 @@ int program_main(int count, char **words)
                "the given lane line the written one replaced is stored in the .krf, under a who line");
     krf_free(&s_frame_removed);
 
-    // the mirror rows: an at-max form writes its own test and the greater-or-equal test with its words changed over,
-    // and a test two rows write is one line, from its own relation's form where one is passed
+    // the mirror rows. An at-max form writes its own test, and the greater-or-equal test with its words changed over.
+    // A test that two rows write is one line. It comes from the form of its own relation where the run passes one
     {
         VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
         mmgr_line_put(&buffer_line, words[1]);

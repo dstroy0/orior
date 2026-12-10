@@ -10,9 +10,16 @@
 //
 // Once the run ends, each file is in its place as the run read it.
 //
+// Bytes for a program that reads only a path go into a stream of the .qry, and no record of the run holds them. Bytes
+// handed to the run under a name go into a stream too, and a record of the name names that stream. The caller can
+// write a file from its pages into a stream of the .qry and then name it. The file then reads as that stream and goes
+// in its place.
+//
 //     qry_files_check <folder>            in a query run (qry_run.sh)
 //     qry_files_check <folder> placed     after that run ended
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/file_paging/file_paging.h"
+#include "../../../../../../../includes/platform/owners.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -91,6 +98,39 @@ static int file_reads(const char *path, const char *text)
     return qry_member_file_blob(path, &read, &read_size) && bytes_are(read, read_size, text);
 }
 
+// 1 where the disk's file at `path`, a stream of the .qry among them, is the text `text`
+static int stream_reads(const char *path, const char *text)
+{
+    unsigned char read[64];
+    const unsigned long long size = qry_member_file_read(path, read, sizeof(read));
+    return (size != QRY_MEMBER_UNREAD) && bytes_are(read, size, text);
+}
+
+// 1 where the run holds a record `@<name>`, and the stream of the .qry that its blob names is the text `text`
+static int handed_reads(const char *name, const char *text)
+{
+    char marked[QRY_NAME_MAX_LEN + 1u];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(marked, sizeof(marked));
+        mmgr_line_ch(&buffer_line, '@');
+        mmgr_line_put(&buffer_line, name);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const QryRecord *record = NULL;
+    const char *const qry = qry_member_path();
+    if ((qry == NULL) || !qry_member_latest(marked, &record, NULL))
+    {
+        return 0;
+    }
+    char stream[1400];
+    VerbaLinea buffer_line = mmgr_line_over(stream, sizeof(stream));
+    mmgr_line_put(&buffer_line, qry);
+    mmgr_line_ch(&buffer_line, ':');
+    // a name of a stream is a few bytes, which a size_t counts
+    mmgr_line_put_n(&buffer_line, (const char *)QRY_RECORD_BLOB(record), (size_t)record->blob_length);
+    return (mmgr_line_finish(&buffer_line) != 0u) && mmgr_line_ok(&buffer_line) && stream_reads(stream, text);
+}
+
 int program_main(int count, char **words)
 {
     const int placed =
@@ -106,6 +146,10 @@ int program_main(int count, char **words)
     char large[1024];
     char added[1024];
     char replaced[1024];
+    char paged[1024];
+    char missing[1024];
+    folder_path(words[1], "qry_files_paged.txt", paged, sizeof(paged));
+    folder_path(words[1], "qry_files_missing.txt", missing, sizeof(missing));
     folder_path(words[1], "qry_files_large.bin", large, sizeof(large));
     folder_path(words[1], "qry_files_added.txt", added, sizeof(added));
     folder_path(words[1], "qry_files_replaced.txt", replaced, sizeof(replaced));
@@ -118,6 +162,17 @@ int program_main(int count, char **words)
                    "placed: the large file is whole in its place");
         check_that(file_reads(added, "base\none\ntwo\n"), "placed: the file with additions is the disk's, then each");
         check_that(file_reads(replaced, "whole\nafter\n"), "placed: the replaced file is the whole write and after");
+        check_that(file_reads(paged, "first\nmiddle\n"), "placed: the file of the named stream is that stream");
+        char whole[1400];
+        check_that(qry_member_file_stream(added, whole, sizeof(whole)) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = whole, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = added, .ci = EMBED_FALSE),
+                   "placed: with no run, the file whole is the disk's file");
+        char joined[1024];
+        check_that(qry_member_top_path("build/qry_files_named.txt", joined, sizeof(joined)) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = joined, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = "build/qry_files_named.txt", .ci = EMBED_FALSE),
+                   "placed: with no run, the path of a name from the top is the name");
     }
     else
     {
@@ -131,11 +186,77 @@ int program_main(int count, char **words)
         check_that((qry_member_added(added, "one\n", 4ULL) != 0ULL) && (qry_member_added(added, "two\n", 4ULL) != 0ULL),
                    "added: two additions go into the run");
         check_that(file_reads(added, "base\none\ntwo\n"), "added: the file reads as the disk's, then each addition");
+        char named[1024];
+        char joined[1024];
+        check_that(qry_member_file_name(added, named, sizeof(named)) &&
+                       qry_member_top_path(named, joined, sizeof(joined)) && file_reads(joined, "base\none\ntwo\n"),
+                   "top: the path of a name from the top of the tree reads the file of the run");
+        check_that(!qry_member_top_path(named, joined, 4u), "top: a path past its room is refused");
         check_that((qry_member_added(replaced, "lost\n", 5ULL) != 0ULL) &&
                        (qry_member_written(replaced, "whole\n", 6ULL) != 0ULL) &&
                        (qry_member_added(replaced, "after\n", 6ULL) != 0ULL),
                    "replaced: an addition, a whole write and an addition go into the run");
         check_that(file_reads(replaced, "whole\nafter\n"), "replaced: the file reads as the whole write and after");
+        // bytes for a program that reads only a path: the stream holds them, and no record of the run holds them
+        char stream[1400];
+        const QryRecord *record = NULL;
+        check_that(qry_member_streamed("qry_files_streamed", "stream\n", 7ULL, stream, sizeof(stream)) != 0ULL,
+                   "streamed: the bytes go into a stream of the .qry");
+        check_that(stream_reads(stream, "stream\n"), "streamed: the stream holds the bytes as the call returns");
+        check_that(!qry_member_latest(":qry_files_streamed", &record, NULL),
+                   "streamed: no record of the run holds the bytes");
+        // bytes handed to the run under a name that is no path: a stream holds them, and a record names the stream
+        check_that(qry_member_handed("qry_files_handed", "trace\n", 6ULL) != 0ULL,
+                   "handed: the bytes go into a stream of the .qry");
+        check_that(handed_reads("qry_files_handed", "trace\n"), "handed: the record of the name names their stream");
+        check_that(!qry_member_latest("qry_files_handed", &record, NULL),
+                   "handed: no record of the name itself holds the bytes");
+        // a file that the caller writes from its pages into a stream of the .qry, then names
+        char shadow_stream[64];
+        char shadow[1400];
+        char written_stream[64];
+        char written[1400];
+        char paged_name[QRY_NAME_MAX_LEN + 1u];
+        // the pages start as zeros. The check reads, edits, writes and closes only pages that opened
+        FilePaged pages;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &pages, .bytes = sizeof(pages), .val = 0);
+        const int opened =
+            platform_file_written(paged, "first\nsecond\n", 13ULL) &&
+            qry_member_stream_named(shadow_stream, sizeof(shadow_stream), shadow, sizeof(shadow)) &&
+            (file_paging_open(&(FilePagingOpenCfg){
+                 .paged = &pages, .path = paged, .shadow = shadow, .owner = g_checks_owner}) == FILE_PAGE_DONE);
+        check_that(opened, "paged: the disk's file opens as pages, its shadow a stream of the .qry");
+        if (opened)
+        {
+            file_paging_index_read(&(FilePagingCfg){.paged = &pages});
+        }
+        check_that(
+            opened &&
+                (file_paging_put(&(FilePagingPutCfg){
+                     .paged = &pages, .from = 1ULL, .to = 2ULL, .text = "middle\n", .size = 7ULL}) == FILE_PAGE_DONE) &&
+                qry_member_stream_named(written_stream, sizeof(written_stream), written, sizeof(written)) &&
+                (file_paging_write(&(FilePagingOpenCfg){.paged = &pages, .path = written}) == FILE_PAGE_DONE),
+            "paged: an edit, then every piece written into a new stream of the .qry");
+        if (opened)
+        {
+            file_paging_close(&(FilePagingCfg){.paged = &pages});
+        }
+        check_that(qry_member_file_name(paged, paged_name, sizeof(paged_name)) &&
+                       (qry_member_stream_handed(paged_name, written_stream) != 0ULL),
+                   "paged: a record of the file names the stream");
+        check_that(file_reads(paged, "first\nmiddle\n"), "paged: the file reads as the stream that the record names");
+        // the file as the run stores it, whole in a file that pages open
+        char whole[1400];
+        check_that(qry_member_file_stream(paged, whole, sizeof(whole)) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = whole, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = written, .ci = EMBED_FALSE),
+                   "whole: a file that a record names in a stream is that stream");
+        check_that(qry_member_file_stream(added, whole, sizeof(whole)) && stream_reads(whole, "base\none\ntwo\n"),
+                   "whole: a file of the disk and its additions goes whole into a new stream");
+        check_that(qry_member_file_stream(replaced, whole, sizeof(whole)) && stream_reads(whole, "whole\nafter\n"),
+                   "whole: a file of whole writes in the records goes whole into a new stream");
+        check_that(!qry_member_file_stream(missing, whole, sizeof(whole)),
+                   "whole: a file that neither the run nor the disk holds is refused");
     }
     platform_cell_released(bytes, platform_place_g_program_owner);
     {

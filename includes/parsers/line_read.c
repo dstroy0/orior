@@ -43,6 +43,22 @@ int line_read(const unsigned char *bytes, unsigned long long size, unsigned long
     return 1;
 }
 
+unsigned long long line_longest(const unsigned char *bytes, unsigned long long size)
+{
+    unsigned long long longest = 0ULL;
+    unsigned long long at = 0ULL;
+    while (at < size)
+    {
+        // the rest of the text, which a size_t counts as the text is in memory
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + at,
+                                                                           .bytes = (size_t)(size - at), .val = '\n');
+        const unsigned long long length = (end != NULL) ? (unsigned long long)(end - (bytes + at)) : (size - at);
+        longest = (length > longest) ? length : longest;
+        at += length + 1ULL;
+    }
+    return longest;
+}
+
 // `*at` moved past the spaces and tabs at it
 static void line_spaces_passed(const char **at)
 {

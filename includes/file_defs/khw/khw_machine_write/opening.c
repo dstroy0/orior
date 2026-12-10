@@ -33,9 +33,11 @@ static unsigned int opening_row_read(const char *ksc_path, const char *question,
     static KscRow s_row;
     unsigned int word = none;
     ksc_read(&s_file, ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
-        if (ksc_row_read(s_file.line[at], "run", &s_row) &&
+        const char *const line = kfile_lines_line(&s_file, &walk, at);
+        if ((line != NULL) && ksc_row_read(line, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (opening_text_order(s_row.question, question,
@@ -45,6 +47,7 @@ static unsigned int opening_row_read(const char *ksc_path, const char *question,
             word = (unsigned int)s_row.value;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return word;
 }
@@ -59,17 +62,47 @@ unsigned int khw_probe_place_read(const char *ksc_path)
     return opening_row_read(ksc_path, "probe place", KHW_PROBE_PLACE_NONE);
 }
 
-int khw_guard_field_read(const char *ksc_path, unsigned int *first, unsigned int *bits)
+int khw_field_covering_read(const char *ksc_path, unsigned int first, unsigned int last, unsigned int *field_first,
+                            unsigned int *field_bits)
 {
     static KscFile s_file;
     int found = 0;
+    unsigned int narrowest = 0u;
     ksc_read(&s_file, ksc_path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; at < s_file.lines; at += 1u)
     {
         char name[64];
         unsigned int from = 0u;
         unsigned int width = 0u;
-        if (ksc_field_read(s_file.line[at], name, sizeof(name), &from, &width) &&
+        const char *const line = kfile_lines_line(&s_file, &walk, at);
+        if ((line != NULL) && ksc_field_read(line, name, sizeof(name), &from, &width) && (width != 0u) &&
+            (from <= first) && (last < (from + width)) && (!found || (width < narrowest)))
+        {
+            *field_first = from;
+            *field_bits = width;
+            narrowest = width;
+            found = 1;
+        }
+    }
+    kfile_lines_walk_end(&walk);
+    ksc_free(&s_file);
+    return found;
+}
+
+int khw_guard_field_read(const char *ksc_path, unsigned int *first, unsigned int *bits)
+{
+    static KscFile s_file;
+    int found = 0;
+    ksc_read(&s_file, ksc_path);
+    KfileLinesWalk walk = {0};
+    for (unsigned int at = 0u; at < s_file.lines; at += 1u)
+    {
+        char name[64];
+        unsigned int from = 0u;
+        unsigned int width = 0u;
+        const char *const line = kfile_lines_line(&s_file, &walk, at);
+        if ((line != NULL) && ksc_field_read(line, name, sizeof(name), &from, &width) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "guard",
                         .ci = EMBED_FALSE)))
         {
@@ -78,6 +111,7 @@ int khw_guard_field_read(const char *ksc_path, unsigned int *first, unsigned int
             found = 1;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return found;
 }

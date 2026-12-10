@@ -3,14 +3,19 @@
 // constant_check.c: rule 13, a read of the constant bank checked before the part, read through the vendor's own
 // instruction set
 //
-//   inside     a read of bank 0 whose word ends inside the bank passes
-//   past       one whose word ends past the bank's size is blocked, and the last word of the bank passes
-//   bytes      a sixteen-bit offset field contains the byte offset itself: the operand is 17 bits with its sign, the
-//              field contains the upper bits, and the bits dropped below it scale the value, two for a field of
-//              fourteen and none for one of sixteen
-//   bank       a read of a bank other than 0 is blocked, whatever its offset
-//   unknown    a bank size of 0 is unknown, and only the bank is checked
-//   none       an encoding of a class with no constant operand, or of no class, passes
+//   inside     A read of bank 0 whose word ends inside the bank passes.
+//
+//   past       The rule blocks a read whose word ends past the size of the bank. The last word of the bank passes.
+//
+//   bytes      A sixteen-bit offset field contains the byte offset itself. The operand is 17 bits with its sign, and
+//              the field contains the upper bits. The bits below the field scale the value: two for a field of
+//              fourteen, and none for a field of sixteen.
+//
+//   bank       The rule blocks a read of a bank other than 0, whatever its offset.
+//
+//   unknown    A bank size of 0 is unknown, and the rule then checks only the bank.
+//
+//   none       An encoding of a class with no constant operand, or of no class, passes.
 //
 //     constant_check
 #include "../../../../../../../includes/platform/platform.h"
@@ -94,7 +99,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
     check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u) && (set.count == 3u),
                "the three classes read");
     unsigned long long low = 0ULL;

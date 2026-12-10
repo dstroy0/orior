@@ -47,12 +47,12 @@ extern "C"
     } KdmRow;
 
     // the .kdm at `path`, read into `file` as the run stores it (kfile_lines_read). The result is 1, with no lines
-    // where there is no such file. It is 0 where there was no memory for a line
+    // where there is no such file. It is 0 where the pages did not open or read
     int kdm_read(KdmFile *file, const char *path);
 
     // `file` passed to the run's writer as the file at `path`, written by `who` (kfile_lines_write_by). The result is
     // 1, or 0 where the write failed
-    int kdm_write_by(const KdmFile *file, const char *path, Who who);
+    int kdm_write_by(KdmFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again
     void kdm_free(KdmFile *file);
@@ -63,17 +63,17 @@ extern "C"
 
     // the line where the tail of the file starts: the line after its last row. Where it has no rows, it is the line
     // after the head of its rows. Where it has no head, it is its count of lines
-    unsigned int kdm_tail_at(const KdmFile *file);
+    unsigned int kdm_tail_at(KdmFile *file);
 
     // The file's section, every line from its second to its tail, replaced by `lines`, `count` of them, written by
     // `who`: its first line `kdm <part>`, `part` where the file had none. Then a who line of `who`, the lines, and
-    // before the tail the who that was in force over it, `who -` where none was. 1, or 0 where there was no memory for
-    // them, the file as it was
+    // before the tail the who that was in force over it, `who -` where none was. 1, or 0 where a read or the put did
+    // not go in, the file as it was
     int kdm_section_written_by(KdmFile *file, const char *part, const char *const *lines, unsigned int count, Who who);
 
     // Each line of the tail that is `pipe ...` or one of `comment`, `comments` of them, let go. The blank lines at the
     // end of the tail then go. Where there are `pipes`, `count` of them, `who` puts them at the end after a blank line
-    // and the comment. The result is 1, or 0 where there was no memory for them, and the file stays as it was
+    // and the comment. The result is 1, or 0 where a read or a put did not go in
     int kdm_pipes_replaced_by(KdmFile *file, const char *const *comment, unsigned int comments,
                               const char *const *pipes, unsigned int count, Who who);
 

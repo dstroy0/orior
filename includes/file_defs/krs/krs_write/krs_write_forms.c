@@ -65,9 +65,9 @@ int krs_vendor_run(char *const *word)
 }
 
 // the forms that the writer of the vendor appended, the `size` bytes at `bytes` (forms_blob.h), read row by row into
-// s_form. Those that answer a frame relation also go into s_frame_form.
-// The code skips a row whose relation is none that the ladder satisfies, and no frame relation. The result is the
-// count read into s_form
+// s_form. Those that answer a frame relation or a wide relation go into s_frame_form.
+// The code skips a row whose relation is none that the ladder satisfies, and no frame or wide relation. The result is
+// the count read into s_form
 unsigned int krs_forms_read(const unsigned char *bytes, unsigned long long size)
 {
     s_forms = 0u;
@@ -93,14 +93,11 @@ unsigned int krs_forms_read(const unsigned char *bytes, unsigned long long size)
                          ? each
                          : anchor;
         }
-        // the form of a frame relation or of a predicate relation goes out as a form of the schema. That is the form
-        // that the table beside this writer maps it to. A predicate relation read as signed goes under its relation
-        // with `.signed` after it
+        // the form of a frame relation, a wide relation or a predicate relation goes out as a form of the schema.
+        // That is the form that the table beside this writer maps it to. A predicate relation read as signed goes
+        // under its relation with `.signed` after it
         const int predicate = (anchor != (unsigned int)LADDER_ANCHOR_COUNT) && ladder_predicate(anchor);
-        if ((forms_text_order(row.relation, KRS_READS_FRAME,
-                              (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = KRS_READS_FRAME,
-                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0) ||
-            predicate)
+        if (krs_frame_relation(row.relation) || predicate)
         {
             static const char s_signed[] = ".signed";
             const size_t relation =
@@ -140,11 +137,13 @@ unsigned int krs_costs_read(const char *path)
     static KscFile s_file;
     static KscRow s_row;
     ksc_read(&s_file, path);
+    KfileLinesWalk walk = {0};
     for (unsigned int at = 0u; (at < s_file.lines) && (s_costs < KRS_FORMS); at += 1u)
     {
         KrsCost cost;
         const char *question = s_row.question;
-        if (ksc_row_read(s_file.line[at], "run", &s_row) &&
+        const char *const line = kfile_lines_line(&s_file, &walk, at);
+        if ((line != NULL) && ksc_row_read(line, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             line_characters(&question, "cost ") && line_number(&question, 1, &cost.low) &&
@@ -155,6 +154,7 @@ unsigned int krs_costs_read(const char *path)
             s_costs += 1u;
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return s_costs;
 }

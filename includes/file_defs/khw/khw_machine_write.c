@@ -36,11 +36,17 @@
 // In `gate`, the file holds those same places, one form a place. The gate then reads each question of a round against
 // what the part ran before (cubin_safe.h).
 //
+// The file also holds the wide places of the kernel, each whole. The first is the first load before the probe place,
+// with its destination at the low register of the pair. The second is the store after the probe, which stores that
+// register. Their runs come from the frame forms of the machine file as the pass found it. The .ksc beside the machine
+// file gives the fields that cover the runs, the place where the least opening begins, and the probe place.
+//
 // In `final`, the file holds the forms of the machine file as the pass found it, from the blob KHW_FOUND_NAME of the
 // run. A form of the answers with the shape of a found form takes its place.
 //
 // The file then holds the forms that the part answered for, read from `answers` as the protocol gave them. The table
-// of the vendor (mnemonic_nvidia.tsv) names each. Each goes out as the instruction that its runs make. A form that the
+// of the vendor (mnemonic_nvidia.tsv) names each. The vendor's instruction set for the part gives the qualifiers of a
+// frame form (read.h). Each goes out as the instruction that its runs make. A form that the
 // table does not name is no form of the file. The answers are one form a line:
 //   - the relation that the protocol read.
 //   - whether it read a word as signed, and whether it queried.
@@ -52,6 +58,7 @@
 // In `costs`, the file holds both. First come the places of the kernel, as `gate` puts them out. Then come the forms
 // that the part answered for, as `final` puts them out. A costs question is a form, written many times over from the
 // probe place inside the places of the kernel. The gate then reads a costs question as stored whole.
+#include "../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write/khw_machine_write_internal.h"
@@ -75,6 +82,28 @@ static int khw_ksc_path(const char *path, char *ksc, size_t room)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ksc, .src = path, .bytes = stem);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ksc + stem, .src = (dot != NULL) ? s_extension : "", .bytes = extension);
+    return 1;
+}
+
+// The wide arrangement of the kernel, as the teacher arranges it, into `wide`. The runs come from the frame forms of
+// the machine file as the pass found it, the blob KHW_FOUND_NAME of the run. Each run then widens to the field of the
+// .ksc at `ksc` that covers it. The call reads the found machine into s_machine, and the caller begins s_machine again
+// after it. The result is 1, or 0 where the run holds no such forms or no field covers a run
+static int khw_gate_wide_read(const char *ksc, const char *part, KhwWide *wide)
+{
+    const unsigned char *found = NULL;
+    unsigned long long found_size = 0ULL;
+    unsigned int load_bits = 0u;
+    unsigned int store_bits = 0u;
+    if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, NULL) ||
+        !khw_machine_begun(&s_machine, found, found_size, part) || !khw_wide_runs_read(&s_machine, wide) ||
+        !khw_field_covering_read(ksc, wide->load_first, wide->load_last, &wide->load_first, &load_bits) ||
+        !khw_field_covering_read(ksc, wide->store_first, wide->store_last, &wide->store_first, &store_bits))
+    {
+        return 0;
+    }
+    wide->load_last = wide->load_first + load_bits - 1u;
+    wide->store_last = wide->store_first + store_bits - 1u;
     return 1;
 }
 
@@ -173,6 +202,48 @@ int program_main(int count, char **word)
     {
         return 1;
     }
+    // The vendor's instruction set for the part, read once, as cubin_safe/constant.c reads it. It gives the qualifiers
+    // of a frame form and of a wide frame form. Where the tables pass did not pull it, no form takes them. A text
+    // that the reader refuses gives none, and the writer writes the line that passed a bound
+    {
+        static TablesSet s_tables;
+        char named[256];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+            mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
+            mmgr_line_put(&buffer_line, part);
+            mmgr_line_put(&buffer_line, "_instructions.txt");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        // the name is a path from the top of the tree, and the run reads a file at the path under its top
+        char tables[512];
+        const unsigned char *text = NULL;
+        unsigned long long size = 0ULL;
+        if (!qry_member_top_path(named, tables, sizeof(tables)) || !qry_member_file_blob(tables, &text, &size))
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  orior_khw_machine_write: ");
+            mmgr_line_put(output_line, named);
+            mmgr_line_put(output_line, " could not be read");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        // a file that the process holds in one cell has a size that a size_t counts
+        else if (!tables_set_read(&s_tables, text, (size_t)size))
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  orior_khw_machine_write: ");
+            mmgr_line_put(output_line, named);
+            mmgr_line_put(output_line, ": ");
+            mmgr_line_put(output_line, s_tables.refused);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        else
+        {
+            khw_tables_set(&s_tables);
+        }
+    }
     // the guard field, as the .ksc of the part beside the machine file names it. A predicate run inside it prints as
     // the guard. A predicate run outside it prints as an operand
     {
@@ -183,12 +254,6 @@ int program_main(int count, char **word)
         {
             khw_guard_field_set(guard_first, guard_bits);
         }
-    }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
-    {
-        VerbaLinea buffer_line = mmgr_line_over(s_machine.part, sizeof(s_machine.part));
-        mmgr_line_put(&buffer_line, part);
-        (void)mmgr_line_finish(&buffer_line);
     }
     const int gate = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                 .other = "gate", .ci = EMBED_FALSE);
@@ -207,6 +272,17 @@ int program_main(int count, char **word)
             platform_line_out_ended();
         }
         return 2;
+    }
+    // In `gate`, the wide arrangement of the kernel, read before the machine begins (khw_gate_wide_read)
+    char gate_ksc[1024];
+    KhwWide wide;
+    const int wide_read =
+        gate && khw_ksc_path(path, gate_ksc, sizeof(gate_ksc)) && khw_gate_wide_read(gate_ksc, part, &wide);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_machine, .bytes = sizeof(s_machine), .val = 0);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(s_machine.part, sizeof(s_machine.part));
+        mmgr_line_put(&buffer_line, part);
+        (void)mmgr_line_finish(&buffer_line);
     }
     // In `final`, the machine begins from the forms of the machine file as the pass found it. The learn appends that
     // file to the run as KHW_FOUND_NAME. Where the pass found no machine file, the run holds no such blob, and the
@@ -234,6 +310,8 @@ int program_main(int count, char **word)
             return 1;
         }
         kernel_forms = khw_kernel_forms_store();
+        kernel_forms +=
+            wide_read ? khw_kernel_wide_store(&wide, khw_opening_read(gate_ksc), khw_probe_place_read(gate_ksc)) : 0u;
     }
     // the forms that the part answered for, each named from the table of the vendor. They come after the places of the
     // kernel, where the file stores those

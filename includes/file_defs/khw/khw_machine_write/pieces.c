@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pieces.c: the pieces. It reads a word, a run and the pieces of the listing of the vendor. It gives what a read
 // contains, and the reading and name of a piece. It composes the name and text of a form, and it stores a form
+#include "../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"
@@ -17,6 +18,9 @@ typedef struct
 
 static KhwPiece s_piece[KHW_PIECES];
 static unsigned int s_pieces;
+
+// the vendor's instruction set, as khw_tables_set gives it. It is NULL where the writer has none
+static const TablesSet *s_tables;
 
 // the container that the system accepted, and the part where it enters. Then how many registers a thread of it uses,
 // the code of the kernel, and how many places it holds
@@ -190,7 +194,12 @@ static const char *khw_piece_named(const char *type, const char *text)
 //   - the type of value in the cases: the piece whose reads hold the relation, none where no type row reads it.
 //   - the answered relation.
 //   - how many sources the fields found.
+//   - the test of a comparison.
+//   - each qualifier whose reads hold the relation, in the order of the table.
 //   - the qualifier that the answers read a word into, where a case of the relation reads two ways.
+//   - the join of a flag to another.
+//   - the qualifiers that the vendor's instruction set gives the encoding, where the `qualified` row reads the
+//   relation.
 static void khw_name_composed(const KhwForm *form, char *written, size_t room)
 {
     const char *const type = khw_piece_reading("type", form->relation);
@@ -239,6 +248,20 @@ static void khw_name_composed(const KhwForm *form, char *written, size_t room)
         (void)mmgr_line_finish(&formed_line_3);
         at += (size_t)(int)formed_line_3.at;
     }
+    // a qualifier whose reads hold the relation comes next, each one in the order of the table
+    for (unsigned int piece = 0u; piece < s_pieces; piece += 1u)
+    {
+        if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_piece[piece].type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "qualifier", .ci = EMBED_FALSE)) &&
+            khw_reads_contain(&s_piece[piece], form->relation))
+        {
+            VerbaLinea formed_line_6 = mmgr_line_over(&written[at], room - at);
+            mmgr_line_put(&formed_line_6, ".");
+            mmgr_line_put(&formed_line_6, s_piece[piece].piece);
+            (void)mmgr_line_finish(&formed_line_6);
+            at += (size_t)(int)formed_line_6.at;
+        }
+    }
     if ((form->signedness_queried != 0) && ((test == NULL) || (form->signed_read == 0)))
     {
         const char *const read_as =
@@ -261,7 +284,14 @@ static void khw_name_composed(const KhwForm *form, char *written, size_t room)
         (void)mmgr_line_finish(&formed_line_5);
         at += (size_t)(int)formed_line_5.at;
     }
-    (void)at;
+    // the qualifiers that the vendor's instruction set gives the encoding, where the `qualified` row reads the relation
+    const TablesClass *const class_ = ((s_tables != NULL) && (khw_piece_reading("qualified", form->relation) != NULL))
+                                          ? tables_class_of(s_tables, form->low, form->high)
+                                          : NULL;
+    if ((class_ != NULL) && (at < room))
+    {
+        (void)tables_class_qualified(s_tables, class_, form->low, form->high, &written[at], room - at);
+    }
 }
 
 // 1 where `run` of `form` is a flag: one bit with no place, which the form's encoding contains and no operand prints
@@ -332,6 +362,11 @@ void khw_guard_field_set(unsigned int first, unsigned int bits)
 {
     s_guard_first = first;
     s_guard_bits = bits;
+}
+
+void khw_tables_set(const struct TablesSetTag *tables)
+{
+    s_tables = tables;
 }
 
 // 1 where `run` of `form` is the guard: a predicate run inside the guard field, or any predicate run where the code

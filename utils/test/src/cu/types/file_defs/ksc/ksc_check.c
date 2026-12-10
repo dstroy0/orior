@@ -26,6 +26,16 @@
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
 
+// line `at` of `file`, read through a walk over its pages (kfile_lines.h), or "" where it does not read. The
+// text stays until the next call
+static const char *line_of(KfileLines *file, unsigned int at)
+{
+    static KfileLinesWalk s_walk;
+    const char *const line = kfile_lines_line(file, &s_walk, at);
+    kfile_lines_walk_end(&s_walk);
+    return (line != NULL) ? line : "";
+}
+
 static void check_that(int passed, const char *what)
 {
     s_checks += 1u;
@@ -61,12 +71,13 @@ static const char *ended(char *bytes, size_t room, size_t written)
 
 // `file`'s lines joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where they did not
 // fit
-static const char *joined(const KscFile *file, char *bytes, size_t room)
+static const char *joined(KscFile *file, char *bytes, size_t room)
 {
     size_t written = 0u;
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
-        written = verba_textus.put(&(VerbaTextusCfg){.out = bytes, .cap = room, .at = written, .text = file->line[at]});
+        written =
+            verba_textus.put(&(VerbaTextusCfg){.out = bytes, .cap = room, .at = written, .text = line_of(file, at)});
         written = verba_littera.ch(&(VerbaLitteraCfg){.out = bytes, .cap = room, .at = written, .ch = '\n'});
     }
     return ended(bytes, room, written);
@@ -96,24 +107,24 @@ static const char *without_who(const char *text, char *bytes, size_t room)
 }
 
 // 1 where every cost row of `file` is under a who line whose code is `code`
-static int cost_rows_under(const KscFile *file, const char *code)
+static int cost_rows_under(KscFile *file, const char *code)
 {
     static KscRow s_read;
     char whose[WHO_CODE_CHARACTERS + 8u];
     whose[0] = '\0';
     for (unsigned int at = 0u; at < file->lines; at += 1u)
     {
-        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = file->line[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line_of(file, at), .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "who ", .ci = EMBED_FALSE))
         {
             {
                 VerbaLinea buffer_line = mmgr_line_over(whose, sizeof(whose));
-                mmgr_line_put(&buffer_line, file->line[at] + 4u);
+                mmgr_line_put(&buffer_line, line_of(file, at) + 4u);
                 (void)mmgr_line_finish(&buffer_line);
             }
             continue;
         }
-        if (ksc_row_read(file->line[at], "run", &s_read) &&
+        if (ksc_row_read(line_of(file, at), "run", &s_read) &&
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_read.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "cost ", .ci = EMBED_FALSE)) &&
             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = whose, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = code,
@@ -170,14 +181,14 @@ int program_main(int count, char **words)
     }
     check_that(ksc_read(&s_file, path) && (s_file.lines == 7u), "a .ksc is read, a line each");
     static KscRow s_row;
-    check_that(ksc_row_read(s_file.line[4], "run", &s_row) &&
+    check_that(ksc_row_read(line_of(&s_file, 4), "run", &s_row) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "answers", .ci = EMBED_FALSE)) &&
                    (s_row.value == 5ULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "stall IADD3 IMAD", .ci = EMBED_FALSE)),
                "a row is read with its answer, its word as a number and its question");
-    check_that(!ksc_row_read(s_file.line[1], "run", &s_row) && !ksc_row_read(s_file.line[6], "run", &s_row),
+    check_that(!ksc_row_read(line_of(&s_file, 1), "run", &s_row) && !ksc_row_read(line_of(&s_file, 6), "run", &s_row),
                "a count and a field are no rows");
 
     const char *const stalls[2] = {"run answers 00000004 stall IADD3 IMAD", "run nothing 00000000 stall FFMA FADD"};
@@ -201,7 +212,7 @@ int program_main(int count, char **words)
                                       .other = expected, .ci = EMBED_FALSE)),
         "the rows put after the channel's last row retained, under a who line of the code that put them, the who "
         "before them, none, written again after them, and the channel's counts taken again");
-    check_that(ksc_row_read(s_file.line[4], "run", &s_row) == 0, "a who line is no row");
+    check_that(ksc_row_read(line_of(&s_file, 4), "run", &s_row) == 0, "a who line is no row");
     Who there;
     check_that(kfile_lines_who_at(&s_file, 5u, &there) && (there.source == put.source) && (there.line == put.line),
                "the who in force over the rows put is the code that put them");
@@ -234,18 +245,18 @@ int program_main(int count, char **words)
     ksc_line_add(&s_traced, "run answers 00000005 stall IADD3 IMAD");
     ksc_line_add(&s_traced, "run answers 00000007 stall LDG STG");
     const char *const traced_rows[2] = {"run answers 00000005 stall IADD3 IMAD", "run answers 00000009 stall FFMA"};
-    KfileLines removed = {0};
+    KfileLineTable removed = {0};
     check_that(ksc_rows_replaced_traced_by(&s_traced, "run", "stall", traced_rows, 2u, WHO_HERE, &removed),
                "a question's rows are replaced with the rows let go traced");
     check_that((removed.lines == 1u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = removed.line[0], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "run answers 00000007 stall LDG STG", .ci = EMBED_FALSE)),
                "the row let go that no row put gives again is passed back, as the file stored it");
-    kfile_lines_free(&removed);
+    kfile_line_table_free(&removed);
     check_that(ksc_rows_replaced_traced_by(&s_traced, "run", "stall", traced_rows, 2u, WHO_HERE, &removed) &&
                    (removed.lines == 0u),
                "and none where every row let go is put again");
-    kfile_lines_free(&removed);
+    kfile_line_table_free(&removed);
     ksc_free(&s_traced);
 
     if (count >= 3)
@@ -259,13 +270,13 @@ int program_main(int count, char **words)
         unsigned int rows = 0u;
         for (unsigned int at = 0u; (at < lines) && (rows < 4096u); at += 1u)
         {
-            if (ksc_row_read(s_file.line[at], "run", &s_row) &&
+            if (ksc_row_read(line_of(&s_file, at), "run", &s_row) &&
                 (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "cost ", .ci = EMBED_FALSE)))
             {
                 {
                     VerbaLinea buffer_line = mmgr_line_over(s_rows[rows], sizeof(s_rows[rows]));
-                    mmgr_line_put(&buffer_line, s_file.line[at]);
+                    mmgr_line_put(&buffer_line, line_of(&s_file, at));
                     (void)mmgr_line_finish(&buffer_line);
                 }
                 rows += 1u;

@@ -17,18 +17,20 @@ static int s_tables_ready;
 
 int cubin_safe_tables_read(const char *part)
 {
-    char path[512];
+    char named[256];
     {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
         mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
         mmgr_line_put(&buffer_line, part);
         mmgr_line_put(&buffer_line, "_instructions.txt");
         (void)mmgr_line_finish(&buffer_line);
     }
-    // the instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads it
+    // The instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads
+    // it. The name is a path from the top of the tree, and the run reads a file at the path under its top
+    char path[512];
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
-    if (!qry_member_file_blob(path, &text, &size))
+    if (!qry_member_top_path(named, path, sizeof(path)) || !qry_member_file_blob(path, &text, &size))
     {
         return 0;
     }

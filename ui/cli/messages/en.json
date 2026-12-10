@@ -1856,6 +1856,7 @@
     "run.could-not-read-2": "{paths_characters}: it could not be read",
     "run.no-folder": "{folder} is no folder",
     "run.no-writer-runs": "no writer runs {qry}",
+    "run.not-whole": "{qry}: the run did not hold all of its records, and its writer placed none of its files",
     "run.path-too-long": "{path}: its path is longer than a run records",
     "run.run-s-buffer-could": "the run's buffer could not be opened",
     "run.run-s-writer-did": "the run's writer did not start",

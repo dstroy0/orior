@@ -1,8 +1,9 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# qry_run.sh, sourced by a script: the script's query run (qry_member.h). Every process the script runs is a member of
-# the run QRY names; a run's .qry holds every record of the run, and every file a member wrote is written in its place
-# as the run ends. A file a member reads that the run does not hold is read from the disk into the run as it is read.
+# qry_run.sh, sourced by a script: the script's query run (qry_member.h). Each process that the script runs is a
+# member of the run that QRY names. The .qry of a run holds each record of the run. As the run ends, the writer puts
+# each file that a member wrote in its place. Where a member reads a file that the run does not hold, the run reads it
+# from the disk.
 #
 #     `source src/cu/transpiler/lstar/protocol/qry_run.sh`
 #
@@ -10,7 +11,7 @@
 #   - `run_started <folder>`         where QRY names a .qry whose writer runs, the script joins that run. Else it
 #                                    makes query<n>-<datetime>.qry in <folder>, <n> one past the highest it holds.
 #                                    It starts its writer. It asks the writer to stop as the script ends, however it
-#                                    ends.
+#                                    ends. Where the writer ends with 1, the script says so, and it ends with 1.
 #   - `run_filed <file>`             the standard input appended as the file <file>. The writer writes it in its
 #                                    place as the run ends.
 QRY_SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -70,8 +71,14 @@ run_started() {
 }
 
 run_stopped() {
+    local code=$? ended=0
     "$QRY_WRITER" --stop "$QRY" || true
-    wait "$QRY_WRITER_PROCESS" 2> /dev/null || true
+    wait "$QRY_WRITER_PROCESS" 2> /dev/null || ended=$?
+    # a writer that ends with an exit other than 0 placed no file of the run. A script that ends with 0 ends with 1
+    if [ "$ended" -ne 0 ]; then
+        echo "  $QRY: the run did not hold all of its records, and its writer placed none of its files"
+        [ "$code" -ne 0 ] || exit 1
+    fi
 }
 
 run_filed() {

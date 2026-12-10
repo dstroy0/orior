@@ -115,15 +115,35 @@ static int base_compile_given(const QueryLoopsContextErrMsgCfg *args)
 static const char *s_fails;
 static const char *s_coded;
 static long long s_code;
-// the words of the teacher's last run, joined by spaces
+// the words of the last run of the teacher, the seeds, the vendor's writer and the carrier, joined by spaces
 static char s_teacher_words[2048];
+static char s_seeds_words[2048];
+static char s_writer_words[2048];
+static char s_carrier_words[2048];
+
+// the text that records the words of the program `name`, or NULL where the case records none of them
+static char *words_of(const char *name)
+{
+    static const char *const s_names[4] = {"orior_khw_learn", "seeds.txt", "orior_khw_machine_write",
+                                           "orior_cubin_run"};
+    char *const texts[4] = {s_teacher_words, s_seeds_words, s_writer_words, s_carrier_words};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_names[at], .cap = 64u}))
+        {
+            return texts[at];
+        }
+    }
+    return NULL;
+}
 
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     called(args->name);
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "orior_khw_learn", .cap = 64u}))
+    char *const recorded = words_of(args->name);
+    if (recorded != NULL)
     {
-        VerbaLinea line = {s_teacher_words, sizeof(s_teacher_words), 0ULL};
+        VerbaLinea line = {recorded, sizeof(s_teacher_words), 0ULL};
         for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
         {
             mmgr_line_put(&line, (at > 0u) ? " " : "");
@@ -283,6 +303,9 @@ void setUp(void)
     s_coded = NULL;
     s_code = 0LL;
     s_teacher_words[0] = '\0';
+    s_seeds_words[0] = '\0';
+    s_writer_words[0] = '\0';
+    s_carrier_words[0] = '\0';
     s_forms_work = 0u;
     s_forms = 0u;
     s_questions = 2u;
@@ -417,6 +440,25 @@ void test_a_seeded_discover_passes_its_seeds_to_the_teacher(void)
     TEST_ASSERT_EQUAL_STRING("orior_khw_learn teach --discover --seeds seeds.txt -- carry", s_teacher_words);
 }
 
+void test_a_seeded_discover_asks_the_seeds_of_the_parts_instruction_set(void)
+{
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
+    TEST_ASSERT_EQUAL_INT(0, learned());
+    // the listing as a full path, as the run reads a file at a path under its top and the words name it from here
+    char listing[QUERY_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = "listing.sass",
+                                .full = listing, .capacity = sizeof(listing)));
+    char expected[2048];
+    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    mmgr_line_put(&line, "orior_sass_listing_seeds ");
+    mmgr_line_put(&line, listing);
+    mmgr_line_put(&line, " --modifiers --table ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/" QUERY_TABLES_OUT "/tables/sm_86_instructions.txt");
+    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_EQUAL_STRING(expected, s_seeds_words);
+}
+
 void test_seeds_that_fail_end_the_pass(void)
 {
     s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
@@ -430,6 +472,16 @@ void test_seeds_that_fail_end_the_pass(void)
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
     TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.seeds-not-passed"), why_read());
+    // a listing whose full path passes the room runs no seeds
+    s_coded = NULL;
+    static char s_long[QUERY_PATH_MAX_LEN + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
+    s_long[sizeof(s_long) - 1u] = '\0';
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, s_long, NULL, 0u};
+    TEST_ASSERT_EQUAL_INT(-1, learned());
+    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.seeds-not-passed"), why_read());
+    TEST_ASSERT_FALSE(called_any(" seeds.txt"));
+    s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
     // a seed whose files did not read runs no seeds
     s_coded = NULL;
     s_reads = 0;
@@ -484,6 +536,55 @@ void test_a_dry_pass_copies_the_tree_s_files_and_carries_its_questions(void)
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
                          .src = s_teacher_words, .cap = sizeof(s_teacher_words), .other = "-- dry", .other_cap = 7u}) !=
                      NULL);
+}
+
+// 1 where `words` hold `text`
+static int words_hold(const char *words, const char *text)
+{
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = words, .cap = 2048u, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+}
+
+void test_a_dry_pass_carries_its_questions_against_the_kernel_s_places(void)
+{
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    written(s_files.machine, "khw");
+    written(s_files.costs, "ksc");
+    written(s_files.record, "kqr");
+    TEST_ASSERT_EQUAL_INT(0, learned());
+    // the vendor's writer writes the gate file of the kernel's places, as the teacher writes it for its rounds
+    TEST_ASSERT_TRUE(words_hold(s_writer_words, "orior_khw_machine_write sm_86 "));
+    TEST_ASSERT_TRUE(words_hold(s_writer_words, "sm_86_gate.khw"));
+    TEST_ASSERT_TRUE(words_hold(s_writer_words, s_files.layout));
+    TEST_ASSERT_TRUE(words_hold(s_writer_words, s_files.mnemonics));
+    TEST_ASSERT_TRUE(words_hold(s_writer_words, " forms.txt gate"));
+    // the carrier reads the questions against that file and not against the tree's machine file
+    TEST_ASSERT_TRUE(words_hold(s_carrier_words, "sm_86_gate.khw"));
+    TEST_ASSERT_FALSE(words_hold(s_carrier_words, s_files.machine));
+    const char *const writer = cellul.find(&(CatenaFinitaCfg){
+        .src = s_calls, .cap = sizeof(s_calls), .other = " orior_khw_machine_write", .other_cap = 25u});
+    const char *const carrier = cellul.find(
+        &(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls), .other = " orior_cubin_run", .other_cap = 17u});
+    TEST_ASSERT_NOT_NULL(writer);
+    TEST_ASSERT_NOT_NULL(carrier);
+    TEST_ASSERT_TRUE(writer < carrier);
+}
+
+void test_a_dry_pass_whose_gate_file_is_not_written_carries_nothing(void)
+{
+    s_step = (QueryLearnStep){QUERY_LEARN_DRY, NULL, NULL, 1u};
+    written(s_files.machine, "khw");
+    written(s_files.costs, "ksc");
+    written(s_files.record, "kqr");
+    s_fails = "orior_khw_machine_write";
+    TEST_ASSERT_EQUAL_INT(-1, learned());
+    TEST_ASSERT_FALSE(called_any(" orior_cubin_run"));
+    s_fails = NULL;
+    s_coded = "orior_khw_machine_write";
+    s_code = 1LL;
+    TEST_ASSERT_EQUAL_INT(-1, learned());
+    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.gate-not-written"), why_read());
+    TEST_ASSERT_FALSE(called_any(" orior_cubin_run"));
 }
 
 void test_a_dry_pass_whose_files_cannot_be_copied_says_which(void)

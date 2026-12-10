@@ -1,7 +1,8 @@
 # The frame forms (The frame forms asked, Open 6.4). Each row gives the form of the schema that writes a frame
 # relation. It holds the relation as the writer of the vendor passes it back, and the form of the ruleset of the
-# schema. It also holds the place in the tuple of the relation that each parameter of that form takes, in the order
-# of the parameters.
+# schema. It holds the qualifiers that the mnemonic of the form holds past its first dot, or `-` for each mnemonic.
+# It also holds the place in the tuple of the relation that each parameter of that form takes, in the order of the
+# parameters.
 #
 # Two rows map the relation exit. The writer uses the row whose places are as many as the text of the form holds.
 # That is return where the text holds no guard, and exit_if where it does. The writer writes the predicate relations
@@ -12,31 +13,43 @@
 # The mirror row of a relation writes the test of the other order from its form, with the places of its words changed
 # over. Thus `a <= b` is `b >= a`, and `a < b` is `b > a`. A test that two rows write is one line, from the first of
 # its rows that a form answers.
-relation	form	places
-ladder.same	test_word_eq	2 0 1
-ladder.apart	test_word_ne	2 0 1
-ladder.less	test_word_lt	2 0 1
-ladder.less.signed	test_signed_word_lt	2 0 1
-ladder.at_max	test_word_le	2 0 1
-ladder.at_max.signed	test_signed_word_le	2 0 1
-ladder.more	test_word_gt	2 0 1
-ladder.more.signed	test_signed_word_gt	2 0 1
-ladder.at_least	test_word_ge	2 0 1
-ladder.at_least.signed	test_signed_word_ge	2 0 1
-ladder.more	test_word_lt	2 1 0
-ladder.more.signed	test_signed_word_lt	2 1 0
-ladder.at_least	test_word_le	2 1 0
-ladder.at_least.signed	test_signed_word_le	2 1 0
-ladder.less	test_word_gt	2 1 0
-ladder.less.signed	test_signed_word_gt	2 1 0
-ladder.at_max	test_word_ge	2 1 0
-ladder.at_max.signed	test_signed_word_ge	2 1 0
-frame.lane	thread_idx_x	0
-frame.block	block_idx_x	0
-frame.dim	block_dim_x	0
-frame.parameter	parameter_load_word	1 0
-frame.number	word_set	1 0
-frame.load	global_load_constant_word	2 0 1
-frame.store	record_store_word	0 1
-frame.exit	return
-frame.exit	exit_if	0
+#
+# Two rows map the relation load. The qualifiers of the mnemonic select the row. E and CONSTANT give the load of a
+# constant word, and E alone gives the load of a word.
+#
+# A wide relation goes out the same way. The product added to the pair writes its answer, its two words and the pair
+# that it adds, in that order of places. The wide load writes its pair, its address and its offset. The wide store
+# writes its offset, its pair and its address. The wide parameter writes its offset and its pair.
+relation	form	qualifiers	places
+ladder.same	test_word_eq	-	2 0 1
+ladder.apart	test_word_ne	-	2 0 1
+ladder.less	test_word_lt	-	2 0 1
+ladder.less.signed	test_signed_word_lt	-	2 0 1
+ladder.at_max	test_word_le	-	2 0 1
+ladder.at_max.signed	test_signed_word_le	-	2 0 1
+ladder.more	test_word_gt	-	2 0 1
+ladder.more.signed	test_signed_word_gt	-	2 0 1
+ladder.at_least	test_word_ge	-	2 0 1
+ladder.at_least.signed	test_signed_word_ge	-	2 0 1
+ladder.more	test_word_lt	-	2 1 0
+ladder.more.signed	test_signed_word_lt	-	2 1 0
+ladder.at_least	test_word_le	-	2 1 0
+ladder.at_least.signed	test_signed_word_le	-	2 1 0
+ladder.less	test_word_gt	-	2 1 0
+ladder.less.signed	test_signed_word_gt	-	2 1 0
+ladder.at_max	test_word_ge	-	2 1 0
+ladder.at_max.signed	test_signed_word_ge	-	2 1 0
+frame.lane	thread_idx_x	-	0
+frame.block	block_idx_x	-	0
+frame.dim	block_dim_x	-	0
+frame.parameter	parameter_load_word	-	1 0
+frame.number	word_set	-	1 0
+frame.load	global_load_constant_word	E.CONSTANT	2 0 1
+frame.load	global_load_word	E	2 0 1
+frame.store	record_store_word	-	0 1
+frame.exit	return	-
+frame.exit	exit_if	-	0
+wide.product_add	wide_mul_word_add	-	2 0 1 3
+wide.load	global_load_wide	E.64	2 0 1
+wide.store	global_store_wide	E.64	2 0 1
+wide.parameter	parameter_load_wide	64	1 0

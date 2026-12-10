@@ -6,11 +6,12 @@
 //
 // Its cases come from the first suite test_query_run.
 //
-// test_query_run.c: runs of a folder are numbered newest first, retention removes all but the newest and the restored,
-// a folder's runs in use are counted to the query, the crystal's program is found where it is built, a path is named
-// under the top of the tree, a failed loop still stops its writer, a step joins the run left open, carried reads a name
-// from the latest run that contains it or else the disk, and a file read is written under its path and recorded as a
-// leaf
+// A run starts its writer, and a failed loop still stops the writer and keeps the run. A writer that ends with 1 makes
+// the stop say so and give 0. A step joins the run left open, and no step joins a run whose writer stopped.
+//
+// The run reads a name from its latest run that holds it, else from the disk. The run writes a file it reads under its
+// path, and keeps the file as a leaf. The run refuses a path longer than a record holds. The end of a run gives back
+// the cells of its leaves.
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/query/src/query_internal.h"
@@ -27,6 +28,24 @@ static QueryPrograms s_programs;
 static QueryContext s_context;
 
 static int s_ready;
+
+// Where it is 1, the writer's exit that the wait gives, in place of the exit of the process
+static int s_exit_given;
+static long long s_exit;
+
+// The process waited for, then its exit given back, or `s_exit` where `s_exit_given` is 1
+static long long wait_given(const QueryProcessCtx *args)
+{
+    const long long code = query_process_wait(args);
+    return s_exit_given ? s_exit : code;
+}
+
+static const QueryProcessNs s_test_wait = {.process_wait = wait_given};
+
+// the source compiled here, with the test's wait
+#define query_process_internal s_test_wait
+#include "ui/query/src/runs/query_run.c"
+#undef query_process_internal
 
 // a line printed, discarded
 static void print_discarded(const CliEachLineSizeCfg *args)
@@ -154,6 +173,25 @@ void test_a_failed_loop_still_stops_its_writer_and_stores_its_run(void)
     run_stopped(&s_run);
     TEST_ASSERT_FALSE(EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_run.writer));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = s_run.writer.qry));
+}
+
+void test_a_writer_that_ends_with_1_makes_the_stop_say_so_and_give_0(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    compiler_required();
+    folder_emptied("build/query_test/dropped", folder);
+    TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/dropped/qry"));
+    s_exit_given = 1;
+    s_exit = 1LL;
+    const int stopped = EMBED_CALL(query_context_err_msg_run_internal.run_stop, QueryContextErrMsgRunCtx, .run = &s_run,
+                                   .err_msg = &err_msg);
+    s_exit_given = 0;
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_FALSE(stopped);
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = why, .cap = sizeof(why), .other = "did not hold", .other_cap = CLI_UNITY_LENGTH("did not hold") + 1u}));
 }
 
 void test_a_step_joins_a_run_left_open(void)

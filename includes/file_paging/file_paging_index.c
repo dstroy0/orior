@@ -85,9 +85,11 @@ FilePageAnswer file_paging_open(const FilePagingOpenCfg *args)
     unsigned long long size = 0ULL;
     memor.set(&(MemoriaCfg){.dst = paged, .val = 0, .bytes = sizeof(*paged)});
     paged->owner = args->owner;
+    // an empty shadow opens the file for reads alone (file_paging_put)
     if (!platform_file_size(args->path, &size) ||
         !EMBED_CALL(index_path_copied, FilePagingIndexCtx, .path = args->path, .into = paged->path) ||
-        !EMBED_CALL(index_path_copied, FilePagingIndexCtx, .path = args->shadow, .into = paged->shadow))
+        ((args->shadow[0] != '\0') &&
+         !EMBED_CALL(index_path_copied, FilePagingIndexCtx, .path = args->shadow, .into = paged->shadow)))
     {
         return FILE_PAGE_UNREAD;
     }

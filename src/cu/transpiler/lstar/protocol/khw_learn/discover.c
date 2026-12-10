@@ -125,9 +125,11 @@ static unsigned int khw_register_bits(const char *ksc)
     static KscRow s_row;
     unsigned int bits = 0u;
     ksc_read(&s_file, ksc);
+    KfileLinesWalk walk = {0};
     for (unsigned int line = 0u; line < s_file.lines; line += 1u)
     {
-        if (ksc_row_read(s_file.line[line], "run", &s_row) &&
+        const char *const text = kfile_lines_line(&s_file, &walk, line);
+        if ((text != NULL) && ksc_row_read(text, "run", &s_row) &&
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "answers", .ci = EMBED_FALSE)) &&
             (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -139,6 +141,7 @@ static unsigned int khw_register_bits(const char *ksc)
             }
         }
     }
+    kfile_lines_walk_end(&walk);
     ksc_free(&s_file);
     return bits;
 }
@@ -272,6 +275,204 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     return found;
 }
 
+// the line of a seed `form` that entered the working set
+static void khw_seed_entered_printed(const KhwAnswered *form)
+{
+    char relation[64];
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "    seed ");
+    mmgr_line_put_columns(output_line, khw_relation_named(form, 1, relation, sizeof(relation)), 14u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, form->low, 16u);
+    mmgr_line_put(output_line, " ");
+    mmgr_line_hex(output_line, form->high, 16u);
+    mmgr_line_put(output_line, "  discovered, its turns retained for a cross-check");
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
+// the line of a round of `seeds` seeds, of which `entered` entered the working set
+static void khw_seeds_printed(unsigned int seeds, unsigned int entered)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "  seeds: ");
+    mmgr_line_decimal(output_line, seeds, 1u);
+    mmgr_line_put(output_line, " queried their relation, ");
+    mmgr_line_decimal(output_line, entered, 1u);
+    mmgr_line_put(output_line, " answered one and entered the working set");
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
+unsigned int khw_wide_seeded(const KhwAnswered *kernel, const unsigned int *field_first, const unsigned int *field_last,
+                             unsigned int fields, unsigned long long low, unsigned long long high, unsigned int zero,
+                             unsigned long long *variant_low, unsigned long long *variant_high)
+{
+    unsigned int open_first[KHW_RUNS];
+    unsigned int open_last[KHW_RUNS];
+    unsigned int opens = 0u;
+    for (unsigned int field = 0u; field < fields; field += 1u)
+    {
+        // the place of the tuple that a run of the form of the kernel holds in this field, or none
+        unsigned int place = KHW_PLACE_NONE;
+        for (unsigned int run = 0u; run < kernel->runs; run += 1u)
+        {
+            place = ((kernel->place[run] != KHW_PLACE_NONE) && (kernel->first[run] >= field_first[field]) &&
+                     (kernel->last[run] <= field_last[field]))
+                        ? kernel->place[run]
+                        : place;
+        }
+        const unsigned int registered = wide_place_register(place);
+        if (registered != WIDE_REGISTER_OPEN)
+        {
+            khw_run_write(&low, &high, field_first[field], field_last[field], registered);
+        }
+        else if (opens < KHW_RUNS)
+        {
+            open_first[opens] = field_first[field];
+            open_last[opens] = field_last[field];
+            opens += 1u;
+        }
+    }
+    unsigned int variants = 0u;
+    variant_low[variants] = low;
+    variant_high[variants] = high;
+    variants += 1u;
+    for (unsigned int at = 0u; at < opens; at += 1u)
+    {
+        if (zero != KHW_FIXED_NONE)
+        {
+            variant_low[variants] = low;
+            variant_high[variants] = high;
+            khw_run_write(&variant_low[variants], &variant_high[variants], open_first[at], open_last[at], zero);
+            variants += 1u;
+        }
+        variant_low[variants] = low;
+        variant_high[variants] = high;
+        khw_run_write(&variant_low[variants], &variant_high[variants], open_first[at], open_last[at],
+                      WIDE_LOW_REGISTER);
+        variants += 1u;
+    }
+    return variants;
+}
+
+// The wide seeds `lows` and `highs`, `count` of them. The call puts each seed in two questions in the wide kernel, side
+// by side in one round. One question reads the low word of the answer and one reads the high word. A seed whose two
+// questions answer a wide relation enters the working set as a discovered form. A seed that a form of the set answers
+// for already enters nowhere.
+//
+// Where the kernel does not arrange, the call puts no seed. The return is the count that entered
+static unsigned int khw_wide_round(const unsigned long long *lows, const unsigned long long *highs, unsigned int count)
+{
+    const unsigned int queried = ((count != 0u) && khw_wide_put(WIDE_LOW)) ? count : 0u;
+    unsigned int entered = 0u;
+    for (unsigned int first = 0u; first < queried;)
+    {
+        khw_round_emptied();
+        unsigned int last = first;
+        while ((last < queried) && khw_round_room(2u, s_union_cases))
+        {
+            (void)khw_wide_put(WIDE_LOW);
+            khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+            (void)khw_wide_put(WIDE_HIGH);
+            khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+            last += 1u;
+        }
+        (void)khw_wide_put(WIDE_NONE);
+        khw_round_carried();
+        for (unsigned int at = 0u; (at < (last - first)) && (s_names < KHW_FORMS); at += 1u)
+        {
+            KhwAnswered form;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            form.low = lows[first + at];
+            form.high = highs[first + at];
+            if (!khw_wide_of(&s_pool[2u * at], &s_pool[(2u * at) + 1u], &form) ||
+                khw_form_was_for(s_named, s_names, &form))
+            {
+                continue;
+            }
+            form.phase = KHW_PHASE_DISCOVERED;
+            s_named[s_names] = form;
+            s_names += 1u;
+            entered += 1u;
+            khw_seed_entered_printed(&form);
+        }
+        khw_round_emptied();
+        first = last;
+    }
+    (void)khw_wide_put(WIDE_NONE);
+    khw_seeds_printed(queried, entered);
+    return entered;
+}
+
+// The seeds of the wide frame round `lows` and `highs`, `count` of them (khw_wide_frame_seeded). Each round puts the
+// unreached encoding first, then each seed, each in the low question and the high question of the wide kernel. Every
+// question goes over the wide cases. A seed enters the working set as a discovered form where its
+// two questions answer a relation of the frame in two words. Those two words are apart from the unreached encoding
+// (khw_wide_frame_of). A seed that a form of the set
+// answers for already enters nowhere.
+//
+// Where the kernel does not arrange, the call puts no seed. The return is the count that entered
+static unsigned int khw_wide_frame_round(const unsigned long long *lows, const unsigned long long *highs,
+                                         unsigned int count)
+{
+    const unsigned int queried = ((count != 0u) && khw_wide_put(WIDE_LOW)) ? count : 0u;
+    unsigned int entered = 0u;
+    khw_union_written();
+    khw_wide_cases(1);
+    for (unsigned int first = 0u; first < queried;)
+    {
+        khw_round_emptied();
+        unsigned int last = first;
+        for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
+        {
+            (void)khw_wide_put(half);
+            khw_pooled(s_probe_place, s_unreached_low, s_unreached_high, s_union_word, s_union_cases);
+        }
+        while ((last < queried) && khw_round_room(2u, s_union_cases))
+        {
+            for (unsigned int half = WIDE_LOW; half <= WIDE_HIGH; half += 1u)
+            {
+                (void)khw_wide_put(half);
+                khw_pooled(s_probe_place, lows[last], highs[last], s_union_word, s_union_cases);
+            }
+            last += 1u;
+        }
+        (void)khw_wide_put(WIDE_NONE);
+        // a round with room for the unreached encoding alone takes no seed, and the call stops
+        if (last == first)
+        {
+            khw_round_emptied();
+            break;
+        }
+        khw_round_carried();
+        for (unsigned int at = 0u; (at < (last - first)) && (s_names < KHW_FORMS); at += 1u)
+        {
+            KhwAnswered form;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+            form.low = lows[first + at];
+            form.high = highs[first + at];
+            if (!khw_wide_frame_of(&s_pool[2u * (at + 1u)], &s_pool[(2u * (at + 1u)) + 1u], &s_pool[0], &s_pool[1],
+                                   &form) ||
+                khw_form_was_for(s_named, s_names, &form))
+            {
+                continue;
+            }
+            form.phase = KHW_PHASE_DISCOVERED;
+            s_named[s_names] = form;
+            s_names += 1u;
+            entered += 1u;
+            khw_seed_entered_printed(&form);
+        }
+        khw_round_emptied();
+        first = last;
+    }
+    khw_wide_cases(0);
+    (void)khw_wide_put(WIDE_NONE);
+    khw_seeds_printed(queried, entered);
+    return entered;
+}
+
 // Every seed of the blob `name` of the run, with its relation queried from the top in the position. Each seed is a line
 // `<low> <high>` in hex, as the reader of a listing of a vendor writes it (orior_sass_listing_seeds). A seed that
 // answers a ladder relation enters the working set as a discovered form. Its fields stay for the turns and register
@@ -348,6 +549,17 @@ unsigned int khw_seeds_queried(const char *name)
     static unsigned long long s_seed_low[KHW_SEEDS_MAX];
     static unsigned long long s_seed_high[KHW_SEEDS_MAX];
     unsigned int seeds = 0u;
+    // the wide seeds: each seed of the listing with the registers of the pair at the places of the tuple
+    // (khw_wide_seeded). A wide seed needs the register fields of the layout, because a run of the kernel's form can
+    // reach only some bits of its field
+    static unsigned long long s_wide_low[KHW_SEEDS_MAX];
+    static unsigned long long s_wide_high[KHW_SEEDS_MAX];
+    unsigned int wide_seeds = 0u;
+    // the seeds of the wide frame round: each seed of the listing with the key of the kept load or store.
+    // `khw_wide_frame_seeded` arranges them from that form
+    static unsigned long long s_wide_frame_low[KHW_SEEDS_MAX];
+    static unsigned long long s_wide_frame_high[KHW_SEEDS_MAX];
+    unsigned int wide_frame_seeds = 0u;
     char line[256];
     unsigned long long next = 0ULL;
     while ((seeds < KHW_SEEDS_MAX) && line_read(bytes, size, &next, line, sizeof(line)))
@@ -359,9 +571,14 @@ unsigned int khw_seeds_queried(const char *name)
         {
             continue;
         }
+        const unsigned long long listed_low = low;
+        const unsigned long long listed_high = high;
         unsigned int open_first[KHW_RUNS];
         unsigned int open_last[KHW_RUNS];
         unsigned int opens = 0u;
+        unsigned int field_first[KHW_RUNS];
+        unsigned int field_last[KHW_RUNS];
+        unsigned int fields = 0u;
         for (unsigned int at = 0u; fields_read && (at < s_container.rows); at += 1u)
         {
             const LayoutRow *const row = &s_container.row[at];
@@ -372,6 +589,12 @@ unsigned int khw_seeds_queried(const char *name)
             // a field's first bit is below 128 and its width at max that: both fit an unsigned int
             const unsigned int first = (unsigned int)row->offset;
             const unsigned int last = first + row->width - 1u;
+            if (fields < KHW_RUNS)
+            {
+                field_first[fields] = first;
+                field_last[fields] = last;
+                fields += 1u;
+            }
             // a register field is one an operand run of the kernel's form lies within
             int operand = 0;
             for (unsigned int run = 0u; run < kernel->runs; run += 1u)
@@ -406,6 +629,23 @@ unsigned int khw_seeds_queried(const char *name)
             khw_run_write(&zeroed_low, &zeroed_high, open_first[at], open_last[at], zero);
             khw_seed_added(s_seed_low, s_seed_high, &seeds, zeroed_low, zeroed_high);
         }
+        unsigned long long variant_low[KHW_WIDE_VARIANTS];
+        unsigned long long variant_high[KHW_WIDE_VARIANTS];
+        const unsigned int variants = (fields != 0u)
+                                          ? khw_wide_seeded(kernel, field_first, field_last, fields, listed_low,
+                                                            listed_high, zero, variant_low, variant_high)
+                                          : 0u;
+        for (unsigned int at = 0u; at < variants; at += 1u)
+        {
+            khw_seed_added(s_wide_low, s_wide_high, &wide_seeds, variant_low[at], variant_high[at]);
+        }
+        unsigned long long frame_low = listed_low;
+        unsigned long long frame_high = listed_high;
+        unsigned int frame_relation = WIDE_RELATION_COUNT;
+        if (khw_wide_frame_seeded(&frame_low, &frame_high, &frame_relation))
+        {
+            khw_seed_added(s_wide_frame_low, s_wide_frame_high, &wide_frame_seeds, frame_low, frame_high);
+        }
     }
     // the seeds queried in rounds, as many to a round as its rows hold, over the cases of the union at the position.
     // The call reads each for its relation, and one that answers a relation enters the working set as discovered
@@ -437,34 +677,14 @@ unsigned int khw_seeds_queried(const char *name)
             s_named[s_names] = form;
             s_names += 1u;
             entered += 1u;
-            char relation[64];
-            {
-                VerbaLinea *const output_line = platform_line_out();
-                mmgr_line_put(output_line, "    seed ");
-                mmgr_line_put_columns(output_line, khw_relation_named(&form, 1, relation, sizeof(relation)), 14u);
-                mmgr_line_put(output_line, " ");
-                mmgr_line_hex(output_line, form.low, 16u);
-                mmgr_line_put(output_line, " ");
-                mmgr_line_hex(output_line, form.high, 16u);
-                mmgr_line_put(output_line, "  discovered, its turns retained for a cross-check");
-                mmgr_line_ch(output_line, '\n');
-                platform_line_out_ended();
-            }
+            khw_seed_entered_printed(&form);
         }
         khw_round_emptied();
         first = last;
     }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  seeds: ");
-        mmgr_line_decimal(output_line, seeds, 1u);
-        mmgr_line_put(output_line, " queried their relation, ");
-        mmgr_line_decimal(output_line, entered, 1u);
-        mmgr_line_put(output_line, " answered one and entered the working set");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    return entered;
+    khw_seeds_printed(seeds, entered);
+    const unsigned int wide_entered = khw_wide_round(s_wide_low, s_wide_high, wide_seeds);
+    return entered + wide_entered + khw_wide_frame_round(s_wide_frame_low, s_wide_frame_high, wide_frame_seeds);
 }
 
 // Every form that the part answered for, widened. The call turns each bit outside the runs of its operands, its key and

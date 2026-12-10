@@ -39,17 +39,17 @@ extern "C"
     } KrfRow;
 
     // the .krf at `path` read into `file` as the run stores it (kfile_lines_read). The return is 1, with no lines where
-    // there is no such file, or 0 where there was no memory for a line
+    // there is no such file, or 0 where the pages did not open or read
     int krf_read(KrfFile *file, const char *path);
 
     // `file` passed to the writer of the run as the file at `path`, written by `who` (kfile_lines_write_by): 1, or 0
     // where the writer could not write it
-    int krf_write_by(const KrfFile *file, const char *path, Who who);
+    int krf_write_by(KrfFile *file, const char *path, Who who);
 
     // every line `file` contains let go, and the file zeros again
     void krf_free(KrfFile *file);
 
-    // `text`, a line without its end, added after every line `file` contains: 1, or 0 where there was no memory for it
+    // `text`, a line without its end, added after every line `file` contains: 1, or 0 where the put did not go in
     int krf_line_add(KrfFile *file, const char *text);
 
     // 1 with the removal `line` is in `row` where it is one, `removed <type> <query> <reason> <row>`; 0 otherwise
