@@ -118,9 +118,11 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
         TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, character),
                                            "each stroke of the CJK Strokes block has a glyph");
     }
-    // the characters one, ten, mouth, sun, tree, water and heart
-    static const unsigned int s_built[7] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u, 0x6c34u, 0x5fc3u};
-    for (unsigned int each = 0u; each < 7u; each += 1u)
+    // the characters one, ten, mouth, sun, tree, water and heart. Then the first and the last
+    // character of four strokes in the table, and U+20676 above the basic plane.
+    static const unsigned int s_built[10] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u,
+                                             0x6c34u, 0x5fc3u, 0x4e30u, 0x5e7bu, 0x20676u};
+    for (unsigned int each = 0u; each < 10u; each += 1u)
     {
         TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, s_built[each]),
                                            "a character of strokes has a glyph");
