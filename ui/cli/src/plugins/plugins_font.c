@@ -41,6 +41,8 @@ static const char *const s_font_reasons[FONT_PIXELS + 1u] = {
 static FontProgram s_fonts[CLI_PLUGINS_FONTS];
 static char s_font_keys[CLI_PLUGINS_FONTS][CLI_COMMS_KEY];
 static unsigned int s_fonts_loaded;
+// 1 where a loaded font gives a step with a part west
+static int s_fonts_west;
 
 // The font `id`, the answer `reason` of a refusal and its line `line`. Then the place of the font among the programs
 // and the message of why it failed
@@ -124,6 +126,42 @@ unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args)
         }
     }
     return 1u;
+}
+
+unsigned int cli_plugins_font_step(const CliPluginsFontCfg *args)
+{
+    for (unsigned int at = 0u; at < s_fonts_loaded; at += 1u)
+    {
+        const FontCategory *const category = font_program_category(&s_fonts[at], args->code);
+        // a category that no link of its chain gives a step takes the step of its font
+        if ((category != NULL) && (category->step != FONT_DIRECTION_NONE))
+        {
+            return category->step;
+        }
+        if ((category != NULL) || (font_program_coded(&s_fonts[at], args->code) != FONT_BASE))
+        {
+            return s_fonts[at].step;
+        }
+    }
+    return FONT_DIRECTION_E;
+}
+
+int cli_plugins_font_west(const CliPluginsFontCfg *args)
+{
+    (void)args;
+    return s_fonts_west;
+}
+
+// 1 where the font at `place` gives a step with a part west, in its head or in one of its categories
+EMBED_INLINE int font_west_given(const PluginsFontCtx *args)
+{
+    const FontProgram *const program = &s_fonts[args->place];
+    int west = EMBED_CALL(font_line.west, FontLineCfg, .direction = program->step);
+    for (unsigned int at = 0u; (at < program->categories) && !west; at += 1u)
+    {
+        west = EMBED_CALL(font_line.west, FontLineCfg, .direction = program->category[at].step);
+    }
+    return west;
 }
 
 // The ids of the font plugins in the order of the plugins, the first CLI_PLUGINS_FONTS of them. An id comes once: the
@@ -226,6 +264,7 @@ void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
         EMBED_CALL(cli_comms_process.leave, CliCommsProcessCfg, .key = s_font_keys[at]);
     }
     s_fonts_loaded = 0u;
+    s_fonts_west = 0;
     PluginsFontIds *const ids =
         (PluginsFontIds *)g_platform_guard->temporary_buf_alloc(sizeof(PluginsFontIds), g_cli_plugins_owner);
     if (ids != NULL)
@@ -241,6 +280,7 @@ void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
         if (EMBED_CALL(font_loaded, PluginsFontCtx, .id = ids->id[at], .place = s_fonts_loaded, .err_msg = &err_msg))
         {
             args->programs_out[s_fonts_loaded] = &s_fonts[s_fonts_loaded];
+            s_fonts_west = s_fonts_west || EMBED_CALL(font_west_given, PluginsFontCtx, .place = s_fonts_loaded);
             s_fonts_loaded += 1u;
         }
         else if (mmgr_line_finish(&err_msg) != 0ULL)

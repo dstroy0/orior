@@ -1075,7 +1075,6 @@ utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
 utils/test/src/ui/gui/glass_test.c	5
 utils/test/src/ui/gui/ground_bench.c	3
-utils/test/src/ui/gui/gutter_test.c	1
 utils/test/src/ui/gui/icons_test.c	5
 utils/test/src/ui/gui/input_event_test.c	2
 utils/test/src/ui/gui/menubar_test.c	8

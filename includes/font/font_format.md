@@ -57,6 +57,13 @@ The step of the head gives two directions. The first is the step from cell to ce
 line to line. The two must not lie on one axis. `step e s` writes Latin, `step w s` writes Hebrew, and `step s w`
 writes vertical Japanese.
 
+The editor lays a line by the steps of its characters. The line goes east or west, the way of its first character's
+step. A run of characters whose steps go against the line takes its cells in the line's order. Inside those cells
+its characters go the way of their own steps. A step to `n` or `s` has no part east or west, and goes the way of
+the character before it. A line that goes west puts its first character at its right.
+
+A table lays its fields on the grid's columns, and its lines go east.
+
 ## Categories
 
 A category block begins with `category`, a dot chain and the ranges of its characters, and ends with `end`. A dot

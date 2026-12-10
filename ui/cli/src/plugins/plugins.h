@@ -52,6 +52,7 @@
 // in the new language to open and try
 #ifndef PLUGINS_H
 #define PLUGINS_H
+#include "../../../../includes/font/font_line.h"
 #include "../../../../includes/font/font_program.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -276,10 +277,17 @@ typedef struct CliPluginsFontCfg CliPluginsFontCfg;
 // The third call gives the cells of the grid that the character `code` takes. The first loaded font whose category
 // holds the character gives the width of that category. A font that draws the character and puts it in no category
 // gives width 1. Where no font names the character, the width is 1, the default of the font format. The CLI's view and
-// the window step a character by this width
+// the window step a character by this width.
+//
+// The fourth call gives the step of the cursor after the character `code`, a neighbor of font_program.h. The first
+// loaded font that names the character gives it: the step of its category, else the step of the font. Where no font
+// names the character, the step is east, the default of the font format. The fifth gives 1 where a loaded font gives a
+// step with a part west. The window lays a line by these steps (font_line.h)
 int cli_plugins_font_read(const CliPluginsFontCfg *args);
 void cli_plugins_fonts_load(const CliPluginsFontCfg *args);
 unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args);
+unsigned int cli_plugins_font_step(const CliPluginsFontCfg *args);
+int cli_plugins_font_west(const CliPluginsFontCfg *args);
 
 struct CliPluginsFontCfg
 {
@@ -669,12 +677,16 @@ typedef struct
     int (*read)(const CliPluginsFontCfg *args);
     void (*load)(const CliPluginsFontCfg *args);
     unsigned int (*width)(const CliPluginsFontCfg *args);
+    unsigned int (*step)(const CliPluginsFontCfg *args);
+    int (*west)(const CliPluginsFontCfg *args);
 } CliPluginsFontNs;
-EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width);
+EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width, step, west);
 EMBED_TABLE_STORAGE CliPluginsFontNs cli_plugins_font EMBED_UNUSED = {
     .read = cli_plugins_font_read,
     .load = cli_plugins_fonts_load,
     .width = cli_plugins_font_width,
+    .step = cli_plugins_font_step,
+    .west = cli_plugins_font_west,
 };
 
 #endif

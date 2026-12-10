@@ -119,7 +119,8 @@ typedef struct
 // an editor that shows nothing
 void gui_editor_init(const GuiEditorCfg *args);
 // The row and the cell column of the pixel at x, y of the editor drawn in `place` at `scale` with the code cell `cell`.
-// The column counts from the text's left edge. Returns 1, or 0 where the pixel is outside the text. Then the row of the
+// The column counts the cells of the text's order, and the steps of the line's characters give the cell under the
+// pixel (font_line.h). Returns 1, or 0 where the pixel is outside the text. Then the row of the
 // pixel where it is in the gutter: 1, or 0 where it is not
 int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args);
 int gui_editor_row_at(const GuiEditorPositionCellScaleCfg *args);
@@ -132,7 +133,10 @@ unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args);
 // The pixels the unit at `col` of `line` takes in the editor drawn in `place` at `scale` with the code cell `cell`.
 // They are one cell wide and a row tall, into `rect`. Returns 1, or 0 where the line is not among the rows drawn. A
 // unit the view slid past, left of the text or past the editor's right edge, also gives 0. Where `clamped` is 1, such
-// a unit gives 1, and its rect is at the edge it is past
+// a unit gives 1, and its rect is at the edge it is past.
+//
+// The rect's left is the edge before the unit, as the steps of the line's characters lay the line (font_line.h). A
+// unit `past` cells past the line's end stands that many cells past the line's last edge
 int gui_editor_position_rect(const GuiEditorPositionCellCfg *args);
 // the gutter's width for the file's line count, at the code cell `cell` and `scale`
 int gui_editor_gutter(const GuiEditorPositionCellCfg *args);
@@ -180,6 +184,7 @@ struct GuiEditorPositionCellCfg
     int scale;
     unsigned long long line;
     unsigned long long col;
+    unsigned long long past;
     GuiRect *rect;
     int clamped;
 };

@@ -7,8 +7,9 @@
 // The linear part of the matrix turns each distance into pixels. The winding of a fill counts the crossings of a ray
 // from the pixel's center to the right. The half-open rule on pixel y counts each crossing once.
 //
-// The share of a pixel is its signed distance to the edge in pixels, plus one half, between 0 and 1. The inverse
-// matrices are a static array at a compile-time bound
+// The share of a pixel is the area inside the pixel of the half plane of the nearest edge. The edge is the signed
+// distance in pixels from the pixel's center, at right angles to the way to the nearest point. The inverse matrices
+// are a static array at a compile-time bound
 #include "font_inverse.h"
 #include "../arith/arith.h"
 

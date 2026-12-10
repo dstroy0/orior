@@ -1,15 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gutter_test.c: the gutter's change marks: a view whose text differs from its last commit's file in a line changed, a
-// line put in and a line taken out draws a mark on each of those rows as the editor draws its rows, the three in
-// colors of their own, and none on a row the change leaves; a press on the marks' column lands on it and one on the
-// numbers does not; and a text stored against the same file leaves no mark
+// gutter_test.c: the gutter's change marks. A view's text differs from its last commit's file in a changed line, a
+// line put in and a line taken out. The editor draws a mark on each of those rows, each of the three in a color of
+// its own. A row that the change leaves has no mark. A press on the marks' column lands on it, and a press on the
+// numbers does not. A text stored against the same file leaves no mark.
+//
+// A line of a font that steps west puts its caret and its presses from its right
+#include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../ui/cli/src/editor/document_changes.h"
 #include "../../../../../ui/gui/src/editor.h"
 #include "../../../../../ui/gui/src/gutter.h"
+#include "../../../../../ui/cli/src/plugins/plugins.h"
 #include "../../../../../ui/gui/src/problems.h"
+#include "../../../../../ui/query/src/query_internal.h"
 #include "../cli/cli_check.h"
 
 static const char s_key[] = "gutter_check";
@@ -32,6 +37,20 @@ static void head_stored(const char *head, unsigned long long size)
 {
     (void)EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = s_key,
                      .head_given = 1, .head = head, .head_size = size, .each = head_stored_each, .context = NULL);
+}
+
+// `text` written to the file `name` of the folder `folder`
+static void file_written(const char *folder, const char *name, const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    (void)mmgr_line_finish(&line);
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                         .bytes = text, .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+              name);
 }
 
 // how many changes the text stored under the key has against its last commit's file
@@ -182,6 +201,66 @@ int program_main(int word_count, char **words)
                .mark = CLI_CHANGE_MARK_CHANGED, .rect = row, .text_x = text_x, .scale = 100, .clip = place);
     cli_check(pixel_at(&raster, column, GUI_CODE_LINE / 2) != 0u, "a changed line's mark colors the marks' column");
     cli_check(pixel_at(&raster, text_x + 4, GUI_CODE_LINE / 2) == 0u, "and leaves the text's own column");
+
+    // A font of the reader that steps west, over the Hebrew letters alef to gimel. The line of the three goes west. The
+    // caret before its first letter stands at its right. The caret past its end stands at its left
+    char home[CLI_PATH_MAX_LEN];
+    cli_check_folder("gutter_fonts", home);
+    char plugin[CLI_PATH_MAX_LEN];
+    VerbaLinea plugin_line = {plugin, sizeof(plugin), 0ULL};
+    mmgr_line_put(&plugin_line, home);
+    mmgr_line_put(&plugin_line, "/plugins");
+    (void)mmgr_line_finish(&plugin_line);
+    EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = plugin);
+    mmgr_line_put(&plugin_line, "/west");
+    (void)mmgr_line_finish(&plugin_line);
+    EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = plugin);
+    file_written(plugin, "plugin.json", "{\"id\": \"west\", \"name\": \"West\", \"version\": \"1.0.0\", \"type\": \"font\"}");
+    file_written(plugin, "font.pen", "font west\nstep w s\ncategory letter U+05D0..U+05EA\nend\n");
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    cli_plugins_languages_changed();
+    const FontProgram *programs[CLI_PLUGINS_FONTS];
+    unsigned int loaded = 0u;
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &loaded);
+    cli_check(EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u), "the font of the reader steps west");
+    static const char s_west_key[] = "gutter_west";
+    static const char s_west[] = "\xd7\x90\xd7\x91\xd7\x92\n";
+    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_west_key, .text = s_west,
+                         .size = sizeof(s_west) - 1u, .shape = &shape) &&
+                  EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_west_key, .path = "check/west.txt"),
+              "the letters are stored with a view open on them");
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_west_key, .input = &sized,
+                     .err_msg = &view_err);
+    GuiEditor west;
+    EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &west);
+    west.frame = cli_check_frame(s_west_key);
+    const int west_text_x = place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
+                                                 .editor_read = &west, .cell = cell, .scale = 100);
+    GuiRect before = {0, 0, 0, 0};
+    GuiRect after = {0, 0, 0, 0};
+    cli_check((west.frame != NULL) &&
+                  EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &west,
+                             .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 0ULL, .rect = &before) &&
+                  EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = &west,
+                             .place = place, .cell = cell, .scale = 100, .line = 0ULL, .col = 3ULL, .rect = &after) &&
+                  (before.x == west_text_x + (int)arith_round_f32(3.0f * cell)) && (after.x == west_text_x),
+              "the caret before a line that goes west stands at its right, and the caret past its end at its left");
+    unsigned long long west_row = 9ULL;
+    unsigned long long west_column = 9ULL;
+    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg, .editor_read = &west,
+                         .place = place, .cell = cell, .scale = 100,
+                         .x = west_text_x + (int)arith_round_f32(2.75f * cell), .y = GUI_CODE_LINE / 2,
+                         .row = &west_row, .column = &west_column) &&
+                  (west_row == 0ULL) && (west_column == 0ULL),
+              "a press on the right half of the rightmost letter goes before the first letter");
+    cli_check(EMBED_CALL(gui_editor_position_cell_scale.cell_at, GuiEditorPositionCellScaleCfg, .editor_read = &west,
+                         .place = place, .cell = cell, .scale = 100,
+                         .x = west_text_x + (int)arith_round_f32(0.25f * cell), .y = GUI_CODE_LINE / 2,
+                         .row = &west_row, .column = &west_column) &&
+                  (west_column == 3ULL),
+              "a press on the left half of the leftmost letter goes after the last letter");
+    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_west_key);
+    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_west_key);
 
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);

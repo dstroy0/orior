@@ -114,7 +114,9 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     file_written(home, "plugins/corner/font.pen", s_corner);
     file_written(home, "plugins/wide/plugin.json",
                  "{\"id\": \"wide\", \"name\": \"Wide\", \"version\": \"1.0.0\", \"type\": \"font\"}");
-    file_written(home, "plugins/wide/font.pen", "font wide\ncategory wide U+4E00..U+9FFF\nwidth 2\nend\n");
+    file_written(home, "plugins/wide/font.pen",
+                 "font wide\nstep w s\ncategory wide U+4E00..U+9FFF\nwidth 2\nend\n"
+                 "category digit U+0660..U+0669\nstep e\nend\n");
     file_written(home, "plugins/writer/plugin.json",
                  "{\"id\": \"writer\", \"name\": \"Writer\", \"version\": \"1.0.0\", \"type\": \"font\", "
                  "\"writes\": [\"out\"]}");
@@ -138,8 +140,22 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
                                    "a category of the font file gives its width, with no glyph");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x10fffdu),
                                    "a glyph in no category is 1 wide");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 'a'),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x3042u),
                                    "a character that no font names is 1 wide");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_W,
+                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x4e2du),
+                                   "a category that gives no step takes the step of its font");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
+                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x0661u),
+                                   "a category of the font file gives its step");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
+                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x10fffdu),
+                                   "a glyph in no category takes the step of its font");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
+                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x3042u),
+                                   "a character that no font names steps east");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u),
+                                  "a loaded font gives a step west");
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, count, "a second load gives back the first and loads the same fonts");
     cli_unity_folder("plugins_font_empty_home", home);
@@ -147,4 +163,6 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     cli_plugins_languages_changed();
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "with no font of the reader, the font that comes with orior loads alone");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u),
+                                  "the font that comes with orior steps east");
 }
