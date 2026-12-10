@@ -1391,7 +1391,6 @@ utils/test/ui/cli/src/editor/test_archive_path/test_archive_path.c	3
 utils/test/ui/cli/src/editor/test_archive_tar/test_archive_tar.c	3
 utils/test/ui/cli/src/editor/test_archive_write/test_archive_write.c	3
 utils/test/ui/cli/src/editor/test_archive_zip/test_archive_zip.c	3
-utils/test/ui/cli/src/editor/test_cli_pages/test_cli_pages.c	5
 utils/test/ui/cli/src/editor/test_cli_quick/test_cli_quick.c	2
 utils/test/ui/cli/src/editor/test_document/test_document.c	7
 utils/test/ui/cli/src/editor/test_document_branch_reads/test_document_branch_reads.c	7

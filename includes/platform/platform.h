@@ -302,6 +302,11 @@ int platform_file_modified(const char *path, unsigned long long *microseconds);
 // file fit, 0 where the system cannot read it or it does not fit
 int platform_file_read(const char *path, void *out, unsigned long long capacity, unsigned long long *bytes);
 
+// `count` bytes of the file at `path` from its byte `from` read into `out`, their count into `got`. A read past the
+// file's end gives fewer. 1, or 0 where the system cannot open the file
+int platform_file_read_at(const char *path, unsigned long long from, void *out, unsigned long long count,
+                          unsigned long long *got);
+
 // `count` bytes of `data` written to the file at `path`, which the call makes or replaces: 1 where every byte went
 int platform_file_written(const char *path, const void *data, unsigned long long count);
 

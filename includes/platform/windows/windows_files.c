@@ -90,7 +90,6 @@ typedef struct
     unsigned char *bytes;
     unsigned long long count;
     unsigned long long *got;
-    const char *path;
 #endif
 } WindowsFilesCtx;
 // `count` bytes of the open `file` from `from` read into `bytes`, their count into `got`, fewer where the file ends
@@ -117,30 +116,9 @@ EMBED_INLINE void file_read_from(const WindowsFilesCtx *args)
     }
 }
 
-// the file at `path` opened to read, shared with every other opener, read once through. The path goes as UTF-16
-// (platform_windows.h)
-EMBED_INLINE HANDLE file_open(const WindowsFilesCtx *args)
-{
-    wchar_t wide[PLATFORM_WIDE_PATH];
-    return platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
-               ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL)
-               : INVALID_HANDLE_VALUE;
-}
-
 int cli_file_read_at(const CliPathFromCtx *args)
 {
-    unsigned long long *got = args->got;
-    const HANDLE file = EMBED_CALL(file_open, WindowsFilesCtx, .path = args->path);
-    *got = 0ULL;
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        return 0;
-    }
-    EMBED_CALL(file_read_from, WindowsFilesCtx, .file = file, .from = args->from, .bytes = args->bytes_bytes,
-               .count = args->count_u64, .got = got);
-    CloseHandle(file);
-    return 1;
+    return platform_file_read_at(args->path, args->from, args->bytes_bytes, args->count_u64, args->got);
 }
 
 int cli_file_stamp(const CliPathSizeCtx *args)

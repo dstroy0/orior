@@ -415,7 +415,7 @@ static int file_pick_given(const CliPathCapacityCtx *args)
 }
 
 // A start of this program again: whether it starts, with why where it does not. Its settings go into the record, a
-// word each as `name=value`
+// word each as `name=value`. A setting with no value is one that the start takes out, and it has no word
 static int s_spawns;
 static const char *s_spawn_why;
 
@@ -423,6 +423,10 @@ static int spawn_given(const CliWordsErrMsgCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
+        if (args->settings[at].value == NULL)
+        {
+            continue;
+        }
         char word[CLI_PATH_MAX_LEN + 32u];
         VerbaLinea line = {word, sizeof(word), 0ULL};
         mmgr_line_put(&line, args->settings[at].name);

@@ -101,46 +101,9 @@ void cli_system_reason(const CliErrorCtx *args)
                                      .number_count = 1u});
 }
 
-typedef struct
-{
-#if (!defined(_WIN32))
-    int file;
-    unsigned long long from;
-    unsigned char *bytes;
-    unsigned long long count;
-    unsigned long long *got;
-#endif
-} PosixFilesCtx;
-// `count` bytes of the open `file` from `from` read into `bytes`, their count into `got`, fewer where the file ends
-EMBED_INLINE void file_read_from(const PosixFilesCtx *args)
-{
-    unsigned long long *got = args->got;
-    *got = 0ULL;
-    int read_state = 1;
-    while (read_state && (*got < args->count))
-    {
-        // a read's count and its place are what the system's types represent
-        const kernel_ssize read_now = kernel_pread(args->file, args->bytes + *got, (embed_word)(args->count - *got),
-                                                   (kernel_offset)(args->from + *got));
-        read_state = read_now > 0;
-        // a count read is not negative where reading goes on
-        *got += read_state ? (unsigned long long)read_now : 0ULL;
-    }
-}
-
 int cli_file_read_at(const CliPathFromCtx *args)
 {
-    unsigned long long *got = args->got;
-    const int file = kernel_open(args->path, KERNEL_O_RDONLY, 0u);
-    *got = 0ULL;
-    if (file < 0)
-    {
-        return 0;
-    }
-    EMBED_CALL(file_read_from, PosixFilesCtx, .file = file, .from = args->from, .bytes = args->bytes_bytes,
-               .count = args->count_u64, .got = got);
-    kernel_close(file);
-    return 1;
+    return platform_file_read_at(args->path, args->from, args->bytes_bytes, args->count_u64, args->got);
 }
 
 int cli_file_stamp(const CliPathSizeCtx *args)

@@ -156,7 +156,7 @@ while IFS= read -r source; do
         *) SOURCES+=("$source") ;;
     esac
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
-              "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
+              "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/file_paging" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
 # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11 is the
 # window's alone

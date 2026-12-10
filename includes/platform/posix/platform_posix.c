@@ -308,6 +308,31 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
     return ok;
 }
 
+int platform_file_read_at(const char *path, unsigned long long from, void *out, unsigned long long count,
+                          unsigned long long *got)
+{
+    *got = 0ULL;
+    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
+    if (file < 0)
+    {
+        return 0;
+    }
+    // Explicit cast reads the destination as its bytes
+    unsigned char *const into = (unsigned char *)out;
+    int read_state = 1;
+    while (read_state && (*got < count))
+    {
+        // a read's count and its place are what the system's types represent
+        const kernel_ssize read_now =
+            kernel_pread(file, into + *got, (size_t)(count - *got), (kernel_offset)(from + *got));
+        read_state = read_now > 0;
+        // a count read is not negative where reading goes on
+        *got += read_state ? (unsigned long long)read_now : 0ULL;
+    }
+    (void)kernel_close(file);
+    return 1;
+}
+
 // `count` bytes of `data` written to the file at `path`. Where `fresh` is 1, the call makes the file new in place of
 // any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every byte
 // went

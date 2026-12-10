@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suites test_pages and test_terminal.
 //
-// test_pages.c: lines are read as the page splits them from anywhere in the file; a view is placed the lines it needs,
-// a wrapping one by its rows and a step by the bytes it reads; and edits are written over the file's lines and saved
-// through a file beside it
+// test_pages.c: the code reads lines as the page splits them, from anywhere in the file. A view gets the lines that it
+// needs. A view that wraps gets them by its rows, and a step by the bytes that it reads. Edits go over the file's
+// lines, and a save goes through a file beside it
 #include "embed_types.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/editor/document.h"
@@ -274,7 +274,7 @@ static void mixed_run_result(void)
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "mixed");
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, which holds `capacity` bytes
 static void text_stored(char *out, unsigned long long capacity, const char *text, unsigned long long size)
 {
     VerbaLinea line = {out, capacity, 0ULL};
@@ -362,7 +362,8 @@ void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
     const CliPaged *one = g_cli_paged;
-    while ((one != NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = one->path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+    while ((one != NULL) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
     {
         one = one->next;
     }

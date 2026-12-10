@@ -403,6 +403,37 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
     return ok;
 }
 
+int platform_file_read_at(const char *path, unsigned long long from, void *out, unsigned long long count,
+                          unsigned long long *got)
+{
+    *got = 0ULL;
+    const HANDLE file = platform_file_opened(path);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    // Explicit cast reads the destination as its bytes
+    unsigned char *const into = (unsigned char *)out;
+    int read_state = 1;
+    while (read_state && (*got < count))
+    {
+        OVERLAPPED at;
+        memor.set(&(MemoriaCfg){.dst = &at, .val = 0, .bytes = sizeof(at)});
+        // the offset's low and high words, each what a DWORD stores
+        at.Offset = (DWORD)((from + *got) & 0xffffffffULL);
+        at.OffsetHigh = (DWORD)((from + *got) >> 32u);
+        // one read takes at max a gibibyte, which a DWORD counts
+        const DWORD piece = (DWORD)(((count - *got) < (1ULL << 30u)) ? (count - *got) : (1ULL << 30u));
+        DWORD read = 0u;
+        const BOOL done = ReadFile(file, into + *got, piece, &read, &at);
+        // a read past the file's end is the file's end
+        read_state = (done || (GetLastError() == ERROR_HANDLE_EOF)) && (read != 0u);
+        *got += read;
+    }
+    (void)CloseHandle(file);
+    return 1;
+}
+
 // `count` bytes of `data` written to the file at the UTF-8 `path`. Where `fresh` is 1, the call makes the file new in
 // place of any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every
 // byte went
