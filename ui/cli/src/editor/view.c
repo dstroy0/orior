@@ -31,6 +31,8 @@ static int s_beside = -1;
 int g_view_sticky = 1;
 // whether the cursor goes past its line's end
 int g_view_past_ends = 0;
+// whether a line of a comment alone leaves the view
+int g_view_comments_hidden = 0;
 // what watches the views, NULL for none
 const CliViewWatcher *g_view_watcher;
 
@@ -1020,6 +1022,16 @@ int cli_view_past_ends(void)
 void cli_view_past_ends_set(const CliViewAtCfg *args)
 {
     g_view_past_ends = args->on ? 1 : 0;
+}
+
+int cli_view_comments_hidden(void)
+{
+    return g_view_comments_hidden;
+}
+
+void cli_view_comments_hidden_set(const CliViewAtCfg *args)
+{
+    g_view_comments_hidden = args->on ? 1 : 0;
 }
 
 // the width Fill Paragraph fills to, in cells; 0 for the view's own columns

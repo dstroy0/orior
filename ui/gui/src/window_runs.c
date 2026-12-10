@@ -59,6 +59,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "smooth-scroll",
                                                   "flick-scroll",
                                                   "past-ends",
+                                                  GUI_WINDOW_HIDE_COMMENTS_KEY,
                                                   "whitespace",
                                                   "auto-collapse",
                                                   "margin-line",
@@ -412,6 +413,17 @@ int window_view_run(const GuiWindowCtx *args)
                                   .on = cli_view_past_ends());
         cli_view_past_ends_set(&(CliViewAtCfg){.on = on});
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAST_ENDS_KEY, .value = on ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_view_comments_hidden());
+        cli_view_comments_hidden_set(&(CliViewAtCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_HIDE_COMMENTS_KEY,
+                   .value = on ? "true" : "false");
+        // the lines on display change, and the views build their frames again
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "flick-scroll"))

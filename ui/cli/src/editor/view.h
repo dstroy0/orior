@@ -344,6 +344,10 @@ void cli_view_sticky_set(const CliViewAtCfg *args);
 // A cursor past the end stands in cells of no text, and text typed there comes after spaces that fill those cells
 int cli_view_past_ends(void);
 void cli_view_past_ends_set(const CliViewAtCfg *args);
+// Whether Hide Comments is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a
+// line of a comment and blanks alone leaves the view, as the lines of a closed fold do. The cursor's line stays
+int cli_view_comments_hidden(void);
+void cli_view_comments_hidden_set(const CliViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
 unsigned long long cli_view_fill(void);
 void cli_view_fill_set(const CliViewAtCfg *args);

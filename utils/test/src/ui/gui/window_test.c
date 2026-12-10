@@ -756,6 +756,7 @@ static void cursor_put(unsigned long long line, unsigned long long col);
 static int state_saved(const char *key, const char *required);
 static void stepped_for(unsigned long long milliseconds);
 
+static int checks_on(const char *checks);
 // A C file opens and takes typed text. The walk colors the typed line again after each edit, and its runs come back
 // in the frame.
 static void typed_colored_checked(void)
@@ -2758,6 +2759,50 @@ static void scheme_checked(void)
 static int hints_came(unsigned int count)
 {
     for (unsigned int waits = 0u; waits < 200u; waits += 1u)
+// 1 where the rows of the frame that the window builds next show the lines `required`, each after a space
+static int rows_are(const char *required)
+{
+    stepped_for(300ULL);
+    const CliViewFrame *const frame = editor_frame();
+    char shown[256];
+    VerbaLinea line = {shown, sizeof(shown), 0ULL};
+    for (unsigned int row = 0u; (frame != NULL) && (row < frame->count); row += 1u)
+    {
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_decimal(&line, frame->row[row].number, 1u);
+    }
+    (void)mmgr_line_finish(&line);
+    return same(shown, required);
+}
+
+// `hide-comments` takes a line of a comment and blanks alone out of the view, and keeps a line of code with a comment
+// after it. The cursor moves past the hidden lines. A comment on the first line gives the first line on display
+// below it. The cursor's own line stays on display. Off shows each line again, and the setting goes into the state
+static void hide_comments_checked(void)
+{
+    tabs_closed("hidden.c", "// head\nint a;\n// one\n    /* two */\nint b; // trail\n// last\n", NULL, NULL);
+    cli_check(tab_opened("hidden.c") && (row_runs_waited(5u, 3000ULL) > 0u), "a C file of comments opens, colored");
+    cursor_put(1ULL, 0ULL);
+    cli_check(asked("hide-comments", "on") && checks_on("hide-comments") && rows_are(" 1 4 6"),
+              "hide-comments on takes the lines of a comment alone out of the view");
+    cursor_put(4ULL, 0ULL);
+    key_pressed("Up");
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 1ULL),
+              "the cursor moves up past the hidden lines");
+    // keys through the window, which builds the frame again after each
+    cursor_put(2ULL, 0ULL);
+    key_pressed("Right");
+    key_pressed("Left");
+    cli_check(rows_are(" 1 2 4 6"), "the cursor's own line stays on display");
+    cursor_put(1ULL, 0ULL);
+    cli_check(asked("hide-comments", NULL) && !checks_on("hide-comments") && rows_are(" 1 2 3 4 5 6"),
+              "hide-comments with no word turns it off, and each line under the top shows again");
+    cli_check(asked("hide-comments", "on") && asked("hide-comments", "off") && !checks_on("hide-comments"),
+              "on and off set it");
+    cli_check(state_saved("hide-comments", "false"), "the switch is saved as its setting");
+    (void)asked("close-all", NULL);
+}
+
     {
         const CliHintsShown *const shown = cli_servers_panels_hints();
         const CliViewFrame *const frame = editor_frame();
@@ -4394,6 +4439,7 @@ int program_main(int word_count, char **words)
     {
         if (check_wanted(s_checks[at].name))
         {
+                                       {"hide_comments", hide_comments_checked},
             s_checks[at].run();
         }
     }

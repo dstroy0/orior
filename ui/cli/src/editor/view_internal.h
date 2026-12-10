@@ -413,6 +413,7 @@ typedef struct
 extern const CarcerMovableEntry *g_views;
 extern int g_view_sticky;
 extern int g_view_past_ends;
+extern int g_view_comments_hidden;
 extern const CliViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
 

@@ -771,6 +771,12 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     EditorCellPosition position = {0ULL, 0u, 0};
     unsigned int next = 0u;
     GuiColor color = palette->editor_text;
+    // Hide Comments draws no character of a comment, but on the cursor's line. A grammar with no comment name gives
+    // the count of its names, which no run has
+    const int hiding = cli_view_comments_hidden() && (line_number != frame->cursor.line);
+    const unsigned int comment =
+        hiding ? EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = frame->key, .text = "comment") : 0u;
+    int unseen = 0;
     const float start = x;
     // The line's hints, each drawn before the unit at its column. `shift` is the cells of the hints drawn, which move
     // the code after them right
@@ -821,6 +827,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                              .line = line_number, .mirrored = 1, .run = next, .name = &name);
             color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = editor, .palette = palette,
                                .name = name);
+            unseen = hiding && (name == comment);
             next += 1u;
             if (next < runs)
             {
@@ -848,7 +855,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         const float here = start + ((float)(position.cell + shift) * cell);
         EMBED_CALL(editor_cell_next, EditorCtx, .editor = editor, .position = &position, .character = character,
                    .tab = tab);
-        if ((character == '\t') && marked)
+        if ((character == '\t') && marked && !unseen)
         {
             float advance = 0.0f;
             const GuiGlyphCell *const arrow = EMBED_CALL(
@@ -860,7 +867,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                            .x = (int)arith_round_f32(here), .y = y, .clip = clip);
             }
         }
-        else if (character != '\t')
+        else if ((character != '\t') && !unseen)
         {
             float advance = 0.0f;
             const GuiGlyphCell *const glyph =

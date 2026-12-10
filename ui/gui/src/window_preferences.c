@@ -1351,6 +1351,11 @@ void window_setting_apply(const GuiWindowCtx *args)
         window->beside.colored_palette = NULL;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
+    {
+        cli_view_comments_hidden_set(
+            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     {
         window->flick_scroll = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }

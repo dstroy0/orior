@@ -43,34 +43,205 @@ EMBED_INLINE int view_hide_timer(const ViewCtx *args)
     return 0;
 }
 
-// `line` where no closed fold hides it. Else, up, the first line of the fold that hides it. Down, the line after the
-// last it hides, or the last line on display where none follows
+// 1 where the units from `from_u64` to before `to_u64` of `units_read` are spaces and tabs alone. They go into a
+// temporary cell as UTF-8, and a span of blanks measures them there
+EMBED_INLINE int view_units_blank(const ViewCtx *args)
+{
+    const unsigned long long count = args->to_u64 - args->from_u64;
+    if (count == 0ULL)
+    {
+        return 1;
+    }
+    // a unit is three bytes of UTF-8 at max
+    const unsigned long long bytes = (3ULL * count) + 1ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_views_owner);
+    if (text == NULL)
+    {
+        return 0;
+    }
+    VerbaLinea written = {text, bytes, 0ULL};
+    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &written,
+               .units = args->units_read + args->from_u64, .count = count);
+    const int blank = cellul.span(&(CatenaFinitaCfg){.src = text, .cap = written.at, .other = " \t"}) == written.at;
+    g_platform_guard->buf_release(text, g_cli_views_owner);
+    return blank;
+}
+
+// The units of the line `line` into a temporary cell, and their count into `capacity_pointer`. A paged text reads
+// the line through the pages. The caller gives the cell back. The call gives NULL where no cell is there
+EMBED_INLINE unsigned short *view_units_alloc(const ViewCtx *args)
+{
+    const CliView *const view = args->view_read;
+    *args->capacity_pointer = 0ULL;
+    if (view->paged)
+    {
+        const char *text = NULL;
+        unsigned long long count = 0ULL;
+        char *const cell =
+            EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = view->key, .from = args->line,
+                       .to = args->line + 1ULL, .line = &text, .count = &count, .owner = g_cli_views_owner);
+        unsigned short *units = NULL;
+        if ((cell != NULL) && (count != 0ULL))
+        {
+            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+            units = g_platform_guard->temporary_buf_alloc((size + 1ULL) * sizeof(*units), g_cli_views_owner);
+            if (units != NULL)
+            {
+                *args->capacity_pointer = EMBED_CALL(view_units_get, ViewCtx, .text = text, .size = size,
+                                                     .units = units, .capacity = size + 1ULL);
+            }
+        }
+        g_platform_guard->buf_release(cell, g_cli_views_owner);
+        return units;
+    }
+    // the line's count first, then its units, each read as a job of the store
+    unsigned long long length = 0ULL;
+    if (EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = view->key, .line = args->line,
+                   .count = &length, .dst = NULL, .capacity = 0ULL, .from = 0ULL) == 0ULL)
+    {
+        return NULL;
+    }
+    unsigned short *const units =
+        g_platform_guard->temporary_buf_alloc((length + 1ULL) * sizeof(*units), g_cli_views_owner);
+    if (units != NULL)
+    {
+        unsigned long long count = 0ULL;
+        (void)EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = view->key, .line = args->line,
+                         .count = &count, .dst = units, .capacity = length, .from = 0ULL);
+        *args->capacity_pointer = (count < length) ? count : length;
+    }
+    return units;
+}
+
+// 1 where Hide Comments is on and the line `line` holds a comment and blanks alone, as the line's runs name them.
+// The cursor's line stays on display. A line with no runs yet stays too, until the walk colors it
+EMBED_INLINE int view_comment_hides(const ViewCtx *args)
+{
+    const CliView *const view = args->view_read;
+    if (!g_view_comments_hidden || (args->line == view->cursor.line))
+    {
+        return 0;
+    }
+    const unsigned int runs = EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg, .key = view->key,
+                                         .line = args->line, .mirrored = 0);
+    if (runs == 0u)
+    {
+        return 0;
+    }
+    // a grammar with no comment name gives the count of its names, which no run has
+    const unsigned int comment =
+        EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = view->key, .text = "comment");
+    unsigned long long length = 0ULL;
+    unsigned short *const units =
+        EMBED_CALL(view_units_alloc, ViewCtx, .view_read = view, .line = args->line, .capacity_pointer = &length);
+    if (units == NULL)
+    {
+        return 0;
+    }
+    // Each run reaches to the next run's column, and the last to the line's end. A comment's run marks the line. Any
+    // other run, and the units before the first run, hold blanks alone, or the line shows
+    unsigned int column = 0u;
+    (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = view->key, .line = args->line,
+                     .mirrored = 0, .run = 0u, .column = &column);
+    int commented = 0;
+    int code = !EMBED_CALL(view_units_blank, ViewCtx, .units_read = units, .from_u64 = 0ULL,
+                           .to_u64 = (column < length) ? column : length);
+    for (unsigned int run = 0u; (run < runs) && !code; run += 1u)
+    {
+        unsigned int name = 0u;
+        (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = view->key, .line = args->line,
+                         .mirrored = 0, .run = run, .name = &name);
+        unsigned long long following = length;
+        if (run + 1u < runs)
+        {
+            unsigned int next_column = 0u;
+            (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = view->key,
+                             .line = args->line, .mirrored = 0, .run = run + 1u, .column = &next_column);
+            following = (next_column < length) ? next_column : length;
+        }
+        const unsigned long long from = (column < following) ? column : following;
+        if (name == comment)
+        {
+            commented = 1;
+        }
+        else
+        {
+            code = !EMBED_CALL(view_units_blank, ViewCtx, .units_read = units, .from_u64 = from, .to_u64 = following);
+        }
+        // the columns of a line are below 2^32, as the runs hold them
+        column = (unsigned int)following;
+    }
+    g_platform_guard->buf_release(units, g_cli_views_owner);
+    return commented && !code;
+}
+
+// The first line from `line` down that no closed fold and no Hide Comments hides. The count of the text's lines where
+// they hide each line from `line` on
+EMBED_INLINE unsigned long long view_shown_below(const ViewCtx *args)
+{
+    const unsigned long long lines = view_lines(args);
+    unsigned long long line = args->line;
+    CliViewFold hide_timer;
+    while (line < lines)
+    {
+        if (EMBED_CALL(view_hide_timer, ViewCtx, .view_read = args->view_read, .line = line, .hide_timer = &hide_timer))
+        {
+            line = hide_timer.last + 1ULL;
+        }
+        else if (EMBED_CALL(view_comment_hides, ViewCtx, .view_read = args->view_read, .line = line))
+        {
+            line += 1ULL;
+        }
+        else
+        {
+            return line;
+        }
+    }
+    return lines;
+}
+
+// `line` where no closed fold and no Hide Comments hides it. Else, up, the first line of the fold that hides it, or the
+// first line on display above a hidden comment. A comment on the first line gives the first line on display below it.
+// Down, the first line on display after it, or the last line on display where none follows. The cursor's line is on
+// display. Thus a line on display is always there
 unsigned long long view_displayed_up(const ViewCtx *args)
 {
     unsigned long long line = args->line;
     CliViewFold hide_timer;
-    while (EMBED_CALL(view_hide_timer, ViewCtx, .view_read = args->view_read, .line = line, .hide_timer = &hide_timer))
+    int moved = 1;
+    while (moved)
     {
-        line = hide_timer.first;
+        if (EMBED_CALL(view_hide_timer, ViewCtx, .view_read = args->view_read, .line = line, .hide_timer = &hide_timer))
+        {
+            line = hide_timer.first;
+        }
+        else if ((line > 0ULL) && EMBED_CALL(view_comment_hides, ViewCtx, .view_read = args->view_read, .line = line))
+        {
+            line -= 1ULL;
+        }
+        else
+        {
+            moved = 0;
+        }
+    }
+    if ((line == 0ULL) && EMBED_CALL(view_comment_hides, ViewCtx, .view_read = args->view_read, .line = 0ULL))
+    {
+        const unsigned long long below =
+            EMBED_CALL(view_shown_below, ViewCtx, .view_read = args->view_read, .line = 0ULL);
+        return (below < view_lines(args)) ? below : 0ULL;
     }
     return line;
 }
 
 unsigned long long view_displayed_down(const ViewCtx *args)
 {
-    unsigned long long line = args->line;
     const unsigned long long lines = view_lines(args);
     const unsigned long long last = (lines != 0ULL) ? lines - 1ULL : 0ULL;
-    CliViewFold hide_timer;
-    while (EMBED_CALL(view_hide_timer, ViewCtx, .view_read = args->view_read, .line = line, .hide_timer = &hide_timer))
-    {
-        if (hide_timer.last >= last)
-        {
-            return EMBED_CALL(view_displayed_up, ViewCtx, .view_read = args->view_read, .line = last);
-        }
-        line = hide_timer.last + 1ULL;
-    }
-    return (line > last) ? EMBED_CALL(view_displayed_up, ViewCtx, .view_read = args->view_read, .line = last) : line;
+    const unsigned long long below =
+        EMBED_CALL(view_shown_below, ViewCtx, .view_read = args->view_read, .line = args->line);
+    return (below <= last) && (below < lines)
+               ? below
+               : EMBED_CALL(view_displayed_up, ViewCtx, .view_read = args->view_read, .line = last);
 }
 
 // the line `count` lines displayed below `line`, the last displayed where fewer follow; and the one `count` lines

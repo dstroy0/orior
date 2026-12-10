@@ -107,6 +107,8 @@
 // the View menu's switch of the cursor past its line's end, as a setting
 #define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
 // the View menu's switch of the colors of bracket pairs by their depth, as a setting
+// the View menu's switch of the lines of a comment alone, as a setting
+#define GUI_WINDOW_HIDE_COMMENTS_KEY "hide-comments"
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the View menu's switch of the bar's tools, as a setting
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
