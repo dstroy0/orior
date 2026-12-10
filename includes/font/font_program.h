@@ -1,0 +1,392 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// font_program.h: the font program of a written language, read and checked (font_program.c), and baked into a sheet of
+// glyph cells (font_bake.c). The format document is font_format.md.
+//
+// The read counts the statements of each kind first. Then it takes one cell from the caller's owner at those counts,
+// and fills fixed records with their text inline. A text past its bound, a number past its range and a broken rule
+// each refuse the font with a reason and the line. No part of a refused font stays.
+//
+// The bake runs the program once for a size, a locale and a pen. It counts the glyphs and takes one cell for the sheet,
+// then fills it. The sheet holds a fixed cell of coverage for each glyph, and a fixed record for each glyph sorted by
+// its character. The kern pairs go after the records in the order of the read. The caller then gives back the
+// program's cell, and the sheet stays
+#ifndef FONT_PROGRAM_H
+#define FONT_PROGRAM_H
+#include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
+
+typedef struct FontProgramCfg FontProgramCfg;
+typedef struct FontBakeCfg FontBakeCfg;
+typedef struct FontSheetCfg FontSheetCfg;
+
+// The bounds of a program. The bytes of a file, of a statement, of a name, of a locale tag and of a source. Then the
+// words of a statement, the strokes of one glyph after its components, and the depth of components inside components
+#define FONT_PROGRAM_BYTES (1ULL << 26u)
+#define FONT_PROGRAM_STATEMENT 1024u
+#define FONT_PROGRAM_NAME 32u
+#define FONT_PROGRAM_TAG 16u
+#define FONT_PROGRAM_SOURCE 128u
+#define FONT_PROGRAM_WORDS 24u
+#define FONT_PROGRAM_STROKES 64u
+#define FONT_PROGRAM_DEPTH 8u
+
+// the bounds of the em in design units, and of the cell height of a bake in pixels
+#define FONT_PROGRAM_EM_MIN 16
+#define FONT_PROGRAM_EM_MAX 4096
+#define FONT_PROGRAM_PIXELS_MIN 4u
+#define FONT_PROGRAM_PIXELS_MAX 256u
+
+// The kinds of stroke: a line, a quadratic curve, a cubic curve, and a dot. Then the tips of a stroke: a stop, a hook
+// and a sweep
+#define FONT_STROKE_LINE 0u
+#define FONT_STROKE_QUAD 1u
+#define FONT_STROKE_CUBIC 2u
+#define FONT_STROKE_DOT 3u
+#define FONT_TIP_STOP 0u
+#define FONT_TIP_HOOK 1u
+#define FONT_TIP_SWEEP 2u
+
+// the directions of the cursor's step: left to right, right to left, and top to bottom
+#define FONT_STEP_LTR 0u
+#define FONT_STEP_RTL 1u
+#define FONT_STEP_TTB 2u
+
+// The facts that a range of characters carries: its width in cells, its bidirectional class, its place in a cluster
+// and its join class
+#define FONT_FACT_WIDTH 0u
+#define FONT_FACT_CLASS 1u
+#define FONT_FACT_CLUSTER 2u
+#define FONT_FACT_JOIN 3u
+
+// The bidirectional classes of the Unicode Bidirectional Algorithm, in the order of their names
+#define FONT_CLASS_AL 0u
+#define FONT_CLASS_AN 1u
+#define FONT_CLASS_B 2u
+#define FONT_CLASS_BN 3u
+#define FONT_CLASS_CS 4u
+#define FONT_CLASS_EN 5u
+#define FONT_CLASS_ES 6u
+#define FONT_CLASS_ET 7u
+#define FONT_CLASS_FSI 8u
+#define FONT_CLASS_L 9u
+#define FONT_CLASS_LRE 10u
+#define FONT_CLASS_LRI 11u
+#define FONT_CLASS_LRO 12u
+#define FONT_CLASS_NSM 13u
+#define FONT_CLASS_ON 14u
+#define FONT_CLASS_PDF 15u
+#define FONT_CLASS_PDI 16u
+#define FONT_CLASS_R 17u
+#define FONT_CLASS_RLE 18u
+#define FONT_CLASS_RLI 19u
+#define FONT_CLASS_RLO 20u
+#define FONT_CLASS_S 21u
+#define FONT_CLASS_WS 22u
+#define FONT_CLASSES 23u
+
+// a cluster's members: a mark that joins the cell before it, and a joiner that joins the cell after it to that cell
+#define FONT_CLUSTER_MARK 1u
+#define FONT_CLUSTER_JOINER 2u
+
+// The join classes: none, and a letter that joins on its right side alone. Then one that joins on both sides, and a
+// mark that the join passes over
+#define FONT_JOIN_NONE 0u
+#define FONT_JOIN_RIGHT 1u
+#define FONT_JOIN_DUAL 2u
+#define FONT_JOIN_TRANSPARENT 3u
+
+// The rule forms: the strokes of a component come last in the order of each glyph that uses it
+#define FONT_RULE_LAST 0u
+
+// The answers of a read and a bake. The first is a font read whole. The rest are the reasons of a refusal, each with
+// the line where it is, 0 where it names no line
+#define FONT_READ 0u
+#define FONT_NO_CELL 1u
+#define FONT_TOO_LARGE 2u
+#define FONT_NOT_TEXT 3u
+#define FONT_NO_HEAD 4u
+#define FONT_UNKNOWN 5u
+#define FONT_WORDS 6u
+#define FONT_NUMBER 7u
+#define FONT_RANGE 8u
+#define FONT_TEXT_LONG 9u
+#define FONT_OUTSIDE 10u
+#define FONT_TWICE 11u
+#define FONT_NAME_UNKNOWN 12u
+#define FONT_LATER 13u
+#define FONT_DEEP 14u
+#define FONT_STROKES_MANY 15u
+#define FONT_ORDER 16u
+#define FONT_LAYER_ONLY 17u
+#define FONT_BLOCK 18u
+#define FONT_BUDGET 19u
+#define FONT_PIXELS 20u
+
+// One stroke: its kind, and its points in design units, from its start through its controls to its end. Then the pen's
+// width at its start and at its end, and its tip
+typedef struct
+{
+    unsigned int kind;
+    int x[4];
+    int y[4];
+    int width_from;
+    int width_to;
+    unsigned int tip;
+} FontStroke;
+
+// A component in a glyph: the glyph that it places, and its place among the glyph's strokes. Then its move in design
+// units, and its scale in percent
+typedef struct
+{
+    unsigned int component;
+    unsigned int at;
+    int dx;
+    int dy;
+    int scale;
+} FontUse;
+
+// A glyph: its name and its character, 0 for none. Then its own strokes from `stroke_first`, its components from
+// `use_first`, its strokes after its components, and the depth of its components. A form of a locale layer has the
+// layer's place in `layer` and its base glyph in `base`. A glyph of the base has FONT_BASE in both. Last, its line
+#define FONT_BASE 0xffffffffu
+typedef struct
+{
+    char name[FONT_PROGRAM_NAME];
+    unsigned int code;
+    unsigned int stroke_first;
+    unsigned int stroke_count;
+    unsigned int use_first;
+    unsigned int use_count;
+    unsigned int strokes;
+    unsigned int depth;
+    unsigned int layer;
+    unsigned int base;
+    unsigned int line;
+} FontGlyph;
+
+// An order array of a glyph: the glyph, and the layer, FONT_BASE for the base. Then the pieces as stroke numbers from
+// 1, each with 1 in `joined` where it joins the piece before it into one stroke. Last, where the order comes from
+typedef struct
+{
+    unsigned int glyph;
+    unsigned int layer;
+    unsigned int count;
+    unsigned char piece[FONT_PROGRAM_STROKES];
+    unsigned char joined[FONT_PROGRAM_STROKES];
+    char source[FONT_PROGRAM_SOURCE];
+} FontOrder;
+
+// a range of characters with one fact and its value
+typedef struct
+{
+    unsigned int first;
+    unsigned int last;
+    unsigned int fact;
+    unsigned int value;
+} FontRange;
+
+// the space between two neighbor characters, in design units
+typedef struct
+{
+    unsigned int left;
+    unsigned int right;
+    int units;
+} FontKern;
+
+// a letter that joins and its four forms: alone, at a word's end, at its start and in its middle, 0 for none
+typedef struct
+{
+    unsigned int code;
+    unsigned int form[4];
+} FontForms;
+
+// a locale layer: its BCP 47 tag, the step of its cursor, and where its entries come from
+typedef struct
+{
+    char tag[FONT_PROGRAM_TAG];
+    unsigned int step;
+    char source[FONT_PROGRAM_SOURCE];
+} FontLayer;
+
+// a rule: its form and the component that it names
+typedef struct
+{
+    unsigned int form;
+    unsigned int component;
+} FontRule;
+
+// a glyph of the base found by its name, and one found by its character, each a key and the glyph's place
+typedef struct
+{
+    char name[FONT_PROGRAM_NAME];
+    unsigned int glyph;
+} FontNameKey;
+typedef struct
+{
+    unsigned int code;
+    unsigned int glyph;
+} FontCodeKey;
+
+// The program as the read gives it. The head: the font's name, its em, its baseline, its pen and the step of its
+// cursor, and whether Hangul jamo compose. Then each table with its count, all in one cell of the temporary tier. The
+// glyphs of the base go by name and by character in two tables, each sorted once. Last, the cell and its owner
+typedef struct
+{
+    char name[FONT_PROGRAM_NAME];
+    int em;
+    int baseline;
+    int pen;
+    unsigned int step;
+    int hangul;
+    FontGlyph *glyph;
+    unsigned int glyphs;
+    FontStroke *stroke;
+    unsigned int strokes;
+    FontUse *use;
+    unsigned int uses;
+    FontOrder *order;
+    unsigned int orders;
+    FontRange *range;
+    unsigned int ranges;
+    FontKern *kern;
+    unsigned int kerns;
+    FontForms *forms;
+    unsigned int forms_count;
+    FontLayer *layer;
+    unsigned int layers;
+    FontRule *rule;
+    unsigned int rules;
+    FontNameKey *by_name;
+    unsigned int named;
+    FontCodeKey *by_code;
+    unsigned int coded;
+    void *cell;
+    const CellOwner *owner;
+} FontProgram;
+
+// The `size` bytes of a font program at `text` read into `program_out`, its cell taken from `owner`. The byte past the
+// last is 0. The answer is FONT_READ, or the reason of the refusal, with its line in `line_out`. A refusal takes no
+// cell. The caller gives the program back with font_program_release after its bakes
+unsigned int font_program_read(const FontProgramCfg *args);
+void font_program_release(const FontProgramCfg *args);
+// the place of the glyph of the base whose character is `code`, FONT_BASE where none has it
+unsigned int font_program_coded(const FontProgram *program, unsigned int code);
+
+struct FontProgramCfg
+{
+    const char *text;
+    unsigned long long size;
+    const CellOwner *owner;
+    FontProgram *program_out;
+    FontProgram *program;
+    unsigned int *line_out;
+};
+
+// The record of a glyph of a sheet: its character, its width in cells, its bidirectional class and its join class.
+// Then the place of its cell of coverage, and its order array as the locale gives it
+typedef struct
+{
+    unsigned int code;
+    unsigned int width;
+    unsigned int class_id;
+    unsigned int join;
+    unsigned int cluster;
+    unsigned int cell;
+    unsigned int pieces;
+    unsigned char piece[FONT_PROGRAM_STROKES];
+    unsigned char joined[FONT_PROGRAM_STROKES];
+} FontSheetGlyph;
+
+// The cell's height and the width of one column in pixels come first in a sheet. Then the bytes of a
+// glyph's cell, which holds two columns for every glyph. The step of the cursor and the font's baseline in pixels
+// follow, then the counts of the glyphs and the kern pairs. A movable cell of the caller's owner holds the glyph
+// records in the order of their characters. The kern pairs follow in the order of their two characters. Last come the
+// cells of coverage, a byte a pixel
+typedef struct
+{
+    unsigned int height;
+    unsigned int column;
+    unsigned long long cell_bytes;
+    unsigned int step;
+    unsigned int baseline;
+    unsigned int glyphs;
+    unsigned int kerns;
+    unsigned long long kern_at;
+    unsigned long long cells_at;
+    const CarcerMovableEntry *cell;
+    const CellOwner *owner;
+} FontSheet;
+
+// The program baked at `pixels` a cell's height, for the locale `tag`, empty for the base, with the pen at `pen`
+// percent of its width. The sheet goes in `sheet_out`, its cell taken from `owner`. A sheet whose bytes pass
+// `budget` is a refusal before the bake takes a cell. The answer is FONT_READ, or the reason of the refusal
+unsigned int font_bake(const FontBakeCfg *args);
+// the bytes a bake of `program` at `pixels` takes, known before it
+unsigned long long font_bake_bytes(const FontBakeCfg *args);
+struct FontBakeCfg
+{
+    const FontProgram *program;
+    unsigned int pixels;
+    const char *tag;
+    unsigned int pen;
+    unsigned long long budget;
+    const CellOwner *owner;
+    FontSheet *sheet_out;
+};
+
+// The record of `code` read from the sheet into `glyph`: 1, or 0 where the sheet has none. Then the kern between two
+// characters in pixels, 0 where the pair has none. Then the cell of `glyph` read into `cover`, `cell_bytes` bytes.
+// Last, the sheet's cell given back
+int font_sheet_glyph(const FontSheetCfg *args);
+int font_sheet_kern(const FontSheetCfg *args);
+int font_sheet_cover(const FontSheetCfg *args);
+void font_sheet_release(const FontSheetCfg *args);
+struct FontSheetCfg
+{
+    const FontSheet *sheet;
+    unsigned int code;
+    unsigned int right;
+    FontSheetGlyph *glyph;
+    unsigned char *cover;
+    FontSheet *sheet_out;
+};
+
+typedef struct
+{
+    unsigned int (*read)(const FontProgramCfg *args);
+    void (*release)(const FontProgramCfg *args);
+} FontProgramNs;
+EMBED_TABLE_LAYOUT(FontProgramNs, read, release);
+EMBED_TABLE_STORAGE FontProgramNs font_program EMBED_UNUSED = {
+    .read = font_program_read,
+    .release = font_program_release,
+};
+
+typedef struct
+{
+    unsigned int (*bake)(const FontBakeCfg *args);
+    unsigned long long (*bytes)(const FontBakeCfg *args);
+} FontBakeNs;
+EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes);
+EMBED_TABLE_STORAGE FontBakeNs font_bake_table EMBED_UNUSED = {
+    .bake = font_bake,
+    .bytes = font_bake_bytes,
+};
+
+typedef struct
+{
+    int (*glyph)(const FontSheetCfg *args);
+    int (*kern)(const FontSheetCfg *args);
+    int (*cover)(const FontSheetCfg *args);
+    void (*release)(const FontSheetCfg *args);
+} FontSheetNs;
+EMBED_TABLE_LAYOUT(FontSheetNs, glyph, kern, cover, release);
+EMBED_TABLE_STORAGE FontSheetNs font_sheet EMBED_UNUSED = {
+    .glyph = font_sheet_glyph,
+    .kern = font_sheet_kern,
+    .cover = font_sheet_cover,
+    .release = font_sheet_release,
+};
+
+#endif
