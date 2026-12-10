@@ -78,6 +78,32 @@ void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void)
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 
+void test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character(void)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long bytes = 0ULL;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "latin", .err_msg = &err_msg, .bytes_out = &bytes));
+    static char s_code[1u << 16u];
+    TEST_ASSERT_TRUE(bytes < sizeof(s_code));
+    VerbaLinea code = {s_code, sizeof(s_code), 0ULL};
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "latin", .err_msg = &err_msg, .out = &code));
+    (void)mmgr_line_finish(&code);
+    FontProgram program;
+    const int read = EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "latin", .text = s_code,
+                                .size = code.at, .program_out = &program, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(read, why);
+    for (unsigned int character = 0x20u; character <= 0x7eu; character += 1u)
+    {
+        TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, character),
+                                           "each printable character of ASCII has a glyph");
+    }
+    EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
+}
+
 void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
 {
     char home[CLI_PATH_MAX_LEN];
@@ -105,8 +131,9 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     const FontProgram *programs[CLI_PLUGINS_FONTS];
     unsigned int count = 0u;
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "the font that declares a write loads no part");
-    TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(programs[0], 0x10fffdu));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(
+        3u, count, "the font that comes with orior loads first, and the font that declares a write loads no part");
+    TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(programs[1], 0x10fffdu));
     TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x4e2du),
                                    "a category of the font file gives its width, with no glyph");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x10fffdu),
@@ -114,10 +141,10 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 'a'),
                                    "a character that no font names is 1 wide");
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "a second load gives back the first and loads the same fonts");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(3u, count, "a second load gives back the first and loads the same fonts");
     cli_unity_folder("plugins_font_empty_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     cli_plugins_languages_changed();
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, count, "with no font plugin, no font loads");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "with no font of the reader, the font that comes with orior loads alone");
 }
