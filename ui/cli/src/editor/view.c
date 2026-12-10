@@ -1034,3 +1034,212 @@ void cli_view_fill_set(const CliViewAtCfg *args)
 {
     g_view_fill_columns = args->columns;
 }
+
+static int cli_view_group_at_run(const CliViewAtCfg *args)
+{
+    const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
+    args->group_out[0] = '\0';
+    if (place == CLI_VIEWS)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = g_views,
+                            .offset = ((unsigned long long)place * sizeof(CliView)) + offsetof(CliView, group),
+                            .dst = args->group_out,
+                            .bytes = CLI_VIEW_GROUP});
+    return 1;
+}
+
+// One call of cli_view_group_at as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    int result;
+} CliViewsJobViewGroupAt;
+
+// the job of cli_view_group_at, run by the thread that holds the claim of the views
+static void cli_view_group_at_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewGroupAt *const call = (CliViewsJobViewGroupAt *)context;
+    call->result = cli_view_group_at_run(call->args);
+}
+
+int cli_view_group_at(const CliViewAtCfg *args)
+{
+    CliViewsJobViewGroupAt call = {args, 0};
+    cli_view_run(cli_view_group_at_job, &call);
+    return call.result;
+}
+
+static int cli_view_folded_run(const CliViewAtCfg *args)
+{
+    const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
+    int folded = 0;
+    if (place != CLI_VIEWS)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_views,
+                                .offset = ((unsigned long long)place * sizeof(CliView)) + offsetof(CliView, folded),
+                                .dst = &folded,
+                                .bytes = sizeof(folded)});
+    }
+    return folded;
+}
+
+// One call of cli_view_folded as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    int result;
+} CliViewsJobViewFolded;
+
+// the job of cli_view_folded, run by the thread that holds the claim of the views
+static void cli_view_folded_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewFolded *const call = (CliViewsJobViewFolded *)context;
+    call->result = cli_view_folded_run(call->args);
+}
+
+int cli_view_folded(const CliViewAtCfg *args)
+{
+    CliViewsJobViewFolded call = {args, 0};
+    cli_view_run(cli_view_folded_job, &call);
+    return call.result;
+}
+
+static void cli_view_group_set_run(const CliViewAtCfg *args)
+{
+    const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
+    if (place == CLI_VIEWS)
+    {
+        return;
+    }
+    // the group whole in its bound, and the record's bytes of it after its end zero
+    char group[CLI_VIEW_GROUP];
+    memor.set(&(MemoriaCfg){.dst = group, .val = 0, .bytes = sizeof(group)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = group, .src = args->group, .cap = sizeof(group)});
+    const int folded = (group[0] != '\0') && args->on;
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = g_views,
+                            .offset = ((unsigned long long)place * sizeof(CliView)) + offsetof(CliView, group),
+                            .src = group,
+                            .bytes = sizeof(group)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = g_views,
+                            .offset = ((unsigned long long)place * sizeof(CliView)) + offsetof(CliView, folded),
+                            .src = &folded,
+                            .bytes = sizeof(folded)});
+}
+
+// One call of cli_view_group_set as a job of the views: its arguments
+typedef struct
+{
+    const CliViewAtCfg *args;
+} CliViewsJobViewGroupSet;
+
+// the job of cli_view_group_set, run by the thread that holds the claim of the views
+static void cli_view_group_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const CliViewsJobViewGroupSet *const call = (const CliViewsJobViewGroupSet *)context;
+    cli_view_group_set_run(call->args);
+}
+
+void cli_view_group_set(const CliViewAtCfg *args)
+{
+    CliViewsJobViewGroupSet call = {args};
+    cli_view_run(cli_view_group_set_job, &call);
+}
+
+// a record's place `at`, and the move of the record at `from` to `to`
+typedef struct
+{
+    int at;
+    int from;
+    int to;
+} ViewPlaceMoveCtx;
+
+// The place `at` kept on the same record as the record at `from` moves to `to`, the records between one place. -1
+// stays -1
+EMBED_INLINE int view_place_moved(const ViewPlaceMoveCtx *args)
+{
+    const int at = args->at;
+    const int from = args->from;
+    const int to = args->to;
+    if ((at < 0) || (from == to))
+    {
+        return at;
+    }
+    if (at == from)
+    {
+        return to;
+    }
+    if ((from < to) && (at > from) && (at <= to))
+    {
+        return at - 1;
+    }
+    if ((from > to) && (at >= to) && (at < from))
+    {
+        return at + 1;
+    }
+    return at;
+}
+
+static void cli_view_move_run(const CliViewAtCfg *args)
+{
+    const unsigned int from = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
+    const unsigned int to = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->to);
+    if ((from == CLI_VIEWS) || (to == CLI_VIEWS) || (from == to))
+    {
+        return;
+    }
+    CliView moved;
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = g_views, .offset = (unsigned long long)from * sizeof(CliView), .dst = &moved, .bytes = sizeof(moved)});
+    // each record between moves one place toward `from`, and the moved record goes into the place left at `to`
+    CliView copy;
+    unsigned int at = from;
+    while (at != to)
+    {
+        const unsigned int next = (from < to) ? (at + 1u) : (at - 1u);
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_views,
+                                .offset = (unsigned long long)next * sizeof(CliView),
+                                .dst = &copy,
+                                .bytes = sizeof(copy)});
+        copy.place = at;
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = g_views, .offset = (unsigned long long)at * sizeof(CliView), .src = &copy, .bytes = sizeof(copy)});
+        at = next;
+    }
+    moved.place = to;
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = g_views, .offset = (unsigned long long)to * sizeof(CliView), .src = &moved, .bytes = sizeof(moved)});
+    // the places are less than CLI_VIEWS, far inside what an int counts
+    s_displayed = EMBED_CALL(view_place_moved, ViewPlaceMoveCtx, .at = s_displayed, .from = (int)from, .to = (int)to);
+    s_last = EMBED_CALL(view_place_moved, ViewPlaceMoveCtx, .at = s_last, .from = (int)from, .to = (int)to);
+    s_beside = EMBED_CALL(view_place_moved, ViewPlaceMoveCtx, .at = s_beside, .from = (int)from, .to = (int)to);
+}
+
+// One call of cli_view_move as a job of the views: its arguments
+typedef struct
+{
+    const CliViewAtCfg *args;
+} CliViewsJobViewMove;
+
+// the job of cli_view_move, run by the thread that holds the claim of the views
+static void cli_view_move_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const CliViewsJobViewMove *const call = (const CliViewsJobViewMove *)context;
+    cli_view_move_run(call->args);
+}
+
+void cli_view_move(const CliViewAtCfg *args)
+{
+    CliViewsJobViewMove call = {args};
+    cli_view_run(cli_view_move_job, &call);
+}

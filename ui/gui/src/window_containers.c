@@ -25,20 +25,6 @@ EMBED_INLINE void window_containers_shown(const GuiWindowCtx *args)
     window->pending = 1;
 }
 
-// The box of the command `name` opened for the words after the first, with the first word kept before what the
-// reader types. 1 where it opened
-EMBED_INLINE int window_containers_rest_ask(const GuiWindowCtx *args)
-{
-    GuiWindow *const window = args->window;
-    if (!EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name))
-    {
-        return 0;
-    }
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = window->words_given, .src = args->words[0], .cap = sizeof(window->words_given)});
-    return 1;
-}
-
 // The act `key`, a word of the module's command lines, on the container or pod of `words`, run in a tab of the
 // terminal. 1 where the tab started, else 0 with a notice that tells why
 EMBED_INLINE int window_containers_terminal(const GuiWindowCtx *args)
@@ -129,8 +115,7 @@ int window_containers_run(const GuiWindowCtx *args)
     {
         if (args->count == 1u)
         {
-            return EMBED_CALL(window_containers_rest_ask, GuiWindowCtx, .window = window, .name = name,
-                              .words = args->words)
+            return EMBED_CALL(window_words_rest_ask, GuiWindowCtx, .window = window, .name = name, .words = args->words)
                        ? 1
                        : 2;
         }

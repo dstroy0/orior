@@ -40,17 +40,33 @@ typedef struct GuiTabsCfg GuiTabsCfg;
 #define GUI_TABS_STEP 40
 // the max tabs under beads, the first of the row's. The call bakes a bead a tab from the row's head
 #define GUI_TABS_BEADS 16u
+// The tabs of a group are next to each other. A label with the group's name goes before them in the group's color. A
+// line in that color goes under them, and a folded group shows its label alone. The label has this padding each side
+// of its name. The groups' colors are the palette's signal, link, note, warning, number and hover, in turn along the
+// row
+#define GUI_TAB_GROUP_PAD 8
+#define GUI_TAB_GROUP_COLORS 6u
 
-// the name the tab `at` shows, the last part of its file's path, its length into `length`
+// The name the tab `at` shows, the last part of its file's path, with its length into `length`
 const char *gui_tab_name(const GuiTabsCfg *args);
-// the rectangle of the tab `at` in the frame's tabs row, and its close mark's
+
+// The rectangle of the tab `at` in the frame's tabs row, of no width where its group folds
 GuiRect gui_tab_rect(const GuiTabsGlyphsCfg *args);
+
+// The rectangle of the close mark of the tab `at`
 GuiRect gui_tab_close_rect(const GuiTabsGlyphsCfg *args);
-// the width of the strip of all tabs, from the row's left edge with the strip at its start, in pixels. The call does
-// not read `at`
+
+// The rectangle of the label before the tab `at`, of no width where the tab is not its group's first
+GuiRect gui_tab_group_rect(const GuiTabsGlyphsCfg *args);
+
+// The width of the strip of all tabs from the row's left edge, with the strip at its start, in pixels. It does not read
+// `at`
 int gui_tabs_whole(const GuiTabsGlyphsCfg *args);
-// the tab at x, y: 1 with its place into `at` and whether the pixel is on its close mark into `closing`, else 0
+
+// The tab at x, y: 1 with its place into `at` and whether the pixel is on its close mark into `closing`, else 0. On a
+// group's label it is 1, the group's first tab into `at` and 1 into `grouped` where `grouped` is not NULL
 int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args);
+
 // the row drawn in the frame's tabs rectangle: its ground, the line along its foot, and each tab. The shown tab goes on
 // its own ground with its lines. Also the beads over the first GUI_TABS_BEADS tabs as their presses are at `time_ms`,
 // none where `buttons` is NULL. The beads' atlas holds the widest tab at the tabs' places in the row's whole strip.
@@ -65,6 +81,7 @@ struct GuiTabsGlyphsFrameCountCfg
     int y;
     unsigned int *at_pointer;
     int *closing;
+    int *grouped;
 };
 
 struct GuiTabsGlyphsFrameCfg
@@ -104,12 +121,14 @@ typedef struct
     GuiRect (*tab_rect)(const GuiTabsGlyphsCfg *args);
     GuiRect (*tab_close_rect)(const GuiTabsGlyphsCfg *args);
     int (*whole)(const GuiTabsGlyphsCfg *args);
+    GuiRect (*group_rect)(const GuiTabsGlyphsCfg *args);
 } GuiTabsGlyphsNs;
-EMBED_TABLE_LAYOUT(GuiTabsGlyphsNs, tab_rect, tab_close_rect, whole);
+EMBED_TABLE_LAYOUT(GuiTabsGlyphsNs, tab_rect, tab_close_rect, whole, group_rect);
 EMBED_TABLE_STORAGE GuiTabsGlyphsNs gui_tabs_glyphs EMBED_UNUSED = {
     .tab_rect = gui_tab_rect,
     .tab_close_rect = gui_tab_close_rect,
     .whole = gui_tabs_whole,
+    .group_rect = gui_tab_group_rect,
 };
 
 typedef struct

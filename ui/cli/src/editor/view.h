@@ -225,6 +225,9 @@ typedef struct
     const char *root;
     void *frame_out;
     unsigned long long capacity;
+    const char *group;
+    char *group_out;
+    unsigned int to;
 } CliViewAtCfg;
 unsigned long long cli_view_frame_build(const CliViewAtCfg *args);
 unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args);
@@ -288,6 +291,22 @@ typedef struct CliViewWatcher
     void (*opened)(const char *key, const char *path);
     void (*closing)(const char *key);
 } CliViewWatcher;
+
+// The groups of the tabs. A tab's group is a name of CLI_VIEW_GROUP bytes at most with its end, empty for none
+#define CLI_VIEW_GROUP 64u
+
+// The group of the tab at `at` into `group_out`, sized CLI_VIEW_GROUP: 1, or 0 past the views
+int cli_view_group_at(const CliViewAtCfg *args);
+
+// Whether the group of the tab at `at` folds
+int cli_view_folded(const CliViewAtCfg *args);
+
+// The tab at `at` put in the group `group`, folded as `on` asks
+void cli_view_group_set(const CliViewAtCfg *args);
+
+// The tab at `at` moved to the place `to`, and the tabs between moved one place. The tab on display, the one before
+// it and the one beside it stay the same tabs
+void cli_view_move(const CliViewAtCfg *args);
 
 // the views watched by `watcher` from here on, NULL for none
 void cli_view_watch(const CliViewAtCfg *args);

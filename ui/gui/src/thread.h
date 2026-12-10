@@ -69,6 +69,8 @@
 // a row of the pane in the side at the right, `index` its row; and an action of its head, `index` which
 #define CLI_HIT_RIGHT_ROW 39u
 #define CLI_HIT_RIGHT_ACTION 40u
+// the label of a group of the tabs, `index` the group's first tab
+#define CLI_HIT_TAB_GROUP 41u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct

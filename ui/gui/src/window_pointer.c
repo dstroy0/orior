@@ -680,10 +680,12 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     int closing = 0;
+    int grouped = 0;
     if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = (GuiGlyphs *)&window->glyphs,
-                   .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index, .closing = &closing))
+                   .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index, .closing = &closing,
+                   .grouped = &grouped))
     {
-        input->hit = closing ? CLI_HIT_TAB_CLOSE : CLI_HIT_TAB;
+        input->hit = grouped ? CLI_HIT_TAB_GROUP : (closing ? CLI_HIT_TAB_CLOSE : CLI_HIT_TAB);
         return;
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
@@ -832,7 +834,7 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
     // each hit's shape, the arrow for a hit not named
-    static const unsigned char s_hit_shapes[CLI_HIT_RIGHT_ACTION + 1u] = {
+    static const unsigned char s_hit_shapes[CLI_HIT_TAB_GROUP + 1u] = {
         [CLI_HIT_EDITOR] = GUI_POINTER_TEXT,
         [CLI_HIT_TERMINAL] = GUI_POINTER_TEXT,
         [CLI_HIT_QUICK_BOX] = GUI_POINTER_TEXT,
@@ -864,8 +866,9 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
         [CLI_HIT_DEFINITIONS_ACTION] = GUI_POINTER_HAND,
         [CLI_HIT_RIGHT_ROW] = GUI_POINTER_HAND,
         [CLI_HIT_RIGHT_ACTION] = GUI_POINTER_HAND,
+        [CLI_HIT_TAB_GROUP] = GUI_POINTER_HAND,
     };
-    const unsigned int shape = (hit.hit <= CLI_HIT_RIGHT_ACTION) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
+    const unsigned int shape = (hit.hit <= CLI_HIT_TAB_GROUP) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
     return ((shape == GUI_POINTER_ARROW) && window->busy.displayed) ? GUI_POINTER_BUSY : shape;
 }
 

@@ -778,9 +778,9 @@ int window_command_run(const GuiWindowCtx *args)
         {
             const unsigned int bit = 1u << tool;
             const int shown = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1,
-                                         .count = args->count - 1u,
-                                         .on = (window->frame.strip_hidden & bit) == 0u);
-            window->frame.strip_hidden = shown ? (window->frame.strip_hidden & ~bit) : (window->frame.strip_hidden | bit);
+                                         .count = args->count - 1u, .on = (window->frame.strip_hidden & bit) == 0u);
+            window->frame.strip_hidden =
+                shown ? (window->frame.strip_hidden & ~bit) : (window->frame.strip_hidden | bit);
             char key[CLI_NAME_MAX_LEN];
             VerbaLinea line = {key, sizeof(key), 0ULL};
             mmgr_line_put(&line, GUI_WINDOW_STRIP_ICON_KEY);
@@ -870,7 +870,8 @@ int window_command_run(const GuiWindowCtx *args)
             char path[CLI_PATH_MAX_LEN];
             const int displayed = cli_view_displayed();
             // the view displayed is among the views where it is not negative
-            ran = (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
+            ran =
+                (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
             if (ran)
             {
                 gui_structure_pin(&(GuiPaneCfg){.path = path});
@@ -1029,6 +1030,11 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // a marked files' command ran
         window->pending = 1;
+    }
+    else if (EMBED_CALL(window_group_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        // a command of the tabs' groups ran
     }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
     {

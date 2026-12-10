@@ -185,8 +185,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         // the pane head's action run, and a run of the tree's code saves every view first. The call reads the hit
         // and does not change it
         GuiPane *pane = NULL;
-        const GuiPaneTable *const table = EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window,
-                                                     .hit = (GuiWindowHit *)hit, .pane_out = &pane);
+        const GuiPaneTable *const table =
+            EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window, .hit = (GuiWindowHit *)hit, .pane_out = &pane);
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
         EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = pane, .which = hit->index,
                    .root = cli_command_line_root(), .save_all = window_save_all, .file_reread = window_file_reread,
@@ -209,8 +209,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_RIGHT_ROW: {
         // the pane's row pressed: the file it opens, where it opens one. The call reads the hit and does not change it
         GuiPane *pane = NULL;
-        const GuiPaneTable *const table = EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window,
-                                                     .hit = (GuiWindowHit *)hit, .pane_out = &pane);
+        const GuiPaneTable *const table =
+            EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window, .hit = (GuiWindowHit *)hit, .pane_out = &pane);
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
         GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = hit->index, .frame = &window->frame,
@@ -246,6 +246,9 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         break;
     case CLI_HIT_TAB_CLOSE:
         EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = hit->index);
+        break;
+    case CLI_HIT_TAB_GROUP:
+        EMBED_CALL(window_group_press, GuiWindowCtx, .window = window, .at = hit->index);
         break;
     case CLI_HIT_WORK: {
         // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
@@ -1545,6 +1548,10 @@ static void window_menu(const GuiInputHandlerCfg *args)
     {
         built = EMBED_CALL(window_tab_menu, GuiWindowCtx, .at = asked.index);
     }
+    else if (asked.hit == CLI_HIT_TAB_GROUP)
+    {
+        built = EMBED_CALL(window_group_menu, GuiWindowCtx, .at = asked.index);
+    }
     else if (asked.hit == CLI_HIT_TOOL)
     {
         built = EMBED_CALL(window_strip_menu, GuiWindowCtx, .at = asked.index);
@@ -1632,8 +1639,8 @@ static void window_text(const GuiInputHandlerCfg *args)
         window->pending = 1;
         return;
     }
-    // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the text while it
-    // has the keys
+    // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the text while
+    // it has the keys
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .text = args->input->text,

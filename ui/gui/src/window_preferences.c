@@ -79,6 +79,18 @@ int window_words_ask(const GuiWindowCtx *args)
     return 1;
 }
 
+int window_words_rest_ask(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if (!EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name))
+    {
+        return 0;
+    }
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = window->words_given, .src = args->words[0], .cap = sizeof(window->words_given)});
+    return 1;
+}
+
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
@@ -1418,8 +1430,8 @@ void window_setting_apply(const GuiWindowCtx *args)
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_STRIP_ICON_KEY, .cap = 64ULL}))
     {
         // a name that no tool has changes nothing
-        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx,
-                                             .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
+        const unsigned int tool =
+            EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
         const unsigned int bit = (tool < g_gui_tools_count) ? (1u << tool) : 0u;
         window->frame.strip_hidden = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)
                                          ? (window->frame.strip_hidden & ~bit)

@@ -2511,6 +2511,97 @@ static void theme_image_checked(void)
     cli_check(asked("theme-delete", NULL) && (themes->count == before), "the theme of the check goes");
 }
 
+// 1 where the tab `at` has the group `name`, empty for none, and the fold `folded`
+static int grouped(unsigned int at, const char *name, int folded)
+{
+    char group[CLI_VIEW_GROUP];
+    return cli_view_group_at(&(CliViewAtCfg){.at = at, .group_out = group}) && same(group, name) &&
+           (cli_view_folded(&(CliViewAtCfg){.at = at}) == folded);
+}
+
+// whether the tab `at` shows the file `name`
+static int tab_is(unsigned int at, const char *name)
+{
+    char path[CLI_PATH_MAX_LEN];
+    return cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) && same(path, name);
+}
+
+// `tab-group` puts a tab after the last tab of its group, or asks for the group where it has none. The window refuses
+// a name past the bound. `group-fold` folds and unfolds the group. The session keeps each tab's group and fold, and
+// they come back with the tabs. `group-rename` gives the group another name, or puts its tabs into the group of that
+// name. `tab-ungroup` and `group-ungroup` let tabs go, and `group-close` closes the group's tabs
+static void groups_checked(void)
+{
+    tabs_closed("group_a.txt", "a\n", "group_b.txt", "b\n");
+    file_written("group_c.txt", "c\n");
+    cli_check(tab_opened("group_a.txt") && tab_opened("group_b.txt") && tab_opened("group_c.txt"),
+              "three files open for the groups");
+    char a[CLI_NAME_MAX_LEN];
+    char b[CLI_NAME_MAX_LEN];
+    char c[CLI_NAME_MAX_LEN];
+    (void)cli_view_key(&(CliViewAtCfg){.at = 0u, .key_out = a});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 1u, .key_out = b});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 2u, .key_out = c});
+    const char *const a_pair[2] = {a, "pair"};
+    const char *const c_pair[2] = {c, "pair"};
+    cli_check(asked_words("tab-group", a_pair, 2u) && asked_words("tab-group", c_pair, 2u) &&
+                  tab_is(0u, "group_a.txt") && tab_is(1u, "group_c.txt") && tab_is(2u, "group_b.txt") &&
+                  grouped(0u, "pair", 0) && grouped(1u, "pair", 0) && grouped(2u, "", 0) &&
+                  tab_is((unsigned int)cli_view_displayed(), "group_c.txt"),
+              "tab-group puts a tab after the group's last tab, and the tab on display stays on display");
+    (void)asked("tab-group", b);
+    cli_check(cli_notice_failed() && !s_window.words.open && grouped(2u, "", 0),
+              "tab-group with the file alone, sent with no person, says what it needs");
+    const char *const b_long[2] = {b, "a-name-of-the-group-that-is-past-the-bound-of-sixty-four-bytes-with-its-end"};
+    (void)asked_words("tab-group", b_long, 2u);
+    cli_check(cli_notice_failed() && grouped(2u, "", 0), "a group's name past the bound is refused");
+    cli_check(asked("group-fold", "pair") && grouped(0u, "pair", 1) && grouped(1u, "pair", 1),
+              "group-fold with the group alone folds it");
+    const char *const pair_off[2] = {"pair", "off"};
+    const char *const pair_on[2] = {"pair", "on"};
+    cli_check(asked_words("group-fold", pair_off, 2u) && grouped(0u, "pair", 0) &&
+                  asked_words("group-fold", pair_on, 2u) && grouped(1u, "pair", 1),
+              "group-fold off and on set the fold");
+    char key[CLI_PATH_MAX_LEN + 32u];
+    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    mmgr_line_put(&keyed, "window.session.");
+    mmgr_line_put(&keyed, cli_command_line_root());
+    (void)mmgr_line_finish(&keyed);
+    cli_check(state_saved(key, "group_c.txt\ngroup_a.txt\tpair\t1\ngroup_c.txt\tpair\t1\ngroup_b.txt\n"),
+              "the session keeps each tab's group and fold after its path");
+    // the session read before the tabs close, which saves the session again with no tabs
+    char folder[CLI_PATH_MAX_LEN];
+    (void)EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder);
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    for (unsigned int asks = 0u; (cli_view_count() != 0u) && (asks < 16u); asks += 1u)
+    {
+        (void)asked("close-all", NULL);
+    }
+    cli_view_session_restore(cli_command_line_root(), &entries, s_window.rows, s_window.columns);
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    cli_check((cli_view_count() == 3u) && tab_is(1u, "group_c.txt") && grouped(0u, "pair", 1) &&
+                  grouped(1u, "pair", 1) && grouped(2u, "", 0),
+              "the tabs come back from the session in their group, folded");
+    (void)asked("group-fold", "pair");
+    const char *const pair_duo[2] = {"pair", "duo"};
+    cli_check(asked_words("group-rename", pair_duo, 2u) && grouped(0u, "duo", 0) && grouped(1u, "duo", 0),
+              "group-rename gives the group another name");
+    cli_check(asked("tab-ungroup", a) && tab_is(1u, "group_a.txt") && grouped(1u, "", 0) && grouped(0u, "duo", 0),
+              "tab-ungroup moves the tab after its group and takes it out");
+    cli_check(asked("group-ungroup", "duo") && grouped(0u, "", 0), "group-ungroup lets the group's tabs go");
+    const char *const c_x[2] = {c, "x"};
+    const char *const b_y[2] = {b, "y"};
+    const char *const y_x[2] = {"y", "x"};
+    cli_check(asked_words("tab-group", c_x, 2u) && asked_words("tab-group", b_y, 2u) &&
+                  asked_words("group-rename", y_x, 2u) && tab_is(1u, "group_b.txt") && grouped(0u, "x", 0) &&
+                  grouped(1u, "x", 0),
+              "group-rename to a group that is there puts the tabs after that group's own");
+    cli_check(asked("group-close", "x") && (cli_view_count() == 1u) && tab_is(0u, "group_a.txt"),
+              "group-close closes the group's tabs");
+    (void)asked("close-all", NULL);
+}
+
 // whether the View menu's row `label` shows checked
 static int view_checked_on(const char *label)
 {
@@ -4220,6 +4311,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"map_collapses", map_collapses_checked},
                                        {"themes", themes_checked},
                                        {"theme_image", theme_image_checked},
+                                       {"groups", groups_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
