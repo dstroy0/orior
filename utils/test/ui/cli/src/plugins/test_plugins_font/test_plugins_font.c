@@ -121,11 +121,12 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
                                            "each stroke of the CJK Strokes block has a glyph");
     }
     // the characters one, ten, mouth, sun, tree, water and heart. Then the first and the last
-    // character of four strokes and of five strokes in the table. Then U+20676 and U+2C8D9 above
-    // the basic plane.
-    static const unsigned int s_built[13] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u, 0x6c34u, 0x5fc3u,
-                                             0x4e30u, 0x5e7bu, 0x7389u, 0x4e1du, 0x20676u, 0x2c8d9u};
-    for (unsigned int each = 0u; each < 13u; each += 1u)
+    // character of four, five and six strokes in the table. Then U+20676, U+2C8D9 and U+2C613
+    // above the basic plane.
+    static const unsigned int s_built[16] = {0x4e00u, 0x5341u, 0x53e3u, 0x65e5u, 0x6728u,  0x6c34u,
+                                             0x5fc3u, 0x4e30u, 0x5e7bu, 0x7389u, 0x4e1du,  0x5321u,
+                                             0x5de1u, 0x20676u, 0x2c8d9u, 0x2c613u};
+    for (unsigned int each = 0u; each < 16u; each += 1u)
     {
         TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, s_built[each]),
                                            "a character of strokes has a glyph");
