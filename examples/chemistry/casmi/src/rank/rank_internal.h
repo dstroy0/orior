@@ -108,9 +108,9 @@ static inline unsigned long long rank_value(const RankColumn *column, unsigned l
 }
 
 // The spectra of every file read. Each spectrum has its text ids, one a text column and RANK_ABSENT where the row has
-// none. It has four double columns: the precursor, the m/z, the intensities and the collision energies in eV, none or
-// more a spectrum. Each text column's distinct strings over every row group of every file. The spectra of file f end at
-// file_spectra[f]
+// none. It has five double columns: the precursor, the m/z, the intensities, the collision energies in eV and the
+// precursor's error in ppm. The last two are none or more a spectrum. Each text column's distinct strings over every
+// row group of every file. The spectra of file f end at file_spectra[f]
 typedef struct
 {
     unsigned long long spectra;
@@ -121,6 +121,7 @@ typedef struct
     RankColumn mz;
     RankColumn intensity;
     RankColumn energy;
+    RankColumn error;
     unsigned int row_groups;
 } RankSet;
 
@@ -472,6 +473,17 @@ typedef struct
 // a cut breaks 1 to 4 bonds, and 12 divides by each of them
 #define RANK_GRAPH_CUT_SCALE 12u
 
+// The bonds of a neighbor's graph that the voted record holds. `single_bonds` has a bit a bond. The bit is 1 where one
+// bond of that number explains a peak and no cut of fewer bonds does. `bond_energy` has each bond's energy in kJ/mol
+#define RANK_GRAPH_VOTED_BONDS 320u
+#define RANK_GRAPH_VOTED_BOND_WORDS (RANK_GRAPH_VOTED_BONDS / 32u)
+
+// The place of an explained peak's nearest fit in its bin, a byte a peak in `peak_offset`. The distance from the bin's
+// center is in steps, RANK_GRAPH_OFFSET_SLOTS of them a half width, from bit 1. Bit 0 is 1 where the fit is below the
+// center. RANK_GRAPH_OFFSET_NONE marks a peak of no fit
+#define RANK_GRAPH_OFFSET_SLOTS 127u
+#define RANK_GRAPH_OFFSET_NONE 0xFFFFFFFFu
+
 typedef struct
 {
     unsigned int query;
@@ -488,6 +500,9 @@ typedef struct
     unsigned int votes[RANK_GRAPH_ATOMS];
     unsigned int decoy[RANK_GRAPH_ATOMS];
     unsigned int peak_bits[RANK_GRAPH_PEAK_WORDS];
+    unsigned int single_bonds[RANK_GRAPH_VOTED_BOND_WORDS];
+    unsigned short bond_energy[RANK_GRAPH_VOTED_BONDS];
+    unsigned char peak_offset[RANK_GRAPH_PEAK_BITS];
     RankGraphPair pair[RANK_GRAPH_PAIRS];
 } RankGraphVoted;
 

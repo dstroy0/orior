@@ -2219,6 +2219,13 @@ static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes,
 #define RANK_SIFT_ARGON 3996238312370LL
 #define RANK_SIFT_GAS_SCALE 100000000000LL
 
+// The half widths of the window that the weight takes again. Each is in steps, RANK_GRAPH_OFFSET_SLOTS of them a half
+// width of the bin. A peak counts where its nearest fit is at most that many steps from the bin's center. The first is
+// the whole bin
+#define RANK_SIFT_WINDOWS 9u
+static const unsigned int RANK_SIFT_WINDOW_SLOTS[RANK_SIFT_WINDOWS] = {RANK_GRAPH_OFFSET_SLOTS, 112u, 96u, 80u, 64u,
+                                                                      48u, 32u, 16u, 8u};
+
 // What the weight measures. First the queries weighed and the jobs cut. Then the jobs whose query passed the peak bits,
 // and the queries whose L passed the width.
 //
@@ -2227,8 +2234,13 @@ static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes,
 // more than the answer.
 //
 // Of the answers out of the list: their count, their reciprocal places by the weight, and those first and in the
-// first 25. Then the answers that explain more, as many and fewer peaks than their query's first neighbor. Last, the
-// time of the cut and of the weights
+// first 25. Then the answers that explain more, as many and fewer peaks than their query's first neighbor. Then the
+// time of the cut and of the weights.
+//
+// For each window of RANK_SIFT_WINDOW_SLOTS, over each query weighed: the reciprocal places and firsts by the weight
+// inside that window. Also the queries whose L passed the width there. Last, the answers' explained peaks and the
+// other documents'. They count by the steps of their nearest fit from the center of the bin, and those below the
+// center
 typedef struct
 {
     unsigned long long queries;
@@ -2255,7 +2267,27 @@ typedef struct
     unsigned long long frame_pairs_out;
     unsigned long long molecule_pairs[RANK_SIFT_FRAMES][RANK_GRAPH_CUT_MEASURES][4];
     unsigned long long molecule_points;
+    unsigned long long shift_pairs;
+    unsigned long long shift_graphs_differ;
+    unsigned long long shift_count[3];
+    unsigned long long shift_sum[3];
+    unsigned long long shift_against_kept[2][3];
+    unsigned long long energy_against_mz[4];
+    unsigned long long window_reciprocal[RANK_SIFT_WINDOWS];
+    unsigned long long window_first[RANK_SIFT_WINDOWS];
+    unsigned long long window_past[RANK_SIFT_WINDOWS];
+    unsigned long long window_queries;
+    unsigned long long offset_answer[RANK_GRAPH_OFFSET_SLOTS + 1u];
+    unsigned long long offset_other[RANK_GRAPH_OFFSET_SLOTS + 1u];
+    unsigned long long offset_answer_below;
+    unsigned long long offset_other_below;
 } RankSiftWeighed;
+
+// The bonds of a pair of one molecule as its energy rises. A lost bond explains a peak alone at the lower energy and
+// not at the higher. A gained bond is the reverse. A kept bond does at both
+#define RANK_SIFT_SHIFT_LOST 0u
+#define RANK_SIFT_SHIFT_GAINED 1u
+#define RANK_SIFT_SHIFT_KEPT 2u
 
 // A query of one collision energy against its answer's cut. It has the stored bits of the energy and of the
 // precursor's m/z. It has the text ids of the instrument and of the answer's InChIKey14. It has each measure of the cut
@@ -2268,6 +2300,8 @@ typedef struct
     unsigned int peaks[RANK_GRAPH_CUT_MEASURES];
     unsigned int instrument;
     unsigned int molecule;
+    unsigned int single_bonds[RANK_GRAPH_VOTED_BOND_WORDS];
+    unsigned short bond_energy[RANK_GRAPH_VOTED_BONDS];
 } RankSiftEnergyPoint;
 
 // The double of stored bits `bits`, at least 0, times 2^1075 as an exact integer in `out`. The answer is 1 where it
@@ -2317,6 +2351,20 @@ static OriorExactInteger s_rank_sift_unit[RANK_SIFT_WEIGH_DOCUMENTS + 1u];
 static unsigned char s_rank_sift_unit_used[RANK_SIFT_WEIGH_DOCUMENTS + 1u];
 static OriorExactInteger s_rank_sift_weight[RANK_SIFT_WEIGH_DOCUMENTS];
 
+// The place of the lowest bit set in `bits`, which is not 0. The call isolates the bit, then places it by five masked
+// steps. The call embed_lane_mask_first places a byte the same way where the compiler has no count of trailing zeros
+static unsigned int rank_sift_bit_place(unsigned int bits)
+{
+    const unsigned int low = bits & (0u - bits);
+    unsigned int place = 0u;
+    place += ((low & 0xFFFF0000u) != 0u) ? 16u : 0u;
+    place += ((low & 0xFF00FF00u) != 0u) ? 8u : 0u;
+    place += ((low & 0xF0F0F0F0u) != 0u) ? 4u : 0u;
+    place += ((low & 0xCCCCCCCCu) != 0u) ? 2u : 0u;
+    place += ((low & 0xAAAAAAAAu) != 0u) ? 1u : 0u;
+    return place;
+}
+
 // the count of the set bits of a cut's peaks
 static unsigned int rank_sift_peaks_counted(const RankGraphVoted *voted)
 {
@@ -2331,9 +2379,24 @@ static unsigned int rank_sift_peaks_counted(const RankGraphVoted *voted)
     return count;
 }
 
-// The weights of the documents of one query: `documents` cuts from voted[0], over `peaks` peaks. 0 where L passes the
-// width
-static int rank_sift_weights_put(const RankGraphVoted *voted, unsigned int documents, unsigned int peaks)
+// The bits of word `word` of a cut's explained peaks whose nearest fit is at most `window` steps from the center of
+// its bin
+static unsigned int rank_sift_window_bits(const RankGraphVoted *voted, unsigned int word, unsigned int window)
+{
+    unsigned int held = 0u;
+    for (unsigned int bits = voted->peak_bits[word]; bits != 0u; bits &= bits - 1u)
+    {
+        const unsigned int bit = rank_sift_bit_place(bits);
+        const unsigned int slots = (unsigned int)voted->peak_offset[(word * 32u) + bit] >> 1u;
+        held |= (slots <= window) ? (1u << bit) : 0u;
+    }
+    return held;
+}
+
+// The weights of the documents of one query: `documents` cuts from voted[0], over `peaks` peaks. Each peak is inside
+// a window of `window` steps from the center of its bin. 0 where L passes the width
+static int rank_sift_weights_put(const RankGraphVoted *voted, unsigned int documents, unsigned int peaks,
+                                 unsigned int window)
 {
     const unsigned int words = (peaks + 31u) / 32u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rank_sift_holders, .bytes = sizeof(s_rank_sift_holders), .val = 0);
@@ -2341,15 +2404,10 @@ static int rank_sift_weights_put(const RankGraphVoted *voted, unsigned int docum
     {
         for (unsigned int word = 0u; word < words; word += 1u)
         {
-            for (unsigned int bits = voted[document].peak_bits[word]; bits != 0u; bits &= bits - 1u)
+            for (unsigned int bits = rank_sift_window_bits(&voted[document], word, window); bits != 0u;
+                 bits &= bits - 1u)
             {
-                const unsigned int low = bits & (~bits + 1u);
-                unsigned int bit = 0u;
-                while ((low >> bit) != 1u)
-                {
-                    bit += 1u;
-                }
-                s_rank_sift_holders[(word * 32u) + bit] += 1u;
+                s_rank_sift_holders[(word * 32u) + rank_sift_bit_place(bits)] += 1u;
             }
         }
     }
@@ -2390,16 +2448,11 @@ static int rank_sift_weights_put(const RankGraphVoted *voted, unsigned int docum
         orior_exact_zero(weight);
         for (unsigned int word = 0u; fits && (word < words); word += 1u)
         {
-            for (unsigned int bits = voted[document].peak_bits[word]; fits && (bits != 0u); bits &= bits - 1u)
+            for (unsigned int bits = rank_sift_window_bits(&voted[document], word, window); fits && (bits != 0u);
+                 bits &= bits - 1u)
             {
-                const unsigned int low = bits & (~bits + 1u);
-                unsigned int bit = 0u;
-                while ((low >> bit) != 1u)
-                {
-                    bit += 1u;
-                }
-                fits = orior_exact_add(weight, &s_rank_sift_unit[s_rank_sift_holders[(word * 32u) + bit]], weight) ==
-                       ORIOR_EXACT_OK;
+                const unsigned int peak = (word * 32u) + rank_sift_bit_place(bits);
+                fits = orior_exact_add(weight, &s_rank_sift_unit[s_rank_sift_holders[peak]], weight) == ORIOR_EXACT_OK;
             }
         }
     }
@@ -2423,6 +2476,73 @@ static unsigned int rank_sift_weighed_place(unsigned int documents, unsigned int
     return place;
 }
 
+// The answer's place by the weight inside each window of RANK_SIFT_WINDOW_SLOTS, and each document's explained peaks
+// by the steps of their nearest fit, into *out. The weights of each window take the place of the whole bin's
+static void rank_sift_windows_weighed(const RankGraphVoted *voted, unsigned int documents, unsigned int peaks,
+                                      unsigned int answer, int listed, RankSiftWeighed *out)
+{
+    const unsigned int words = (peaks + 31u) / 32u;
+    out->window_queries += 1ULL;
+    for (unsigned int window = 0u; window < RANK_SIFT_WINDOWS; window += 1u)
+    {
+        if (!rank_sift_weights_put(voted, documents, peaks, RANK_SIFT_WINDOW_SLOTS[window]))
+        {
+            out->window_past[window] += 1ULL;
+            continue;
+        }
+        const unsigned int place = rank_sift_weighed_place(documents, answer, listed);
+        out->window_reciprocal[window] += (place <= RANK_LIST_MAX) ? (RANK_SIFT_PICO / place) : 0ULL;
+        out->window_first[window] += (place == 1u) ? 1ULL : 0ULL;
+    }
+    for (unsigned int document = 0u; document < documents; document += 1u)
+    {
+        unsigned long long *const by_slot = (document == answer) ? out->offset_answer : out->offset_other;
+        unsigned long long *const below = (document == answer) ? &out->offset_answer_below : &out->offset_other_below;
+        for (unsigned int word = 0u; word < words; word += 1u)
+        {
+            for (unsigned int bits = voted[document].peak_bits[word]; bits != 0u; bits &= bits - 1u)
+            {
+                const unsigned int key = voted[document].peak_offset[(word * 32u) + rank_sift_bit_place(bits)];
+                by_slot[key >> 1u] += 1ULL;
+                *below += key & 1u;
+            }
+        }
+    }
+}
+
+// The least step of a count by step at or below which more than `part` of `parts` of its total lies
+static unsigned int rank_sift_slot_part(const unsigned long long *by_slot, unsigned long long total,
+                                        unsigned long long part, unsigned long long parts)
+{
+    unsigned long long below = 0ULL;
+    unsigned int slot = 0u;
+    while ((slot < RANK_GRAPH_OFFSET_SLOTS) && (((below + by_slot[slot]) * parts) <= (total * part)))
+    {
+        below += by_slot[slot];
+        slot += 1u;
+    }
+    return slot;
+}
+
+// one count by step written after `before`: its total, its 10th, 50th and 90th percentiles in steps, and those below
+// the center
+static void rank_sift_line_slots(SimResults *results, const char *before, const unsigned long long *by_slot,
+                                 unsigned long long below)
+{
+    unsigned long long total = 0ULL;
+    for (unsigned int slot = 0u; slot <= RANK_GRAPH_OFFSET_SLOTS; slot += 1u)
+    {
+        total += by_slot[slot];
+    }
+    rank_line_decimal(results, before, total);
+    rank_line_decimal(results, ", 10th ", rank_sift_slot_part(by_slot, total, 1ULL, 10ULL));
+    rank_line_decimal(results, ", 25th ", rank_sift_slot_part(by_slot, total, 1ULL, 4ULL));
+    rank_line_decimal(results, ", 50th ", rank_sift_slot_part(by_slot, total, 1ULL, 2ULL));
+    rank_line_decimal(results, ", 75th ", rank_sift_slot_part(by_slot, total, 3ULL, 4ULL));
+    rank_line_decimal(results, ", 90th ", rank_sift_slot_part(by_slot, total, 9ULL, 10ULL));
+    rank_line_decimal(results, ", below the centre ", below);
+}
+
 // The order of the means of a measure on two points: -1, 0 or 1, and 2 where either point does not take the measure.
 // A point takes a measure where its count is above 0 and below RANK_SIFT_POINT_PEAKS. The means compare by their
 // cross products
@@ -2438,7 +2558,291 @@ static int rank_sift_cut_order(const RankSiftEnergyPoint *left, const RankSiftEn
     return (left_cross < right_cross) ? -1 : (int)(left_cross > right_cross);
 }
 
-// For each pair of points of one instrument, each frame of the energy against each measure of the cut. The counts go
+// The bonds of one molecule's pair, `low` at the lower energy and `high` at the higher, into out. For each bond lost,
+// gained or kept: its count and the sum of its energies. Then each lost and each gained bond against each kept bond of
+// the pair: above, below or equal in energy. Both points hold one graph. A pair whose energies of the bonds differ
+// counts in out->shift_graphs_differ and takes no part
+static void rank_sift_bonds_shifted(const RankSiftEnergyPoint *low, const RankSiftEnergyPoint *high,
+                                    RankSiftWeighed *out)
+{
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = low->bond_energy, .other = high->bond_energy,
+                   .bytes = sizeof(low->bond_energy)) != 0)
+    {
+        out->shift_graphs_differ += 1ULL;
+        return;
+    }
+    out->shift_pairs += 1ULL;
+    for (unsigned int word = 0u; word < RANK_GRAPH_VOTED_BOND_WORDS; word += 1u)
+    {
+        const unsigned int kinds[3] = {low->single_bonds[word] & ~high->single_bonds[word],
+                                       high->single_bonds[word] & ~low->single_bonds[word],
+                                       low->single_bonds[word] & high->single_bonds[word]};
+        for (unsigned int kind = 0u; kind < 3u; kind += 1u)
+        {
+            for (unsigned int bits = kinds[kind]; bits != 0u; bits &= bits - 1u)
+            {
+                const unsigned int bond = (word * 32u) + rank_sift_bit_place(bits);
+                out->shift_count[kind] += 1ULL;
+                out->shift_sum[kind] += low->bond_energy[bond];
+            }
+        }
+    }
+    // each lost and each gained bond against each kept bond
+    for (unsigned int kind = RANK_SIFT_SHIFT_LOST; kind <= RANK_SIFT_SHIFT_GAINED; kind += 1u)
+    {
+        for (unsigned int word = 0u; word < RANK_GRAPH_VOTED_BOND_WORDS; word += 1u)
+        {
+            const unsigned int moved = (kind == RANK_SIFT_SHIFT_LOST)
+                                           ? (low->single_bonds[word] & ~high->single_bonds[word])
+                                           : (high->single_bonds[word] & ~low->single_bonds[word]);
+            for (unsigned int bits = moved; bits != 0u; bits &= bits - 1u)
+            {
+                const unsigned short energy = low->bond_energy[(word * 32u) + rank_sift_bit_place(bits)];
+                for (unsigned int kept_word = 0u; kept_word < RANK_GRAPH_VOTED_BOND_WORDS; kept_word += 1u)
+                {
+                    for (unsigned int kept = low->single_bonds[kept_word] & high->single_bonds[kept_word]; kept != 0u;
+                         kept &= kept - 1u)
+                    {
+                        const unsigned short other =
+                            low->bond_energy[(kept_word * 32u) + rank_sift_bit_place(kept)];
+                        out->shift_against_kept[kind][(energy > other) ? 0u : ((energy < other) ? 1u : 2u)] += 1ULL;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A collision energy of a query spectrum: its stored bits, and 1 in `more` where the spectrum holds more than one
+typedef struct
+{
+    unsigned long long bits;
+    unsigned long long more;
+} RankSiftEnergyKey;
+
+// the order of two energies by their stored bits, then by `more`, for memor.sort
+static int rank_sift_energy_key_order(const void *left, const void *right)
+{
+    const RankSiftEnergyKey *const one = (const RankSiftEnergyKey *)left;
+    const RankSiftEnergyKey *const other = (const RankSiftEnergyKey *)right;
+    if (one->bits != other->bits)
+    {
+        return (one->bits < other->bits) ? -1 : 1;
+    }
+    return (one->more < other->more) ? -1 : ((one->more > other->more) ? 1 : 0);
+}
+
+// The double of stored bits `bits`, at least 0, written exactly after `before`. A double is m · 2^(E - 1075), a
+// fraction of a power of two. Thus its decimal ends. Each step takes the next digit as the fraction times 10 over the
+// power of two. The call writes a value below 2^-8 as its stored bits, because its fraction passes 64 bits
+static void rank_sift_line_double(SimResults *results, const char *before, unsigned long long bits)
+{
+    unsigned long long mantissa = 0ULL;
+    unsigned int exponent = 0u;
+    rank_double(bits, &mantissa, &exponent);
+    if ((exponent + 60u) < RANK_UNIT_EXPONENT)
+    {
+        rank_line_decimal(results, before, bits);
+        mmgr_line_put(&results->line, " (stored bits)");
+        return;
+    }
+    if (exponent >= RANK_UNIT_EXPONENT)
+    {
+        rank_line_decimal(results, before, mantissa << (exponent - RANK_UNIT_EXPONENT));
+        return;
+    }
+    const unsigned int shift = RANK_UNIT_EXPONENT - exponent;
+    // the shift is at most 60. Thus the fraction is below 2^60 and ten times it below 2^64
+    const unsigned long long mask = (shift >= 64u) ? ~0ULL : ((1ULL << shift) - 1ULL);
+    unsigned long long fraction = mantissa & mask;
+    rank_line_decimal(results, before, mantissa >> shift);
+    if (fraction != 0ULL)
+    {
+        mmgr_line_put(&results->line, ".");
+    }
+    while (fraction != 0ULL)
+    {
+        fraction *= 10ULL;
+        rank_line_decimal(results, "", fraction >> shift);
+        fraction &= mask;
+    }
+}
+
+// Each collision energy of the queries' spectra. Each distinct value has the count of spectra of one energy that hold
+// it, and of spectra of more. Then the count of spectra of each count of energies. The keys are the stored bits, each
+// at least 0. Thus they sort as their values. 0 where the pool refuses a cell
+static int rank_sift_energies_listed(SimResults *results, const RankSiftRun *run)
+{
+    const RankSet *const set = run->set;
+    unsigned long long total = 0ULL;
+    for (unsigned long long query = 0ULL; query < run->query_count; query += 1ULL)
+    {
+        const unsigned int spectrum = run->query[query];
+        total += set->energy.row_start[spectrum + 1ULL] - set->energy.row_start[spectrum];
+    }
+    // each energy's key: its stored bits, and 1 where its spectrum holds more than one energy
+    RankSiftEnergyKey *const keys = (RankSiftEnergyKey *)rank_cell(total + 1ULL, sizeof(RankSiftEnergyKey), 1);
+    RankSiftEnergyKey *const room = (RankSiftEnergyKey *)rank_cell(total + 1ULL, sizeof(RankSiftEnergyKey), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    // the count of spectra of 1 to 7 energies, and of 8 or more
+    unsigned long long by_count[9] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long filled = 0ULL;
+    for (unsigned long long query = 0ULL; query < run->query_count; query += 1ULL)
+    {
+        const unsigned int spectrum = run->query[query];
+        const unsigned long long first = set->energy.row_start[spectrum];
+        const unsigned long long count = set->energy.row_start[spectrum + 1ULL] - first;
+        by_count[(count < 8ULL) ? count : 8ULL] += 1ULL;
+        for (unsigned long long value = first; value < (first + count); value += 1ULL)
+        {
+            const unsigned long long bits = rank_value(&set->energy, value);
+            keys[filled].bits = bits;
+            keys[filled].more = (count > 1ULL) ? 1ULL : 0ULL;
+            filled += 1ULL;
+        }
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(RankSiftEnergyKey), .scratch = room,
+               .count = filled, .order = rank_sift_energy_key_order);
+    rank_line_decimal(results, "  graph: query spectra by their count of collision energies: none ", by_count[0]);
+    for (unsigned int count = 1u; count < 9u; count += 1u)
+    {
+        rank_line_decimal(results, (count < 8u) ? ", " : ", 8 or more ", (count < 8u) ? count : by_count[8]);
+        if (count < 8u)
+        {
+            rank_line_decimal(results, " ", by_count[count]);
+        }
+    }
+    rank_line_end(results);
+    mmgr_line_put(&results->line, "  graph: each collision energy of the queries, eV, the spectra of one and of more:");
+    for (unsigned long long at = 0ULL; at < filled;)
+    {
+        const unsigned long long value = keys[at].bits;
+        unsigned long long alone = 0ULL;
+        unsigned long long among = 0ULL;
+        for (; (at < filled) && (keys[at].bits == value); at += 1ULL)
+        {
+            alone += 1ULL - keys[at].more;
+            among += keys[at].more;
+        }
+        rank_sift_line_double(results, " ", value);
+        rank_line_decimal(results, " ", alone);
+        rank_line_decimal(results, "/", among);
+    }
+    rank_line_end(results);
+    rank_cell_released(room);
+    rank_cell_released(keys);
+    return 1;
+}
+
+// A spectrum's precursor error under its group. The group is the library times the instruments' count, plus the
+// instrument. The error's stored bits go in the order of their values. A value at least 0 sets the sign bit, and a
+// value below 0 turns every bit
+typedef struct
+{
+    unsigned long long group;
+    unsigned long long order;
+} RankSiftErrorKey;
+
+// the order of two errors by their group, then by their value, for memor.sort
+static int rank_sift_error_key_order(const void *left, const void *right)
+{
+    const RankSiftErrorKey *const one = (const RankSiftErrorKey *)left;
+    const RankSiftErrorKey *const other = (const RankSiftErrorKey *)right;
+    if (one->group != other->group)
+    {
+        return (one->group < other->group) ? -1 : 1;
+    }
+    return (one->order < other->order) ? -1 : ((one->order > other->order) ? 1 : 0);
+}
+
+// the error of an order key written exactly after `before`, its sign first
+static void rank_sift_line_error(SimResults *results, const char *before, unsigned long long order)
+{
+    const int below = (order >> RANK_SIGN_BIT) == 0ULL;
+    const unsigned long long bits = below ? ~order : (order & ~(1ULL << RANK_SIGN_BIT));
+    mmgr_line_put(&results->line, before);
+    mmgr_line_put(&results->line, below ? "-" : "+");
+    rank_sift_line_double(results, "", bits & ~(1ULL << RANK_SIGN_BIT));
+}
+
+// Each spectrum's precursor error in ppm over every spectrum of the set, in groups by its library and its instrument.
+// For each group: its count, its least, its 10th, 50th and 90th percentiles and its most, each written exactly. The
+// spectra of no error, or of more than one, count on their own. 0 where the pool refuses a cell
+static int rank_sift_errors_listed(SimResults *results, const RankSet *set)
+{
+    const unsigned long long instruments = set->strings[RANK_INSTRUMENT].count + 1ULL;
+    unsigned long long held = 0ULL;
+    for (unsigned long long spectrum = 0ULL; spectrum < set->spectra; spectrum += 1ULL)
+    {
+        held += ((set->error.row_start[spectrum + 1ULL] - set->error.row_start[spectrum]) == 1ULL) ? 1ULL : 0ULL;
+    }
+    RankSiftErrorKey *const keys = (RankSiftErrorKey *)rank_cell(held + 1ULL, sizeof(RankSiftErrorKey), 1);
+    RankSiftErrorKey *const room = (RankSiftErrorKey *)rank_cell(held + 1ULL, sizeof(RankSiftErrorKey), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    unsigned long long filled = 0ULL;
+    for (unsigned long long spectrum = 0ULL; spectrum < set->spectra; spectrum += 1ULL)
+    {
+        const unsigned long long first = set->error.row_start[spectrum];
+        if ((set->error.row_start[spectrum + 1ULL] - first) != 1ULL)
+        {
+            continue;
+        }
+        // an absent library or instrument takes the last place of its kind
+        const unsigned int library = set->text[RANK_LIBRARY][spectrum];
+        const unsigned int instrument = set->text[RANK_INSTRUMENT][spectrum];
+        const unsigned long long library_place =
+            (library != RANK_ABSENT) ? library : (unsigned long long)set->strings[RANK_LIBRARY].count;
+        const unsigned long long instrument_place = (instrument != RANK_ABSENT) ? instrument : (instruments - 1ULL);
+        const unsigned long long bits = rank_value(&set->error, first);
+        keys[filled].group = (library_place * instruments) + instrument_place;
+        keys[filled].order = ((bits >> RANK_SIGN_BIT) != 0ULL) ? ~bits : (bits | (1ULL << RANK_SIGN_BIT));
+        filled += 1ULL;
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(RankSiftErrorKey), .scratch = room,
+               .count = filled, .order = rank_sift_error_key_order);
+    rank_line_decimal(results, "  errors: spectra of one precursor error ", filled);
+    rank_line_decimal(results, ", of none or of more ", set->spectra - filled);
+    rank_line_end(results);
+    for (unsigned long long at = 0ULL; at < filled;)
+    {
+        const unsigned long long group = keys[at].group;
+        unsigned long long end = at;
+        while ((end < filled) && (keys[end].group == group))
+        {
+            end += 1ULL;
+        }
+        const unsigned long long count = end - at;
+        const unsigned long long library = group / instruments;
+        const unsigned long long instrument = group % instruments;
+        mmgr_line_put(&results->line, "  errors: ");
+        mmgr_line_put(&results->line, (library < set->strings[RANK_LIBRARY].count)
+                                          ? rank_string(set, RANK_LIBRARY, (unsigned int)library)
+                                          : "(no library)");
+        mmgr_line_put(&results->line, " / ");
+        mmgr_line_put(&results->line, (instrument < (instruments - 1ULL))
+                                          ? rank_string(set, RANK_INSTRUMENT, (unsigned int)instrument)
+                                          : "(no instrument)");
+        rank_line_decimal(results, ": spectra ", count);
+        rank_sift_line_error(results, ", least ", keys[at].order);
+        rank_sift_line_error(results, ", 10th ", keys[at + ((count * 1ULL) / 10ULL)].order);
+        rank_sift_line_error(results, ", 50th ", keys[at + (count / 2ULL)].order);
+        rank_sift_line_error(results, ", 90th ", keys[at + ((count * 9ULL) / 10ULL)].order);
+        rank_sift_line_error(results, ", most ", keys[end - 1ULL].order);
+        rank_line_end(results);
+        at = end;
+    }
+    rank_cell_released(room);
+    rank_cell_released(keys);
+    return 1;
+}
+
+// For each pair of points of one instrument: each frame of the energy against each measure of the cut. The counts go
 // into out->frame_pairs: concordant, discordant, of one frame value, of one mean. A point of no instrument, or whose
 // doubles have no exact form, takes no pair and counts in out->frame_points_out. A pair whose products do not fit
 // counts in out->frame_pairs_out. The pairs of one answer's molecule count again in out->molecule_pairs.
@@ -2500,6 +2904,10 @@ static int rank_sift_frames_counted(SimResults *results, const RankSet *set, con
                 by_frame[gas] = fits ? orior_exact_compare(&left_product, &right_product) : 0;
             }
             out->frame_pairs_out += fits ? 0ULL : 1ULL;
+            out->energy_against_mz[(by_frame[RANK_SIFT_FRAME_LAB] == 0)         ? 2u
+                                   : (by_frame[RANK_SIFT_FRAME_PRECURSOR] == 0) ? 3u
+                                   : (by_frame[RANK_SIFT_FRAME_LAB] == by_frame[RANK_SIFT_FRAME_PRECURSOR]) ? 0u
+                                                                                                            : 1u] += 1ULL;
             const unsigned int same_molecule =
                 (fits && (left->molecule != RANK_ABSENT) && (left->molecule == right->molecule)) ? 1u : 0u;
             for (unsigned int measure = 0u; fits && (measure < RANK_GRAPH_CUT_MEASURES); measure += 1u)
@@ -2512,6 +2920,11 @@ static int rank_sift_frames_counted(SimResults *results, const RankSet *set, con
                     out->frame_pairs[frame][measure][kind] += 1ULL;
                     out->molecule_pairs[frame][measure][kind] += same_molecule ? 1ULL : 0ULL;
                 }
+            }
+            if (same_molecule && (by_frame[RANK_SIFT_FRAME_LAB] != 0))
+            {
+                rank_sift_bonds_shifted((by_frame[RANK_SIFT_FRAME_LAB] < 0) ? left : right,
+                                        (by_frame[RANK_SIFT_FRAME_LAB] < 0) ? right : left, out);
             }
             molecule_paired[one] |= same_molecule;
             molecule_paired[other] |= same_molecule;
@@ -2649,7 +3062,7 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
                 out->peaks_past += (unsigned long long)count + 1ULL;
                 continue;
             }
-            if (!rank_sift_weights_put(first_voted, documents, peaks))
+            if (!rank_sift_weights_put(first_voted, documents, peaks, RANK_GRAPH_OFFSET_SLOTS))
             {
                 out->width_past += 1ULL;
                 continue;
@@ -2666,6 +3079,10 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
                 point->precursor_bits = rank_value(&set->precursor, set->precursor.row_start[spectrum]);
                 point->instrument = set->text[RANK_INSTRUMENT][spectrum];
                 point->molecule = set->text[RANK_KEY][spectrum];
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = point->single_bonds,
+                           .src = first_voted[answer].single_bonds, .bytes = sizeof(point->single_bonds));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = point->bond_energy, .src = first_voted[answer].bond_energy,
+                           .bytes = sizeof(point->bond_energy));
                 for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
                 {
                     point->sum[measure] = first_voted[answer].cut_sum[measure];
@@ -2723,6 +3140,7 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
                                                                        : ((answer_peaks == neighbor_peaks) ? 1u : 2u)] +=
                     1ULL;
             }
+            rank_sift_windows_weighed(first_voted, documents, peaks, answer, listed, out);
         }
         out->weigh_microseconds += engine_clock_microseconds() - weigh_started;
     }
@@ -2765,7 +3183,8 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
             }
         }
     }
-    ok = ok && rank_sift_frames_counted(results, set, points, point_count, out);
+    ok = ok && rank_sift_frames_counted(results, set, points, point_count, out) &&
+         rank_sift_energies_listed(results, run) && rank_sift_errors_listed(results, set);
     for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(cells) / sizeof(cells[0])); cell += 1u)
     {
         rank_cell_released(cells[cell]);
@@ -3284,6 +3703,28 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         rank_line_decimal(results, "; first ", weighed.unlisted_first);
         rank_line_decimal(results, ", in the first 25 ", weighed.unlisted_inside);
         rank_line_end(results);
+        // each window's half width in steps of the bin's, and its MRR@25 by the weight over every query weighed. Then
+        // its firsts and the queries whose L passed the width there
+        rank_line_decimal(results, "  window: queries ", weighed.window_queries);
+        rank_line_decimal(results, ", half widths in slots of ", RANK_GRAPH_OFFSET_SLOTS);
+        mmgr_line_put(&results->line, ", MRR@25 ppm by the weight / firsts / past the width:");
+        for (unsigned int window = 0u; window < RANK_SIFT_WINDOWS; window += 1u)
+        {
+            rank_line_decimal(results, " ", RANK_SIFT_WINDOW_SLOTS[window]);
+            rank_line_decimal(results, " ",
+                              (weighed.window_queries != 0ULL)
+                                  ? ((weighed.window_reciprocal[window] / weighed.window_queries) / 1000000ULL)
+                                  : 0ULL);
+            rank_line_decimal(results, "/", weighed.window_first[window]);
+            rank_line_decimal(results, "/", weighed.window_past[window]);
+        }
+        rank_line_end(results);
+        rank_sift_line_slots(results, "  window: the answers' explained peaks by slots from the centre ",
+                             weighed.offset_answer, weighed.offset_answer_below);
+        rank_line_end(results);
+        rank_sift_line_slots(results, "  window: the other documents' explained peaks by slots from the centre ",
+                             weighed.offset_other, weighed.offset_other_below);
+        rank_line_end(results);
         rank_line_decimal(results, "  graph: queries of no collision energy ", weighed.energies[0]);
         rank_line_decimal(results, ", of one ", weighed.energies[1]);
         rank_line_decimal(results, ", of more ", weighed.energies[2]);
@@ -3341,6 +3782,31 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
                 rank_line_end(results);
             }
         }
+        static const char *const shift_name[3] = {"; lost ", "; gained ", "; kept "};
+        rank_line_decimal(results, "  graph: pairs of one molecule as the energy rises, the bonds that alone explain a peak: "
+                                   "pairs ",
+                          weighed.shift_pairs);
+        rank_line_decimal(results, ", of two graphs ", weighed.shift_graphs_differ);
+        for (unsigned int kind = 0u; kind < 3u; kind += 1u)
+        {
+            rank_line_decimal(results, shift_name[kind], weighed.shift_count[kind]);
+            rank_line_decimal(results, " of energy summed ", weighed.shift_sum[kind]);
+        }
+        for (unsigned int kind = 0u; kind < 2u; kind += 1u)
+        {
+            rank_line_decimal(results, (kind == 0u) ? "; lost against kept, stronger " : "; gained against kept, stronger ",
+                              weighed.shift_against_kept[kind][0]);
+            rank_line_decimal(results, ", weaker ", weighed.shift_against_kept[kind][1]);
+            rank_line_decimal(results, ", equal ", weighed.shift_against_kept[kind][2]);
+        }
+        rank_line_end(results);
+        rank_line_decimal(results, "  graph: inside one instrument, the collision energy against the precursor's m/z: "
+                                   "pairs concordant ",
+                          weighed.energy_against_mz[0]);
+        rank_line_decimal(results, ", discordant ", weighed.energy_against_mz[1]);
+        rank_line_decimal(results, ", of one energy ", weighed.energy_against_mz[2]);
+        rank_line_decimal(results, ", of one m/z ", weighed.energy_against_mz[3]);
+        rank_line_end(results);
         rank_line_decimal(results, "  graph: points out of the frames ", weighed.frame_points_out);
         rank_line_decimal(results, ", pairs whose products do not fit ", weighed.frame_pairs_out);
         rank_line_end(results);
