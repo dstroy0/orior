@@ -190,10 +190,23 @@ the window draws its text with that frame.
 
 ## The pen face of the window
 
-The window puts a program as its pen face (`gui_glyphs_pen_put` in `includes/window/glyphs.c`). A character that no
-face of the system holds then comes from the program. A text in the pen face takes each character from the program.
-Where the program does not hold a character, the code face draws it. The mask of a glyph is its cell, with its top
-at the baseline and its advance the cell's width.
+The window puts a chain of programs as its pen faces (`gui_glyphs_pen_put` in `includes/window/glyphs.c`). A
+character that no face of the system holds then comes from the first program that holds it. A text in the pen face
+takes each character from the first program that holds it. Where no program holds a character, the code face draws
+it. The mask of a glyph is its cell, with its top at the baseline and its advance the cell's width.
+
+## The font plugin
+
+A font plugin is a folder that holds `plugin.json` of type `font`. Its code is the file that `main` names, and
+`font.pen` where `main` names none. orior checks each font before any part of it loads
+(`ui/cli/src/plugins/plugins_font.c`):
+
+- its `plugin.json` declares no right but `reads`.
+- its program reads whole.
+- its sheet at the largest height fits the budget.
+
+A font that fails a check does not load, and a notice gives its reason. The window loads every font that passes, in
+the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that names no channel.
 
 ## The answers
 

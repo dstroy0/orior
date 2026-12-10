@@ -1,0 +1,251 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// plugins_font.c: the broker of the font plugins. A font plugin is a folder that holds plugin.json of type "font". Its
+// code is a program in the font format, font.pen where `main` names none. The broker checks the declaration, reads
+// the program and sizes its sheet. A font that fails a check loads no part.
+//
+// The process owns the programs that pass. Each one takes its cell on the persistent tier. The reason is that the
+// window's glyph cache reads the program at each draw while the process runs. A load gives back the programs of the
+// load before it
+#include "../command_line/command_line.h"
+#include "../command_line/pool.h"
+#include "../comms/comms.h"
+#include "../messages/messages.h"
+#include "../scripts/scripts.h"
+#include "plugins.h"
+
+// The message of each answer of the font program that refuses it, at the place of its answer
+static const char *const s_font_reasons[FONT_PIXELS + 1u] = {
+    [FONT_NO_CELL] = "plugins-font.no-cell",
+    [FONT_TOO_LARGE] = "plugins-font.too-large",
+    [FONT_NOT_TEXT] = "plugins-font.not-text",
+    [FONT_NO_HEAD] = "plugins-font.no-head",
+    [FONT_UNKNOWN] = "plugins-font.unknown",
+    [FONT_WORDS] = "plugins-font.words",
+    [FONT_NUMBER] = "plugins-font.number",
+    [FONT_RANGE] = "plugins-font.range",
+    [FONT_TEXT_LONG] = "plugins-font.text-long",
+    [FONT_TWICE] = "plugins-font.twice",
+    [FONT_NAME_UNKNOWN] = "plugins-font.name-unknown",
+    [FONT_LATER] = "plugins-font.later",
+    [FONT_DEEP] = "plugins-font.deep",
+    [FONT_STROKES_MANY] = "plugins-font.strokes-many",
+    [FONT_ORDER] = "plugins-font.order",
+    [FONT_LAYER_ONLY] = "plugins-font.layer-only",
+    [FONT_BLOCK] = "plugins-font.block",
+    [FONT_BUDGET] = "plugins-font.budget",
+    [FONT_PIXELS] = "plugins-font.pixels",
+};
+
+// The programs of the last load, their keys on the comms layer, and their count. The process owns them
+static FontProgram s_fonts[CLI_PLUGINS_FONTS];
+static char s_font_keys[CLI_PLUGINS_FONTS][CLI_COMMS_KEY];
+static unsigned int s_fonts_loaded;
+
+// The font `id`, the answer `reason` of a refusal and its line `line`. Then the place of the font among the programs
+// and the message of why it failed
+typedef struct
+{
+    const char *id;
+    unsigned int reason;
+    unsigned int line;
+    unsigned int place;
+    VerbaLinea *err_msg;
+} PluginsFontCtx;
+
+// The refusal of the font `id` for the answer `reason` put on `err_msg`, with the line `line` where it is not 0
+EMBED_INLINE void font_refused(const PluginsFontCtx *args)
+{
+    const char *const reason =
+        ((args->reason <= FONT_PIXELS) && (s_font_reasons[args->reason] != NULL)) ? s_font_reasons[args->reason] : "";
+    const unsigned long long line = args->line;
+    cli_message_put(&(CliMessageCfg){.id = (args->line != 0u) ? "plugins-font.refused" : "plugins-font.refused-whole",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"id", "reason"},
+                                     .values = (const char *const[]){args->id, cli_message(reason)},
+                                     .count = 2u,
+                                     .number_names = (const char *const[]){"line"},
+                                     .numbers = &line,
+                                     .number_count = 1u});
+}
+
+int cli_plugins_font_read(const CliPluginsFontCfg *args)
+{
+    const unsigned int beyond = args->declared & ~(1u << CLI_SCRIPTS_READS);
+    if (beyond != 0u)
+    {
+        unsigned int right = CLI_SCRIPTS_WRITES;
+        while ((beyond & (1u << right)) == 0u)
+        {
+            right += 1u;
+        }
+        const char *const named = EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .right = right);
+        cli_message_put(&(CliMessageCfg){.id = "plugins-font.right",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id", "right"},
+                                         .values = (const char *const[]){args->id, named},
+                                         .count = 2u});
+        return 0;
+    }
+    unsigned int line = 0u;
+    const unsigned int read =
+        EMBED_CALL(font_program.read, FontProgramCfg, .text = args->text, .size = args->size,
+                   .owner = g_cli_plugins_owner, .program_out = args->program_out, .line_out = &line, .kept = 1);
+    if (read != FONT_READ)
+    {
+        EMBED_CALL(font_refused, PluginsFontCtx, .id = args->id, .reason = read, .line = line,
+                   .err_msg = args->err_msg);
+        return 0;
+    }
+    const unsigned long long sheet =
+        EMBED_CALL(font_bake_table.bytes, FontBakeCfg, .program = args->program_out, .pixels = FONT_PROGRAM_PIXELS_MAX);
+    if (sheet > CLI_PLUGINS_FONT_SHEET_BYTES)
+    {
+        EMBED_CALL(font_program.release, FontProgramCfg, .program = args->program_out);
+        EMBED_CALL(font_refused, PluginsFontCtx, .id = args->id, .reason = FONT_BUDGET, .err_msg = args->err_msg);
+        return 0;
+    }
+    return 1;
+}
+
+// The ids of the font plugins in the order of the plugins, the first CLI_PLUGINS_FONTS of them. An id comes once: the
+// reader's plugin of an id takes the place of the one that comes with orior. Then the count of the fonts past the bound
+typedef struct
+{
+    char id[CLI_PLUGINS_FONTS][CLI_NAME_MAX_LEN];
+    unsigned int count;
+    unsigned int past;
+} PluginsFontIds;
+
+static void font_ids_each(const CliEachPluginCfg *args)
+{
+    PluginsFontIds *const ids = (PluginsFontIds *)args->context;
+    const CliPlugin *const plugin = args->plugin;
+    const char *const type =
+        (plugin->json != NULL)
+            ? EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = plugin->json,
+                         .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                            .json_read = plugin->json, .object = plugin->root, .name = "type"),
+                         .length_pointer = NULL)
+            : NULL;
+    if ((type == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_NAME_MAX_LEN}))
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < ids->count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = ids->id[at], .other = plugin->id, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return;
+        }
+    }
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = plugin->id, .cap = CLI_NAME_MAX_LEN});
+    if ((ids->count == CLI_PLUGINS_FONTS) || (length >= CLI_NAME_MAX_LEN))
+    {
+        ids->past += 1u;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = ids->id[ids->count], .src = plugin->id, .bytes = length + 1ULL});
+    ids->count += 1u;
+}
+
+// The font `id` loaded into the place `at` of the programs, with its key: 1, or 0 with why given. The call counts the
+// code, takes one cell at that count, reads the code into it, and gives the cell back once the program reads
+EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
+{
+    unsigned long long bytes = 0ULL;
+    if (!EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = args->id, .err_msg = args->err_msg,
+                    .bytes_out = &bytes))
+    {
+        return 0;
+    }
+    if (bytes > FONT_PROGRAM_BYTES)
+    {
+        EMBED_CALL(font_refused, PluginsFontCtx, .id = args->id, .reason = FONT_TOO_LARGE, .err_msg = args->err_msg);
+        return 0;
+    }
+    char *const code = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_cli_plugins_owner);
+    if (code == NULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "plugins-font.not-enough-memory",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
+        return 0;
+    }
+    VerbaLinea out = mmgr_line_over(code, bytes + 1ULL);
+    const unsigned int declared = EMBED_CALL(cli_scripts_rights.declared, CliScriptsRightsCfg, .id = args->id);
+    const int read =
+        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = args->id, .err_msg = args->err_msg, .out = &out) &&
+        (mmgr_line_finish(&out) != 0ULL) &&
+        EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = args->id, .text = code, .size = out.at,
+                   .declared = declared, .program_out = &s_fonts[args->place], .err_msg = args->err_msg);
+    g_platform_guard->buf_release(code, g_cli_plugins_owner);
+    if (!read)
+    {
+        return 0;
+    }
+    char part[CLI_NAME_MAX_LEN + 8u];
+    VerbaLinea named = {part, sizeof(part), 0ULL};
+    mmgr_line_put(&named, "font/");
+    mmgr_line_put(&named, args->id);
+    const int keyed =
+        (mmgr_line_finish(&named) != 0ULL) && EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = part,
+                                                         .key_out = s_font_keys[args->place], .err_msg = args->err_msg);
+    if (!keyed)
+    {
+        EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_fonts[args->place]);
+    }
+    return keyed;
+}
+
+void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
+{
+    for (unsigned int at = 0u; at < s_fonts_loaded; at += 1u)
+    {
+        EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_fonts[at]);
+        EMBED_CALL(cli_comms_process.leave, CliCommsProcessCfg, .key = s_font_keys[at]);
+    }
+    s_fonts_loaded = 0u;
+    PluginsFontIds *const ids =
+        (PluginsFontIds *)g_platform_guard->temporary_buf_alloc(sizeof(PluginsFontIds), g_cli_plugins_owner);
+    if (ids != NULL)
+    {
+        memor.set(&(MemoriaCfg){.dst = ids, .val = 0, .bytes = sizeof(PluginsFontIds)});
+        EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = font_ids_each, .context = ids);
+    }
+    const unsigned int count = (ids != NULL) ? ids->count : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (EMBED_CALL(font_loaded, PluginsFontCtx, .id = ids->id[at], .place = s_fonts_loaded, .err_msg = &err_msg))
+        {
+            args->programs_out[s_fonts_loaded] = &s_fonts[s_fonts_loaded];
+            s_fonts_loaded += 1u;
+        }
+        else if (mmgr_line_finish(&err_msg) != 0ULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+    }
+    if ((ids != NULL) && (ids->past != 0u))
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const unsigned long long past = ids->past;
+        const unsigned long long bound = CLI_PLUGINS_FONTS;
+        cli_message_put(&(CliMessageCfg){.id = "plugins-font.past-bound",
+                                         .out = &err_msg,
+                                         .number_names = (const char *const[]){"count", "bound"},
+                                         .numbers = (const unsigned long long[]){past, bound},
+                                         .number_count = 2u});
+        if (mmgr_line_finish(&err_msg) != 0ULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+    }
+    g_platform_guard->buf_release(ids, g_cli_plugins_owner);
+    *args->count_out = s_fonts_loaded;
+}

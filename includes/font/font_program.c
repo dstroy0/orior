@@ -1411,7 +1411,10 @@ unsigned int font_program_read(const FontProgramCfg *args)
     unsigned long long tables = 0ULL;
     const unsigned long long bytes =
         EMBED_CALL(font_tables_placed, FontReadCtx, .reader = &reader, .bytes_out = &tables);
-    program->cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
+    // A kept program takes the persistent tier. Its tables hold pointers into its own cell, and a pen face reads them
+    // at each draw. Thus the cell must not move, and it outlives every call that reads it
+    program->cell = args->kept ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
+                               : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
     if (program->cell == NULL)
     {
         return FONT_NO_CELL;

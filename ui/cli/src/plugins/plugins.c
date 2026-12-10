@@ -856,8 +856,14 @@ int cli_plugins_code_get(const CliPluginsIdCfg *args)
     }
     else if (code.user && (code.text != NULL))
     {
-        done = EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = id, .folder_read = code.folder,
-                          .text = code.text, .size = code.size, .out = args->out, .err_msg = args->err_msg);
+        done =
+            EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = id, .folder_read = code.folder, .text = code.text,
+                       .size = code.size, .out = args->out, .err_msg = args->err_msg, .bytes_out = args->bytes_out);
+    }
+    else if ((bundled != NULL) && (args->out == NULL))
+    {
+        *args->bytes_out = bundled->code_size;
+        done = 1;
     }
     else if (bundled != NULL)
     {

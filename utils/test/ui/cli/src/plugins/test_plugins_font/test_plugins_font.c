@@ -1,0 +1,114 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_plugins_font.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/plugins/plugins_font.c
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/plugins/plugins.h"
+#include "ui/cli/src/scripts/scripts.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// a font program of one glyph, a corner, at a character of the last private plane
+static const char s_corner[] = "font corner\nbaseline 800\nglyph corner U+10FFFD\nline 100 100 400 100\n"
+                               "line 400 100 400 700\nend\n";
+
+// `text` written to the file `name` of the folder `folder`, the folders it is in made
+static void file_written(const char *folder, const char *name, const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
+    {
+        if (at[0] == '/')
+        {
+            at[0] = '\0';
+            EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
+            at[0] = '/';
+        }
+    }
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                        .bytes = text, .size = CLI_UNITY_LENGTH(text)),
+                             name);
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+}
+
+void tearDown(void)
+{
+}
+
+void test_a_font_that_declares_a_right_past_reads_is_refused(void)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    FontProgram program;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_corner,
+                                 .size = sizeof(s_corner) - 1ULL,
+                                 .declared = (1u << CLI_SCRIPTS_READS) | (1u << CLI_SCRIPTS_REACHES),
+                                 .program_out = &program, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    CLI_TEST_ASSERT_CONTAINS("corner", why);
+    CLI_TEST_ASSERT_CONTAINS("reaches", why);
+}
+
+void test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason(void)
+{
+    static const char s_unknown[] = "font corner\nbaseline 800\nwobble 1\n";
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    FontProgram program;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_unknown,
+                                 .size = sizeof(s_unknown) - 1ULL, .program_out = &program, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING("corner:3: a statement, a chain, a fact, a tip or a direction has no meaning here", why);
+}
+
+void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    FontProgram program;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_corner,
+                                .size = sizeof(s_corner) - 1ULL, .declared = 1u << CLI_SCRIPTS_READS,
+                                .program_out = &program, .err_msg = &err_msg));
+    TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(&program, 0x10fffdu));
+    EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
+}
+
+void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
+{
+    char home[CLI_PATH_MAX_LEN];
+    cli_unity_folder("plugins_font_home", home);
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    file_written(home, "plugins/corner/plugin.json",
+                 "{\"id\": \"corner\", \"name\": \"Corner\", \"version\": \"1.0.0\", \"type\": \"font\"}");
+    file_written(home, "plugins/corner/font.pen", s_corner);
+    file_written(home, "plugins/writer/plugin.json",
+                 "{\"id\": \"writer\", \"name\": \"Writer\", \"version\": \"1.0.0\", \"type\": \"font\", "
+                 "\"writes\": [\"out\"]}");
+    file_written(home, "plugins/writer/font.pen", s_corner);
+    // the test tells the plugins module of the change, as the folder watch tells it in the window
+    cli_plugins_languages_changed();
+    unsigned long long bytes = 0ULL;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "corner", .err_msg = &err_msg, .bytes_out = &bytes));
+    TEST_ASSERT_EQUAL_UINT64_MESSAGE(sizeof(s_corner) - 1ULL, bytes,
+                                     "a font's code with no `main` is font.pen, counted before it is read");
+    const FontProgram *programs[CLI_PLUGINS_FONTS];
+    unsigned int count = 0u;
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "the font that declares a write loads no part");
+    TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(programs[0], 0x10fffdu));
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, count, "a second load gives back the first and loads the same fonts");
+    cli_unity_folder("plugins_font_empty_home", home);
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    cli_plugins_languages_changed();
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, count, "with no font plugin, no font loads");
+}

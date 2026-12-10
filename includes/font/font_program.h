@@ -83,7 +83,6 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_NUMBER 7u
 #define FONT_RANGE 8u
 #define FONT_TEXT_LONG 9u
-#define FONT_OUTSIDE 10u
 #define FONT_TWICE 11u
 #define FONT_NAME_UNKNOWN 12u
 #define FONT_LATER 13u
@@ -259,7 +258,8 @@ typedef struct
 
 // The `size` bytes of a font program at `text` read into `program_out`, its cell taken from `owner`. The byte past the
 // last is 0. The answer is FONT_READ, or the reason of the refusal, with its line in `line_out`. A refusal takes no
-// cell. The caller gives the program back with font_program_release after its bakes
+// cell. The caller gives the program back with font_program_release after its bakes. A `kept` program takes its cell
+// on the persistent tier, for a caller that reads it for as long as the process runs
 unsigned int font_program_read(const FontProgramCfg *args);
 void font_program_release(const FontProgramCfg *args);
 // the place of the glyph of the base whose character is `code`, FONT_BASE where none has it
@@ -273,6 +273,7 @@ struct FontProgramCfg
     FontProgram *program_out;
     FontProgram *program;
     unsigned int *line_out;
+    int kept;
 };
 
 // The record of a glyph of a sheet: its character, and the facts of its category. Those are its width in cells and the

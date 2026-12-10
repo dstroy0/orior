@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_bundle.c: the program that builds into the command line what comes with orior. That is first the plugins:
 // each folder under ui/plugins that holds a plugin.json by the folder's name. The program writes them as
-// plugins_bundled.c, with the table g_cli_bundled of each one's id and bytes. It reads a script plugin's code as the
+// plugins_bundled.c, with the table g_cli_bundled of each one's id and bytes. It reads a coded plugin's code as the
 // window reads a reader's, in the order of their names. Next come the toolchains that impero knows, the bytes of
 // toolchains.json as g_cli_toolchains_json. Then the menus and the command line's words, the bytes of commands.json as
 // g_cli_commands_json
@@ -79,7 +79,7 @@ typedef struct
     CliBundleFound *found;
 } PluginsBundleCtx;
 
-// The folder that the code reads a script plugin's code from, and the bytes of its files, summed as the code finds each
+// The folder that the code reads a coded plugin's code from, and the bytes of its files, summed as the code finds each
 // one
 typedef struct
 {
@@ -171,8 +171,8 @@ EMBED_INLINE int cli_array_appended(const PluginsBundleCtx *args)
     return appended;
 }
 
-// whether the plugin.json `text`, `size` bytes, is a script plugin's
-EMBED_INLINE int cli_script(const PluginsBundleCtx *args)
+// whether the plugin.json `text`, `size` bytes, is a script plugin's or a font plugin's, the two that carry code
+EMBED_INLINE int cli_coded(const PluginsBundleCtx *args)
 {
     const unsigned char *text = args->text;
     unsigned long long size = args->size;
@@ -192,14 +192,15 @@ EMBED_INLINE int cli_script(const PluginsBundleCtx *args)
                          .length_pointer = NULL)
             : NULL;
     const int script =
-        (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "script", .cap = CLI_NAME_MAX_LEN});
+        (type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "script", .cap = CLI_NAME_MAX_LEN}) ||
+                           cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_NAME_MAX_LEN}));
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return script;
 }
 
-// Each file of a script plugin's folder: its bytes summed, which bound the code the folder's files make
+// Each file of a coded plugin's folder: its bytes summed, which bound the code the folder's files make
 static void cli_code_file_each(const CliEachNameIsFolderCfg *args)
 {
     CliBundleFolder *const folder = args->context;
@@ -365,8 +366,8 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
 }
 
 // the plugin at `at` bundled, on the end of the file at `written`. That is its plugin.json's bytes as the array
-// s_plugin_ and `at`, then its code where it is a script plugin's. The call gives 1, or 0 where a script's code does
-// not read, which stops the build. The code records a plugin.json that does not read as not in the bundle
+// s_plugin_ and `at`, then its code where it is a coded plugin's. The call gives 1, or 0 where a coded plugin's code
+// does not read, which stops the build. The code records a plugin.json that does not read as not in the bundle
 EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
 {
     CliBundlePlugin plugin;
@@ -394,8 +395,8 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     }
     int done = EMBED_CALL(cli_array_appended, PluginsBundleCtx, .prefix = "s_plugin_", .at = args->at, .bytes = bytes,
                           .size = size, .written = args->written);
-    // the code does not build a script plugin whose code does not read
-    if (done && EMBED_CALL(cli_script, PluginsBundleCtx, .text = bytes, .size = size))
+    // the code does not build a coded plugin whose code does not read
+    if (done && EMBED_CALL(cli_coded, PluginsBundleCtx, .text = bytes, .size = size))
     {
         done = EMBED_CALL(cli_code_bundle, PluginsBundleCtx, .plugins = args->plugins, .at = args->at,
                           .plugin = &plugin, .text = bytes, .size = size, .written = args->written);
