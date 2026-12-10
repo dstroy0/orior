@@ -41,28 +41,51 @@ the top, outside each block.
 | `em <units>` | the height of a cell in design units, 1000 where absent |
 | `baseline <units>` | the baseline from the top of the cell, 800 where absent, not past the em |
 | `pen <units>` | the width of the pen where a stroke gives none, 80 where absent |
-| `step ltr`, `step rtl` or `step ttb` | the step of the cursor, `ltr` where absent |
+| `step <cell> <line>` | the neighbor that the cursor steps to from cell to cell, and from line to line, `e s` where absent |
+| `compose hangul` | Hangul jamo compose into syllables |
 
 A design unit is one em-th of the height of a cell. The y axis goes down from the top of the cell. A cell of width 1
 is half an em across, and a cell of width 2 is one em across.
 
-## The facts of characters
+## The grid and its directions
 
-Each fact statement gives a value to one or more ranges. Two ranges of one fact must not overlap.
+The editor is a grid of glyph cells. Each cell has 8 neighbors, and a direction names one of them: `n`, `ne`, `e`,
+`se`, `s`, `sw`, `w` and `nw`, from the cell above and on clockwise. A step, a join and the cell of a mark each name a
+neighbor.
+
+The step of the head gives two directions. The first is the step from cell to cell, and the second is the step from
+line to line. The two must not lie on one axis. `step e s` writes Latin, `step w s` writes Hebrew, and `step s w`
+writes vertical Japanese.
+
+## Categories
+
+A category block begins with `category`, a dot chain and the ranges of its characters, and ends with `end`. A dot
+chain is links of lowercase letters, digits and `-`, with a dot between two links, such as `mark.above`. Two
+categories must not share a chain, and two ranges must not overlap.
+
+```
+category mark U+0300..U+0302
+onto w
+end
+category mark.above U+0303..U+036F
+end
+```
+
+A category block holds the facts of its characters.
 
 | Statement | Meaning |
 |---|---|
-| `width 1 <ranges>` or `width 2 <ranges>` | the cells of the grid that a character takes, 1 where absent |
-| `class <class> <ranges>` | the class of the Unicode Bidirectional Algorithm, `L` where absent |
-| `cluster mark <ranges>` | a mark that joins the cell before it |
-| `cluster joiner <ranges>` | a joiner that joins the cell after it to the cell before it |
-| `cluster hangul` | Hangul jamo compose into syllables |
-| `join right <ranges>` | a letter that joins on its right side alone |
-| `join dual <ranges>` | a letter that joins on both sides |
-| `join transparent <ranges>` | a mark that the join passes over |
+| `width 1` or `width 2` | the cells of the grid that a character takes |
+| `step <direction>` | the step from this character to the next, in place of the font's |
+| `joins <directions>` | the neighbors that the glyph joins |
+| `onto <direction>` | a mark that takes no cell, and draws onto the cell of that neighbor |
 
-The classes are the 23 names of the Unicode Bidirectional Algorithm: `AL`, `AN`, `B`, `BN`, `CS`, `EN`, `ES`, `ET`,
-`FSI`, `L`, `LRE`, `LRI`, `LRO`, `NSM`, `ON`, `PDF`, `PDI`, `R`, `RLE`, `RLI`, `RLO`, `S` and `WS`.
+A category takes each fact that it leaves out from the category of its chain before the last dot, then before the dot
+before that. In the block above, `mark.above` takes `onto w` from `mark`. A link of the chain that names no category passes to the
+next. A fact that no category of the chain gives has its default. The defaults are width 1, the step of the font, no
+joins and a cell of its own. A character in no category takes the same defaults.
+
+A run of digits in a font that steps `w` gives its digits a category with `step e`.
 
 ## Pairs, forms and rules
 
@@ -125,7 +148,7 @@ layers must not share a tag.
 
 | Statement | Meaning |
 |---|---|
-| `step ltr`, `step rtl` or `step ttb` | the step of the cursor in this locale |
+| `step <cell> <line>` | the steps of the cursor in this locale |
 | `order <glyph> <pieces>` | the order of a glyph of the base in this locale |
 | `form <glyph>` ... `end` | the strokes of a glyph of the base in this locale |
 
@@ -134,7 +157,7 @@ holds strokes, components and an order, as a glyph block does.
 
 ```
 layer ja-JP source "the ministry's guide"
-step ttb
+step s w
 order ten 2 1
 form i
 line 250 400 250 800
@@ -148,9 +171,19 @@ A bake (`font_bake.c`) takes the program, a height in pixels, a locale tag, the 
 budget of bytes. An empty tag, or a tag that no layer has, bakes the base. The sheet holds one record and one cell
 for each glyph with a character.
 
-The record holds the character, its width, its class, its join class, its place in a cluster and its order array. The
-cell holds a byte of coverage for each pixel, two columns wide. The kern pairs go after the records in pixels. A sheet
-past its budget refuses the bake before it takes a cell.
+The record holds the character, the facts of its category and its order array. The cell holds a byte of coverage for
+each pixel, two columns wide. The kern pairs go after the records in pixels. A sheet past its budget refuses the bake
+before it takes a cell.
+
+## Playback
+
+A frame (`font_bake_frame`) draws one glyph as its order array teaches it, for a stroke of the order and a share of
+that stroke in thousandths. The strokes before that stroke are whole, and the frame draws no stroke after it. The
+pen draws the stroke itself along its path, as far as the share of its length goes. A round end shows where the pen
+is. Pieces that the order joins go as one stroke, one piece after the other.
+
+A frame reads the program and not the sheet, at the height, the locale and the pen of a bake. The frame past the last
+stroke is the cell of the bake, byte for byte.
 
 ## The answers
 
@@ -161,12 +194,12 @@ past its budget refuses the bake before it takes a cell.
 | `FONT_TOO_LARGE` | the file passes 64 MiB |
 | `FONT_NOT_TEXT` | the file holds a 0 byte |
 | `FONT_NO_HEAD` | a statement comes before `font` |
-| `FONT_UNKNOWN` | a statement, a class, a tip or a step has no meaning here |
+| `FONT_UNKNOWN` | a statement, a chain, a fact, a tip or a direction has no meaning here |
 | `FONT_WORDS` | a statement has too many or too few words |
 | `FONT_NUMBER` | a word is not a number or a character |
-| `FONT_RANGE` | a number is past its range |
+| `FONT_RANGE` | a number is past its range, or a step lies on one axis |
 | `FONT_TEXT_LONG` | a line, a name, a tag or a source passes its bound |
-| `FONT_TWICE` | a name, a character, a tag, a kern pair or a range comes twice |
+| `FONT_TWICE` | a name, a character, a chain, a fact, a tag, a kern pair or a range comes twice |
 | `FONT_NAME_UNKNOWN` | a component, a rule or a form names no glyph |
 | `FONT_LATER` | a component comes after the glyph that uses it |
 | `FONT_DEEP` | the components pass their depth |

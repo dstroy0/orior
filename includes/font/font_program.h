@@ -47,54 +47,21 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_TIP_HOOK 1u
 #define FONT_TIP_SWEEP 2u
 
-// the directions of the cursor's step: left to right, right to left, and top to bottom
-#define FONT_STEP_LTR 0u
-#define FONT_STEP_RTL 1u
-#define FONT_STEP_TTB 2u
+// The 8 neighbors of a cell of the grid, clockwise from the cell above it, and the mark of no direction. A step, a
+// join and the cell of a mark each name one of them. The bit of a neighbor in a mask of joins is 1 at its number
+#define FONT_DIRECTION_N 0u
+#define FONT_DIRECTION_NE 1u
+#define FONT_DIRECTION_E 2u
+#define FONT_DIRECTION_SE 3u
+#define FONT_DIRECTION_S 4u
+#define FONT_DIRECTION_SW 5u
+#define FONT_DIRECTION_W 6u
+#define FONT_DIRECTION_NW 7u
+#define FONT_DIRECTIONS 8u
+#define FONT_DIRECTION_NONE 8u
 
-// The facts that a range of characters carries: its width in cells, its bidirectional class, its place in a cluster
-// and its join class
-#define FONT_FACT_WIDTH 0u
-#define FONT_FACT_CLASS 1u
-#define FONT_FACT_CLUSTER 2u
-#define FONT_FACT_JOIN 3u
-
-// The bidirectional classes of the Unicode Bidirectional Algorithm, in the order of their names
-#define FONT_CLASS_AL 0u
-#define FONT_CLASS_AN 1u
-#define FONT_CLASS_B 2u
-#define FONT_CLASS_BN 3u
-#define FONT_CLASS_CS 4u
-#define FONT_CLASS_EN 5u
-#define FONT_CLASS_ES 6u
-#define FONT_CLASS_ET 7u
-#define FONT_CLASS_FSI 8u
-#define FONT_CLASS_L 9u
-#define FONT_CLASS_LRE 10u
-#define FONT_CLASS_LRI 11u
-#define FONT_CLASS_LRO 12u
-#define FONT_CLASS_NSM 13u
-#define FONT_CLASS_ON 14u
-#define FONT_CLASS_PDF 15u
-#define FONT_CLASS_PDI 16u
-#define FONT_CLASS_R 17u
-#define FONT_CLASS_RLE 18u
-#define FONT_CLASS_RLI 19u
-#define FONT_CLASS_RLO 20u
-#define FONT_CLASS_S 21u
-#define FONT_CLASS_WS 22u
-#define FONT_CLASSES 23u
-
-// a cluster's members: a mark that joins the cell before it, and a joiner that joins the cell after it to that cell
-#define FONT_CLUSTER_MARK 1u
-#define FONT_CLUSTER_JOINER 2u
-
-// The join classes: none, and a letter that joins on its right side alone. Then one that joins on both sides, and a
-// mark that the join passes over
-#define FONT_JOIN_NONE 0u
-#define FONT_JOIN_RIGHT 1u
-#define FONT_JOIN_DUAL 2u
-#define FONT_JOIN_TRANSPARENT 3u
+// the width of a category where no category in its chain gives one
+#define FONT_WIDTH_NONE 0u
 
 // The rule forms: the strokes of a component come last in the order of each glyph that uses it
 #define FONT_RULE_LAST 0u
@@ -177,14 +144,27 @@ typedef struct
     char source[FONT_PROGRAM_SOURCE];
 } FontOrder;
 
-// a range of characters with one fact and its value
+// a range of characters and the place of their category
 typedef struct
 {
     unsigned int first;
     unsigned int last;
-    unsigned int fact;
-    unsigned int value;
+    unsigned int category;
 } FontRange;
+
+// A category of characters: its name, a dot chain such as `mark.above`. Then its facts: its width in cells and the
+// step of the cursor after it. Then the mask of the neighbors that it joins, and the neighbor that a mark draws onto. A
+// fact that the category leaves out comes from the category of the chain before its last dot, then the one before
+// that. Last, its line
+typedef struct
+{
+    char name[FONT_PROGRAM_NAME];
+    unsigned int width;
+    unsigned int step;
+    unsigned int joins;
+    unsigned int onto;
+    unsigned int line;
+} FontCategory;
 
 // the space between two neighbor characters, in design units
 typedef struct
@@ -201,11 +181,13 @@ typedef struct
     unsigned int form[4];
 } FontForms;
 
-// a locale layer: its BCP 47 tag, the step of its cursor, and where its entries come from
+// A locale layer: its BCP 47 tag, and the step of its cursor from cell to cell and from line to line. Then where its
+// entries come from. A layer that gives no step has FONT_DIRECTION_NONE in both
 typedef struct
 {
     char tag[FONT_PROGRAM_TAG];
     unsigned int step;
+    unsigned int line;
     char source[FONT_PROGRAM_SOURCE];
 } FontLayer;
 
@@ -228,9 +210,10 @@ typedef struct
     unsigned int glyph;
 } FontCodeKey;
 
-// The program as the read gives it. The head: the font's name, its em, its baseline, its pen and the step of its
-// cursor, and whether Hangul jamo compose. Then each table with its count, all in one cell of the temporary tier. The
-// glyphs of the base go by name and by character in two tables, each sorted once. Last, the cell and its owner
+// The program as the read gives it. The head: the font's name, its em, its baseline and its pen. Then the step of its
+// cursor from cell to cell and from line to line, and whether Hangul jamo compose. Then each table with its count, all
+// in one cell of the temporary tier. The glyphs of the base go by name and by character in two tables, and the
+// categories by name in a third, each sorted once. Last, the cell and its owner
 typedef struct
 {
     char name[FONT_PROGRAM_NAME];
@@ -238,7 +221,11 @@ typedef struct
     int baseline;
     int pen;
     unsigned int step;
+    unsigned int line;
     int hangul;
+    FontCategory *category;
+    unsigned int categories;
+    FontNameKey *by_category;
     FontGlyph *glyph;
     unsigned int glyphs;
     FontStroke *stroke;
@@ -283,15 +270,16 @@ struct FontProgramCfg
     unsigned int *line_out;
 };
 
-// The record of a glyph of a sheet: its character, its width in cells, its bidirectional class and its join class.
-// Then the place of its cell of coverage, and its order array as the locale gives it
+// The record of a glyph of a sheet: its character, and the facts of its category. Those are its width in cells and the
+// step after it. Then the mask of the neighbors that it joins, and the neighbor whose cell it draws onto. Last, the
+// place of its cell of coverage, and its order array as the locale gives it
 typedef struct
 {
     unsigned int code;
     unsigned int width;
-    unsigned int class_id;
-    unsigned int join;
-    unsigned int cluster;
+    unsigned int step;
+    unsigned int joins;
+    unsigned int onto;
     unsigned int cell;
     unsigned int pieces;
     unsigned char piece[FONT_PROGRAM_STROKES];
@@ -299,16 +287,18 @@ typedef struct
 } FontSheetGlyph;
 
 // The cell's height and the width of one column in pixels come first in a sheet. Then the bytes of a
-// glyph's cell, which holds two columns for every glyph. The step of the cursor and the font's baseline in pixels
-// follow, then the counts of the glyphs and the kern pairs. A movable cell of the caller's owner holds the glyph
-// records in the order of their characters. The kern pairs follow in the order of their two characters. Last come the
-// cells of coverage, a byte a pixel
+// glyph's cell, which holds two columns for every glyph. The step of the cursor from cell to cell and from line to
+// line follows. Then come the font's baseline in pixels and the counts of the glyphs and the kern pairs.
+//
+// A movable cell of the caller's owner holds the glyph records in the order of their characters. The kern pairs follow in the order of
+// their two characters. Last come the cells of coverage, a byte a pixel
 typedef struct
 {
     unsigned int height;
     unsigned int column;
     unsigned long long cell_bytes;
     unsigned int step;
+    unsigned int line;
     unsigned int baseline;
     unsigned int glyphs;
     unsigned int kerns;
@@ -324,6 +314,13 @@ typedef struct
 unsigned int font_bake(const FontBakeCfg *args);
 // the bytes a bake of `program` at `pixels` takes, known before it
 unsigned long long font_bake_bytes(const FontBakeCfg *args);
+// One frame of the playback of the glyph of `code` for the locale `tag`, as its order array teaches it. The strokes
+// before the stroke `stroke` of the order are whole, that stroke goes `share` thousandths of its length, and the frame
+// draws no stroke after it. Pieces that the order joins go as one stroke. The cell goes into `cover_out`, a byte
+// a pixel, two columns a row, and the glyph's record into `glyph_out`. The frame reads the program, and the sheet has
+// no part in it. The answer is FONT_READ, FONT_NAME_UNKNOWN where no glyph has the character, or the reason of the
+// refusal
+unsigned int font_bake_frame(const FontBakeCfg *args);
 struct FontBakeCfg
 {
     const FontProgram *program;
@@ -333,15 +330,22 @@ struct FontBakeCfg
     unsigned long long budget;
     const CellOwner *owner;
     FontSheet *sheet_out;
+    unsigned int code;
+    unsigned int stroke;
+    unsigned int share;
+    FontSheetGlyph *glyph_out;
+    unsigned char *cover_out;
 };
 
 // The record of `code` read from the sheet into `glyph`: 1, or 0 where the sheet has none. Then the kern between two
 // characters in pixels, 0 where the pair has none. Then the cell of `glyph` read into `cover`, `cell_bytes` bytes.
-// Last, the sheet's cell given back
+// Then the sheet's cell given back. Last, the move of one step to the neighbor `direction` into `across_out` and
+// `down_out`, each -1, 0 or 1 in cells, with y down. FONT_DIRECTION_NONE moves 0 and 0, and the answer is 0 there
 int font_sheet_glyph(const FontSheetCfg *args);
 int font_sheet_kern(const FontSheetCfg *args);
 int font_sheet_cover(const FontSheetCfg *args);
 void font_sheet_release(const FontSheetCfg *args);
+int font_sheet_move(const FontSheetCfg *args);
 struct FontSheetCfg
 {
     const FontSheet *sheet;
@@ -350,6 +354,9 @@ struct FontSheetCfg
     FontSheetGlyph *glyph;
     unsigned char *cover;
     FontSheet *sheet_out;
+    unsigned int direction;
+    int *across_out;
+    int *down_out;
 };
 
 typedef struct
@@ -367,11 +374,13 @@ typedef struct
 {
     unsigned int (*bake)(const FontBakeCfg *args);
     unsigned long long (*bytes)(const FontBakeCfg *args);
+    unsigned int (*frame)(const FontBakeCfg *args);
 } FontBakeNs;
-EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes);
+EMBED_TABLE_LAYOUT(FontBakeNs, bake, bytes, frame);
 EMBED_TABLE_STORAGE FontBakeNs font_bake_table EMBED_UNUSED = {
     .bake = font_bake,
     .bytes = font_bake_bytes,
+    .frame = font_bake_frame,
 };
 
 typedef struct
@@ -380,13 +389,15 @@ typedef struct
     int (*kern)(const FontSheetCfg *args);
     int (*cover)(const FontSheetCfg *args);
     void (*release)(const FontSheetCfg *args);
+    int (*move)(const FontSheetCfg *args);
 } FontSheetNs;
-EMBED_TABLE_LAYOUT(FontSheetNs, glyph, kern, cover, release);
+EMBED_TABLE_LAYOUT(FontSheetNs, glyph, kern, cover, release, move);
 EMBED_TABLE_STORAGE FontSheetNs font_sheet EMBED_UNUSED = {
     .glyph = font_sheet_glyph,
     .kern = font_sheet_kern,
     .cover = font_sheet_cover,
     .release = font_sheet_release,
+    .move = font_sheet_move,
 };
 
 #endif

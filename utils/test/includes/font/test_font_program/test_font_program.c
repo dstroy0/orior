@@ -8,17 +8,27 @@
 
 static FontProgram s_program;
 
-// a program with two glyphs, a component, an order, a layer, the facts of characters and a kern pair
+// a program with two glyphs, a component, an order, a layer, the categories of characters and a kern pair
 static const char s_whole[] = "; a remark\n"
                               "font sample\n"
                               "em 1000\n"
                               "baseline 800\n"
                               "pen 90\n"
-                              "width 2 U+4E00..U+9FFF\n"
-                              "class L U+0041..U+005A\n"
-                              "class R U+05D0..U+05EA\n"
-                              "cluster mark U+0300..U+036F\n"
-                              "join dual U+0628\n"
+                              "category wide U+4E00..U+9FFF\n"
+                              "width 2\n"
+                              "end\n"
+                              "category letter.hebrew U+05D0..U+05EA\n"
+                              "step w\n"
+                              "end\n"
+                              "category mark U+0300..U+0302\n"
+                              "onto w\n"
+                              "end\n"
+                              "category mark.above U+0303..U+036F\n"
+                              "end\n"
+                              "category letter.arabic.dual U+0628\n"
+                              "step w\n"
+                              "joins e w\n"
+                              "end\n"
                               "kern U+0041 U+0056 -60\n"
                               "glyph dot-top\n"
                               "dot 250 200 w 120\n"
@@ -34,7 +44,7 @@ static const char s_whole[] = "; a remark\n"
                               "end\n"
                               "rule last dot-top\n"
                               "layer ja-JP source \"the ministry's guide\"\n"
-                              "step ttb\n"
+                              "step s w\n"
                               "order ten 2 1\n"
                               "form i\n"
                               "line 250 400 250 800\n"
@@ -74,6 +84,9 @@ void test_a_whole_program_reads_with_its_head_and_tables(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_program.kerns);
     TEST_ASSERT_EQUAL_UINT(1u, s_program.layers);
     TEST_ASSERT_EQUAL_UINT(1u, s_program.rules);
+    TEST_ASSERT_EQUAL_UINT(5u, s_program.categories);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_E, s_program.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_S, s_program.line);
 }
 
 void test_a_glyph_holds_its_strokes_after_its_components(void)
@@ -103,7 +116,8 @@ void test_an_order_and_a_layer_keep_their_sources(void)
     TEST_ASSERT_EQUAL_UINT8(2u, s_program.order[0].piece[0]);
     TEST_ASSERT_EQUAL_STRING("a teacher", s_program.order[0].source);
     TEST_ASSERT_EQUAL_STRING("ja-JP", s_program.layer[0].tag);
-    TEST_ASSERT_EQUAL_UINT(FONT_STEP_TTB, s_program.layer[0].step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_S, s_program.layer[0].step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_W, s_program.layer[0].line);
     TEST_ASSERT_EQUAL_STRING("the ministry's guide", s_program.layer[0].source);
     TEST_ASSERT_EQUAL_UINT(2u, s_program.order[1].glyph);
     TEST_ASSERT_EQUAL_UINT(0u, s_program.order[1].layer);
@@ -113,16 +127,49 @@ void test_an_order_and_a_layer_keep_their_sources(void)
     TEST_ASSERT_EQUAL_UINT(0x69u, form->code);
 }
 
-void test_the_glyphs_go_by_character_and_the_ranges_by_fact(void)
+void test_the_glyphs_go_by_character_and_the_ranges_by_first(void)
 {
     unsigned int line = 0u;
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
     TEST_ASSERT_EQUAL_UINT(2u, s_program.coded);
     TEST_ASSERT_EQUAL_UINT(2u, font_program_coded(&s_program, 0x5341u));
     TEST_ASSERT_EQUAL_UINT(FONT_BASE, font_program_coded(&s_program, 0x41u));
-    TEST_ASSERT_EQUAL_UINT(FONT_FACT_WIDTH, s_program.range[0].fact);
-    TEST_ASSERT_EQUAL_UINT(2u, s_program.range[0].value);
-    TEST_ASSERT_EQUAL_UINT(FONT_CLASS_R, s_program.range[2].value);
+    TEST_ASSERT_EQUAL_UINT(0x300u, s_program.range[0].first);
+    TEST_ASSERT_EQUAL_UINT(0x4E00u, s_program.range[4].first);
+    TEST_ASSERT_EQUAL_UINT(2u, s_program.category[s_program.range[4].category].width);
+}
+
+void test_a_category_takes_the_facts_it_leaves_out_from_its_chain(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
+    const FontCategory *const above = &s_program.category[s_program.range[1].category];
+    TEST_ASSERT_EQUAL_STRING("mark.above", above->name);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_W, above->onto);
+    TEST_ASSERT_EQUAL_UINT(1u, above->width);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_NONE, above->step);
+    const FontCategory *const dual = &s_program.category[s_program.range[3].category];
+    TEST_ASSERT_EQUAL_UINT((1u << FONT_DIRECTION_E) | (1u << FONT_DIRECTION_W), dual->joins);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_W, dual->step);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\ncategory a.b.c U+41\nend\ncategory a\nwidth 2\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(2u, s_program.category[s_program.range[0].category].width);
+}
+
+void test_a_broken_chain_a_fact_twice_and_a_step_on_one_axis_are_refused(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_UNKNOWN, read_text("font a\ncategory a..b\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_UNKNOWN, read_text("font a\ncategory a.\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_UNKNOWN, read_text("font a\ncategory A\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_TWICE, read_text("font a\ncategory a\nwidth 1\nwidth 2\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(4u, line);
+    TEST_ASSERT_EQUAL_UINT(FONT_TWICE, read_text("font a\ncategory a\nend\ncategory a\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_UNKNOWN, read_text("font a\ncategory a\nstep up\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, read_text("font a\nstep e w\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, read_text("font a\nstep ne ne\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nstep ne se\ncompose hangul\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_NE, s_program.step);
+    TEST_ASSERT_EQUAL_INT(1, s_program.hangul);
 }
 
 void test_a_program_with_no_head_is_refused(void)
@@ -174,11 +221,14 @@ void test_two_glyphs_of_one_name_or_one_character_are_refused(void)
     TEST_ASSERT_EQUAL_UINT(FONT_TWICE, read_text("font a\nglyph x U+41\nend\nglyph y U+41\nend\n", &line));
 }
 
-void test_two_ranges_of_one_fact_that_overlap_are_refused(void)
+void test_two_ranges_that_overlap_are_refused(void)
 {
     unsigned int line = 0u;
-    TEST_ASSERT_EQUAL_UINT(FONT_TWICE, read_text("font a\nwidth 2 U+4E00..U+4E10\nwidth 1 U+4E10\n", &line));
-    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nwidth 2 U+4E00..U+4E10\nclass L U+4E10\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_TWICE,
+                           read_text("font a\ncategory one U+4E00..U+4E10\nend\ncategory two U+4E10\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(4u, line);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ,
+                           read_text("font a\ncategory one U+4E00..U+4E10\nend\ncategory two U+4E11\nend\n", &line));
 }
 
 void test_a_layer_replaces_only_what_the_base_has(void)
@@ -227,11 +277,14 @@ void test_a_bake_keeps_a_record_and_a_cell_for_each_character(void)
     TEST_ASSERT_EQUAL_UINT(32u, s_sheet.height);
     TEST_ASSERT_EQUAL_UINT(16u, s_sheet.column);
     TEST_ASSERT_EQUAL_UINT(26u, s_sheet.baseline);
-    TEST_ASSERT_EQUAL_UINT(FONT_STEP_LTR, s_sheet.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_E, s_sheet.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_S, s_sheet.line);
     FontSheetGlyph glyph;
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = 0x5341u, .glyph = &glyph));
     TEST_ASSERT_EQUAL_UINT(2u, glyph.width);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_NONE, glyph.step);
+    TEST_ASSERT_EQUAL_UINT(0u, glyph.joins);
     TEST_ASSERT_EQUAL_UINT(2u, glyph.pieces);
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.cover, FontSheetCfg, .sheet = &s_sheet, .glyph = &glyph, .cover = s_cover));
@@ -258,7 +311,8 @@ void test_a_bake_keeps_the_kern_pairs_in_pixels(void)
 void test_a_layer_gives_its_forms_its_orders_and_its_step(void)
 {
     TEST_ASSERT_EQUAL_UINT(FONT_READ, bake_whole("ja-JP", 1ULL << 20u));
-    TEST_ASSERT_EQUAL_UINT(FONT_STEP_TTB, s_sheet.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_S, s_sheet.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_W, s_sheet.line);
     FontSheetGlyph glyph;
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = 0x5341u, .glyph = &glyph));
@@ -269,11 +323,96 @@ void test_a_layer_gives_its_forms_its_orders_and_its_step(void)
     TEST_ASSERT_EQUAL_UINT(1u, glyph.pieces);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
     TEST_ASSERT_EQUAL_UINT(FONT_READ, bake_whole("xx-XX", 1ULL << 20u));
-    TEST_ASSERT_EQUAL_UINT(FONT_STEP_LTR, s_sheet.step);
+    TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_E, s_sheet.step);
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = 0x69u, .glyph = &glyph));
     TEST_ASSERT_EQUAL_UINT(2u, glyph.pieces);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
+}
+
+// one frame of the playback of `code` from s_whole at 32 pixels for `tag` into s_frame: the answer
+static unsigned char s_frame[32u * 32u];
+static FontSheetGlyph s_frame_glyph;
+static unsigned int frame_of(unsigned int code, const char *tag, unsigned int stroke, unsigned int share)
+{
+    return EMBED_CALL(font_bake_table.frame, FontBakeCfg, .program = &s_program, .pixels = 32u, .tag = tag, .pen = 100u,
+                      .owner = g_checks_owner, .code = code, .stroke = stroke, .share = share,
+                      .glyph_out = &s_frame_glyph, .cover_out = s_frame);
+}
+
+void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
+    // the base order of ten: the bar, then the stem
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 8u]);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 0u, 500u));
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(14u * 32u) + 8u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 24u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(24u * 32u) + 16u]);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 1u, 0u));
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(14u * 32u) + 24u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(24u * 32u) + 16u]);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "", 1u, 1000u));
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(24u * 32u) + 16u]);
+    // the order of the layer: the stem, then the bar
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x5341u, "ja-JP", 0u, 1000u));
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(24u * 32u) + 16u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(14u * 32u) + 8u]);
+    TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, frame_of(0x41u, "", 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, frame_of(0x5341u, "", 0u, 1001u));
+}
+
+void test_the_last_frame_is_the_baked_cell(void)
+{
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, bake_whole("", 1ULL << 20u));
+    const unsigned int codes[2] = {0x69u, 0x5341u};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        FontSheetGlyph glyph;
+        TEST_ASSERT_EQUAL_INT(
+            1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &s_sheet, .code = codes[at], .glyph = &glyph));
+        TEST_ASSERT_EQUAL_INT(
+            1, EMBED_CALL(font_sheet.cover, FontSheetCfg, .sheet = &s_sheet, .glyph = &glyph, .cover = s_cover));
+        TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(codes[at], "", FONT_PROGRAM_STROKES, 0u));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(s_cover, s_frame, sizeof(s_cover));
+    }
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &s_sheet);
+}
+
+void test_pieces_that_the_order_joins_sweep_as_one_stroke(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nglyph l U+6C\nline 100 200 100 600\nline 100 600 400 600\n"
+                                                "order 1+2\nend\n",
+                                                &line));
+    // the two pieces are 400 and 300 units long: half of 700 is 350 units along the first, and the second has not begun
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x6Cu, "", 0u, 500u));
+    TEST_ASSERT_EQUAL_UINT(2u, s_frame_glyph.pieces);
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(15u * 32u) + 3u]);
+    TEST_ASSERT_EQUAL_UINT8(0u, s_frame[(19u * 32u) + 10u]);
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x6Cu, "", 0u, 1000u));
+    TEST_ASSERT_GREATER_THAN_UINT8(200u, s_frame[(19u * 32u) + 10u]);
+}
+
+void test_each_neighbor_moves_one_cell_and_none_moves_nothing(void)
+{
+    static const int s_across[FONT_DIRECTIONS] = {0, 1, 1, 1, 0, -1, -1, -1};
+    static const int s_down[FONT_DIRECTIONS] = {-1, -1, 0, 1, 1, 1, 0, -1};
+    int across = 9;
+    int down = 9;
+    for (unsigned int direction = 0u; direction < FONT_DIRECTIONS; direction += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(font_sheet.move, FontSheetCfg, .direction = direction,
+                                            .across_out = &across, .down_out = &down));
+        TEST_ASSERT_EQUAL_INT(s_across[direction], across);
+        TEST_ASSERT_EQUAL_INT(s_down[direction], down);
+    }
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(font_sheet.move, FontSheetCfg, .direction = FONT_DIRECTION_NONE,
+                                        .across_out = &across, .down_out = &down));
+    TEST_ASSERT_EQUAL_INT(0, across);
+    TEST_ASSERT_EQUAL_INT(0, down);
 }
 
 void test_a_component_that_a_rule_puts_last_goes_last_in_the_order(void)

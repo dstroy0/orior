@@ -10,7 +10,7 @@ The font file is the minimum description of a written language: core curves and 
 length is a two-part code:
 
 - **the model**: the rules of the language. Stroke direction, and the build of a character from its components.
-  The join forms, cursor steps, clusters, the kern of each pair, and the Unicode Bidirectional Algorithm.
+  The join forms, cursor steps, the categories of characters and the kern of each pair.
 - **the data given the model**: what the rules do not produce. The exceptions, the entries of single characters,
   and the locale layers.
 
@@ -78,16 +78,17 @@ system's fonts.
 The editor is a grid of glyph cells. The font gives every fact of the layout:
 
 - **cell width**: one cell or two, as CJK takes two.
-- **direction and cursor step**: the way the cursor moves after each cell. Vertical Japanese is a step down a column,
-  with the columns right to left. Arabic and Hebrew step left.
+- **direction and cursor step**: the way the cursor moves after each cell, to one of its 8 neighbors on the grid.
+  Vertical Japanese is a step down a column, with the columns right to left. Arabic and Hebrew step left.
 - **clusters**: the runs of code points that fill one cell. A base letter and the marks that combine with it, and
   Hangul jamo into a syllable. Emoji with the zero width joiner between them, and Devanagari conjuncts. The cursor
   steps by cell.
 - **kern**: the space between two neighbor glyphs, by the pair.
 - **join forms**: the form of an Arabic letter at the start, the middle or the end of a word, from the cells at each
   side.
-- **bidirectional text**: the font carries the Unicode Bidirectional Algorithm as data, and the editor holds no rule
-  for a line of mixed directions.
+- **categories**: the font names categories of characters as dot chains, such as `mark.above`. A category gives its
+  width, its step, the neighbors it joins and the neighbor a mark draws onto. A run of digits in a font that steps
+  left takes a category that steps right. The font holds no algorithm of directions.
 - **strokes and order**: the pen paths, their widths and their order arrays, with the locale layers.
 
 The TrueType reader in `font.h` reads `cmap` and `glyf`. TrueType does not hold stroke paths, stroke order or a cell
@@ -110,9 +111,8 @@ orior knows the cost before the bake. Thus orior refuses a font that does not fi
 
 The rules that run on each key also bake into fixed tables, so that no part of the program stays resident:
 
-- a fixed record for each glyph: its width in cells, its direction class and its join class.
+- a fixed record for each glyph: the facts of its category.
 - the kern pairs, sorted once at a known count, with a binary search to find a pair.
-- the bidirectional resolution, as a fixed state table that the font program gives.
 
 A second size, or a zoom, reads the font file again and bakes again. The file stays on disk.
 
@@ -208,7 +208,7 @@ The format document specifies the font program. A teacher or a type designer can
 read orior's code. The document gives:
 
 - the instruction set, the cells, the clusters and the steps.
-- the kern pairs, the join forms and the bidirectional data.
+- the kern pairs, the join forms and the categories.
 - the strokes, the order arrays, and the locale layers with their tags.
 - the declaration, its rights, and the checks.
 
@@ -222,8 +222,8 @@ data, or drafts it from the published standards of section 3.
 
 1. The instruction set of the font program, and the format document.
 2. The interpreter: total and bounded. It refuses with a reason.
-3. The bake: the sheet, the glyph records, the kern table and the bidirectional state table.
-4. The editor's grid read from the baked tables: cell width, steps, clusters, kern, join forms and directions.
+3. The bake: the sheet, the glyph records and the kern table. Then the frames of stroke playback.
+4. The editor's grid read from the baked tables: cell width, steps, categories, kern and join forms.
 5. A Latin font in the format, then a CJK font with the four locale layers.
 6. The font as a plugin: its declaration, the broker's checks, and its key on the comms layer.
 7. The macros on the comms layer. Then input in the font: chords, Hangul, shape codes, the phonetic tables and the

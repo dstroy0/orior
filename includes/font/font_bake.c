@@ -50,11 +50,16 @@ typedef struct
     float scale;
 } FontPlace;
 
-// the counts of the points and the contours of one glyph as they fill
+// The counts of the points and the contours of one glyph as they fill. Then the number of the next stroke in the order
+// of the program. `amount` holds the share of each stroke to draw, from 0 to 1, and NULL draws each stroke whole.
+// Where `length` is there, the walk draws nothing and puts the length of each stroke in it, in design units
 typedef struct
 {
     unsigned int points;
     unsigned int contours;
+    unsigned int number;
+    const float *amount;
+    float *length;
 } FontMade;
 
 typedef struct
@@ -70,6 +75,7 @@ typedef struct
     float center_y;
     float half;
     float sign;
+    float share;
     float *point_out;
     float *way_out;
     float *across_out;
@@ -77,8 +83,6 @@ typedef struct
     unsigned int base;
     unsigned int layer;
     unsigned int code;
-    unsigned int fact;
-    unsigned int fallback;
     FontSheetGlyph *record;
 } FontBakeCtx;
 
@@ -203,7 +207,8 @@ EMBED_INLINE void font_dot_made(const FontBakeCtx *args)
     }
 }
 
-// One side of a stroke: the left side forward where `sign` is 1, and the right side back where it is -1
+// One side of a stroke from its start to `share` of its path. The left side goes forward where `sign` is 1, and the
+// right side goes back where it is -1
 EMBED_INLINE void font_side_made(const FontBakeCtx *args)
 {
     const FontStroke *const stroke = args->stroke;
@@ -217,7 +222,8 @@ EMBED_INLINE void font_side_made(const FontBakeCtx *args)
     for (unsigned int step = 0u; step <= steps; step += 1u)
     {
         // a step is at most FONT_BAKE_STEPS, which a float holds whole
-        const float at = (args->sign > 0.0f) ? ((float)step / (float)steps) : ((float)(steps - step) / (float)steps);
+        const float part = (args->sign > 0.0f) ? ((float)step / (float)steps) : ((float)(steps - step) / (float)steps);
+        const float at = args->share * part;
         EMBED_CALL(font_way_unit, FontBakeCtx, .stroke = stroke, .at = at, .point_out = point, .way_out = way,
                    .across_out = across);
         const float half = EMBED_CALL(font_half_width, FontBakeCtx, .stroke = stroke, .pen = args->pen, .at = at);
@@ -227,19 +233,21 @@ EMBED_INLINE void font_side_made(const FontBakeCtx *args)
     }
 }
 
-// The turn of a stroke at one end: at the end where `sign` is 1, and at the start where it is -1. The start always
-// stops. The end stops, hooks back to the right side, or comes to a point as a sweep
+// The turn of a stroke at one end: at `share` of its path where `sign` is 1, and at the start where it is -1. The start
+// always stops, and so does a stroke that the pen has not ended. The end stops, hooks back to the right side, or comes
+// to a point as a sweep
 EMBED_INLINE void font_end_made(const FontBakeCtx *args)
 {
     const FontStroke *const stroke = args->stroke;
-    const float at = (args->sign > 0.0f) ? 1.0f : 0.0f;
+    const float at = (args->sign > 0.0f) ? args->share : 0.0f;
+    const unsigned int tip = (args->share < 1.0f) ? FONT_TIP_STOP : stroke->tip;
     float point[2];
     float way[2];
     float across[2];
     EMBED_CALL(font_way_unit, FontBakeCtx, .stroke = stroke, .at = at, .point_out = point, .way_out = way,
                .across_out = across);
     const float half = EMBED_CALL(font_half_width, FontBakeCtx, .stroke = stroke, .pen = args->pen, .at = at);
-    if ((args->sign > 0.0f) && (stroke->tip == FONT_TIP_HOOK))
+    if ((args->sign > 0.0f) && (tip == FONT_TIP_HOOK))
     {
         EMBED_CALL(font_point_put, FontBakeCtx, .made = args->made, .place = args->place,
                    .pixels_a_unit = args->pixels_a_unit,
@@ -247,7 +255,7 @@ EMBED_INLINE void font_end_made(const FontBakeCtx *args)
                    .center_y = point[1] - (3.0f * half * across[1]) - (half * way[1]));
         return;
     }
-    if ((args->sign > 0.0f) && (stroke->tip == FONT_TIP_SWEEP))
+    if ((args->sign > 0.0f) && (tip == FONT_TIP_SWEEP))
     {
         return;
     }
@@ -258,11 +266,51 @@ EMBED_INLINE void font_end_made(const FontBakeCtx *args)
                .across_out = side, .way_out = along);
 }
 
-// One stroke as one closed contour, put after the glyph's contours
+// The length of a stroke's path in design units, after the scale of its components, along FONT_BAKE_STEPS segments. A
+// dot is as long as its width
+EMBED_INLINE float font_length_of(const FontBakeCtx *args)
+{
+    const FontStroke *const stroke = args->stroke;
+    if (stroke->kind == FONT_STROKE_DOT)
+    {
+        // a width is from 0 to FONT_PROGRAM_EM_MAX, which a float holds whole
+        return args->place.scale * (float)stroke->width_from;
+    }
+    float length = 0.0f;
+    float before[2];
+    float point[2];
+    float way[2];
+    EMBED_CALL(font_path_point, FontBakeCtx, .stroke = stroke, .at = 0.0f, .point_out = before, .way_out = way);
+    for (unsigned int step = 1u; step <= FONT_BAKE_STEPS; step += 1u)
+    {
+        // a step is at most FONT_BAKE_STEPS, which a float holds whole
+        EMBED_CALL(font_path_point, FontBakeCtx, .stroke = stroke, .at = (float)step / (float)FONT_BAKE_STEPS,
+                   .point_out = point, .way_out = way);
+        length += arith_hypot_f32(point[0] - before[0], point[1] - before[1]);
+        before[0] = point[0];
+        before[1] = point[1];
+    }
+    return args->place.scale * length;
+}
+
+// One stroke as one closed contour, put after the glyph's contours. The stroke takes the next number of the order of
+// the program. A walk that measures puts the stroke's length at its number, and draws nothing
 EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
 {
     FontMade *const made = args->made;
-    if (made->contours >= FONT_PROGRAM_STROKES)
+    const unsigned int number = made->number;
+    made->number += 1u;
+    if ((made->contours >= FONT_PROGRAM_STROKES) || (number >= FONT_PROGRAM_STROKES))
+    {
+        return;
+    }
+    if (made->length != NULL)
+    {
+        made->length[number] = EMBED_CALL(font_length_of, FontBakeCtx, .stroke = args->stroke, .place = args->place);
+        return;
+    }
+    const float share = (made->amount != NULL) ? made->amount[number] : 1.0f;
+    if (share <= 0.0f)
     {
         return;
     }
@@ -277,9 +325,9 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
         {
             const float sign = (side == 0u) ? 1.0f : -1.0f;
             EMBED_CALL(font_side_made, FontBakeCtx, .stroke = args->stroke, .made = made, .place = args->place,
-                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign);
+                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign, .share = share);
             EMBED_CALL(font_end_made, FontBakeCtx, .stroke = args->stroke, .made = made, .place = args->place,
-                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign);
+                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen, .sign = sign, .share = share);
         }
     }
     s_end[made->contours] = made->points;
@@ -395,24 +443,30 @@ EMBED_INLINE void font_order_put(const FontBakeCtx *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record->joined, .src = found->joined, .bytes = found->count);
 }
 
-// The value of the fact `fact` of the character `code`, or `fallback` where no range holds it. The ranges go by fact
-// and first character. A binary search finds the last range of the fact that begins at or before the character
-EMBED_INLINE unsigned int font_fact_of(const FontBakeCtx *args)
+// The facts of the category of the character `code` into the record: its width, its step, its joins and the neighbor
+// that it draws onto. A character in no category is 1 cell wide, steps as the font steps, joins nothing and takes a
+// cell of its own. The ranges go by first character. A binary search finds the last range that begins at or before
+// the character
+EMBED_INLINE void font_facts_put(const FontBakeCtx *args)
 {
     const FontProgram *const program = args->program;
+    FontSheetGlyph *const record = args->record;
     unsigned int low = 0u;
     unsigned int high = program->ranges;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const FontRange *const range = &program->range[middle];
-        const int before = (range->fact < args->fact) || ((range->fact == args->fact) && (range->first <= args->code));
+        const int before = program->range[middle].first <= args->code;
         low = before ? (middle + 1u) : low;
         high = before ? high : middle;
     }
     const FontRange *const range = (low > 0u) ? &program->range[low - 1u] : NULL;
-    return ((range != NULL) && (range->fact == args->fact) && (range->last >= args->code)) ? range->value
-                                                                                           : args->fallback;
+    const FontCategory *const category =
+        ((range != NULL) && (range->last >= args->code)) ? &program->category[range->category] : NULL;
+    record->width = (category != NULL) ? category->width : 1u;
+    record->step = (category != NULL) ? category->step : FONT_DIRECTION_NONE;
+    record->joins = (category != NULL) ? category->joins : 0u;
+    record->onto = (category != NULL) ? category->onto : FONT_DIRECTION_NONE;
 }
 
 // the form of the glyph of the base `base` in the layer `layer`, or `base` where the layer has none
@@ -473,6 +527,50 @@ EMBED_INLINE int font_pixels_of(const FontBakeCtx *args)
     return (int)arith_round_f32(args->center_x * args->pixels_a_unit);
 }
 
+// The cell of the glyph `glyph`, `width` cells wide, drawn into `bytes_out` at a byte a pixel, two columns a row. The
+// share of each stroke comes from `amount`, and NULL draws each stroke whole. The draw's floats go in `cover` and its
+// edges in `edges`
+typedef struct
+{
+    const FontProgram *program;
+    unsigned int glyph;
+    unsigned int width;
+    unsigned int pixels;
+    unsigned int column;
+    float pixels_a_unit;
+    float pen;
+    const float *amount;
+    float *cover;
+    void *edges;
+    unsigned char *bytes_out;
+} FontCoverCtx;
+EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
+{
+    FontMade made = {0u, 0u, 0u, args->amount, NULL};
+    font_glyph_made(&(FontBakeCtx){.program = args->program,
+                                   .glyph = args->glyph,
+                                   .place = {0.0f, 0.0f, 1.0f},
+                                   .made = &made,
+                                   .pixels_a_unit = args->pixels_a_unit,
+                                   .pen = args->pen});
+    const unsigned int row = 2u * args->column;
+    const unsigned int width = args->width * args->column;
+    EMBED_CALL(coverage.draw, CoverageCfg, .x = s_x, .y = s_y, .end = s_end, .contours = made.contours,
+               .origin_x = 0.0f, .origin_y = 0.0f, .cover = args->cover, .width = width, .height = args->pixels,
+               .scratch = args->edges, .scratch_bytes = FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->bytes_out, .val = 0,
+               .bytes = (unsigned long long)args->pixels * row);
+    for (unsigned int down = 0u; down < args->pixels; down += 1u)
+    {
+        for (unsigned int across = 0u; across < width; across += 1u)
+        {
+            // a share is from 0 to 1, and its byte from 0 to 255
+            args->bytes_out[(down * row) + across] =
+                (unsigned char)arith_round_f32(255.0f * args->cover[(down * width) + across]);
+        }
+    }
+}
+
 // The record and the cell of each glyph with a character, into the sheet. The draw's floats, edges and one cell of
 // bytes lie in `room`. The answer is FONT_READ, or FONT_NO_CELL where a write passes the sheet
 typedef struct
@@ -489,6 +587,7 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
     const unsigned int pixels = args->bake->pixels;
     const unsigned int row = 2u * sheet->column;
     float *const cover = (float *)(void *)args->room;
+    // the room holds the floats of the draw first, its edges next, and one cell of bytes last
     void *const edges = args->room + ((unsigned long long)pixels * row * sizeof(float));
     unsigned char *const bytes = (unsigned char *)edges + (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
     // the em is from FONT_PROGRAM_EM_MIN to FONT_PROGRAM_EM_MAX and the pixels at most 256, which floats hold whole
@@ -503,37 +602,13 @@ EMBED_INLINE unsigned int font_sheet_filled(const FontSheetFillCtx *args)
             EMBED_CALL(font_form_of, FontBakeCtx, .program = program, .layer = args->layer, .base = base);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_record, .val = 0, .bytes = sizeof(s_record));
         s_record.code = code;
-        s_record.width = EMBED_CALL(font_fact_of, FontBakeCtx, .program = program, .fact = FONT_FACT_WIDTH,
-                                    .code = code, .fallback = 1u);
-        s_record.class_id = EMBED_CALL(font_fact_of, FontBakeCtx, .program = program, .fact = FONT_FACT_CLASS,
-                                       .code = code, .fallback = FONT_CLASS_L);
-        s_record.join = EMBED_CALL(font_fact_of, FontBakeCtx, .program = program, .fact = FONT_FACT_JOIN, .code = code,
-                                   .fallback = FONT_JOIN_NONE);
-        s_record.cluster = EMBED_CALL(font_fact_of, FontBakeCtx, .program = program, .fact = FONT_FACT_CLUSTER,
-                                      .code = code, .fallback = 0u);
+        EMBED_CALL(font_facts_put, FontBakeCtx, .program = program, .code = code, .record = &s_record);
         s_record.cell = at;
         EMBED_CALL(font_order_put, FontBakeCtx, .program = program, .glyph = drawn, .layer = args->layer,
                    .record = &s_record);
-        FontMade made = {0u, 0u};
-        font_glyph_made(&(FontBakeCtx){.program = program,
-                                       .glyph = drawn,
-                                       .place = {0.0f, 0.0f, 1.0f},
-                                       .made = &made,
-                                       .pixels_a_unit = pixels_a_unit,
-                                       .pen = pen});
-        const unsigned int width = s_record.width * sheet->column;
-        EMBED_CALL(coverage.draw, CoverageCfg, .x = s_x, .y = s_y, .end = s_end, .contours = made.contours,
-                   .origin_x = 0.0f, .origin_y = 0.0f, .cover = cover, .width = width, .height = pixels,
-                   .scratch = edges, .scratch_bytes = FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .val = 0, .bytes = sheet->cell_bytes);
-        for (unsigned int down = 0u; down < pixels; down += 1u)
-        {
-            for (unsigned int across = 0u; across < width; across += 1u)
-            {
-                // a share is from 0 to 1, and its byte from 0 to 255
-                bytes[(down * row) + across] = (unsigned char)arith_round_f32(255.0f * cover[(down * width) + across]);
-            }
-        }
+        EMBED_CALL(font_cover_drawn, FontCoverCtx, .program = program, .glyph = drawn, .width = s_record.width,
+                   .pixels = pixels, .column = sheet->column, .pixels_a_unit = pixels_a_unit, .pen = pen,
+                   .amount = NULL, .cover = cover, .edges = edges, .bytes_out = bytes);
         const embed_bool written =
             g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = sheet->cell,
                                                                     .offset = at * sizeof(FontSheetGlyph),
@@ -591,8 +666,9 @@ unsigned int font_bake(const FontBakeCfg *args)
     sheet->height = args->pixels;
     sheet->column = font_column_of(args->pixels);
     sheet->cell_bytes = (unsigned long long)args->pixels * 2ULL * sheet->column;
-    sheet->step = ((layer != FONT_BASE) && (program->layer[layer].step != FONT_BASE)) ? program->layer[layer].step
-                                                                                      : program->step;
+    const int stepped = (layer != FONT_BASE) && (program->layer[layer].step != FONT_DIRECTION_NONE);
+    sheet->step = stepped ? program->layer[layer].step : program->step;
+    sheet->line = stepped ? program->layer[layer].line : program->line;
     // the baseline is from 0 to the em, and its pixels are from 0 to the height
     sheet->baseline = (unsigned int)EMBED_CALL(font_pixels_of, FontBakeCtx, .center_x = (float)program->baseline,
                                                .pixels_a_unit = pixels_a_unit);
@@ -620,6 +696,101 @@ unsigned int font_bake(const FontBakeCfg *args)
         sheet->cell = NULL;
     }
     return answer;
+}
+
+// The share of each stroke that a frame draws, into `amount` at the strokes' numbers. The pieces of the record go in
+// groups, and a piece that joins the piece before it stays in that piece's group. Each group before `stroke` is whole,
+// and the frame draws no group after it. The frame draws the group `stroke` to `share` thousandths of its length, its
+// pieces one after the other
+typedef struct
+{
+    const FontSheetGlyph *record;
+    const float *length;
+    float *amount;
+    unsigned int stroke;
+    unsigned int share;
+} FontAmountCtx;
+EMBED_INLINE void font_amounts_put(const FontAmountCtx *args)
+{
+    const FontSheetGlyph *const record = args->record;
+    float total = 0.0f;
+    unsigned int group = 0u;
+    for (unsigned int piece = 0u; piece < record->pieces; piece += 1u)
+    {
+        group += ((piece > 0u) && (record->joined[piece] == 0u)) ? 1u : 0u;
+        total += (group == args->stroke) ? args->length[record->piece[piece] - 1u] : 0.0f;
+    }
+    // the share is at most 1000, which a float holds whole
+    float left = total * ((float)args->share / 1000.0f);
+    group = 0u;
+    for (unsigned int piece = 0u; piece < record->pieces; piece += 1u)
+    {
+        group += ((piece > 0u) && (record->joined[piece] == 0u)) ? 1u : 0u;
+        const unsigned int number = record->piece[piece] - 1u;
+        const float length = args->length[number];
+        float amount = (group < args->stroke) ? 1.0f : 0.0f;
+        if (group == args->stroke)
+        {
+            amount = (length > 0.0f) ? arith_min_f32(1.0f, left / length) : ((left > 0.0f) ? 1.0f : 0.0f);
+            amount = arith_max_f32(0.0f, amount);
+            left -= length;
+        }
+        args->amount[number] = amount;
+    }
+}
+
+unsigned int font_bake_frame(const FontBakeCfg *args)
+{
+    const FontProgram *const program = args->program;
+    FontSheetGlyph *const record = args->glyph_out;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = sizeof(*record));
+    if ((args->pixels < FONT_PROGRAM_PIXELS_MIN) || (args->pixels > FONT_PROGRAM_PIXELS_MAX))
+    {
+        return FONT_PIXELS;
+    }
+    if ((args->pen < FONT_BAKE_PEN_MIN) || (args->pen > FONT_BAKE_PEN_MAX) || (args->share > 1000u))
+    {
+        return FONT_RANGE;
+    }
+    const unsigned int base = font_program_coded(program, args->code);
+    if (base == FONT_BASE)
+    {
+        return FONT_NAME_UNKNOWN;
+    }
+    const unsigned int layer = font_layer_of(args);
+    const unsigned int drawn = EMBED_CALL(font_form_of, FontBakeCtx, .program = program, .layer = layer, .base = base);
+    record->code = args->code;
+    EMBED_CALL(font_facts_put, FontBakeCtx, .program = program, .code = args->code, .record = record);
+    EMBED_CALL(font_order_put, FontBakeCtx, .program = program, .glyph = drawn, .layer = layer, .record = record);
+    // the em is from FONT_PROGRAM_EM_MIN to FONT_PROGRAM_EM_MAX and the pixels at most 256, which floats hold whole
+    const float pixels_a_unit = (float)args->pixels / (float)program->em;
+    const float pen = (float)args->pen / 100.0f;
+    static float s_length[FONT_PROGRAM_STROKES];
+    static float s_amount[FONT_PROGRAM_STROKES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_length, .val = 0, .bytes = sizeof(s_length));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_amount, .val = 0, .bytes = sizeof(s_amount));
+    FontMade measured = {0u, 0u, 0u, NULL, s_length};
+    font_glyph_made(&(FontBakeCtx){.program = program,
+                                   .glyph = drawn,
+                                   .place = {0.0f, 0.0f, 1.0f},
+                                   .made = &measured,
+                                   .pixels_a_unit = pixels_a_unit,
+                                   .pen = pen});
+    EMBED_CALL(font_amounts_put, FontAmountCtx, .record = record, .length = s_length, .amount = s_amount,
+               .stroke = args->stroke, .share = args->share);
+    const unsigned int column = font_column_of(args->pixels);
+    const unsigned long long floats = (unsigned long long)args->pixels * 2ULL * column * sizeof(float);
+    unsigned char *const room =
+        g_platform_guard->temporary_buf_alloc(floats + (FONT_BAKE_POINTS * COVERAGE_EDGE_BYTES), args->owner);
+    if (room == NULL)
+    {
+        return FONT_NO_CELL;
+    }
+    EMBED_CALL(font_cover_drawn, FontCoverCtx, .program = program, .glyph = drawn, .width = record->width,
+               .pixels = args->pixels, .column = column, .pixels_a_unit = pixels_a_unit, .pen = pen, .amount = s_amount,
+               .cover = (float *)(void *)room, .edges = room + floats, .bytes_out = args->cover_out);
+    g_platform_guard->buf_release(room, args->owner);
+    return FONT_READ;
 }
 
 int font_sheet_glyph(const FontSheetCfg *args)
@@ -689,6 +860,17 @@ int font_sheet_cover(const FontSheetCfg *args)
                                    .bytes = sheet->cell_bytes})
                ? 1
                : 0;
+}
+
+int font_sheet_move(const FontSheetCfg *args)
+{
+    // the move across and down of each neighbor, clockwise from the cell above, with y down
+    static const int s_across[FONT_DIRECTIONS] = {0, 1, 1, 1, 0, -1, -1, -1};
+    static const int s_down[FONT_DIRECTIONS] = {-1, -1, 0, 1, 1, 1, 0, -1};
+    const int known = args->direction < FONT_DIRECTIONS;
+    *args->across_out = known ? s_across[args->direction] : 0;
+    *args->down_out = known ? s_down[args->direction] : 0;
+    return known;
 }
 
 void font_sheet_release(const FontSheetCfg *args)
