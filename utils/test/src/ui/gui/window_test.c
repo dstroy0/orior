@@ -755,8 +755,8 @@ static unsigned int row_runs_waited(unsigned int row, unsigned long long millise
 static void cursor_put(unsigned long long line, unsigned long long col);
 static int state_saved(const char *key, const char *required);
 static void stepped_for(unsigned long long milliseconds);
-
 static int checks_on(const char *checks);
+
 // A C file opens and takes typed text. The walk colors the typed line again after each edit, and its runs come back
 // in the frame.
 static void typed_colored_checked(void)
@@ -2755,10 +2755,6 @@ static void scheme_checked(void)
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
 }
 
-// whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
-static int hints_came(unsigned int count)
-{
-    for (unsigned int waits = 0u; waits < 200u; waits += 1u)
 // 1 where the rows of the frame that the window builds next show the lines `required`, each after a space
 static int rows_are(const char *required)
 {
@@ -2803,6 +2799,10 @@ static void hide_comments_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
+static int hints_came(unsigned int count)
+{
+    for (unsigned int waits = 0u; waits < 200u; waits += 1u)
     {
         const CliHintsShown *const shown = cli_servers_panels_hints();
         const CliViewFrame *const frame = editor_frame();
@@ -4365,6 +4365,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
                                        {"scheme", scheme_checked},
+                                       {"hide_comments", hide_comments_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
@@ -4439,7 +4440,6 @@ int program_main(int word_count, char **words)
     {
         if (check_wanted(s_checks[at].name))
         {
-                                       {"hide_comments", hide_comments_checked},
             s_checks[at].run();
         }
     }

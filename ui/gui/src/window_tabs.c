@@ -954,11 +954,11 @@ int window_item_checked(const CliItem *item)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "past-ends"))
     {
+        return cli_view_past_ends();
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
     {
         return cli_view_comments_hidden();
-    }
-        return cli_view_past_ends();
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
     {
