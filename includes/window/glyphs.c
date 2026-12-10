@@ -8,6 +8,7 @@
 #include "glyphs.h"
 
 #include "../arith/arith.h"
+#include "../platform/owners.h"
 #include "block.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -167,8 +168,22 @@ int gui_glyphs_init(const GuiGlyphsCfg *args)
     return 1;
 }
 
+// The sheets of the pen chain given back, and no size baked
+static void glyphs_sheets_released(GuiGlyphs *glyphs)
+{
+    for (unsigned int place = 0u; place < GUI_PEN_FACES; place += 1u)
+    {
+        if (glyphs->pen_sheet[place].cell != NULL)
+        {
+            EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &glyphs->pen_sheet[place]);
+        }
+    }
+    glyphs->pen_sheet_size = 0u;
+}
+
 void gui_glyphs_free(const GuiGlyphsCfg *args)
 {
+    glyphs_sheets_released(args->glyphs);
     if (args->glyphs->entry != NULL)
     {
         EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
@@ -202,6 +217,7 @@ int gui_glyphs_pen_put(const GuiGlyphsPenCfg *args)
     // the masks and the cells of the faces that go are not valid after the call
     EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = glyphs);
     EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = glyphs);
+    glyphs_sheets_released(glyphs);
     memor.set(&(MemoriaCfg){.dst = glyphs->pen, .val = 0, .bytes = sizeof(glyphs->pen)});
     memor.cpy(&(MemoriaCfg){.dst = glyphs->pen, .src = args->programs, .bytes = args->count * sizeof(glyphs->pen[0])});
     glyphs->pens = args->count;
@@ -545,6 +561,45 @@ static void glyphs_found(GuiGlyphs *glyphs, unsigned int face, unsigned int char
     }
     *face_out = had;
     *glyph_out = glyph;
+}
+
+int gui_glyphs_pen_kern(const GuiGlyphsPenCfg *args)
+{
+    GuiGlyphs *const glyphs = args->glyphs;
+    if (glyphs->pens == 0u)
+    {
+        return 0;
+    }
+    unsigned int left_face = 0u;
+    unsigned int right_face = 0u;
+    unsigned int glyph = 0u;
+    glyphs_found(glyphs, args->face, args->left, &left_face, &glyph);
+    glyphs_found(glyphs, args->face, args->right, &right_face, &glyph);
+    if ((right_face < GUI_FACE_PEN) || (left_face != right_face) || (args->size < FONT_PROGRAM_PIXELS_MIN) ||
+        (args->size > FONT_PROGRAM_PIXELS_MAX))
+    {
+        return 0;
+    }
+    if (glyphs->pen_sheet_size != args->size)
+    {
+        glyphs_sheets_released(glyphs);
+        // the broker checked the bytes of each sheet before its program loaded, and the bytes are the same at each size
+        int baked = 1;
+        for (unsigned int place = 0u; baked && (place < glyphs->pens); place += 1u)
+        {
+            baked = EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = glyphs->pen[place], .pixels = args->size,
+                               .tag = glyphs->pen_tag, .budget = ~0ULL, .owner = g_gui_owner,
+                               .sheet_out = &glyphs->pen_sheet[place]) == FONT_READ;
+        }
+        if (!baked)
+        {
+            glyphs_sheets_released(glyphs);
+            return 0;
+        }
+        glyphs->pen_sheet_size = args->size;
+    }
+    return EMBED_CALL(font_sheet.kern, FontSheetCfg, .sheet = &glyphs->pen_sheet[right_face - GUI_FACE_PEN],
+                      .code = args->left, .right = args->right);
 }
 
 // The baseline of the pen face `face` at `size` pixels: the pixels from the top of the cell down to it, rounded

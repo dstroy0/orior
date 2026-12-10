@@ -819,6 +819,8 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                                       .other = clip),
                    .color = palette->table_line);
     }
+    // the character before, for the kern of a pair that one pen face draws
+    unsigned int previous = 0u;
     while (at < args->line_line_pointer->length)
     {
         while ((next < runs) && (units >= next_column))
@@ -875,13 +877,19 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
                 EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = glyphs,
                            .face = GUI_FACE_CODE, .character = marked ? GUI_EDITOR_SPACE_MARK : character, .size = size,
                            .color = marked ? palette->text_3 : color, .advance = &advance);
+            // the kern moves the glyph toward the one before it, and the cells of the grid stay where they are
+            const int kern = (previous != 0u) && !marked
+                                 ? EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = glyphs,
+                                              .face = GUI_FACE_CODE, .size = size, .left = previous, .right = character)
+                                 : 0;
             if (glyph != NULL)
             {
                 // a pixel's position, rounded, is far inside what an int represents
                 EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = raster, .cell = glyph,
-                           .x = (int)arith_round_f32(here), .y = y, .clip = clip);
+                           .x = (int)arith_round_f32(here) - kern, .y = y, .clip = clip);
             }
         }
+        previous = character;
         if (start + ((float)(position.cell + shift) * cell) > (float)(clip.x + clip.width))
         {
             return;

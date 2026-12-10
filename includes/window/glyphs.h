@@ -161,6 +161,8 @@ typedef struct
     const unsigned char *data[GUI_FACES];
     unsigned long long data_size[GUI_FACES];
     const FontProgram *pen[GUI_PEN_FACES];
+    FontSheet pen_sheet[GUI_PEN_FACES];
+    unsigned int pen_sheet_size;
     unsigned int pens;
     char pen_tag[FONT_PROGRAM_TAG];
     unsigned int pen_width;
@@ -194,8 +196,14 @@ void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args);
 // The `count` font programs of `programs` put as the chain of pen faces, in their order, for the locale `tag` with the
 // pen at `pen` percent of its width. A count of 0 takes the chain away. The masks and the cells go, and the code draws
 // each again when a caller asks for it. The result is 1, or 0 with no change where the count passes GUI_PEN_FACES,
-// the pen is past its range or the tag passes its bound
+// the pen is past its range or the tag passes its bound.
+//
+// The second call gives the kern in pixels at `size` in `face` between the characters `left` and `right`. That is the
+// move of the right glyph toward the left one. It is 0 where one pen face does not draw both. The kern pairs come from
+// the sheet of each program. The call bakes the sheets at `size` the first time it gets a pair at that size. The
+// sheets go with the chain
 int gui_glyphs_pen_put(const GuiGlyphsPenCfg *args);
+int gui_glyphs_pen_kern(const GuiGlyphsPenCfg *args);
 // the glyph of `character` in `face` at `size` pixels an em, drawn and kept. Where `face` does not hold the character
 // and the symbol face does, the glyph comes from the symbol face. The code reads that face from the fonts of the system
 // the first time a character needs it.
@@ -296,6 +304,10 @@ struct GuiGlyphsPenCfg
     unsigned int count;
     const char *tag;
     unsigned int pen;
+    unsigned int face;
+    unsigned int size;
+    unsigned int left;
+    unsigned int right;
 };
 
 typedef struct
@@ -316,10 +328,12 @@ EMBED_TABLE_STORAGE GuiGlyphsNs gui_glyphs EMBED_UNUSED = {
 typedef struct
 {
     int (*put)(const GuiGlyphsPenCfg *args);
+    int (*kern)(const GuiGlyphsPenCfg *args);
 } GuiGlyphsPenNs;
-EMBED_TABLE_LAYOUT(GuiGlyphsPenNs, put);
+EMBED_TABLE_LAYOUT(GuiGlyphsPenNs, put, kern);
 EMBED_TABLE_STORAGE GuiGlyphsPenNs gui_glyphs_pen EMBED_UNUSED = {
     .put = gui_glyphs_pen_put,
+    .kern = gui_glyphs_pen_kern,
 };
 
 typedef struct

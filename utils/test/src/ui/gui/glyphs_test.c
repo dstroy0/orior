@@ -387,7 +387,8 @@ int program_main(int word_count, char **words)
               "a font program for the pen face reads");
     // A second program after it in the chain. It holds the same character, and one more of two columns
     static const char s_wide_text[] = "font wide\ncategory wide U+10FFFC\nwidth 2\nend\nglyph bar U+10FFFC\n"
-                                      "line 100 400 900 400\nend\nglyph dot U+10FFFD\ndot 250 400\nend\n";
+                                      "line 100 400 900 400\nend\nglyph dot U+10FFFD\ndot 250 400\nend\n"
+                                      "kern U+10FFFC U+10FFFC 100\n";
     static FontProgram s_wide;
     cli_check(EMBED_CALL(font_program.read, FontProgramCfg, .text = s_wide_text, .size = sizeof(s_wide_text) - 1ULL,
                          .owner = g_cli_view_owner, .program_out = &s_wide, .line_out = &pen_line) == FONT_READ,
@@ -431,6 +432,13 @@ int program_main(int word_count, char **words)
     cli_check((wide_mask != NULL) && (wide_mask != pen_mask) && (wide_mask->width == 32u) &&
                   (off(wide_advance, 32.0f) < 1e-6f) && (wide_mask->cover[(13u * 32u) + 16u] > 200u),
               "a character that only the second program holds comes from it, two columns wide");
+    // 100 units of an em of 1000 at 32 pixels is 3.2 pixels, and the sheet rounds it to 3
+    cli_check(EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 32u,
+                         .left = 0x10fffcu, .right = 0x10fffcu) == 3,
+              "a kern pair of the font moves the right glyph by its pixels at the size");
+    cli_check(EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 32u,
+                         .left = 0x10fffcu, .right = 0x10fffdu) == 0,
+              "a pair that two fonts draw takes no kern");
     float code_advance = 0.0f;
     const GuiMask *const code_m =
         EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
