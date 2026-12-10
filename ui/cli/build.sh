@@ -183,10 +183,12 @@ SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/
 for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
-# the inflate that reads the data of a PNG image, which a theme shows behind the window's editor
+# the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the
+# CRC of zip checks each chunk
 for source in "$TOP/includes/codecs/inflate"/*.c; do
     SOURCES+=("$source")
 done
+SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/codecs/zip/zip_crc.c")
 # the exact integers that the palette places its colors with
 for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c; do
     SOURCES+=("$source")

@@ -3,10 +3,10 @@
 // png_test.c: the PNG read. The check writes each file itself, with its chunks, CRCs and two IDAT chunks of rows
 // under the five filters. Each color type and bit depth reads pixel for pixel, and so do Adam7's passes. A larger
 // image fits the bound with its shape, and a pixel is the mean of its box by alpha. A bad signature, CRC, end, filter
-// or critical chunk refuses with the file's name. An image past the max side and a raster too small refuse too, and a
+// or critical chunk refuses as no PNG. An image past the max side and a raster too small refuse as too large, and a
 // refusal leaves the raster as it was
+#include "../../../../../includes/formats/png/png.h"
 #include "../../../../../ui/cli/src/editor/archive.h"
-#include "../../../../../ui/gui/src/png.h"
 #include "../cli/cli_check.h"
 
 // the file that the check writes, and its bytes so far
@@ -17,10 +17,10 @@ static unsigned long long s_size;
 static unsigned char s_rows[1u << 14u];
 static unsigned char s_packed[1u << 15u];
 
-// the raster that the read fills, and the reason of a refusal
+// the raster that the read fills, and the answer of the last read
 static GuiColor s_pixels[64u * 64u];
 static GuiRaster s_raster;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static unsigned int s_answer;
 
 // `value` put at the end of the file as a big-endian word
 static void word_put(unsigned int value)
@@ -132,26 +132,24 @@ static unsigned long long rows_filtered(const unsigned char *pixels, unsigned lo
     return rows_at + ((unsigned long long)height * (stride + 1ULL));
 }
 
-// The file read into the raster at most `width_max` by `height_max`, of `capacity` pixels. 1, or 0 with why in s_why
+// The file read into the raster at most `width_max` by `height_max`, of `capacity` pixels. 1, or 0 with the answer
+// in s_answer
 static int read_into(unsigned int width_max, unsigned int height_max, unsigned long long capacity)
 {
-    VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    const int read = EMBED_CALL(gui_png.read, GuiPngCfg, .bytes = s_file, .size = s_size, .name = "pic.png",
-                                .raster = &s_raster, .capacity = capacity, .width_max = width_max,
-                                .height_max = height_max, .owner = g_cli_view_owner, .err_msg = &err_msg);
-    (void)mmgr_line_finish(&err_msg);
-    return read;
+    s_answer =
+        EMBED_CALL(gui_png.read, GuiPngCfg, .bytes = s_file, .size = s_size, .raster = &s_raster, .capacity = capacity,
+                   .width_max = width_max, .height_max = height_max, .owner = g_cli_view_owner);
+    return s_answer == GUI_PNG_READ;
 }
 
-// whether the read refuses the file, with the file's name in why, and leaves the raster as it was
-static int refused(void)
+// whether the read refuses the file with the answer `answer`, and leaves the raster as it was
+static int refused(unsigned int answer)
 {
     s_raster.width = 7u;
     s_raster.height = 7u;
     s_pixels[0] = 0x12345678u;
-    return !read_into(64u, 64u, 64u * 64u) && (s_raster.width == 7u) && (s_raster.height == 7u) &&
-           (s_pixels[0] == 0x12345678u) &&
-           cellul.has(&(CatenaFinitaCfg){.src = s_why, .other = "pic.png", .cap = sizeof(s_why), .other_cap = 8u});
+    return !read_into(64u, 64u, 64u * 64u) && (s_answer == answer) && (s_raster.width == 7u) &&
+           (s_raster.height == 7u) && (s_pixels[0] == 0x12345678u);
 }
 
 // the pixel at `x` and `y` of the raster
@@ -372,37 +370,38 @@ int program_main(int word_count, char **words)
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_file[1] = 'Q';
-    cli_check(refused(), "a file that is no PNG refuses with its name");
+    cli_check(refused(GUI_PNG_UNREAD), "a file that is no PNG refuses as no PNG");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_file[40] ^= 0x01u;
-    cli_check(refused(), "a chunk whose CRC does not match refuses");
+    cli_check(refused(GUI_PNG_UNREAD), "a chunk whose CRC does not match refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_size -= 12ULL;
-    cli_check(refused(), "a file without its end refuses");
+    cli_check(refused(GUI_PNG_UNREAD), "a file without its end refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     const unsigned long long filtered = rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL);
     s_rows[13] = 5u;
     data_put(filtered);
-    cli_check(refused(), "a filter past the five refuses");
+    cli_check(refused(GUI_PNG_UNREAD), "a filter past the five refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     chunk_put("QUUX", s_rgb, 4ULL);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
-    cli_check(refused(), "a critical chunk that the read does not know refuses");
+    cli_check(refused(GUI_PNG_UNREAD), "a critical chunk that the read does not know refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     chunk_put("quux", s_rgb, 4ULL);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     cli_check(read_into(64u, 64u, 64u * 64u) && rgb_same(s_rgb), "an ancillary chunk that it does not know passes");
     head_put(GUI_PNG_SIDE_MAX + 1u, 1u, 8u, 0u, 0u);
     data_put(0ULL);
-    cli_check(refused(), "an image past the max side refuses");
+    cli_check(refused(GUI_PNG_LARGE), "an image past the max side refuses as too large");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_raster.width = 7u;
-    cli_check(!read_into(64u, 64u, 8u) && (s_raster.width == 7u), "a raster too small for the image refuses");
+    cli_check(!read_into(64u, 64u, 8u) && (s_answer == GUI_PNG_LARGE) && (s_raster.width == 7u),
+              "a raster too small for the image refuses as too large");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL) - 1ULL);
-    cli_check(refused(), "data short of the rows refuses");
+    cli_check(refused(GUI_PNG_UNREAD), "data short of the rows refuses");
     return cli_on_check();
 }

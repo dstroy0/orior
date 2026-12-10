@@ -6,9 +6,10 @@
 // go into rows of the whole image. Last, each row of boxes takes the mean of its pixels into the raster
 #include "png.h"
 
-#include "../../../includes/codecs/inflate/inflate.h"
-#include "../../cli/src/editor/archive.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../codecs/inflate/inflate.h"
+#include "../../codecs/zip/zip.h"
+#include "../../platform/platform_pool.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the bytes of the signature, of a chunk's length and type, of its CRC, and of the head's data. Then the most entries
 // of a palette, and Adam7's passes
@@ -102,7 +103,6 @@ typedef struct
     unsigned int above;
     unsigned int corner;
     PngBox *boxes;
-    const char *id;
     const char *key;
 } PngCtx;
 
@@ -114,26 +114,9 @@ EMBED_INLINE unsigned int png_word(const PngCtx *args)
            (unsigned int)bytes[3];
 }
 
-// why the call refused, the message `id` with the file's name as its value `key`: 0
-EMBED_INLINE int png_refused(const PngCtx *args)
-{
-    cli_message_put(&(CliMessageCfg){.id = args->id,
-                                     .out = args->png->err_msg,
-                                     .names = (const char *const[]){args->key},
-                                     .values = (const char *const[]){args->png->name},
-                                     .count = 1u});
-    return 0;
-}
-
-// the file that does not read as a PNG: 0
-EMBED_INLINE int png_unread(const PngCtx *args)
-{
-    return EMBED_CALL(png_refused, PngCtx, .png = args->png, .id = "command-line-files.cannot-read", .key = "file");
-}
-
 // The head's data at `bytes` read into `image`. It checks the size, and the pairs of bit depth and color type that the
-// format gives. 1, or 0 with why
-EMBED_INLINE int png_head_read(const PngCtx *args)
+// format gives. The answer is GUI_PNG_READ, or why not
+EMBED_INLINE unsigned int png_head_read(const PngCtx *args)
 {
     PngImage *const image = args->image;
     const unsigned char *const bytes = args->bytes;
@@ -144,8 +127,7 @@ EMBED_INLINE int png_head_read(const PngCtx *args)
     image->adam7 = bytes[12];
     if ((image->width > GUI_PNG_SIDE_MAX) || (image->height > GUI_PNG_SIDE_MAX))
     {
-        return EMBED_CALL(png_refused, PngCtx, .png = args->png, .id = "archive.larger-than-impero-supports",
-                          .key = "name");
+        return GUI_PNG_LARGE;
     }
     // the channels of each color type, 0 for a type the format does not give
     static const unsigned int s_channels[7] = {1u, 0u, 3u, 1u, 2u, 0u, 4u};
@@ -157,17 +139,18 @@ EMBED_INLINE int png_head_read(const PngCtx *args)
     if ((image->width == 0u) || (image->height == 0u) || (channels == 0u) || !depth_fits || (bytes[10] != 0u) ||
         (bytes[11] != 0u) || (image->adam7 > 1u))
     {
-        return EMBED_CALL(png_unread, PngCtx, .png = args->png);
+        return GUI_PNG_UNREAD;
     }
     image->bits = channels * depth;
     image->step = (image->bits + 7u) / 8u;
     image->stride = (((unsigned long long)image->width * image->bits) + 7ULL) / 8ULL;
-    return 1;
+    return GUI_PNG_READ;
 }
 
 // The chunk of `type`, its data at `bytes`, `stride` bytes of it, read into `image`. A palette gives its colors, and
-// alpha gives each palette entry's alpha or the clear value. The image's data adds to its count. 1, or 0 with why
-EMBED_INLINE int png_chunk_read(const PngCtx *args)
+// alpha gives each palette entry's alpha or the clear value. The image's data adds to its count. The answer is
+// GUI_PNG_READ, or GUI_PNG_UNREAD
+EMBED_INLINE unsigned int png_chunk_read(const PngCtx *args)
 {
     PngImage *const image = args->image;
     const unsigned char *const bytes = args->bytes;
@@ -176,7 +159,7 @@ EMBED_INLINE int png_chunk_read(const PngCtx *args)
     {
         if (((length % 3ULL) != 0ULL) || (length > (3ULL * PNG_PALETTE_MAX)))
         {
-            return EMBED_CALL(png_unread, PngCtx, .png = args->png);
+            return GUI_PNG_UNREAD;
         }
         // the entries are at most PNG_PALETTE_MAX
         image->palette_count = (unsigned int)(length / 3ULL);
@@ -184,47 +167,47 @@ EMBED_INLINE int png_chunk_read(const PngCtx *args)
         {
             image->palette[entry] = GUI_RGB(bytes[entry * 3u], bytes[(entry * 3u) + 1u], bytes[(entry * 3u) + 2u]);
         }
-        return 1;
+        return GUI_PNG_READ;
     }
     if (memor.cmp(&(MemoriaCfg){.src = args->key, .other = "tRNS", .bytes = 4u}) == 0)
     {
         if ((image->type == PNG_INDEXED) && (length <= PNG_PALETTE_MAX))
         {
             memor.cpy(&(MemoriaCfg){.dst = image->palette_alpha, .src = bytes, .bytes = length});
-            return 1;
+            return GUI_PNG_READ;
         }
         // the clear value of gray, or of RGB, two bytes a sample
         const unsigned long long samples = (image->type == PNG_GRAY) ? 1ULL : ((image->type == PNG_RGB) ? 3ULL : 0ULL);
         if ((samples == 0ULL) || (length != (2ULL * samples)))
         {
-            return EMBED_CALL(png_unread, PngCtx, .png = args->png);
+            return GUI_PNG_UNREAD;
         }
         for (unsigned long long sample = 0ULL; sample < samples; sample += 1ULL)
         {
             image->key[sample] = ((unsigned int)bytes[2ULL * sample] << 8u) | (unsigned int)bytes[(2ULL * sample) + 1u];
         }
         image->keyed = 1;
-        return 1;
+        return GUI_PNG_READ;
     }
     if (memor.cmp(&(MemoriaCfg){.src = args->key, .other = "IDAT", .bytes = 4u}) == 0)
     {
         image->data_bytes += length;
-        return 1;
+        return GUI_PNG_READ;
     }
     // A chunk that the call does not know: the format lets a reader pass an ancillary chunk, whose first letter is
     // lower case. A critical chunk stops the read
-    return ((args->key[0] & 0x20) != 0) ? 1 : EMBED_CALL(png_unread, PngCtx, .png = args->png);
+    return ((args->key[0] & 0x20) != 0) ? GUI_PNG_READ : GUI_PNG_UNREAD;
 }
 
 // The chunks walked from the signature to IEND. Each chunk's CRC checks, and the head comes first. Where `out` is NULL
-// the walk reads `image`, else it puts the image's data into `out`. 1, or 0 with why
-EMBED_INLINE int png_chunks_walk(const PngCtx *args)
+// the walk reads `image`, else it puts the image's data into `out`. The answer is GUI_PNG_READ, or why not
+EMBED_INLINE unsigned int png_chunks_walk(const PngCtx *args)
 {
     const GuiPngCfg *const png = args->png;
     if ((png->size < PNG_SIGNATURE) ||
         (memor.cmp(&(MemoriaCfg){.src = png->bytes, .other = s_png_signature, .bytes = PNG_SIGNATURE}) != 0))
     {
-        return EMBED_CALL(png_unread, PngCtx, .png = png);
+        return GUI_PNG_UNREAD;
     }
     unsigned long long at = PNG_SIGNATURE;
     unsigned long long put = 0ULL;
@@ -236,25 +219,26 @@ EMBED_INLINE int png_chunks_walk(const PngCtx *args)
         const unsigned char *const data = type + 4u;
         if (length > (png->size - at - PNG_CHUNK_HEAD - PNG_CHUNK_CRC))
         {
-            return EMBED_CALL(png_unread, PngCtx, .png = png);
+            return GUI_PNG_UNREAD;
         }
-        const unsigned int crc =
-            EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = type, .size = length + 4ULL);
+        // the CRC of zip is 32 bits wide
+        const unsigned int crc = (unsigned int)zip_crc32(type, length + 4ULL);
         if (crc != EMBED_CALL(png_word, PngCtx, .bytes = data + length))
         {
-            return EMBED_CALL(png_unread, PngCtx, .png = png);
+            return GUI_PNG_UNREAD;
         }
         // the type is four letters of ASCII
         const char *const key = (const char *)(const void *)type;
         const int head = memor.cmp(&(MemoriaCfg){.src = key, .other = "IHDR", .bytes = 4u}) == 0;
         if (memor.cmp(&(MemoriaCfg){.src = key, .other = "IEND", .bytes = 4u}) == 0)
         {
-            return headed && (args->image_read->data_bytes != 0ULL) ? 1 : EMBED_CALL(png_unread, PngCtx, .png = png);
+            return (headed && (args->image_read->data_bytes != 0ULL)) ? GUI_PNG_READ : GUI_PNG_UNREAD;
         }
         if ((head == headed) || (head && (length != PNG_HEAD_BYTES)))
         {
-            return EMBED_CALL(png_unread, PngCtx, .png = png);
+            return GUI_PNG_UNREAD;
         }
+        unsigned int answer = GUI_PNG_READ;
         if (args->out != NULL)
         {
             if (memor.cmp(&(MemoriaCfg){.src = key, .other = "IDAT", .bytes = 4u}) == 0)
@@ -263,16 +247,20 @@ EMBED_INLINE int png_chunks_walk(const PngCtx *args)
                 put += length;
             }
         }
-        else if (head ? !EMBED_CALL(png_head_read, PngCtx, .png = png, .image = args->image, .bytes = data)
-                      : !EMBED_CALL(png_chunk_read, PngCtx, .png = png, .image = args->image, .bytes = data,
-                                    .stride = length, .key = key))
+        else
         {
-            return 0;
+            answer = head ? EMBED_CALL(png_head_read, PngCtx, .png = png, .image = args->image, .bytes = data)
+                          : EMBED_CALL(png_chunk_read, PngCtx, .png = png, .image = args->image, .bytes = data,
+                                       .stride = length, .key = key);
+        }
+        if (answer != GUI_PNG_READ)
+        {
+            return answer;
         }
         headed = 1;
         at += PNG_CHUNK_HEAD + length + PNG_CHUNK_CRC;
     }
-    return EMBED_CALL(png_unread, PngCtx, .png = png);
+    return GUI_PNG_UNREAD;
 }
 
 // the columns of Adam7's pass `pass` into `width_out` and its rows into `height_out`. An image with no passes gives
@@ -530,14 +518,15 @@ EMBED_INLINE void png_boxes_read(const PngCtx *args)
     EMBED_CALL(png_boxes_put, PngCtx, .png = args->png, .boxes = args->boxes, .width = args->width, .y = box_row);
 }
 
-int gui_png_read(const GuiPngCfg *args)
+unsigned int gui_png_read(const GuiPngCfg *args)
 {
     PngImage image;
     memor.set(&(MemoriaCfg){.dst = &image, .val = 0, .bytes = sizeof(image)});
     memor.set(&(MemoriaCfg){.dst = image.palette_alpha, .val = 0xff, .bytes = sizeof(image.palette_alpha)});
-    if (!EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image))
+    const unsigned int walked = EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image);
+    if (walked != GUI_PNG_READ)
     {
-        return 0;
+        return walked;
     }
     // the raster's size: the image's own, or the largest inside the bound with its shape
     unsigned int width = image.width;
@@ -556,7 +545,7 @@ int gui_png_read(const GuiPngCfg *args)
     }
     if (((unsigned long long)width * height) > args->capacity)
     {
-        return EMBED_CALL(png_refused, PngCtx, .png = args, .id = "archive.larger-than-impero-supports", .key = "name");
+        return GUI_PNG_LARGE;
     }
     // One cell of this call: the boxes of a row of the raster, then the data, then the bytes it inflates to. Where
     // Adam7 orders the pixels, the rows of the whole image come last
@@ -567,7 +556,7 @@ int gui_png_read(const GuiPngCfg *args)
         g_platform_guard->temporary_buf_alloc(boxes_bytes + image.data_bytes + raw_bytes + rows_bytes, args->owner);
     if (cell == NULL)
     {
-        return EMBED_CALL(png_refused, PngCtx, .png = args, .id = "archive-path.not-enough-memory", .key = "what");
+        return GUI_PNG_NO_CELL;
     }
     PngBox *const boxes = (PngBox *)(void *)cell;
     unsigned char *const data = cell + boxes_bytes;
@@ -575,20 +564,18 @@ int gui_png_read(const GuiPngCfg *args)
     unsigned char *const rows = raw + raw_bytes;
     memor.set(&(MemoriaCfg){.dst = boxes, .val = 0, .bytes = boxes_bytes});
     memor.set(&(MemoriaCfg){.dst = rows, .val = 0, .bytes = rows_bytes});
-    int read = EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image, .out = data);
-    if (read)
+    unsigned int answer =
+        EMBED_CALL(png_chunks_walk, PngCtx, .png = args, .image = &image, .image_read = &image, .out = data);
+    if (answer == GUI_PNG_READ)
     {
         const long long inflated = inflate_zlib_decode(
             &(EngineBytesRequest){.in = data, .in_bytes = image.data_bytes, .out = raw, .out_capacity = raw_bytes});
         // a count that is not an error is not negative
-        read = (inflated != ENGINE_BYTES_ERROR) && ((unsigned long long)inflated == raw_bytes) &&
-               EMBED_CALL(png_rows_unfiltered, PngCtx, .image_read = &image, .out = raw, .row = rows);
-        if (!read)
-        {
-            (void)EMBED_CALL(png_unread, PngCtx, .png = args);
-        }
+        const int unfiltered = (inflated != ENGINE_BYTES_ERROR) && ((unsigned long long)inflated == raw_bytes) &&
+                               EMBED_CALL(png_rows_unfiltered, PngCtx, .image_read = &image, .out = raw, .row = rows);
+        answer = unfiltered ? GUI_PNG_READ : GUI_PNG_UNREAD;
     }
-    if (read)
+    if (answer == GUI_PNG_READ)
     {
         // The rows without their filters: the rows of the whole image where Adam7 ordered the pixels. Else each row of
         // the data past its filter's byte
@@ -599,5 +586,5 @@ int gui_png_read(const GuiPngCfg *args)
         args->raster->height = height;
     }
     g_platform_guard->buf_release(cell, args->owner);
-    return read;
+    return answer;
 }

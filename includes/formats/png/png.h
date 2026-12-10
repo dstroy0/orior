@@ -6,36 +6,41 @@
 // pixels by their alpha. A box with no alpha is 0 (png.c)
 #ifndef GUI_PNG_H
 #define GUI_PNG_H
-#include "../../../includes/raster/raster.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../raster/raster.h"
 #include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
 
 typedef struct GuiPngCfg GuiPngCfg;
 
 // the max pixels of an image's side that the call reads
 #define GUI_PNG_SIDE_MAX 65536u
 
-// The `size` bytes of the PNG file `name` read into `raster`, whose pixels hold `capacity` pixels. The raster's size
-// fits inside `width_max` by `height_max`. The call takes its cells from `owner` and gives them back before it
-// returns. 1, or 0 with the raster as it was and why in `err_msg`
-int gui_png_read(const GuiPngCfg *args);
+// The answers of a read. The first is a read that put the image into the raster. Then a file that is no PNG that the
+// call reads, and an image past the max side or past the raster. Last, a read with no cell for its work
+#define GUI_PNG_READ 0u
+#define GUI_PNG_UNREAD 1u
+#define GUI_PNG_LARGE 2u
+#define GUI_PNG_NO_CELL 3u
+
+// The `size` bytes of a PNG file read into `raster`, whose pixels hold `capacity` pixels. The raster's size fits
+// inside `width_max` by `height_max`. The call takes its cells from `owner` and gives them back before it returns. The
+// answer is GUI_PNG_READ, or why not, and a refusal leaves the raster as before
+unsigned int gui_png_read(const GuiPngCfg *args);
 
 struct GuiPngCfg
 {
     const unsigned char *bytes;
     unsigned long long size;
-    const char *name;
     GuiRaster *raster;
     unsigned long long capacity;
     unsigned int width_max;
     unsigned int height_max;
     const CellOwner *owner;
-    VerbaLinea *err_msg;
 };
 
 typedef struct
 {
-    int (*read)(const GuiPngCfg *args);
+    unsigned int (*read)(const GuiPngCfg *args);
 } GuiPngNs;
 EMBED_TABLE_LAYOUT(GuiPngNs, read);
 EMBED_TABLE_STORAGE GuiPngNs gui_png EMBED_UNUSED = {
