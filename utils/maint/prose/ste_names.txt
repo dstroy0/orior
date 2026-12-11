@@ -1,8 +1,8 @@
 # The technical names of this repository for ste_check.py, one word a line. Rule 3.6 of ASD-STE100 lets a technical
 # name keep its -ing. A name here is also not a passive or a tense to the checker.
 #
-# The industry terms of computing, signal processing, graphics, typography, machine learning, numerical analysis and
-# physics, as their glossaries give them.
+# The industry terms of computing, signal processing, graphics, typography, machine learning, numerical analysis,
+# physics, chemistry, crystallography and chess, as their glossaries give them.
 aliasing
 ascending
 binding
@@ -15,6 +15,8 @@ branching
 breaking
 caching
 casting
+castling
+centering
 chaining
 checking
 circuiting
@@ -30,10 +32,12 @@ counting
 coupling
 crossfading
 crossing
+culling
 damping
 debugging
 decoding
 descending
+differentiating
 diverging
 docstring
 doping
@@ -106,6 +110,7 @@ quantizing
 quoting
 reading
 reckoning
+refactoring
 rendering
 reordering
 reporting

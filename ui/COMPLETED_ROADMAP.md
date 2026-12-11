@@ -357,15 +357,15 @@ What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each t
    - The window finds each as its .qry file appears in a folder of the tree. It is live while its writer runs.
    - The window reads its blobs from the run's shared buffer as the writer writes them.
    - A panic shows the moment that it lands.
-   - Each conference's accounts show as the experts give them, with the overseer's ruling.
+   - Each conference's accounts show as the experts give them, with the overseer's verdict.
    - The window reads the run's table of contents once it ends, and checks each blob against its sum.
 
    The Rust side maps the run's buffer read-only, by the name that `qry_buffer.c` gives it, and reads it while its writer runs. A test starts the writer of src/cu apart from the window. It passes it blobs, a conference in two parts and a panic. It finds each in the window as it passes, the panic within 3 s. It finds the run read again from its table once its writer stops.
    - A run started from a terminal that the window never hears of. Here, the window finds each run by its file and its writer, wherever it started. It walks the tree again each 10 s, and reads each folder of runs again at each look.
    - A fault in the middle of a long run, seen only at its end. Here, a panic in the shared buffer shows in the window as the writer writes it. The status bar says it, and it marks the strip's Runs while its run is live.
-   - A ruling seen with no view of what led to it. Here, a conference shows each line `<expert>: <account>` as the expert writes it.
+   - A verdict seen with no view of what led to it. Here, a conference shows each line `<expert>: <account>` as the expert writes it.
      - Its blob is `conference_`, then its question's identity, with each space written as an underscore.
-     - The line that starts `overseer:` shows as the ruling.
+     - The line that starts `overseer:` shows as the verdict.
      - The lessons in `overseer.txt` show beside the runs, one `lesson <cause> <carrier or *> <stand-in>` a line.
 
 ## How developers work

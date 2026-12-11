@@ -345,34 +345,35 @@ writes each chunk as a stage, with the bytes it needs, as JSON to the path the c
 
 # The daemon and device sharing
 
-[runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: starting the daemon, submitting, what each ticket means, the
-job test, Linux, and the service files. In short:
+[runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: the daemon's start, a job's submission, what each ticket means,
+the job test, Linux, and the service files. In short:
 
 - **One daemon for the system.** It gates the host's processors and every GPU, for every user. Every process that
-  wants a device submits a job to it (`tessera_job_submit`) and declares the bytes it needs on top of what it already
-  holds there, its located, which the daemon measures as it asks. The daemon admits jobs while the bytes they have yet
-  to find fit the device's measured headroom. Several can run at once. Its service starts it, no client does, and it
-  exits once it has been idle for its own idle time.
+  wants a device submits a job to it (`tessera_job_submit`). The job declares the bytes it needs on top of what it
+  already holds there, and the daemon measures those bytes when the job asks. The daemon admits jobs while the bytes
+  they must still find fit the device's measured headroom, and several can run at once. Its service starts it, no
+  client does, and it exits when it stays idle for its own idle time.
 - **Each user within that user's own rights.** The daemon reads each client's user from the kernel. A job draws on
   no room of another user's job, and only its own user's peaks judge it. The client checks that the daemon at the
   endpoint is the system's before it sends a frame.
-- **The ticket.** An admitted job runs and is then released (`tessera_job_release`). A job **withheld** (`asked`)
-  declared more than its signum's retained peak: override it (`tessera_job_override`) or wait (`tessera_job_wait`). A job
-  **lost** was reserved past its grace time: write its precalc into `lost_path`, then call `tessera_job_precalc_saved`.
+- **The ticket.** An admitted job runs, and then its client releases it (`tessera_job_release`). A job **withheld**
+  (`asked`) declared more than its signum's kept peak: override it (`tessera_job_override`) or wait
+  (`tessera_job_wait`). A job **lost** kept its reservation past its grace time: write its precalc into `lost_path`,
+  then call `tessera_job_precalc_saved`.
 - **The signum** is the BLAKE3 root of the job's request: the same request gives the same signum. On release, the
-  job's measured peak and run time are retained under its signum.
-- **Sweeps.** The daemon measures each running job every `sweep_microseconds`. A job that holds more than its
-  reservation is grown to match and told. Growth never stops a running job, but nothing new is admitted while the
-  device is overcommitted.
+  daemon keeps the job's measured peak and run time under its signum.
+- **Sweeps.** The daemon measures each running job every `sweep_microseconds`. When a job holds more than its
+  reservation, the daemon grows the reservation to match and tells the job. Growth never stops a running job, but the
+  daemon admits no new job while the device stays overcommitted.
 - **Sealed state.** The history is a 16-byte head, one 80-byte record per owner and signum, and a 32-byte seal
   (obsignatio's keyed BLAKE3). The daemon errors on a history whose seal fails, whose head or length is wrong, or that
   has no seal. Every ticket in lost and found ends with a seal line.
 - **The frame** between client and daemon is 128 bytes (`TESSERA_FRAME_BYTES`).
 
 **The reservation, as the code is.** The working tree reserves each job the larger of its declaration and its
-signum's retained peak (`tessera_ledger_wants`, `runtime/daemon/tessera_ledger.c`). Admission, the head's shadow, the backfill's
+signum's kept peak (`tessera_ledger_wants`, `runtime/daemon/tessera_ledger.c`). Admission, the head's shadow, the backfill's
 spare and the reservation all use that figure. Doug's stated rule is different: "We reserve what they ask for and then
-if it cost less we remember that for next time". The max rule is not approved and waits on a decision.
+if it cost less we remember that for next time". The max rule has no approval, and it waits on a decision.
 
 ## Where it runs
 
@@ -391,7 +392,7 @@ machine has no native Linux NVIDIA driver.
 
 Every sim that uses the device submits one job (`src/sims/cu/sim_job.cu`) before its first device allocation, and
 `sim_close` releases it. The signum is over the sim's name and arguments. The declaration is the buffers the sim names
-for itself. The daemon is the system's. With `TESSERA_OVERRIDE` set to any value, a declaration over the retained peak is admitted. `povm_state` and `ka_psi`
+for itself. The daemon is the system's. With `TESSERA_OVERRIDE` set to any value, the daemon admits a declaration over the kept peak. `povm_state` and `ka_psi`
 never touch the device, and they submit nothing.
 
 ## Every file and its steps

@@ -123,7 +123,9 @@ python utils/test/harness.py services status   show each server and its state
 python utils/test/harness.py services down     remove the servers and their passwords
 ```
 
-Each server listens on 127.0.0.1 only, on a port above the usual one. Thus the servers do not touch a database of your own. The harness makes the passwords and the ssh key at the first `up`, and keeps them in `build/services`. Only you can read that folder. `cli test` finds the servers that run and tells the suites where they are. You set nothing yourself. The `imp` container shows the `imp` that `cli build` made. Build it before `up`.
+Each server listens on 127.0.0.1 only, on a port above the usual one. Thus the servers do not touch a database of your own. The harness makes the passwords and the ssh key at the first `up`, and keeps them in `build/services`. Only you can read that folder.
+
+`cli test` finds the servers that run and tells the suites where they are. You set nothing yourself. The `imp` container shows the `imp` that `cli build` made. Build it before `up`.
 
 The remote mode's suites also sign in to a far host over ssh, on port 22. Docker cannot give that port. Thus you name the host in `build/harness/remote_tests.json`. The host can be your own machine:
 
