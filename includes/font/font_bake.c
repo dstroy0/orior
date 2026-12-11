@@ -30,12 +30,13 @@ _Static_assert(FONT_PROGRAM_STROKES <= FONT_INVERSE_MATRICES, "the rasterizer ho
 static FontInverseCurve s_curve[FONT_BAKE_CURVES];
 static float s_matrix[FONT_PROGRAM_STROKES][6];
 
-// the move and the scale that the components around a stroke give it, in design units
+// the move that the components around a stroke give it, in design units, and their scale across and their scale down
 typedef struct
 {
     float dx;
     float dy;
-    float scale;
+    float scale_x;
+    float scale_y;
 } FontPlace;
 
 // The counts of the curves and the matrices of one glyph as they fill. Then the number of the next stroke in the order
@@ -129,15 +130,15 @@ EMBED_INLINE void font_way_unit(const FontBakeCtx *args)
     args->across_out[1] = way[0];
 }
 
-// The length of a stroke's path in design units, after the scale of its components, along FONT_BAKE_STEPS segments. A
-// dot is as long as its width
+// The length of a stroke's path in design units, after the scales of its components, along FONT_BAKE_STEPS segments.
+// A dot is as long as its width, at the root of the product of the two scales
 EMBED_INLINE float font_length_of(const FontBakeCtx *args)
 {
     const FontStroke *const stroke = args->stroke;
     if (stroke->kind == FONT_STROKE_DOT)
     {
         // a width is from 0 to FONT_PROGRAM_EM_MAX, which a float holds whole
-        return args->place.scale * (float)stroke->width_from;
+        return arith_root_f32(args->place.scale_x * args->place.scale_y) * (float)stroke->width_from;
     }
     float length = 0.0f;
     float before[2];
@@ -149,11 +150,12 @@ EMBED_INLINE float font_length_of(const FontBakeCtx *args)
         // a step is at most FONT_BAKE_STEPS, which a float holds whole
         EMBED_CALL(font_path_point, FontBakeCtx, .stroke = stroke, .at = (float)step / (float)FONT_BAKE_STEPS,
                    .point_out = point, .way_out = way);
-        length += arith_hypot_f32(point[0] - before[0], point[1] - before[1]);
+        length += arith_hypot_f32(args->place.scale_x * (point[0] - before[0]),
+                                  args->place.scale_y * (point[1] - before[1]));
         before[0] = point[0];
         before[1] = point[1];
     }
-    return args->place.scale * length;
+    return length;
 }
 
 // The hook at the end of a whole stroke into `curve`. It is a line from the end back to the right side, three half
@@ -207,12 +209,11 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
         return;
     }
     // the matrix of the place: design units, moved and scaled by the components, into pixels with y up
-    const float scale = args->pixels_a_unit * args->place.scale;
     float *const matrix = s_matrix[made->matrices];
-    matrix[0] = scale;
+    matrix[0] = args->pixels_a_unit * args->place.scale_x;
     matrix[1] = 0.0f;
     matrix[2] = 0.0f;
-    matrix[3] = -scale;
+    matrix[3] = -args->pixels_a_unit * args->place.scale_y;
     matrix[4] = args->pixels_a_unit * args->place.dx;
     matrix[5] = -args->pixels_a_unit * args->place.dy;
     FontInverseCurve *const curve = &s_curve[made->curves];
@@ -257,9 +258,10 @@ static void font_glyph_made(const FontBakeCtx *args)
         {
             const FontUse *const component = &program->use[use];
             // a move is within twice FONT_PROGRAM_EM_MAX of 0, and a scale is at most 1000, which floats hold whole
-            const FontPlace place = {args->place.dx + (args->place.scale * (float)component->dx),
-                                     args->place.dy + (args->place.scale * (float)component->dy),
-                                     args->place.scale * ((float)component->scale / 100.0f)};
+            const FontPlace place = {args->place.dx + (args->place.scale_x * (float)component->dx),
+                                     args->place.dy + (args->place.scale_y * (float)component->dy),
+                                     args->place.scale_x * ((float)component->scale_x / 100.0f),
+                                     args->place.scale_y * ((float)component->scale_y / 100.0f)};
             font_glyph_made(&(FontBakeCtx){.program = program,
                                            .glyph = component->component,
                                            .place = place,
@@ -446,7 +448,7 @@ EMBED_INLINE void font_cover_drawn(const FontCoverCtx *args)
     FontMade made = {0u, 0u, 0u, args->amount, NULL};
     font_glyph_made(&(FontBakeCtx){.program = args->program,
                                    .glyph = args->glyph,
-                                   .place = {0.0f, 0.0f, 1.0f},
+                                   .place = {0.0f, 0.0f, 1.0f, 1.0f},
                                    .made = &made,
                                    .pixels_a_unit = args->pixels_a_unit,
                                    .pen = args->pen});
@@ -635,7 +637,7 @@ unsigned int font_bake_frame(const FontBakeCfg *args)
     FontMade measured = {0u, 0u, 0u, NULL, s_length};
     font_glyph_made(&(FontBakeCtx){.program = program,
                                    .glyph = drawn,
-                                   .place = {0.0f, 0.0f, 1.0f},
+                                   .place = {0.0f, 0.0f, 1.0f, 1.0f},
                                    .made = &measured,
                                    .pixels_a_unit = pixels_a_unit,
                                    .pen = pen});

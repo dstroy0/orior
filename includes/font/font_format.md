@@ -126,6 +126,7 @@ A glyph block holds its strokes, its components and its order.
 | `dot x y` | a dot as wide as the pen |
 | `use <glyph> <dx> <dy>` | the strokes of a glyph before this one, moved |
 | `use <glyph> <dx> <dy> <scale>` | the same, at a scale in percent from 1 to 1000 |
+| `use <glyph> <dx> <dy> <across> <down>` | the same, at a scale across and a scale down, each in percent from 1 to 1000 |
 | `order <pieces>` | the order of the strokes as the base teaches it |
 
 A stroke can end with two options. `w <width>` gives the pen one width, and `w <from> <to>` gives a width at the

@@ -107,14 +107,15 @@ typedef struct
 } FontStroke;
 
 // A component in a glyph: the glyph that it places, and its place among the glyph's strokes. Then its move in design
-// units, and its scale in percent
+// units, and its scale across and its scale down, each in percent
 typedef struct
 {
     unsigned int component;
     unsigned int at;
     int dx;
     int dy;
-    int scale;
+    int scale_x;
+    int scale_y;
 } FontUse;
 
 // A glyph: its name and its character, 0 for none. Then its own strokes from `stroke_first`, its components from

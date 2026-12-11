@@ -214,6 +214,26 @@ void test_a_component_after_its_glyph_is_refused(void)
     TEST_ASSERT_EQUAL_UINT(FONT_NAME_UNKNOWN, read_text("font a\nglyph x\nuse z 0 0\nend\n", &line));
 }
 
+void test_a_component_takes_one_scale_for_both_or_a_scale_across_and_a_scale_down(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 10 20 50 200\nend\n"
+                                                "glyph z\nuse y 0 0 40\nend\nglyph w\nuse y 0 0\nend\n",
+                                                &line));
+    TEST_ASSERT_EQUAL_INT(10, s_program.use[0].dx);
+    TEST_ASSERT_EQUAL_INT(20, s_program.use[0].dy);
+    TEST_ASSERT_EQUAL_INT(50, s_program.use[0].scale_x);
+    TEST_ASSERT_EQUAL_INT(200, s_program.use[0].scale_y);
+    TEST_ASSERT_EQUAL_INT(40, s_program.use[1].scale_x);
+    TEST_ASSERT_EQUAL_INT(40, s_program.use[1].scale_y);
+    TEST_ASSERT_EQUAL_INT(100, s_program.use[2].scale_x);
+    TEST_ASSERT_EQUAL_INT(100, s_program.use[2].scale_y);
+    TEST_ASSERT_EQUAL_UINT(FONT_WORDS, read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 50 50\nend\n",
+                                                 &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 0\nend\n",
+                                                  &line));
+}
+
 void test_two_glyphs_of_one_name_or_one_character_are_refused(void)
 {
     unsigned int line = 0u;

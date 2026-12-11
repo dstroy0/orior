@@ -390,25 +390,30 @@ EMBED_INLINE unsigned int font_stroke_read(const FontReadCtx *args)
     return FONT_READ;
 }
 
-// A component of the glyph of the block: `use`, the name of a glyph of the base before it, and its move. A scale in
-// percent can follow
+// A component of the glyph of the block: `use`, the name of a glyph of the base before it, and its move. One scale in
+// percent can follow, which goes across and down. Two scales give the scale across, then the scale down
 EMBED_INLINE unsigned int font_use_read(const FontReadCtx *args)
 {
     FontReader *const reader = args->reader;
-    if ((args->count < 4u) || (args->count > 5u))
+    if ((args->count < 4u) || (args->count > 6u))
     {
         return FONT_WORDS;
     }
-    FontUse use = {0u, 0u, 0, 0, 100};
+    FontUse use = {0u, 0u, 0, 0, 100, 100};
     unsigned int answer = EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[2], .low = -FONT_PROGRAM_REACH,
                                      .high = FONT_PROGRAM_REACH, .value_out = &use.dx);
     answer = (answer == FONT_READ)
                  ? EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[3], .low = -FONT_PROGRAM_REACH,
                               .high = FONT_PROGRAM_REACH, .value_out = &use.dy)
                  : answer;
-    answer = ((answer == FONT_READ) && (args->count == 5u))
+    answer = ((answer == FONT_READ) && (args->count >= 5u))
                  ? EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[4], .low = 1, .high = 1000,
-                              .value_out = &use.scale)
+                              .value_out = &use.scale_x)
+                 : answer;
+    use.scale_y = use.scale_x;
+    answer = ((answer == FONT_READ) && (args->count == 6u))
+                 ? EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[5], .low = 1, .high = 1000,
+                              .value_out = &use.scale_y)
                  : answer;
     if (answer != FONT_READ)
     {
