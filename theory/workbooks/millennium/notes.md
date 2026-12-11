@@ -573,92 +573,107 @@ regularity comes from a stress law that she chose, and nobody measured.
 
 ## Ladyzhenskaya, *The Mathematical Theory of Viscous Incompressible Flow*, second English edition
 
-Gordon and Breach, translated by Richard A. Silverman and John Chu; preface dated Leningrad,
-autumn 1968; the file obtained is a later printing. A scan with no text layer, rendered and read four
-pages to a sheet. This is the third of the sources Lienstromberg, Schiffer and Schubert cite.
+Gordon and Breach, translated by Richard A. Silverman and John Chu. The preface is dated Leningrad,
+autumn 1968, and the file is a later printing. It is a scan with no text layer. A reader drew it as
+images, four pages to a sheet, and read it. This is the third of the sources that Lienstromberg,
+Schiffer and Schubert cite.
 
 - Dedication: to her father, to V. I. Smirnov, "and Jean Leray".
 - Preface to the second English edition. "The basic problem of the unique solvability in the large
-  of the general three-dimensional nonstationary problem is still open." "Up to the present time,
-  essentially only two cases of unique solvability of the general nonstationary problem have been
-  proved": for any time but small Reynolds number and potential forces, and for any data but only
-  small time. "In a supplement, I propose alternate fundamental equations for fluid mechanics,
-  whose mathematical character is advantageous relative to the Navier--Stokes equations, and which
-  appear to me to be potentially useful in describing viscous fluid flows. For these equations,
-  the initial-boundary-value problems are uniquely solvable in the large."
-- Preface to the first English edition. For flow with sources in an unbounded plane domain the
-  problem "can have infinitely many solutions", and she gives the family $u_r = c/r$, $u_\phi =
-  c_1(1/r - r^{(c/\nu)+1})$ for $c < -2\nu$.
-- Introduction. Two questions: whether the equations have a unique solution, and "how satisfactory
-  is the description of real flows given by the solutions of these equations?" The Navier--Stokes
-  model "had to serve as a scapegoat, answering for all the accumulated absurdities of the theory
-  of ideal fluids". Two paradoxes: Poiseuille flow is the only symmetric solution in a pipe for
-  every Reynolds number, but is observed only below a critical value; Couette flow likewise. "In
-  both cases, it is not known whether the Navier--Stokes equations have solutions for large $R$
-  which correspond to the observed flows."
+  of the general three-dimensional nonstationary problem is still open."
+- Preface to the second English edition, the two cases. "Up to the present time, essentially only
+  two cases of unique solvability of the general nonstationary problem have been proved". The
+  first is for any time, but only for small Reynolds numbers and potential forces. The second is
+  for any data, but only for a small time.
+- Preface to the second English edition, the supplement. "In a supplement, I propose alternate
+  fundamental equations for fluid mechanics, whose mathematical character is advantageous relative
+  to the Navier--Stokes equations, and which appear to me to be potentially useful in describing
+  viscous fluid flows. For these equations, the initial-boundary-value problems are uniquely
+  solvable in the large."
+- Preface to the first English edition. Take flow with sources in an unbounded plane domain. There
+  the problem "can have infinitely many solutions". She gives the family $u_r = c/r$,
+  $u_\phi = c_1(1/r - r^{(c/\nu)+1})$ for $c < -2\nu$.
+- Introduction, two questions. The first: do the equations have a unique solution? The second:
+  "how satisfactory is the description of real flows given by the solutions of these equations?"
+- Introduction, the scapegoat. The Navier--Stokes model "had to serve as a scapegoat, answering for
+  all the accumulated absurdities of the theory of ideal fluids".
+- Introduction, two paradoxes. Poiseuille flow is the only symmetric solution in a pipe for every
+  Reynolds number, and Couette flow is the same. But experiments show them only below a critical
+  value.
+- Introduction, the observed flows. "In both cases, it is not known whether the Navier--Stokes
+  equations have solutions for large $R$ which correspond to the observed flows."
 - Introduction, footnote. "The inadequacy of this explanation of the paradoxes cited above may be
   seen by noting that the size of the critical value of $R$ depends on the conditions of the
   experiment, and can be considerably increased by performing the experiment very carefully."
-- Introduction. "If a large force $f$ acts on the fluid for an extended interval of time, then the
-  quantities $D^m_x v_k$ ... can become so large that the assumption that they are comparatively
-  small, made in deriving the Navier--Stokes equations from the statistical Maxwell--Boltzmann
-  equations, will no longer be satisfied, just as other assumptions of the Stokes theory, i.e.
-  the assumption that the kinematic viscosity and the thermal regime are constant, will be far
-  from valid. Because of this, it is hardly possible to explain the transition from laminar to
-  turbulent flows within the framework of the classical Navier--Stokes theory." Bears directly on
-  the research paper's thesis and on the forced construction: Ladyzhenskaya names the constant
-  viscosity and the constant thermal regime as assumptions that fail when a large force acts for a
-  long time, the forced construction's situation.
-- Introduction. "We call the reader's attention to the following three problems": unique
-  solvability in the large in three dimensions; stationary problems in multiply connected regions;
-  and whether solutions tend to those of an ideal fluid as $\nu \to 0$.
-- Chapter 1. Function spaces; Lemmas 1 to 3 (Ladyzhenskaya's inequalities, among them
-  $\int u^4 \le 4(\int u^2)^{1/2}(\int|\nabla u|^2)^{3/2}$ in three dimensions); the constants do not
-  depend on the size of the domain. §2: $L_2(\Omega) = G(\Omega) \oplus \mathring J(\Omega)$,
+- Introduction, a large force. "If a large force $f$ acts on the fluid for an extended interval of
+  time, then the quantities $D^m_x v_k$ ... can become so large that the assumption that they are
+  comparatively small, made in deriving the Navier--Stokes equations from the statistical
+  Maxwell--Boltzmann equations, will no longer be satisfied, just as other assumptions of the
+  Stokes theory, i.e. the assumption that the kinematic viscosity and the thermal regime are
+  constant, will be far from valid."
+- Introduction, the transition. "Because of this, it is hardly possible to explain the transition
+  from laminar to turbulent flows within the framework of the classical Navier--Stokes theory."
+- Introduction, what it bears on. Bears directly on the research paper's thesis and on the forced
+  construction. Ladyzhenskaya names the constant viscosity and the constant thermal regime as
+  assumptions that fail when a large force acts for a long time. That is the situation of the
+  forced construction.
+- Introduction, three problems. "We call the reader's attention to the following three problems".
+  The first is unique solvability in the large in three dimensions. The second is stationary
+  problems in multiply connected regions. The third is whether solutions go to those of an ideal
+  fluid as $\nu \to 0$.
+- Chapter 1. Function spaces, and Lemmas 1 to 3, which are Ladyzhenskaya's inequalities. Among them
+  is $\int u^4 \le 4(\int u^2)^{1/2}(\int|\nabla u|^2)^{3/2}$ in three dimensions. The constants
+  do not depend on the size of the domain. §2: $L_2(\Omega) = G(\Omega) \oplus \mathring J(\Omega)$,
   gradients and solenoidal fields. §3: Riesz and the Leray--Schauder principle.
 - Chapter 2, opening. "In all cases considered here, the only important assumption is that a
   system of coordinates can be chosen in which the domain $\Omega$ filled by the fluid does not
-  change"; "we set the density of the fluid equal to 1, and we assume that the kinematic viscosity
-  $\nu$ is constant." The wall condition is "the adhesion condition".
-- Chapter 2, §§1 to 4. The linear Stokes problem: generalized solutions by Riesz's theorem, unique,
-  with second derivatives where $f$ allows; exterior problems; plane flows and the Stokes paradox
-  (no solution of the plane problem past an obstacle vanishing at the body and tending to a given
-  velocity at infinity); the operator $\tilde\Delta$ is self-adjoint, negative-definite, with
-  discrete spectrum in a bounded domain.
+  change".
+- Chapter 2, opening, density and viscosity. "we set the density of the fluid equal to 1, and we
+  assume that the kinematic viscosity $\nu$ is constant." The wall condition is "the adhesion
+  condition".
+- Chapter 2, §§1 to 4. The linear Stokes problem, with generalized solutions by Riesz's theorem.
+  They are unique, and have second derivatives where $f$ allows. Then exterior problems, and plane
+  flows with the Stokes paradox. In that paradox, no solution of the plane problem past an obstacle
+  is zero at the body and goes to a given velocity at infinity. In a bounded domain, the operator
+  $\tilde\Delta$ is self-adjoint and negative-definite, with a discrete spectrum.
 - Chapter 2, §5, "The Positivity of the Pressure". The system "determines the pressure $p(x)$ to
-  within an arbitrary additive constant." The pressure need be neither bounded nor of one sign: for
+  within an arbitrary additive constant." The pressure need not be bounded or of one sign. For
   $f \in L_2$, $p + \mathrm{const}$ "will in fact neither be bounded in absolute value nor have
-  constant sign". "It is reasonable to relinquish the requirement that $p(x)$ (or, more exactly,
-  $p(x) + \mathrm{const}$) be positive at every point; instead, we replace the physical
-  requirement that the pressure be non-negative by the requirement that the integrals $\int_\Sigma
-  |p|\,dS$ be bounded over two-dimensional surfaces $\Sigma$." "Actually, the integrals $\int_\Sigma
-  p\,dS$ only have physical meaning for areas $\Sigma$ whose sizes are not less than a certain
-  positive number (stipulated by the limits of accuracy of measurement and by the discreteness of
-  the liquid medium)." Bears on Proposition 13 (the pressure has no level) and on the averaged-fluid
-  chapter: the source says the pressure of the equation has meaning only as an average over an area
-  above a size set by measurement and by the molecules.
-- Chapter 3. Hydrodynamical potentials (Odqvist, Lichtenstein): the fundamental solution of the
-  Stokes system by Fourier transform, volume and layer potentials, integral equations, Green's
-  function, estimates in $W^2_2$.
-- Chapter 4. The linear nonstationary problem: generalized solutions, uniqueness, energy
-  inequality, smoothness, behavior as $t \to \infty$ (Theorem 7: decay in a bounded domain when
-  $\int\|f\|$ converges), Fourier series, the vanishing viscosity limit for the linear problem
-  (Theorem 9), and the Cauchy problem (Theorem 10). In §2, (27): the Green's tensor of the linear
-  Cauchy problem has pressure $p^k(x,t) = -\partial_{x_k}(1/4\pi|x|)\,\delta(t)$, a pressure
-  concentrated at the instant of the force and spread over all of space at once. Bears on
-  Proposition 12 of the research paper: the source writes down the instantaneous pressure.
+  constant sign".
+- Chapter 2, §5, the requirement. "It is reasonable to relinquish the requirement that $p(x)$ (or,
+  more exactly, $p(x) + \mathrm{const}$) be positive at every point; instead, we replace the
+  physical requirement that the pressure be non-negative by the requirement that the integrals
+  $\int_\Sigma |p|\,dS$ be bounded over two-dimensional surfaces $\Sigma$."
+- Chapter 2, §5, the meaning. "Actually, the integrals $\int_\Sigma p\,dS$ only have physical
+  meaning for areas $\Sigma$ whose sizes are not less than a certain positive number (stipulated by
+  the limits of accuracy of measurement and by the discreteness of the liquid medium)."
+- Chapter 2, §5, what it bears on. Bears on Proposition 13 (the pressure has no level) and on the
+  averaged-fluid chapter. The source says that the pressure of the equation has a meaning only as
+  an average over an area. The area must be above a size that measurement and the molecules set.
+- Chapter 3. Hydrodynamical potentials (Odqvist, Lichtenstein). The fundamental solution of the
+  Stokes system by the Fourier transform. Volume and layer potentials, integral equations, Green's
+  function, and estimates in $W^2_2$.
+- Chapter 4. The linear nonstationary problem: generalized solutions, uniqueness, the energy
+  inequality, smoothness, and the behavior as $t \to \infty$. Theorem 7 gives decay in a bounded
+  domain when $\int\|f\|$ converges. Then Fourier series, and the limit of zero viscosity for the
+  linear problem (Theorem 9). Last, the Cauchy problem (Theorem 10).
+- Chapter 4, §2, (27). The Green's tensor of the linear Cauchy problem has the pressure
+  $p^k(x,t) = -\partial_{x_k}(1/4\pi|x|)\,\delta(t)$. This pressure comes at the instant of the
+  force, and goes to all of space at once. Bears on Proposition 12 of the research paper: the
+  source writes down the instantaneous pressure.
 - Chapter 5, opening. Stationary problems "have at least one laminar solution for arbitrary
-  Reynolds numbers" when the flux through each boundary component vanishes. "In the small",
-  uniqueness for bounded domains is due to Lichtenstein and Odqvist, for unbounded to Leray and
-  Finn. Method: Riesz's theorem and the Leray--Schauder principle; Theorem 1 of §1 for bounded
-  domains with zero boundary data.
-- Chapter 5, §§1 to 6. Existence of a generalized solution for any force (Theorem 1); uniqueness
-  only when $2\sqrt3\,\mu_1^{-1/4}\nu^{-2}|f| < 1$, a small Reynolds number (Theorem 2); unbounded
-  domains (Theorem 3); nonzero boundary data with zero flux through each boundary component
-  (Theorem 4); flow past obstacles (Theorem 5); smoothness of the generalized solutions has "the
-  same local character as for Laplace's operator" (Theorems 6, 7); uniform convergence to the
-  velocity at infinity (Theorem 8). "It is not clear whether the nonlinear boundary value problem is
-  solvable 'in the large'" when only the total flux vanishes.
+  Reynolds numbers" when the flux through each part of the boundary is zero. Lichtenstein and
+  Odqvist give uniqueness "In the small" for bounded domains, and Leray and Finn for unbounded
+  domains. The method is Riesz's theorem and the Leray--Schauder principle. Theorem 1 of §1 is for
+  bounded domains with zero boundary data.
+- Chapter 5, §§1 to 6. A generalized solution exists for any force (Theorem 1). It is unique only
+  when $2\sqrt3\,\mu_1^{-1/4}\nu^{-2}|f| < 1$, a small Reynolds number (Theorem 2). Then unbounded
+  domains (Theorem 3). Then boundary data that are not zero, with zero flux through each part of
+  the boundary (Theorem 4). Then flow past obstacles (Theorem 5).
+- Chapter 5, smoothness. The smoothness of the generalized solutions has "the same local character
+  as for Laplace's operator" (Theorems 6, 7). Theorem 8 gives uniform convergence to the velocity
+  at infinity. When only the total flux is zero, "It is not clear whether the nonlinear boundary
+  value problem is solvable 'in the large'".
 - Chapter 6, §1. "If all the data of the problem are independent of one of the coordinates ...
   then the problem has a unique solution 'in the large', i.e. at all instants of time, with no
   restrictions whatsoever on the smallness of $f$, $a$ or the domain. The same is true in the
@@ -667,86 +682,104 @@ pages to a sheet. This is the third of the sources Lienstromberg, Schiffer and S
   the problem has a unique solution for all $t \ge 0$ under the condition that the forces $f$ are
   derivable from a potential and that the 'generalized Reynolds number' is less than 1 at the
   initial instant of time. However, if these conditions are not met, then it has been proved only
-  that the problem has a unique solution for a certain time interval." Hopf's weak solutions exist
-  for all time, "but Hopf did not give the proof of uniqueness of these solutions and thereby did
-  not justify such extension of the notion of solution."
-- Chapter 6, §1. The statement "it has been proved that the problem has a unique solution" "can
-  have very different meanings depending on the function space in which one looks for the
-  solution"; "for every problem there are infinitely many 'generalized solutions', but they
-  coincide with the classical solution, if the latter exists." Bears on the workbook's status
-  table: what "proved" means depends on the space named.
-- Chapter 6, §1, Theorem 1. At most one generalized solution in her class (with $\int v^4\,dx$
-  bounded). §2, Lemmas 1 to 6: a priori estimates; Lemma 3 bounds solutions when the initial data
-  and forces are small against $\nu^3/\beta^2$; Lemma 4 gives a time $T_1$ set by the data for
-  large data; Lemma 5 gives estimates for all time in plane flows; Lemma 6 the same for axially
-  symmetric flows whose axis lies outside the domain.
-- Chapter 6, §3, Theorems 2 to 6. Existence by Galerkin: plane flows for all $t \ge 0$ (Theorem 2);
-  potential forces with small initial data for all $t$ (Theorem 3, condition (42) $\|v_x(x,0)\|
-  \cdot\|v_t(x,0)\| < \nu^3/\beta^2$); general data on an interval $0 \le t \le T_1$ (Theorem 5);
-  axial symmetry with the domain at a positive distance $\delta$ from the axis, for all $t$
-  (Theorem 6). Bears on the forced construction: her axisymmetric theorem needs the axis kept out
-  of the fluid; the forced construction's core sits on the axis.
-- Chapter 6, §§4 to 6. Generalized solutions are classical when $f$ is Hölder (Theorem 7);
-  Golovkin and Solonnikov's sharper results (Theorems 8, 9); stability for plane flows (Theorems 10
-  to 12). Hopf's weak solutions exist for all time (Theorem 13); footnote: "We have constructed an
-  example of nonuniqueness in this class of weak solutions for the Navier--Stokes equations for the
-  boundary conditions when on the boundary two components of $v$ and one component of $\mathrm{curl}
-  \,v$ are fixed", which "shows that the description of the class of uniqueness ... is precise".
-  Theorem 15: uniqueness among weak solutions in $L_{q,r}$ with $1/r + n/2q \le 1/2$ (the
-  Serrin--Prodi--Ladyzhenskaya class).
-- Chapter 6, §7. Vanishing viscosity: solved for plane flows; "for the initial-boundary-value
-  problem (1), the question is open even for plane flows."
-- Chapter 6, §8, Theorem 18. The Cauchy problem on all of space has, for all $t \ge 0$ and any
-  force in $L_{5/4} \cap L_2$, at least one weak solution with $v_t, v_{x_ix_j}, p_x$ in
-  $L_{5/4}$, "no restrictions concerning the smallness of $f$". Uniqueness is not claimed.
+  that the problem has a unique solution for a certain time interval."
+- Chapter 6, §1, Hopf. Hopf's weak solutions exist for all time, "but Hopf did not give the proof
+  of uniqueness of these solutions and thereby did not justify such extension of the notion of
+  solution."
+- Chapter 6, §1, what "proved" means. The statement "it has been proved that the problem has a
+  unique solution" "can have very different meanings depending on the function space in which one
+  looks for the solution". Also: "for every problem there are infinitely many 'generalized
+  solutions', but they coincide with the classical solution, if the latter exists."
+- Chapter 6, §1, what it bears on. Bears on the workbook's status table: what "proved" means
+  depends on the space that the claim names.
+- Chapter 6, §1, Theorem 1. At most one generalized solution in her class, with $\int v^4\,dx$
+  bounded. §2, Lemmas 1 to 6, give a priori estimates. Lemma 3 bounds solutions when the initial
+  data and the forces are small against $\nu^3/\beta^2$. For large data, Lemma 4 gives a time
+  $T_1$ that the data set. Lemma 5 gives estimates for all time in plane flows. Lemma 6 does the
+  same for axially symmetric flows whose axis is outside the domain.
+- Chapter 6, §3, Theorems 2 to 6. Existence by Galerkin. Plane flows have it for all $t \ge 0$
+  (Theorem 2). Potential forces with small initial data have it for all $t$ (Theorem 3, condition
+  (42) $\|v_x(x,0)\|\cdot\|v_t(x,0)\| < \nu^3/\beta^2$). General data have it on an interval
+  $0 \le t \le T_1$ (Theorem 5). Axial symmetry, with the domain at a positive distance $\delta$
+  from the axis, has it for all $t$ (Theorem 6).
+- Chapter 6, §3, what it bears on. Bears on the forced construction. Her axisymmetric theorem needs
+  the axis kept out of the fluid. The core of the forced construction sits on the axis.
+- Chapter 6, §§4 to 6. Generalized solutions are classical when $f$ is Hölder (Theorem 7).
+  Golovkin and Solonnikov give sharper results (Theorems 8, 9). Plane flows are stable (Theorems 10
+  to 12). Hopf's weak solutions exist for all time (Theorem 13).
+- Chapter 6, a footnote on uniqueness. "We have constructed an example of nonuniqueness in this
+  class of weak solutions for the Navier--Stokes equations for the boundary conditions when on the
+  boundary two components of $v$ and one component of $\mathrm{curl} \,v$ are fixed". The footnote
+  "shows that the description of the class of uniqueness ... is precise". Theorem 15 gives
+  uniqueness among weak solutions in $L_{q,r}$ with $1/r + n/2q \le 1/2$, the
+  Serrin--Prodi--Ladyzhenskaya class.
+- Chapter 6, §7. The limit of zero viscosity is solved for plane flows. But "for the
+  initial-boundary-value problem (1), the question is open even for plane flows."
+- Chapter 6, §8, Theorem 18. Take the Cauchy problem on all of space, for all $t \ge 0$, and any
+  force in $L_{5/4} \cap L_2$. It has at least one weak solution with $v_t, v_{x_ix_j}, p_x$ in
+  $L_{5/4}$, "no restrictions concerning the smallness of $f$". The theorem does not claim
+  uniqueness.
 - Supplement, "New Equations for the Description of the Motion of Viscous Incompressible Fluids".
-  Systems (1) to (3): the viscosity $\nu(v_x) = \nu_0 + \nu_1\int v_x^2$, or a stress $T_{ik}$ with
-  $|T| \le c(1 + |\hat v|^{2\mu})|\hat v|$, $\mu \ge 1/4$, or its special case $(\nu_2 + \nu_3|\hat
-  v|^2)v_{ik}$. "Many advantages suggest the use of one of the following systems." "The motion of
-  continuous media is described by" $\rho\,dv/dt = \mathrm{div}\,T + \rho f$, with Stokes's
-  postulates giving $T = -pE + \beta D + \gamma D^2$ (citing Serrin, Handbuch der Physik VIII/1).
-  "The analysis of Maxwell--Boltzmann statistical equations yields further indications about the
-  form and properties of the $T_{ik}$ functions and corroborates that the conditions (1)--(3) for
-  many collision models are natural." Theorem 1: unique generalized solutions for any data,
-  classical when $f$ is Hölder and $S$ smooth. Theorem 2: unique and stable on any finite interval.
-  Stationary problems are solvable "in the large", and the zero flux across each boundary
-  component is not needed, only across the whole boundary. "The proofs largely repeat the
-  arguments used in chapter 6. But there is one essential difference in them which is connected
-  with the nonlinear principal parts": the energy norm of the new system is stronger than that of
-  Navier--Stokes, so the quantity $T$ in (11) "is arbitrary, and need not be small".
+  Three systems, (1) to (3). The first has the viscosity $\nu(v_x) = \nu_0 + \nu_1\int v_x^2$. The
+  second has a stress $T_{ik}$ with $|T| \le c(1 + |\hat v|^{2\mu})|\hat v|$, $\mu \ge 1/4$. The
+  third is its special case $(\nu_2 + \nu_3|\hat v|^2)v_{ik}$. "Many advantages suggest the use of
+  one of the following systems."
+- Supplement, the general law. "The motion of continuous media is described by"
+  $\rho\,dv/dt = \mathrm{div}\,T + \rho f$. Stokes's postulates give $T = -pE + \beta D + \gamma
+  D^2$. She cites Serrin, Handbuch der Physik VIII/1.
+- Supplement, statistics. "The analysis of Maxwell--Boltzmann statistical equations yields further
+  indications about the form and properties of the $T_{ik}$ functions and corroborates that the
+  conditions (1)--(3) for many collision models are natural."
+- Supplement, the theorems. Theorem 1 gives unique generalized solutions for any data. They are
+  classical when $f$ is Hölder and $S$ is smooth. Theorem 2 gives a unique, stable solution on any
+  finite interval. Stationary problems are solvable "in the large". They need zero flux across the
+  whole boundary only, not across each part of it.
+- Supplement, the difference from chapter 6. "The proofs largely repeat the arguments used in
+  chapter 6. But there is one essential difference in them which is connected with the nonlinear
+  principal parts". The energy norm of the new system is stronger than that of Navier--Stokes.
+  Thus the quantity $T$ in (11) "is arbitrary, and need not be small".
 - Comments, chapter 5. Leray's 1933 a priori estimates "essentially solved the problem of the
-  existence of laminar flows for any Reynolds number", but Leray "did not state this explicitly in
-  his later publications", and "it was thought until very recently (at least in the USSR) that the
-  problem of the existence of laminar flows for any Reynolds number was still open", and "[m]any
-  of the hydrodynamicists and mathematicians concerned with this problem were convinced that
-  laminar flows did not exist for arbitrary Reynolds numbers. This conviction was based on numerous
-  experiments, which always showed that the flow was turbulent for large Reynolds numbers.
-  However, it follows from the results of chapter 5 that the cause of this effect is not that the
-  solution does not exist, but ... that it is unstable, and possibly non-unique." Bears on the
-  research paper's thesis and on transitivity (I9): the observed flow is the stable solution of the
-  equation, one of several it has.
-- Additional comments. "As before, this problem remains open": unique solvability in the large of
-  the general nonstationary problem. Yudovich proved periodic solutions exist for periodic forces;
-  Prodi and Lions defined weak solutions with $\int v^4$ bounded in three dimensions; Finn proved
-  unique stationary flow past a body for small data. On the limit of the viscosity $\nu$ tending to zero: "one
-  does not find any ... mathematical solution even for two-dimensional problems if
-  boundaries are present." References run to 132 items and include Leray's three 1933--1934
-  papers, Hopf (1950--51), Odqvist (1930) and Serrin's Handbuch article (1963).
-- Comments, chapter 4. The works of Dolidze on the nonstationary problem "are ... in
-  error", taking the linear operator to behave as the heat operator.
+  existence of laminar flows for any Reynolds number". But Leray "did not state this explicitly in
+  his later publications".
+- Comments, chapter 5, the belief. "it was thought until very recently (at least in the USSR) that
+  the problem of the existence of laminar flows for any Reynolds number was still open". And
+  "[m]any of the hydrodynamicists and mathematicians concerned with this problem were convinced
+  that laminar flows did not exist for arbitrary Reynolds numbers. This conviction was based on
+  numerous experiments, which always showed that the flow was turbulent for large Reynolds
+  numbers."
+- Comments, chapter 5, the cause. "However, it follows from the results of chapter 5 that the cause
+  of this effect is not that the solution does not exist, but ... that it is unstable, and possibly
+  non-unique."
+- Comments, chapter 5, what it bears on. Bears on the research paper's thesis and on transitivity
+  (I9). The flow that experiments show is the stable solution of the equation, one of several that
+  it has.
+- Additional comments. "As before, this problem remains open": the unique solvability in the large
+  of the general nonstationary problem. Yudovich proved that periodic solutions exist for periodic
+  forces. Prodi and Lions defined weak solutions with $\int v^4$ bounded in three dimensions. Finn
+  proved unique stationary flow past a body for small data.
+- Additional comments, zero viscosity. For the limit as the viscosity $\nu$ goes to zero: "one does
+  not find any ... mathematical solution even for two-dimensional problems if boundaries are
+  present."
+- Additional comments, references. There are 132 of them. They include Leray's three papers of
+  1933--1934, Hopf (1950--51), Odqvist (1930) and Serrin's Handbuch article (1963).
+- Comments, chapter 4. The works of Dolidze on the nonstationary problem "are ... in error". They
+  take the linear operator to behave as the heat operator.
 
 What changes. The research paper's sentence that "Ladyzhenskaya's papers were not read for this
-chapter" no longer holds: the 1967 Trudy paper, the 1968 LOMI paper on modifications and the book
-are read, and the 1968 LOMI paper on axial symmetry as well. Three findings for the research paper.
-First, the introduction of the book states the thesis of the chapter on dropped terms in its own
-words: when a large force acts for a long time, the derivatives grow until the assumptions of the
-Maxwell--Boltzmann derivation fail, "just as other assumptions of the Stokes theory, i.e. the
-assumption that the kinematic viscosity and the thermal regime are constant, will be far from
-valid." Second, the 1968 modifications paper derives the regularizing viscosity from the dropped
-temperature coupling, which is Propositions 3 and 4 run forward to a regular equation. Third, the
-book's §5 of chapter 2 holds that the pressure has physical meaning only as an average over an
-area above a size set by measurement and the discreteness of the liquid, which belongs beside
-Proposition 13 and the averaged-fluid chapter.
+chapter" no longer holds. A reader read the 1967 Trudy paper, the 1968 LOMI paper on
+modifications, and the book. A reader also read the 1968 LOMI paper on axial symmetry.
+
+There are three findings for the research paper. First, the book's introduction states the thesis
+of the chapter on dropped terms in its own words. When a large force acts for a long time, the
+derivatives grow until the assumptions of the Maxwell--Boltzmann derivation fail, "just as other
+assumptions of the Stokes theory, i.e. the assumption that the kinematic viscosity and the thermal
+regime are constant, will be far from valid."
+
+Second, the 1968 modifications paper derives the viscosity that regularizes the equation from the
+dropped temperature coupling. That is Propositions 3 and 4 run forward to a regular equation.
+Third, §5 of the book's chapter 2 holds that the pressure has a physical meaning only as an average
+over an area. The area must be above a size that measurement and the discreteness of the liquid
+set. This belongs beside Proposition 13 and the averaged-fluid chapter.
 
 ## Ladyzhenskaya, Zap. Nauchn. Sem. LOMI 7 (1968) 126--154
 
