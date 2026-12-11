@@ -69,28 +69,12 @@ static void references_row_draw(const GuiPaneCfg *args)
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
                    .color = GUI_FRAME_FADED(palette->text_2, frame->side_share), .clip = args->clip);
         x += twisty;
-        char digits[16];
-        VerbaLinea count = {digits, sizeof(digits), 0ULL};
-        mmgr_line_decimal(&count, row.count, 1u);
-        const int count_pad =
-            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_REFERENCES_COUNT_PAD);
-        const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
-                                       .size = GUI_REFERENCES_PLACE_SIZE, .text = digits, .length = count.at);
-        const int pill_width = (int)(width + 0.5f) + (2 * count_pad);
-        const int pill_height =
-            rect.height - (2 * EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 4));
-        const GuiRect pill = {rect.x + rect.width - pad - pill_width, rect.y + ((rect.height - pill_height) / 2),
-                              pill_width, pill_height};
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = pill, .other = args->clip),
-                   .radius = (unsigned int)(pill_height / 2),
-                   .color = GUI_FRAME_FADED(pointed ? palette->hover : palette->line, frame->side_share));
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
-                         .size = GUI_REFERENCES_PLACE_SIZE, .x_f32 = (float)(pill.x + count_pad), .text = digits,
-                         .length = count.at, .color = palette->text_2, .clip = rect);
+        const int pill_x =
+            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT, .clip = rect,
+                       .count = row.count, .color = pointed ? palette->hover : palette->line);
         const GuiRect text_clip =
             EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, pill.x - pad - rect.x, rect.height}, .other = args->clip);
+                       .one = (GuiRect){rect.x, rect.y, pill_x - pad - rect.x, rect.height}, .other = args->clip);
         (void)EMBED_CALL(gui_explorer_file.file_draw, GuiExplorerFileCfg, .pane = args, .x = x, .name = row.name,
                          .length = row.name_length, .folder = row.path, .folder_length = row.folder_length,
                          .color = text_color, .clip = text_clip);

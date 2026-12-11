@@ -150,8 +150,6 @@ static void problems_row_draw(const GuiPaneCfg *args)
                                                              .pixels = (int)GUI_PROBLEMS_WHERE_SIZE, .scale = scale);
     const unsigned int message_size = (unsigned int)EMBED_CALL(
         gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_PROBLEMS_MESSAGE_SIZE, .scale = scale);
-    const unsigned int count_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                             .pixels = (int)GUI_PROBLEMS_COUNT_SIZE, .scale = scale);
     const int pad =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PROBLEMS_PAD_LEFT, .scale = scale);
     const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PROBLEMS_GAP, .scale = scale);
@@ -168,35 +166,12 @@ static void problems_row_draw(const GuiPaneCfg *args)
         const int baseline =
             EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
                        .size = name_size, .top = rect.y, .pixel_height = rect.height);
-        char digits[24];
-        VerbaLinea count = {digits, sizeof(digits), 0ULL};
-        mmgr_line_decimal(&count, file->count, 1u);
-        const int count_pad =
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PROBLEMS_COUNT_PAD, .scale = scale);
-        const int count_width =
-            (int)(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
-                             .face = GUI_FACE_CODE, .size = count_size, .text = digits, .length = count.at) +
-                  0.5f) +
-            (2 * count_pad);
-        const int count_height =
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PROBLEMS_FILE_ROW - 8, .scale = scale);
-        const GuiRect badge = {rect.x + rect.width - pad - count_width, rect.y + ((rect.height - count_height) / 2),
-                               count_width, count_height};
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = badge, .other = on),
-                   .radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                      .pixels = GUI_PROBLEMS_COUNT_RADIUS, .scale = scale),
-                   .color = GUI_FRAME_FADED(args->palette->line, frame->side_share));
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_CODE, .size = count_size, .x_f32 = (float)(badge.x + count_pad),
-                         .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                         .face = GUI_FACE_CODE, .size = count_size, .top = badge.y,
-                                         .pixel_height = badge.height),
-                         .text = digits, .length = count.at,
-                         .color = GUI_FRAME_FADED(args->palette->text_2, frame->side_share), .clip = on);
+        const int badge_x =
+            EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PROBLEMS_PAD_LEFT, .clip = rect,
+                       .count = file->count, .color = args->palette->line);
         const GuiRect text_clip =
             EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, badge.x - gap - rect.x, rect.height}, .other = on);
+                       .one = (GuiRect){rect.x, rect.y, badge_x - gap - rect.x, rect.height}, .other = on);
         float x = (float)(rect.x + pad + arrow + gap);
         x = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                        .face = GUI_FACE_HEAD, .size = name_size, .x_f32 = x, .y = baseline, .text = file->name,

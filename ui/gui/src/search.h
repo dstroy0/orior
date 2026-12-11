@@ -16,13 +16,12 @@
 #include "pane.h"
 
 // the sizes in unscaled pixels: a choice's padding across, the gap between choices, and the radius of a choice's
-// corners. Also the report row, a count pill's padding, and the text sizes of the choices, the report and a line found.
-// Last, the bytes of a line that show before its match, where the match is past the lead
+// corners. Also the report row, and the text sizes of the choices, the report and a line found. Last, the bytes of a
+// line that show before its match, where the match is past the lead
 #define GUI_SEARCH_OPTION_PAD 5
 #define GUI_SEARCH_OPTION_GAP 2
 #define GUI_SEARCH_OPTION_RADIUS 2
 #define GUI_SEARCH_REPORT 20
-#define GUI_SEARCH_COUNT_PAD 6
 #define GUI_SEARCH_OPTION_SIZE 11u
 #define GUI_SEARCH_REPORT_SIZE 12u
 #define GUI_SEARCH_HIT_SIZE 12u
