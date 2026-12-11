@@ -9,8 +9,8 @@
 # mean of the ink over the uses is the ink of the piece, and the line at half of it is the outline.
 #
 # The outline splits at its corners. Each part between two corners is a line, or cubics within TOLERANCE of the
-# outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp. A piece
-# with more than EDGES edges takes a wider tolerance.
+# outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp. A
+# piece with more than EDGES edges takes a wider tolerance.
 from math import comb
 from multiprocessing import Pool
 

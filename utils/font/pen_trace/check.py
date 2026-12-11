@@ -8,8 +8,8 @@
 # printed ink. It also gives the move with the least error, in points of that grid and at most SHIFT points. A move
 # far from zero shows a shift between the outlines and the print.
 #
-# The sheet draws each glyph, COLUMNS to a row. It draws the print in gray and the outlines on the print in dark gray. It draws the
-# outlines off the print in red and the print outside the outlines in blue.
+# The sheet draws each glyph, COLUMNS to a row. It draws the print in gray and the outlines on the print in dark
+# gray. It draws the outlines off the print in red and the print outside the outlines in blue.
 from multiprocessing import Pool
 
 import numpy as np

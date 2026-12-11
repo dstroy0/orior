@@ -112,6 +112,25 @@ def pieces_of(name, lines, place=(0.0, 0.0, 1.0, 1.0)):
     return out
 
 
+def groups_of(words):
+    # The strokes of the words of an order, after `order` and before `source`. Each stroke is a list of the numbers
+    # of its pieces, and `+` joins two pieces of one stroke.
+    groups = []
+    for word in words:
+        if word == "source":
+            break
+        groups.append([int(number) for number in word.split("+")])
+    return groups
+
+
+def order_of(lines):
+    # The strokes of the first order of a block, or no stroke where the block has no order
+    for words in lines:
+        if words and words[0] == "order":
+            return groups_of(words[1:])
+    return []
+
+
 def used_by(name, lines, found=None):
     # The names of the components that the glyph `name` uses, at any depth
     found = set() if found is None else found
