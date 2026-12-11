@@ -784,81 +784,97 @@ set. This belongs beside Proposition 13 and the averaged-fluid chapter.
 ## Ladyzhenskaya, Zap. Nauchn. Sem. LOMI 7 (1968) 126--154
 
 *О модификациях уравнений Навье--Стокса для больших градиентов скоростей* (On modifications of
-the Navier--Stokes equations for large gradients of the velocities), MathNet.ru `znsl2239`. Read in
-the Russian from rendered page images, two pages to a sheet, 29 pages. This is the second of the
-three papers Lienstromberg, Schiffer and Schubert cite for the energy equality at large exponents.
+the Navier--Stokes equations for large gradients of the velocities), MathNet.ru `znsl2239`. A
+reader read it in the Russian, from page images two pages to a sheet, 29 pages. The quotes are the
+notes' translation. This is the second of the three papers that Lienstromberg, Schiffer and
+Schubert cite for the energy equality at large exponents.
 
 - Opening. "In this article I continue the discussion of replacing the Navier--Stokes equations by
-  others, somewhat more complicated, but having definite advantages", referring to her reports at
-  the 1966 Congress and the 1968 All-Union Congress of Mechanics in Moscow.
-- (1) to (3). A continuous medium obeys $\rho\,dv/dt = \mathrm{div}\,\mathcal{P} + \rho f$. "If one
-  accepts Stokes's postulates on the character of the dependence of $\mathcal{P}$ on the tensor of
+  others, somewhat more complicated, but having definite advantages".
+- Opening, her reports. She refers to her reports at the 1966 Congress and at the 1968 All-Union
+  Congress of Mechanics in Moscow.
+- (1) to (3). A continuous medium obeys $\rho\,dv/dt = \mathrm{div}\,\mathcal{P} + \rho f$.
+- (1) to (3), the stress. "If one accepts Stokes's postulates on the character of the dependence of $\mathcal{P}$ on the tensor of
   rates of deformation $\mathcal{D}$", the stress is $\mathcal{P} = \alpha E + \beta\mathcal{D} +
-  \gamma\mathcal{D}^2$ with $\alpha, \beta, \gamma$ scalar functions of the invariants. For an
-  incompressible fluid, $\mathcal{P} = -pE + \beta(\hat v^2, \det\mathcal{D})\mathcal{D} + \gamma
-  (\hat v^2, \det\mathcal{D})\mathcal{D}^2$. The function $p$ "is most often called the pressure
-  (by the analogy by which this pressure is connected with the pressure given by measuring
-  instruments)." Bears on Proposition 13: the pressure of the incompressible equations is named a
-  pressure by analogy with the measured one.
-- Conditions 1) to 3) on the stress $T_{ik}$: continuity, growth $|T| \le c(1 + |\hat v|^{2\mu})
-  |\hat v|$ with $\mu \ge 1/4$, coercivity, and monotonicity (3). Example (5): $T_{ik} = \beta(\hat
-  v^2)v_{ik}$, with "viscosity coefficient" $\beta(\tau)$ positive, increasing and between $C_1
-  \tau^\mu$ and $C_2\tau^\mu$ for large $\tau$.
+  \gamma\mathcal{D}^2$. Here $\alpha, \beta, \gamma$ are scalar functions of the invariants.
+- (1) to (3), the incompressible fluid. For an incompressible fluid,
+  $\mathcal{P} = -pE + \beta(\hat v^2, \det\mathcal{D})\mathcal{D} + \gamma
+  (\hat v^2, \det\mathcal{D})\mathcal{D}^2$.
+- (1) to (3), the pressure. The function $p$ "is most often called the pressure (by the analogy by
+  which this pressure is connected with the pressure given by measuring instruments)." Bears on
+  Proposition 13. The paper calls the pressure of the incompressible equations a pressure by
+  analogy with the measured one.
+- Conditions 1) to 3) on the stress $T_{ik}$. These are continuity, growth
+  $|T| \le c(1 + |\hat v|^{2\mu})|\hat v|$ with $\mu \ge 1/4$, coercivity, and monotonicity (3).
+  Example (5) is $T_{ik} = \beta(\hat v^2)v_{ik}$, with a "viscosity coefficient" $\beta(\tau)$.
+  It is positive and increases, and for large $\tau$ it lies between $C_1\tau^\mu$ and
+  $C_2\tau^\mu$.
 - The physical argument, (6) to (12). "Existing derivations of the equations of motion from the
   statistical Boltzmann equation give some indications for the choice of the function $\beta(\tau)$
-  for different models of collisions of gas molecules." These derivations give, for velocity and
-  temperature $T$, the system (6), (7): $v_t + v_kv_{x_k} - \partial_{x_k}(\mu v_{ik}) = -p_{x_i} +
-  f_i$ and $T_t + v_kT_{x_k} - \partial_{x_k}(\kappa T_{x_k}) - c\mu\hat v^2 = 0$, with $\mu$ and
-  $\kappa$ "the coefficients of viscosity and heat conduction, which depend in a definite way on $T$
-  (the form of this dependence is determined by the model of interaction between the molecules)";
-  "in most cases they increase monotonically as $T \to \infty$". With $\theta(T) = \int dT/\mu(T)$,
-  (8) $\theta_t + v_k\theta_{x_k} - c_1\mu\Delta\theta - 2c_1\mu'\mu\theta_x^2 - c\hat v^2 = 0$. On all
-  of space, (9): $\min\theta(x,0) + ct_1\min\hat v^2 \le \theta(x,t_1) \le \max\theta(x,0) +
-  ct_1\max\hat v^2$; in a bounded domain, (10), with boundary values. "These strictly derived
-  inequalities give some ground to accept that the dependence of $\theta$ on $\hat v^2$ has the
-  form" (11) $\theta = \nu_1(1 + \varepsilon\hat v^2)$, $\varepsilon \ll 1$. For hard spheres and
-  the quasi-Maxwellian model $\mu(T) = c_2\sqrt T$; $\mu = \tfrac{c_2^2}{2}\theta = \nu_0(1 +
-  \varepsilon\hat v^2)$. "Thus in these cases it seems natural to take the tensor $T_{ik}$ in the
-  form" (12) $T_{ik} = \nu_0(1 + \varepsilon\hat v^2)v_{ik}$.
+  for different models of collisions of gas molecules."
+- The physical argument, the system. For the velocity and the temperature $T$, these derivations
+  give the system (6), (7): $v_t + v_kv_{x_k} - \partial_{x_k}(\mu v_{ik}) = -p_{x_i} + f_i$ and
+  $T_t + v_kT_{x_k} - \partial_{x_k}(\kappa T_{x_k}) - c\mu\hat v^2 = 0$.
+- The physical argument, the coefficients. Here $\mu$ and $\kappa$ are "the coefficients of
+  viscosity and heat conduction, which depend in a definite way on $T$ (the form of this dependence
+  is determined by the model of interaction between the molecules)". The paper adds: "in most cases
+  they increase monotonically as $T \to \infty$".
+- The physical argument, the inequalities. With $\theta(T) = \int dT/\mu(T)$, (8) is
+  $\theta_t + v_k\theta_{x_k} - c_1\mu\Delta\theta - 2c_1\mu'\mu\theta_x^2 - c\hat v^2 = 0$. On
+  all of space, (9) is $\min\theta(x,0) + ct_1\min\hat v^2 \le \theta(x,t_1) \le
+  \max\theta(x,0) + ct_1\max\hat v^2$. In a bounded domain, (10) holds with the boundary values.
+- The physical argument, the form of $\theta$. "These strictly derived inequalities give some
+  ground to accept that the dependence of $\theta$ on $\hat v^2$ has the form" (11)
+  $\theta = \nu_1(1 + \varepsilon\hat v^2)$, $\varepsilon \ll 1$.
+- The physical argument, the tensor. For hard spheres and the quasi-Maxwellian model,
+  $\mu(T) = c_2\sqrt T$, and $\mu = \tfrac{c_2^2}{2}\theta = \nu_0(1 + \varepsilon\hat v^2)$. "Thus
+  in these cases it seems natural to take the tensor $T_{ik}$ in the form" (12)
+  $T_{ik} = \nu_0(1 + \varepsilon\hat v^2)v_{ik}$.
 - After (12). This tensor is "the simplest among all possible dependences (2) of $\mathcal{P}$ on
   $\mathcal{D}$ (if one does not count the linear dependence of $\mathcal{P}$ on $\mathcal{D}$
   leading to the Navier--Stokes equations) for which the dissipation function $\Phi =
-  (\beta\mathcal{D}:\mathcal{D} + \gamma\mathcal{D}^2:\mathcal{D}) > 0$". The system (13)
-  "differs from the Navier--Stokes system only by the term containing the small $\varepsilon$. For
-  it, unlike the Navier--Stokes system, one succeeds in proving unique solvability of
-  initial-boundary problems (and solvability of stationary boundary problems) for any Reynolds
-  numbers. The term containing $\varepsilon$ can be regarded as a kind of 'regularizer' of the
-  Navier--Stokes system, 'correcting' it when $|\hat v|$ becomes very large." Footnote: "One may
-  even take in (12) $\varepsilon = \varepsilon_1 t$, $\varepsilon_1 = \mathrm{const} > 0$."
-- Molecular repulsion as $1/r^\nu$ with $\nu = 12$ gives $\mu = c_3T^\lambda$, $\lambda = \tfrac12
-  + \tfrac{2}{11} = \tfrac{15}{22}$, and with (11) a tensor satisfying conditions 1) to 3).
-  "Other models known to me, together with (11), also lead to tensors $T$ satisfying conditions
-  1)--3)."
-- §1, Theorem I. Under 1) to 3), for initial data in $\mathring J(\Omega)$ and $f \in L_{2,1}(Q_T)$,
-  problem (4), (17) has a unique generalized solution, continuous in time in $L_2$. Bounded or
-  unbounded $\Omega$. Proof by Galerkin and monotonicity, as in the 1967 paper.
-- §1, end. For $f = f(x)$ in a bounded domain, $\|v(x,t)\| \le \|v(x,0)\|e^{-\nu t/c_\Omega} +
-  \tfrac{c_\Omega}{\nu}\|f\|(1 - e^{-\nu t/c_\Omega})$, "true for $\varepsilon \ge 0$ and $\mu \ge
-  0$, i.e. also for the Navier--Stokes equations".
+  (\beta\mathcal{D}:\mathcal{D} + \gamma\mathcal{D}^2:\mathcal{D}) > 0$".
+- After (12), the regularizer. The system (13) "differs from the Navier--Stokes system only by the
+  term containing the small $\varepsilon$. For it, unlike the Navier--Stokes system, one succeeds
+  in proving unique solvability of initial-boundary problems (and solvability of stationary
+  boundary problems) for any Reynolds numbers. The term containing $\varepsilon$ can be regarded as
+  a kind of 'regularizer' of the Navier--Stokes system, 'correcting' it when $|\hat v|$ becomes
+  very large."
+- After (12), a footnote. "One may even take in (12) $\varepsilon = \varepsilon_1 t$,
+  $\varepsilon_1 = \mathrm{const} > 0$."
+- Other molecular models. A molecular repulsion as $1/r^\nu$ with $\nu = 12$ gives
+  $\mu = c_3T^\lambda$, with $\lambda = \tfrac12 + \tfrac{2}{11} = \tfrac{15}{22}$. With (11), it
+  gives a tensor that meets conditions 1) to 3). "Other models known to me, together with (11),
+  also lead to tensors $T$ satisfying conditions 1)--3)."
+- §1, Theorem I. Take conditions 1) to 3), initial data in $\mathring J(\Omega)$, and
+  $f \in L_{2,1}(Q_T)$. Then problem (4), (17) has a unique generalized solution, continuous in
+  time in $L_2$. The theorem holds for a bounded and for an unbounded domain $\Omega$. The proof is
+  by Galerkin and monotonicity, as in the 1967 paper.
+- §1, end. Take $f = f(x)$ in a bounded domain. Then
+  $\|v(x,t)\| \le \|v(x,0)\|e^{-\nu t/c_\Omega} + \tfrac{c_\Omega}{\nu}\|f\|(1 - e^{-\nu t/c_\Omega})$,
+  "true for $\varepsilon \ge 0$ and $\mu \ge 0$, i.e. also for the Navier--Stokes equations".
 - §2, Theorem 2.1. Stationary problems are solvable in bounded and unbounded domains with any
   positive $\nu, \varepsilon, \mu$.
-- References: Serrin, *Mathematical foundations of classical fluid mechanics* (1963); Chapman and
-  Cowling, *The mathematical theory of non-uniform gases* (1960); Huang, *Statistical mechanics*
-  (1966); Uhlenbeck and Ford, *Lectures in statistical mechanics* (1965).
+- References. Serrin, *Mathematical foundations of classical fluid mechanics* (1963). Chapman and
+  Cowling, *The mathematical theory of non-uniform gases* (1960). Huang, *Statistical mechanics*
+  (1966). Uhlenbeck and Ford, *Lectures in statistical mechanics* (1965).
 
-What changes. This paper is the source the research paper's thesis has been missing. Ladyzhenskaya
-derives her modified viscosity from the coupling equation (1) drops: kinetic theory makes the
-viscosity rise with temperature, $\mu = c_2\sqrt T$ for hard spheres; the energy balance (7) with
-shear heating $c\mu\hat v^2$ makes the temperature rise with the rate of deformation, (9) proved
-on all of space; and together they give $\mu = \nu_0(1 + \varepsilon\hat v^2)$, the viscosity that
-grows with $|D|^2$. With that term kept, she proves unique solvability for every Reynolds number;
-for equation (1) it is open. The research paper's Propositions 3 and 4 (the dropped
-term $2\mu'(T)D\nabla T$ and the energy balance) and its section on a kept magnitude are, in
-this source, one argument: put the temperature back and the equation is regular. Two cautions
-stand beside it. For a gas $\mu$ rises with $T$; for water it falls, $(\ln\mu)' = -0.0245$ per
-kelvin at 20 °C (IAPWS R12-08), and her derivation then gives the opposite sign of $\varepsilon$,
-where her theorem does not apply. And she says the inequalities give "some ground" for (11), not a
-derivation of it.
+What changes. The research paper's thesis did not have this source until now. Ladyzhenskaya
+derives her modified viscosity from the coupling that equation (1) drops, in three steps. First,
+kinetic theory makes the viscosity rise with the temperature, $\mu = c_2\sqrt T$ for hard spheres.
+Second, the energy balance (7), with the shear heat $c\mu\hat v^2$, makes the temperature rise with
+the rate of deformation, which the paper proves as (9) on all of space. Third, the two together give
+$\mu = \nu_0(1 + \varepsilon\hat v^2)$, a viscosity that grows with $|D|^2$.
+
+With that term kept, she proves unique solvability for every Reynolds number. For equation (1),
+that is open. The research paper's Propositions 3 and 4, the dropped term $2\mu'(T)D\nabla T$ and
+the energy balance, make one argument in this source with its section on a kept magnitude. Put the
+temperature back, and the equation is regular.
+
+Two cautions stand beside it. For a gas, $\mu$ rises with $T$. For water it falls, with
+$(\ln\mu)' = -0.0245$ per kelvin at 20 °C (IAPWS R12-08). Her derivation then gives the opposite
+sign of $\varepsilon$, where her theorem does not apply. Also, she says that the inequalities give
+"some ground" for (11). She does not claim a derivation of it.
 
 ## Ladyzhenskaya, Zap. Nauchn. Sem. LOMI 7 (1968) 155--177
 
