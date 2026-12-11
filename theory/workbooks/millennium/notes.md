@@ -1057,11 +1057,13 @@ section on Gibbs below reads the first texts of vector analysis.
 
 "Arranged for the use of students in physics", marked "not published", from the archive.org scan
 `elementsvectora00gibb`, read from its optical text layer, 88 pages. The symbols of the scan do not
-survive; the words do, and the notes follow them.
+survive, but the words do, and the notes follow them.
 
 - Preface. The analysis is "such as are familiar under a slightly different form to students of
-  quaternions"; Gibbs does not need "the conception of the quaternion", only "a suitable notation
-  for those relations between vectors, or between vectors and scalars, which seem most important".
+  quaternions".
+- Preface, the notation. Gibbs does not need "the conception of the quaternion". He needs only "a
+  suitable notation for those relations between vectors, or between vectors and scalars, which
+  seem most important".
 - Chapter I, Nos. 1 to 41. Vectors, the direct product (the scalar product) and the skew product
   (the cross product), triple products, reciprocal systems of vectors, linear equations in a
   vector.
@@ -1070,52 +1072,59 @@ survive; the words do, and the notes follow them.
   divergence and $\nabla\times\omega$ its curl. No. 55: the divergence is "the rate of decrease of
   the density" of a substance whose flux is $\omega$, per unit volume, independent of the axes.
 - Nos. 57 to 61. The surface integral of a vector over a closed surface equals the volume integral
-  of its divergence; the line integral around a closed line equals the surface integral of its
-  curl. These are the identities the research paper's Proposition 1 uses, here as Gibbs states
-  them.
+  of its divergence. The line integral around a closed line equals the surface integral of its
+  curl. The research paper's Proposition 1 uses these identities, here as Gibbs states them.
 - Nos. 70 to 72. $\nabla\cdot\nabla$, the Laplacian. "$-\nabla\cdot\nabla u$, where $a$ is any
   infinitesimal scalar, evidently represents the excess of the value of the scalar function $u$ at
   the point considered above the average of its values at six points at the following vector
-  distances". "Maxwell has called $-\nabla\cdot\nabla u$ the concentration of $u$ ... which is
-  proportioned to the excess of the average value of the function in an infinitesimal spherical
-  surface above the value at the center." Bears on the averaged-fluid chapter: the viscous term
-  $\nu\Delta u$ is, in the words of the text that named it, the excess of the average of the
-  velocity on a small sphere over its value at the center. The term the equation keeps is itself
-  an average.
+  distances".
+- Nos. 70 to 72, Maxwell's name. "Maxwell has called $-\nabla\cdot\nabla u$ the concentration of
+  $u$ ... which is proportioned to the excess of the average value of the function in an
+  infinitesimal spherical surface above the value at the center."
+- Nos. 70 to 72, what the Laplacian bears on. Bears on the averaged-fluid chapter. Read in the words
+  of the text that named it, the viscous term $\nu\Delta u$ is an excess. It is the excess of the
+  average of the velocity on a small sphere over its value at the center. The term that the equation keeps is
+  itself an average.
 - Nos. 73 to 77. Integration by parts; Green's theorem and its generalization "due to Thomson".
-- Nos. 78 to 90. Uniqueness theorems: if $\nabla u = 0$ in a continuous space, $u$ is constant;
-  conditions at bounding surfaces and at infinite distances fix a function from its divergence and
-  curl. The minimum theorems of Thomson.
-- Nos. 91 to 104. Potentials, Newtonians, Laplacians and Maxwellians as operators; No. 98 splits
-  any vector function with a definite potential uniquely into a solenoidal and an irrotational
-  part: "there is only one way in which a vector function of position in space having a definite
-  potential can be thus divided". This is the decomposition the Leray projector and the research
-  paper's Proposition 12 rest on. "In space" means all of space; Gibbs needs the potential to be
-  "definite", that is, the function to decay at infinite distances.
-- No. 100. Infinite values confined to surfaces, lines or points can contribute finite amounts to
-  a volume integral; "such cases are easily treated by substituting for the surface, line, or point,
-  a very thin shell, or filament, or a solid very small in all dimensions, within which the
+- Nos. 78 to 90. Uniqueness theorems: if $\nabla u = 0$ in a continuous space, $u$ is constant.
+  Conditions at the surfaces that bound the space and at infinite distances fix a function from its
+  divergence and curl. Then the minimum theorems of Thomson.
+- Nos. 91 to 104. Potentials, Newtonians, Laplacians and Maxwellians as operators. No. 98 splits
+  each vector function with a definite potential into a solenoidal and an irrotational part, in
+  one way only.
+- Nos. 91 to 104, the one way. "there is only one way in which a vector function of position in
+  space having a definite potential can be thus divided".
+- Nos. 91 to 104, what the split bears on. The Leray projector and the research paper's
+  Proposition 12 rest on this decomposition. "In space" means all of space. Gibbs needs the
+  potential to be "definite": the function must decay at infinite distances.
+- No. 100. Infinite values on surfaces, lines or points can give finite amounts to a volume
+  integral.
+- No. 100, such cases. "such cases are easily treated by substituting for the surface, line, or
+  point, a very thin shell, or filament, or a solid very small in all dimensions, within which the
   function may be supposed to have a very large value."
 - Chapter III, Nos. 105 to 121. Linear vector functions and dyadics: "any linear vector function
   may be expressed by means of a dyadic". The rate of strain $D$ and the stress $\sigma$ of the
   research paper are dyadics in this sense.
-- Nos. 135 to 158. Every self-conjugate dyadic is $ai i + bjj + ckk$ on three perpendicular axes;
-  every dyadic splits into a self-conjugate part and a rotation part (No. 137). "Rotations and
-  Strains": a pure strain is a right tensor; every homogeneous strain is a pure strain and a
-  rotation (No. 150). This is the split of $\nabla u$ into the rate of strain $D$ and the spin
-  that Stokes made in his Art. 2, in Gibbs's notation.
-- Chapter IV, No. 159. $\nabla\omega$ for a vector function is a dyadic, "the nine differential
+- Nos. 135 to 158. Each self-conjugate dyadic is $ai i + bjj + ckk$ on three perpendicular axes.
+  Each dyadic splits into a self-conjugate part and a rotation part (No. 137).
+- Nos. 135 to 158, "Rotations and Strains". A pure strain is a right tensor. Each homogeneous strain
+  is a pure strain and a rotation (number 150). This is the split of $\nabla u$ into the rate of
+  strain $D$ and the spin, which Stokes made in his article 2, in Gibbs's notation.
+- Chapter IV, No. 159. For a vector function, $\nabla\omega$ is a dyadic, "the nine differential
   coefficients of the three components". Nos. 164 and 165 extend the integral theorems to dyadics.
-- Chapter V. Exponential, sine and cosine of a dyadic; No. 185: "a flux which is a linear function
-  of the position-vector is called a homogeneous-strain-flux".
-- Note on bivector analysis. Complex vectors; "a circular bivector" satisfies $r\cdot r = 0$ with
-  $r \ne 0$, "as in the analysis of real vectors" this cannot be concluded.
+- Chapter V. The exponential, sine and cosine of a dyadic. No. 185: "a flux which is a linear
+  function of the position-vector is called a homogeneous-strain-flux".
+- Note on bivector analysis. Complex vectors. For "a circular bivector", $r\cdot r = 0$ with
+  $r \ne 0$. Thus $r\cdot r = 0$ does not give $r = 0$, "as in the analysis of real vectors".
 
-What changes. The research paper says the first texts of vector analysis were not read. Gibbs's
-*Elements* is now read; Heaviside is not obtained. Two things bear on the research paper: the
-Laplacian of the viscous term is, in Gibbs's words, an excess over an average on a small sphere;
-and the split into solenoidal and irrotational parts is unique only on all of space, with decay at
-infinity: the setting without a box.
+What changes. The research paper said that no reader read the first texts of vector analysis. A
+reader has now read Gibbs's *Elements*, and the research paper cites it in
+`theory/theory/millennium/chapters/chapter_discarded_terms.tex`. Heaviside's text is still not
+obtained.
+
+Two things bear on the research paper. First, in Gibbs's words, the Laplacian of the viscous term
+is an excess over an average on a small sphere. Second, the split into solenoidal and irrotational
+parts is unique only on all of space, with decay at infinity. That is the setting with no box.
 
 ## Stokes, Trans. Camb. Phil. Soc. 8 (1845) 287--319
 
