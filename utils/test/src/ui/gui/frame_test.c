@@ -199,6 +199,26 @@ int program_main(int word_count, char **words)
     cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - GUI_SCROLLBAR_STANDOFF, whole.height - 10) &&
                   EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.split),
               "split off, the editor has its rectangle back and the split has none");
+    // Tabs down the side: the column takes GUI_TABS_COLUMN left of the editor, the inside's whole height. The row above
+    // the editor has no height, and the editor rises to the inside's top. While the editor splits, the column narrows
+    // to its marks. Off, the row is back as it was
+    const GuiRect row_tabs = frame.tabs;
+    const GuiRect row_editor = frame.editor;
+    EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    cli_check(same(frame.tabs, frame.inside.x, frame.inside.y, GUI_TABS_COLUMN, frame.inside.height) &&
+                  (frame.editor.x == frame.inside.x + GUI_TABS_COLUMN) && (frame.editor.y == frame.inside.y) &&
+                  (frame.editor.width == row_editor.width - GUI_TABS_COLUMN) &&
+                  (frame.tabs_row.height == frame.inside.height) && (frame.tabs_left == 0),
+              "tabs down the side are a column left of the editor, and the editor takes the row's height");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_RIGHT);
+    cli_check((frame.tabs.width == GUI_TABS_COLUMN_NARROW) && (frame.editor.x == frame.inside.x + GUI_TABS_COLUMN_NARROW),
+              "while the editor splits, the column narrows to its marks");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_OFF);
+    cli_check(frame.tabs.width == GUI_TABS_COLUMN, "and with the split off it is whole again");
+    EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 0);
+    cli_check(same(frame.tabs, row_tabs.x, row_tabs.y, row_tabs.width, row_tabs.height) &&
+                  same(frame.editor, row_editor.x, row_editor.y, row_editor.width, row_editor.height),
+              "the tabs back in their row put the editor back under it");
 
     EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = 240);
     cli_check(

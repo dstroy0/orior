@@ -75,6 +75,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "float",
                                                   "strip-edge",
                                                   GUI_WINDOW_SYSTEM_TITLE_KEY,
+                                                  GUI_WINDOW_SIDE_TABS_KEY,
                                                   "solo",
                                                   CLI_POOL_BUDGET_KEY,
                                                   "find-slow-plugin",
@@ -364,6 +365,20 @@ int window_view_run(const GuiWindowCtx *args)
         window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SYSTEM_TITLE_KEY,
                    .value = window->system_title ? "true" : "false");
+        window->pending = 1;
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SIDE_TABS_KEY))
+    {
+        // the tabs go to the column left of the editor, or back to the row above it, each scrolled to the tab shown
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = window->frame.tabs_down);
+        EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        window->tabs_displayed_seen = -2;
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SIDE_TABS_KEY, .value = on ? "true" : "false");
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
         window->pending = 1;
         return 1;
     }

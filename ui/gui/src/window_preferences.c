@@ -1376,6 +1376,11 @@ void window_setting_apply(const GuiWindowCtx *args)
         // the window makes the strip's claim as it begins
         window->strip_edge = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SIDE_TABS_KEY))
+    {
+        EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &window->frame,
+                   .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
         // the view's thread orders the system's decorations before the first frame shows

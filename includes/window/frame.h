@@ -38,6 +38,10 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 #define GUI_TABS_HEIGHT 31
 // the pixels between the work's border line and the tabs row under it: the beads stay clear of the line
 #define GUI_TABS_GAP 3
+// The width of the column of tabs down the side, in the pixels of the page. While the editor splits, the column
+// narrows to its tabs' marks alone
+#define GUI_TABS_COLUMN 220
+#define GUI_TABS_COLUMN_NARROW 36
 #define GUI_MAP_WIDTH 84
 #define GUI_WORK_PAD_TOP 2
 #define GUI_WORK_PAD_RIGHT 2
@@ -207,6 +211,9 @@ typedef struct
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
 //     number of pixels of the side_menu left of the row. The window sets it, and the layout does not change it.
+//   - whether the tabs go down the side, View's Tabs Down the Side. The tabs are then a column left of the editor, in
+//     place of the row above it. `tabs` and `tabs_row` are the column, and `tabs_left` counts the pixels of the column's
+//     tabs above it. The column narrows to the tabs' marks while the editor splits.
 typedef struct
 {
     unsigned int width;
@@ -262,6 +269,7 @@ typedef struct
     GuiRect tabs_row;
     int tabs_share;
     int tabs_left;
+    int tabs_down;
     GuiRect map_whole;
     int side_away;
     GuiRect side_pane;
@@ -306,6 +314,8 @@ void gui_frame_right(const GuiFrameDisplayedCfg *args);
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with the window's controls shown where `displayed` is 1, else hidden
 void gui_frame_controls(const GuiFrameDisplayedCfg *args);
+// the parts positioned again with the tabs down the side where `displayed` is 1, else in the row above the editor
+void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
 void gui_frame_solo(const GuiFrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
@@ -383,9 +393,11 @@ typedef struct
     void (*right)(const GuiFrameDisplayedCfg *args);
     void (*toolbar)(const GuiFrameDisplayedCfg *args);
     void (*controls)(const GuiFrameDisplayedCfg *args);
+    void (*tabs_down)(const GuiFrameDisplayedCfg *args);
     void (*solo)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, solo);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, tabs_down,
+                   solo);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
@@ -395,6 +407,7 @@ EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .right = gui_frame_right,
     .toolbar = gui_frame_toolbar,
     .controls = gui_frame_controls,
+    .tabs_down = gui_frame_tabs_down,
     .solo = gui_frame_solo,
 };
 

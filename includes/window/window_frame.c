@@ -267,17 +267,43 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
                   args->frame->terminal_views.width, args->frame->terminal_views.height};
     args->frame->terminal_share = EMBED_CALL(frame_part_share, FrameCtx, .share = GUI_FIXED_ONE - arriving);
     // the tabs row sits a gap under the border line, the gap away with the row: the beads stay clear of the line
-    const int tabs_gap = EMBED_CALL(
-        frame_share, FrameCtx, .share = tabs_share,
-        .pixels = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TABS_GAP, .scale = scale));
-    args->frame->tabs = (GuiRect){args->frame->inside.x + side, args->frame->inside.y + tabs_gap, rest, tabs_height};
-    args->frame->tabs_row =
-        (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height - tabs_whole, rest, tabs_whole};
+    const int column_way = args->frame->tabs_down;
+    const int tabs_gap =
+        column_way ? 0
+             : EMBED_CALL(frame_share, FrameCtx, .share = tabs_share,
+                          .pixels = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TABS_GAP,
+                                               .scale = scale));
+    const int row_height = column_way ? 0 : tabs_height;
+    // The column of tabs down the side takes its width left of the editor, and its marks' width alone while the editor
+    // splits. The claim takes it away as it takes the row: the column narrows by the share away. The column takes no
+    // more than the room the side leaves
+    const int column_whole =
+        column_way ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                          .pixels = (args->frame->split_mode != GUI_FRAME_SPLIT_OFF) ? GUI_TABS_COLUMN_NARROW
+                                                                                     : GUI_TABS_COLUMN,
+                          .scale = scale)
+             : 0;
+    const int column_shown = EMBED_CALL(frame_share, FrameCtx, .share = tabs_share, .pixels = column_whole);
+    const int column_room = (rest - map > 0) ? (rest - map) : 0;
+    const int column = (column_shown < column_room) ? column_shown : column_room;
+    if (column_way)
+    {
+        args->frame->tabs = (GuiRect){args->frame->inside.x + side, args->frame->inside.y, column, inner_height};
+        args->frame->tabs_row = (GuiRect){args->frame->tabs.x + column - column_whole, args->frame->inside.y,
+                                          column_whole, inner_height};
+    }
+    else
+    {
+        args->frame->tabs =
+            (GuiRect){args->frame->inside.x + side, args->frame->inside.y + tabs_gap, rest, tabs_height};
+        args->frame->tabs_row =
+            (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height - tabs_whole, rest, tabs_whole};
+    }
     args->frame->tabs_share = EMBED_CALL(frame_part_share, FrameCtx, .share = tabs_share);
     // the editor's height is none where the panel takes the whole inside
-    const int editor_height = inner_height - tabs_height - tabs_gap;
-    args->frame->editor = (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height, rest - map,
-                                    (editor_height > 0) ? editor_height : 0};
+    const int editor_height = inner_height - row_height - tabs_gap;
+    args->frame->editor = (GuiRect){args->frame->inside.x + side + column, args->frame->inside.y + tabs_gap + row_height,
+                                    rest - map - column, (editor_height > 0) ? editor_height : 0};
     args->frame->map = (GuiRect){args->frame->editor.x + args->frame->editor.width, args->frame->editor.y, map,
                                  args->frame->editor.height};
     // the map is whole from the left of its column. When the claim shuts the column, the map slides out past the edge
@@ -363,7 +389,10 @@ static void frame_rest_positioned(GuiFrame *frame)
     frame->controls_rest = rest.controls;
     frame->top_menu_tools_rest = rest.top_menu_tools;
     frame->side_menu_rest = rest.side_menu;
-    frame->tabs_rest = (GuiRect){rest.inside.x, rest.tabs_row.y, rest.inside.width, rest.tabs_row.height};
+    // the column down the side rests at its own place with no side beside it, as the row does
+    frame->tabs_rest = frame->tabs_down
+                           ? (GuiRect){rest.inside.x, rest.tabs_row.y, rest.tabs_row.width, rest.tabs_row.height}
+                           : (GuiRect){rest.inside.x, rest.tabs_row.y, rest.inside.width, rest.tabs_row.height};
 }
 
 static void frame_layout(const FrameCtx *args)
@@ -747,6 +776,14 @@ void gui_frame_toolbar(const GuiFrameDisplayedCfg *args)
 void gui_frame_controls(const GuiFrameDisplayedCfg *args)
 {
     args->frame->controls_hidden = !args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->tabs_down = args->displayed;
+    // the row and the column count their scroll along their own ways, and each starts at its head
+    args->frame->tabs_left = 0;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

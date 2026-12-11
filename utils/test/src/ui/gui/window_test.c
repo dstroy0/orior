@@ -2611,6 +2611,76 @@ static int view_checked_on(const char *label)
     return cli_menus_checked(&(CliMenusCfg){.rows = &item});
 }
 
+// the rectangle of the tab `at`, or with `header` 1 of the label or the header before it
+static GuiRect tab_box(unsigned int at, int header)
+{
+    return header ? EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
+                               .frame = &s_window.frame, .at = at)
+                  : EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
+                               .frame = &s_window.frame, .at = at);
+}
+
+// View, Tabs Down the Side. The switch puts the tabs in a column left of the editor, and the editor takes the row's
+// height. The tabs stack down the column, and a group's header goes before its tabs. A marked file comes first.
+//
+// A fold leaves the header alone. While the editor splits, the column narrows and a tab there has no close mark. A
+// press on a tab of the column finds it. The switch off puts the row back, and each state saves and shows in the menu
+static void side_tabs_checked(void)
+{
+    tabs_closed("side_a.txt", "a\n", "side_b.txt", "b\n");
+    file_written("side_c.txt", "c\n");
+    cli_check(tab_opened("side_a.txt") && tab_opened("side_b.txt") && tab_opened("side_c.txt"),
+              "three files open for the column");
+    char b[CLI_NAME_MAX_LEN];
+    char c[CLI_NAME_MAX_LEN];
+    (void)cli_view_key(&(CliViewAtCfg){.at = 1u, .key_out = b});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 2u, .key_out = c});
+    const char *const b_pair[2] = {b, "pair"};
+    const char *const c_pair[2] = {c, "pair"};
+    (void)asked_words("tab-group", b_pair, 2u);
+    (void)asked_words("tab-group", c_pair, 2u);
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(asked("side-tabs", "on") && frame->tabs_down && view_checked_on("Tabs Down the Side") &&
+                  state_saved("side-tabs", "true") && (frame->editor.x >= frame->tabs.x + frame->tabs.width) &&
+                  (frame->editor.y == frame->inside.y),
+              "side-tabs on puts the tabs in a column left of the editor, saves and shows checked");
+    const GuiRect first = tab_box(0u, 0);
+    const GuiRect header = tab_box(1u, 1);
+    const GuiRect second = tab_box(1u, 0);
+    const GuiRect third = tab_box(2u, 0);
+    cli_check((first.x == second.x) && (second.x == third.x) && (header.height > 0) && (header.y > first.y) &&
+                  (second.y > header.y) && (third.y > second.y) && (tab_box(2u, 1).height == 0),
+              "the tabs stack down the column, and the group's header goes before its first tab alone");
+    cli_check(asked("tab-mark", "side_c.txt") && (tab_box(2u, 0).y < tab_box(0u, 0).y),
+              "a marked file comes first in the column");
+    (void)asked("tab-mark", "side_c.txt");
+    cli_check(asked("group-fold", "pair") && (tab_box(1u, 0).height == 0) && (tab_box(1u, 1).height > 0),
+              "a fold leaves the group's header alone");
+    (void)asked("group-fold", "pair");
+    unsigned int at = 9u;
+    int closing = 1;
+    const GuiRect pressed = tab_box(2u, 0);
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &s_window.glyphs,
+                         .frame = frame, .x = pressed.x + 4, .y = pressed.y + (pressed.height / 2), .at_pointer = &at,
+                         .closing = &closing) &&
+                  (at == 2u) && !closing,
+              "a press on a tab of the column finds it");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
+               .displayed = GUI_FRAME_SPLIT_RIGHT);
+    cli_check((frame->tabs.width < first.width) &&
+                  (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
+                              .frame = frame, .at = 0u)
+                       .width == 0),
+              "while the editor splits the column narrows, and its tabs have no close mark");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
+               .displayed = GUI_FRAME_SPLIT_OFF);
+    cli_check(asked("side-tabs", "off") && !frame->tabs_down && !view_checked_on("Tabs Down the Side") &&
+                  state_saved("side-tabs", "false") && (frame->editor.y == frame->tabs.y + frame->tabs.height) &&
+                  (frame->editor.x == frame->tabs.x),
+              "side-tabs off puts the row back over the editor");
+    (void)asked("close-all", NULL);
+}
+
 // The sticky rows stop short of the controls' pane. The check places the view inside a long function with the edges
 // claimed. A rest in the controls' corner brings the pane down over the editor's top corner. The pinned row's ground
 // ends before the border's bend round the pane.
@@ -4420,6 +4490,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"themes", themes_checked},
                                        {"theme_image", theme_image_checked},
                                        {"groups", groups_checked},
+                                       {"side_tabs", side_tabs_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
