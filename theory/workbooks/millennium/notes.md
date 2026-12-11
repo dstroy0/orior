@@ -1,8 +1,8 @@
 # Notes on the sources the millennium workbook names
 
-Each source has a section. A note gives the page or section of the source, what it says there, and
-which entry of the workbook or the research paper it bears on. A note quotes only what the page
-shows. Text taken from a PDF loses some mathematics, and a note that depends on a formula says
+Each source has a section. A note gives the page or section of the source and what it says there.
+It also gives the entry of the workbook or the research paper that it bears on. A note quotes only
+what the page shows. Text from a PDF loses some mathematics. A note that depends on a formula says
 whether a reader checked the formula on the rendered page.
 
 ## Lienstromberg, Schiffer and Schubert, arXiv:2312.03546v2
@@ -10,81 +10,89 @@ whether a reader checked the formula on the rendered page.
 Read from the LaTeX source arXiv gives for v2, sections 1 to 9, with the macros of `1main.tex`.
 
 - Section 1, system (1.1). The paper works on the torus $\mathbb{T}_d$, "which might be seen as the
-  cube with periodic boundary conditions", and says this is "assumed for technical reasons" and
-  that max results "should still hold true for Lipschitz domains". The paper that the workbook
-  cites for putting a magnitude in place of a constant retains the box. Bears on Proposition 6 and
-  on the entry "Never put the fluid in a box".
+  cube with periodic boundary conditions". It says that this is "assumed for technical reasons",
+  and that most of the results "should still hold true for Lipschitz domains". Thus the paper that
+  the workbook cites for a magnitude in place of a constant keeps the box. Bears on Proposition 6
+  and on the entry "Never put the fluid in a box".
 - Section 1, after (1.3). "Although many liquids and gases, such as water and air, may reasonably
   be considered Newtonian, many real fluids are in fact non-Newtonian." The paper holds water to
-  be Newtonian and does not test it. Bears on the open entry "Friction is not linear, anywhere":
-  the source does not support it for water.
-- Section 1, the power law $\mu(|\varepsilon|) = \mu_0|\varepsilon|^{p-2}$, $p > 1$; $1<p<2$ is
-  shear thinning, $p>2$ shear thickening, $p=2$ Newtonian. The Ellis law (their (1.4)) is named
-  as a better model for shear-thinning fluids, Newtonian at low and high shear.
-- Section 1, the functional $I_\eta$. It carries a stabilizing term $\tfrac{C_4}{4}|\nabla u|^4$
-  that the authors call "quite unphysical and only used for the mathematical analysis", and say
-  is necessary for small $p$, "even for the Newtonian case $p=2$ in three dimensions".
+  be Newtonian and does not test it. Bears on the open entry "Friction is not linear, anywhere".
+  The source does not support that entry for water.
+- Section 1, the power law $\mu(|\varepsilon|) = \mu_0|\varepsilon|^{p-2}$, $p > 1$. Here $1<p<2$
+  is shear thinning, $p>2$ is shear thickening, and $p=2$ is Newtonian. The paper names the Ellis
+  law (their (1.4)) as a better model for shear-thinning fluids. That law is Newtonian at low and
+  high shear.
+- Section 1, the functional $I_\eta$. It carries an extra term $\tfrac{C_4}{4}|\nabla u|^4$. The
+  authors call it "quite unphysical and only used for the mathematical analysis". They say that
+  small $p$ needs it, "even for the Newtonian case $p=2$ in three dimensions".
 - Theorem A (their Theorem 2.7): for $p > 2d/(d+2)$, minimizers converge weakly to a Leray--Hopf
   solution. Theorem B (their Theorem 5.2): for $p > (3d+2)/(d+2)$, which is $11/5$ when $d=3$,
   and $W$ strictly convex, the convergence is strong and the limit obeys the energy equality.
-  This matches what the research paper states.
-- Section 1, closing paragraph. Existence of solutions obeying an energy equality for $p >
-  (3d+2)/(d+2)$ "can be traced back to Ladyshenskaya", cited as Lady1, Lady2, Lady3, and "Even in
-  the Newtonian case, it is still unclear whether there exists a solution obeying an energy
-  equality even for very regular initial data." This matches the research paper.
+  This agrees with the research paper.
+- Section 1, closing paragraph. For $p > (3d+2)/(d+2)$, the existence of solutions that obey an
+  energy equality "can be traced back to Ladyshenskaya". The paper cites Lady1, Lady2 and Lady3.
+  It adds: "Even in the Newtonian case, it is still unclear whether there exists a solution
+  obeying an energy equality even for very regular initial data." This agrees with the research
+  paper.
 - Section 2.1, the potential $W$. The stress is $\sigma = -\pi\,\mathrm{id} + DW(\varepsilon) =
-  -\pi\,\mathrm{id} + 2\mu(|\varepsilon|)\varepsilon$, called "generalized Newtonian". The
-  viscosity depends on $|\varepsilon|$ alone. No temperature and no bulk viscosity enter, and
-  $\mathrm{div}\,u = 0$ is retained. The paper retains one dropped dependence and leaves the others of
-  the table of terms to put back out.
-- Section 2.1, notation. $(u\cdot\nabla)u$ and $\mathrm{div}(u\otimes u)$ are used as one term
-  "due to the incompressibility condition".
+  -\pi\,\mathrm{id} + 2\mu(|\varepsilon|)\varepsilon$, which the paper calls "generalised
+  Newtonian". The viscosity depends on $|\varepsilon|$ alone. No temperature and no bulk viscosity
+  enter, and $\mathrm{div}\,u = 0$ stays. The workbook's table lists the terms to put back. The
+  paper puts back one of them, a dropped dependence, and leaves out the others.
+- Section 2.1, notation. The paper uses $(u\cdot\nabla)u$ and $\mathrm{div}(u\otimes u)$ as one
+  term, "due to the incompressibility condition".
 - Section 2.1, the potential for the Ellis law (their (1.4)) has $p = (\alpha+1)/\alpha$, and
   $\mu(s) \sim \mu_0\min\{1, (\mu_0 s/\tau_{1/2})^{(1-\alpha)/\alpha}\}$. The Ellis law is
   Newtonian at low shear and a power law at high shear, with $p < 2$ there.
 - Section 2.2, Proposition 2.4. For $p > (3d+2)/(d+2)$ every Leray--Hopf solution is an energy
   solution. In $d = 3$ the threshold is $11/5$; in $d = 2$ it is $2$.
-- Section 2.3, the initial value is taken with zero mean, "without loss of generality since other
-  averages can also be considered, e.g. by a change of coordinates". A Galilean change removes a
-  uniform drift on the torus.
+- Section 2.3. Its initial value has zero mean, "without loss of generality since other averages
+  can also be considered, e.g. by a change of coordinates". A Galilean change removes a uniform
+  drift on the torus.
 - Sections 2.4 to 3.2: interpolation, minimizers, Euler--Lagrange equations, a priori bounds. The
   bounds are uniform in $\eta$ and hold on the torus. Nothing here bears on a workbook entry.
-- Section 3.3, opening. A proof under an extra $L_\infty$ bound on $\nabla u_\eta$ is given "for
-  the purpose of exposition", and the authors say "such a bound is not true in reality". The step
-  that identifies the limit of the viscous term "is clear if $DW$ is a linear function, meaning
-  that the fluid is Newtonian". The term that is linear for a constant viscosity is the term that
-  needs the hard part of the paper once the viscosity varies.
+- Section 3.3, opening. The authors give a proof under an extra $L_\infty$ bound on
+  $\nabla u_\eta$, "for the purpose of exposition". They say that "such a bound is not true in
+  reality".
+- Section 3.3, the viscous term. A step identifies the limit of the viscous term. That step "is
+  clear if $DW$ is a linear function, meaning that the fluid is Newtonian". For a constant
+  viscosity this term is linear. Once the viscosity varies, the same term needs the hard part of
+  the paper.
 - Section 3.3, Lemma 3.6 (their label `lukaspodolski`). Weak convergence on a bounded domain fails
   through oscillations or concentrations. The authors state that their identity (claim
-  `baumgart`) "fails for $p < (3d+2)/(d+2)$ if the additional $L_\infty$ bound is dropped".
+  `baumgart`) "fails for $p < \tfrac{3d+2}{d+2}$ if the additional
+  $L_{\infty}((0,\infty);V^1_{\infty})$ bound is dropped".
 - Section 4, the general proof by solenoidal Lipschitz truncation. It is technical and has no
   physical content. Nothing here bears on a workbook entry.
-- Section 5, opening. Oscillations "will likely destroy" weak convergence of the viscous term for
-  a non-Newtonian fluid. Concentrations do not. Existence results trace to Ladyzhenskaya and
-  Lions; non-uniqueness to Buckmaster and Vicol (their BV19, BMS).
+- Section 5, opening. For a non-Newtonian fluid, oscillations "will likely destroy" weak
+  convergence of the viscous term. Concentrations do not. Existence results trace to Ladyzhenskaya
+  and Lions, and non-uniqueness to Buckmaster and Vicol (their BV19, BMS).
 - Section 5, after Lemma 5.1. A convex potential with $W(\varepsilon) = 0$ for $|\varepsilon| < R$
-  gives zero shear stress at low rates of strain, and the equation is then the incompressible
-  Euler equation there, which "allows for oscillations" (their DL09). Strict convexity is assumed
-  to exclude this.
-- Section 5, before Theorem 5.3. For $2d/(d+2) < p < (3d+2)/(d+2)$ the energy equality "is not
+  gives zero shear stress at low rates of strain. There the equation is the incompressible Euler
+  equation, which "allows for oscillations" (their DL09). The paper assumes strict convexity to
+  exclude this.
+- Section 5, before Theorem 5.3. For $2d/(d+2) < p < (3d+2)/(d+2)$, the energy equality "is not
   automatically satisfied, as the flow might develop anomalous dissipation". The Newtonian case
-  $p = 2$ in three dimensions lies in this range. Bears on Proposition 5 of the research paper and
-  on the entry "An unbounded value is a sign that an assumption has left the fluid": the source
-  names the same gap in its own terms and does not say it is a sign of anything.
-- Section 5, Remark 5.4. The stabilizing term can be dropped for $p \ge 4$. Uniqueness of
-  Leray--Hopf solutions for $p < (3d+2)/(d+2)$ "is still an open problem" (their BV19). For
-  Newtonian fluids the weak convergence of $DW$ is "trivial" because it is linear.
+  $p = 2$ in three dimensions lies in this range. Bears on Proposition 5 of the research paper. It
+  also bears on the entry "An unbounded value is a sign that an assumption has left the fluid".
+  The source names the same gap in its own terms, and does not call it a sign of anything.
+- Section 5, Remark 5.4. The authors write that "it seems that we \emph{do not} need the
+  stabilising term (e.g. for $p \geq 4$)". The uniqueness of Leray--Hopf solutions for
+  $p < (3d+2)/(d+2)$ "is still an open problem" (their BV19). For Newtonian fluids, the weak
+  convergence of $DW$ is "trivial" because $DW$ is linear.
 - Appendix, the truncation. Maximal functions, Whitney cubes, a partition of unity, and a potential
-  $\mathrm{curl}^*$ to retain the divergence zero. It is technical and has no physical content.
+  $\mathrm{curl}^*$ that keeps the divergence zero. It is technical and has no physical content.
 - Bibliography (`1main.bbl`). Ladyzhenskaya: Trudy Mat. Inst. Steklov. 102 (1967) 85--104; Zap.
   Nauchn. Sem. LOMI 7 (1968) 126--154; *The mathematical theory of viscous incompressible flow*,
   Gordon and Breach (1969). Buckmaster and Vicol, Ann. of Math. 189 (2019) 101--144.
 
-What changes. The research paper and the workbook hold that this paper retains a magnitude where
-equation (1) retains a constant, and that it proves the energy equality for $p > 11/5$. Both are.
-Three things the workbook does not say and should: the paper retains the periodic box "for technical
-reasons"; it treats water as Newtonian; and for the range that contains $p = 2$ in three
-dimensions it says the flow "might develop anomalous dissipation".
+What changes. The research paper and the workbook hold two things. This paper keeps a magnitude
+where equation (1) keeps a constant. It proves the energy equality for $p > 11/5$. Both are
+correct.
+
+The workbook does not say three things, and it should. The paper keeps the periodic box
+"for technical reasons". It treats water as Newtonian. For the range that holds $p = 2$ in three
+dimensions, it says that the flow "might develop anomalous dissipation".
 
 ## Barber, Hiller, Löfstedt, Putterman and Weninger, Physics Reports 281 (1997)
 
