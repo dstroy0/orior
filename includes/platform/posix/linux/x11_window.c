@@ -77,17 +77,21 @@ struct GuiSystem
     // border with the focus and without it, 0 for no border
     unsigned int shape_opcode;
     int maximized;
+    // 1 where the window manager decorates the window, View's System Title Bar. Its title bar then holds the controls
+    // and its frame the border, and the window has no outline and no border of its own
+    int decorated;
     unsigned int corner_radius;
     unsigned int shaped_width;
     unsigned int shaped_height;
     GuiColor border_active;
     GuiColor border_inactive;
 };
-// the rows that one notch of the wheel scrolls, and the Motif hints that take the decorations off, with their flags
-// word and decorations word. Last, the move and resize directions of the window manager, as the specification
-// numbers them, and its request to move
+// The rows that one notch of the wheel scrolls. Then the Motif hints' flag that makes their decorations word count.
+// Then the decorations word that asks for all of them (MwmUtil.h of Motif). Last, the move and resize directions
+// of the window manager, as the specification numbers them, and its request to move
 #define GUI_WHEEL_ROWS 3
 #define GUI_MOTIF_HINTS_DECORATIONS 2u
+#define GUI_MOTIF_DECOR_ALL 1u
 #define GUI_MOVERESIZE_MOVE 8
 // the milliseconds of one refresh of the screen, taken as 60 a second: the core protocol carries no rate
 #define GUI_FRAME_MS 17u
@@ -241,7 +245,7 @@ static void system_corner_insets(unsigned int radius, unsigned int *insets)
 // half of each side
 EMBED_INLINE unsigned int system_radius_get(const SystemX11Ctx *args)
 {
-    if (args->system_read->maximized)
+    if (args->system_read->maximized || args->system_read->decorated)
     {
         return 0u;
     }
@@ -305,15 +309,15 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 }
 
 // The window's border of one pixel along its outline on the back, in the theme's color for whether the window has the
-// focus. A maximized window has none, as on Windows 11. A row of a corner covers the columns from its inset to the row
+// focus. A maximized window has none, as on Windows 11, and a decorated one has the window manager's. A row of a corner covers the columns from its inset to the row
 // above's, and thus the border runs unbroken round each corner. The border lies on the window's sides, which can be
 // larger than the back's while the window changes size. The server clips the part off the back
 EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
 {
     GuiSystem *const system = args->system;
     const GuiColor color = system->focused ? system->border_active : system->border_inactive;
-    if ((system->frame_width == 0u) || (color == 0u) || system->maximized || (system->width < 2u) ||
-        (system->height < 2u))
+    if ((system->frame_width == 0u) || (color == 0u) || system->maximized || system->decorated ||
+        (system->width < 2u) || (system->height < 2u))
     {
         system->border_drawn = 0u;
         return;
@@ -533,17 +537,14 @@ EMBED_INLINE void system_border_shown(const SystemX11Ctx *args)
     }
 }
 
-// The window's state of maximized read again from the window manager, and its outline and its border set to it. A
-// maximized window has no border. Thus a change of the state copies the whole frame over the back. The copy takes the
-// border off, and the border goes on again where the window has one
-EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
+// The window's outline set again, and its edges drawn again on the back where `state` is 1. A maximized or a decorated
+// window has no border and no round corners. Thus a change of either state copies the whole frame over the back. The
+// copy takes the border and the cleared corners off, and they go on again where the window has them
+EMBED_INLINE void system_edges_set(const SystemX11Ctx *args)
 {
     GuiSystem *const system = args->system;
-    const int maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = system);
-    const int changed = maximized != system->maximized;
-    system->maximized = maximized;
     EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
-    if (changed && (system->frame_width != 0u))
+    if ((args->state != 0u) && (system->frame_width != 0u))
     {
         EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->frame, .dst = system->back,
                    .from = 0u, .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
@@ -554,6 +555,27 @@ EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
     }
     EMBED_CALL(system_border_shown, SystemX11Ctx, .system = system);
     (void)x11_wire_flush(system->display);
+}
+
+// the window's state of maximized read again from the window manager, and its edges set to it
+EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    const int maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = system);
+    const int changed = maximized != system->maximized;
+    system->maximized = maximized;
+    EMBED_CALL(system_edges_set, SystemX11Ctx, .system = system, .state = changed ? 1u : 0u);
+}
+
+// The Motif hints of the window written for `decorated`: the decorations word asks for all of them, or for none. The
+// window manager reads the property again as it changes
+EMBED_INLINE void system_hints_written(const SystemX11Ctx *args)
+{
+    X11Wire *const display = args->system->display;
+    const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
+    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u,
+                                0u, 0u};
+    x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
 }
 
 // the call asks the window manager to move or resize the window from the pointer at x, y of the root. `direction` is
@@ -1140,10 +1162,8 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
         x11_change_gc_function(display, args->system->opaque_gc, X11_GX_OR);
         x11_change_gc_foreground(display, args->system->opaque_gc, 0xff000000u);
     }
-    // the decorations taken off: the hints' flags word says the decorations word counts, and it is zero
-    const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
-    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, 0u, 0u, 0u};
-    x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
+    // the decorations taken off. The window's own title bar holds its controls until View's System Title Bar asks
+    EMBED_CALL(system_hints_written, SystemX11Ctx, .system = args->system);
     args->system->protocols = x11_intern_atom(display, "WM_PROTOCOLS", 0);
     args->system->delete_window = x11_intern_atom(display, "WM_DELETE_WINDOW", 0);
     args->system->moveresize = x11_intern_atom(display, "_NET_WM_MOVERESIZE", 0);
@@ -1472,6 +1492,14 @@ void gui_system_act(const GuiSystemCfg *args)
     else if (args->act == GUI_ACT_DISPLAY_NEXT)
     {
         EMBED_CALL(system_display_next, SystemX11Ctx, .system = args->system);
+    }
+    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    {
+        const int decorated = args->act == GUI_ACT_DECORATED;
+        const int changed = decorated != args->system->decorated;
+        args->system->decorated = decorated;
+        EMBED_CALL(system_hints_written, SystemX11Ctx, .system = args->system);
+        EMBED_CALL(system_edges_set, SystemX11Ctx, .system = args->system, .state = changed ? 1u : 0u);
     }
     else
     {

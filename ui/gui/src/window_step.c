@@ -1305,6 +1305,13 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
     }
     hits->clients = clients;
     hits->caption = frame->top_menu;
+    // The system's title bar moves the window, and the system's frame sizes it. The window's own row and edges are
+    // then the client's, and a tiling manager's edges show no cursor of a resize
+    if (window->system_title)
+    {
+        hits->border = 0;
+        hits->caption = (GuiRect){0, 0, 0, 0};
+    }
 }
 
 void gui_window_hits(const GuiWindowHitsCfg *args)

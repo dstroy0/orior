@@ -465,7 +465,9 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_WIDTH, .scale = scale);
     const int control_gap =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_GAP, .scale = scale);
-    const int controls_width = (GUI_CONTROLS * control_width) + ((GUI_CONTROLS - 1) * control_gap);
+    // hidden controls have no width, at the bar's right end
+    const int controls_width =
+        args->frame->controls_hidden ? 0 : ((GUI_CONTROLS * control_width) + ((GUI_CONTROLS - 1) * control_gap));
     const int controls_y = top_menu_y + EMBED_CALL(frame_share, FrameCtx, .share = c,
                                                    .pixels = EMBED_CALL(frame_share, FrameCtx,
                                                                         .share = claim->reveal_down - claim->reveal_top,
@@ -503,7 +505,8 @@ static void frame_layout(const FrameCtx *args)
         controls_y + ((top_menu_height - tool) / 2), tools_width, tool};
     const int pane_share =
         EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = claim->reveal_down - claim->reveal_top);
-    if (pane_share < 0)
+    // hidden controls have no pane to come down in
+    if ((pane_share < 0) || args->frame->controls_hidden)
     {
         args->frame->controls_pane_share = 0;
     }
@@ -738,6 +741,12 @@ void gui_frame_right(const GuiFrameDisplayedCfg *args)
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args)
 {
     args->frame->toolbar_hidden = !args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_controls(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->controls_hidden = !args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

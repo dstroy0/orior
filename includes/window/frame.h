@@ -198,6 +198,8 @@ typedef struct
 //   - whether the side at the right shows, with its rectangle left of the definitions' column. It has no width while
 //     it does not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
+//   - whether the frame hides the controls, as the system's title bar holds its own. A hidden control has no width
+//     and no pane, and no point is on it. The bar's tools then go to the right end of the bar.
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
 //     no width, and the buttons after it close up.
 //   - the part that takes the whole inside, one of GUI_FRAME_SOLO_*.
@@ -222,6 +224,7 @@ typedef struct
     int right_displayed;
     GuiRect right;
     int toolbar_hidden;
+    int controls_hidden;
     unsigned int strip_hidden;
     int solo;
     GuiAutohideNumbers claim;
@@ -301,6 +304,8 @@ void gui_frame_definitions(const GuiFrameDisplayedCfg *args);
 void gui_frame_right(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with the bar's tools shown where `displayed` is 1, else hidden
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
+// the parts positioned again with the window's controls shown where `displayed` is 1, else hidden
+void gui_frame_controls(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
 void gui_frame_solo(const GuiFrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
@@ -377,9 +382,10 @@ typedef struct
     void (*definitions)(const GuiFrameDisplayedCfg *args);
     void (*right)(const GuiFrameDisplayedCfg *args);
     void (*toolbar)(const GuiFrameDisplayedCfg *args);
+    void (*controls)(const GuiFrameDisplayedCfg *args);
     void (*solo)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, solo);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, solo);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
@@ -388,6 +394,7 @@ EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .definitions = gui_frame_definitions,
     .right = gui_frame_right,
     .toolbar = gui_frame_toolbar,
+    .controls = gui_frame_controls,
     .solo = gui_frame_solo,
 };
 

@@ -2953,6 +2953,46 @@ static void strip_edge_checked(void)
     }
 }
 
+// the hit of the main window at x, y, as the system asks for it
+static unsigned int main_hit(int x, int y)
+{
+    return EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = &s_window,
+                      .input = &(GuiInput){.x = x, .y = y});
+}
+
+// View, System Title Bar. The switch on hides the window's own controls, and the bar's tools go to the bar's right
+// end. The window's corner, its bar and the place of its close control then answer as the client. The switch off brings
+// the controls, the drag of the bar and the edges back. Each state saves under its key and shows in the menu's check
+static void system_title_checked(void)
+{
+    const GuiFrame *const frame = &s_window.frame;
+    const GuiRect close =
+        EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = GUI_CONTROL_CLOSE);
+    const int close_x = close.x + (close.width / 2);
+    const int close_y = close.y + (close.height / 2);
+    const int tools_before = frame->top_menu_tools.x;
+    // a place on the bar that no title, tool or mark of the window holds
+    const int bar_x = frame->top_menu_tools.x - 4;
+    const int bar_y = frame->top_menu.y + (frame->top_menu.height / 2);
+    cli_check((main_hit(1, 1) == GUI_HIT_TOP_LEFT) && (main_hit(close_x, close_y) == GUI_HIT_CLOSE) &&
+                  (main_hit(bar_x, bar_y) == GUI_HIT_CAPTION) && !view_checked_on("System Title Bar"),
+              "without the system's title bar the window's corner sizes it, its bar moves it and its close closes it");
+    cli_check(asked("system-title", "on") && s_window.system_title && frame->controls_hidden &&
+                  view_checked_on("System Title Bar") && (frame->top_menu_tools.x > tools_before) &&
+                  state_saved("system-title", "true"),
+              "system-title on hides the controls, moves the bar's tools to its end, saves and shows checked");
+    cli_check((main_hit(1, 1) == GUI_HIT_CLIENT) && (main_hit(close_x, close_y) == GUI_HIT_CLIENT) &&
+                  (main_hit(bar_x, bar_y) == GUI_HIT_CLIENT) &&
+                  (EMBED_CALL(gui_controls.hit, GuiControlsCfg, .frame = frame, .x = close_x, .y = close_y) ==
+                   GUI_CONTROL_NONE),
+              "with the system's title bar the corner, the bar and the close control's place are the client's");
+    cli_check(asked("system-title", "off") && !s_window.system_title && !frame->controls_hidden &&
+                  !view_checked_on("System Title Bar") && (frame->top_menu_tools.x == tools_before) &&
+                  state_saved("system-title", "false") && (main_hit(1, 1) == GUI_HIT_TOP_LEFT) &&
+                  (main_hit(close_x, close_y) == GUI_HIT_CLOSE),
+              "system-title off brings the controls, the bar's tools, the corner and the close control back");
+}
+
 // The View menu's switches and tool views through the interface. The check turns whitespace marks, the eased scroll,
 // the sticky rows and the claim off and on. Each switch saves its value under its key and shows checked in the menu. A
 // tool view opens and closes the side_menu's tool.
@@ -4383,6 +4423,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
+                                       {"system_title", system_title_checked},
                                        {"solo", solo_checked},
                                        {"tool_dock", tool_dock_checked},
                                        {"memory_budget", memory_budget_checked},

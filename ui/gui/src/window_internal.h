@@ -114,6 +114,8 @@
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the View menu's switch of the side_menu kept away until its edge, as a setting
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
+// the View menu's switch of the system's title bar, as a setting
+#define GUI_WINDOW_SYSTEM_TITLE_KEY "system-title"
 // the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
 #define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
 // the start of the setting that docks a tool's pane at the left, the right or the bottom. The tool's name follows it

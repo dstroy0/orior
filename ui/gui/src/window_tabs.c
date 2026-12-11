@@ -944,6 +944,10 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && g_window->strip_edge;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
+    {
+        return (g_window != NULL) && g_window->system_title;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
     {
         return (g_window != NULL) && g_window->scheme_follows;

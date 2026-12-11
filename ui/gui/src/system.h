@@ -86,7 +86,8 @@ void gui_system_wake(const GuiSystemCfg *args);
 // The thread that calls waits until the display's next refresh, from any thread: 1, or 0 where the system has no
 // refresh to wait for. Then the caller paces itself
 int gui_system_refresh_wait(void);
-// the window minimized, maximized or restored, or asked to close
+// The window minimized, maximized or restored, or asked to close. Also its decorations given or taken off, as
+// GUI_ACT_* of thread.h names each act
 void gui_system_act(const GuiSystemCfg *args);
 // the window's icon given to the system as `title_icon` and `taskbar_icon`, each a raster of the icon's pixels with
 // their own alpha, straight. The system copies them. On Windows they are the title's and the taskbar's icon, and on X11

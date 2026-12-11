@@ -74,6 +74,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "toolbar",
                                                   "float",
                                                   "strip-edge",
+                                                  GUI_WINDOW_SYSTEM_TITLE_KEY,
                                                   "solo",
                                                   CLI_POOL_BUDGET_KEY,
                                                   "find-slow-plugin",
@@ -349,6 +350,20 @@ int window_view_run(const GuiWindowCtx *args)
         // a slide under way takes stages made from the frame as it is now
         window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
+        window->pending = 1;
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
+    {
+        // the system's title bar takes the controls, and the view's thread orders the decorations of the system
+        window->system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                          .count = args->count, .on = window->system_title);
+        EMBED_CALL(gui_frame_displayed.controls, GuiFrameDisplayedCfg, .frame = &window->frame,
+                   .displayed = !window->system_title);
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SYSTEM_TITLE_KEY,
+                   .value = window->system_title ? "true" : "false");
         window->pending = 1;
         return 1;
     }

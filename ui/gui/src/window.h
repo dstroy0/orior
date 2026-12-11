@@ -366,6 +366,10 @@ typedef struct GuiWindow
     // whether the side_menu stays away until the pointer rests at the window's left edge. It is the View menu's
     // switch and its setting
     int strip_edge;
+    // Whether the system draws the window's title bar, its controls and its border, View's System Title Bar and its
+    // setting. The view's thread orders it of the system. The window's own menu row then stays, without its controls,
+    // its drag and the edges that size the window
+    int system_title;
     // The scheme that the View menu chose, GUI_SCHEME_DARK or GUI_SCHEME_LIGHT. Then whether the window follows the
     // system's scheme in place of it, and whether the system's scheme is light
     unsigned int scheme_chosen;
