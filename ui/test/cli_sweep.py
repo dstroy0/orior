@@ -293,7 +293,8 @@ class CliSweeper:
     def mouse_ran(self, commands):
         """Each command chosen with the window's own pointer. It goes to the title of its menu, then to each row whose
         items hold it, and last to its own row. It clicks at each. The pointer goes on until the command's line comes, or
-        no control leads further. Escape closes what it left open."""
+        no control leads further. Escape closes what it left open. The system's cursor stays off the window."""
+        self.window.cursor_away()
         for menu, command in commands:
             begun = self.log_at()
             for _ in range(MENU_LEVELS + 1):
