@@ -284,7 +284,8 @@ int gui_compositor_replay(const GuiCompositorReplayCfg *args);
 int gui_compositor_glyph_range(const GuiCompositorGlyphRangeCfg *args);
 // The glyph put into the atlas from `coverage`, `width` by `height` bytes row after row, at the place `phase` across a
 // pixel. The result is its entry. It is GUI_COMPOSITOR_NO_GLYPH where no page has room after the release of the page
-// with the oldest use. The call writes over a glyph that it finds again
+// with the oldest use. The call writes over a glyph that it finds again. Where the new box fits in the old one, it
+// writes in the old box. Else it takes a new box, and the old box's room stays used until its page goes
 embed_u32 gui_compositor_glyph_bake(const GuiCompositorGlyphBakeCfg *args);
 // the entry of a glyph baked at the place `phase`, GUI_COMPOSITOR_NO_GLYPH where it is not
 embed_u32 gui_compositor_glyph_find(const GuiCompositorGlyphFindCfg *args);
