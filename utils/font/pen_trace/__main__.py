@@ -7,10 +7,10 @@
 # The merge puts the glyphs into a font, in its base or as forms of a layer.
 #
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
-# their print. The medians step holds the base order to a file of stroke medians. The cut, the swap and the replace
-# repair a font in place. The view draws glyphs with their pieces and strokes numbered for a review.
+# their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap and the
+# replace repair a font in place. The view draws glyphs with their pieces and strokes numbered for a review.
 #
-# The steps are `capture`, `seed`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`, `swap`,
+# The steps are `capture`, `seed`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`, `trim`, `swap`,
 # `replace` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and `--help` after a step gives its
 # arguments.
 #
@@ -82,6 +82,9 @@ def main():
     one.add_argument("--sheet")
     one = steps.add_parser("cut")
     one.add_argument("font")
+    one = steps.add_parser("trim")
+    one.add_argument("font")
+    one.add_argument("crops")
     one = steps.add_parser("swap")
     one.add_argument("font")
     one.add_argument("jobs", nargs="+", help="a glyph and two stroke numbers, one or more times")
@@ -122,6 +125,9 @@ def main():
         print(" ".join("%d %s" % (n, kind) for kind, n in sorted(counts.items())) or "no finding")
     elif args.step == "cut":
         print(repair.cut(args.font), "spurs cut")
+    elif args.step == "trim":
+        report = repair.trim(args.font, args.crops, args.procs)
+        print("\n".join(report + ["%d pieces" % len(report)]))
     elif args.step == "swap":
         words = args.jobs
         if len(words) % 3:

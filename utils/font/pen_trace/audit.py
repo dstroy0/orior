@@ -14,10 +14,14 @@
 # The ink check holds each centerline to the print of its crop. A piece is off where more than OFF of it lies on
 # white. The ink is bare where more than BARE of its skeleton lies more than COVER units from every piece. A stroke
 # lies on the ink of other strokes where more than SHARE of it is within TWIN units of them. Its pieces are then off.
+#
+# A brush writes a stroke without a lift. Thus the ink of a stroke is one connected part of the print. The parts check
+# finds a stroke whose centerline lies on two parts. The second part holds more than PARTS of its points on ink.
 import math
 from multiprocessing import Pool
 
 import numpy as np
+from scipy import ndimage
 from scipy.spatial import cKDTree
 from skimage.morphology import skeletonize
 
@@ -36,6 +40,7 @@ COVER = 45.0
 BARE = 0.04
 TWIN = 14.0
 SHARE = 0.6
+PARTS = 0.08
 SAMPLES = 40
 LINES = {}
 
@@ -209,17 +214,25 @@ def ink_of(job):
     folder, name = job
     dark = capture.dark_of(folder, name)
     frame = capture.frame_of(folder, name)
-    every, off = [], {}
+    parts, _ = ndimage.label(dark >= 0.5)
+    every, part_of, off = [], [], {}
     for number, piece in enumerate(pen.pieces_of(name, LINES), 1):
         points = sampled(piece)
         every.append(points)
         cols = np.clip(np.round(points[:, 0] * frame["ux"] + frame["fx"] - 0.5).astype(int), 0, dark.shape[1] - 1)
         rows = np.clip(np.round(points[:, 1] * frame["uy"] + frame["fy"] - 0.5).astype(int), 0, dark.shape[0] - 1)
+        part_of.append(parts[rows, cols])
         share = float((dark[rows, cols] < 0.5).mean())
         if share > OFF:
             off[number] = share
     groups = pen.order_of(LINES[name])
+    found = []
     for at, group in enumerate(groups):
+        hit = np.concatenate([part_of[number - 1] for number in group])
+        hit = hit[hit > 0]
+        counts = np.sort(np.bincount(hit)[1:])[::-1] if len(hit) else []
+        if len(counts) > 1 and counts[1] > PARTS * len(hit):
+            found.append((name, "parts", "stroke %d %.2f" % (at + 1, counts[1] / len(hit))))
         others = [every[number - 1] for other, rest in enumerate(groups) if other != at for number in rest]
         if not others:
             continue
@@ -227,7 +240,7 @@ def ink_of(job):
         if (cKDTree(np.vstack(others)).query(mine)[0] < TWIN).mean() > SHARE:
             for number in group:
                 off.setdefault(number, OFF + 0.01)
-    found = [(name, "off", "piece %d %.2f" % (number, share)) for number, share in sorted(off.items())]
+    found += [(name, "off", "piece %d %.2f" % (number, share)) for number, share in sorted(off.items())]
     rows, cols = np.nonzero(skeletonize(dark >= 0.5))
     if len(rows) and every:
         skeleton = np.stack([(cols + 0.5 - frame["fx"]) / frame["ux"], (rows + 0.5 - frame["fy"]) / frame["uy"]], 1)
