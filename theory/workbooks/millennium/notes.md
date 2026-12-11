@@ -514,57 +514,62 @@ light". The last bears directly on the entry "Never put the fluid in a box".
 *О новых уравнениях для описания движений вязких несжимаемых жидкостей и разрешимости в целом
 для них краевых задач* (On new equations for describing the motions of viscous incompressible
 fluids and the solvability in the large of their boundary value problems), from the MathNet.ru
-scan `tm2939`. The text layer of the scan is unreadable. Its 20 pages were rendered as images
-and read in the Russian; the notes translate.
+scan `tm2939`. The text layer of the scan is unreadable. A reader drew its 20 pages as images and
+read them in the Russian. The quotes are the notes' translation.
 
 - Opening. "In my report at the Congress of Mathematicians of 1966 I proposed to describe the
-  motions of viscous incompressible fluids by one of the following systems": (0.1) with stress
-  $(\nu_0 + \nu_1 v_x^2)v_{x_k}$; (0.2) with $\nu_0 + \nu_1\,\mathrm{rot}^2v$ acting on $\mathrm{rot}\,v$;
-  and (0.3) with $\nu(v_x) = \nu_0 + \nu_1\int_\Omega v_x^2\,dx$, a viscosity set by the total
-  rate of deformation of the whole flow. $\nu_0, \nu_1 > 0$. System (0.4) uses the symmetric
-  deformation tensor and "has the advantage over (0.1) that the deformation tensor in it is
-  symmetric."
-- Opening. "I shall not discuss here the arguments of a physical character in favour of these
+  motions of viscous incompressible fluids by one of the following systems".
+- Opening, the systems. System (0.1) has the stress $(\nu_0 + \nu_1 v_x^2)v_{x_k}$. In (0.2),
+  $\nu_0 + \nu_1\,\mathrm{rot}^2v$ acts on $\mathrm{rot}\,v$. System (0.3) has
+  $\nu(v_x) = \nu_0 + \nu_1\int_\Omega v_x^2\,dx$, a viscosity that the total rate of deformation
+  of the whole flow sets. Here $\nu_0, \nu_1 > 0$. System (0.4) uses the symmetric deformation
+  tensor, and "has the advantage over (0.1) that the deformation tensor in it is symmetric."
+- Opening, what the paper does. The paper proves, and does not argue that any fluid obeys these
+  laws.
+- Opening, no physical argument. "I shall not discuss here the arguments of a physical character in favour of these
   systems, but shall prove that the boundary value problems for them are uniquely solvable 'in the
-  large' and stable over any finite interval of time." The paper proves; it does not argue that
-  any fluid obeys these laws.
+  large' and stable over any finite interval of time."
 - §1, (1.1). $A(v_x) = \nu_0 + \nu_1|v_x|^{2\mu}$, in a domain $\Omega \times [0,T]$ with $v = 0$ on
   the boundary; "for inessential simplifications we shall take $\Omega$ to be a bounded domain".
   In the notation of Lienstromberg, Schiffer and Schubert this is $p - 2 = 2\mu$.
-- Energy estimates (1.3), (1.4), and a third from multiplying by $v_t$ (1.5). For $\mu \ge 1/5$
-  Sobolev's embedding bounds the convective term (1.6), and Gronwall's lemma (Lemma 1.1) closes
-  (1.17).
-- Galerkin approximations, with the limit in the nonlinear viscous term taken by "the idea of
-  Minty and Browder" on monotone operators (1.27): $[A^k(v'_x) - A^k(v''_x)](v'_{x_k} -
-  v''_{x_k}) \ge \nu_0(v' - v'')^2_x$.
-- Theorem 1.1. Problem (1.1) has at least one generalized solution for every $f \in L_2(Q_T)$
-  and initial value in the right space, if $\mu \ge 1/5$. Theorem 1.2: at max one, if $\mu \ge
-  1/4$. In the exponent $p$, existence for $p \ge 12/5$ and uniqueness for $p \ge 5/2$.
+- Energy estimates (1.3) and (1.4), and a third (1.5) from a product with $v_t$. For
+  $\mu \ge 1/5$, Sobolev's embedding bounds the convective term (1.6), and Gronwall's lemma
+  (Lemma 1.1) closes (1.17).
+- Galerkin approximations. The limit in the nonlinear viscous term comes from "the idea of Minty
+  and Browder" on monotone operators. Their inequality (1.27) is
+  $[A^k(v'_x) - A^k(v''_x)]\,(v'_{x_k} - v''_{x_k}) \ge \nu_0(v' - v'')^2_x$.
+- Theorem 1.1. If $\mu \ge 1/5$, problem (1.1) has at least one generalized solution for every
+  $f \in L_2(Q_T)$ and initial value in the right space. Theorem 1.2: at most one, if
+  $\mu \ge 1/4$. In the exponent $p$, existence for $p \ge 12/5$ and uniqueness for $p \ge 5/2$.
 - Theorem 1.3. The same for (0.2). Theorem 1.4. With $\int_0^\infty\|f\|\,dt < \infty$, solutions
   exist on the whole half-line.
-- §2, Theorem 2.1. System (0.3), with $\nu$ depending on $\int v_x^2$, has a unique solution in a
-  class with $\max\|v\| + \|v_{tx}\|$ finite. Theorem 2.3: under smoothness of $f$ and $S$ it is
-  classical. A change of time variable $\tau = \int_0^t\varphi(\xi)\,d\xi$ turns it into the
-  Navier--Stokes system with a time-dependent rescaling (2.16).
+- §2, Theorem 2.1. In system (0.3), $\nu$ depends on $\int v_x^2$. The system has a unique
+  solution in a class with $\max\|v\| + \|v_{tx}\|$ finite. Theorem 2.3: if $f$ and $S$ are
+  smooth, the solution is classical. A change of time variable $\tau = \int_0^t\varphi(\xi)\,d\xi$
+  turns it into the Navier--Stokes system, with a new scale that changes in time (2.16).
 - §3, stability. "Solutions found in §§1 and 2 are stable on any finite interval of time. If the
   forces $f(x,t)$ decay with time fast enough, the solutions tend to zero as $t \to \infty$" (3.4).
   Solutions with nearby forces and initial data attract each other when $\nu_0$ exceeds a bound
   set by the solution (3.8).
-- §4, stationary problems. Solvable in an arbitrary domain for arbitrary $f$; the flow past a body
-  with a constant velocity at infinity (4.18), (4.19). "For the Navier--Stokes equations the
+- §4, stationary problems. They are solvable in an arbitrary domain for arbitrary $f$. This holds
+  for the flow past a body with a constant velocity at infinity (4.18), (4.19).
+- §4, the flux condition. "For the Navier--Stokes equations the
   solvability of stationary boundary problems was proved under the condition that the flux of the
   vector $a$ through each closed boundary surface is zero. For the problems considered here this
   assumption is removed."
 - References include Ladyzhenskaya's *Mathematical questions of the dynamics of a viscous
   incompressible fluid* (1961), Minty (1962, 1963), Browder (1965), Leray and Lions (1965).
 
-What changes. The research paper says Ladyzhenskaya's papers were not read; the first of the three
-that Lienstromberg, Schiffer and Schubert cite is now read. It bears on the section on a kept
-magnitude in two ways. Ladyzhenskaya replaced the constant viscosity with one that grows with
-the rate of deformation, and proved existence, uniqueness and stability in the large for every
-time; for equation (1) it is open. She also wrote that she would not argue for the
-systems on physical grounds. The proved regularity is bought by a stress law that is chosen instead of
-measured. The 1968 LOMI paper and the 1969 book are not obtained.
+What changes. When a reader wrote this note, the research paper said that nobody read
+Ladyzhenskaya's papers for it. A reader then read the first of the three that Lienstromberg, Schiffer
+and Schubert cite. The sections below read the other two, and the research paper now cites all
+three.
+
+The paper bears on the section on a kept magnitude in two ways. First, Ladyzhenskaya put a
+viscosity that grows with the rate of deformation in place of the constant one. She proved
+existence, uniqueness and stability in the large for every time. For equation (1) this is open.
+Second, she wrote that she would not argue for the systems on physical grounds. The proved
+regularity comes from a stress law that she chose, and nobody measured.
 
 ## Ladyzhenskaya, *The Mathematical Theory of Viscous Incompressible Flow*, second English edition
 
