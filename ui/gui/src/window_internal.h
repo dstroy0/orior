@@ -13,6 +13,7 @@
 #include "../../cli/src/code/crumbs.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/git.h"
+#include "../../cli/src/code/merge_view.h"
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/command_line/callback_cfg.h"
@@ -67,6 +68,7 @@
 #include "faces.h"
 #include "git.h"
 #include "gutter.h"
+#include "mergeview.h"
 #include "pages.h"
 #include "preview.h"
 #include "printform.h"
@@ -184,6 +186,7 @@ typedef struct
     const CliPosition *place;
     unsigned long long *row_out;
     const CliQuickChoice *choice;
+    const GuiPaneOpen *open;
     const CliStateEntries *entries;
     unsigned int *percent_out;
     int edited;
@@ -433,6 +436,7 @@ int window_pane_command(void *context, const char *name, const char *const *word
 void window_file_reread(void *context, const char *path);
 int window_place_go(const GuiWindowCtx *args);
 void window_file_open(const GuiWindowCtx *args);
+void window_pane_opened(const GuiWindowCtx *args);
 void window_settings_file_open(const GuiWindowCtx *args);
 void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);

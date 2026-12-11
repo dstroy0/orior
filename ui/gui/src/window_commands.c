@@ -1179,6 +1179,29 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "conflicts"))
+    {
+        // A file that a merge left in conflict, in three columns over the editor. A word names the file under the
+        // tree, and with none the view takes the first file that git holds in conflict
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const char *const root = cli_command_line_root();
+        ran = (root != NULL) && EMBED_CALL(cli_merge.open, CliMergeCfg, .root = root,
+                                           .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg);
+        if (ran)
+        {
+            EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_mergeview_table,
+                       .frame = &window->frame);
+        }
+        else
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
+                                                         ? why
+                                                         : cli_message("merge-view.no-file-in-conflict"),
+                                             .failed = 1});
+        }
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "review-structure"))
     {
         // The change of the tree against its last commit, reviewed by its structure over the editor. A word names a

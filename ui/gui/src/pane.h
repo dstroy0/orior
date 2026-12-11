@@ -73,12 +73,14 @@ typedef struct
     int keys;
 } GuiPane;
 
-// What a row pressed opens: the file's path in the tree, and the place in it where `placed`
+// What a row pressed opens: the file's path in the tree, and the place in it where `placed`. A file that git holds in
+// conflict is `conflicted`, and it opens in the merge's view in place of a tab
 typedef struct
 {
     const char *path;
     CliPosition place;
     int placed;
+    int conflicted;
 } GuiPaneOpen;
 
 // A pane's table, the one of the tool `tool`. It is in the panel at the work's foot where `foot`, in the definitions'

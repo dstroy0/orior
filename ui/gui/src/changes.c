@@ -617,7 +617,7 @@ EMBED_INLINE int changes_box_end(const ChangesCtx *args)
 
 // The pressed row, where the frame has its place. A press on the box leaves out the row or takes it again. A press on
 // the arrow of a file opens or closes its changes. Elsewhere the file opens, at the first line of the change for the
-// row of a change or a line
+// row of a change or a line. A file in conflict opens in the merge's view
 static int changes_press(const GuiPaneCfg *args)
 {
     CliChangedRow changed;
@@ -647,7 +647,9 @@ static int changes_press(const GuiPaneCfg *args)
     // the path the press opens, retained past the row for the window to open
     static char s_pressed_path[CLI_PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = changed.path, .bytes = sizeof(s_pressed_path)});
-    *args->open_out = (GuiPaneOpen){s_pressed_path, {placed ? changed.from : 0ULL, 0ULL}, placed};
+    // a file that git holds in conflict, its state C, opens in the merge's view
+    *args->open_out = (GuiPaneOpen){s_pressed_path, {placed ? changed.from : 0ULL, 0ULL}, placed,
+                                    (changed.type == CLI_CHANGES_ROW_FILE) && (changed.state == 'C')};
     return 1;
 }
 

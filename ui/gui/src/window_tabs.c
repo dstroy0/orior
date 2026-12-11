@@ -632,6 +632,22 @@ void window_file_open(const GuiWindowCtx *args)
     }
 }
 
+// What a pane's row opens. A file that git holds in conflict opens in the merge's view, as Git's Conflicts opens it.
+// Any other file opens in a tab at the row's place where it has one
+void window_pane_opened(const GuiWindowCtx *args)
+{
+    const GuiPaneOpen *const open = args->open;
+    if (open->conflicted)
+    {
+        const char *const words[1] = {open->path};
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = "conflicts", .words = words,
+                         .count = 1u);
+        return;
+    }
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = open->path,
+               .place = open->placed ? &open->place : NULL);
+}
+
 // A settings file opened, each made an empty object where it is not there yet. Where `on` is 1, it is the tree's
 // `.orior/settings.json` in the editor. Else it is the reader's own in orior's folder, outside every tree, as the
 // system opens it

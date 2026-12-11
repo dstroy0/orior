@@ -420,13 +420,12 @@ static void window_floated_press(const GuiInputHandlerCfg *args)
     {
         return;
     }
-    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+    GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
     if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = row, .frame = frame, .pane = pane,
                    .pane_read = pane, .x = args->input->x, .y = args->input->y, .glyphs = &window->glyphs,
                    .root = cli_command_line_root(), .open_out = &open))
     {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
-                   .place = open.placed ? &open.place : NULL);
+        EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
     }
 }
 

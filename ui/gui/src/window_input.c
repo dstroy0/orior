@@ -225,13 +225,12 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         const GuiPaneTable *const table =
             EMBED_CALL(window_hit_pane, GuiWindowCtx, .window = window, .hit = (GuiWindowHit *)hit, .pane_out = &pane);
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = hit->index, .frame = &window->frame,
                        .pane = pane, .pane_read = pane, .x = hit->x, .y = hit->y, .glyphs = &window->glyphs,
                        .root = cli_command_line_root(), .open_out = &open))
         {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
-                       .place = open.placed ? &open.place : NULL);
+            EMBED_CALL(window_pane_opened, GuiWindowCtx, .window = window, .open = &open);
         }
         window->pending = 1;
         break;
@@ -239,7 +238,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_DEFINITIONS_ROW: {
         // the Definitions pane's row pressed: the file and the line it opens
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
         if (EMBED_CALL(gui_pane.press, GuiPaneCfg,
                        .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                        .row = hit->index, .frame = &window->frame, .pane = &window->definitions_pane,
@@ -279,6 +278,19 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         {
             const CliPosition place = {line, 0ULL};
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = went, .place = &place);
+        }
+        // the file that Mark Resolved wrote and staged, read again in an open tab of it
+        if (gui_mergeview_resolved(went))
+        {
+            window_file_reread(window, went);
+            char said[CLI_PATH_MAX_LEN + 32u];
+            VerbaLinea line_said = {said, sizeof(said), 0ULL};
+            cli_message_put(&(CliMessageCfg){.id = "merge-view.resolved",
+                                             .out = &line_said,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){went},
+                                             .count = 1u});
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line_said) != 0ULL) ? said : went});
         }
         window->pending = 1;
         break;
