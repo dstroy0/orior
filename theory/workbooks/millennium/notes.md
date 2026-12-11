@@ -381,112 +381,133 @@ come together, with the plasma at 15,000 K in a liquid kept at room temperature.
 
 ## Leray, Acta Mathematica 63 (1934) 193--248, in Terrell's translation, arXiv:1604.02484
 
-The translation sets each page of the French beside its English. Read in the English, with the
-French consulted where the text layer breaks a formula.
+The translation sets each page of the French beside its English. A reader read the English, and
+looked at the French where the text layer breaks a formula. A reader checked the quotes against
+the translation's TeX source on arXiv.
 
 - Introduction I. "The theory of viscosity leads one to allow that motions of a viscous liquid are
   governed by Navier's equations. It is necessary to justify this hypothesis a posteriori by
-  establishing the following existence theorem." Leray treats the equation as a hypothesis about
-  the liquid, to be justified instead of as given. Bears on the research paper's thesis.
-- Introduction I. "I have indicated a reason which makes me believe there are motions which become
-  irregular in a finite time. Unfortunately I have not succeeded in creating an example of such a
-  singularity." Leray expected blowup.
-- Introduction I. "In fact it is not paradoxical to suppose that the thing which regularizes the
-  motion, dissipation of energy, does not suffice to retain the second derivatives of the velocity
-  components bounded and continuous. Navier's theory assumes the second derivatives bounded and
-  continuous. Oseen himself had already emphasised that this was not a natural hypothesis." A
-  solution that may lack those derivatives Leray calls "a turbulent solution".
-- Introduction I, footnote quoting Oseen. Two types of motion: regular, without singularity, and
-  irregular, with singularity; "one is tempted from now on to presume that laminar motions
-  furnished by experiment are identical to theoretical regular motions, and that experimental
-  turbulent motions are identified with irregular theoretical motion. Does this presumption
-  correspond with reality? Only further research will be able to decide." Bears on the research
-  paper: the identification of a mathematical singularity with a physical event is, in the source,
-  a presumption to be tested.
+  establishing the following existence theorem". Leray treats the equation as a hypothesis about
+  the liquid. It needs a proof, and he does not take it as given. Bears on the research paper's
+  thesis.
+- Introduction I, a finite time. Leray expected blowup. "I have indicated a reason which makes me
+  believe there are motions which become irregular in a finite time."
+- Introduction I, no example. "Unfortunately I have not succeeded in creating an example of such a
+  singularity."
+- Introduction I, the second derivatives. "In fact it is not paradoxical to suppose that the thing
+  which regularizes the motion--dissipation of energy--does not suffice to keep the second
+  derivatives of the velocity components bounded and continuous."
+- Introduction I, Navier's theory. Leray calls a solution that may lack the second derivatives "a
+  turbulent solution". He writes: "Navier's theory assumes the second derivatives bounded and
+  continuous. Oseen himself had already emphasised that this was not a natural hypothesis."
+- Introduction I, a footnote that quotes Oseen. Oseen names two types of motion: regular, with no
+  singularity, and irregular, with a singularity. He writes: "One is tempted from now on to
+  presume that laminar motions furnished by experiment are identical to theoretical regular
+  motions, and that experimental turbulent motions are identified with irregular theoretical
+  motion."
+- Introduction I, Oseen's question. "Does this presumption correspond with reality? Only further
+  research will be able to decide."
+- Introduction I, what the footnote bears on. Bears on the research paper. In the source, the
+  identity of a mathematical singularity with a physical event is a presumption that research must
+  test.
 - Introduction I. Each turbulent solution satisfies Navier's equations except at times of
-  irregularity, which form a closed set of measure zero.
-- Introduction II. The work treats unbounded liquids; the conclusions are "extremely analogous"
-  to those for a liquid within fixed convex walls. "The absence of walls indeed introduces some
-  complications concerning the unknown behavior of functions at infinity but greatly simplifies
-  the exposition and brings the essential difficulties more to light." Bears on the entry "Never
-  put the fluid in a box": Leray works without a box and says this brings out the essential
-  difficulties.
+  irregularity. These times form a closed set of measure zero.
+- Introduction II. The work treats unlimited liquids. Leray finds its conclusions "quite analogous"
+  to those of his own paper on the plane motion of a liquid within fixed convex walls.
+- Introduction II, the walls. "The absence of walls indeed introduces some complications
+  concerning the unknown behavior of functions at infinity but greatly simplifies the exposition
+  and brings the essential difficulties more to light."
+- Introduction II, what it bears on. Bears on the entry "Never put the fluid in a box". Leray works
+  with no box, and says that this brings out the essential difficulties.
 - Section 10. Leray names $u_i(x,t)$ "the speed of the molecules of the liquid" ("la vitesse des
-  molécules du liquide"). The velocity field of the equation is, in the source's words, a velocity
+  molécules du liquide"). In the source's words, the velocity field of the equation is a velocity
   of molecules. Bears on Proposition 8 (field and molecules) and the averaged-fluid chapter.
-- Chapters I and II. Strong and weak convergence in mean, quasi-derivatives (weak derivatives),
-  mollification, and the linearized equations solved by the heat kernel and Oseen's tensor, with
-  the energy relation (2.21). Analysis with no physical content beyond the above.
+- Chapters I and II. Strong and weak convergence in mean, and quasi-derivatives (weak
+  derivatives). Then mollification, and the linearized equations, which the heat kernel and Oseen's
+  tensor solve, with the energy relation (2.21). This is analysis with no physical content past the
+  above.
 - Section 15. "Motions of viscous liquids are governed by Navier's equations (3.1)", with $\nu$ and
-  $\rho$ "constants". A solution is regular on an interval when $u$, $p$ and the derivatives in the
-  equation are continuous and $W(t) = \int u\cdot u$ and $V(t) = \max|u|$ are bounded by continuous
-  functions. A regular solution has derivatives of all orders.
+  $\rho$ "constants". A solution is regular on an interval when two things hold. First, $u$, $p$
+  and the derivatives in the equation are continuous. Second, continuous functions bound
+  $W(t) = \int u\cdot u$ and $V(t) = \max|u|$. A regular solution has derivatives of all orders.
 - Section 17, (3.4). The energy dissipation relation $\nu\int_{t_0}^t J^2\,dt + \tfrac12 W(t) =
-  \tfrac12 W(t_0)$, with $J^2 = \int u_{i,k}u_{i,k}$. With (3.5) and (3.6) these are the
+  \tfrac12 W(t_0)$, with $J^2 = \int u_{i,k}u_{i,k}$. With (3.5) and (3.6), these are the
   "fundamental inequalities".
-- Section 18, (3.7). Two regular solutions with the same initial state agree: uniqueness of
-  regular solutions. This is the uniqueness the research paper's continuation argument uses.
-- Section 19. Existence for a regular initial state on $0 < t < \tau$ with $\tau = A\nu^3 V^{-2}(0)$
-  (3.8), by successive approximation. Then: "a solution of Navier's equations, regular in an
-  interval $(\theta, T)$, becomes irregular at time $T$ when $T$ is finite and it is impossible to
-  extend the regular solution to any larger interval. Formula (3.8) reveals a first
-  characterization of irregularities: If a solution of Navier's equations becomes irregular at
-  time $T$, then $V(t)$ becomes arbitrarily large as $t$ tends to $T$, and more precisely $V(t) >
-  A\sqrt{\nu/(T-t)}$" (3.9). Checked against the French: the exponent is $1/2$, of $\nu/(T-t)$.
-  This is the statement the research paper's continuation paragraph cites as Leray's: a solution
-  continues while $V$ is bounded. It now rests on a source read.
+- Section 18, (3.7). Two regular solutions with the same initial state agree: the uniqueness of
+  regular solutions. The research paper's continuation argument uses this uniqueness.
+- Section 19. Existence for a regular initial state on $0 < t < \tau$, with
+  $\tau = A\nu^3 V^{-2}(0)$ (3.8), by successive approximation. Leray defines the time of
+  irregularity: "a solution of Navier's equations, regular in an interval $(\Theta,T)$, becomes
+  irregular at time $T$ when $T$ is finite and it is impossible to extend the regular solution to
+  any larger interval $(\Theta,T')$".
+- Section 19, the first characterization. "Formula (3.8) reveals" it, under the heading "A first
+  characterization of irregularities": "If a solution of Navier's equations becomes irregular at
+  time $T$, then $V(t)$ becomes arbitrarily large as $t$ tends to $T$, and more precisely
+  $V(t) > A \sqrt{\nu\over T-t}$" (3.9). A reader checked the French: the exponent is $1/2$, of
+  $\nu/(T-t)$.
+- Section 19, what it bears on. The research paper's continuation paragraph cites this statement as
+  Leray's: a solution continues while $V$ stays bounded. Now that statement rests on a source that
+  a reader read.
 - Section 20. "It will be important to know whether there are solutions which become irregular."
-  If they cannot be found, the regular solution exists for all time. Leray proposes self-similar
-  solutions $u(x,t) = [2\alpha(T-t)]^{-1/2}U[(2\alpha(T-t))^{-1/2}x]$ (3.12), solving (3.11), and
-  writes: "Unfortunately I have not made a successful study of system (3.11). We therefore leave in
-  suspense the matter of knowing whether irregularities occur or not." The forced construction's
-  core is self-similar with a different, anisotropic scaling.
-- Section 21. Second characterization: $J(t) > A\nu^{3/4}(T-t)^{-1/4}$ at an irregularity. Two
-  cases of regularity: a solution never becomes irregular if $\nu^{-3}W V^2$, or $\nu^{-4}WJ^2$, is
-  below a constant at some time.
-- Section 22. $L^p$ forms, $p > 3$: $\int|u|^p \ge A(1-3/p)^{\ldots}\nu^{\ldots}(T-t)^{-(p-3)/2}$
-  and the matching case of regularity. "These cases of regularity show how a solution always
-  remains regular if its initial velocity state is sufficiently near rest."
-- Sections 23 to 25. Semi-regular solutions: $\int_0 V^2\,dt$ finite and strong convergence in mean
-  to the initial state; uniqueness and existence for initial data with square-summable
-  quasi-derivatives, or bounded, or in $L^p$, $p > 3$.
+  If they do not exist, the regular solution exists for all time. Leray proposes self-similar
+  solutions $u(x,t) = [2\alpha(T-t)]^{-1/2}U[(2\alpha(T-t))^{-1/2}x]$ (3.12), which solve (3.11).
+- Section 20, the system left open. Leray writes: "Unfortunately I have not made a successful study
+  of system (3.11). We therefore leave in suspense the matter of knowing whether irregularities
+  occur or not." The forced construction's core is self-similar, with a different, anisotropic
+  scaling.
+- Section 21. The second characterization: $J(t) > A\nu^{3/4}(T-t)^{-1/4}$ at an irregularity. Two
+  cases of regularity: a solution never becomes irregular if $\nu^{-3}W V^2$, or $\nu^{-4}WJ^2$,
+  is below a constant at some time.
+- Section 22. $L^p$ forms, $p > 3$: $\int|u|^p \ge A(1-3/p)^{\ldots}\nu^{\ldots}(T-t)^{-(p-3)/2}$,
+  and the matching case of regularity.
+- Section 22, near rest. "The case of regularity which we are pointing out shows how a solution
+  always remains regular if its initial velocity state is sufficiently near rest."
+- Sections 23 to 25. Semi-regular solutions: $\int_0 V^2\,dt$ finite, and strong convergence in
+  mean to the initial state. Then uniqueness and existence for three kinds of initial data: with
+  square-summable quasi-derivatives, bounded, or in $L^p$ with $p > 3$.
 - Section 26. "We have not succeeded in proving that the corresponding regular solution to
-  Navier's equations is defined for all values of $t$." Leray mollifies the convective velocity
-  over a length $\varepsilon$, system (5.1), "very near Navier's equations when the length
-  $\varepsilon$ is very short", and shows its solution is regular for all time. Bears on the
-  research paper's thesis: the existence theory of the equation is reached by changing the
-  equation, and the changed equation is called near Navier's only in the limit.
-- Section 27, (5.7). Kinetic energy "remains localized at finite distance": the energy outside a
-  sphere is bounded by the initial energy outside a smaller sphere plus a term in $t$.
-- Sections 28 to 31. As $\varepsilon \to 0$ a subsequence converges weakly; the limit is a
-  "turbulent solution": square-summable, divergence-free, satisfying the weak equation (5.15) and
-  $\int_0^t \nu J^2 + \tfrac12 W(t) \le \tfrac12 W(0)$ (an inequality, not an equality), for all
-  $t$ outside a set of measure zero. Existence theorem: every square-summable divergence-free
-  initial state has at least one turbulent solution defined for all $t > 0$.
+  Navier's equations is defined for all values of $t$". Leray mollifies the convective velocity
+  over a length $\varepsilon$, system (5.1). "This system is very near Navier's equations when the
+  length $\varepsilon$ is very short". He shows that its solution is regular for all time.
+- Section 26, what it bears on. Bears on the research paper's thesis. The existence theory of the
+  equation goes through a changed equation. The source calls the changed equation near Navier's
+  only in the limit.
+- Section 27, (5.7). The kinetic energy "remains localized at finite distance". The initial energy
+  outside a smaller sphere, plus a term in $t$, bounds the energy outside a sphere.
+- Sections 28 to 31. As $\varepsilon \to 0$, a subsequence converges weakly. The limit is a
+  "turbulent solution". It is square-summable and divergence-free, and satisfies the weak
+  equation (5.15). It also satisfies $\int_0^t \nu J^2 + \tfrac12 W(t) \le \tfrac12 W(0)$, an
+  inequality and not an equality, for all $t$ outside a set of measure zero.
+- Sections 28 to 31, the existence theorem. Each square-summable, divergence-free initial state has
+  at least one turbulent solution for all $t > 0$.
 - Section 32, footnote. "I have not been able to establish a uniqueness theorem stating that to a
-  given initial state, there corresponds a unique turbulent solution." Bears on the
-  Lienstromberg note: uniqueness of Leray--Hopf solutions is still open.
-- Section 33, structure theorem. A turbulent solution is regular on open intervals whose union
-  differs from the half-line by a set of measure zero; the kinetic energy decreases on that set
-  and at $t = 0$. "We have had to give up regularity of the solution at a set of times of measure
-  zero. At these times the solution is only subject to a very weak continuity condition (c) and to
-  condition (b) expressing the nonincrease of kinetic energy." If (3.11) had a nonzero solution,
-  $U[(2\alpha(T-t))^{-1/2}x]$ scaled would give a turbulent solution with one irregular time.
-- Section 34, (6.4). All singular times precede $\nu^{-5}W^2(0)/(16A_1^4)$: "A motion which is
-  regular up to time $\theta$ never becomes irregular" past that bound, and (6.5) bounds the sum of
-  the lengths of the irregular gaps to a power. For large $t$, $J(t) < A\sqrt{W(0)}(\nu t)^{-1}$ and
-  $V(t) < A\sqrt{W(0)}(\nu t)^{-3/4}$. "I am ignoring the case in which $W(t)$ necessarily tends to 0
-  as $t$ becomes indefinitely large."
+  given initial state, there corresponds a unique turbulent solution." Bears on the Lienstromberg
+  note: the uniqueness of Leray--Hopf solutions is still open.
+- Section 33, the structure theorem. A turbulent solution is regular on open intervals. Their
+  union differs from the half-line by a set of measure zero. The kinetic energy decreases on that
+  set and at $t = 0$. If (3.11) had a solution that is not zero, a scaled
+  $U[(2\alpha(T-t))^{-1/2}x]$ would give a turbulent solution with one irregular time.
+- Section 33, what Leray gives up. "We have had to give up regularity of the solution at a set of
+  times of measure zero. At these times the solution is only subject to a very weak continuity
+  condition (c) and to condition (b) expressing the nonincrease of kinetic energy."
+- Section 34, (6.4). All singular times come before $\nu^{-5}W^2(0)/(16A_1^4)$. Past that bound,
+  "A motion which is regular up to time $\theta$ never becomes irregular". Equation (6.5) bounds
+  the sum of the lengths of the irregular gaps to a power.
+- Section 34, large times. For large $t$, $J(t) < A\sqrt{W(0)}(\nu t)^{-1}$ and
+  $V(t) < A\sqrt{W(0)}(\nu t)^{-3/4}$. Leray adds: "I am ignoring the case in which $W(t)$
+  necessarily tends to 0 as $t$ becomes indefinitely large."
 
-What changes. The research paper says Leray's 1934 paper "was not read for this chapter". It is
-now read, in Terrell's translation with the French beside it, and the continuation paragraph
-rests on Section 19: a solution becomes irregular at $T$ only if $\max|u| > A\sqrt{\nu/(T-t)}$.
-The sentence is to be changed to cite the paper as read. Three of Leray's sentences bear on the
-thesis and belong in the research paper with citation: the equation as a hypothesis to be
-justified a posteriori; Oseen's presumption, that experimental turbulence is mathematical
-irregularity, as something "only further research will be able to decide"; and the absence of
-walls as what "brings the essential difficulties more to light". The last bears directly on the
-entry "Never put the fluid in a box".
+What changes. The research paper said that Leray's 1934 paper "was not read for this chapter". A
+reader has now read it, in Terrell's translation with the French beside it. The continuation
+paragraph rests on Section 19: a solution becomes irregular at $T$ only if
+$\max|u| > A\sqrt{\nu/(T-t)}$. The research paper now cites the paper as read, in
+`theory/theory/millennium/chapters/chapter_discarded_terms.tex`.
+
+Three of Leray's sentences bear on the thesis, and belong in the research paper with a citation.
+First, the equation as a hypothesis, which needs a proof a posteriori. Second, Oseen's presumption
+that experimental turbulence is mathematical irregularity, which "only further research will be
+able to decide". Third, the absence of walls as what "brings the essential difficulties more to
+light". The last bears directly on the entry "Never put the fluid in a box".
 
 ## Ladyzhenskaya, Trudy Mat. Inst. Steklov. 102 (1967) 85--104
 
