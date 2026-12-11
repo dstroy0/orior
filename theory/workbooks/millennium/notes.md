@@ -1320,243 +1320,273 @@ research paper now cites him in `theory/theory/millennium/chapters/chapter_disca
 
 ## OpenAI, *Finite time blowup for Navier-Stokes* (2026), the forced construction
 
-Read from the text layer of the PDF, 166 pages, extracted with its layout kept and blank lines
-dropped. Symbols survive; fractions and superscripts break across lines. A note that rests on an
-exponent says whether it was checked on the rendered page.
+A reader read the text layer of the PDF, 166 pages, extracted with its layout kept and blank lines
+dropped. Symbols survive, but fractions and superscripts break across lines. A note that rests on an
+exponent says whether a reader checked it on the rendered page. A reader checked the quotes against
+the text of the PDF that bibliography.tex names.
 
-- Abstract and Theorem 1.1. For every $\nu > 0$ there are a force $f \in C_c^\infty(\mathbb{R}^3
-  \times (0,\infty))$, a compact $K$, and smooth $u, p$ on $\mathbb{R}^3 \times [0,1)$ with zero
-  initial velocity, support in $K$, bounded kinetic energy and $\limsup \|u\|_{L^\infty} = \infty$
-  as $t \uparrow 1$. This establishes alternative (C) of Fefferman's statement, and by compact
-  support (D) on $\mathbb{T}^3$ (Corollary 10.6).
-- Section 1.1. Leray (1934) built global finite-energy weak solutions with an energy inequality.
-  Prior work cited: Tao's averaged equation; Buckmaster and Vicol; Albritton, Brué and Colombo
-  (forced, non-unique Leray--Hopf solutions, with a force in $L^1_tL^2_x$ singular at the initial
-  time); Córdoba and Martínez-Zoroa (forced Euler and hypodissipative blowup).
+- Abstract and Theorem 1.1. Take any $\nu > 0$. There are a force $f \in C_c^\infty(\mathbb{R}^3
+  \times (0,\infty))$, a compact $K$, and smooth $u, p$ on $\mathbb{R}^3 \times [0,1)$. They have
+  zero initial velocity, support in $K$, bounded kinetic energy, and $\limsup \|u\|_{L^\infty} =
+  \infty$ as $t \uparrow 1$. This establishes alternative (C) of Fefferman's statement. By compact
+  support, it also establishes (D) on $\mathbb{T}^3$ (Corollary 10.6).
+- Section 1.1. Leray (1934) built global weak solutions of finite energy, with an energy
+  inequality. The prior work that the paper cites: Tao's averaged equation, and Buckmaster and
+  Vicol. Also Albritton, Brué and Colombo: forced Leray--Hopf solutions that are not unique, with a
+  force in $L^1_tL^2_x$ that is singular at the initial time. Last, Córdoba and Martínez-Zoroa:
+  forced Euler and hypodissipative blowup.
 - Section 2. "For any incompressible flow $u$ and pressure $p$, we can always define the external
   force $f$ to be the residual in (1.1). The Navier--Stokes equations then hold by construction.
-  The challenge is to choose a flow that blows up while this residual remains smooth." Bears on
-  the research paper's statement that the force is a residual: the source says so in these words.
-- Section 2.1. Self-similar core, radius $\ell_r \asymp \tau^{1/2}$, height $\ell_z \asymp
-  \tau^{1/2-h}$, $0 < h < 1/100$, volume of order $\tau^{3/2-h}$; $|u_\theta|, |u_z| \asymp
-  \tau^{-1/2-h}$, $|u_r| = O(\tau^{-1/2})$. Kinetic energy of the core of order $\tau^{1/2-3h}$.
-  $\mathrm{Re}_\theta \asymp \tau^{-h} \to \infty$; $\mathrm{Re}_r = O(1)$. These match the
-  research paper's figures.
-- Section 2.1. "In the actual core, viscosity transports angular momentum outwards." Inflow
-  carries angular momentum inward and spins the core up; axial outflow carries it away. Bears on
-  I7 and I8, on stirring and angular momentum: the source's core is a stirred column whose spin
-  is pushed outward by viscosity.
-- Section 2.2. The background's residual "becomes unbounded as $t \uparrow 1$, so it cannot serve
-  as the smooth external force". Oscillatory pulses on rings are added so that "the fluid's own
-  motion supplies the missing momentum transport"; "these internal forces redistribute momentum
-  within the fluid". "An exponentially small external force seeds each pulse; the background
-  shear supplies its subsequent growth." Pulses grow from the shear and then decay by viscosity.
-  Bears on I1 and the seiche analogy: the construction aligns two families of waves so that their
-  averaged fluxes supply a stress, which is energy aligned by design.
-- Section 2.3. Outside the annulus the flow is purely azimuthal and solves the radial heat
-  equation exactly, "the heat exterior"; it is cut off smoothly at a fixed radius.
-- Section 3, the rescaling $u_\nu(x,t) = \sqrt\nu\, u(x/\sqrt\nu, t)$, $p_\nu = \nu p(x/\sqrt\nu,
-  t)$, $f_\nu = \sqrt\nu f(x/\sqrt\nu, t)$; "the singular time is unchanged" (verified in
-  (10.22)--(10.23)). As the research paper states.
-- Section 3.1. Similarity coordinates $\tau = q(1-\eta^2)$, $z = q^D\eta$, $X = r^2/(2q)$ with
-  $A = (1+h)/2$, $D = 1-h$. The core is "a time-dependent region in space; its boundary is
+  The challenge is to choose a flow that blows up while this residual remains smooth."
+- Section 2, what it bears on. Bears on the research paper's statement that the force is a
+  residual. The source says so in these words.
+- Section 2.1. A self-similar core, of radius $\ell_r \asymp \tau^{1/2}$ and height
+  $\ell_z \asymp \tau^{1/2-h}$, with $0 < h < 1/100$, and a volume of order $\tau^{3/2-h}$. Then
+  $|u_\theta|, |u_z| \asymp \tau^{-1/2-h}$ and $|u_r| = O(\tau^{-1/2})$. The kinetic energy of the
+  core is of order $\tau^{1/2-3h}$. Also $\mathrm{Re}_\theta \asymp \tau^{-h} \to \infty$ and
+  $\mathrm{Re}_r = O(1)$. These agree with the research paper's figures.
+- Section 2.1, the angular momentum. "In the actual core, viscosity transports angular momentum
+  outwards." Inflow carries angular momentum inward and spins the core up, and axial outflow
+  carries it away.
+- Section 2.1, what it bears on. Bears on I7 and I8, on the stirrer and angular momentum. The core
+  of the source is a stirred column, and viscosity pushes its spin outward.
+- Section 2.2. The residual of the background "becomes unbounded as $t \uparrow 1$, so it cannot
+  serve as the smooth external force".
+- Section 2.2, the pulses. The construction adds oscillatory pulses on rings, so that "the fluid's
+  own motion supplies the missing momentum transport". Also, "these internal forces redistribute
+  momentum within the fluid".
+- Section 2.2, the seed. "An exponentially small external force seeds each pulse; the background
+  shear supplies its subsequent growth." The pulses grow from the shear, and then viscosity damps
+  them.
+- Section 2.2, what it bears on. Bears on I1 and the seiche analogy. The construction aligns two
+  families of waves, so that their averaged fluxes supply a stress. That is energy aligned by
+  design.
+- Section 2.3. Outside the annulus, the flow is purely azimuthal, and solves the radial heat
+  equation exactly: "the heat exterior". A smooth cutoff ends it at a fixed radius.
+- Section 3. The change of scale $u_\nu(x,t) = \sqrt\nu\, u(x/\sqrt\nu, t)$,
+  $p_\nu = \nu p(x/\sqrt\nu, t)$, $f_\nu = \sqrt\nu f(x/\sqrt\nu, t)$. Under it, "the singular
+  time is unchanged", which (10.22)--(10.23) verify. The research paper states the same.
+- Section 3.1. Similarity coordinates $\tau = q(1-\eta^2)$, $z = q^D\eta$, $X = r^2/(2q)$, with
+  $A = (1+h)/2$ and $D = 1-h$. The core is "a time-dependent region in space; its boundary is
   determined by fixed similarity coordinates."
-- Section 3.2. The annular stress $T$ is required "to be nonzero precisely in the annulus" and must
-  lie in the interior of a cone generated by two covariance vectors $v_1, v_2$; this "admissible
-  stress cone condition" is enforced by a radial oscillation of phase $N\log X$ (Proposition C.2).
-- Section 3.3. Pulse amplitude $A_{\rm wave} \asymp q^{-1/2-h/2}$, wavelength $\ell_{\rm wave}
-  \asymp q^{1/2+h/2}$. The amplitudes, phases and cutoffs are chosen; pulses are separated by
-  supports in an auxiliary torus variable $Y$.
-- Section 3.4. Stage decay $\sigma_j = 1/5 + j/10 \to \infty$; a residual is "flat" as $q \downarrow 0$
-  if every derivative is $O(q^N)$ for every $N$. The construction removes the residual stage by
-  stage until the residual is flat at the singular point.
-- Theorem 3.1. There are constants $0 < h < 1/100$, $q_* > 0$, $0 < X_a < X_{\rm ext} < \infty$
-  and smooth fields on $\{0 < q < q_*\}$ with: $u = \mathrm{curl}\,A + Be_\theta$; every derivative
-  bounded on compact subsets with $q \ge c$; every derivative of the residual $O(q^N)$ for each
-  $N$ as $q \downarrow 0$ (3.4); the residual zero for $X \ge X_{\rm ext}$, where the field is the
-  heat exterior $K = r^{-1-2h}H_{\rm ext}(\tau/r^2)$ (3.5); and the growth $u_\theta = \tau^{-A}(
-  \varepsilon_\theta + O(\tau^{2h}))$ at a fixed similarity point (3.6). The constants are stated
-  to exist and are not given numerically, as the research paper says.
-- Section 3.5. The fields are multiplied by cutoffs $\chi_X\chi_t$ with compact support, curled,
-  and extended by zero. For $t < 1$, $f := R(u,p)$, the residual. Near $(0,1)$ the cutoffs equal
-  one and $f$ is the local residual, flat there. The core has volume of order $\tau^{3/2-h}$,
-  $E_{\rm core} \asymp \tau^{1/2-3h}$ and $D_{\rm core} \asymp \tau^{-1/2-3h}$; since $h < 1/6$,
-  $\int_0^{\tau_0} \tau^{-1/2-3h}\,d\tau < \infty$. These match Proposition 5 of the research paper.
-- Section 3.5, last step. Lemma 10.5: any smooth solution with the same force and zero initial
-  datum whose kinetic energy is bounded must agree with $u$ on $[0,T]$, $T < 1$; it cannot exist
-  past $t = 1$. This is the uniqueness step the research paper's Leray paragraph rests on.
+- Section 3.2. The annular stress $T$ must be "nonzero precisely in the annulus". It must lie in the
+  interior of a cone, which two covariance vectors $v_1, v_2$ generate. A radial oscillation of
+  phase $N\log X$ enforces this "admissible stress cone condition" (Proposition C.2).
+- Section 3.3. The pulse amplitude is $A_{\rm wave} \asymp q^{-1/2-h/2}$, and the wavelength
+  $\ell_{\rm wave} \asymp q^{1/2+h/2}$. The construction chooses the amplitudes, phases and cutoffs.
+  Supports in an auxiliary torus variable $Y$ keep the pulses apart.
+- Section 3.4. The stage decay is $\sigma_j = 1/5 + j/10 \to \infty$. A residual is "flat" as
+  $q \downarrow 0$ if every derivative is $O(q^N)$ for every $N$. The construction removes the
+  residual stage by stage, until the residual is flat at the singular point.
+- Theorem 3.1. There are constants $0 < h < 1/100$, $q_* > 0$, $0 < X_a < X_{\rm ext} < \infty$,
+  and smooth fields on $\{0 < q < q_*\}$. First, $u = \mathrm{curl}\,A + Be_\theta$. Each derivative
+  is bounded on compact subsets with $q \ge c$. Each derivative of the residual is $O(q^N)$ for each
+  $N$ as $q \downarrow 0$ (3.4).
+- Theorem 3.1, the exterior and the growth. The residual is zero for $X \ge X_{\rm ext}$. There the
+  field is the heat exterior $K = r^{-1-2h}H_{\rm ext}(\tau/r^2)$ (3.5). The growth at a fixed
+  similarity point is $u_\theta = \tau^{-A}(\varepsilon_\theta + O(\tau^{2h}))$ (3.6). The paper
+  states that the constants exist, and does not give their numbers, as the research paper says.
+- Section 3.5. Cutoffs $\chi_X\chi_t$ with compact support multiply the fields, which are then
+  curled and extended by zero. For $t < 1$, $f := R(u,p)$, the residual. Near $(0,1)$ the cutoffs
+  equal one, and $f$ is the local residual, flat there.
+- Section 3.5, the core. The core has a volume of order $\tau^{3/2-h}$, with
+  $E_{\rm core} \asymp \tau^{1/2-3h}$ and $D_{\rm core} \asymp \tau^{-1/2-3h}$. Since $h < 1/6$,
+  $\int_0^{\tau_0} \tau^{-1/2-3h}\,d\tau < \infty$. These agree with Proposition 5 of the research
+  paper.
+- Section 3.5, last step. Lemma 10.5: take any smooth solution with the same force, zero initial
+  datum and bounded kinetic energy. It must agree with $u$ on $[0,T]$, $T < 1$, and it cannot exist
+  past $t = 1$. The research paper's Leray paragraph rests on this step of uniqueness.
 - Section 3.6. "All profile choices are fixed before $q \downarrow 0$. Constants may depend on
   those choices and on the stated derivative order, but are independent of the concentration
   scale."
-- Table 1 and Section 4 opening. A guide to about 80 symbols. Section 4 builds the profiles $E, U,
-  \Pi$ in similarity variables so that the leading tangential residual is minus the cylindrical
-  divergence of a stress $T_0$ that vanishes near the axis and in the exterior.
-- Section 4.1. The profiles are chosen; incompressibility and the radial balance then fix $V_0$
-  and $\Pi$ (4.7). "The remaining radial terms, and axial viscosity relative to radial viscosity in
-  the tangential equations, carry an additional factor at least $q^{2h}$"; they go to the residual.
-- Section 4.2, Lemma 4.4. Five cumulative radial integrals $(M, I, J, S, C_p)$; two profiles that
-  agree beyond a joining radius and share these integrals give the same pressure, radial velocity
-  and stress there.
-- Section 4.3, Lemma 4.5. The admissible stress cone: with $t_s = -b_s/a$, $v_s = a(1+t_s^2)$,
+- Table 1 and Section 4 opening. A guide to about 80 symbols. Section 4 builds the profiles
+  $E, U, \Pi$ in similarity variables. The leading tangential residual is then minus the
+  cylindrical divergence of a stress $T_0$, which is zero near the axis and in the exterior.
+- Section 4.1. The construction chooses the profiles. Incompressibility and the radial balance then
+  fix $V_0$ and $\Pi$ (4.7).
+- Section 4.1, the other terms. "The remaining radial terms, and axial viscosity relative to radial
+  viscosity in the tangential equations, carry an additional factor at least $q^{2h}$". They go to
+  the residual.
+- Section 4.2, Lemma 4.4. Five cumulative radial integrals, $(M, I, J, S, C_p)$. Take two profiles
+  that agree beyond a joining radius and share these integrals. They give the same pressure,
+  radial velocity and stress there.
+- Section 4.3, Lemma 4.5. The admissible stress cone: with $t_s = -b_s/a$ and $v_s = a(1+t_s^2)$,
   the conditions are $a > 0$, $v_s > 2$, $P_c > v_s$, $(v_s-2)J_c^2 < 2(P_c-v_s)^2$.
-- Theorem 4.6. Fixed $h \in (0, 1/100)$, $\lambda > 0$, $C > 1$, $0 < X_a < X_b$ and profiles with:
-  smoothness and analyticity near the axis; the pressure normalized to vanish at radial infinity,
-  $\Pi(X,\eta) = -\int_X^\infty E^2/(2x)\,dx$; $T_0$ zero for $X \le X_a$ and $X \ge X_b$ and
-  nonzero inside; the cone condition with margin $\kappa < 2$; edge bounds $|T_0| \ge c\zeta$; the
-  four moments $M = J = S = 0$ at infinity; and the exterior $E = c_\infty X^{-A}H(2d/X)$, "the
-  exact radial heat solution". "All constants in the theorem depend only on the fixed profile
-  choices and, for the derivative bounds, on the derivative order. They are independent of
-  physical $q$."
-- Section 4.4 to 4.6, Lemmas 4.7 to 4.11, Proposition 4.10. Moment matrices are inverted (Rolle's
-  theorem gives the determinant a fixed sign); the exterior is prepared with $T_d = e^{M_d} + 10$,
-  $P_* > e^{T_d}$, $X_R = 110(CP_*)^{10}$; the inner profile is joined; a periodic radial shear of
-  phase $N\log X$ restores the cone where it fails, with errors $O(1/N)$. The choices run from
-  large to small in a fixed order, and every constant is a fixed number chosen once. This is
-  bookkeeping with no physical content beyond what the outline says.
-- Section 5, opening. Axial viscosity and the remaining radial terms are corrected in powers of
-  $q^{2h}$. "The resulting coefficient sequence is the formal expansion (5.1): convergence of the
-  unmodified infinite series is not asserted." Lemma 5.4 sums it with cutoffs instead. The
-  construction does not claim the expansion converges, and does not need it to.
-- Section 5.1, Lemma 5.1. Each order is a linear system near the axis, solved by Picard iteration
-  with analytic dependence on $\eta$; "the radial interval is independent of the coefficient norms
+- Theorem 4.6. Take a fixed $h \in (0, 1/100)$, $\lambda > 0$, $C > 1$, $0 < X_a < X_b$, and
+  profiles with these properties. They are smooth, and analytic near the axis. The pressure is zero
+  at radial infinity: $\Pi(X,\eta) = -\int_X^\infty E^2/(2x)\,dx$.
+- Theorem 4.6, the stress. $T_0$ is zero for $X \le X_a$ and $X \ge X_b$, and not zero inside. The
+  cone condition holds with a margin $\kappa < 2$, with the edge bounds $|T_0| \ge c\zeta$. The
+  four moments $M = J = S = 0$ at infinity. The exterior is $E = c_\infty X^{-A}H(2d/X)$, "the
+  exact radial heat solution".
+- Theorem 4.6, the constants. "All constants in the theorem depend only on the fixed profile choices
+  and, for the derivative bounds, on the derivative order. They are independent of physical $q$."
+- Section 4.4 to 4.6, Lemmas 4.7 to 4.11, Proposition 4.10. The construction inverts moment
+  matrices, and Rolle's theorem gives the determinant a fixed sign. It prepares the exterior with
+  $T_d = e^{M_d} + 10$, $P_* > e^{T_d}$, $X_R = 110(CP_*)^{10}$, and joins the inner profile.
+- Section 4.4 to 4.6, the shear. A periodic radial shear of phase $N\log X$ restores the cone where
+  it fails, with errors $O(1/N)$. The choices run from large to small in a fixed order, and each
+  constant is a fixed number, chosen once. This is bookkeeping, with no physical content past what
+  the outline says.
+- Section 5, opening. The construction corrects the axial viscosity and the remaining radial terms
+  in powers of $q^{2h}$. "The resulting coefficient sequence is the formal expansion (5.1):
+  convergence of the unmodified infinite series is not asserted."
+- Section 5, the sum. Lemma 5.4 sums the expansion with cutoffs instead. The construction does not
+  claim that the expansion converges, and does not need it to.
+- Section 5.1, Lemma 5.1. Each order is a linear system near the axis. Picard iteration solves it,
+  with analytic dependence on $\eta$. "the radial interval is independent of the coefficient norms
   at later orders".
-- Section 5.2, Lemma 5.2. At each order five bump coefficients are solved so that five moments
-  vanish and the stress stays inside $[X_-, X_+]$ or $[X_-, X_b]$. The axial-velocity
-  perturbation must sit beyond the leading one "for the pressure support".
-- Section 5.2, Step 5, (5.22). Near the outer edge $|T_1| \le Ce^{-4/\delta_b}\delta_b^{-3}$; the
+- Section 5.2, Lemma 5.2. At each order, the construction solves for five bump coefficients. Five
+  moments are then zero, and the stress stays inside $[X_-, X_+]$ or $[X_-, X_b]$. The
+  perturbation of the axial velocity must sit beyond the leading one, "for the pressure support".
+- Section 5.2, Step 5, (5.22). Near the outer edge, $|T_1| \le Ce^{-4/\delta_b}\delta_b^{-3}$. The
   stress is flat at both edges of the annulus.
-- Proposition 5.3. Each finite truncation $U[N]$ has residual $O(q^{h(N+1)-K_m})$ after $m$
-  derivatives, with the loss $K_m$ independent of $N$.
-- Lemma 5.4. The $n$-th term is multiplied by $\chi(c_n q)$ with $c_n \to \infty$; cutoffs act on
-  vector potentials before the curl. The sum stays divergence-free. On any compact set with $q$
-  bounded below only finitely many terms remain. The residual is $O(q^N)$ for every $N$ (5.36).
-- Proposition 5.5. The background $(u_B, p_B)$ is smooth for $q > 0$, divergence-free, and its
+- Proposition 5.3. Each finite truncation $U[N]$ has a residual $O(q^{h(N+1)-K_m})$ after $m$
+  derivatives. The loss $K_m$ does not depend on $N$.
+- Lemma 5.4. The cutoff $\chi(c_n q)$, with $c_n \to \infty$, multiplies the $n$-th term. The
+  cutoffs act on vector potentials before the curl. The sum stays divergence-free. On any compact
+  set with $q$ bounded below, only finitely many terms remain. The residual is $O(q^N)$ for every
+  $N$ (5.36).
+- Proposition 5.5. The background $(u_B, p_B)$ is smooth for $q > 0$ and divergence-free. Its
   residual is $-(\partial_r + 2/r)T_{\rm phys,\theta}e_\theta - (\partial_r + 1/r)T_{\rm phys,z}e_z
-  + E_B$, with $E_B$ flat; the exterior is the exact heat field (5.44).
-- Section 6. The waves are localized by a periodic variable $Y \in \mathbb{T}^2$ evaluated at
-  $Y = v_r r + v_t t$, so that "distinct waves do not produce additional quadratic interactions".
-  Dyadic charts at $Q = 2^{-\ell}$, $\varepsilon = Q^h$. Lattice directions with $|v\cdot n| \ge
-  c/(1+|n|)$ for integer $n \ne 0$ (6.7). A squared partition of unity on each band, with
-  rectangles of mesh $S^{-3}$.
-- Lemmas 6.1 to 6.3, Proposition 6.6. Centers on the auxiliary torus are chosen by a greedy
-  coloring so that enlarged rectangles of interacting labels are disjoint; cross products of
-  distinct labels vanish identically after evaluation. Coefficient classes $M_\alpha$, $W_\alpha$,
-  $S_\alpha$ are closed under products, sums and the normalized derivatives.
+  + E_B$, with $E_B$ flat. The exterior is the exact heat field (5.44).
+- Section 6. A periodic variable $Y \in \mathbb{T}^2$, at $Y = v_r r + v_t t$, keeps each wave in
+  its place, so that "distinct waves do not produce additional quadratic interactions".
+- Section 6, the charts. Dyadic charts at $Q = 2^{-\ell}$, $\varepsilon = Q^h$. Lattice directions
+  with $|v\cdot n| \ge c/(1+|n|)$ for integer $n \ne 0$ (6.7). A squared partition of unity on
+  each band, with rectangles of mesh $S^{-3}$.
+- Lemmas 6.1 to 6.3, Proposition 6.6. A greedy coloring chooses the centers on the auxiliary torus.
+  The enlarged rectangles of labels that interact are then disjoint. Cross products of distinct
+  labels are zero after evaluation. The coefficient classes $M_\alpha$, $W_\alpha$, $S_\alpha$ are
+  closed under products, sums and the normalized derivatives.
 - Section 7, opening. "Their principal linearized evolution must also agree with the background
-  shear and viscous diffusion." A linear amplitude equation set by the background shear and
-  viscosity: "the homogeneous solution grows and then decays". Its Gaussian bound makes the
-  solution exponentially small near both ends of the interval.
-- Section 7.1. Carrier wave number $k = \varepsilon^{-1/2}$ (checked on the rendered page: $k =
-  \lceil\varepsilon^{-1/2}\rceil$; $\varepsilon k^2$ is of order one and "viscosity remains in the
-  leading amplitude equation"). The pulse phase is rotated by the shear $g$ along the pulse
-  coordinate $v \in [0, L_s]$, $L_s = 2r_0 S$.
-- Lemma 7.1, (7.10). Reference growth and decay rates $\pm\lambda$ with $\lambda(v) =
-  \lambda_0\sqrt{1+s(v)^2}$; damping $d = \varepsilon k^2|n_\Phi|^2$.
-- Section 7.2, (7.12). The envelope $P(v) = \exp\int_{L_s/2}^v (\lambda(w) - d_{\rm ref}(w))\,dw$;
-  growth exceeds damping before the midpoint and is exceeded after it, (7.16):
+  shear and viscous diffusion." The background shear and the viscosity set a linear amplitude
+  equation.
+- Section 7, opening, the phases. "We choose phases for which the homogeneous solution $t^h_\sigma$
+  in Lemma 7.4 grows and then decays." Its Gaussian bound makes the solution exponentially small
+  near both ends of the interval.
+- Section 7.1. The carrier wave number is $k = \varepsilon^{-1/2}$. A reader checked it on the
+  rendered page: $k = \lceil\varepsilon^{-1/2}\rceil$. Then $\varepsilon k^2$ is of order one, and
+  "viscosity remains in the leading amplitude equation".
+- Section 7.1, the phase. The shear $g$ turns the pulse phase along the pulse coordinate
+  $v \in [0, L_s]$, with $L_s = 2r_0 S$.
+- Lemma 7.1, (7.10). Reference rates of growth and decay $\pm\lambda$, with
+  $\lambda(v) = \lambda_0\sqrt{1+s(v)^2}$. The damping is $d = \varepsilon k^2|n_\Phi|^2$.
+- Section 7.2, (7.12). The envelope is $P(v) = \exp\int_{L_s/2}^v (\lambda(w) - d_{\rm ref}(w))\,dw$.
+  Growth is more than damping before the midpoint, and less after it, (7.16):
   $e^{-C(v-L_s/2)^2/L_s} \le P(v) \le e^{-c(v-L_s/2)^2/L_s}$.
 - Lemma 7.4, (7.22). The energy identity $\tfrac12\frac{d}{dv}|t|^2 = -g\cdot(\Pi_{\rm tr}
   (t_\theta, t_z)) - \varepsilon k^2|n_\Phi|^2|t|^2$: "The first term gives energy exchange with the
-  base shear; the second gives viscous dissipation." Bears on I1, energy aligned, and on the
-  research paper's Proposition 5: in this construction the viscous dissipation is the same
-  constant-viscosity term, and the shear supplies the energy that it dissipates. Nothing in the
-  construction lets heat or a variable viscosity enter this balance.
-- Proposition 7.5. The squared amplitudes are $y = H^{-1}T_{0,\star}$, positive because of the cone
-  condition; the covariance of the two pulse families is $C(W_0) = \varepsilon T_{0,\star}$ (7.26).
-  Two waves, each with zero angular mean, produce together the required stress.
+  base shear; the second gives viscous dissipation."
+- Lemma 7.4, what it bears on. Bears on I1, energy aligned, and on the research paper's Proposition
+  5. Here the viscous dissipation is the same term of constant viscosity, and the shear supplies
+  the energy that it dissipates. Nothing in the construction lets heat or a variable
+  viscosity into this balance.
+- Proposition 7.5. The squared amplitudes are $y = H^{-1}T_{0,\star}$, positive by the cone
+  condition. The covariance of the two pulse families is $C(W_0) = \varepsilon T_{0,\star}$
+  (7.26). Two waves, each with zero angular mean, together give the stress that the core needs.
 - Proposition 7.6. A linear right inverse of the covariance prescribes signed stress increments.
-- Section 7.4, Lemma 7.7. The curl of a vector potential gives the wave exactly divergence-free;
-  the remainder $r_m$ is one power smaller.
-- (7.40). The temporal cutoff $\psi$ leaves a remainder carrying a factor $S^{C}e^{-cS}$, which in
-  physical variables is $O(q^N)$ for every $N$: the cutoff tails are flat.
-- Corollary 7.8. When a wave increment is added to a field that already holds earlier corrections,
-  the covariance changes by the prescribed $\Sigma$ plus three remainders, each smaller by a power
-  of $\varepsilon$; "without any positivity condition on an accumulated stress".
-- Section 8. The angular mean of the residual is corrected by pressure, tangential stresses and
-  divergence-free mean velocities supported in the active shell. Two radial integrals must vanish
-  (8.2): the angular-momentum moment and the axial flux. Lemma 8.2 gives a compactly supported
-  radial primitive whose cutoff remainder is flat when a weighted mean vanishes. Proposition 8.3:
-  pressure and axial velocity corrections. Proposition 8.4, Corollary 8.5: three integral defects
-  $P$, $J_\theta$, $J_z$ are canceled by bump stresses. Lemma 8.6: the fast auxiliary-time
-  derivative is inverted on zero-mean fields by a Fourier multiplier with the Diophantine bound
-  (6.7).
-- Lemma 8.7. Five fixed bump profiles solve the five moment constraints by inverting two
-  Vandermonde matrices; "the inverse may deteriorate as $\lambda \downarrow 0$; no uniformity in
+- Section 7.4, Lemma 7.7. The curl of a vector potential makes the wave exactly divergence-free.
+  The remainder $r_m$ is one power smaller.
+- (7.40). The temporal cutoff $\psi$ leaves a remainder with a factor $S^{C}e^{-cS}$. In physical
+  variables that is $O(q^N)$ for every $N$: the tails of the cutoff are flat.
+- Corollary 7.8. Add a wave increment to a field that already holds earlier corrections. The
+  covariance changes by the prescribed $\Sigma$, plus three remainders, each smaller by a power of
+  $\varepsilon$. This holds "without any positivity condition on an accumulated stress".
+- Section 8. Pressure, tangential stresses and divergence-free mean velocities, in the active
+  shell, correct the angular mean of the residual. Two radial integrals must be zero (8.2): the
+  moment of angular momentum and the axial flux.
+- Section 8, the lemmas. Lemma 8.2 gives a radial primitive with compact support. Its cutoff
+  remainder is flat when a weighted mean is zero. Proposition 8.3: corrections of pressure and
+  axial velocity. Proposition 8.4 and Corollary 8.5: bump stresses cancel three integral defects,
+  $P$, $J_\theta$ and $J_z$.
+- Section 8, the auxiliary time. Lemma 8.6: a Fourier multiplier with the Diophantine bound (6.7)
+  inverts the fast derivative in auxiliary time, on fields of zero mean.
+- Lemma 8.7. Five fixed bump profiles solve the five moment constraints, by the inverse of two
+  Vandermonde matrices.
+- Lemma 8.7, the inverse. "the inverse may deteriorate as $\lambda \downarrow 0$; no uniformity in
   that limit is required."
 - Section 9 opening. "Each correction introduces new nonlinear errors, so we need a decay
-  improvement after a complete cycle of corrections." $\kappa_s = 10^{-5}$.
-- Proposition 9.1, (9.2). The gains of each linear term are tabulated; viscous amplitude
-  derivatives gain $1 - 2\kappa_s$, the viscous angular connection $1/2$. The viscous terms are
-  the constant-viscosity Laplacian throughout.
-- Proposition 9.3, (9.3). At every stage the residual splits as $R = G[j] + F[j]$: supported
-  oscillatory sources $G$ and a flat remainder $F$ with $|F[j]|_m \le C_{j,m,N}q^N$ for every $N$.
-- Definition 9.4, (9.8) to (9.10). Stage $j$ bounds: $G_\gamma \in W_{B_j}$, mean residuals in
-  $M_{C_j}$, defects in $S_{C_j}$, with $\sigma_j = 1/5 + j/10$, $B_j = 1/2+\sigma_j$, $C_j = 1 +
-  \sigma_j$; the two angular-momentum and axial-flux integrals vanish exactly. Proposition 9.5:
-  the initial state has $B_0 = 0.7$, $C_0 = 1.2$.
-- Proposition 9.6. One cycle of four corrections (amplitude, stress, temporal mean, five-equation
-  moments) raises every order by $1/10$; the inequalities close with margins of $0.1$ or more,
-  using $B \ge 0.7$ and $\kappa_s = 10^{-5}$.
-- Lemma 9.7. One domain $0 < q < q_{\rm big}$ serves every stage; derivative counts are tracked on
-  a directed acyclic graph of the finite construction. Lemma 9.8: the stage-$j$ increment is
-  $O(q^{hj/10 - \ell_m})$ with $\ell_m = 2A + (m+1)(1 + 3h/2)$ independent of $j$.
-- Proposition 9.9. Summing with cutoffs gives $u_{\rm loc} = \mathrm{curl}\,A + Be_\theta$, smooth,
-  divergence-free, with residual $O(q^N)$ for every $N$ (9.20). Outside a fixed $X_{\rm ext}$ the
-  field is the exterior heat field $K = r^{-1-2h}H_{\rm ext}(\tau/r^2)$ and the residual is zero.
-  Step 5 confirms the growth $u_\theta(\sqrt{2X_{\rm in}\tau}, 0, 0, 1-\tau) = \tau^{-A}(\varepsilon_0 +
-  O(\tau^{2h}))$. This closes Theorem 3.1.
-- Section 10 opening. "We must give it zero initial datum and compact spatial support, while
-  keeping its momentum residual the restriction of a force in $C_c^\infty$." Rescaling gives
-  arbitrary positive viscosity and the periodic construction (Corollary 10.6).
-- Proposition 10.1, (10.5). $u = \mathrm{curl}(cA) + cB e_\theta$, $p = c\,p_{\rm loc}$ with a
+  improvement after a complete cycle of corrections." Here $\kappa_s = 10^{-5}$.
+- Proposition 9.1, (9.2). A table gives the gains of each linear term. The derivatives of the
+  viscous amplitude gain $1 - 2\kappa_s$, and the viscous angular connection gains $1/2$. The
+  viscous terms are the Laplacian of constant viscosity throughout.
+- Proposition 9.3, (9.3). At each stage the residual splits as $R = G[j] + F[j]$. $G$ is the
+  supported oscillatory sources, and $F$ is a flat remainder, with $|F[j]|_m \le C_{j,m,N}q^N$ for
+  every $N$.
+- Definition 9.4, (9.8) to (9.10). The bounds of stage $j$: $G_\gamma \in W_{B_j}$, mean residuals
+  in $M_{C_j}$, and defects in $S_{C_j}$, with $\sigma_j = 1/5 + j/10$, $B_j = 1/2+\sigma_j$ and
+  $C_j = 1 + \sigma_j$. The two integrals of angular momentum and axial flux are exactly zero.
+  Proposition 9.5: the initial state has $B_0 = 0.7$ and $C_0 = 1.2$.
+- Proposition 9.6. One cycle of four corrections raises every order by $1/10$. The four are the
+  amplitude, the stress, the temporal mean, and the moments of five equations. The inequalities
+  close with margins of $0.1$ or more, with $B \ge 0.7$ and $\kappa_s = 10^{-5}$.
+- Lemma 9.7. One domain $0 < q < q_{\rm big}$ serves every stage. A directed acyclic graph of the
+  finite construction tracks the derivative counts. Lemma 9.8: the increment of stage $j$ is
+  $O(q^{hj/10 - \ell_m})$, with $\ell_m = 2A + (m+1)(1 + 3h/2)$ independent of $j$.
+- Proposition 9.9. A sum with cutoffs gives $u_{\rm loc} = \mathrm{curl}\,A + Be_\theta$, smooth
+  and divergence-free, with the residual $O(q^N)$ for every $N$ (9.20). Outside a fixed
+  $X_{\rm ext}$, the field is the exterior heat field $K = r^{-1-2h}H_{\rm ext}(\tau/r^2)$, and
+  the residual is zero.
+- Proposition 9.9, Step 5. It confirms the growth
+  $u_\theta(\sqrt{2X_{\rm in}\tau}, 0, 0, 1-\tau) = \tau^{-A}(\varepsilon_0 + O(\tau^{2h}))$. This
+  closes Theorem 3.1.
+- Section 10 opening. The construction needs zero initial data, compact support, and a force in
+  $C_c^\infty$. A change of scale then gives any positive viscosity, and the periodic construction
+  (Corollary 10.6).
+- Section 10, the task. "we must give it zero initial datum and compact spatial support, while
+  making its momentum residual the restriction of a force in $C_c^\infty$".
+- Proposition 10.1, (10.5). $u = \mathrm{curl}(cA) + cB e_\theta$, $p = c\,p_{\rm loc}$, with a
   spatial cutoff $\chi_X$ and a temporal cutoff $\chi_t$ that is zero for $t$ near $0$. "For $0 \le
-  t < 1$ we define $f = R(u,p) = \partial_t u + (u\cdot\nabla)u - \Delta u + \nabla p$." Taking its
-  divergence, $-\Delta p = \sum\partial_i\partial_j(u_iu_j) - \mathrm{div}\,f$: "the force may have
-  nonzero divergence." Bears on Proposition 12 of the research paper (the pressure Poisson
-  equation): the source states it with the force term included.
-- Lemma 10.2, (10.9). Near $(0,1)$, $|\partial_x^\alpha\partial_t^j f(x,t)| \le C(\tau + |z|^{1/D})^N$
-  for every $N$; all derivatives of $f$ have limits $F_j$ as $t \uparrow 1$, and they vanish at the
-  origin. This is the statement the research paper reads from Figure 6: the force vanishes to every
-  order at the singular point.
-- Lemma 10.3, (10.11). The force is continued past $t = 1$ by a Borel-type sum $\sum_j
-  \chi_0(b_j\sigma)\sigma^jF_j(x)/j!$, supported in $K \times [0,2]$. The force after $t = 1$ is
-  chosen; it is not determined by any fluid.
-- Lemma 10.4, (10.13). $\|u(t)\|_2^2 + 2\int_0^t\|\nabla u\|_2^2 \le F(t)^2$ with $F(t) =
-  \int_0^t\|f\|_2$: bounded kinetic energy and finite total dissipation on $[0,1)$.
-- Lemma 10.5. Uniqueness among smooth solutions with bounded kinetic energy and unrestricted
-  pressure growth, by a Riesz-transform identification of the pressure and a localized energy
-  estimate.
+  t < 1$ we define $f = R(u,p) = \partial_t u + (u\cdot\nabla)u - \Delta u + \nabla p$."
+- Proposition 10.1, the divergence. Its divergence gives
+  $-\Delta p = \sum\partial_i\partial_j(u_iu_j) - \mathrm{div}\,f$: "the force may have nonzero
+  divergence." Bears on Proposition 12 of the research paper, the pressure Poisson equation. The
+  source states it with the force term in it.
+- Lemma 10.2, (10.9). Near $(0,1)$, $|\partial_x^\alpha\partial_t^j f(x,t)| \le
+  C(\tau + |z|^{1/D})^N$ for every $N$. All derivatives of $f$ have limits $F_j$ as $t \uparrow 1$,
+  and these are zero at the origin. The research paper reads this statement from Figure 6: the
+  force is zero to every order at the singular point.
+- Lemma 10.3, (10.11). A sum of Borel type, $\sum_j \chi_0(b_j\sigma)\sigma^jF_j(x)/j!$, continues
+  the force past $t = 1$, with support in $K \times [0,2]$. The construction chooses the force
+  after $t = 1$, and no fluid sets it.
+- Lemma 10.4, (10.13). $\|u(t)\|_2^2 + 2\int_0^t\|\nabla u\|_2^2 \le F(t)^2$ with
+  $F(t) = \int_0^t\|f\|_2$: bounded kinetic energy and finite total dissipation on $[0,1)$.
+- Lemma 10.5. Uniqueness among smooth solutions with bounded kinetic energy and pressure growth of
+  any rate. The proof identifies the pressure by Riesz transforms, and uses a local energy estimate.
 - Proof of Theorem 1.1, (10.21) to (10.23). $u_\theta(x_\tau, 1-\tau) = \tau^{-A}(\varepsilon_0 +
-  O(\tau^{2h})) \to \infty$ along $x_\tau = (\sqrt{2X_{\rm in}\tau}, 0, 0)$. Under the rescaling,
-  $\|u_\nu(t)\|_2^2 = \nu^{5/2}\|u(t)\|_2^2$ and $\nu\int\|\nabla u_\nu\|_2^2 = \nu^{5/2}\int\|\nabla
-  u\|_2^2$. The research paper's statement that time is unchanged is confirmed here. The energy
-  factor $\nu^{5/2}$ is new to the notes: for water, $\nu \approx 10^{-6}$, the energy of the
-  rescaled flow is $10^{-15}$ times that of the flow at viscosity one, and its support is
-  $\sqrt\nu = 10^{-3}$ times as wide. Bears on I9: the construction at the viscosity of water is a
-  thousandth the size of the one at viscosity one, in whatever units the one at viscosity one is
-  measured.
-- Corollary 10.6. The periodic construction places rescaled copies $\lambda u(\lambda x,
-  \lambda^2(t-t_0))$ at every lattice point of $\mathbb{R}^3/\mathbb{Z}^3$, with disjoint
-  supports. The periodic box holds the whole-space solution as translates and adds nothing to it.
-  Bears on Proposition 6 of the research paper: in this construction, as there, the box loses
-  nothing because the fluid already fits in one cell.
-- Appendix A. The outer profile: Vandermonde-type moment matrices (Lemma A.1), a contraction for
-  quadratic moment equations (Lemma A.2), a schedule of radial intervals fixed in the order (A.6),
-  an axial pulse with amplitude found as the root of (A.19) on $[0.9, 1.2]$, the pressure datum
-  (Lemma A.5) and the cone inequalities on the outer interval (A.24) to (A.31).
-- Lemma A.6, (A.32) to (A.37). The exterior is the exact radial swirl heat flow $K(r,t) =
-  c_\infty s^{-A}H(2t/s)$, $s = r^2/2$, with $H(Z) = \Gamma(a_K)^{-1}\int_0^\infty
-  e^{-v}v^{a_K-1}(1+Zv)^{-h}\,dv$; $K$ solves $\partial_tK = (\partial_{rr} + r^{-1}\partial_r -
-  r^{-2})K$ exactly and $K_r < 0$. The heat equation here is that of the velocity instead of the
-  temperature: "heat" in the source names the diffusion of the swirl by viscosity.
-- Proposition A.10, (A.48) to (A.51). At the outer edge of the annulus the stress vanishes like
-  $e^{-4/\delta^2}\delta^{-3}$ and its direction tends to $(1, 0)$, purely angular.
-- Appendix B. The inner profile near the axis is analytic, built by contraction in a weighted
-  coefficient space $B_\rho$ (B.4); the comparison function $f_0(z) = \sum(-z/2)^\alpha/(\alpha!
-  (\alpha+1))$ with $f_0(z) \ge 0.265$ on $[0, 4.1]$ (B.11). Proposition B.2: an analytic axis
-  profile with zero leading residual stress on $0 \le Y \le 4.1$.
-- Appendix C. A periodic loop of shears with prescribed mean, inserted at high radial frequency
-  $N\log X$, restores the strict cone; the profile changes by $O(N^{-1})$ and five bumps restore
+  O(\tau^{2h})) \to \infty$ along $x_\tau = (\sqrt{2X_{\rm in}\tau}, 0, 0)$. Under the change of
+  scale, $\|u_\nu(t)\|_2^2 = \nu^{5/2}\|u(t)\|_2^2$ and
+  $\nu\int\|\nabla u_\nu\|_2^2 = \nu^{5/2}\int\|\nabla u\|_2^2$. This confirms the research paper's
+  statement that the time does not change.
+- Proof of Theorem 1.1, the energy factor. The factor $\nu^{5/2}$ is new to the notes. For water,
+  $\nu \approx 10^{-6}$. Thus the energy of the flow after the change of scale is $10^{-15}$ times
+  that at viscosity one. Its support is $\sqrt\nu = 10^{-3}$ times as wide.
+- Proof of Theorem 1.1, what it bears on. Bears on I9. At the viscosity of water, the construction
+  is a thousandth the size of the one at viscosity one, in whatever units that one has.
+- Corollary 10.6. The periodic construction puts copies $\lambda u(\lambda x, \lambda^2(t-t_0))$ at
+  every lattice point of $\mathbb{R}^3/\mathbb{Z}^3$, with disjoint supports. The periodic box holds
+  the solution on all of space as translates, and adds nothing to it.
+- Corollary 10.6, what it bears on. Bears on Proposition 6 of the research paper. In this
+  construction, as there, the box loses nothing, because the fluid already fits in one cell.
+- Appendix A. The outer profile. Vandermonde-type moment matrices (Lemma A.1), and a contraction for
+  quadratic moment equations (Lemma A.2). A schedule of radial intervals, fixed in the order (A.6).
+  An axial pulse, with its amplitude the root of (A.19) on $[0.9, 1.2]$. The pressure datum (Lemma
+  A.5), and the cone inequalities on the outer interval, (A.24) to (A.31).
+- Lemma A.6, (A.32) to (A.37). The exterior is the exact radial heat flow of the swirl,
+  $K(r,t) = c_\infty s^{-A}H(2t/s)$, with $s = r^2/2$. Here $H(Z) = \Gamma(a_K)^{-1}\int_0^\infty
+  e^{-v}v^{a_K-1}(1+Zv)^{-h}\,dv$. $K$ solves $\partial_tK = (\partial_{rr} + r^{-1}\partial_r -
+  r^{-2})K$ exactly, and $K_r < 0$.
+- Lemma A.6, the word heat. The heat equation here is that of the velocity, and not of the
+  temperature. In the source, "heat" names the diffusion of the swirl by viscosity.
+- Proposition A.10, (A.48) to (A.51). At the outer edge of the annulus, the stress goes to zero as
+  $e^{-4/\delta^2}\delta^{-3}$, and its direction goes to $(1, 0)$, purely angular.
+- Appendix B. The inner profile near the axis is analytic. A contraction builds it in a weighted
+  coefficient space $B_\rho$ (B.4). The comparison function is
+  $f_0(z) = \sum(-z/2)^\alpha/(\alpha!(\alpha+1))$, with $f_0(z) \ge 0.265$ on $[0, 4.1]$ (B.11).
+  Proposition B.2: an analytic axis profile with zero leading residual stress on $0 \le Y \le 4.1$.
+- Appendix C. A periodic loop of shears with a prescribed mean, at a high radial frequency
+  $N\log X$, restores the strict cone. The profile changes by $O(N^{-1})$, and five bumps restore
   the moments exactly (Proposition C.2). Proposition C.3 closes Theorem 4.6.
 - References. The paper cites Navier, *Mémoire sur les lois du mouvement des fluides*, Mém. Acad.
   Sci. Inst. France 6 (1827) 389--440, presented 18 March 1822, Gallica ark:/12148/bd6t54644559x;
@@ -1565,23 +1595,26 @@ exponent says whether it was checked on the rendered page.
   doi:10.1007/BF02547354; Euler, *Principes généraux du mouvement des fluides* (1757); Caffarelli,
   Kohn and Nirenberg (1982); Escauriaza, Seregin and Šverák (2003); Tao (2016).
 
-What changes. The research paper's figures for the construction all stand: the force is the
-residual, it is flat at the singular point, the constants are existential, the rescaling keeps
-the singular time, and the core quantities scale as stated. The proof of Theorem 1.1 has now been
-read through, at the level of its statements, its order of choices and its closing estimates; the
-technical bounds of Sections 6 to 9 and the appendices were followed and not checked line by line.
-Nothing read bears against the proof. Three things are new and bear on the workbook:
+What changes. The research paper's figures for the construction all stand. The force is the
+residual, and it is flat at the singular point. The constants exist, and the paper does not give
+their numbers. The change of scale keeps the singular time, and the core quantities scale as
+stated.
 
-1. The construction is a stirred column. Inflow spins the core up, viscosity carries the angular
+A reader has now read the proof of Theorem 1.1 through, at the level of its statements, its order of
+choices and its closing estimates. The reader followed the technical bounds of Sections 6 to 9 and
+the appendices, but did not check them line by line. Nothing read bears against the proof. Three
+things are new, and bear on the workbook:
+
+1. The construction is a stirred column. Inflow spins the core up. Viscosity carries the angular
    momentum outward, and axial outflow carries it away. I7 and I8 describe the same transport.
-2. The construction aligns two families of oscillating pulses, each grown from the shear and then
-   damped by viscosity, so that their averaged fluxes supply the stress the core needs; energy is
-   taken from the shear and dissipated by the constant-viscosity term (7.22). This is energy
-   aligned by design, which bears on I1 and the seiche.
-3. At the viscosity of water the construction is $\sqrt\nu \approx 10^{-3}$ times the size of the
-   one at viscosity one, and holds $\nu^{5/2} \approx 10^{-15}$ times its energy. Whether a gem
-   vessel can supply it depends on the size of the one at viscosity one, which the paper fixes
-   only through existential constants. This bears on I9 and leaves it open.
+2. The construction aligns two families of pulses that oscillate. Each grows from the shear, and then
+   viscosity damps it. Their averaged fluxes supply the stress that the core needs. The energy comes
+   from the shear, and the term of constant viscosity dissipates it (7.22). This is energy aligned
+   by design, which bears on I1 and the seiche.
+3. At the viscosity of water, the construction is $\sqrt\nu \approx 10^{-3}$ times the size of the
+   one at viscosity one. It holds $\nu^{5/2} \approx 10^{-15}$ times its energy. Can a gem vessel
+   supply it? That depends on the size of the one at viscosity one. The paper fixes that size only
+   through constants that exist. This bears on I9 and leaves it open.
 
 ## Gruntfest and Becker, *Mechanics of Deformation and Fracture*, NASA contract NASw-708 (1964)
 
