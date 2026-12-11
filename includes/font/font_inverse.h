@@ -23,8 +23,9 @@ typedef struct FontInverseCfg FontInverseCfg;
 // path from its start to `end`, a share from 0 to 1. Where `sweep` is 1, the width goes down to nothing over the last
 // quarter of the path. A fill uses none of these four.
 //
-// Where `outline` is 1, the curve is an edge of a closed outline in a draw of strokes. The edges of the draw then fill
-// by the nonzero rule, and the cover is the greater of the fill and of the strokes.
+// Where `outline` is 1, the curve is an edge of a closed outline in a draw of strokes. A run of edges with one matrix
+// is one shape, and each shape fills by the nonzero rule on its own. The cover is the greatest of the shapes and of the
+// strokes.
 //
 // The draw puts the pixel box of the curve in `box` and the extremum of its pixel y in `split`
 typedef struct
@@ -49,7 +50,8 @@ typedef struct
 // The pixel (c, r) of the cover has its center at (origin_x + c + 0.5, origin_y - r - 0.5). `cover` takes `width` by
 // `height` shares, row after row, each from 0 to 1.
 //
-// Where `fill` is 1, the curves close outlines, and the nonzero rule gives the inside. Where it is 0, each curve is a
+// Where `fill` is 1, the curves close outlines, and the nonzero rule gives the inside of each shape. Where it is 0,
+// each curve is a
 // stroke, and the cover is the union of the strokes. `reach` moves each edge away from the ink, in pixels
 typedef struct
 {

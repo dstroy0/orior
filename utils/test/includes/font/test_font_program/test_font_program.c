@@ -455,6 +455,31 @@ void test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_
     TEST_ASSERT_LESS_THAN_UINT(16u, frame_covered(128u));
 }
 
+void test_the_edge_of_one_outline_inside_another_leaves_no_seam(void)
+{
+    unsigned int line = 0u;
+    // the square of 16 pixels, and a bar whose left edge runs through the centers of column 16 inside the square
+    TEST_ASSERT_EQUAL_UINT(FONT_READ,
+                           read_text("font a\nem 1000\nbaseline 1000\ncategory wide U+4E00..U+9FFF\nwidth 2\nend\n"
+                                     "glyph box U+53E3\nline 250 500 750 500 w 10\nedge line 250 250 750 250\n"
+                                     "edge line 750 250 750 750\nedge line 750 750 250 750\n"
+                                     "edge line 250 750 250 250\nline 516 500 875 500 w 10\n"
+                                     "edge line 516 375 875 375\nedge line 875 375 875 625\n"
+                                     "edge line 875 625 516 625\nedge line 516 625 516 375\nend\n",
+                                     &line));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", FONT_PROGRAM_STROKES, 0u));
+    for (unsigned int row = 9u; row < 23u; row += 1u)
+    {
+        for (unsigned int column = 9u; column < 23u; column += 1u)
+        {
+            TEST_ASSERT_EQUAL_UINT8(255u, s_frame[(row * 32u) + column]);
+        }
+    }
+    // the bar past the square
+    TEST_ASSERT_EQUAL_UINT8(255u, s_frame[(16u * 32u) + 26u]);
+}
+
 void test_a_frame_past_the_last_stroke_draws_the_whole_glyph(void)
 {
     unsigned int line = 0u;

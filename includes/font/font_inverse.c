@@ -269,9 +269,34 @@ EMBED_INLINE float inverse_box_distance(const FontInverseCtx *args)
     return arith_hypot_f32(dx, dy);
 }
 
-// The share of one pixel, its center at (x, y) in pixels. The edges of outlines give their winding and their distance
-// to the nearest edge. The strokes give the greatest value of all of them. The share is the greater of the two. A
-// draw whose `fill` is 1 takes each curve as an edge
+// One shape of edges at one pixel: its winding, the value of its nearest edge, and the way to that edge
+typedef struct
+{
+    int winding;
+    float best;
+    float way[2];
+} FontInverseShape;
+
+// The share of one pixel that the shape `shape` covers, with each edge moved `reach` pixels away from the ink. The
+// value of an edge is the negative distance to it, and the winding gives its side
+typedef struct
+{
+    const FontInverseShape *shape;
+    float reach;
+} FontInverseShapeCtx;
+EMBED_INLINE float inverse_shape_share(const FontInverseShapeCtx *args)
+{
+    const FontInverseShape *const shape = args->shape;
+    const float distance = (shape->best > -ARITH_F32_MAX) ? -shape->best : ARITH_F32_MAX;
+    const float signed_distance = (shape->winding != 0) ? distance : -distance;
+    return EMBED_CALL(inverse_box_share, FontInverseCtx, .at = signed_distance + args->reach, .qx = shape->way[0],
+                      .qy = shape->way[1]);
+}
+
+// The share of one pixel, its center at (x, y) in pixels. A run of edges with one matrix is one shape, with its own
+// winding and its own distance to its nearest edge. Thus the edge of a shape inside another shape leaves no seam. The
+// strokes give the greatest value of all of them. The share is the greatest of the shapes and the strokes. A draw
+// whose `fill` is 1 takes each curve as an edge
 typedef struct
 {
     const FontInverseCfg *draw;
@@ -284,12 +309,12 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
     const float reach = draw->reach;
     // a half plane covers part of a pixel out to half the pixel's diagonal from its center
     const float near = FONT_INVERSE_HALF_DIAGONAL + reach;
-    int winding = 0;
-    int edged = 0;
+    float filled = 0.0f;
+    int open = 0;
+    unsigned int open_place = 0u;
+    FontInverseShape shape = {0, -ARITH_F32_MAX, {0.0f, 0.0f}};
     float best = -ARITH_F32_MAX;
     float way[2] = {0.0f, 0.0f};
-    float edge_best = -ARITH_F32_MAX;
-    float edge_way[2] = {0.0f, 0.0f};
     for (unsigned int at = 0u; at < draw->count; at += 1u)
     {
         const FontInverseCurve *const curve = &draw->curves[at];
@@ -304,15 +329,23 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
         const float *const matrix = draw->matrix[place];
         const float *const box = curve->box;
         const int edge = (draw->fill != 0) || (curve->outline != 0u);
-        edged = edged || edge;
+        // an edge with a new matrix ends the shape before it
+        if (edge && open && (place != open_place))
+        {
+            const float ended = EMBED_CALL(inverse_shape_share, FontInverseShapeCtx, .shape = &shape, .reach = reach);
+            filled = arith_max_f32(filled, ended);
+            shape = (FontInverseShape){0, -ARITH_F32_MAX, {0.0f, 0.0f}};
+        }
+        open = open || edge;
+        open_place = edge ? place : open_place;
         if (edge && (args->y >= box[1]) && (args->y <= box[3]) && (args->x < box[2]))
         {
-            winding += EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix, .qx = qx,
-                                  .qy = qy, .lo = 0.0f, .hi = curve->split);
-            winding += (curve->split < 1.0f)
-                           ? EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
-                                        .qx = qx, .qy = qy, .lo = curve->split, .hi = 1.0f)
-                           : 0;
+            shape.winding += EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
+                                        .qx = qx, .qy = qy, .lo = 0.0f, .hi = curve->split);
+            shape.winding += (curve->split < 1.0f)
+                                 ? EMBED_CALL(inverse_part_crossed, FontInverseCtx, .curve = curve, .matrix = matrix,
+                                              .qx = qx, .qy = qy, .lo = curve->split, .hi = 1.0f)
+                                 : 0;
         }
         if (EMBED_CALL(inverse_box_distance, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) > near)
         {
@@ -321,20 +354,16 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
         float toward[2];
         const float value = EMBED_CALL(inverse_best, FontInverseCtx, .curve = curve, .matrix = matrix,
                                        .scale = s_scale[place], .qx = qx, .qy = qy, .point_out = toward);
-        float *const kept = edge ? edge_way : way;
-        float *const kept_best = edge ? &edge_best : &best;
+        float *const kept = edge ? shape.way : way;
+        float *const kept_best = edge ? &shape.best : &best;
         kept[0] = (value > *kept_best) ? toward[0] : kept[0];
         kept[1] = (value > *kept_best) ? toward[1] : kept[1];
         *kept_best = arith_max_f32(*kept_best, value);
     }
     const float stroked = EMBED_CALL(inverse_box_share, FontInverseCtx, .at = best + reach, .qx = way[0], .qy = way[1]);
-    // the value of an edge is the negative distance to it, and the winding gives its side
-    const float distance = (edge_best > -ARITH_F32_MAX) ? -edge_best : ARITH_F32_MAX;
-    const float signed_distance = (winding != 0) ? distance : -distance;
-    const float filled = edged ? EMBED_CALL(inverse_box_share, FontInverseCtx, .at = signed_distance + reach,
-                                            .qx = edge_way[0], .qy = edge_way[1])
-                               : 0.0f;
-    return arith_max_f32(stroked, filled);
+    const float last = open ? EMBED_CALL(inverse_shape_share, FontInverseShapeCtx, .shape = &shape, .reach = reach)
+                            : 0.0f;
+    return arith_max_f32(stroked, arith_max_f32(filled, last));
 }
 
 void font_inverse_draw(const FontInverseCfg *args)

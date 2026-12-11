@@ -32,6 +32,7 @@ extern void test_a_bake_keeps_the_kern_pairs_in_pixels(void);
 extern void test_a_layer_gives_its_forms_its_orders_and_its_step(void);
 extern void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void);
 extern void test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_its_pen(void);
+extern void test_the_edge_of_one_outline_inside_another_leaves_no_seam(void);
 extern void test_a_frame_past_the_last_stroke_draws_the_whole_glyph(void);
 extern void test_pieces_that_the_order_joins_sweep_as_one_stroke(void);
 extern void test_each_neighbor_moves_one_cell_and_none_moves_nothing(void);
@@ -155,6 +156,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_its_pen");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_edge_of_one_outline_inside_another_leaves_no_seam");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_frame_past_the_last_stroke_draws_the_whole_glyph");
       UNITY_PRINT_EOL();
       UnityPrint("  test_pieces_that_the_order_joins_sweep_as_one_stroke");
@@ -197,12 +200,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_layer_gives_its_forms_its_orders_and_its_step, "test_a_layer_gives_its_forms_its_orders_and_its_step", 377);
   run_test(test_a_frame_draws_the_strokes_before_it_and_part_of_its_own, "test_a_frame_draws_the_strokes_before_it_and_part_of_its_own", 399);
   run_test(test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_its_pen, "test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_its_pen", 439);
-  run_test(test_a_frame_past_the_last_stroke_draws_the_whole_glyph, "test_a_frame_past_the_last_stroke_draws_the_whole_glyph", 458);
-  run_test(test_pieces_that_the_order_joins_sweep_as_one_stroke, "test_pieces_that_the_order_joins_sweep_as_one_stroke", 473);
-  run_test(test_each_neighbor_moves_one_cell_and_none_moves_nothing, "test_each_neighbor_moves_one_cell_and_none_moves_nothing", 489);
-  run_test(test_a_component_that_a_rule_puts_last_goes_last_in_the_order, "test_a_component_that_a_rule_puts_last_goes_last_in_the_order", 508);
-  run_test(test_a_bake_past_its_budget_or_its_size_is_refused, "test_a_bake_past_its_budget_or_its_size_is_refused", 527);
-  run_test(test_strokes_past_the_bound_of_a_glyph_are_refused, "test_strokes_past_the_bound_of_a_glyph_are_refused", 536);
+  run_test(test_the_edge_of_one_outline_inside_another_leaves_no_seam, "test_the_edge_of_one_outline_inside_another_leaves_no_seam", 458);
+  run_test(test_a_frame_past_the_last_stroke_draws_the_whole_glyph, "test_a_frame_past_the_last_stroke_draws_the_whole_glyph", 483);
+  run_test(test_pieces_that_the_order_joins_sweep_as_one_stroke, "test_pieces_that_the_order_joins_sweep_as_one_stroke", 498);
+  run_test(test_each_neighbor_moves_one_cell_and_none_moves_nothing, "test_each_neighbor_moves_one_cell_and_none_moves_nothing", 514);
+  run_test(test_a_component_that_a_rule_puts_last_goes_last_in_the_order, "test_a_component_that_a_rule_puts_last_goes_last_in_the_order", 533);
+  run_test(test_a_bake_past_its_budget_or_its_size_is_refused, "test_a_bake_past_its_budget_or_its_size_is_refused", 552);
+  run_test(test_strokes_past_the_bound_of_a_glyph_are_refused, "test_strokes_past_the_bound_of_a_glyph_are_refused", 561);
 
   return UNITY_END();
 }
