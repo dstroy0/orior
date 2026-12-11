@@ -19,7 +19,7 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
         return 0;
     }
     window->words_asking = 1;
-    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command,
+    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item,
                                .value = item.keys, .keyed = 1);
     window->words_asking = 0;
     return ran != 0;

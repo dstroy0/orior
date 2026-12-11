@@ -3485,6 +3485,29 @@ static void commands_run_checked(void)
     stepped();
     command_printed_checked("branch-delete", "[exited 2]", "and with no branch named it ends refused on its tab");
     (void)asked("terminal-close", NULL);
+    // Two rows give the name keys: Preferences' setting first, then Help's command of the console. The name alone
+    // reads as the first. The row that a person chose says which one it is, and Help's runs as a job
+    {
+        CliItem help_keys;
+        (void)row_chosen("Help", "Keyboard Shortcuts", &help_keys);
+        cli_check(!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "keys"),
+                  "keys by its name alone reads as Preferences' setting, which no job runs");
+        cli_check(EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "keys", .item = &help_keys),
+                  "Help's row of keys is a command of the console");
+        // a part builds its own rows with no flags and no input, and such a row reads as its name
+        const CliItem built = {.label = "About", .command = "about", .keys = "", .args = ""};
+        cli_check(EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "about", .item = &built),
+                  "a row that a part builds, of about, reads the catalog by its name and is a command of the console");
+        char keys_why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea keys_err = {keys_why, sizeof(keys_why), 0ULL};
+        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys,
+                             .words = NULL, .count = 0u, .root = NULL, .err_msg = &keys_err),
+                  "and its job starts");
+        cli_command_job_waited();
+        stepped();
+        command_printed_checked("keys", "Ctrl+S", "and its tab prints the keys, then its end");
+        (void)asked("terminal-close", NULL);
+    }
     // A command that serves another process on its standard streams starts no job, and the window says why
     {
         char served_why[CLI_ERR_MSG_MAX_LEN];

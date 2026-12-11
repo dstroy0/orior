@@ -91,17 +91,24 @@ static void command_job_run(void *context)
     EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
 }
 
-// the item of the command `name` into `item`: 1, or 0 where the menus have no such command
-static int command_job_item(const char *name, CliItem *item)
+// The item of the command of `args` into `item`: the catalog's row that `args` carries, else the first item of its
+// name. A row that a part builds has an input of NULL and no flags of its own. Its name then reads the catalog. 1, or 0
+// where the menus have no such command
+static int command_job_item(const CliCommandJobCfg *args, CliItem *item)
 {
-    return cli_menus_named(&(CliMenusCfg){.name = name, .item = item}) ||
-           cli_chain_item(&(CliCommandsMenuCfg){.word_text = name, .item = item});
+    if ((args->item != NULL) && (args->item->input != NULL))
+    {
+        *item = *args->item;
+        return 1;
+    }
+    return cli_menus_named(&(CliMenusCfg){.name = args->name, .item = item}) ||
+           cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->name, .item = item});
 }
 
 int cli_command_job_is(const CliCommandJobCfg *args)
 {
     CliItem item;
-    return command_job_item(args->name, &item) && (item.terminal || item.console);
+    return command_job_item(args, &item) && (item.terminal || item.console);
 }
 
 int cli_command_job_start(const CliCommandJobCfg *args)
@@ -137,7 +144,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     {
         bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_COMMAND_JOB_BYTES}) + 1ULL;
     }
-    if (!command_job_item(args->name, &item) || (name_length >= sizeof(s_command_job.command)) ||
+    if (!command_job_item(args, &item) || (name_length >= sizeof(s_command_job.command)) ||
         (root_length >= sizeof(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
         (bytes > CLI_COMMAND_JOB_BYTES))
     {

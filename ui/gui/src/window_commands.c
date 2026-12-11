@@ -518,17 +518,19 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
 
 // A command of the catalog that impero runs at a terminal or in its console. The window runs it itself on a bounded
 // job, as impero runs it, and what it writes prints on a printed tab of the terminal. 1 where `name` is such a command,
-// whether the job starts or a notice tells why not; 0 where it is not one
+// whether the job starts or a notice tells why not; 0 where it is not one. The `item` that a person chose says which
+// item of the name it is
 EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
 {
-    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name))
+    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name, .item = args->item))
     {
         return 0;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .words = args->words,
-                    .count = args->count, .root = cli_command_line_root(), .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .item = args->item,
+                    .words = args->words, .count = args->count, .root = cli_command_line_root(),
+                    .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
@@ -576,7 +578,8 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
-// the command `name` run with its `count` `words`, its keys `value`, whoever asked for it
+// The command `name` run with its `count` `words`, its keys `value`, whoever asked for it. The catalog's `item` comes
+// where a person chose a row or pressed the keys of one, and NULL where the command comes by its name alone
 int window_command_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1252,8 +1255,8 @@ int window_command_run(const GuiWindowCtx *args)
             cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
         }
     }
-    else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
+    else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .item = args->item,
+                        .words = args->words, .count = args->count))
     {
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
@@ -1598,7 +1601,7 @@ void window_menu_chosen(const GuiWindowCtx *args)
         // a person chose the row, and a command that needs its words asks for them
         args->window->words_asking = 1;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
-                         .value = args->item->keys, .words = words, .count = count);
+                         .item = args->item, .value = args->item->keys, .words = words, .count = count);
         args->window->words_asking = 0;
     }
 }
