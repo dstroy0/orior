@@ -1628,13 +1628,14 @@ layer for the abstract and introduction.
   with the effectiveness of lubricants. Possible relationships of the heating effect to the
   stability of laminar flows and cavitation in liquids are mentioned."
 - Introduction. "The laws of thermodynamics teach that the flow of fluids is never exactly
-  isothermal." On cavitation: "The connection with cavitation might be related to the strong
+  isothermal."
+- Introduction, cavitation. "The connection with cavitation might be related to the strong
   dependence of vapor pressures on temperature."
 - The model. Plane Couette flow of a Newtonian liquid whose viscosity falls exponentially with
-  temperature, $\eta = \eta_0 e^{-a(T - T_0)}$, with $a$ near $E_A/RT_0^2$. In the reduced
-  temperature $\varphi = a(T - T_0)$ and the reduced stress $\Psi = a\sigma_0^2\ell^2/(k\eta_0)$, the
-  energy balance with shear heating is $\Psi(\sigma/\sigma_0)^2 e^\varphi = \partial\varphi/\partial
-  \tau - \partial^2\varphi/\partial\xi^2$.
+  temperature, $\eta = \eta_0 e^{-a(T - T_0)}$, with $a$ near $E_A/RT_0^2$. Take the reduced
+  temperature $\varphi = a(T - T_0)$ and the reduced stress $\Psi = a\sigma_0^2\ell^2/(k\eta_0)$.
+  The energy balance with the heat of shear is then $\Psi(\sigma/\sigma_0)^2 e^\varphi =
+  \partial\varphi/\partial\tau - \partial^2\varphi/\partial\xi^2$.
 - Constant stress, adiabatic: the temperature becomes unbounded at the reduced time $1/\Psi$.
   Constant stress between isothermal walls: no steady flow when the reduced temperature on the
   center plane exceeds 1.187; the largest $\Psi$ for steady flow is 3.52.
@@ -1643,11 +1644,11 @@ layer for the abstract and introduction.
   steady flow, $V_m = 4.27\,(k/(a\eta_0))^{1/2}$, and the bound does not depend on the gap. For
   organic liquids at one poise and $a = 0.08$ per kelvin they give about 600 cm/s. Near $V_m$ the
   apparent viscosity differs from $\eta_0$ by a factor of 2.27.
-- The instability with no steady state: "the velocity gradient tends to rise in the center and
-  fall near the walls", which "could account for the low drag on lubricated bearings". The
-  center temperature rises when the walls are cooled. For gases, which become more viscous when
-  heated, the same argument puts the gradient at the boundaries.
-- Concluding remarks: "in the case of air and water, the temperature gradients necessary for the
+- The instability with no steady state. Here "the velocity gradient tends to rise in the center and
+  fall near the walls". That "could account for the low drag on lubricated bearings". The center
+  temperature rises when the walls get colder. Gases become more viscous as they get hotter, and
+  for them the same argument puts the gradient at the boundaries.
+- The last remarks. "in the case of air and water, the temperature gradients necessary for the
   onset of convection may be lower than those required for the development of discernible changes
   in viscosity."
 - Reference 2 is Gruntfest, *Thermal feedback in liquid flow*, Trans. Soc. Rheology 7 (1963)
@@ -1663,24 +1664,23 @@ W/(m K), $\mu = 1.0016$ mPa s, $a = 0.0245$ per kelvin):
 - The steady center rise is 0.06 K at 17 m/s, 2.5 K at 110 m/s and 44 K at 618 m/s.
 - The exponential law overstates the fall in water: at $68\,^\circ$C it gives $0.31$ mPa s, and
   IAPWS gives $0.41$.
-- The limit $\varphi_c \le 1.187$ is carried over from the constant-stress case. With the walls
-  moving at a fixed speed the steady problem has one solution at every speed, with
-  $V^2 = 8\int_{T_0}^{T_c} k/\mu\,dT$ for any $\mu(T)$ and $k(T)$, independent of the gap; 1.187 is
-  where the wall stress peaks, and above it the stress falls as $V$ rises. With the IAPWS $\mu(T)$
-  and $k(T)$ at atmospheric pressure the middle of the layer is at $20.06\,^\circ$C at 17 m/s,
-  $68.5\,^\circ$C at 643 m/s and $99.9\,^\circ$C at 956 m/s.
+- The limit $\varphi_c \le 1.187$ comes over from the case of constant stress. When the walls move
+  at a fixed speed, the steady problem has one solution at every speed. Then
+  $V^2 = 8\int_{T_0}^{T_c} k/\mu\,dT$ for any $\mu(T)$ and $k(T)$, and the gap does not matter.
+  The wall stress peaks at 1.187, and above it the stress falls as $V$ rises.
+- With the IAPWS $\mu(T)$ and $k(T)$ at atmospheric pressure, the middle of the layer is at
+  $20.06\,^\circ$C at 17 m/s. It is at $68.5\,^\circ$C at 643 m/s and $99.9\,^\circ$C at 956 m/s.
 
 What changes.
 
-1. I13, first half. The runaway is in this source for a fixed stress: above the peak stress
-   there is no steady flow, and the shear gathers in the center. For walls moving at a fixed speed
-   the steady layer exists at every speed, and 666 m/s is where its wall stress peaks. The vapor is
-   not in this source.
+1. I13, first half. This source has the runaway for a fixed stress. Above the peak stress there is
+   no steady flow, and the shear gathers in the center. For walls at a fixed speed, the steady
+   layer exists at every speed. Its wall stress peaks at 666 m/s. The vapor is not in this source.
 2. The scaling estimate of the first workbook chapter. $U^*$ is where the dropped term is on a par
    with the kept one; the wall stress peaks at six times $U^*$. Both are far above the 10 to 17 m/s
    at which the forced construction in water cavitates (Duraiswami).
-3. Navier's slip. Gruntfest's lowered wall gradient is the same effect as the slip at a wall that
-   equation (1) sets to zero, reached here by heating instead of by a vapor layer.
+3. Navier's slip. Gruntfest's lower wall gradient is the same effect as the slip at a wall. Equation
+   (1) sets that slip to zero. Here heat gives it, and not a layer of vapor.
 
 ## Berry, Vakarelski, Chan and Thoroddsen, arXiv:1612.08335v2
 
