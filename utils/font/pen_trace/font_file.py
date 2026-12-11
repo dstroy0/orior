@@ -96,8 +96,29 @@ def merge(font, traced, tag, source):
             put(layer["items"], {"kind": "form", "name": block["name"],
                                  "lines": ["form %s" % block["name"]] + block["lines"] + ["end"]}, len(layer["items"]))
             counts["form"] += 1
+    used_first(items)
     open(font, "w", encoding="utf-8", newline="\n").write(text_of(items))
     return counts
+
+
+def used_first(items):
+    # Move each component before the first block that uses it, as the font must define a name before its use. A
+    # component that a component uses moves before that component in the same way.
+    moved = True
+    while moved:
+        moved = False
+        place = {item["name"]: at for at, item in enumerate(items) if item["kind"] == "glyph"}
+        for at, item in enumerate(items):
+            if item["kind"] != "glyph":
+                continue
+            for line in item["lines"]:
+                words = line.split()
+                if words and words[0] == "use" and place.get(words[1], -1) > at:
+                    items.insert(at, items.pop(place[words[1]]))
+                    moved = True
+                    break
+            if moved:
+                break
 
 
 def seed(font, target, glyphs, suffix):

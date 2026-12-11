@@ -9,7 +9,7 @@
 #
 # The print of a glyph is its crop, read at GRID points across and down its em box through the frame of the crop.
 # The cost of a fit is the mean square way between the points of the pen and the printed centerline, in both
-# directions.
+# directions. Each piece weighs the same in the way from the pen.
 from math import comb
 from multiprocessing import Pool
 
@@ -28,6 +28,8 @@ MOVES = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 # A wide clip lets a stroke far from its printed place feel its pull. The narrow clip then keeps a stroke from the
 # pull of a printed stroke that is not its own.
 STAGES = ((48, 6, 200.0), (24, 6, 120.0), (12, 3, 60.0), (6, 2, 40.0), (3, 1, 40.0))
+# the widest clip of a narrow stage, where the pen must stay on the ink
+NARROW = 60.0
 REFS = {}
 
 
@@ -46,7 +48,7 @@ def reference(folder, glyph):
     ink = ink.reshape(gx.shape) >= 0.5
     skeleton = skeletonize(ink)
     ys, xs = np.nonzero(skeleton)
-    ref = {"to_skeleton": ndimage.distance_transform_edt(~skeleton) * UNIT,
+    ref = {"ink": ink, "to_skeleton": ndimage.distance_transform_edt(~skeleton) * UNIT,
            "inside": ndimage.distance_transform_edt(ink) * UNIT,
            "skeleton": np.stack([(xs + 0.5) * UNIT, (ys + 0.5) * UNIT], axis=1)}
     REFS[(folder, glyph)] = ref
@@ -108,11 +110,19 @@ class Shape:
         return [w for w in out if not w or w[0] != "edge"]
 
 
-def cost(points, ref, clip):
-    near = np.minimum(lookup(ref["to_skeleton"], points), clip)
-    back, _ = cKDTree(points).query(ref["skeleton"])
+def cost(pieces, ref, clip):
+    # The way from the pen to the centerline is a mean over each piece, then over the pieces. A short piece then
+    # weighs as much as a long one. In a narrow stage a point of the pen on white paper is at the clip, because a
+    # centerline stays inside its printed stroke. A dot or a hook that runs over white then costs its full share.
+    every = np.concatenate(pieces)
+    owner = np.repeat(np.arange(len(pieces)), [len(points) for points in pieces])
+    way = np.minimum(lookup(ref["to_skeleton"], every), clip)
+    if clip <= NARROW:
+        way = np.where(lookup(ref["ink"], every), way, clip)
+    near = np.bincount(owner, weights=way ** 2) / np.bincount(owner)
+    back, _ = cKDTree(every).query(ref["skeleton"])
     back = np.minimum(back, clip)
-    return float(np.mean(near ** 2) + np.mean(back ** 2))
+    return float(np.mean(near) + np.mean(back ** 2))
 
 
 def descend(shape, places, total, rounds):
@@ -165,7 +175,7 @@ def fit_glyph(job):
         points = own.samples()
         for (_, name, _), place in zip(uses, places):
             points += placed(drawn[name], place)
-        return cost(np.concatenate(points), ref, clip)
+        return cost(points, ref, clip)
 
     descend(own, places, total, 4)
     out = own.text()
@@ -195,7 +205,7 @@ def fit_component(job):
             points = list(fixed)
             for place in mine:
                 points += placed(drawn, place)
-            value += cost(np.concatenate(points), ref, clip)
+            value += cost(points, ref, clip)
         return value / len(cases)
 
     descend(shape, [], total, 3)

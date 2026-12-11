@@ -8,7 +8,7 @@
 # printed ink. It also gives the move with the least error, in points of that grid and at most SHIFT points. A move
 # far from zero shows a shift between the outlines and the print.
 #
-# The sheet draws each glyph. It draws the print in gray and the outlines on the print in dark gray. It draws the
+# The sheet draws each glyph, COLUMNS to a row. It draws the print in gray and the outlines on the print in dark gray. It draws the
 # outlines off the print in red and the print outside the outlines in blue.
 from multiprocessing import Pool
 
@@ -22,6 +22,8 @@ import pen
 SUPER = 4
 SHIFT = 4
 SIDE = 400
+COLUMNS = 16
+LINES = {}
 
 
 def curve_points(kind, values):
@@ -72,10 +74,15 @@ def cover_of(union, shape, across=0, down=0):
     return part.reshape(shape[0], SUPER, shape[1], SUPER).mean(axis=(1, 3))
 
 
+def keep_lines(lines):
+    # Each worker takes the lines of the font once, when it starts, and not with each glyph
+    LINES.update(lines)
+
+
 def check_glyph(job):
-    folder, glyph, lines = job
+    folder, glyph = job
     dark = capture.dark_of(folder, glyph)
-    union = union_of(glyph, lines, capture.frame_of(folder, glyph), dark.shape)
+    union = union_of(glyph, LINES, capture.frame_of(folder, glyph), dark.shape)
     cover = cover_of(union, dark.shape)
     ink, mine = dark >= 0.5, cover >= 0.5
     under = float((ink & mine).sum() / max(1, ink.sum()))
@@ -100,9 +107,11 @@ def check(source, folder, sheet, procs):
     _, blocks = pen.read(source)
     lines = {b["name"]: b["lines"] for b in blocks}
     glyphs = [b["name"] for b in blocks if not b["component"] and capture.has_crop(folder, b["name"])]
-    with Pool(max(1, min(procs, len(glyphs)))) as pool:
-        results = {g: (r, t) for g, r, t in pool.imap_unordered(check_glyph, [(folder, g, lines) for g in glyphs])}
-    image = Image.new("RGB", (len(glyphs) * (SIDE + 10), SIDE + 10), "white")
+    with Pool(max(1, min(procs, len(glyphs))), keep_lines, (lines,)) as pool:
+        results = {g: (r, t) for g, r, t in pool.imap_unordered(check_glyph, [(folder, g) for g in glyphs])}
+    columns = min(len(glyphs), COLUMNS)
+    rows = (len(glyphs) + columns - 1) // columns
+    image = Image.new("RGB", (columns * (SIDE + 10), rows * (SIDE + 10)), "white")
     report = []
     for at, glyph in enumerate(glyphs):
         (under, on, zero, best), tile = results[glyph]
@@ -111,6 +120,6 @@ def check(source, folder, sheet, procs):
         tile = Image.fromarray(tile)
         side = float(SIDE) / max(tile.size)
         image.paste(tile.resize((int(tile.width * side), int(tile.height * side)), Image.NEAREST),
-                    (at * (SIDE + 10), 0))
+                    ((at % columns) * (SIDE + 10), (at // columns) * (SIDE + 10)))
     image.save(sheet)
     return report
