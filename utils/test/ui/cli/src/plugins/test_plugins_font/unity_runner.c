@@ -107,7 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_font_that_declares_reads_alone_reads_as_a_kept_program, "test_a_font_that_declares_reads_alone_reads_as_a_kept_program", 69);
   run_test(test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character, "test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character", 102);
   run_test(test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes, "test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes", 114);
-  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 152);
+  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 163);
 
   return UNITY_END();
 }
