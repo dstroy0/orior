@@ -101,156 +101,172 @@ equations do not survive it; a note that rests on an equation says so.
 
 - Section 1. In sonoluminescence "the resulting fluid mechanical motion sets up a transformation
   of the sound energy into degrees of freedom, visible photons, which are not describable by the
-  original equations of fluid mechanics." The acoustic energy density is concentrated by twelve
-  orders of magnitude. Bears on I11 and on the thesis of the research paper chapters: the source
-  says, in its own words, that the motion leaves what the continuum equations describe.
-- Section 1, Fig. 1. The flash is under 50 ps; the outgoing acoustic spike under 20 ns; the
-  max radius about 45 µm; drive about 1.2 atm; about $2\times10^5$ photons per flash for air
-  in water.
+  original equations of fluid mechanics." The source gives a concentration of the acoustic energy
+  density of twelve orders of magnitude. Bears on I11 and on the thesis of the research paper's
+  chapters. In its own words, the source says that the motion leaves what the continuum equations
+  describe.
+- Section 1, Fig. 1. The flash lasts under 50 ps, and the acoustic spike that goes out lasts under
+  20 ns. The max radius is about 45 µm, and the drive about 1.2 atm. Air in water gives about
+  $2\times10^5$ photons per flash.
 - Section 1. Light intensity rises a hundredfold from 40 °C to 0 °C. Matches the workbook row.
 - Section 2. "A magnetic stirrer accelerates the degassing by creating turbulent voids which
-  increase the area of the fluid/gas interface." Stirring opens voids in the liquid. Bears on I7
-  and I8, on stirring and the bottom of a column.
+  increase the area of the fluid/gas interface." A stirrer opens voids in the liquid. Bears on I7
+  and I8, on the stirrer and the bottom of a column.
 - Section 2. The sealed cylindrical resonator removes the free surface; a NiCr wire boils the
   liquid locally to seed a bubble.
-- Section 3. The bubble wall collapses at about Mach 4 relative to the ambient speed of sound in
-  the gas, and the acceleration that stops it exceeds $10^{11}\,g$, checked on the rendered page, p. 78.
-  Fig. 10 there gives $R_c/R_0 \le 1/8$. The flash comes within 500 ps of
-  the minimum radius. The minimum radius is limited by the van der Waals hard core of the gas.
+- Section 3. The bubble wall collapses at about Mach 4, relative to the ambient speed of sound in
+  the gas. The acceleration that stops it exceeds $10^{11}\,g$, which a reader checked on the
+  rendered page 78. Figure 10 there gives $R_c/R_0 \le 1/8$. The flash comes within 500 ps of the
+  minimum radius. The van der Waals hard core of the gas limits the minimum radius.
 - Section 4. Except for about 200 ns near the minimum radius, the wall speed is under a tenth of
-  the gas sound speed, and for 99.5 percent of the cycle low-Mach hydrodynamics describes the
-  motion. The Rayleigh--Plesset equation (their (5)) is used. Fits take an effective damping of
+  the gas sound speed. For 99.5 percent of the cycle, low-Mach hydrodynamics describes the motion.
+  The paper uses the Rayleigh--Plesset equation (their (5)). Fits take an effective damping of
   0.04 g/(cm s), four times the tabulated viscosity of pure water, "due to impurities in the
-  water", and surface tension 50 dyne/cm.
-- Section 4. Near the minimum radius the timescale is about a hundred picoseconds, "outside of the
-  validity of the hydrodynamic approximations which led to the derivation of the RP equation";
-  "while the RP is rich in mathematical implications at these parameters, it misses the physics
-  essential to SL." Later: once the wall reaches a speed comparable to the speed of sound, "more
-  complete equations of state (or microscopic theories) and nonlinear dynamics must be employed."
-  Bears on the entry "An unbounded value is a sign that an assumption has left the fluid": this
-  source names a fluid equation leaving its own validity at the moment of collapse.
-- Section 4, Fig. 17. The outgoing acoustic pulse is about 3 atm at 1 mm, and over 6000 atm at
-  the point of emission after correcting for spreading. Only 0.01 percent of the acoustic drive
-  input leaves as light.
+  water". They take a surface tension of 50 dyne/cm.
+- Section 4, the collapse. Near the minimum radius the timescale is about a hundred picoseconds.
+  That is "outside of the validity of the hydrodynamic approximations which led to the derivation
+  of the RP equation". The authors add: "while the RP is rich in mathematical implications at these
+  parameters, it misses the physics essential to SL."
+- Section 4, later. Bears on the entry "An unbounded value is a sign that an assumption has left
+  the fluid". At the moment of collapse, this source names a fluid equation that goes past its own
+  validity. The wall reaches a speed comparable to the speed of sound. Then "more complete
+  equations of state (or microscopic theories) and nonlinear dynamics must be employed."
+- Section 4, Fig. 17. The acoustic pulse that goes out is about 3 atm at 1 mm. After a correction
+  for spreading, it is over 6000 atm at the point of emission. Only 0.01 percent of the acoustic
+  drive input leaves as light.
 - Section 4. The asymmetry between slow expansion and fast collapse "sets the arrow of time for the
   SL process". The empirical criterion for light: the collapse reaches Mach 1 relative to the
-  sound speed in air at the ambient radius, which gives $R_{\max}/R_0 \approx 10$. Fig. 19: the
-  expansion ratio rises from 3.5 to 9 across the threshold. Bears on I1, on alignment: the
-  threshold here is set by an expansion ratio, and phase alignment is not named as the cause.
-- Section 4. Surface tension is small in the bubble dynamics except for small bubbles, where it
-  can suppress the onset of light because the critical expansion ratio is not reached.
-- Section 5. A small percentage of noble gas is essential; pure N$_2$, pure O$_2$ and 80:20 give
-  no stable signal; air is 1 percent argon. The doping effect in oxygen "indicates that we are
+  sound speed in air at the ambient radius, which gives $R_{\max}/R_0 \approx 10$. In Figure 19,
+  the expansion ratio rises from 3.5 to 9 across the threshold. Bears on I1, on alignment. Here an
+  expansion ratio sets the threshold, and the source does not name phase alignment as the cause.
+- Section 4. Surface tension is small in the bubble dynamics except for small bubbles. In small
+  bubbles it can suppress the onset of light, because the expansion ratio stays under its critical
+  value.
+- Section 5. A small percentage of noble gas is essential. Pure N$_2$, pure O$_2$ and 80:20 give
+  no stable signal, and air is 1 percent argon. The doping effect in oxygen "indicates that we are
   here dealing with the physics of atoms and plasmas as opposed to, say, effects of chemical
   reactions". Bears on I12: the source places the light in the physics of atoms and plasmas.
-- Section 6. Diffusion of gas sets the ambient radius of a bouncing bubble. For air in water the
-  SL bubble violates the diffusion prediction by about a factor of 50, which points to "an as yet
-  undetermined mass flow process".
-- Section 6, Figs. 26 to 37. At higher partial pressures noble-gas bubbles grow each cycle and then
-  "somehow become unstable and split off microbubbles", seen as glitches in the phase of the
-  flash. The authors' "logical, but unproven, deduction" is an unknown non-diffusive mass flow;
-  candidates are gas carried off by the outgoing shock, or a macroscopic mass convection cell that
-  breaks the spherical symmetry. They suggest the extra flux comes with the outgoing acoustic
-  spike, and that the mechanism "lies outside chemistry". Bears on I2 and on the chain to
-  microcavitation: a light-emitting bubble sheds microbubbles, and the source names that as a
-  mass flow it cannot yet explain.
-- Section 6, Fig. 32. In a bouncing bubble that emits no light the max temperature at
-  collapse is about 1000 K.
+- Section 6. Diffusion of gas sets the ambient radius of a bubble that bounces. For air in water,
+  the SL bubble violates the diffusion prediction by about a factor of 50. That points to "an as
+  yet undetermined mass flow process".
+- Section 6, Figs. 26 to 37. At higher partial pressures, noble-gas bubbles grow each cycle. Then
+  they "somehow become unstable and split off microbubbles", which show as glitches in the phase of
+  the flash.
+- Section 6, the mass flow. The authors' "logical, but unproven, deduction" is an unknown
+  non-diffusive mass flow. One candidate is gas that the shock carries off as it goes out, and
+  another is a macroscopic mass convection cell that breaks the spherical symmetry. They suggest
+  that the extra flux comes with the acoustic spike that goes out, and that the mechanism "lies
+  outside chemistry". Bears on I2 and on the chain to microcavitation. A bubble that emits light
+  sheds microbubbles, and the source calls that a mass flow that it cannot yet explain.
+- Section 6, Fig. 32. In a bubble that bounces and emits no light, the max temperature at collapse
+  is about 1000 K.
 - Section 6. A quiescent 5 µm air bubble dissolves in about a third of a second (Epstein and
-  Plesset); an SL bubble decays in about a tenth of a second after the sound stops.
-- Section 7. In non-aqueous fluids light is weaker and the bubble jitters a few mm. Light rises as
-  temperature falls in every fluid tried: from 40 °C to −6 °C for air in water by over a factor of
-  100, correlated with a higher drive level the bubble survives. "It seems to be fortunate
-  happenstance for the discovery of SL that room temperature is not 20 °C hotter." Static pressure
-  of one atmosphere gives the max stable SL; at a quarter atmosphere the focusing would be an
-  order of magnitude greater than the Section 1 estimate; SL has been seen down to a third of an
-  atmosphere. At 4 to 5 atm tap water gives stable SL. Bears on I6 and I9 (pressure as the second
-  shared variable) and on the row that says nine of thirteen rows carry temperature.
-- Section 7. Solubility "does not appear to be of crucial importance"; the fluid's vapor
-  pressure and dielectric constant may matter. Helium in liquid argon is proposed as a simple
-  test system, "if it were attempted".
-- Section 8. The spectrum is broadband with no spectral lines at 10 nm resolution, and it rises
-  into the ultraviolet down to 190 nm, almost 6.5 eV, where water cuts it off. Water does not
-  become transparent again until the X-ray range. Swan lines of excited carbon are absent. If the
-  spectra are windows on one shape, helium at 20 °C would peak above 150 eV, and "the existence
-  of such energetic photons cannot be ruled out experimentally at this time". Bears on I11: the
-  light is broadband, with no line set to name a source.
-- Section 9. The flash is shorter than 50 ps; the jitter between flashes is under 50 ps, better
-  than a part per million of the acoustic period, while the resonator's quality factor is about
-  1000. The brightest signal has over $10^7$ photons per flash, a peak power over 100 mW.
-  Transient SL from clouds of cavitating bubbles (Frenzel and Schultes 1934) shows spectral lines,
-  and whether it is the same physics as a single trapped bubble "remains to be seen". Bears on I1
-  and on the seiche analogy: the source names the clockwork regularity as "surely remarkable" and
-  does not attribute it to alignment.
+  Plesset). An SL bubble decays in about a tenth of a second after the sound stops.
+- Section 7. In non-aqueous fluids the light is weaker, and the bubble jitters a few mm. In every
+  fluid tried, the light rises as the temperature falls. For air in water it rises by over a factor
+  of 100 from 40 °C to −6 °C. This goes with a higher drive level that the bubble survives.
+- Section 7, room temperature. The authors write: "It seems to be fortunate happenstance for the
+  discovery of SL that room temperature is not 20 °C hotter."
+- Section 7, pressure. A static pressure of one atmosphere gives the max stable SL. At a quarter
+  atmosphere, the concentration of energy would be an order of magnitude over the Section 1
+  estimate. The source reports SL down to a third of an atmosphere. At 4 to 5 atm, tap water gives
+  stable SL. Bears on I6 and I9, pressure as the second shared variable, and on the row that says
+  nine of thirteen rows carry temperature.
+- Section 7. Solubility "does not appear to be of crucial importance". The fluid's vapor pressure
+  and dielectric constant may matter. The authors propose helium in liquid argon as a simple test
+  system, "if it were attempted".
+- Section 8. The spectrum is broadband, with no spectral lines at 10 nm resolution. It rises into
+  the ultraviolet down to 190 nm, almost 6.5 eV, where water cuts it off. Water does not become
+  transparent again until the X-ray range. Swan lines of excited carbon are absent.
+- Section 8, the helium peak. The spectra may be windows on one shape. Then helium at 20 °C would
+  peak above 150 eV, and "the existence of such energetic photons cannot be ruled out
+  experimentally at this time".
+- Section 8, what it bears on. Bears on I11: the light is broadband, with no set of lines to name
+  a source.
+- Section 9. The flash is shorter than 50 ps. The jitter between flashes is under 50 ps, better
+  than a part per million of the acoustic period. The resonator's quality factor is about 1000.
+  The brightest signal has over $10^7$ photons per flash, a peak power over 100 mW.
+- Section 9, transient SL. Clouds of cavitating bubbles give transient SL with spectral lines
+  (Frenzel and Schultes 1934). Is it the same physics as a single trapped bubble? That "remains
+  to be seen". Bears on I1 and on the seiche analogy. The source calls the regularity of the
+  clockwork "surely remarkable", and does not give alignment as its cause.
 - Section 10. Neon SL shows none of the lines of a neon discharge. "The absence of lines in SL
   strongly suggests that the SL bubble is very hot and/or very stressed so that the comparison with
   other luminescence phenomena may be misleading. One can wonder if in fact SL is a thermal
-  phenomenon and if its correct name would have been 'sonoincandescence'." Candidate mechanisms:
-  blackbody radiation, bremsstrahlung from unbound electrons in a gas hot enough to be ionized but
-  rarefied enough to be transparent, and chemiluminescence. Adiabatic heating gives 5000 to
-  10000 K and "does not focus energy sufficiently" to explain the ultraviolet spectrum. Bears on
-  I11 and I12 directly: heat and light together, and ionization of the gas named as a candidate.
-- Section 10, the shock model. The supersonic inward wall launches a shock into the gas; the
-  Guderley similarity solution of the Euler equations, with viscosity neglected, has the shock's
-  Mach number go to infinity as it reaches the origin. Behind it $T/T_0 \approx M^2$, and on the
-  rebound the gas is heated again, to roughly $M^4$. The similarity solution "is invalidated when
-  ionization effects become important". Bears on the research paper's thesis: a fluid equation
-  with a term dropped (viscosity) produces an infinite value at a point, and the source says the
-  physics leaves the equation before the infinity is reached.
+  phenomenon and if its correct name would have been 'sonoincandescence'."
+- Section 10, the candidates. The candidate mechanisms are blackbody radiation and
+  chemiluminescence. Another is bremsstrahlung from free electrons in a gas hot enough to ionize but
+  rarefied enough to be transparent. Adiabatic compression heats the gas to 5000 to 10000 K. That
+  "does not focus energy sufficiently" to explain the ultraviolet spectrum. Bears directly on I11
+  and I12: heat and light together, with ionization of the gas as a candidate.
+- Section 10, the shock model. The supersonic inward wall launches a shock into the gas. The
+  Guderley similarity solution of the Euler equations neglects viscosity. In it, the shock's Mach
+  number goes to infinity as the shock reaches the origin. Behind the shock $T/T_0 \approx M^2$,
+  and on the rebound the gas heats again, to roughly $M^4$. The similarity solution "is invalidated
+  when ionization effects become important".
+- Section 10, what the shock model bears on. Bears on the research paper's thesis. A fluid equation
+  with a term dropped, viscosity, gives an infinite value at a point. The source says that the
+  physics leaves the equation before the value reaches the infinity.
 - Section 10, scaling estimates. For $M = 4.3$ and $R_0 = 4.5$ µm: $T \approx 10^5$ K, shock radius
   0.15 µm, about 100 ps. For $M = 24$: radius 30 Å, 0.3 ps, $T \approx 10^8$ K, "hot enough for
-  fusion if it happened in a deuterium bubble"; whether the shock holds itself together down to
-  such radii "remains to be seen", and "the shock surface has not yet been experimentally
-  detected". The exponents and equations (53) to (58) were checked on the rendered page, p. 127.
+  fusion if it happened in a deuterium bubble". Does the shock hold itself together down to such
+  radii? That "remains to be seen", and "the shock surface has not yet been experimentally
+  detected". A reader checked the exponents and equations (53) to (58) on the rendered page 127.
 - Section 10, bremsstrahlung. "The temperatures reached by the shock heating suggest that the gas
   in the bubble forms a dense ionized region. The free electrons released by the heating will
   accelerate and radiate light as they collide with the ions." With $M = 4$ and ionization near
   unity, the model gives about $10^7$ eV per flash, "in rather good agreement with experiment".
-  Corrections for "a dense cold plasma" should be considered. Bears on I12: the source states the
-  gas in the bubble as ionized, a plasma, and the light as radiation from its free electrons.
-  This is the model the source calls "the max complete candidate", and it says the model "is,
-  however, far from satisfactory".
+  The authors add that the model needs corrections for "a dense cold plasma".
+- Section 10, what bremsstrahlung bears on. Bears on I12. The source states that the gas in the
+  bubble is ionized, a plasma, and that the light is radiation from its free electrons. The source
+  calls this model "the most complete candidate". It says that the model "is, however, far from
+  satisfactory".
 - Section 10. "Since the light emission occurs as a (mathematical) singularity is forming, any
   transport process which a theorist chooses to incorporate in this model can affect the result."
-  Bears on the research paper's thesis: the source says, of a forming singularity in a real
-  fluid, that the terms retained or dropped decide the answer.
-- Section 10. SL is relatively unaffected by a 20 T magnetic field. Whether Planck's constant
-  enters is open; Schwinger's zero-point proposal, Unruh radiation (powers too small by many
-  orders), discharge from charge separation (compared to ball lightning), and fracto- or
-  triboluminescence from a cracking gas shell are listed.
-- Section 11. The flash is uniform over a spherical shell from a region smaller than its own
-  wavelength. A 7 percent dipole in the angular correlation is explained by a 20 percent
-  ellipticity of the bubble; the dipole has a memory as long as the free decay of the sound field.
-  Upper bound on ellipticity in the narrow state about 3 percent.
-- Section 11. Shape perturbations are expanded in spherical harmonics $a_\ell(t)$ (their (64)).
-  Collapse is Rayleigh--Taylor stable, with growth at max a factor of 3, and viscosity damps the
-  harmonics between flashes in under 1 µs. "Therefore, there no usable energy is stored inside the
-  bubble during a cycle." Bears on the spherical-harmonics entry of the first observation and on
-  I1: the source reads the shape of the collapse from spherical harmonics, and finds that no shape
-  energy is carried from one cycle to the next.
+- Section 10, what the singularity bears on. Bears on the research paper's thesis. Of a
+  singularity as it forms in a real fluid, the source says that the terms kept or dropped decide
+  the answer.
+- Section 10. A 20 T magnetic field leaves SL relatively the same. Whether Planck's constant enters
+  is open. The source lists Schwinger's zero-point proposal, and Unruh radiation, whose powers are
+  too small by many orders. It also lists discharge from charge separation, which it compares to
+  ball lightning. Last, it lists fracto- or triboluminescence from a gas shell that cracks.
+- Section 11. The flash is uniform over a spherical shell, from a region smaller than its own
+  wavelength. The source explains a 7 percent dipole in the angular correlation by a 20 percent
+  ellipticity of the bubble. The dipole has a memory as long as the free decay of the sound field.
+  In the narrow state, the upper bound on the ellipticity is about 3 percent.
+- Section 11, spherical harmonics. The source expands shape perturbations in spherical harmonics
+  $a_\ell(t)$ (their (64)). The collapse is Rayleigh--Taylor stable, with growth of at most a
+  factor of 3. Viscosity damps the harmonics between flashes in under 1 µs. "Therefore, there no
+  usable energy is stored inside the bubble during a cycle."
+- Section 11, what the harmonics bear on. Bears on the spherical-harmonics entry of the first
+  observation and on I1. The source reads the shape of the collapse from spherical harmonics. It
+  finds that no energy of shape carries from one cycle to the next.
 - Section 11. The upper threshold of SL is due "either to some other hydrodynamic instability or to
   an event occurring at the moment of collapse which is not describable by the hydrodynamics".
-  Jets, pinch-off, anomalous diffusion and resonator imperfections are left open.
+  The source leaves jets, pinch-off, anomalous diffusion and resonator imperfections open.
 - Section 12. "We do not yet know the complete set of experimental parameters that must be
   controlled so as to render experiments on SL reproducible from lab to lab." Of four quartz
-  spheres alike to one percent, one gives a poor resonance and unstable light. Pure water's
-  resistance drops within minutes in air, and damping and surface tension change with it.
-  Hydrogen and deuterium spectra in heavy water fit a black body at 6000 K and may be impurity.
-  "Pending the ascendancy of a falsifiable theory, the next set of SL discoveries might instead be
-  driven by engineering improvements." Bears on I9 and on transitivity: a phenomenon reproducible
-  in one laboratory is not yet reproducible from laboratory to laboratory, and the source says
-  why.
+  spheres alike to one percent, one gives a poor resonance and unstable light. In air, the
+  resistance of pure water drops within minutes, and damping and surface tension change with it.
+  Hydrogen and deuterium spectra in heavy water fit a black body at 6000 K, and may come from an
+  impurity.
+- Section 12, what it bears on. Bears on I9 and on transitivity. One laboratory can reproduce the
+  phenomenon, but other laboratories cannot yet reproduce it, and the source says why. The authors
+  write: "Pending the ascendancy of a falsifiable theory, the next set of SL discoveries might
+  instead be driven by engineering improvements."
 - References. Frenzel and Schultes, Z. phys. Chem. B27 (1934) 421; Guderley, Luftfahrtforschung 19
   (1942) 302; Rayleigh, Phil. Mag. 34 (1917) 94; Plesset, J. Appl. Mech. 16 (1949) 277;
   Prosperetti, Quart. Appl. Math. 34 (1977) 339; Schwinger, PNAS 90 (1993) 2105, 7285.
 
-What changes. I11 was scored on the abstract and section 1 and is. I12 gains a source obtained and
-read: section 10 states the gas forms "a dense ionized region" whose free electrons radiate the
-light, and names this the max complete candidate while calling it far from satisfactory. That is
-a statement of the claim by the source, short of a measurement; I12 is to be scored on it, and the
-Flannigan and Suslick measurement is still wanted. Section 10 also gives the research paper a
-second instance, beside Proposition 5, of a fluid equation that reaches an infinity at a point
-where the source says the physics has left the equation.
+What changes. The workbook scored I11 on the abstract and section 1, and that score stands. I12
+gains a source that a reader obtained and read. Section 10 states that the gas forms "a dense
+ionized region", whose free electrons radiate the light. It names this "the most complete
+candidate", and calls it far from satisfactory.
+
+That is the source's statement of the claim, short of a measurement. The workbook is to score I12
+on it, and it still wants the measurement of Flannigan and Suslick. Section 10 also gives the
+research paper a second instance, beside Proposition 5, of a fluid equation that reaches an
+infinity at a point. There the source says that the physics leaves the equation.
 
 ## Duraiswami, arXiv:2609.17642v1 (15 September 2026)
 
