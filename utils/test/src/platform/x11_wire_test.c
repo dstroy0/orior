@@ -243,8 +243,9 @@ static int mode_window(X11Wire *wire, unsigned int width, unsigned int height)
 }
 
 // The pattern put into a pixmap and copied to the window whole, through a context with graphics exposures. Then the
-// quarter of the pixmap from width / 4, height / 4 copied to the window's top left with no graphics exposures. The
-// program prints the window and the NoExposure events of the window's pixmap that came before a sync
+// quarter of the pixmap from width / 4, height / 4 copied to the window's top left with no graphics exposures. Last,
+// blue ORed into a part of the window. The program prints the window and the NoExposure events of the window that
+// came before a sync
 static int mode_copy(X11Wire *wire, unsigned int width, unsigned int height)
 {
     const X11Screen *const screen = x11_wire_screen(wire);
@@ -294,6 +295,15 @@ static int mode_copy(X11Wire *wire, unsigned int width, unsigned int height)
                                       .src_y = (int)(height / 4u),
                                       .width = width / 2u,
                                       .height = height / 2u});
+    // the quarter from width / 2, height / 2 filled through a context that ORs blue 0xff into each pixel
+    const X11Id or_gc = x11_wire_id(wire);
+    x11_create_gc(wire, or_gc, window);
+    x11_change_gc_function(wire, or_gc, X11_GX_OR);
+    x11_change_gc_foreground(wire, or_gc, 0x0000ffu);
+    // Explicit casts place the quarter inside the window, whose sides fit an INT16
+    const X11Rectangle quarter = {(int)(width / 2u), (int)(height / 2u), width / 4u, height / 4u};
+    x11_poly_fill_rectangle(wire, window, or_gc, &quarter, 1u);
+    x11_free_gc(wire, or_gc);
     if (!x11_wire_sync(wire) || (x11_wire_errors(wire) != 0ULL))
     {
         return fail("copy area");

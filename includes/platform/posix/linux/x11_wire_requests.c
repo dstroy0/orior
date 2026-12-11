@@ -867,6 +867,11 @@ void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel)
     x11_change_gc_one(wire, gc, X11_GC_FOREGROUND, pixel);
 }
 
+void x11_change_gc_function(X11Wire *wire, X11Id gc, unsigned int function)
+{
+    x11_change_gc_one(wire, gc, X11_GC_FUNCTION, function);
+}
+
 void x11_change_gc_graphics_exposures(X11Wire *wire, X11Id gc, unsigned int exposures)
 {
     // a BOOL of the list of values goes as a word of its own (xproto.xml, ChangeGC's value_list)

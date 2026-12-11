@@ -105,8 +105,9 @@ def window_checked(test, env, width, height):
 
 def copy_checked(test, env, width, height):
     """A window of the copy mode opened, and xwd reads its pixels. The top left quarter has to hold the pattern
-    from width / 4, height / 4, and the rest the pattern at its place. The copy through graphics exposures has to send
-    one NoExposure, and the copy without them none."""
+    from width / 4, height / 4. The quarter from width / 2, height / 2 has to hold the pattern with blue 0xff ORed in,
+    and the rest the pattern at its place. The copy through graphics exposures has to send one NoExposure, and the
+    copy without them none."""
     process = subprocess.Popen([test, "copy", str(width), str(height)], env=env, stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, text=True)
     words = process.stdout.readline().split()
@@ -119,8 +120,11 @@ def copy_checked(test, env, width, height):
     process.wait(timeout=30)
 
     def wanted(x, y):
-        inside = (x < width // 2) and (y < height // 2)
-        return pattern(x + width // 4, y + height // 4) if inside else pattern(x, y)
+        if (x < width // 2) and (y < height // 2):
+            return pattern(x + width // 4, y + height // 4)
+        if (width // 2 <= x < width // 2 + width // 4) and (height // 2 <= y < height // 2 + height // 4):
+            return pattern(x, y) | 0xFF
+        return pattern(x, y)
 
     wrong = sum(1 for y in range(read_height) for x in range(read_width) if rows[y][x] != wanted(x, y))
     check("copy area %dx%d" % (width, height), (read_width, read_height) == (width, height) and wrong == 0,

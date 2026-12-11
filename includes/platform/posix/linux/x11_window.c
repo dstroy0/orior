@@ -39,6 +39,13 @@ struct GuiSystem
     unsigned int frame_height;
     // the color of the border on the back, 0 where the back has none
     GuiColor border_drawn;
+    // The window's depth: 32 on the screen's visual of 32 bits where a compositing manager runs, else the root's. A
+    // compositor shows the window's pixels outside SHAPE's outline, as XWayland does. On a window of 32 bits those
+    // pixels have alpha 0, and SHAPE's outline only stops the input there. The colormap of that visual, and the
+    // context that ORs alpha 0xff into each frame
+    unsigned int depth;
+    X11Id colormap;
+    X11Id opaque_gc;
     int wake_pipe[2];
     int closed;
     unsigned int width;
@@ -248,7 +255,9 @@ EMBED_INLINE unsigned int system_radius_get(const SystemX11Ctx *args)
 }
 
 // The window's outline set by SHAPE to its rounded rectangle, or taken away from a maximized window. The call
-// sends nothing where the outline holds already, or where the server has no SHAPE
+// sends nothing where the outline holds already, or where the server has no SHAPE. On a window of 32 bits the
+// corners' alpha shows the outline, and the outline is the input's alone. An outline of the window's bounds would keep
+// each copy off the corners. A compositor would then show the pixels that the corners had before the outline
 EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 {
     GuiSystem *const system = args->system;
@@ -258,9 +267,10 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
     {
         return;
     }
+    const unsigned int kind = (system->depth == 32u) ? X11_SHAPE_INPUT : X11_SHAPE_BOUNDING;
     if (radius == 0u)
     {
-        x11_shape_removed(system->display, system->shape_opcode, system->window, X11_SHAPE_BOUNDING);
+        x11_shape_removed(system->display, system->shape_opcode, system->window, kind);
     }
     else
     {
@@ -286,8 +296,8 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
                                          system->width - (2u * insets[row - 1u]), 1u};
             count += 1u;
         }
-        x11_shape_rectangles(system->display, system->shape_opcode, system->window, X11_SHAPE_BOUNDING,
-                             X11_SHAPE_YX_BANDED, rows, count);
+        x11_shape_rectangles(system->display, system->shape_opcode, system->window, kind, X11_SHAPE_YX_BANDED, rows,
+                             count);
     }
     system->corner_radius = radius;
     system->shaped_width = system->width;
@@ -338,9 +348,44 @@ EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
         edges[count + 3u] = (X11Rectangle){(int)(width - insets[row] - across), (int)(height - 1u - row), across, 1u};
         count += 4u;
     }
-    // the theme's color as a pixel of the window's visual, its red, green and blue, as the raster's pixels go
-    x11_change_gc_foreground(system->display, system->gc, color & 0x00ffffffu);
+    // the theme's color as a pixel of the window's visual, its red, green and blue, as the raster's pixels go. On a
+    // window of 32 bits the border is opaque
+    const embed_u32 pixel = (system->depth == 32u) ? (color | 0xff000000u) : (color & 0x00ffffffu);
+    x11_change_gc_foreground(system->display, system->gc, pixel);
     x11_poly_fill_rectangle(system->display, system->back, system->gc, edges, count);
+}
+
+// The pixels outside the rounded corners on the back cleared to alpha 0, on a window of 32 bits. Each row of a corner
+// clears the columns before its inset at the two sides. The corners lie on the window's sides, as the outline's do
+EMBED_INLINE void system_corners_cleared(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    const unsigned int radius = EMBED_CALL(system_radius_get, SystemX11Ctx, .system_read = system);
+    if ((system->depth != 32u) || (system->frame_width == 0u) || (radius == 0u))
+    {
+        return;
+    }
+    unsigned int insets[SYSTEM_CORNER_MAX];
+    system_corner_insets(radius, insets);
+    X11Rectangle cut[4u * SYSTEM_CORNER_MAX];
+    unsigned int count = 0u;
+    const unsigned int width = system->width;
+    const unsigned int height = system->height;
+    for (unsigned int row = 0u; row < radius; row += 1u)
+    {
+        const unsigned int inset = insets[row];
+        if (inset == 0u)
+        {
+            continue;
+        }
+        cut[count] = (X11Rectangle){0, (int)row, inset, 1u};
+        cut[count + 1u] = (X11Rectangle){(int)(width - inset), (int)row, inset, 1u};
+        cut[count + 2u] = (X11Rectangle){0, (int)(height - 1u - row), inset, 1u};
+        cut[count + 3u] = (X11Rectangle){(int)(width - inset), (int)(height - 1u - row), inset, 1u};
+        count += 4u;
+    }
+    x11_change_gc_foreground(system->display, system->gc, 0u);
+    x11_poly_fill_rectangle(system->display, system->back, system->gc, cut, count);
 }
 
 // The area of `rows` rows from the row `from` and `columns` columns from the column `left`, copied from `src` to the
@@ -401,9 +446,8 @@ EMBED_INLINE void system_frame_sized(const SystemX11Ctx *args)
         x11_free_pixmap(system->display, system->frame);
         x11_free_pixmap(system->display, system->back);
     }
-    const unsigned int depth = x11_wire_screen(system->display)->root_depth;
-    x11_create_pixmap(system->display, system->frame, system->window, depth, args->width, args->height);
-    x11_create_pixmap(system->display, system->back, system->window, depth, args->width, args->height);
+    x11_create_pixmap(system->display, system->frame, system->window, system->depth, args->width, args->height);
+    x11_create_pixmap(system->display, system->back, system->window, system->depth, args->width, args->height);
     system->frame_width = args->width;
     system->frame_height = args->height;
     system->border_drawn = 0u;
@@ -445,7 +489,7 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
     // the rows and the columns are inside the raster, whose sides are far inside what an INT16 represents
     const X11ImageCfg image = {.drawable = system->frame,
                                .gc = system->gc,
-                               .depth = x11_wire_screen(system->display)->root_depth,
+                               .depth = system->depth,
                                .pixels = raster->pixels,
                                .row_pixels = raster->width,
                                .left = left,
@@ -455,10 +499,18 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
                                .x = (int)left,
                                .y = (int)from};
     (void)x11_put_image(system->display, &image);
+    if (system->depth == 32u)
+    {
+        // The raster's alpha is the view's own, and a frame on the window is opaque. The server ORs 0xff into the
+        // alpha of the area
+        const X11Rectangle area = {(int)left, (int)from, across, down};
+        x11_poly_fill_rectangle(system->display, system->frame, system->opaque_gc, &area, 1u);
+    }
     EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->frame, .dst = system->back,
                .from = from, .rows = down, .left = left, .columns = across);
     const GuiColor border_before = system->border_drawn;
     EMBED_CALL(system_border_draw, SystemX11Ctx, .system = system);
+    EMBED_CALL(system_corners_cleared, SystemX11Ctx, .system = system);
     if (sized || (border_before != system->border_drawn))
     {
         EMBED_CALL(system_back_shown, SystemX11Ctx, .system = system);
@@ -496,6 +548,7 @@ EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
         EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->frame, .dst = system->back,
                    .from = 0u, .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
         EMBED_CALL(system_border_draw, SystemX11Ctx, .system = system);
+        EMBED_CALL(system_corners_cleared, SystemX11Ctx, .system = system);
         EMBED_CALL(system_back_shown, SystemX11Ctx, .system = system);
         return;
     }
@@ -1020,11 +1073,28 @@ static void system_display_next(const SystemX11Ctx *args)
 }
 
 // A window made at `place` on the record's connection, undecorated, and not yet mapped. It has its protocols, its least
-// size, its context of graphics and its cursor of no pixels
+// size, its contexts of graphics and its cursor of no pixels. Its depth is 32 where the screen has a visual of 32 bits
+// and a compositing manager runs
 EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
 {
     X11Wire *const display = args->system->display;
     const X11Screen *const screen = x11_wire_screen(display);
+    // A compositing manager owns the selection _NET_WM_CM_S of the screen's number (EWMH 8.1, "_NET_WM_CM_Sn Manager
+    // Selection"). Without one, the server shows no alpha, and SHAPE's outline rounds the corners
+    char name[32];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, "_NET_WM_CM_S");
+    mmgr_line_decimal(&named, screen->number, 1u);
+    (void)mmgr_line_finish(&named);
+    const int argb = (screen->visual_32 != X11_NONE) &&
+                     (x11_get_selection_owner(display, x11_intern_atom(display, name, 0)) != X11_NONE);
+    args->system->depth = argb ? 32u : screen->root_depth;
+    args->system->colormap = X11_NONE;
+    if (argb)
+    {
+        args->system->colormap = x11_wire_id(display);
+        x11_create_colormap(display, args->system->colormap, screen->root, screen->visual_32);
+    }
     args->system->window = x11_wire_id(display);
     X11WindowCfg cfg = {.window = args->system->window,
                         .parent = screen->root,
@@ -1033,11 +1103,16 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
                         .width = args->place->width,
                         .height = args->place->height,
                         .border = 0u,
-                        .depth = X11_COPY_FROM_PARENT,
+                        .depth = argb ? 32u : X11_COPY_FROM_PARENT,
                         .window_class = X11_INPUT_OUTPUT,
-                        .visual = X11_COPY_FROM_PARENT};
-    cfg.attributes.value_mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
-    cfg.attributes.background_pixel = 0x131331u;
+                        .visual = argb ? screen->visual_32 : X11_COPY_FROM_PARENT};
+    // A window of a depth other than its parent's names its own colormap and its border's pixel, or the server
+    // refuses it with a BadMatch
+    cfg.attributes.value_mask =
+        X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK | (argb ? (X11_CW_BORDER_PIXEL | X11_CW_COLORMAP) : 0u);
+    cfg.attributes.background_pixel = argb ? 0xff131331u : 0x131331u;
+    cfg.attributes.border_pixel = 0u;
+    cfg.attributes.colormap = args->system->colormap;
     // the changes of the window's properties come too, for the window manager's state of it: maximized or not
     cfg.attributes.event_mask = X11_EXPOSURE_MASK | X11_STRUCTURE_NOTIFY_MASK | X11_BUTTON_PRESS_MASK |
                                 X11_BUTTON_RELEASE_MASK | X11_POINTER_MOTION_MASK | X11_LEAVE_WINDOW_MASK |
@@ -1058,6 +1133,13 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     x11_change_gc_graphics_exposures(display, args->system->gc, 0u);
     args->system->frame = x11_wire_id(display);
     args->system->back = x11_wire_id(display);
+    if (argb)
+    {
+        args->system->opaque_gc = x11_wire_id(display);
+        x11_create_gc(display, args->system->opaque_gc, args->system->window);
+        x11_change_gc_function(display, args->system->opaque_gc, X11_GX_OR);
+        x11_change_gc_foreground(display, args->system->opaque_gc, 0xff000000u);
+    }
     // the decorations taken off: the hints' flags word says the decorations word counts, and it is zero
     const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
     const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, 0u, 0u, 0u};
@@ -1232,6 +1314,11 @@ void gui_system_close(const GuiSystemCfg *args)
         x11_free_pixmap(args->system->display, args->system->back);
     }
     x11_destroy_window(args->system->display, args->system->window);
+    if (args->system->depth == 32u)
+    {
+        x11_free_gc(args->system->display, args->system->opaque_gc);
+        x11_free_colormap(args->system->display, args->system->colormap);
+    }
     (void)x11_wire_flush(args->system->display);
     if (args->system->owner != NULL)
     {

@@ -119,9 +119,12 @@ typedef embed_u32 X11Id;
 #define X11_SHAPE_UNSORTED 0u
 #define X11_SHAPE_YX_BANDED 3u
 
-// the value-mask bits of a GC's foreground and of its graphics exposures, in CreateGC and ChangeGC
+// the value-mask bits of a GC's function, its foreground and its graphics exposures, in CreateGC and ChangeGC. Then
+// the function that ORs the source into the destination
+#define X11_GC_FUNCTION 0x00000001u
 #define X11_GC_FOREGROUND 0x00000004u
 #define X11_GC_GRAPHICS_EXPOSURES 0x00010000u
+#define X11_GX_OR 7u
 
 // the device that XISelectEvents names for every master device, and the type of a raw motion of XI 2
 #define X11_XI_ALL_MASTER_DEVICES 1u
@@ -367,6 +370,8 @@ void x11_shape_rectangles(X11Wire *wire, unsigned int opcode, X11Id window, unsi
 void x11_shape_removed(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind);
 // ChangeGC of the foreground of `gc` to `pixel`, a pixel of the drawable's visual
 void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel);
+// ChangeGC of the function of `gc`, X11_GX_OR or another of the core protocol's
+void x11_change_gc_function(X11Wire *wire, X11Id gc, unsigned int function);
 // ChangeGC of the graphics exposures of `gc`: 1 where a copy through `gc` sends GraphicsExposure or NoExposure
 // events, 0 where it sends none
 void x11_change_gc_graphics_exposures(X11Wire *wire, X11Id gc, unsigned int exposures);
