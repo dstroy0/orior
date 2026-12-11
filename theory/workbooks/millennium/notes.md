@@ -1684,70 +1684,79 @@ What changes.
 
 ## Berry, Vakarelski, Chan and Thoroddsen, arXiv:1612.08335v2
 
-*Navier slip model of drag reduction by Leidenfrost vapor layers.* Read in full from the text
-layer, with Figure 1 read from the page image.
+*Navier slip model of drag reduction by Leidenfrost vapor layers.* A reader read all of it from the
+text layer, and read Figure 1 from the page image. A reader checked the quotes against the paper's
+LaTeX source of v2 from arXiv.
 
 - Abstract. "Recent experiments found that a hot solid sphere that is able to sustain a stable
   Leidenfrost vapor layer in a liquid exhibits significant drag reduction during free fall."
-  "Measurements based on liquids of different viscosities show that onset of the drag crisis
-  depends on the viscosity ratio of the vapor to the liquid."
+- Abstract, the viscosity ratio. "Measurements based on liquids of different viscosities show that
+  onset of the drag crisis depends on the viscosity ratio of the vapor to the liquid."
 - Introduction. For a no-slip sphere at Reynolds numbers $10^3$ to $4\times10^5$ the drag
   coefficient is near 0.4, and near $5\times10^5$ it drops to near 0.1, the drag crisis. A
   free-slip sphere follows $C_D \approx (48/\mathrm{Re})(1 - 2.2/\sqrt{\mathrm{Re}})$ and does not
   separate; such a sphere "has yet to be realised".
-- The vapor layer is of order hundreds of micrometers on a sphere of a centimeter, "estimated to
-  be in the range of 50 - 200 µm", and $150 \pm 50$ µm in the experiments they compare with.
+- The vapor layer. On a sphere of a centimeter, the layer is of order hundreds of micrometers. Its
+  thickness is uncertain: "estimated to be in the range of 50 - 200 µm". In the experiments that
+  they compare with, it is $150 \pm 50$ µm.
 - Figure 1, measured. Hot spheres above the Leidenfrost temperature in free fall, against spheres
-  at room temperature in the same liquids. In water at $95\,^\circ$C ($\mu_L = 0.3$ mPa s) the
-  drag coefficient read from the figure is near 0.25 at $\mathrm{Re} \approx 10^5$ and near 0.15
-  at $2$ to $3\times10^5$, against 0.4 to 0.5 without the vapor layer. In the fluorocarbon PP3 it
+  at room temperature in the same liquids. In water at $95\,^\circ$C ($\mu_L = 0.3$ mPa s), the
+  figure gives a drag coefficient near 0.25 at $\mathrm{Re} \approx 10^5$. It gives near 0.15 at
+  $2$ to $3\times10^5$, against 0.4 to 0.5 with no vapor layer. In the fluorocarbon PP3 it
   falls to near 0.07. The vapor viscosity is "$\sim 1.2\times10^{-2}$ mPa s for all liquids
   presented."
 - The model is Navier's slip condition at the sphere with slip length $s$. At low Reynolds number
   the literature gives $s \approx (\mu_L/\mu_V)\,\delta_V$, with $\delta_V$ the thickness of the
   vapor layer.
 - Conclusion. "The presence of a finite tangential velocity on the surface of the sphere enables
-  the flow to resist the adverse pressure gradient for longer, delaying flow separation." At
-  moderate to high Reynolds number the slip length depends on $\mu_L/\mu_V$ "but does not follow
-  the form suggested by low Re flow analysis."
+  the flow to resist the adverse pressure gradient for longer, delaying flow separation."
+- Conclusion, the slip length. At moderate to high Reynolds number, the slip length depends on
+  $\mu_L/\mu_V$, "but does not follow the form suggested by low Re flow analysis."
 
 What changes.
 
 1. I13, second half. A vapor layer between water and a moving sphere lowers the measured drag
-   coefficient to between a half and a third of its value without the layer. The vapor is made by
-   the heat of the sphere, and the body on it is a solid. The author's claim is water riding water
-   on steam made by the shear between them, and this source does not test it.
-2. Navier's slip. The condition Navier wrote at a wall, a tangential velocity proportional to the
-   wall stress, is the model these authors use for the vapor layer. Equation (1) with the no-slip
-   condition sets that velocity to zero. The vapor layer is a case where it is not zero, and the
-   drag shows it.
+   coefficient. It falls to between a half and a third of its value with no layer.
+2. I13, what the source does not test. The heat of the sphere makes the vapor, and the body on it
+   is a solid. The author claims that water rides water on steam that their shear makes. This
+   source does not test that claim.
+3. Navier's slip. At a wall, Navier wrote a tangential velocity proportional to the wall stress.
+   These authors use that condition as the model for the vapor layer. Equation (1), with the
+   no-slip condition, sets that velocity to zero. The vapor layer is a case where it is not zero,
+   and the drag shows it.
 
 ## Braeck, Podladchikov and Medvedev, arXiv:0805.3292v2
 
-*Spontaneous dissipation of elastic energy by self-localizing thermal runaway.* Read in full from
-the text layer.
+*Spontaneous dissipation of elastic energy by self-localizing thermal runaway.* A reader read all
+of it from the text layer, and checked the quotes against the paper's LaTeX source of v2 from
+arXiv.
 
 - Abstract. "Thermal runaway instability induced by material softening due to shear heating
-  represents a potential mechanism for mechanical failure of viscoelastic solids." Onset "is
-  controlled by only two dimensionless combinations of physical parameters." Thermal diffusion
-  "leads to continuous and extreme localization of the strain and temperature profiles in space".
-- The model is a Maxwell slab between clamped walls kept at the background temperature, with an
-  Arrhenius viscosity, $\eta = A^{-1}e^{E/RT}\tau^{1-n}$, and an energy equation with the shear
-  heating. A slightly warmer central zone of width $h$ starts it.
+  represents a potential mechanism for mechanical failure of viscoelastic solids."
+- Abstract, the onset. The onset "is controlled by only two dimensionless combinations of physical
+  parameters."
+- Abstract, the diffusion. Thermal diffusion "leads to continuous and extreme localization of the
+  strain and temperature profiles in space".
+- The model is a Maxwell slab between clamped walls, kept at the background temperature. It has an
+  Arrhenius viscosity, $\eta = A^{-1}e^{E/RT}\tau^{1-n}$, and an energy equation with the heat of
+  shear. A slightly warmer central zone of width $h$ starts it.
 - Adiabatic case: runaway above a critical stress $\tau_c$, and the temperature rise is the stored
   elastic energy spread over the central zone, $\Delta T_{\max} = \tau_0^2 L/(2GCh)$.
 - With diffusion: the critical stress grows with the ratio of relaxation time to diffusion time,
-  and for that ratio below one $\tau_c$ stands. Two types of runaway: adiabatic, uniform across the
-  zone; and self-localizing, where the band narrows to well below $h$ and the peak temperature
-  exceeds the adiabatic estimate. "The self-localizing failure modes occur at lower values of the
-  shear stress compared to the adiabatic modes."
+  and for that ratio below one $\tau_c$ stands.
+- Two types of runaway. The first is adiabatic, and uniform across the zone. In the second, the
+  band narrows to well below $h$ by itself, and the peak temperature is above the adiabatic
+  estimate.
+- The lower stress. "The self-localizing failure modes occur at lower values of the shear stress
+  compared to the adiabatic modes."
 - Discussion. The model "does not include corrections due to effects of melting, although melting
-  of the material near the shear band may be possible." The introduction cites melted rock along
-  shear faults and drops on the fracture surfaces of metallic glasses as evidence of the heat.
+  of the material near the shear band may be possible."
+- Introduction, the evidence. The introduction cites melted rock along shear faults, and drops on
+  the fracture surfaces of metallic glasses, as evidence of the heat.
 
-What changes. I13, first half. The runaway is reported again, here in solids, and it narrows the
-band as it goes. The phase change it reaches is melting, which the source reports as evidence and
-leaves out of the model. Nothing here is water or vapor.
+What changes. I13, first half. This source reports the runaway again, here in solids, and the band
+narrows as it goes. The phase change that it reaches is the melt. The source reports the melt as
+evidence, and leaves it out of the model. Nothing here is water or vapor.
 
 ## Zamansky and Ham, Center for Turbulence Research Annual Research Briefs 2013, 47--60
 
