@@ -45,7 +45,10 @@ typedef struct
 // The two texts' lines go in one movable cell, each side's starts and lengths then its units, read by copy. The rows go
 // in one movable cell, with the changes' first rows after them, sorted, read by copy. Beside the cells: how many rows
 // and changes, and the change that the view is at. Also whether a view is open, whether the two texts were too far
-// apart, and the two options. Last, the where sentence with its bytes
+// apart, and the two options. Then the where sentence with its bytes.
+//
+// Last, how many times the code released a view. Each open and close releases one, and the count stays across the
+// release as the options do
 typedef struct
 {
     unsigned int source;
@@ -80,6 +83,7 @@ typedef struct
     int structure;
     char where[CLI_DIFF_VIEW_WHERE_MAX];
     unsigned long long where_length;
+    unsigned long long released;
 } CliDiffView;
 
 // the place of the row `at_`'s record in the rows cell

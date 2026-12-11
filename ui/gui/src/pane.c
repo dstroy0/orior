@@ -8,6 +8,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/machine/overseer.h"
 #include "changes.h"
+#include "comments.h"
 #include "comms.h"
 #include "containers.h"
 #include "database.h"
@@ -27,10 +28,10 @@
 
 // the tables, one a tool that has a pane
 static const GuiPaneTable *const s_tables[] = {
-    &gui_explorer_table,  &gui_search_table,  &gui_references_table, &gui_problems_table,
-    &gui_structure_table, &gui_changes_table, &gui_tests_table,      &gui_git_table,
-    &gui_runs_table,      &gui_run_table,     &gui_debug_table,      &gui_comms_table,
-    &gui_database_table,  &gui_profile_table, &gui_containers_table, &gui_plugin_panels_table,
+    &gui_explorer_table,   &gui_search_table,        &gui_references_table, &gui_problems_table, &gui_structure_table,
+    &gui_changes_table,    &gui_tests_table,         &gui_git_table,        &gui_runs_table,     &gui_run_table,
+    &gui_debug_table,      &gui_comms_table,         &gui_comments_table,   &gui_database_table, &gui_profile_table,
+    &gui_containers_table, &gui_plugin_panels_table,
 };
 
 void gui_pane_init(const GuiPaneCfg *args)

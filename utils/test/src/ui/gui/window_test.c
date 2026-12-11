@@ -13,9 +13,12 @@
 // takes the keys. A right press away closes that menu.
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
+#include "../../../../../includes/window/work.h"
 #include "../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
+#include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/references.h"
+#include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
@@ -2669,10 +2672,9 @@ static void side_tabs_checked(void)
               "a press on a tab of the column finds it");
     EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
                .displayed = GUI_FRAME_SPLIT_RIGHT);
-    cli_check((frame->tabs.width < first.width) &&
-                  (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
-                              .frame = frame, .at = 0u)
-                       .width == 0),
+    cli_check((frame->tabs.width < first.width) && (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg,
+                                                               .glyphs = &s_window.glyphs, .frame = frame, .at = 0u)
+                                                        .width == 0),
               "while the editor splits the column narrows, and its tabs have no close mark");
     EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
                .displayed = GUI_FRAME_SPLIT_OFF);
@@ -2758,10 +2760,9 @@ static void reader_menus_checked(void)
                   cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &first}) &&
                   cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 1u, .item = &line}) &&
                   cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 2u, .item = &keyed}) &&
-                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 3u, .item = &list}) &&
-                  same(first.command, "about") && (first.label[0] != '\0') && line.line &&
-                  same(keyed.command, "keys") && same(keyed.label, "Keys Here") && same(list.label, "More") &&
-                  (list.list != 0u),
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 3u, .item = &list}) && same(first.command, "about") &&
+                  (first.label[0] != '\0') && line.line && same(keyed.command, "keys") &&
+                  same(keyed.label, "Keys Here") && same(list.label, "More") && (list.list != 0u),
               "the reader's menu holds a command, a line, a command under the reader's label and a list");
     cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = 3u});
     CliItem unknown;
@@ -2772,20 +2773,20 @@ static void reader_menus_checked(void)
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     CliItem tool;
     const char *icon = NULL;
-    cli_check((EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 1u) &&
-                  EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = 0u, .item = &tool,
-                             .icon_out = &icon) &&
-                  same(tool.command, "save") && same(icon, "S"),
-              "the toolbar holds its item with its icon");
+    cli_check(
+        (EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 1u) &&
+            EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = 0u, .item = &tool, .icon_out = &icon) &&
+            same(tool.command, "save") && same(icon, "S"),
+        "the toolbar holds its item with its icon");
     const GuiFrame *const frame = &s_window.frame;
     cli_check(frame->reader_bar_shown && (frame->reader_bar.height > 0) &&
                   (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
                   (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
               "the toolbar's row shows under the bar's titles, and the work starts under it");
     const GuiRect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
-    cli_check((button.width > 0) && (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame,
-                                                .x = button.x + (button.width / 2),
-                                                .y = button.y + (button.height / 2)) == 0u),
+    cli_check((button.width > 0) &&
+                  (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame, .x = button.x + (button.width / 2),
+                              .y = button.y + (button.height / 2)) == 0u),
               "a press on the row's button finds its item");
     cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
                   asked("toolbar", "on") && frame->reader_bar_shown,
@@ -2809,8 +2810,8 @@ static void reader_menus_checked(void)
                                                          .size_pointer = &size, .owner = g_checks_owner)
                                             : NULL;
     cli_check((bytes != NULL) &&
-                  (cellul.find(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = size, .other = "\"toolbar\"",
-                                                  .other_cap = 16ULL}) != NULL),
+                  (cellul.find(&(CatenaFinitaCfg){
+                       .src = (const char *)bytes, .cap = size, .other = "\"toolbar\"", .other_cap = 16ULL}) != NULL),
               "the menus' file is made with its note and its parts");
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
     reader_menus_written(NULL);
@@ -3171,8 +3172,7 @@ static unsigned int main_hit(int x, int y)
 static void system_title_checked(void)
 {
     const GuiFrame *const frame = &s_window.frame;
-    const GuiRect close =
-        EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = GUI_CONTROL_CLOSE);
+    const GuiRect close = EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = GUI_CONTROL_CLOSE);
     const int close_x = close.x + (close.width / 2);
     const int close_y = close.y + (close.height / 2);
     const int tools_before = frame->top_menu_tools.x;
@@ -3745,8 +3745,8 @@ static void commands_run_checked(void)
                   "a row that a part builds, of about, reads the catalog by its name and is a command of the console");
         char keys_why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea keys_err = {keys_why, sizeof(keys_why), 0ULL};
-        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys,
-                             .words = NULL, .count = 0u, .root = NULL, .err_msg = &keys_err),
+        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys, .words = NULL,
+                             .count = 0u, .root = NULL, .err_msg = &keys_err),
                   "and its job starts");
         cli_command_job_waited();
         stepped();
@@ -4591,6 +4591,70 @@ typedef struct
     void (*run)(void);
 } WindowCheck;
 
+// the view over the editor, the window's own (window_internal.h)
+extern GuiWork g_window_work;
+
+// git run in the tree with `count` words of `request`: 1, or 0
+static int tree_git_ran(const char *const *request, unsigned int count)
+{
+    char out_text[4096];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root, .out = &out,
+                      .count = count, .err_msg = &err_msg, .request = request);
+}
+
+// The Review popup's commands through the interface, on a comment of a file that moved since its commit. The check
+// makes the tree a repository, and thus it runs last. Open opens the file at the line where the comment's text moved
+// to. Copy Comment puts its body on the clipboard. Resolve takes done, open, or no word, which turns it over.
+//
+// Show Changes opens the file's changes over the editor. Delete deletes it, and an id that no comment has says so
+static void review_comments_checked(void)
+{
+    static const char *const s_name[3] = {"config", "user.name", "check"};
+    static const char *const s_mail[3] = {"config", "user.email", "check@example.invalid"};
+    static const char *const s_add[3] = {"add", "--", "review.txt"};
+    static const char *const s_commit[6] = {"-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"};
+    file_written("review.txt", "alpha\nbeta\ngamma\n");
+    char out_text[1024];
+    char why_text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why) &&
+                  tree_git_ran(s_name, 3u) && tree_git_ran(s_mail, 3u) && tree_git_ran(s_add, 3u) &&
+                  tree_git_ran(s_commit, 6u),
+              "the tree is a repository with review.txt committed");
+    file_written("review.txt", "zero\nalpha\nbeta\ngamma\n");
+    const unsigned int before = EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u);
+    CliComment comment;
+    char id[CLI_COMMENT_ID];
+    cli_check(EMBED_CALL(cli_comments.add, CliCommentsCfg, .path = "review.txt", .line = 1u, .text = "beta",
+                         .body = "look here", .err_msg = &why) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment),
+              "a comment goes on the file's second line");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = id, .src = comment.id, .cap = sizeof(id)});
+    cli_check(asked("comment-open", id) && displayed_at("review.txt", 2ULL),
+              "Open opens the file at the line where the comment's text moved to");
+    cli_check(asked("comment-copy", id) && clipboard_holds("look here"), "Copy Comment puts its body on the clipboard");
+    const char *const done_words[2] = {id, "done"};
+    const char *const open_words[2] = {id, "open"};
+    cli_check(asked_words("comment-resolve", done_words, 2u) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && comment.done &&
+                  asked("comment-resolve", id) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done &&
+                  asked_words("comment-resolve", open_words, 2u) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done,
+              "Resolve takes done and open, and with no word turns the comment over");
+    cli_check(asked("comment-changes", id) && EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work),
+              "Show Changes opens the file's changes over the editor");
+    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &s_window.frame);
+    stepped();
+    cli_check(asked("comment-delete", id) && (EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == before),
+              "Delete deletes the comment");
+    cli_check(!asked("comment-open", id) && cli_notice_failed(), "an id that no comment has says so");
+}
+
 static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"closes", closes_checked},
                                        {"save_rows", save_rows_checked},
@@ -4646,7 +4710,8 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"symbols", symbols_checked},
                                        {"hover", hover_checked},
                                        {"view_thread", view_thread_checked},
-                                       {"file", file_checked}};
+                                       {"file", file_checked},
+                                       {"review_comments", review_comments_checked}};
 
 int program_main(int word_count, char **words)
 {

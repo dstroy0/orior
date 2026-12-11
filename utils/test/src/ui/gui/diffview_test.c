@@ -9,11 +9,17 @@
 // step through the changes as the CLI gives them, and wrap. The where sentence changes with each step.
 //
 // The white space box sets white space aside through the CLI, and the view reads the rows again. The structure box
-// does nothing, as the CLI tells that it is not available. A file with no change shows the sentence of the CLI and no
-// row. Escape closes the view through the host. The CLI gives each sentence
+// does nothing, as the CLI tells that it is not available.
+//
+// A review comment begins on a right line's number and goes in a box under its row, with its buttons. Its edge has
+// dashes once no line holds its text. A compare of two files takes no comment.
+//
+// A file with no change shows the sentence of the CLI and no row. Escape closes the view through the host. The CLI
+// gives each sentence
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/diff_view.h"
 #include "../../../../../ui/cli/src/code/git.h"
+#include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/gui/src/diffview.h"
 #include "../cli/cli_check.h"
 
@@ -103,6 +109,125 @@ static void drawn(GuiRaster *raster, const GuiWork *work, const GuiFrame *frame,
                .color = ground);
     EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
                .icons = icons, .palette = palette);
+}
+
+// whether the comment `at` of the CLI's table has the body `body`, resolved where `done`
+static int comment_is(unsigned int at, const char *body, int done)
+{
+    CliComment comment;
+    return EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment) &&
+           sentence_is(comment.body, cellul.len(&(CatenaFinitaCfg){.src = comment.body, .cap = 256ULL}), body) &&
+           (comment.done == done);
+}
+
+// the a.txt of the check written with its second line `second` and opened against the last commit in `work`
+static void reopened(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *second)
+{
+    char text[DIFFVIEW_TEXT];
+    file_written("a.txt", text, lines_written(text, second, "put in"));
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
+                         .source = CLI_DIFF_VIEW_HEAD, .path = "a.txt", .err_msg = &err_msg),
+              "the file opens against the last commit again");
+    EMBED_CALL(gui_work.open, GuiWorkCfg, .work = work, .table = &gui_diffview_table, .frame = frame, .glyphs = glyphs);
+}
+
+// The review comments in the view of a.txt's changes, its first row in sight. A press on a right line's number begins
+// a draft under its row, and typed text, Backspace and Ctrl+Enter write and keep it. The kept comment's box moves the
+// rows under it down, on the right half alone. Its buttons resolve it, open it again and delete it.
+//
+// Its edge is solid while its line holds its text, with dashes once no line does. Escape drops a draft and leaves the
+// view open. A compare of two files takes no comment
+static void comments_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, GuiIcons *icons,
+                             const GuiPalette *palette, GuiRaster *raster, GuiColor ground)
+{
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = NULL);
+    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Home");
+    const int body_y = frame->editor.y + GUI_DIFFVIEW_BAR;
+    const int middle = frame->editor.x + (frame->editor.width / 2);
+    const int left_end = middle - 4;
+    const int right_end = frame->editor.x + frame->editor.width - 4;
+    // the middle of the row `n` places down the body
+    const int row_y[5] = {body_y + (GUI_DIFFVIEW_ROW / 2), body_y + GUI_DIFFVIEW_ROW + (GUI_DIFFVIEW_ROW / 2),
+                          body_y + (2 * GUI_DIFFVIEW_ROW) + (GUI_DIFFVIEW_ROW / 2),
+                          body_y + (3 * GUI_DIFFVIEW_ROW) + (GUI_DIFFVIEW_ROW / 2),
+                          body_y + (4 * GUI_DIFFVIEW_ROW) + (GUI_DIFFVIEW_ROW / 2)};
+    const unsigned int number = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame,
+                                           .glyphs = glyphs, .x = middle + 4, .y = row_y[1]);
+    const unsigned int line_text = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = middle + GUI_DIFFVIEW_NUMBER + 20, .y = row_y[1]);
+    cli_check((work->scroll == 0u) && (number == GUI_DIFFVIEW_NUMBERS + 1u) && (line_text == GUI_DIFFVIEW_ROWS + 1u),
+              "the right line's number is a place of its own, and its text is the row's");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
+    CliComment draft;
+    unsigned long long length = 0ULL;
+    cli_check(
+        EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length) &&
+            sentence_is(draft.path, cellul.len(&(CatenaFinitaCfg){.src = draft.path, .cap = 256ULL}), "a.txt") &&
+            (draft.line == 1u) &&
+            sentence_is(draft.text, cellul.len(&(CatenaFinitaCfg){.src = draft.text, .cap = 256ULL}), "    line 1"),
+        "a press on the number begins a draft on that line, with the line's text");
+    (void)EMBED_CALL(gui_work.text, GuiWorkCfg, .work = work, .frame = frame, .text = "ok", .length = 2ULL);
+    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Backspace");
+    cli_check(
+        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Mod+Enter") &&
+            (EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == 1u) && comment_is(0u, "o", 0) &&
+            !EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length),
+        "typed text and Backspace write the draft, and Ctrl+Enter keeps it");
+
+    // the box: two rows under the line's row, its text and its buttons, on the right half alone
+    drawn(raster, work, frame, glyphs, icons, palette, ground);
+    cli_check((pixel(raster, right_end, row_y[2]) != ground) && (pixel(raster, left_end, row_y[2]) == ground) &&
+                  (pixel(raster, right_end, row_y[4]) == ground),
+              "the comment's box goes under its row on the right, and the rows under it move down");
+    const int box_top = body_y + (2 * GUI_DIFFVIEW_ROW);
+    cli_check(pixel(raster, middle + 1, box_top) == pixel(raster, middle + GUI_DIFFVIEW_DASH + 1, box_top),
+              "the box of a comment on its line has a solid edge");
+    const int last_button = frame->editor.x + frame->editor.width - GUI_DIFFVIEW_PAD - 3;
+    unsigned int resolve = 0u;
+    for (int x = last_button; (x > middle) && (resolve != GUI_DIFFVIEW_NOTES); x -= 1)
+    {
+        resolve = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                             .y = row_y[3]);
+    }
+    const unsigned int remove = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame,
+                                           .glyphs = glyphs, .x = last_button, .y = row_y[3]);
+    cli_check((resolve == GUI_DIFFVIEW_NOTES) && (remove == GUI_DIFFVIEW_NOTES + 1u),
+              "the box's buttons are Resolve and Delete, at the right of its last row");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
+    cli_check(comment_is(0u, "o", 1), "Resolve resolves the comment");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = resolve);
+    cli_check(comment_is(0u, "o", 0), "the same button, Reopen, opens it again");
+
+    // the line's text gone from the file: the box stays at the comment's own line with a dashed edge
+    reopened(work, frame, glyphs, "    line 1 moved");
+    drawn(raster, work, frame, glyphs, icons, palette, ground);
+    cli_check((pixel(raster, right_end, row_y[2]) != ground) &&
+                  (pixel(raster, middle + 1, box_top) != pixel(raster, middle + GUI_DIFFVIEW_DASH + 1, box_top)),
+              "the box of a comment gone from its line stays at its line, its edge dashed");
+    reopened(work, frame, glyphs, "    line 1");
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = remove);
+    cli_check(EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == 0u, "Delete deletes the comment");
+
+    // Escape drops a draft, with the view kept open
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = number);
+    cli_check(EMBED_CALL(gui_work.key, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = "Escape") &&
+                  !EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length) &&
+                  EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = work),
+              "Escape drops the draft and leaves the view open");
+
+    // a compare of two files has no file whose changes it shows, and its numbers take no comment
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_check(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
+                         .source = CLI_DIFF_VIEW_FILES, .path = "a.txt", .other_path = "same.txt", .err_msg = &err_msg),
+              "two files open side by side");
+    EMBED_CALL(gui_work.open, GuiWorkCfg, .work = work, .table = &gui_diffview_table, .frame = frame, .glyphs = glyphs);
+    cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = middle + 4,
+                         .y = row_y[0]) == GUI_DIFFVIEW_ROWS + 0u,
+              "a compare of two files takes no comment on its numbers");
+    reopened(work, frame, glyphs, "    line 1");
 }
 
 int program_main(int word_count, char **words)
@@ -250,6 +375,8 @@ int program_main(int word_count, char **words)
     cli_check(!on && !enabled, "the structure box, which the CLI answers cannot be pressed, turns nothing");
     (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = space);
     cli_check(where_is("change 1 of 2"), "the white space box pressed again shows the indented line changed");
+
+    comments_checked(&work, &frame, &glyphs, &icons, palette, &raster, ground);
 
     // a file that does not differ: the CLI's sentence and no row
     open_err.at = 0ULL;

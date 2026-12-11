@@ -252,6 +252,26 @@ unsigned int cli_diff_view_rows(const CliDiffViewAtRowLengthCfg *args)
     return job.out;
 }
 
+// One cli_diff_view_changes as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    unsigned long long out;
+} CliDiffViewChangesJob;
+
+static void cli_diff_view_changes_job(void *context)
+{
+    CliDiffViewChangesJob *const job = context;
+    job->out = g_cli_diff_view.released;
+}
+
+unsigned long long cli_diff_view_changes(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewChangesJob job = {args, 0ULL};
+    cli_diff_view_jobs_run(cli_diff_view_changes_job, &job);
+    return job.out;
+}
+
 static int cli_diff_view_row_run(const CliDiffViewAtRowLengthCfg *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
@@ -475,6 +495,12 @@ static const char *cli_diff_view_bar_run(const CliDiffViewAtRowLengthCfg *args)
     case CLI_DIFF_VIEW_BAR_SPACE:
         return diff_view_text_copied(args, DIFF_VIEW_SPACE_WORDS,
                                      cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_SPACE_WORDS, .cap = 256ULL}));
+    case CLI_DIFF_VIEW_BAR_PATH:
+        // a file's changes against its last commit have the file on the right, which a review comment marks
+        return diff_view_text_copied(args, view->path,
+                                     (view->open && (view->source == CLI_DIFF_VIEW_HEAD))
+                                         ? cellul.len(&(CatenaFinitaCfg){.src = view->path, .cap = sizeof(view->path)})
+                                         : 0ULL);
     default:
         return diff_view_text_copied(args, DIFF_VIEW_STRUCTURE_WORDS,
                                      cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_STRUCTURE_WORDS, .cap = 256ULL}));

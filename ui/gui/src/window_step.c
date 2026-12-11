@@ -361,6 +361,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);

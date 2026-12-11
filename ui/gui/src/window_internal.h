@@ -16,6 +16,7 @@
 #include "../../cli/src/code/merge_view.h"
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/code/review.h"
+#include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_job.h"
@@ -437,6 +438,8 @@ void window_file_reread(void *context, const char *path);
 int window_place_go(const GuiWindowCtx *args);
 void window_file_open(const GuiWindowCtx *args);
 void window_pane_opened(const GuiWindowCtx *args);
+int window_comments_is(const GuiWindowCtx *args);
+int window_comments_run(const GuiWindowCtx *args);
 void window_settings_file_open(const GuiWindowCtx *args);
 void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);

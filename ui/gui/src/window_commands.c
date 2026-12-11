@@ -1179,6 +1179,13 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_comments_is, GuiWindowCtx, .name = name))
+    {
+        // a command of the Review popup on a review comment by its id
+        ran = EMBED_CALL(window_comments_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count);
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "conflicts"))
     {
         // A file that a merge left in conflict, in three columns over the editor. A word names the file under the
