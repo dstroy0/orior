@@ -146,6 +146,17 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
         TEST_ASSERT_EQUAL_UINT8(piece + 1u, glyph.piece[piece]);
     }
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
+    // In the ja-JP layer the guide writes the vertical of king, U+738B, after its first horizontal, and the base
+    // writes it after its second
+    static const unsigned char s_king[4] = {1u, 3u, 2u, 4u};
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .tag = "ja-JP", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .sheet_out = &sheet));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x738bu, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(4u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_king, glyph.piece, 4u);
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 
