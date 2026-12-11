@@ -881,35 +881,39 @@ sign of $\varepsilon$, where her theorem does not apply. Also, she says that the
 *Об однозначной разрешимости в целом трёхмерной задачи Коши для уравнений Навье--Стокса при
 наличии осевой симметрии* (On the unique solvability in the large of the three-dimensional Cauchy
 problem for the Navier--Stokes equations in the presence of axial symmetry), MathNet.ru
-`znsl2240`. Read in the Russian from rendered page images, 23 pages. This is not the paper of the
-same volume that Lienstromberg, Schiffer and Schubert cite, *Modifications of the Navier--Stokes
-equations for large gradients of the velocities*, pages 126--154; that one is still not obtained.
+`znsl2240`. A reader read it in the Russian, from page images, 23 pages. The quotes are the notes'
+translation. This is not the paper of the same volume that Lienstromberg, Schiffer and Schubert
+cite. That paper, *Modifications of the Navier--Stokes equations for large gradients of the
+velocities*, pages 126--154, has its own section above.
 
-- Opening. At the 1966 Moscow Congress she announced unique solvability in the large of the Cauchy
-  problem and one initial-boundary problem for Navier--Stokes "in the case of axial symmetry (in
-  the narrow sense)" and gave the relation (17) from which the new a priori estimates follow. In
-  the narrow sense: the initial velocity and the force do not depend on the angle, and have no
-  swirl, $v_0^\varphi = f^\varphi = 0$.
-- (1) to (5). Cylindrical equations with $\omega = v^r_z - v^z_r$ "the only nonzero angular
-  component of the vorticity"; a stream function $\psi$ with $v^r = \psi_z/r$, $v^z = -\psi_r/r$;
-  the problem is posed on $\Pi_{\varepsilon R} = \{\varepsilon \le r \le R, |z| \le R\}$ and then
-  $\varepsilon \to 0$, $R \to \infty$.
-- (13). The energy relation. (17), (18): multiplying by $\Phi(\omega/r)$ gives
+- Opening. At the 1966 Moscow Congress, she announced unique solvability in the large of two
+  problems for Navier--Stokes: the Cauchy problem and one initial-boundary problem. This holds "in
+  the case of axial symmetry (in the narrow sense)". She also gave the relation (17), from which the
+  new a priori estimates follow.
+- Opening, the narrow sense. The initial velocity and the force do not depend on the angle, and
+  have no swirl: $v_0^\varphi = f^\varphi = 0$.
+- (1) to (5). Cylindrical equations, with $\omega = v^r_z - v^z_r$ "the only nonzero angular
+  component of the vorticity". A stream function $\psi$ gives $v^r = \psi_z/r$ and
+  $v^z = -\psi_r/r$. She poses the problem on
+  $\Pi_{\varepsilon R} = \{\varepsilon \le r \le R, |z| \le R\}$, and then lets
+  $\varepsilon \to 0$ and $R \to \infty$.
+- (13). The energy relation.
+- (17), (18). A product with $\Phi(\omega/r)$ gives
   $\tfrac12\frac{d}{dt}\int(\omega/r)^2 r\,dr\,dz + \nu\int(\nabla(\omega/r))^2 r\,dr\,dz = \int
-  \mathcal{F}\,\omega/r\,dr\,dz$. The quantity $\omega/r$ is carried by the flow and diffused; it
-  has no stretching term. (23) to (25) are the new estimates that make the problem solvable in the
-  large.
-- Theorem 1. The problem in $\Pi_{\varepsilon R}$ is uniquely solvable with bounds independent of
-  $\varepsilon$ and $R$. Theorem 2: the Cauchy problem on all of space is uniquely solvable for every
-  $T$ under (45), (46). Theorem 3: with Hölder forces the solution is classical.
-- Closing. With (22), the estimates (23), (24) do not depend on $\nu$, and taking $\Phi = r^{2k-1}$
-  with $k \to \infty$ bounds $\max|\omega/r|$ independently of $\nu$; this opens the limit $\nu \to 0$
-  to the Euler equations.
+  \mathcal{F}\,\omega/r\,dr\,dz$. The flow carries and diffuses the quantity $\omega/r$, and its
+  equation has no term that stretches it. The new estimates (23) to (25) make the problem solvable
+  in the large.
+- Theorem 1. The problem in $\Pi_{\varepsilon R}$ is uniquely solvable, with bounds that do not
+  depend on $\varepsilon$ and $R$. Theorem 2: under (45), (46), the Cauchy problem on all of space
+  is uniquely solvable for every $T$. Theorem 3: with Hölder forces, the solution is classical.
+- Closing. With (22), the estimates (23), (24) do not depend on $\nu$. A choice of
+  $\Phi = r^{2k-1}$ with $k \to \infty$ bounds $\max|\omega/r|$ independently of $\nu$. This opens
+  the limit $\nu \to 0$ to the Euler equations.
 
-What it bears on. Without swirl the axisymmetric Navier--Stokes problem is regular for all time,
+What it bears on. With no swirl, the axisymmetric Navier--Stokes problem is regular for all time,
 on all of space, with no box. The forced construction is axisymmetric with swirl, $u_\theta$, and
-its blowup is carried by the swirl: the swirl is what this theorem excludes. Bears on I7 and I8:
-the turning is what removes the guarantee.
+the swirl carries its blowup. The swirl is what this theorem excludes. Bears on I7 and I8: the
+turn removes the guarantee.
 
 ## Heaviside step function, Wikipedia
 
