@@ -967,74 +967,91 @@ Kept as a guide to Leray's paper, and read at its abstract, introduction and Sec
 
 ## Navier, Mémoires de l'Académie royale des sciences 6 (1827) 389--440
 
-*Mémoire sur les lois du mouvement des fluides*, read 18 March 1822, from the validated Wikisource
-transcription of the volume (djvu pages 577 to 628), with its formulas in TeX. Read in the French;
-the notes translate.
+*Mémoire sur les lois du mouvement des fluides*, read 18 March 1822. A reader read it in the French,
+from the checked Wikisource text of the volume (djvu pages 577 to 628), with its formulas in TeX.
+The quotes are the notes' translation.
 
 - §I, opening. The equations of the geometers "suppose that the molecules of the fluid can take any
   motions whatever relative to one another without opposing any resistance, and slide without
-  effort on the walls of the vessels in which the fluid is contained. But the considerable, or
-  total, differences that some natural effects present with the results of the known theories show
-  the necessity of having recourse to new notions, and of taking account of certain molecular
-  actions which show themselves principally in the phenomena of motion." Water through a long pipe
-  of small diameter flows far slower than the calculation gives, "and subject to different laws".
+  effort on the walls of the vessels in which the fluid is contained."
+- §I, new notions. "But the considerable, or total, differences that some natural effects present
+  with the results of the known theories show the necessity of having recourse to new notions, and
+  of taking account of certain molecular actions which show themselves principally in the phenomena
+  of motion."
+- §I, pipes. Water through a long pipe of small diameter flows far slower than the calculation
+  gives, "and subject to different laws".
 - §I, the fluid. "We represent this body as an assemblage of material points, or molecules, placed
-  at very small distances from one another." In repose the molecules sit at distances fixed by
-  repulsion and pressure, "which has determined the size of the volume occupied by the body, by
-  reason of the temperature and the exterior pressure". Navier's fluid is molecules, its volume set
-  by temperature and pressure. Bears on Proposition 8 and on the density rows.
+  at very small distances from one another."
+- §I, the volume. In repose, repulsion and pressure set the distances of the molecules, "which has
+  determined the size of the volume occupied by the body, by reason of the temperature and the
+  exterior pressure". Navier's fluid is molecules, and the temperature and the pressure set its
+  volume. Bears on Proposition 8 and on the density rows.
 - §I, the principle. "In a fluid in motion, two molecules that approach one another repel more
   strongly, and two molecules that separate repel less strongly, than they would if their present
   distance did not change; and we take for principle that by the effect of the motion of a fluid,
   the repulsive actions of the molecules are increased or diminished by a quantity proportional to
-  the speed with which the molecules approach or separate." Linear friction is taken as a principle.
-  Bears on the open entry "Friction is not linear, anywhere": the linearity is Navier's stated
-  starting point instead of a result.
-- §II. The repulsive force between two molecules is $f(\rho)$, decreasing "very rapidly" with
-  distance $\rho$; summed over a sphere about a molecule it gives the pressure $p =
-  \tfrac{4\pi}{3}\int_0^\infty \rho^3 f(\rho)\,d\rho$, "and which measures the resistance opposed to
-  the pressure". The continuum pressure is a sum of molecular forces.
-- §III. With $F(\rho)$ the motional part, $\varepsilon = \tfrac{8\pi}{30}\int_0^\infty \rho^4F(\rho)\,
-  d\rho$; the sum over all molecules is replaced by a volume integral, "since all the points in an
-  infinitely small rectangular element" have values that differ by an infinitely small amount.
-  The equations: $P - dp/dx = \rho(du/dt + u\,du/dx + v\,du/dy + w\,du/dz) - \varepsilon(d^2u/dx^2 +
-  d^2u/dy^2 + d^2u/dz^2)$, with $du/dx + dv/dy + dw/dz = 0$. This is equation (1) with $\nu =
-  \varepsilon/\rho$. The fluid is "incompressible" from the start, so no bulk term appears, and
-  $\varepsilon$ is one constant for the fluid with no dependence on temperature.
-- §III, the wall. A second constant $E$, from the action of the wall's molecules on the fluid's,
-  gives the slip condition $E u + \varepsilon\,du/dz = 0$ at a wall normal to $z$. "The value of the
-  constant $E$ must vary according to the nature of the bodies with which the fluid is in contact."
-  Navier's wall slips; the no-slip condition in Fefferman's statement on a bounded domain is a
-  different choice.
-- §IV, pipes. Rectangular and circular pipes solved by series; the motion "approaches continually"
-  a steady state independent of the initial state. For very small pipes $U = \tfrac{\rho g\zeta}{E\alpha}
-  \tfrac{R}{2}$: the mean velocity "is then sensibly independent of the mutual action of the parts of
-  the fluid, that is to say of what one ordinarily calls the cohesion or the viscosity of the fluid";
-  it depends almost only on the adherence to the wall. Agreement with Girard's capillary
-  experiments is claimed.
+  the speed with which the molecules approach or separate."
+- §I, what the principle bears on. Navier takes linear friction as a principle. Bears on the open
+  entry "Friction is not linear, anywhere". The linearity is the point that Navier starts from, and
+  not a result.
+- §II. The repulsive force between two molecules is $f(\rho)$. It decreases "very rapidly" with the
+  distance $\rho$. Its sum over a sphere about a molecule gives the pressure
+  $p = \tfrac{4\pi}{3}\int_0^\infty \rho^3 f(\rho)\,d\rho$, "and which measures the resistance
+  opposed to the pressure". The continuum pressure is a sum of molecular forces.
+- §III. With $F(\rho)$ the motional part,
+  $\varepsilon = \tfrac{8\pi}{30}\int_0^\infty \rho^4F(\rho)\,d\rho$. A volume integral takes the
+  place of the sum over all molecules, "since all the points in an infinitely small rectangular
+  element" have values that differ by an infinitely small amount.
+- §III, the equations. $P - dp/dx = \rho(du/dt + u\,du/dx + v\,du/dy + w\,du/dz) -
+  \varepsilon(d^2u/dx^2 + d^2u/dy^2 + d^2u/dz^2)$, with $du/dx + dv/dy + dw/dz = 0$. This is
+  equation (1) with $\nu = \varepsilon/\rho$. The fluid is "incompressible" from the start. Thus no
+  bulk term comes in, and $\varepsilon$ is one constant for the fluid that does not depend on the
+  temperature.
+- §III, the wall. A second constant $E$ comes from the action of the wall's molecules on the
+  fluid's. It gives the slip condition $E u + \varepsilon\,du/dz = 0$ at a wall normal to $z$.
+- §III, the constant of the wall. "The value of the constant $E$ must vary according to the nature
+  of the bodies with which the fluid is in contact."
+- §III, what the wall bears on. Navier's wall slips. The no-slip condition in Fefferman's statement
+  on a bounded domain is a different choice.
+- §IV, pipes. Navier solves rectangular and circular pipes by series. The motion "approaches
+  continually" a steady state that does not depend on the initial state.
+- §IV, very small pipes. For them, $U = \tfrac{\rho g\zeta}{E\alpha}\tfrac{R}{2}$. The mean
+  velocity "is then sensibly independent of the mutual action of the parts of the fluid, that is to
+  say of what one ordinarily calls the cohesion or the viscosity of the fluid". It depends almost
+  only on the adherence to the wall. Navier claims agreement with Girard's capillary experiments.
 - §IV, temperature. From Girard's copper tubes at about 12 °C, $E/\rho \approx 0.0023$ (metre,
-  second). "The experiments show that the action of the wall on the fluid generally diminishes as
-  the temperature rises." Water with nitrate of potash runs slower than pure water in glass below
-  250 degrees and faster above; "one conceives in fact that the rise of temperature can determine,
-  in certain cases, a beginning of chemical action". Navier records from experiment that the
-  constants change with temperature, and keeps them constant in his equations. Bears on Proposition
-  3 and the viscosity row.
-- §IV. Mercury in glass, which does not wet it, stops flowing at a certain head; "the resistance
-  arising from sliding on the wall ... is dependent, like the friction of solid bodies, on the
-  intensity of the pressure". Bears on the row for viscosity with pressure.
+  second).
+- §IV, the wall and temperature. "The experiments show that the action of the wall on the fluid
+  generally diminishes as the temperature rises."
+- §IV, nitrate of potash. In glass, water with nitrate of potash runs slower than pure water below
+  250 degrees, and faster above.
+- §IV, chemical action. "one conceives in fact that the rise of temperature can determine, in
+  certain cases, a beginning of chemical action".
+- §IV, what temperature bears on. Navier records from experiment that the constants change with
+  temperature, and keeps them constant in his equations. Bears on Proposition 3 and the viscosity
+  row.
+- §IV, mercury. Mercury in glass, which it does not wet, stops at a certain head. Bears on the row
+  for viscosity with pressure.
+- §IV, the resistance of the wall. "the resistance arising from sliding on the wall ... is
+  dependent, like the friction of solid bodies, on the intensity of the pressure".
 - §IV, canals. The ratio of mean to surface velocity runs from $4/\pi^2 = 0.405$ to $2/\pi = 0.637$
-  with the shape; Du Buat's $0.8$ is not reached. "It results from the new theory exposed in this
-  Memoir that the supposition of a linear motion is not proper to represent completely the
-  phenomena of this motion, except in the cases where the diameter of the pipes is very small."
-  Navier says, in the paper that introduces the viscous term, that his equations with linear motion
-  do not represent flow in pipes and canals of ordinary size.
+  with the shape. The canals do not reach Du Buat's $0.8$.
+- §IV, linear motion. "It results from the new theory exposed in this Memoir that the supposition
+  of a linear motion is not proper to represent completely the phenomena of this motion, except in
+  the cases where the diameter of the pipes is very small."
+- §IV, what linear motion bears on. This is the paper that introduces the viscous term. In it,
+  Navier says that his equations with linear motion do not represent flow in pipes and canals of
+  ordinary size.
 
 What changes. The research paper's sentence that "the papers of Navier and of Stokes ... were not
-read" no longer holds for either. Navier's own text supplies three things the research paper and
-the workbook can cite: the fluid is molecules and the continuum is a sum over them; linear friction
-is a principle taken, "we take for principle"; and the constants of friction and adherence change
-with temperature in the experiments he cites, while his equations hold them fixed. The first texts
-of vector analysis remain.
+read" no longer holds for either. The research paper now cites Navier in
+`theory/theory/millennium/chapters/chapter_discarded_terms.tex`. Navier's own text gives the
+research paper and the workbook three things to cite.
+
+First, the fluid is molecules, and the continuum is a sum over them. Second, linear friction is a
+principle that he takes: "we take for principle". Third, the constants of friction and adherence
+change with temperature in the experiments that he cites, but his equations hold them fixed. The
+section on Gibbs below reads the first texts of vector analysis.
 
 ## Gibbs, *Elements of Vector Analysis* (New Haven, 1881--1884)
 
