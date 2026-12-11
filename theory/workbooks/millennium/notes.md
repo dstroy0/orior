@@ -271,62 +271,69 @@ infinity at a point. There the source says that the physics leaves the equation.
 ## Duraiswami, arXiv:2609.17642v1 (15 September 2026)
 
 *Self-similar swirl between contracting porous walls: the GD1998 exact Navier--Stokes solution
-revisited in the similarity variables of the OpenAI 2026 forced blow-up construction.* Located
-while searching for the 0.7 nanometer report, and read in full from the text layer, 31 pages.
+revisited in the similarity variables of the OpenAI 2026 forced blow-up construction.* A reader
+found it in a search for the 0.7 nanometer report, and read all 31 pages from the text layer. A
+reader checked the quotes against the paper's LaTeX source of v1 from arXiv.
 
-- Abstract. The study asks whether the forced construction is computable and whether it can be
-  related to an experiment. "The blow-up is energetically free, the anomalous factor $\theta^{-h}$
-  is 1.4 at $\theta = 10^{-15}$, and the first continuum assumption to fail is cavitation in a
-  liquid and compressibility in a gas, both while $\theta^{-h}$ is within 12% of unity."
-- Section 1. "A real fluid leaves the equations' description long before the singularity; and
-  nothing here bears on the unforced equations that engineering practice solves."
+- Abstract. The study asks two questions. Is the forced construction computable? Does it relate to
+  an experiment? The answer: "the blow-up is energetically free, the anomalous factor
+  $\tau^{-h}$ is $1.4$ at $\tau=10^{-15}$, and the first continuum assumption to fail is
+  cavitation in a liquid and compressibility in a gas, both while $\tau^{-h}$ is within $12\%$ of
+  unity."
+- Section 1. It says that "a real fluid leaves the equations' description long before the
+  singularity; and nothing here bears on the unforced equations that engineering practice solves".
 - Section 2. "The proof was produced by an automated system and is accompanied by a Lean 4
   formalization; as of 12 September 2026 there was no refereed independent verification."
-- Section 7. Imposing the moment identities of the construction shows the core "cannot be met by a
-  core symmetric about the dividing plane": the core is an axial through-flow. The cone condition
-  of the construction is Rayleigh's centrifugal criterion with axial shear, and it places the
-  annulus at similarity radii of order $10^{20}$: "a statement about the asymptotic regime of the
-  proof, not about a flow one could compute or build."
+- Section 7. The author imposes the moment identities of the construction. They show that the
+  identities "cannot be met by a core symmetric about the dividing plane". Thus the core is an
+  axial through-flow.
+- Section 7, the cone condition. The cone condition of the construction is Rayleigh's centrifugal
+  criterion with axial shear. It puts the annulus at similarity radii of order $10^{20}$. That is
+  "a statement about the asymptotic regime of the proof, not about a flow one could compute or
+  build".
 - Section 7, axis pressure deficit. The deficit $\Pi(0,0) - \Pi(\infty,0)$ is $0.34$ to $0.61$
   times $u_{\max}^2$ for the computed profiles.
-- Section 8, Table 7. In the core: peak swirl velocity $\sim \tau^{-1/2-h}$; core radius
-  $\sim\tau^{1/2}$; kinetic energy $\sim\tau^{1/2-3h}$, vanishing; dissipation rate
-  $\sim\tau^{-1/2-3h}$, with finite time integral. "The blow-up is energetically free." These
-  match the research paper's Proposition 5.
+- Section 8, Table 7. In the core, the peak swirl velocity goes as $\tau^{-1/2-h}$, and the core
+  radius as $\tau^{1/2}$. The kinetic energy goes as $\tau^{1/2-3h}$ and goes to zero. The
+  dissipation rate goes as $\tau^{-1/2-3h}$, with a finite time integral. These agree with the
+  research paper's Proposition 5. The paper says: "The blow-up is energetically free."
 - Section 8, which continuum assumption fails first. "In a liquid it is cavitation, at a core
   radius near a millimeter for laboratory scales; in a gas it is compressibility, near thirty
-  micrometers; molecular scales are never reached." For water with an initial swirl of 1 m/s at a
-  radius of 1 cm, the axis deficit reaches one atmosphere at $u \approx 10$ m/s (12.8 to 17.1 m/s
-  on the computed profiles), a core radius of 0.6 to 1 mm. "Viscous heating is negligible there":
-  the temperature rise over the remaining collapse time is "of order 50 J/kg / 4×10³ J/(kg K) ≈
-  0.01 K". "Molecular scales (0.3 nm) lie eight decades below the initial radius and seven below
-  the inception radius." In air, the Knudsen number based on a mean free path of 68 nm reaches
-  $10^{-2}$ at 7 µm and $10^{-1}$ at 0.7 µm. "Physically realized, the forced blow-up is a
-  cavitating vortex in a liquid and a shocking one in a gas."
-- Section 8, the experiment. A swirl chamber with porous walls driven toward collapse, with axis
-  cavitation inception and loss of the steady state at the fold as observables.
+  micrometers; molecular scales are never reached."
+- Section 8, water. Take water with an initial swirl of 1 m/s at a radius of 1 cm. The axis deficit
+  reaches one atmosphere at $u \approx 10$ m/s, 12.8 to 17.1 m/s on the computed profiles. The
+  core radius is then 0.6 to 1 mm. The paper finds that "Viscous heating is negligible there". Over
+  the rest of the collapse, the temperature rise is "of order 50 J/kg / 4·10³ J/(kg K) ≈ 0.01 K".
+- Section 8, scales. "Molecular scales (0.3 nm) lie eight decades below the initial radius and
+  seven below the inception radius."
+- Section 8, air. In air, the Knudsen number for a mean free path of 68 nm reaches $10^{-2}$ at
+  7 µm, and $10^{-1}$ at 0.7 µm.
+- Section 8, the realization. "Physically realized, the forced blow-up is a cavitating vortex in a
+  liquid and a shocking one in a gas".
+- Section 8, the experiment. A swirl chamber with porous walls that move toward collapse. Its
+  observables are the inception of cavitation on the axis, and the loss of the steady state at the
+  fold.
 - Section 9. "Nothing found suggests that the mechanism is reachable in a flow one computes or
   builds, and the forced theorem says nothing about the unforced equations of engineering
-  practice."
+  practice".
 
 What changes.
 
-1. The 0.7 nanometer report. This source is the nearest found, and it does not say it. It puts
-   the first failure in water at cavitation near a millimeter, gives 0.3 nm as the molecular
-   scale, and gives 68 nm and 0.7 µm only for the mean free path and Knudsen number in air. The
-   report's "0.7 nanometers" and "70 nanometers" read as these two air figures with their units
-   changed. The entry stays "by report" with its source still not located; this source is to be
-   recorded beside it as one that bears on it and does not support it.
-2. The scaling estimate of the first workbook chapter. The estimate puts the dropped viscosity
-   term on a par with the retained one above $U^* \approx 110$ m/s at 20 °C. This source puts
-   cavitation in water at 10 to 17 m/s and the temperature rise of viscous heating at 0.01 K. On
-   this source's numbers the fluid cavitates well below $U^*$. Cavitation, not the dropped
-   temperature term, is the first assumption to fail in water. The estimate stays theory; this is
-   to be entered beside it.
-3. Transitivity and I9. This source proposes the laboratory realization the author asked about,
-   and predicts that it shows axis cavitation, a known phenomenon, and not a blowup. That is
-   consistent with the author's claim that the breakdown is not seen in vessels, and gives the
-   reason in the source's terms: the fluid leaves the equation first.
+1. The 0.7 nanometer report. This source is the nearest that a reader found, and it does not say
+   it. It puts the first failure in water at cavitation near a millimeter. It gives 0.3 nm as the
+   molecular scale. It gives 68 nm and 0.7 µm only for the mean free path and the Knudsen number in
+   air. The report's "0.7 nanometers" and "70 nanometers" read as these two air figures, with
+   their units changed. The entry stays "by report", and its source is still not found. Record
+   this source beside the entry, as one that bears on it and does not support it.
+2. The scaling estimate of the first workbook chapter. Above $U^* \approx 110$ m/s at 20 °C, the
+   estimate makes the dropped viscosity term equal to the kept one. This source puts cavitation in
+   water at 10 to 17 m/s. It puts the temperature rise from viscous heat at 0.01 K. On these
+   numbers the fluid cavitates well below $U^*$. In water, cavitation comes first, before the
+   dropped temperature term matters. The estimate stays theory. Enter this source beside it.
+3. Transitivity and I9. This source proposes the laboratory realization that the author asked
+   about. It predicts that the realization shows axis cavitation, a known phenomenon, and no
+   blowup. That agrees with the author's claim that vessels do not show the breakdown. It also
+   gives the reason in the source's terms: the fluid leaves the equation first.
 4. Microcavitation as the culmination of the chain. The source names cavitation as what a real
    liquid does with the forced singularity. This bears on the chain in the terms-to-put-back
    chapter and on I2.
