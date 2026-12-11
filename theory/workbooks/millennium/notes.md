@@ -1286,6 +1286,8 @@ the mean velocity of the molecules, the irregular part neglected; Proposition 8 
 averaged-fluid chapter rest on that. The research paper's sentence that the papers of Stokes were
 not read is to change for Stokes; Navier remains.
 
+## OpenAI, *Finite time blowup for Navier-Stokes* (2026), the forced construction
+
 Read from the text layer of the PDF, 166 pages, extracted with its layout kept and blank lines
 dropped. Symbols survive; fractions and superscripts break across lines. A note that rests on an
 exponent says whether it was checked on the rendered page.
