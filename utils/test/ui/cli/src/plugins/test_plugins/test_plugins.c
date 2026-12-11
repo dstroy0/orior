@@ -347,6 +347,12 @@ void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its
                                          (s_json.node[list].count > 0u),
                                      id);
         }
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_POOL_BYTES}))
+        {
+            // a font plugin that comes with orior has its program in the font format built into the program
+            TEST_ASSERT_NOT_NULL_MESSAGE(g_cli_bundled[at].code, id);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_cli_bundled[at].code_size);
+        }
         else
         {
             TEST_ASSERT_EQUAL_STRING_MESSAGE("script", type, id);
