@@ -165,6 +165,15 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     TEST_ASSERT_EQUAL_UINT(8u, glyph.pieces);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_retainer, glyph.piece, 8u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_retainer_joined, glyph.joined, 8u);
+    // Shout, U+53EB, takes the form of the layer. Its stroke that goes up to the right is a stroke of its own. The
+    // glyph has six strokes, and the base joins that stroke to the short vertical
+    static const unsigned char s_shout[7] = {1u, 2u, 3u, 4u, 5u, 6u, 7u};
+    static const unsigned char s_shout_joined[7] = {0u, 0u, 1u, 0u, 0u, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x53ebu, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(7u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout, glyph.piece, 7u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout_joined, glyph.joined, 7u);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
