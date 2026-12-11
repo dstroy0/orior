@@ -1762,70 +1762,77 @@ evidence, and leaves it out of the model. Nothing here is water or vapor.
 
 *Modelization of cavitation in shear flows.* Read in full from the text layer.
 
-- Section 1. In diesel injectors "the sudden fuel acceleration in the injector causes a dramatic
-  drop in static pressure and generation of an intense shear". Following Joseph, the liquid breaks
-  where the largest principal stress, not the pressure, passes the threshold: $T_{11} + p_c > 0$,
-  "Such a criterion can account for stress-induced cavitation." In the experiments of Mauger and
-  others, "cavitation inception occurs in the shear layers between the recirculation zones and the
-  bulk of flow, and not at the inlet corner where the average pressure is minimal."
-- Section 3. A barotropic tabulated state equation; "heat effects such as viscous heating and
-  modification of the local thermodynamic properties of the fluid are neglected, although they can
-  affect the cavitation".
-- Section 4. A stochastic model of vapor production driven by the largest principal stress, with
-  the impurities entered as disorder in a random-field Ising model.
+- Section 1. In diesel injectors, "the sudden fuel acceleration in the injector causes a dramatic
+  drop in static pressure and generation of an intense shear".
+- Section 1, the criterion. After Joseph, the liquid breaks where the largest principal stress
+  passes the threshold, $T_{11} + p_c > 0$. The pressure alone does not decide it. "Such a
+  criterion can account for stress-induced cavitation."
+- Section 1, the experiments. In the experiments of Mauger and others, "cavitation inception occurs
+  in the shear layers between the recirculation zones and the bulk of flow, and not at the inlet
+  corner where the average pressure is minimal."
+- Section 3. A barotropic tabulated state equation.
+- Section 3, the heat. "heat effects such as viscous heating and modification of the local
+  thermodynamic properties of the fluid are neglected, although they can affect the cavitation".
+- Section 4. A stochastic model of vapor production, which the largest principal stress drives. The
+  impurities enter as disorder in a random-field Ising model.
 - Section 4.4. "The cavitation inception (S > 0), which is roughly connected to the location of
   the maximum stress, is seen to occur in the shear layer at the channel inlet, in the vortices
   resulting from the destabilization of the shear layer."
 
 What changes. I13 and its addition. Inception is in the shear layer between two regions of flow,
-and not where the mean pressure is least. The criterion that places it is the stress, which
-includes the shear that equation (1) carries and the pressure alone does not.
+and not where the mean pressure is least. The stress places it. The stress includes the shear,
+which equation (1) carries and the pressure alone does not.
 
 ## Brandao and Mahesh, CAV2021, 11th International Symposium on Cavitation
 
 *LES of cavitating shear layer.* Read in full from the text layer.
 
-- Abstract. Inception in the shear layer behind a backward-facing step, "inception occurs inside
-  the core of the streamwise stretched/contracted vortical structures along the shear layer in
-  axial positions around 67% of the reattachment point, which is in good agreement with
-  experiments."
-- Section 3. Low pressure and vapor do not coincide: "Low pressure regions need to be sustained
-  for some amount of time to allow for the growth of vapor to more visible sizes."
-- Citing O'Hern, inception is "in the stretched streamwise vortices, indicating that the lowest
-  values of pressure are likely to be in the core of these vortices".
+- Abstract. The study looks at inception in the shear layer behind a backward-facing step.
+- Abstract, where inception occurs. "inception occurs inside the core of the streamwise
+  stretched/contracted vortical structures along the shear layer in axial positions around 67% of
+  the reattachment point, which is in good agreement with experiments."
+- Section 3. Low pressure and vapor do not come together at once.
+- Section 3, the time. "Low pressure regions need to be sustained for some amount of time to allow
+  for the growth of vapor to more visible sizes."
+- Section 3, O'Hern. After O'Hern, inception is "in the stretched streamwise vortices, indicating
+  that the lowest values of pressure are likely to be in the core of these vortices".
 
-What changes. I13, the stated expectation that where the pressure is near the vapor pressure the
-steam sheet and the cavitation of the core are one event. This source places the onset in the
-cores of stretched vortices within the shear layer.
+What changes. I13 expects that the steam sheet and the cavitation of the core are one event, where
+the pressure is near the vapor pressure. This source places the onset in the cores of stretched
+vortices within the shear layer.
 
 ## Pimenova and Goldobin, arXiv:1407.4725v2, Eur. Phys. J. E (2014) 108
 
 *Boiling of the interface between two immiscible liquids below the bulk boiling temperatures of
-both components.* Read in full from the text layer.
+both components.* A reader read all of it from the text layer, and checked the quotes against the
+paper's LaTeX source of v2 from arXiv.
 
 - Abstract. "An intense vapour formation at such a direct contact is possible below the bulk
   boiling points of both components, meaning an effective decrease of the boiling temperature of
   the system."
-- Section 1. "Boiling occurs at the interface between two liquids, but not in their bulk." Each
-  liquid evaporates into the vapor layer between them. The vapor pressure in the layer is the
-  sum of the two; it grows when the sum passes the atmospheric pressure, and either alone does
-  not. The authors give it as the reason water "is forbidden for usage when one needs to stop fire
-  of inflammable organic liquids".
-- Section 2, demonstrations. A layer of white spirit over water, set alight: at first only surface
-  evaporation, then "rare vapour bubbles rising from the white spirit--water interface. The bulk
-  boiling of water does not occur, meaning the interface is below the bulk boiling points of both
-  liquids." n-Heptane over water: one center of vapor formation at the interface, then many
-  bubble lanes.
+- Section 1. The authors explain it by the fact that "boiling occurs at the interface between two
+  liquids, but not in their bulk". Each liquid evaporates into the vapor layer between them.
+- Section 1, the vapor pressure. The vapor pressure in the layer is the sum of the two. The layer
+  grows when the sum passes the atmospheric pressure, and either alone does not. The authors give
+  this as the reason that water "is forbidden for usage when one needs to stop fire of inflammable
+  organic liquids".
+- Section 2, demonstrations. A layer of white spirit over water, set alight. At first there is
+  only evaporation at the surface. Then the authors see "rare vapour bubbles rising from the white
+  spirit--water interface".
+- Section 2, the bulk. "The bulk boiling of water does not occur, meaning the interface temperature
+  is below the bulk boiling points of both liquids."
+- Section 2, n-heptane. With n-heptane over water, there is first one center of vapor formation at
+  the interface, then many lanes of bubbles.
 - Table 1. Water boils at 373.15 K and n-heptane at 371.58 K; their interface boils at 351.71 K,
   78.56 °C.
-- Section 5. A thin vapor layer grows between the liquids and breaks away by buoyancy as bubbles;
-  in a stratified system the breakaway is a Rayleigh--Taylor instability of an extremely thin
-  vapor layer between two liquids, which Appendix C treats. The layer at breakaway is of order
-  $10^{-5}$ to $10^{-4}$ m, and bubble diameters of about 3 mm match the demonstration.
+- Section 5. A thin vapor layer grows between the liquids, and buoyancy breaks it away as bubbles.
+  In a stratified system, the breakaway is a Rayleigh--Taylor instability of an extremely thin
+  vapor layer between two liquids, which Appendix C treats. At breakaway the layer is of order
+  $10^{-5}$ to $10^{-4}$ m. Bubble diameters of about 3 mm match the demonstration.
 
 What changes. The author's addition to I13, the chemical difference. Vapor forms at the boundary
-between two liquids that differ and at a lower temperature than in either one alone, and the
-source holds a thin vapor layer between two liquids as the first stage.
+between two liquids that differ, at a lower temperature than in either one alone. The source holds
+a thin vapor layer between two liquids as the first stage.
 
 ## Pfeiffer, Shahrooz, Tortora, Casciola, Holman, Salomir, Meloni and Ohl, arXiv:2306.01571v1
 
