@@ -965,7 +965,7 @@ What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each t
    - A tab's × ends its shell, and closes it.
 
    Each shell's folder and last lines, the tab on screen and the one beside it come back with the window. Text typed into a shell as it starts, or a line run in it, waits until the shell's prompt is up.
-5. **Tabs down the side.** View, Tabs Down the Side sets the first side's tabs in a column beside the editor. They replace the row above it. A split sits beside or under the editor, as before.
+5. **Tabs down the side.** View, Tabs Down the Side sets the first side's tabs in a column beside the editor. They replace the row above it. A split sits beside or under the editor, as before. While the editor splits, the column narrows to each tab's mark or first letter.
    - A tab's menu puts it in a group that the reader names.
    - Each group sits under a header with its count, which folds it.
    - The header's menu gives the group a new name, lets its tabs go, or closes them.

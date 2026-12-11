@@ -366,19 +366,17 @@ What the window does not do yet, by area. Each item says what it gives the reade
    - A close of a floating window moves its tabs back, and a restart does not bring it back ([DevClass][413]). A terminal moved back breaks ([vscode #10121][414]). Floating windows vanish when the main one minimizes ([VS blog][415]).
 4. **Every terminal in sight.** Terminals split in a grid, none pushed out of sight, and two tabs show at once in one pane.
    - Deep splits push terminals out of sight, and the reader cannot see two tabs at once ([beyondjapan][416], [IntelliJ][417]).
-5. **Tabs down the side that take little room.** Side tabs narrow to their marks when the editor splits.
-   - Side tabs take too much space when split, and one row of tabs fills in minutes ([Rider][418], [ReSharper][419], [Cursor forum][420], [DEV][421]).
-6. **A status bar that stays clear.** Plugins add to the status bar only what the reader allows. Each item says what it belongs to, and none shows with no purpose.
+5. **A status bar that stays clear.** Plugins add to the status bar only what the reader allows. Each item says what it belongs to, and none shows with no purpose.
    - Plugins fill the bar, and items are not clear ([DEV][422], [cmake-tools #3423][423]). An item that readers need hides ([vscode-csharp #2146][424]). An account mark shows for one account ([GitLab #1791][425]).
-7. **A toolbar edited on the toolbar.** The reader changes a toolbar by a drag on it, with each button in sight. The menu shows whole by default.
+6. **A toolbar edited on the toolbar.** The reader changes a toolbar by a drag on it, with each button in sight. The menu shows whole by default.
    - The toolbar editor is hard to find and painful, buttons hide behind others, and the menu collapses by default ([IntelliJ][426], [IntelliJ][427]).
-8. **Several trees as they sit on disk.** Trees in one window show in the explorer as they sit on disk.
+7. **Several trees as they sit on disk.** Trees in one window show in the explorer as they sit on disk.
    - The explorer shows every tree at the top whatever its place ([kitemetric][428]).
-9. **Focus only where the reader puts it.** The pointer as it passes over orior never raises it. Its caret shows only when it has the keys, and no dialog takes focus from a popup.
+8. **Focus only where the reader puts it.** The pointer as it passes over orior never raises it. Its caret shows only when it has the keys, and no dialog takes focus from a popup.
    - The IDE takes focus as the pointer passes, and shows a caret while keys go elsewhere ([Code::Blocks][429], [KDE #348034][430]). A dialog takes focus from a popup ([IntelliJ][431], [IntelliJ][432]). A hidden pointer moves focus ([Launchpad #1238410][433]).
-10. **The system's title bar with orior's menu.** The system's title bar keeps orior's menu bar once, its controls, and a tiling manager's edges.
-    - With the system's bar the menu is gone, the setting is not honored on Linux, the menu shows twice, and resize cursors show under a tiling manager ([Cursor forum][434], [Cursor forum][435], [Cursor forum][436], [Cursor forum][437]).
-11. **A clean window that shows more as asked.** The window opens with the editor and the tree alone.
+9. **The system's title bar with orior's menu.** The system's title bar keeps orior's menu bar once, its controls, and a tiling manager's edges.
+   - With the system's bar, the menu goes away, and Linux ignores the setting. The menu shows twice, and resize cursors show under a tiling manager ([Cursor forum][434], [Cursor forum][435], [Cursor forum][436], [Cursor forum][437]).
+10. **A clean window that shows more as asked.** The window opens with the editor and the tree alone.
    - Each panel, toolbar and badge comes when asked.
    - Each feature says what it is where it is, in one pattern across orior and its plugins.
    - Keys and commands stay as they are.
@@ -873,10 +871,6 @@ What the window does not do yet, by area. Each item says what it gives the reade
 [415]: https://devblogs.microsoft.com/visualstudio/?p=256030
 [416]: https://beyondjapan.com/en/blog/2018/03/vscode121/
 [417]: https://intellij-support.jetbrains.com/hc/en-us/community/posts/360000018899/comments/360001789320
-[418]: https://rider-support.jetbrains.com/hc/en-us/community/posts/17423252869394/comments/17461124699794
-[419]: https://resharper-support.jetbrains.com/hc/en-us/community/posts/206056459/comments/205943565
-[420]: https://forum.cursor.com/t/vertical-tabs-support/150737
-[421]: https://dev.to/cppshane/vs-code-still-doesnt-have-vertical-tabs-1g3m
 [422]: https://dev.to/werliton/declutter-your-dev-environment-a-guide-to-a-clean-vs-code-setup-g5j
 [423]: https://github.com/microsoft/vscode-cmake-tools/issues/3423
 [424]: https://github.com/dotnet/vscode-csharp/issues/2146
