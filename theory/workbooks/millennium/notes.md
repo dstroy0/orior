@@ -463,7 +463,7 @@ the translation's TeX source on arXiv.
 - Section 22, near rest. "The case of regularity which we are pointing out shows how a solution
   always remains regular if its initial velocity state is sufficiently near rest."
 - Sections 23 to 25. Semi-regular solutions: $\int_0 V^2\,dt$ finite, and strong convergence in
-  mean to the initial state. Then uniqueness and existence for three kinds of initial data: with
+  mean to the initial state. Then uniqueness and existence for three types of initial data: with
   square-summable quasi-derivatives, bounded, or in $L^p$ with $p > 3$.
 - Section 26. "We have not succeeded in proving that the corresponding regular solution to
   Navier's equations is defined for all values of $t$". Leray mollifies the convective velocity
@@ -663,7 +663,7 @@ pages to a sheet. This is the third of the sources Lienstromberg, Schiffer and S
   then the problem has a unique solution 'in the large', i.e. at all instants of time, with no
   restrictions whatsoever on the smallness of $f$, $a$ or the domain. The same is true in the
   three-dimensional problem if there is axial symmetry and the axis of symmetry does not belong to
-  the domain occupied by the fluid. In the general three-dimensional case, it has been displayed that
+  the domain occupied by the fluid. In the general three-dimensional case, it has been shown that
   the problem has a unique solution for all $t \ge 0$ under the condition that the forces $f$ are
   derivable from a potential and that the 'generalized Reynolds number' is less than 1 at the
   initial instant of time. However, if these conditions are not met, then it has been proved only
@@ -675,7 +675,7 @@ pages to a sheet. This is the third of the sources Lienstromberg, Schiffer and S
   solution"; "for every problem there are infinitely many 'generalized solutions', but they
   coincide with the classical solution, if the latter exists." Bears on the workbook's status
   table: what "proved" means depends on the space named.
-- Chapter 6, §1, Theorem 1. At max one generalized solution in her class (with $\int v^4\,dx$
+- Chapter 6, §1, Theorem 1. At most one generalized solution in her class (with $\int v^4\,dx$
   bounded). §2, Lemmas 1 to 6: a priori estimates; Lemma 3 bounds solutions when the initial data
   and forces are small against $\nu^3/\beta^2$; Lemma 4 gives a time $T_1$ set by the data for
   large data; Lemma 5 gives estimates for all time in plane flows; Lemma 6 the same for axially
@@ -684,7 +684,7 @@ pages to a sheet. This is the third of the sources Lienstromberg, Schiffer and S
   potential forces with small initial data for all $t$ (Theorem 3, condition (42) $\|v_x(x,0)\|
   \cdot\|v_t(x,0)\| < \nu^3/\beta^2$); general data on an interval $0 \le t \le T_1$ (Theorem 5);
   axial symmetry with the domain at a positive distance $\delta$ from the axis, for all $t$
-  (Theorem 6). Bears on the forced construction: her axisymmetric theorem needs the axis retained out
+  (Theorem 6). Bears on the forced construction: her axisymmetric theorem needs the axis kept out
   of the fluid; the forced construction's core sits on the axis.
 - Chapter 6, §§4 to 6. Generalized solutions are classical when $f$ is Hölder (Theorem 7);
   Golovkin and Solonnikov's sharper results (Theorems 8, 9); stability for plane flows (Theorems 10
@@ -763,7 +763,7 @@ three papers Lienstromberg, Schiffer and Schubert cite for the energy equality a
   rates of deformation $\mathcal{D}$", the stress is $\mathcal{P} = \alpha E + \beta\mathcal{D} +
   \gamma\mathcal{D}^2$ with $\alpha, \beta, \gamma$ scalar functions of the invariants. For an
   incompressible fluid, $\mathcal{P} = -pE + \beta(\hat v^2, \det\mathcal{D})\mathcal{D} + \gamma
-  (\hat v^2, \det\mathcal{D})\mathcal{D}^2$. The function $p$ "is usually called the pressure
+  (\hat v^2, \det\mathcal{D})\mathcal{D}^2$. The function $p$ "is most often called the pressure
   (by the analogy by which this pressure is connected with the pressure given by measuring
   instruments)." Bears on Proposition 13: the pressure of the incompressible equations is named a
   pressure by analogy with the measured one.
@@ -778,7 +778,7 @@ three papers Lienstromberg, Schiffer and Schubert cite for the energy equality a
   f_i$ and $T_t + v_kT_{x_k} - \partial_{x_k}(\kappa T_{x_k}) - c\mu\hat v^2 = 0$, with $\mu$ and
   $\kappa$ "the coefficients of viscosity and heat conduction, which depend in a definite way on $T$
   (the form of this dependence is determined by the model of interaction between the molecules)";
-  "in general they increase monotonically as $T \to \infty$". With $\theta(T) = \int dT/\mu(T)$,
+  "in most cases they increase monotonically as $T \to \infty$". With $\theta(T) = \int dT/\mu(T)$,
   (8) $\theta_t + v_k\theta_{x_k} - c_1\mu\Delta\theta - 2c_1\mu'\mu\theta_x^2 - c\hat v^2 = 0$. On all
   of space, (9): $\min\theta(x,0) + ct_1\min\hat v^2 \le \theta(x,t_1) \le \max\theta(x,0) +
   ct_1\max\hat v^2$; in a bounded domain, (10), with boundary values. "These strictly derived
@@ -794,7 +794,7 @@ three papers Lienstromberg, Schiffer and Schubert cite for the energy equality a
   "differs from the Navier--Stokes system only by the term containing the small $\varepsilon$. For
   it, unlike the Navier--Stokes system, one succeeds in proving unique solvability of
   initial-boundary problems (and solvability of stationary boundary problems) for any Reynolds
-  numbers. The term containing $\varepsilon$ can be regarded as a type of 'regularizer' of the
+  numbers. The term containing $\varepsilon$ can be regarded as a kind of 'regularizer' of the
   Navier--Stokes system, 'correcting' it when $|\hat v|$ becomes very large." Footnote: "One may
   even take in (12) $\varepsilon = \varepsilon_1 t$, $\varepsilon_1 = \mathrm{const} > 0$."
 - Molecular repulsion as $1/r^\nu$ with $\nu = 12$ gives $\mu = c_3T^\lambda$, $\lambda = \tfrac12
@@ -818,11 +818,11 @@ derives her modified viscosity from the coupling equation (1) drops: kinetic the
 viscosity rise with temperature, $\mu = c_2\sqrt T$ for hard spheres; the energy balance (7) with
 shear heating $c\mu\hat v^2$ makes the temperature rise with the rate of deformation, (9) proved
 on all of space; and together they give $\mu = \nu_0(1 + \varepsilon\hat v^2)$, the viscosity that
-grows with $|D|^2$. With that term retained, she proves unique solvability for every Reynolds number;
+grows with $|D|^2$. With that term kept, she proves unique solvability for every Reynolds number;
 for equation (1) it is open. The research paper's Propositions 3 and 4 (the dropped
 term $2\mu'(T)D\nabla T$ and the energy balance) and its section on a kept magnitude are, in
 this source, one argument: put the temperature back and the equation is regular. Two cautions
-are beside it. For a gas $\mu$ rises with $T$; for water it falls, $(\ln\mu)' = -0.0245$ per
+stand beside it. For a gas $\mu$ rises with $T$; for water it falls, $(\ln\mu)' = -0.0245$ per
 kelvin at 20 °C (IAPWS R12-08), and her derivation then gives the opposite sign of $\varepsilon$,
 where her theorem does not apply. And she says the inequalities give "some ground" for (11), not a
 derivation of it.
@@ -894,7 +894,7 @@ What it bears on.
 
 ## Ożański and Pooley, arXiv:1708.09787v1, a modern review of Leray's paper
 
-Retained as a guide to Leray's paper, and read at its abstract, introduction and Section 1.
+Kept as a guide to Leray's paper, and read at its abstract, introduction and Section 1.
 
 - Introduction. Leray studied the equations on the whole space $\mathbb{R}^3$ with explicit kernels;
   later authors adopted Faedo--Galerkin methods. Hopf (1951) treated bounded domains;
@@ -905,7 +905,7 @@ Retained as a guide to Leray's paper, and read at its abstract, introduction and
   set is zero.
 - Introduction. Weak solutions "can be thought of as weak continuations of the strong solution
   beyond the blow-up time, a revolutionary idea at the time." The set of singular times has
-  box-counting dimension at max $1/2$.
+  box-counting dimension at most $1/2$.
 - Section 1.1. The rescaling $u_\nu(x,t) = \nu u(x, \nu t)$, $p_\nu = \nu^2 p(x, \nu t)$ takes a
   solution at viscosity one to one at viscosity $\nu$. This is a different rescaling from the
   forced construction's (10.22), which fixes time and scales space; both remove $\nu$, and neither
@@ -963,7 +963,7 @@ the notes translate.
   the temperature rises." Water with nitrate of potash runs slower than pure water in glass below
   250 degrees and faster above; "one conceives in fact that the rise of temperature can determine,
   in certain cases, a beginning of chemical action". Navier records from experiment that the
-  constants change with temperature, and retains them constant in his equations. Bears on Proposition
+  constants change with temperature, and keeps them constant in his equations. Bears on Proposition
   3 and the viscosity row.
 - §IV. Mercury in glass, which does not wet it, stops flowing at a certain head; "the resistance
   arising from sliding on the wall ... is dependent, like the friction of solid bodies, on the
@@ -990,12 +990,12 @@ survive; the words do, and the notes follow them.
 
 - Preface. The analysis is "such as are familiar under a slightly different form to students of
   quaternions"; Gibbs does not need "the conception of the quaternion", only "a suitable notation
-  for those relations between vectors, or between vectors and scalars, which seem primary".
+  for those relations between vectors, or between vectors and scalars, which seem most important".
 - Chapter I, Nos. 1 to 41. Vectors, the direct product (the scalar product) and the skew product
   (the cross product), triple products, reciprocal systems of vectors, linear equations in a
   vector.
 - Chapter II, Nos. 50 to 54. The derivative $\nabla u$ of a scalar function of position, with the
-  direction of max rapid increase; for a vector function $\omega$, $\nabla\cdot\omega$ is its
+  direction of most rapid increase; for a vector function $\omega$, $\nabla\cdot\omega$ is its
   divergence and $\nabla\times\omega$ its curl. No. 55: the divergence is "the rate of decrease of
   the density" of a substance whose flux is $\omega$, per unit volume, independent of the axes.
 - Nos. 57 to 61. The surface integral of a vector over a closed surface equals the volume integral
@@ -1009,7 +1009,7 @@ survive; the words do, and the notes follow them.
   proportioned to the excess of the average value of the function in an infinitesimal spherical
   surface above the value at the center." Bears on the averaged-fluid chapter: the viscous term
   $\nu\Delta u$ is, in the words of the text that named it, the excess of the average of the
-  velocity on a small sphere over its value at the center. The term the equation retains is itself
+  velocity on a small sphere over its value at the center. The term the equation keeps is itself
   an average.
 - Nos. 73 to 77. Integration by parts; Green's theorem and its generalization "due to Thomson".
 - Nos. 78 to 90. Uniqueness theorems: if $\nabla u = 0$ in a continuous space, $u$ is constant;
@@ -1093,7 +1093,7 @@ them.
 - Art. 3, the bulk term $\kappa$. "We may at once put $K = 0$ if we assume that in the case of a
   uniform motion of dilatation the pressure at any instant depends only on the actual density and
   temperature at that instant, and not on the rate at which the former changes with the time. In
-  max cases to which it would be interesting to apply the theory of the friction of fluids the
+  most cases to which it would be interesting to apply the theory of the friction of fluids the
   density of the fluid is either constant, or may without sensible error be regarded as constant,
   or else changes slowly with the time." And: "if theory and experiment should in such cases
   agree, the experiments must not be regarded as confirming that part of the theory which relates
@@ -1131,10 +1131,10 @@ them.
 - Art. 6, the later note (1880). "By friction that the eddies die away, and the kinetic energy of the
   mass is converted into molecular kinetic energy, that is, heat." Bears on Proposition 4 and the
   energy balance: Stokes names the dissipated energy as heat, the term equation (1) does not carry.
-- Art. 6. "The max interesting questions connected with this subject require for their solution a
+- Art. 6. "The most interesting questions connected with this subject require for their solution a
   knowledge of the conditions which must be satisfied at the surface of a solid in contact with the
   fluid, which, except perhaps in case of very small motions, are unknown."
-- Art. 7, sound. Plane waves with the temperature changes of compression retained through the ratio of
+- Art. 7, sound. Plane waves with the temperature changes of compression kept through the ratio of
   specific heats (20); "the effect of the tangential force is to make the intensity of the sound
   diminish as the time increases, and to render the velocity of propagation less than what it
   would otherwise be." Neither can yet be tested "as we do not possess any means of measuring the
@@ -1165,7 +1165,7 @@ them.
   as well, as $u\,dx + v\,dy + w\,dz$ is or is not an exact differential.
 - Section III, Art. 15. Elastic solids by the same method; two constants $A$, $B$. Cauchy's
   equations agree "except that he has not considered the effect of the heat developed by sudden
-  compression"; Stokes retains it through $m$, the ratio of specific heats, for rapid vibration.
+  compression"; Stokes keeps it through $m$, the ratio of specific heats, for rapid vibration.
 - Section IV, Art. 17. Poisson supposes ultimate molecules acting along lines between centers, and
   neglects "the irregular part of the force exerted by a hemisphere of the medium on a molecule in
   the centre of its base"; that gives one constant ($A = 5B$) for solids. Stokes calls this
@@ -1206,7 +1206,7 @@ the mean velocity of the molecules, the irregular part neglected; Proposition 8 
 averaged-fluid chapter rest on that. The research paper's sentence that the papers of Stokes were
 not read is to change for Stokes; Navier remains.
 
-Read from the text layer of the PDF, 166 pages, extracted with its layout retained and blank lines
+Read from the text layer of the PDF, 166 pages, extracted with its layout kept and blank lines
 dropped. Symbols survive; fractions and superscripts break across lines. A note that rests on an
 exponent says whether it was checked on the rendered page.
 
@@ -1451,8 +1451,8 @@ exponent says whether it was checked on the rendered page.
   doi:10.1007/BF02547354; Euler, *Principes généraux du mouvement des fluides* (1757); Caffarelli,
   Kohn and Nirenberg (1982); Escauriaza, Seregin and Šverák (2003); Tao (2016).
 
-What changes. The research paper's figures for the construction all are: the force is the
-residual, it is flat at the singular point, the constants are existential, the rescaling retains
+What changes. The research paper's figures for the construction all stand: the force is the
+residual, it is flat at the singular point, the constants are existential, the rescaling keeps
 the singular time, and the core quantities scale as stated. The proof of Theorem 1.1 has now been
 read through, at the level of its statements, its order of choices and its closing estimates; the
 technical bounds of Sections 6 to 9 and the appendices were followed and not checked line by line.
@@ -1475,7 +1475,7 @@ Final report, General Electric Re-entry Systems Department, July 1964, NTRS 1965
 from page images of the scan for report pages 5 to 22 and the bibliography, and from the text
 layer for the abstract and introduction.
 
-- Abstract. "Instabilities due to regenerative thermal feedback are displayed to severely limit the
+- Abstract. "Instabilities due to regenerative thermal feedback are shown to severely limit the
   range of shear rates or shear stresses for which steady flows are possible. A new instability
   mode for the flow with constant average velocity gradient is described which may be connected
   with the effectiveness of lubricants. Possible relationships of the heating effect to the
@@ -1509,7 +1509,7 @@ layer for the abstract and introduction.
 Water, evaluated with the IAPWS values at $20\,^\circ$C and atmospheric pressure ($k = 0.5980$
 W/(m K), $\mu = 1.0016$ mPa s, $a = 0.0245$ per kelvin):
 
-- $V_m = 666$ m/s. The center plane then is at $48.5$ K above the walls, near $68\,^\circ$C,
+- $V_m = 666$ m/s. The center plane then stands at $48.5$ K above the walls, near $68\,^\circ$C,
   where the vapor pressure is $0.029$ MPa. $V_m$ is $6.04\,U^*$, with $U^*$ the 110 m/s of the
   scaling estimate of the first workbook chapter, since $V_m^2 = 8(e^{1.187} - 1)k/(a\mu)$ and
   $U^{*2} = k/(2a\mu)$.
@@ -1530,7 +1530,7 @@ What changes.
    the steady layer exists at every speed, and 666 m/s is where its wall stress peaks. The vapor is
    not in this source.
 2. The scaling estimate of the first workbook chapter. $U^*$ is where the dropped term is on a par
-   with the retained one; the wall stress peaks at six times $U^*$. Both are far above the 10 to 17 m/s
+   with the kept one; the wall stress peaks at six times $U^*$. Both are far above the 10 to 17 m/s
    at which the forced construction in water cavitates (Duraiswami).
 3. Navier's slip. Gruntfest's lowered wall gradient is the same effect as the slip at a wall that
    equation (1) sets to zero, reached here by heating instead of by a vapor layer.
@@ -1584,13 +1584,13 @@ the text layer.
   represents a potential mechanism for mechanical failure of viscoelastic solids." Onset "is
   controlled by only two dimensionless combinations of physical parameters." Thermal diffusion
   "leads to continuous and extreme localization of the strain and temperature profiles in space".
-- The model is a Maxwell slab between clamped walls retained at the background temperature, with an
+- The model is a Maxwell slab between clamped walls kept at the background temperature, with an
   Arrhenius viscosity, $\eta = A^{-1}e^{E/RT}\tau^{1-n}$, and an energy equation with the shear
   heating. A slightly warmer central zone of width $h$ starts it.
 - Adiabatic case: runaway above a critical stress $\tau_c$, and the temperature rise is the stored
   elastic energy spread over the central zone, $\Delta T_{\max} = \tau_0^2 L/(2GCh)$.
 - With diffusion: the critical stress grows with the ratio of relaxation time to diffusion time,
-  and for that ratio below one $\tau_c$ is. Two types of runaway: adiabatic, uniform across the
+  and for that ratio below one $\tau_c$ stands. Two types of runaway: adiabatic, uniform across the
   zone; and self-localizing, where the band narrows to well below $h$ and the peak temperature
   exceeds the adiabatic estimate. "The self-localizing failure modes occur at lower values of the
   shear stress compared to the adiabatic modes."
@@ -1618,7 +1618,7 @@ leaves out of the model. Nothing here is water or vapor.
 - Section 4. A stochastic model of vapor production driven by the largest principal stress, with
   the impurities entered as disorder in a random-field Ising model.
 - Section 4.4. "The cavitation inception (S > 0), which is roughly connected to the location of
-  the max stress, is seen to occur in the shear layer at the channel inlet, in the vortices
+  the maximum stress, is seen to occur in the shear layer at the channel inlet, in the vortices
   resulting from the destabilization of the shear layer."
 
 What changes. I13 and its addition. Inception is in the shear layer between two regions of flow,
@@ -1681,7 +1681,7 @@ text layer.
   a higher gas solubility and acts upon pressure reduction as a gas reservoir that accumulates at
   the interface."
 - Background. Few experiments reach the cavitation threshold of water predicted by classical
-  nucleation theory; "max experiments however suffer from a considerably lower threshold".
+  nucleation theory; "most experiments however suffer from a considerably lower threshold".
 - Experiment. Tension from a Lamb-type wave in a gap of 3 to 5 µm of water holding droplets of a
   perfluorocarbon. "Bubbles are mostly nucleated along the PFC/water interface." A droplet can
   nucleate more than once and is not used up.
@@ -1710,7 +1710,7 @@ either.
 - Section III B. For a 1.2 mm drop at a pool of 118 °C the vapor film is 57 µm at the center and
   18 µm at the neck.
 - Section IV B. No Leidenfrost drop was seen on oils of viscosity above 150 mPa s, which the
-  authors relate to convection in the pool that retains the surface warm.
+  authors relate to convection in the pool that keeps the surface warm.
 - Conclusion. "Over a pool, a Leidenfrost state is possible as soon as the liquid of the pool is
   just hotter than the drop boiling point, with no apparent Leidenfrost threshold. This is at
   least partly due to the fact that a liquid substrate has no roughness unlike the solid ones."
@@ -1783,8 +1783,8 @@ lower stress than either slips on a wall. The source does not vary how unlike th
 technique and sono-luminescence.* Read in full from the text layer.
 
 - The rig. Water forced through nozzles of 0.4 to 0.6 mm into a chamber of water, at up to 450
-  bar upstream and 1 to 5 bar downstream, with the water temperature retained to within 1 °C. In the
-  cases displayed the jet leaves at 147 to 191 m/s, with cavitation numbers from 0.0063 to 0.025.
+  bar upstream and 1 to 5 bar downstream, with the water temperature kept to within 1 °C. In the
+  cases shown the jet leaves at 147 to 191 m/s, with cavitation numbers from 0.0063 to 0.025.
 - Introduction, from the work it reviews. "The inception bubbles grew intensively in the shear
   layer and developed into cloudlike coherent structures", and "the instabilities of the shear
   layer caused the cloud cavitation structures to break off". Soyama and others report the clouds
