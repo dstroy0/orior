@@ -83,3 +83,104 @@ The same two passes on the other 24; the per-sample table is in [compression_tab
 | the constant regions against the photon transfer line | 44b6_0db75fae, 267148e4, 5740d24b | the neighbor bound 32.9%, 32.6%, 36.9% under the shot-only 34.5%, 35.6%, 38.4% | voxels that never change cost nothing, and the photon transfer line does not see them; the three are the engine ledger's constant-region samples |
 | dim noise correlated in space | the 25, corr x of the frame difference at level 40 | below 0.11 on 21 samples; 0.761 on 44b6_267148e4, 0.354 on 668e0cc7, 0.150 on 5740d24b | a spatially correlated noise category on those three, not identified |
 | bent fits | 44b6_12dfb391, 53f95252 | intercepts −11.74 and 21.08 | a straight line is not quite their law between level 40 and 200 |
+
+## 2026-12-11
+
+## The context coder kcr against outside codecs, on frame differences
+
+The coder is `includes/codecs/kcr`. It codes the coefficients of the tower in contexts of their coded neighbors and their parent. Or it predicts each sample from its coded neighbors and codes the residual. A frame takes the shorter of the two, and one byte says which. The samples are luma frames that a video decoder wrote. Thus the differences carry the block structure of that video codec, and they are no sensor's noise.
+
+Each set is 33 frames and their 32 differences, frame t + 1 less frame t. Each codec reads the same differences, offset by 2^b into b + 1 bits. Each codec ran on one thread of a Raspberry Pi 5, and no other job ran at the time. The decoder of each codec read each output back, and each matched its input byte for byte.
+
+MB/s is the input's bytes, two a sample, over the wall time, on the nature film. Peak MB is the largest resident set of one encode on the nature film. The scripts are scratch, and they are not in the tree.
+
+| codec | nature film, 1920 × 1080, 8 bits | drama, 1920 × 1080, 10 bits | animation, 640 × 360, 8 bits | encode MB/s | decode MB/s | peak MB |
+|---|---|---|---|---|---|---|
+| the engine's Rice code, on the host | 3.1241 | 4.8382 | 2.1884 | | | |
+| kcr, three token models mixed | 2.3134 | 4.3308 | 0.5631 | 6.6 | 11.1 | 18.2 |
+| kcr, one token model | 2.3229 | 4.3470 | 0.5686 | 9.9 | 15.7 | 18.2 |
+| JPEG XL lossless, effort 7 | 2.2672 | 4.3172 | 0.5996 | 2.0 | 16.4 | 325.5 |
+| JPEG XL lossless, effort 9 | 2.2524 | 4.2913 | 0.5936 | 0.6 | 16.4 | 325.5 |
+| HTJ2K, OpenJPH, 5 levels, reversible | 2.7920 | 4.7745 | 0.7819 | 68.4 | 104.3 | 6.6 |
+| FFV1 level 1, range coder, a key frame each 32 | 2.4165 | 4.4939 | 0.6945 | 58.0 | 50.9 | 471.8 |
+| FFV1 level 1, each frame a key frame | 2.4367 | 4.5397 | 0.7707 | 57.3 | 50.7 | 471.7 |
+| zstd --ultra -22 --long=27 | 3.4382 | 6.5588 | 0.9140 | 0.7 | 380.5 | 867.1 |
+
+Bits a pixel, but the last three columns.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| kcr against the engine's Rice code | the three sets | 26%, 10% and 74% fewer bits | measured: most of the coder's share of the gap is the Rice code's; F2 is not measured |
+| kcr against JPEG XL lossless, effort 9 | the two sets of 1920 × 1080 | 2.7% and 0.9% more bits; 11.8 and 8.8 times the encode speed; 0.68 and 0.59 times the decode speed | measured: JPEG XL stays ahead on size |
+| kcr against JPEG XL lossless, effort 7 | the same | 2.0% and 0.3% more bits; 3.4 and 3.1 times the encode speed | measured |
+| the tower against the predictor | each frame of the three sets | the predictor is shorter on each frame of the nature film and the animation, and the tower on each frame of the drama | measured: the tower takes the frames of the widest noise |
+| each floor of the tower on the animation | 32 differences | 0.626 bits a pixel with no floor, 0.711 with every floor | refuted for flat frames: each floor costs bits there |
+| the mix of three token models | the first 8 differences of each 1080p set; the encode time on the two whole sets | 0.34% fewer bits on each; 1.50 and 1.60 times the encode time | measured |
+| seven subpredictors where four were | the same | 0.05% to 0.14% fewer bits | measured |
+| the weighted predictor's expected error as the context | the same | 0.06% fewer bits on the nature film, 0.16% more on the drama | refuted |
+
+## The same codecs on photographs
+
+The gray sets of imagecompression.info/test_images: 15 photographs from 3 to 39 megapixels, no differences. Each codec ran as above, on one image at a time.
+
+| set | kcr, mixed | JPEG XL effort 7 | FFV1 level 1 | HTJ2K | zstd -19 | kcr encode MB/s | JPEG XL encode MB/s | kcr peak MB |
+|---|---|---|---|---|---|---|---|---|
+| 8 bits | 3.2854 | 3.2319 | 3.2539 | 3.7564 | 4.4292 | 2.7 | 1.4 | 316.2 |
+| 16 bits | 10.8936 | 10.9086 | 11.5328 | 11.6549 | 14.1781 | 2.0 | 1.9 | 353.2 |
+| 16 bits, linear | 9.1291 | 9.2610 | 9.5667 | 9.8698 | 12.3385 | 2.4 | 1.3 | 345.2 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| kcr against JPEG XL lossless, effort 7, on photographs | the three gray sets | 1.7% more bits at 8 bits, 0.1% fewer at 16 bits, 1.4% fewer at 16 bits linear | measured: the contexts of kcr fit differences and wide samples, and not 8-bit photographs |
+| the build that the 16-bit rows come from | 9 of the 28 photographs at 16 bits | the measured build divided by zero in its weighted predictor on these 9, where every subpredictor's error passed 2^15 (UBSan, kcr.c line 899); aarch64 gave 0 and each stream still read back | measured: the 16-bit kcr rows are from the build that the tree holds, which weighs the subpredictors alike there; each other stream of either build is the same byte for byte |
+| the peak memory of kcr | the largest photograph, 7216 × 5412 | 353 MB, about 9 bytes a pixel: the samples, the tower's copy and the two coded outputs | measured: a coder of rows, with no copy of the frame, is not built |
+
+## F2 and F3 on the frame differences, against the Rice code and kcr
+
+The samples are the same three sets of 32 differences. Each difference is one lattice, lifted as kcr lifts it. The tool takes each bound per difference and adds them. F2 groups the coefficients by floor and by subband, as C0 counts them. F3 groups the values that kcr codes by the context of its first token model.
+
+The tool records each value from the coder itself. Thus the contexts are the shipped ones. "+ counts" adds the bits that state each group's counts, over the values between the group's least and greatest. The log-factorials come from lgammal in quad precision. Thus each bound is within a small part of a bit of the exact integer's length. C0's exact method is still not built.
+
+| bits a pixel | nature film | drama | animation |
+|---|---|---|---|
+| H0 of each difference, summed | 4.4707 | 7.1285 | 1.0744 |
+| the Rice code: block 64, escape 24, as the engine has it | 3.1085 | 4.8225 | 2.1725 |
+| the Rice code, the same, each floor's subbands in order | 3.1032 | 4.8233 | 2.1662 |
+| the Rice code at the best of 30 blocks and escapes | 3.1055 (64, 32) | 4.7928 (32, 32) | 1.9991 (16, 32) |
+| F2 by floor | 3.1063 | 4.9951 | 1.0121 |
+| F2 by floor, + counts | 3.1143 | 5.0144 | 1.0545 |
+| F2 by subband | 3.0884 | 4.9568 | 0.9977 |
+| F2 by subband, + counts | 3.1045 | 4.9941 | 1.0809 |
+| kcr, the tower path | 2.4685 | 4.3307 | 0.6847 |
+| F3 in the tower path's first contexts | 2.4522 | 4.3129 | 0.5825 |
+| the same, + counts | 2.5114 | 4.4070 | 0.7282 |
+| kcr, the plane path | 2.3133 | 4.3753 | 0.5625 |
+| F3 in the plane path's first contexts | 2.3123 | 4.3270 | 0.5216 |
+| the same, + counts | 2.3343 | 4.3609 | 0.5984 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the Rice code against F2 | the three sets | at F2 on the nature film, 3.5% under F2 by floor on the drama, twice F2 on the animation | measured: on frames with motion, the Rice code is at its class's bound; its own share of the gap is small there |
+| the Rice code's block and escape | 30 settings, the three sets | the best saves 0.1%, 0.6% and 8.0% against 64 and 24 | measured: the constants of the audit are near their best on the 1080p sets; a block of 16 helps the frames of zeros |
+| kcr against F3 in its own contexts | the three sets | each path is under F3 + counts, and within 0.04% to 1.1% of F3 on the 1080p sets | measured: kcr's adaptive code is at its contexts' bound; more bits come off only from contexts that know more |
+
+## Contexts that know more, priced before any coder change
+
+Each candidate key groups the residuals that kcr's plane path codes, and its price is F3 + counts. The tool records each residual and each context from the shipped coder, and a record's index is its pixel. A key that knows more pays for it in counts. Thus a key helps only where its price is under the coder's own key's.
+
+| key, against the coder's own (class × bucket) | nature film | drama | animation |
+|---|---|---|---|
+| the coder's own, F3 + counts | 2.3343 | 4.3609 | 0.5984 |
+| bucket × the lengths of the west and north residuals | +1.52% | +0.81% | +2.62% |
+| × on the grid of 8 pixels | +0.12% | +0.11% | +0.56% |
+| × the length of the residual at the same pixel in the difference before | −1.21% | −0.13% | −1.78% |
+| × the sign of the prediction | −0.19% | +0.17% | −0.32% |
+| × the grid × the residual before | −0.96% | +0.17% | −1.70% |
+| × the place in the block of 8 × 8 (64 places) | +2.75% | +2.96% | −9.19% |
+| the bucket alone | +1.09% | +0.04% | +0.36% |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the place in the block of 8 × 8 | the three sets | −9.19% on the animation, +2.75% and +2.96% on the 1080p sets | refuted as a key for decoded video: the gain is the animation's own pattern, and it costs bits on the others |
+| the residual before, at the same pixel | the three sets | −1.21%, −0.13% and −1.78% | measured: the one key that helps on each set; it is not in the coder |
+| keys from the coder's own neighbors | the three sets | none takes more than 1.8% | measured: the 2.7% to JPEG XL on the nature film needs a better predictor or splits that each frame learns, and no key of this list |
