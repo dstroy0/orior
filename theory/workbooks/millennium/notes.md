@@ -917,9 +917,9 @@ turn removes the guarantee.
 
 ## Heaviside step function, Wikipedia
 
-The article at en.wikipedia.org/wiki/Heaviside_step_function, read through. A tertiary source:
-it states the definitions and names Heaviside's operational calculus as the origin; it is not
-Heaviside's own text, which is still not obtained.
+The article at en.wikipedia.org/wiki/Heaviside_step_function, read through. It is a tertiary
+source. It states the definitions, and names Heaviside's operational calculus as the origin. It is
+not Heaviside's own text, which is still not obtained.
 
 - Definition. $H(x) = 1$ for $x \ge 0$ and $0$ for $x < 0$; the value at zero is a convention, $1$
   (right-continuous), $0$ (left-continuous) or $\tfrac12$ (so that $H(x) = \tfrac12(1 + \mathrm{sgn}
@@ -932,18 +932,19 @@ Heaviside's own text, which is still not obtained.
 
 What it bears on.
 
-1. The box. A box is a product of step functions, $\prod_i H(x_i)H(1 - x_i)$; putting the fluid in
-   a box multiplies it by an indicator whose derivative is a delta on the walls. Proposition 6's
-   loss is the transform of that product: the walls are where the step sits.
-2. The forced construction's cutoffs. Every cutoff $\chi_X$, $\chi_t$, $\chi(c_nq)$ of Sections 3.5,
-   5 and 10 is a smooth step: one inside, zero outside, smooth between. The force is the residual
-   of fields multiplied by smooth steps, and its support is where the steps switch.
-3. The pressure at an instant. Ladyzhenskaya's Green's tensor (book, chapter 4, (27)) has pressure
-   $p^k = -\partial_{x_k}(1/4\pi|x|)\,\delta(t)$: a force switched on as a step in time gives a
-   pressure that is a delta in time over all of space. That is Proposition 12 in Heaviside's terms.
-4. Fluid tension and switching. The analytic approximations make a step from a steepness $k$; a
-   cavitation threshold read as a step in pressure is the $k \to \infty$ limit of a smooth
-   transition whose width the continuum equation does not carry.
+1. The box. A box is a product of step functions, $\prod_i H(x_i)H(1 - x_i)$. A box multiplies the
+   fluid by an indicator, and the derivative of the indicator is a delta on the walls.
+   Proposition 6's loss is the transform of that product: the step sits at the walls.
+2. The forced construction's cutoffs. Each cutoff $\chi_X$, $\chi_t$, $\chi(c_nq)$ of Sections 3.5,
+   5 and 10 is a smooth step: one inside, zero outside, and smooth between. The force is the
+   residual of fields times smooth steps. Its support is where the steps switch.
+3. The pressure at an instant. Ladyzhenskaya's Green's tensor (book, chapter 4, (27)) has the
+   pressure $p^k = -\partial_{x_k}(1/4\pi|x|)\,\delta(t)$. Let a force switch on as a step in
+   time. Its pressure is then a delta in time over all of space. That is Proposition 12 in
+   Heaviside's terms.
+4. Fluid tension and switching. The analytic approximations make a step from a steepness $k$.
+   Read a cavitation threshold as a step in pressure. Then it is the $k \to \infty$ limit of a
+   smooth transition. The continuum equation does not carry the width of that transition.
 
 ## Ożański and Pooley, arXiv:1708.09787v1, a modern review of Leray's paper
 
@@ -956,13 +957,13 @@ Kept as a guide to Leray's paper, and read at its abstract, introduction and Sec
   $2/r + 3/s \le 1$; the endpoint $s = 3$ is Escauriaza, Seregin and Šverák (2003). Scheffer (1977)
   and Caffarelli, Kohn and Nirenberg (1982): the one-dimensional Hausdorff measure of the singular
   set is zero.
-- Introduction. Weak solutions "can be thought of as weak continuations of the strong solution
-  beyond the blow-up time, a revolutionary idea at the time." The set of singular times has
-  box-counting dimension at most $1/2$.
-- Section 1.1. The rescaling $u_\nu(x,t) = \nu u(x, \nu t)$, $p_\nu = \nu^2 p(x, \nu t)$ takes a
-  solution at viscosity one to one at viscosity $\nu$. This is a different rescaling from the
-  forced construction's (10.22), which fixes time and scales space; both remove $\nu$, and neither
-  changes the equation's form.
+- Introduction, the set of singular times. Its upper box-counting dimension is at most $1/2$.
+- Introduction, weak solutions. Weak solutions "can be thought of as weak continuations of the
+  strong solution beyond the blow-up time, a revolutionary idea at the time."
+- Section 1.1. The change of scale $u_\nu(x,t) = \nu u(x, \nu t)$, $p_\nu = \nu^2 p(x, \nu t)$
+  takes a solution at viscosity one to one at viscosity $\nu$. It differs from the forced
+  construction's (10.22), which fixes time and scales space. Both remove $\nu$, and neither changes
+  the form of the equation.
 
 ## Navier, Mémoires de l'Académie royale des sciences 6 (1827) 389--440
 
