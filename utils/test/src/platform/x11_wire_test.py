@@ -13,8 +13,8 @@ Each tool gets that display in its environment, and no tool reads the DISPLAY of
 the screen of the person who runs the test.
 
 The script checks each form of DISPLAY that libxcb parses, against what xdpyinfo does with it. It checks a refused
-cookie, and the screen against xdpyinfo. It checks every key against Xlib's XLookupString with XKB off, and the pixels
-of PutImage through xwd. Last, it checks the requests that have a reply, and real keys and buttons through xdotool.
+cookie, and the screen against xdpyinfo. It checks every key against Xlib's XLookupString with XKB off. It checks the
+pixels of PutImage, and of CopyArea from a pixmap, through xwd. Last, it checks the requests that have a reply, and real keys and buttons through xdotool.
 The script prints one line a check, then the count of checks and of failures, and exits 1 where any check fails.
 """
 
@@ -101,6 +101,32 @@ def window_checked(test, env, width, height):
     wrong = sum(1 for y in range(read_height) for x in range(read_width) if rows[y][x] != pattern(x, y))
     check("put image %dx%d" % (width, height), (read_width, read_height) == (width, height) and wrong == 0,
           "%dx%d read, %d pixels differ" % (read_width, read_height, wrong))
+
+
+def copy_checked(test, env, width, height):
+    """A window of the copy mode opened, and xwd reads its pixels. The top left quarter has to hold the pattern
+    from width / 4, height / 4, and the rest the pattern at its place. The copy through graphics exposures has to send
+    one NoExposure, and the copy without them none."""
+    process = subprocess.Popen([test, "copy", str(width), str(height)], env=env, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, text=True)
+    words = process.stdout.readline().split()
+    if (len(words) != 4) or (words[0] != "window"):
+        process.kill()
+        check("copy area %dx%d" % (width, height), False, "the test printed %r" % " ".join(words))
+        return
+    read_width, read_height, rows = xwd_pixels(words[1], env)
+    process.stdin.close()
+    process.wait(timeout=30)
+
+    def wanted(x, y):
+        inside = (x < width // 2) and (y < height // 2)
+        return pattern(x + width // 4, y + height // 4) if inside else pattern(x, y)
+
+    wrong = sum(1 for y in range(read_height) for x in range(read_width) if rows[y][x] != wanted(x, y))
+    check("copy area %dx%d" % (width, height), (read_width, read_height) == (width, height) and wrong == 0,
+          "%dx%d read, %d pixels differ" % (read_width, read_height, wrong))
+    check("copy area %dx%d sends one NoExposure, through graphics exposures only" % (width, height), words[3] == "1",
+          "%s NoExposure events" % words[3])
 
 
 def displays_checked(test, number, authority):
@@ -273,6 +299,8 @@ def main():
         window_checked(test, environment(display, authority), 64, 32)
         window_checked(test, environment(display, authority), 1280, 800)
         window_checked(test, environment(display, authority), 4096, 3)
+        copy_checked(test, environment(display, authority), 64, 32)
+        copy_checked(test, environment(display, authority), 640, 400)
         code, out = run([test, "calls"], environment(display, authority))
         check("requests with replies", code == 0, "\n      ".join([""] + out.strip().splitlines()))
         events_checked(test, display, authority)

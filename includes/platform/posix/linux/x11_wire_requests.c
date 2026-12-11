@@ -849,7 +849,8 @@ void x11_shape_removed(X11Wire *wire, unsigned int opcode, X11Id window, unsigne
     x11_put32(wire, X11_NONE);
 }
 
-void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel)
+// ChangeGC of the one value of `gc` that the bit `mask` names
+static void x11_change_gc_one(X11Wire *wire, X11Id gc, embed_u32 mask, embed_u32 value)
 {
     // ChangeGC: opcode 56, its length 3+n words with one value (x11protocol.xml)
     if (!x11_request(wire, 56u, 0u, 4ULL))
@@ -857,8 +858,37 @@ void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel)
         return;
     }
     x11_put32(wire, gc);
-    x11_put32(wire, X11_GC_FOREGROUND);
-    x11_put32(wire, pixel);
+    x11_put32(wire, mask);
+    x11_put32(wire, value);
+}
+
+void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel)
+{
+    x11_change_gc_one(wire, gc, X11_GC_FOREGROUND, pixel);
+}
+
+void x11_change_gc_graphics_exposures(X11Wire *wire, X11Id gc, unsigned int exposures)
+{
+    // a BOOL of the list of values goes as a word of its own (xproto.xml, ChangeGC's value_list)
+    x11_change_gc_one(wire, gc, X11_GC_GRAPHICS_EXPOSURES, (exposures != 0u) ? 1u : 0u);
+}
+
+void x11_copy_area(X11Wire *wire, const X11AreaCfg *cfg)
+{
+    // CopyArea: opcode 62, its length 7 words (xproto.xml)
+    if (!x11_request(wire, 62u, 0u, 7ULL))
+    {
+        return;
+    }
+    x11_put32(wire, cfg->src);
+    x11_put32(wire, cfg->dst);
+    x11_put32(wire, cfg->gc);
+    x11_put_i16(wire, cfg->src_x);
+    x11_put_i16(wire, cfg->src_y);
+    x11_put_i16(wire, cfg->dst_x);
+    x11_put_i16(wire, cfg->dst_y);
+    x11_put16(wire, cfg->width);
+    x11_put16(wire, cfg->height);
 }
 
 void x11_poly_fill_rectangle(X11Wire *wire, X11Id drawable, X11Id gc, const X11Rectangle *rectangles,

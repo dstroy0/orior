@@ -242,6 +242,83 @@ static int mode_window(X11Wire *wire, unsigned int width, unsigned int height)
     return 0;
 }
 
+// The pattern put into a pixmap and copied to the window whole, through a context with graphics exposures. Then the
+// quarter of the pixmap from width / 4, height / 4 copied to the window's top left with no graphics exposures. The
+// program prints the window and the NoExposure events of the window's pixmap that came before a sync
+static int mode_copy(X11Wire *wire, unsigned int width, unsigned int height)
+{
+    const X11Screen *const screen = x11_wire_screen(wire);
+    const X11Id window = window_made(wire, width, height);
+    if (!window_shown(wire, window))
+    {
+        return fail("the window was not shown");
+    }
+    static embed_u32 s_pixels[1024u * 1024u];
+    if ((width > 1024u) || (height > 1024u))
+    {
+        return fail("the window is larger than the test's raster");
+    }
+    for (unsigned int y = 0u; y < height; y += 1u)
+    {
+        for (unsigned int x = 0u; x < width; x += 1u)
+        {
+            s_pixels[(y * width) + x] = pattern(x, y);
+        }
+    }
+    const X11Id pixmap = x11_wire_id(wire);
+    x11_create_pixmap(wire, pixmap, window, screen->root_depth, width, height);
+    const X11Id gc = x11_wire_id(wire);
+    x11_create_gc(wire, gc, window);
+    const X11ImageCfg image = {.drawable = pixmap,
+                               .gc = gc,
+                               .depth = screen->root_depth,
+                               .pixels = s_pixels,
+                               .row_pixels = width,
+                               .left = 0u,
+                               .top = 0u,
+                               .width = width,
+                               .height = height,
+                               .x = 0,
+                               .y = 0};
+    if (!x11_put_image(wire, &image))
+    {
+        return fail("put image");
+    }
+    x11_copy_area(wire, &(X11AreaCfg){.src = pixmap, .dst = window, .gc = gc, .width = width, .height = height});
+    x11_change_gc_graphics_exposures(wire, gc, 0u);
+    // Explicit casts place the quarter inside the window, whose sides fit an INT16
+    x11_copy_area(wire, &(X11AreaCfg){.src = pixmap,
+                                      .dst = window,
+                                      .gc = gc,
+                                      .src_x = (int)(width / 4u),
+                                      .src_y = (int)(height / 4u),
+                                      .width = width / 2u,
+                                      .height = height / 2u});
+    if (!x11_wire_sync(wire) || (x11_wire_errors(wire) != 0ULL))
+    {
+        return fail("copy area");
+    }
+    unsigned int no_exposures = 0u;
+    while (x11_wire_pending(wire) > 0u)
+    {
+        X11Event event;
+        if (!x11_wire_next(wire, &event))
+        {
+            return fail("next");
+        }
+        no_exposures += ((event.code == X11_NO_EXPOSURE) && (event.window == window)) ? 1u : 0u;
+    }
+    put("window ");
+    hex_marked(window);
+    put(" noexposure ");
+    decimal(no_exposures);
+    ended();
+    stdin_ended();
+    x11_free_gc(wire, gc);
+    x11_free_pixmap(wire, pixmap);
+    return 0;
+}
+
 static int mode_calls(X11Wire *wire)
 {
     const X11Screen *const screen = x11_wire_screen(wire);
@@ -546,6 +623,10 @@ int program_main(int count, char **words)
     else if (same(words[1], "window") && (count == 4))
     {
         code = mode_window(wire, count_read(words[2]), count_read(words[3]));
+    }
+    else if (same(words[1], "copy") && (count == 4))
+    {
+        code = mode_copy(wire, count_read(words[2]), count_read(words[3]));
     }
     else if (same(words[1], "calls"))
     {

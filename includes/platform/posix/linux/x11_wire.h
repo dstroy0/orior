@@ -53,6 +53,7 @@ typedef embed_u32 X11Id;
 #define X11_FOCUS_OUT 10u
 #define X11_KEYMAP_NOTIFY 11u
 #define X11_EXPOSE 12u
+#define X11_NO_EXPOSURE 14u
 #define X11_DESTROY_NOTIFY 17u
 #define X11_UNMAP_NOTIFY 18u
 #define X11_MAP_NOTIFY 19u
@@ -118,8 +119,9 @@ typedef embed_u32 X11Id;
 #define X11_SHAPE_UNSORTED 0u
 #define X11_SHAPE_YX_BANDED 3u
 
-// the value-mask bit of a GC's foreground, in CreateGC and ChangeGC
+// the value-mask bits of a GC's foreground and of its graphics exposures, in CreateGC and ChangeGC
 #define X11_GC_FOREGROUND 0x00000004u
+#define X11_GC_GRAPHICS_EXPOSURES 0x00010000u
 
 // the device that XISelectEvents names for every master device, and the type of a raw motion of XI 2
 #define X11_XI_ALL_MASTER_DEVICES 1u
@@ -231,6 +233,21 @@ typedef struct
     int x;
     int y;
 } X11ImageCfg;
+
+// The area that CopyArea copies through `gc`: `width` by `height` pixels from `src_x`, `src_y` of `src` to `dst_x`,
+// `dst_y` of `dst`. The two drawables have the same root and the same depth
+typedef struct
+{
+    X11Id src;
+    X11Id dst;
+    X11Id gc;
+    int src_x;
+    int src_y;
+    int dst_x;
+    int dst_y;
+    unsigned int width;
+    unsigned int height;
+} X11AreaCfg;
 
 // A property that GetProperty reads into `out` of `capacity` bytes: its type and its format. Also the bytes of its
 // value that went into `out`, and the bytes after them that did not fit
@@ -350,6 +367,11 @@ void x11_shape_rectangles(X11Wire *wire, unsigned int opcode, X11Id window, unsi
 void x11_shape_removed(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind);
 // ChangeGC of the foreground of `gc` to `pixel`, a pixel of the drawable's visual
 void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel);
+// ChangeGC of the graphics exposures of `gc`: 1 where a copy through `gc` sends GraphicsExposure or NoExposure
+// events, 0 where it sends none
+void x11_change_gc_graphics_exposures(X11Wire *wire, X11Id gc, unsigned int exposures);
+// CopyArea of the area of `cfg`
+void x11_copy_area(X11Wire *wire, const X11AreaCfg *cfg);
 // PolyFillRectangle of the `count` rectangles of `rectangles` on `drawable` in the foreground of `gc`
 void x11_poly_fill_rectangle(X11Wire *wire, X11Id drawable, X11Id gc, const X11Rectangle *rectangles,
                              unsigned int count);

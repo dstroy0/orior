@@ -500,6 +500,7 @@ static void x11_event_decoded(const unsigned char *record, unsigned int bytes, X
         event->height = x11_u16(record + 14);
         event->count = x11_u16(record + 16);
         break;
+    case X11_NO_EXPOSURE:
     case X11_DESTROY_NOTIFY:
     case X11_UNMAP_NOTIFY:
     case X11_MAP_NOTIFY:
