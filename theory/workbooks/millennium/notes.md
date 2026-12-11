@@ -342,40 +342,42 @@ What changes.
 
 *Plasma formation and temperature measurement during single-bubble cavitation*, the published
 pages from the Zenodo record 895438, read from the text layer, 4 pages. The two-column layout
-interleaves the neighboring characters on the same pages; only this character is noted.
+mixes in the next characters on the same pages. These notes take this character alone.
 
 - Opening. Single-bubble sonoluminescence "results from extreme temperatures and pressures achieved
   during bubble compression; calculations have predicted the existence of a hot, optically opaque
   plasma core with consequent bremsstrahlung radiation. However, there has been previously no
   strong experimental evidence for the existence of a plasma during single- or multi-bubble
   sonoluminescence."
-- The measurement. In 85 wt% sulphuric acid under argon the flash is 2,700 times as intense as in
-  water under argon; the acid has very low vapor pressure and is transparent down to 200 nm.
+- The measurement. In 85 wt% sulphuric acid under argon, the flash is 2,700 times as intense as in
+  water under argon. The acid has very low vapor pressure, and is transparent down to 200 nm.
   Argon atom emission lines give temperatures of 8,000 ± 1,000 K at 2.3 bar, 10,700 ± 1,300 K at
   2.5 bar, and 15,200 ± 1,900 K at 2.8 bar.
-- The finding. The argon excited states are about 13 eV above the ground state and "cannot be
-  thermally populated at the measured Ar emission temperatures (4,000--15,000 K)"; the ionization
-  energy of O$_2$ is more than twice its bond dissociation energy. O$_2^+$ "likewise cannot be
-  thermally produced. We therefore conclude that these emitting species must originate from
-  collisions with high-energy electrons, ions or particles from a hot plasma core." O$_2^+$
-  emission needs over 18 eV; "to our knowledge, this is the first example of emission from any ion
-  in any sonoluminescence spectrum under any conditions."
+- The finding. The argon excited states are about 13 eV above the ground state. They "cannot be
+  thermally populated at the measured Ar emission temperatures (4,000--15,000 K)". The ionization
+  energy of O$_2$ is more than twice its bond dissociation energy.
+- The finding, O$_2^+$. O$_2^+$ "likewise cannot be thermally produced. We therefore conclude that
+  these emitting species must originate from collisions with high-energy electrons, ions or
+  particles from a hot plasma core." O$_2^+$ emission needs over 18 eV. The authors add: "to our
+  knowledge, this is the first example of emission from any ion in any sonoluminescence spectrum
+  under any conditions."
 - Thermal conductivity. Mixtures of Ar and Ne move the temperature from about 15,000 K down to
-  1,500 K: "bubble collapse is only approximately adiabatic, and in SBSL, thermal conductivity of
-  the dissolved gases is a critical experimental parameter." Bears on the table of terms to put
-  back: the heat conducted out of the gas decides the temperature reached. The conduction term
+  1,500 K. The authors write: "bubble collapse is only approximately adiabatic, and in SBSL,
+  thermal conductivity of the dissolved gases is a critical experimental parameter."
+- Thermal conductivity, what it bears on. Bears on the table of terms to put back. The heat that
+  leaves the gas by conduction decides the temperature that the gas reaches. The conduction term
   sets the outcome at collapse.
-- Shock heating. "The limiting emission temperature of an intense shockwave in air is only
+- The shock. "The limiting emission temperature of an intense shockwave in air is only
   ~17,000 K," and shock-heated argon plasmas have line temperatures below about 20,000 K.
 - The continuum. The ultraviolet continuum "may be partially blackbody radiation from the emitting
   shell surrounding an optically opaque core, and partially bremsstrahlung due to ionization. It
   could also be due to ion–electron recombination, which is likely to be present in a dense
   plasma."
 
-What changes. I12 now has a measurement obtained and read. The light is emitted by species that only
-a plasma can excite, and the source concludes there is a hot plasma core. That is the author's
-claim, measured: I12 is to be scored a hit on this source. It also bears on I11: light and heat
-come together, the plasma at 15,000 K in a liquid retained at room temperature.
+What changes. I12 now has a measurement that a reader obtained and read. Species that only a plasma
+can excite emit the light, and the source concludes that there is a hot plasma core. That is the
+author's claim, measured. Score I12 a hit on this source. It also bears on I11: light and heat
+come together, with the plasma at 15,000 K in a liquid kept at room temperature.
 
 ## Leray, Acta Mathematica 63 (1934) 193--248, in Terrell's translation, arXiv:1604.02484
 
