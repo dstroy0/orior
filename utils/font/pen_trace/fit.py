@@ -30,6 +30,9 @@ MOVES = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 STAGES = ((48, 6, 200.0), (24, 6, 120.0), (12, 3, 60.0), (6, 2, 40.0), (3, 1, 40.0))
 # the widest clip of a narrow stage, where the pen must stay on the ink
 NARROW = 60.0
+# A seed that a hand put on its strokes takes the narrow stages only. A wide stage can pull the end of a piece over
+# a gap of white onto the ink of another stroke. The steps of a narrow stage are then too short to bring it back.
+PLACED = tuple(stage for stage in STAGES if stage[2] <= NARROW)
 REFS = {}
 
 
@@ -125,10 +128,10 @@ def cost(pieces, ref, clip):
     return float(np.mean(near) + np.mean(back ** 2))
 
 
-def descend(shape, places, total, rounds):
+def descend(shape, places, total, rounds, stages):
     # Coordinate descent over the stages. Each group of points of the shape moves in eight ways. Then each move
     # and scale of each place goes up and down. A step stays where it lowers the cost.
-    for step, scale_step, clip in STAGES:
+    for step, scale_step, clip in stages:
         best = total(clip)
         for _ in range(rounds):
             moved = False
@@ -164,7 +167,7 @@ def placed(samples, place):
 
 
 def fit_glyph(job):
-    folder, glyph, lines, components = job
+    folder, glyph, lines, components, stages = job
     ref = reference(folder, glyph)
     own = Shape(lines)
     uses = pen.uses_of(lines)
@@ -177,7 +180,7 @@ def fit_glyph(job):
             points += placed(drawn[name], place)
         return cost(points, ref, clip)
 
-    descend(own, places, total, 4)
+    descend(own, places, total, 4, stages)
     out = own.text()
     at_use = [at for at, w in enumerate(out) if w and w[0] == "use"]
     for at, (_, name, _), place in zip(at_use, uses, places):
@@ -186,7 +189,7 @@ def fit_glyph(job):
 
 
 def fit_component(job):
-    folder, name, lines, instances, components = job
+    folder, name, lines, instances, components, stages = job
     shape = Shape(lines)
     cases = []
     for glyph, glyph_lines in instances:
@@ -208,7 +211,7 @@ def fit_component(job):
             value += cost(points, ref, clip)
         return value / len(cases)
 
-    descend(shape, [], total, 3)
+    descend(shape, [], total, 3, stages)
     return name, shape.text()
 
 
@@ -266,9 +269,10 @@ def width_glyph(job):
     return glyph, shape.text()
 
 
-def fit(seed, folder, target, rounds, procs):
+def fit(seed, folder, target, rounds, procs, placed_seed=False):
     # Fit each glyph of the seed that has a crop, and each component those glyphs use, then write the seed with
-    # the fitted lines to `target`
+    # the fitted lines to `target`. A placed seed takes the narrow stages only.
+    stages = PLACED if placed_seed else STAGES
     head, blocks = pen.read(seed)
     components = {b["name"]: b["lines"] for b in blocks if b["component"]}
     glyphs = {b["name"]: b["lines"] for b in blocks if not b["component"] and capture.has_crop(folder, b["name"])}
@@ -282,10 +286,12 @@ def fit(seed, folder, target, rounds, procs):
                 users[name].append(glyph)
     with Pool(max(1, min(procs, len(glyphs)))) as pool:
         for _ in range(rounds):
-            glyphs.update(pool.imap_unordered(fit_glyph, [(folder, g, l, components) for g, l in glyphs.items()]))
-            jobs = [(folder, n, components[n], [(g, glyphs[g]) for g in users[n]], components) for n in users]
+            glyphs.update(pool.imap_unordered(fit_glyph, [(folder, g, l, components, stages)
+                                                          for g, l in glyphs.items()]))
+            jobs = [(folder, n, components[n], [(g, glyphs[g]) for g in users[n]], components, stages)
+                    for n in users]
             components.update(pool.imap_unordered(fit_component, jobs))
-        glyphs.update(pool.imap_unordered(fit_glyph, [(folder, g, l, components) for g, l in glyphs.items()]))
+        glyphs.update(pool.imap_unordered(fit_glyph, [(folder, g, l, components, stages) for g, l in glyphs.items()]))
         jobs = [(folder, n, components[n], [(g, glyphs[g]) for g in users[n]]) for n in users]
         components.update(pool.imap_unordered(width_component, jobs))
         glyphs.update(pool.imap_unordered(width_glyph, [(folder, g, l) for g, l in glyphs.items()]))

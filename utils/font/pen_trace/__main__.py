@@ -40,6 +40,7 @@ def main():
     one.add_argument("crops")
     one.add_argument("fitted")
     one.add_argument("--rounds", type=int, default=3)
+    one.add_argument("--placed", action="store_true", help="the seed lies on its strokes: narrow stages only")
     one = steps.add_parser("trace")
     one.add_argument("fitted")
     one.add_argument("crops")
@@ -65,7 +66,7 @@ def main():
     elif args.step == "seed":
         print(font_file.seed(args.font, args.seed, args.glyphs, args.suffix), "components")
     elif args.step == "fit":
-        print(len(fit.fit(args.seed, args.crops, args.fitted, args.rounds, args.procs)), "glyphs")
+        print(len(fit.fit(args.seed, args.crops, args.fitted, args.rounds, args.procs, args.placed)), "glyphs")
     elif args.step == "trace":
         print(outline.trace(args.fitted, args.crops, args.traced, args.procs), "glyphs traced")
     elif args.step == "check":
