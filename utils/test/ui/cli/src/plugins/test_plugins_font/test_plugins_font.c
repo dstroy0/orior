@@ -156,6 +156,15 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x738bu, .glyph = &glyph));
     TEST_ASSERT_EQUAL_UINT(4u, glyph.pieces);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_king, glyph.piece, 4u);
+    // Retainer, U+81E3, joins its left vertical and its bottom horizontal in the base. The guide writes the vertical
+    // first and the horizontal last, as two strokes, and no piece joins the piece before it
+    static const unsigned char s_retainer[8] = {7u, 1u, 2u, 3u, 4u, 5u, 6u, 8u};
+    static const unsigned char s_retainer_joined[8] = {0u, 0u, 0u, 0u, 1u, 0u, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x81e3u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(8u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_retainer, glyph.piece, 8u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_retainer_joined, glyph.joined, 8u);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
