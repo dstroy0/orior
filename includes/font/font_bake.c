@@ -21,8 +21,10 @@
 
 // the segments of the sum that measures the length of a stroke's path
 #define FONT_BAKE_STEPS 16u
-// the curves of one glyph: each stroke, and the hook of each stroke
-#define FONT_BAKE_CURVES (2u * FONT_PROGRAM_STROKES)
+// the curves of one glyph: the edges of each stroke, or its curve and its hook
+#define FONT_BAKE_CURVES (FONT_PROGRAM_EDGES * FONT_PROGRAM_STROKES)
+
+_Static_assert(FONT_PROGRAM_EDGES >= 2u, "a stroke of the pen puts its curve and its hook in the room of its edges");
 
 _Static_assert(FONT_PROGRAM_STROKES <= FONT_INVERSE_MATRICES, "the rasterizer holds the matrix of each stroke");
 
@@ -150,8 +152,8 @@ EMBED_INLINE float font_length_of(const FontBakeCtx *args)
         // a step is at most FONT_BAKE_STEPS, which a float holds whole
         EMBED_CALL(font_path_point, FontBakeCtx, .stroke = stroke, .at = (float)step / (float)FONT_BAKE_STEPS,
                    .point_out = point, .way_out = way);
-        length += arith_hypot_f32(args->place.scale_x * (point[0] - before[0]),
-                                  args->place.scale_y * (point[1] - before[1]));
+        length +=
+            arith_hypot_f32(args->place.scale_x * (point[0] - before[0]), args->place.scale_y * (point[1] - before[1]));
         before[0] = point[0];
         before[1] = point[1];
     }
@@ -185,8 +187,9 @@ EMBED_INLINE void font_hook_made(const FontHookCtx *args)
 }
 
 // One stroke as one curve, put after the glyph's curves with the matrix of its place. A whole stroke with a hook puts
-// its hook after it. The stroke takes the next number of the order of the program. A walk that measures puts the
-// stroke's length at its number, and draws nothing
+// its hook after it. A whole stroke with an outline puts its edges in place of its curve, and the pen does not change
+// them. A part of a stroke draws with its pen. The stroke takes the next number of the order of the program. A walk
+// that measures puts the stroke's length at its number, and draws nothing
 EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
 {
     FontMade *const made = args->made;
@@ -216,6 +219,28 @@ EMBED_INLINE void font_stroke_made(const FontBakeCtx *args)
     matrix[3] = -args->pixels_a_unit * args->place.scale_y;
     matrix[4] = args->pixels_a_unit * args->place.dx;
     matrix[5] = -args->pixels_a_unit * args->place.dy;
+    if ((share >= 1.0f) && (stroke->edges > 0u))
+    {
+        for (unsigned int at = 0u; at < stroke->edges; at += 1u)
+        {
+            const FontEdge *const edge = &args->program->edge[stroke->edge_first + at];
+            FontInverseCurve *const outline = &s_curve[made->curves];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = outline, .val = 0, .bytes = sizeof(*outline));
+            outline->degree = (edge->kind == FONT_STROKE_CUBIC) ? 3u : ((edge->kind == FONT_STROKE_QUAD) ? 2u : 1u);
+            for (unsigned int control = 0u; control < 4u; control += 1u)
+            {
+                // a coordinate is within twice FONT_PROGRAM_EM_MAX of 0, which a float holds whole
+                outline->x[control] = (float)edge->x[control];
+                outline->y[control] = (float)edge->y[control];
+            }
+            outline->end = 1.0f;
+            outline->outline = 1u;
+            outline->matrix = made->matrices;
+            made->curves += 1u;
+        }
+        made->matrices += 1u;
+        return;
+    }
     FontInverseCurve *const curve = &s_curve[made->curves];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .val = 0, .bytes = sizeof(*curve));
     curve->degree = (stroke->kind == FONT_STROKE_CUBIC) ? 3u : ((stroke->kind == FONT_STROKE_QUAD) ? 2u : 1u);
@@ -271,9 +296,9 @@ static void font_glyph_made(const FontBakeCtx *args)
         }
         if (own < glyph->stroke_count)
         {
-            EMBED_CALL(font_stroke_made, FontBakeCtx, .stroke = &program->stroke[glyph->stroke_first + own],
-                       .made = args->made, .place = args->place, .pixels_a_unit = args->pixels_a_unit,
-                       .pen = args->pen);
+            EMBED_CALL(font_stroke_made, FontBakeCtx, .program = program,
+                       .stroke = &program->stroke[glyph->stroke_first + own], .made = args->made, .place = args->place,
+                       .pixels_a_unit = args->pixels_a_unit, .pen = args->pen);
         }
     }
 }

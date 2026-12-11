@@ -131,6 +131,21 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
         TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(FONT_BASE, font_program_coded(&program, s_built[each]),
                                            "a character of strokes has a glyph");
     }
+    // The font bakes whole. Sweat, U+6C57, places the three strokes of water on its left, then the three strokes of
+    // its right side. Its order gives the six strokes from 1 to 6
+    const unsigned long long bytes = EMBED_CALL(font_bake_table.bytes, FontBakeCfg, .program = &program, .pixels = 16u);
+    FontSheet sheet;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .budget = bytes, .owner = g_cli_plugins_owner, .sheet_out = &sheet));
+    FontSheetGlyph glyph;
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x6c57u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(6u, glyph.pieces);
+    for (unsigned int piece = 0u; piece < 6u; piece += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT8(piece + 1u, glyph.piece[piece]);
+    }
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 

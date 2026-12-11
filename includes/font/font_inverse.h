@@ -23,6 +23,9 @@ typedef struct FontInverseCfg FontInverseCfg;
 // path from its start to `end`, a share from 0 to 1. Where `sweep` is 1, the width goes down to nothing over the last
 // quarter of the path. A fill uses none of these four.
 //
+// Where `outline` is 1, the curve is an edge of a closed outline in a draw of strokes. The edges of the draw then fill
+// by the nonzero rule, and the cover is the greater of the fill and of the strokes.
+//
 // The draw puts the pixel box of the curve in `box` and the extremum of its pixel y in `split`
 typedef struct
 {
@@ -34,6 +37,7 @@ typedef struct
     float half_to;
     float end;
     unsigned int sweep;
+    unsigned int outline;
     float split;
     float box[4];
 } FontInverseCurve;

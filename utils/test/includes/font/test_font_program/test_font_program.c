@@ -228,10 +228,46 @@ void test_a_component_takes_one_scale_for_both_or_a_scale_across_and_a_scale_dow
     TEST_ASSERT_EQUAL_INT(40, s_program.use[1].scale_y);
     TEST_ASSERT_EQUAL_INT(100, s_program.use[2].scale_x);
     TEST_ASSERT_EQUAL_INT(100, s_program.use[2].scale_y);
-    TEST_ASSERT_EQUAL_UINT(FONT_WORDS, read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 50 50\nend\n",
-                                                 &line));
-    TEST_ASSERT_EQUAL_UINT(FONT_RANGE, read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 0\nend\n",
-                                                  &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_WORDS,
+                           read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 50 50\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_RANGE,
+                           read_text("font a\nglyph y\ndot 0 0\nend\nglyph x\nuse y 0 0 50 0\nend\n", &line));
+}
+
+void test_the_edges_after_a_stroke_are_its_outline(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text("font a\nglyph x\nline 0 0 9 0\nline 0 5 9 5\n"
+                                                "edge line 0 4 9 4\nedge quad 9 4 12 5 9 6\n"
+                                                "edge cubic 9 6 6 7 3 7 0 6\nedge line 0 6 0 4\nend\n",
+                                                &line));
+    TEST_ASSERT_EQUAL_UINT(4u, s_program.edges);
+    TEST_ASSERT_EQUAL_UINT(0u, s_program.stroke[0].edges);
+    TEST_ASSERT_EQUAL_UINT(4u, s_program.stroke[1].edges);
+    TEST_ASSERT_EQUAL_UINT(0u, s_program.stroke[1].edge_first);
+    TEST_ASSERT_EQUAL_UINT(FONT_STROKE_QUAD, s_program.edge[1].kind);
+    TEST_ASSERT_EQUAL_INT(12, s_program.edge[1].x[1]);
+    TEST_ASSERT_EQUAL_UINT(FONT_STROKE_CUBIC, s_program.edge[2].kind);
+    TEST_ASSERT_EQUAL_INT(7, s_program.edge[2].y[2]);
+}
+
+// the edge of one line, eight times
+#define TEST_EDGES_EIGHT                                                                                               \
+    "edge line 0 0 1 1\nedge line 0 0 1 1\nedge line 0 0 1 1\nedge line 0 0 1 1\nedge line 0 0 1 1\n"                  \
+    "edge line 0 0 1 1\nedge line 0 0 1 1\nedge line 0 0 1 1\n"
+
+void test_an_edge_with_no_stroke_an_unknown_edge_and_too_many_edges_are_refused(void)
+{
+    unsigned int line = 0u;
+    TEST_ASSERT_EQUAL_UINT(FONT_EDGE_ALONE, read_text("font a\nglyph x\nedge line 0 0 1 1\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(3u, line);
+    TEST_ASSERT_EQUAL_UINT(FONT_UNKNOWN, read_text("font a\nglyph x\nline 0 0 9 9\nedge arc 0 0 1 1\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(FONT_WORDS, read_text("font a\nglyph x\nline 0 0 9 9\nedge quad 0 0 1 1\nend\n", &line));
+    TEST_ASSERT_EQUAL_UINT(
+        FONT_STROKES_MANY,
+        read_text("font a\nglyph x\nline 0 0 9 9\n" TEST_EDGES_EIGHT TEST_EDGES_EIGHT TEST_EDGES_EIGHT TEST_EDGES_EIGHT
+                  "edge line 0 0 1 1\nend\n",
+                  &line));
 }
 
 void test_two_glyphs_of_one_name_or_one_character_are_refused(void)
@@ -387,6 +423,36 @@ void test_a_frame_draws_the_strokes_before_it_and_part_of_its_own(void)
         EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = &s_program, .pixels = 32u);
     TEST_ASSERT_EQUAL_UINT(FONT_NO_CELL, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed - 1ULL));
     TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_drawn(0x5341u, "", 0u, 0u, 100u, needed));
+}
+
+// the pixels of s_frame with at least half their cover, and the pixels with all of it
+static unsigned int frame_covered(unsigned char least)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < sizeof(s_frame); at += 1u)
+    {
+        count += (s_frame[at] >= least) ? 1u : 0u;
+    }
+    return count;
+}
+
+void test_a_whole_stroke_with_an_outline_fills_its_exact_shape_and_a_part_draws_its_pen(void)
+{
+    unsigned int line = 0u;
+    // a square of 16 pixels at 32 pixels, its corners sharp, on a stroke of a thin pen
+    TEST_ASSERT_EQUAL_UINT(FONT_READ,
+                           read_text("font a\nem 1000\nbaseline 1000\ncategory wide U+4E00..U+9FFF\nwidth 2\nend\n"
+                                     "glyph box U+53E3\nline 250 500 750 500 w 10\nedge line 250 250 750 250\n"
+                                     "edge line 750 250 750 750\nedge line 750 750 250 750\n"
+                                     "edge line 250 750 250 250\nend\n",
+                                     &line));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", FONT_PROGRAM_STROKES, 0u));
+    TEST_ASSERT_UINT_WITHIN(16u, 256u, frame_covered(128u));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(196u, frame_covered(255u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame, .val = 0, .bytes = sizeof(s_frame));
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, frame_of(0x53e3u, "", 0u, 500u));
+    TEST_ASSERT_LESS_THAN_UINT(16u, frame_covered(128u));
 }
 
 void test_a_frame_past_the_last_stroke_draws_the_whole_glyph(void)

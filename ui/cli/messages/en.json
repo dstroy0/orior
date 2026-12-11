@@ -1618,6 +1618,7 @@
     "plugins-font.order": "an order array is not a permutation of the strokes",
     "plugins-font.past-bound": "{count} font plugins not loaded, past the limit of {bound}",
     "plugins-font.pixels": "the height passes its bounds",
+    "plugins-font.edge-alone": "an edge has no stroke before it in its glyph",
     "plugins-font.range": "a number is past its range, or a step lies on one axis",
     "plugins-font.refused": "{id}:{line}: {reason}",
     "plugins-font.refused-whole": "{id}: {reason}",

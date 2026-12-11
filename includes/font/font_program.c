@@ -69,6 +69,7 @@ typedef struct
     unsigned int categories;
     unsigned int glyphs;
     unsigned int strokes;
+    unsigned int edges;
     unsigned int uses;
     unsigned int orders;
     unsigned int ranges;
@@ -387,6 +388,67 @@ EMBED_INLINE unsigned int font_stroke_read(const FontReadCtx *args)
         glyph->strokes += 1u;
     }
     reader->strokes += 1u;
+    return FONT_READ;
+}
+
+// An edge of the outline of the last stroke of the glyph of the block: `edge`, its kind and its points. The kind is a
+// line, a quadratic curve or a cubic curve. The edges of a stroke close its outline, and the nonzero rule gives its
+// inside. The count counts it, and the fill writes it after the stroke's other edges
+EMBED_INLINE unsigned int font_edge_read(const FontReadCtx *args)
+{
+    FontReader *const reader = args->reader;
+    static const char *const s_kinds[3] = {"line", "quad", "cubic"};
+    static const unsigned int s_points[3] = {2u, 3u, 4u};
+    if (args->count < 2u)
+    {
+        return FONT_WORDS;
+    }
+    const unsigned int kind =
+        EMBED_CALL(font_word_among, FontReadCtx, .word = &args->words[1], .names = s_kinds, .names_count = 3u);
+    if (kind == 3u)
+    {
+        return FONT_UNKNOWN;
+    }
+    const unsigned int points = s_points[kind];
+    if (args->count != 2u + (2u * points))
+    {
+        return FONT_WORDS;
+    }
+    FontEdge edge;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &edge, .val = 0, .bytes = sizeof(edge));
+    edge.kind = kind;
+    for (unsigned int point = 0u; point < points; point += 1u)
+    {
+        unsigned int answer =
+            EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[2u + (2u * point)],
+                       .low = -FONT_PROGRAM_REACH, .high = FONT_PROGRAM_REACH, .value_out = &edge.x[point]);
+        answer = (answer == FONT_READ)
+                     ? EMBED_CALL(font_word_number, FontReadCtx, .word = &args->words[3u + (2u * point)],
+                                  .low = -FONT_PROGRAM_REACH, .high = FONT_PROGRAM_REACH, .value_out = &edge.y[point])
+                     : answer;
+        if (answer != FONT_READ)
+        {
+            return answer;
+        }
+    }
+    if (reader->pass == FONT_PASS_FILL)
+    {
+        FontProgram *const program = reader->program;
+        const FontGlyph *const glyph = &program->glyph[reader->glyph];
+        if (glyph->stroke_count == 0u)
+        {
+            return FONT_EDGE_ALONE;
+        }
+        FontStroke *const stroke = &program->stroke[reader->strokes - 1u];
+        if (stroke->edges >= FONT_PROGRAM_EDGES)
+        {
+            return FONT_STROKES_MANY;
+        }
+        stroke->edge_first = (stroke->edges == 0u) ? reader->edges : stroke->edge_first;
+        stroke->edges += 1u;
+        program->edge[reader->edges] = edge;
+    }
+    reader->edges += 1u;
     return FONT_READ;
 }
 
@@ -971,6 +1033,11 @@ EMBED_INLINE unsigned int font_statement(const FontReadCtx *args)
         {
             return EMBED_CALL(font_use_read, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
         }
+        if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "edge"))
+        {
+            return EMBED_CALL(font_edge_read, FontReadCtx, .reader = reader, .words = args->words,
+                              .count = args->count);
+        }
         return EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "order")
                    ? EMBED_CALL(font_order_read, FontReadCtx, .reader = reader, .words = args->words,
                                 .count = args->count)
@@ -1128,7 +1195,7 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
     const FontReader *const reader = args->reader;
     FontProgram *const program = reader->program;
     unsigned char *const base = (unsigned char *)program->cell;
-    const unsigned long long sizes[13] = {(unsigned long long)reader->glyphs * sizeof(FontGlyph),
+    const unsigned long long sizes[14] = {(unsigned long long)reader->glyphs * sizeof(FontGlyph),
                                           (unsigned long long)reader->strokes * sizeof(FontStroke),
                                           (unsigned long long)reader->uses * sizeof(FontUse),
                                           (unsigned long long)reader->orders * sizeof(FontOrder),
@@ -1140,10 +1207,11 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
                                           (unsigned long long)reader->named * sizeof(FontNameKey),
                                           (unsigned long long)reader->coded * sizeof(FontCodeKey),
                                           (unsigned long long)reader->categories * sizeof(FontCategory),
-                                          (unsigned long long)reader->categories * sizeof(FontNameKey)};
-    unsigned long long place[13];
+                                          (unsigned long long)reader->categories * sizeof(FontNameKey),
+                                          (unsigned long long)reader->edges * sizeof(FontEdge)};
+    unsigned long long place[14];
     unsigned long long at = 0ULL;
-    for (unsigned int table = 0u; table < 13u; table += 1u)
+    for (unsigned int table = 0u; table < 14u; table += 1u)
     {
         place[table] = at;
         at += (sizes[table] + 7ULL) & ~7ULL;
@@ -1169,6 +1237,7 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
         program->by_code = (FontCodeKey *)(void *)(base + place[10]);
         program->category = (FontCategory *)(void *)(base + place[11]);
         program->by_category = (FontNameKey *)(void *)(base + place[12]);
+        program->edge = (FontEdge *)(void *)(base + place[13]);
     }
     *args->bytes_out = at;
     return at + room + 8ULL;
@@ -1444,6 +1513,7 @@ unsigned int font_program_read(const FontProgramCfg *args)
     (void)EMBED_CALL(font_tables_placed, FontReadCtx, .reader = &reader, .bytes_out = &tables);
     program->glyphs = reader.glyphs;
     program->strokes = reader.strokes;
+    program->edges = reader.edges;
     program->uses = reader.uses;
     program->orders = reader.orders;
     program->ranges = reader.ranges;

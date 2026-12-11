@@ -16,7 +16,7 @@
 #include "plugins.h"
 
 // The message of each answer of the font program that refuses it, at the place of its answer
-static const char *const s_font_reasons[FONT_PIXELS + 1u] = {
+static const char *const s_font_reasons[FONT_EDGE_ALONE + 1u] = {
     [FONT_NO_CELL] = "plugins-font.no-cell",
     [FONT_TOO_LARGE] = "plugins-font.too-large",
     [FONT_NOT_TEXT] = "plugins-font.not-text",
@@ -36,6 +36,7 @@ static const char *const s_font_reasons[FONT_PIXELS + 1u] = {
     [FONT_BLOCK] = "plugins-font.block",
     [FONT_BUDGET] = "plugins-font.budget",
     [FONT_PIXELS] = "plugins-font.pixels",
+    [FONT_EDGE_ALONE] = "plugins-font.edge-alone",
 };
 
 // The programs of the last load, their keys on the comms layer, and their count. The process owns them
@@ -59,8 +60,8 @@ typedef struct
 // The refusal of the font `id` for the answer `reason` put on `err_msg`, with the line `line` where it is not 0
 EMBED_INLINE void font_refused(const PluginsFontCtx *args)
 {
-    const char *const reason =
-        ((args->reason <= FONT_PIXELS) && (s_font_reasons[args->reason] != NULL)) ? s_font_reasons[args->reason] : "";
+    const int named = (args->reason <= FONT_EDGE_ALONE) && (s_font_reasons[args->reason] != NULL);
+    const char *const reason = named ? s_font_reasons[args->reason] : "";
     const unsigned long long line = args->line;
     cli_message_put(&(CliMessageCfg){.id = (args->line != 0u) ? "plugins-font.refused" : "plugins-font.refused-whole",
                                      .out = args->err_msg,

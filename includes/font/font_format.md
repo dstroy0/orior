@@ -25,6 +25,7 @@ character of a range is not past the last.
 | bytes of a source | 127 |
 | strokes of one glyph, with its components | 64 |
 | depth of components inside components | 8 |
+| edges of the outline of one stroke | 32 |
 | em, in design units | 16 to 4096 |
 | height of a bake, in pixels | 4 to 256 |
 
@@ -124,6 +125,9 @@ A glyph block holds its strokes, its components and its order.
 | `quad x0 y0 cx cy x1 y1` | a stroke along a quadratic curve |
 | `cubic x0 y0 cx0 cy0 cx1 cy1 x1 y1` | a stroke along a cubic curve |
 | `dot x y` | a dot as wide as the pen |
+| `edge line x0 y0 x1 y1` | a straight edge of the outline of the stroke before it |
+| `edge quad x0 y0 cx cy x1 y1` | an edge of the outline along a quadratic curve |
+| `edge cubic x0 y0 cx0 cy0 cx1 cy1 x1 y1` | an edge of the outline along a cubic curve |
 | `use <glyph> <dx> <dy>` | the strokes of a glyph before this one, moved |
 | `use <glyph> <dx> <dy> <scale>` | the same, at a scale in percent from 1 to 1000 |
 | `use <glyph> <dx> <dy> <across> <down>` | the same, at a scale across and a scale down, each in percent from 1 to 1000 |
@@ -132,6 +136,21 @@ A glyph block holds its strokes, its components and its order.
 A stroke can end with two options. `w <width>` gives the pen one width, and `w <from> <to>` gives a width at the
 start and a width at the end. `tip stop`, `tip hook` or `tip sweep` gives the end of the stroke. A stop ends round, a
 hook turns back to the right side, and a sweep goes down to a point.
+
+A stroke can have an outline: the `edge` statements after it, up to the next stroke. The edges close the exact shape
+of the stroke, and the nonzero rule gives its inside. A stroke with an outline draws its outline, and the pen does not
+change it. Its path still gives its place in the order, its codes and its length.
+
+```
+glyph one U+4E00
+line 80 480 920 480
+edge line 80 460 860 460
+edge line 860 460 900 420
+edge line 900 420 960 500
+edge line 960 500 80 500
+edge line 80 500 80 460
+end
+```
 
 A component is a glyph that comes earlier in the file. Thus the components make no cycle, and each bake ends. The
 strokes of a component come before the strokes of the glyph that follow its `use`.
@@ -192,9 +211,11 @@ gives the size of the room.
 
 A frame draws its glyph as its order array teaches it, for a stroke of the order and a share of that stroke in
 thousandths. The strokes before that stroke are whole, and the frame draws no stroke after it. The pen draws the
-stroke itself along its path, as far as the share of its length goes. A round end shows where the pen is. Pieces that
-the order joins go as one stroke, one piece after the other. A frame past the last stroke draws the whole glyph, and
-the window draws its text with that frame.
+stroke itself along its path, as far as the share of its length goes. A round end shows where the pen is. A whole
+stroke with an outline draws its outline.
+
+Pieces that the order joins go as one stroke, one piece after the other. A frame past the last stroke draws the whole
+glyph, and the window draws its text with that frame.
 
 ## The pen face of the window
 
@@ -239,9 +260,10 @@ width of a range of characters, and the font file sets every width.
 | `FONT_NAME_UNKNOWN` | a component, a rule or a form names no glyph |
 | `FONT_LATER` | a component comes after the glyph that uses it |
 | `FONT_DEEP` | the components pass their depth |
-| `FONT_STROKES_MANY` | a glyph passes 64 strokes |
+| `FONT_STROKES_MANY` | a glyph passes 64 strokes, or a stroke passes 32 edges |
 | `FONT_ORDER` | an order array is not a permutation of the strokes |
 | `FONT_LAYER_ONLY` | a layer names a glyph that the base does not have |
 | `FONT_BLOCK` | a block stays open, or `end` comes at the top |
 | `FONT_BUDGET` | the sheet passes its budget |
 | `FONT_PIXELS` | the height passes its bounds |
+| `FONT_EDGE_ALONE` | an edge has no stroke before it in its glyph |

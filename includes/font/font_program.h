@@ -21,7 +21,8 @@ typedef struct FontBakeCfg FontBakeCfg;
 typedef struct FontSheetCfg FontSheetCfg;
 
 // The bounds of a program. The bytes of a file, of a statement, of a name, of a locale tag and of a source. Then the
-// words of a statement, the strokes of one glyph after its components, and the depth of components inside components
+// words of a statement, the strokes of one glyph after its components, and the depth of components inside components.
+// Last, the edges of the outline of one stroke
 #define FONT_PROGRAM_BYTES (1ULL << 26u)
 #define FONT_PROGRAM_STATEMENT 1024u
 #define FONT_PROGRAM_NAME 32u
@@ -30,6 +31,7 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_PROGRAM_WORDS 24u
 #define FONT_PROGRAM_STROKES 64u
 #define FONT_PROGRAM_DEPTH 8u
+#define FONT_PROGRAM_EDGES 32u
 
 // the bounds of the em in design units, and of the cell height of a bake in pixels
 #define FONT_PROGRAM_EM_MIN 16
@@ -93,9 +95,11 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_BLOCK 18u
 #define FONT_BUDGET 19u
 #define FONT_PIXELS 20u
+#define FONT_EDGE_ALONE 21u
 
 // One stroke: its kind, and its points in design units, from its start through its controls to its end. Then the pen's
-// width at its start and at its end, and its tip
+// width at its start and at its end, and its tip. Last, its outline: its first edge in the program's edges, and the
+// count of its edges. A stroke with no edges draws with its pen
 typedef struct
 {
     unsigned int kind;
@@ -104,7 +108,18 @@ typedef struct
     int width_from;
     int width_to;
     unsigned int tip;
+    unsigned int edge_first;
+    unsigned int edges;
 } FontStroke;
+
+// One edge of the outline of a stroke: its kind, a line, a quadratic curve or a cubic curve, and its points in design
+// units
+typedef struct
+{
+    unsigned int kind;
+    int x[4];
+    int y[4];
+} FontEdge;
 
 // A component in a glyph: the glyph that it places, and its place among the glyph's strokes. Then its move in design
 // units, and its scale across and its scale down, each in percent
@@ -235,6 +250,8 @@ typedef struct
     unsigned int glyphs;
     FontStroke *stroke;
     unsigned int strokes;
+    FontEdge *edge;
+    unsigned int edges;
     FontUse *use;
     unsigned int uses;
     FontOrder *order;
