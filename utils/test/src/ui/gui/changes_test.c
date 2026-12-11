@@ -305,9 +305,11 @@ int program_main(int word_count, char **words)
                           .row = deep_row, .x = deep_rect.x + 10, .open_out = &open) &&
                   row_with_name("deep.txt", &deep) && !deep.taken && row_with_name("fresh.txt", &fresh) && fresh.taken,
               "a press on the deeper file's box leaves it out of the commit, the other file taken");
-    const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root);
+    // the commit through the message box's key, Ctrl+Enter, which the window names Mod+Enter
+    const int keyed = table->key(&(GuiPaneCfg){.table = table, .pane = &pane, .root = s_root, .name = "Mod+Enter"});
+    const int committed = keyed && (EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u);
     (void)EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
-    cli_check(committed, committed ? "Commit commits the file taken" : refusal);
+    cli_check(committed, committed ? "Ctrl+Enter in the message box commits the file taken" : refusal);
     cli_check((EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u) && row_with_name("deep.txt", &deep) &&
                   !deep.taken,
               "the file left out is alone in the list, left out still");

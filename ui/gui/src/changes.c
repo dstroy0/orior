@@ -431,7 +431,7 @@ static int changes_key(const GuiPaneCfg *args)
         args->pane->keys = 0;
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Ctrl+Enter", .cap = 16ULL}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL}))
     {
         EMBED_CALL(changes_committed, ChangesCtx, .pane = args, .which = CLI_CHANGES_COMMIT);
         return 1;

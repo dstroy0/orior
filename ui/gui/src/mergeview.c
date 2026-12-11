@@ -599,7 +599,7 @@ static unsigned int mergeview_key(const GuiWorkCfg *args)
     static const char *const s_edits[5] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab"};
     const int writing = EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) != CLI_MERGE_NONE;
     if (writing && (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ||
-                    cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Ctrl+Enter", .cap = 16ULL})))
+                    cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL})))
     {
         EMBED_CALL(cli_merge.done, CliMergeCfg, .at = 0u);
         return GUI_WORK_TAKEN;
