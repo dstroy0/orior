@@ -7,12 +7,15 @@
 # The merge puts the glyphs into a font, in its base or as forms of a layer.
 #
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
-# their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap and the
-# replace repair a font in place. The view draws glyphs with their pieces and strokes numbered for a review.
+# their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap, the
+# replace and the edit repair a font in place. The view draws glyphs with their pieces and strokes numbered for a
+# review. Its grid gives the points of the frame of each glyph for an edit.
 #
 # The steps are `capture`, `seed`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`, `trim`, `swap`,
-# `replace` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and `--help` after a step gives its
-# arguments.
+# `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and `--help` after a step
+# gives its arguments.
+#
+# Each line of the file of an edit is `piece <glyph> <number> <kind> <points>` or `order <glyph> <strokes>`.
 #
 # The run does the capture, the fit, the trace and the check in the folder <work>: the crops in <work>/crops, then
 # <work>/fitted.pen, <work>/traced.pen and <work>/check.png. Each step that works in parallel takes --procs
@@ -91,11 +94,15 @@ def main():
     one = steps.add_parser("replace")
     one.add_argument("target")
     one.add_argument("blocks")
+    one = steps.add_parser("edit")
+    one.add_argument("font")
+    one.add_argument("edits", help="a file of piece and order lines")
     one = steps.add_parser("view")
     one.add_argument("font")
     one.add_argument("sheet")
     one.add_argument("glyphs", nargs="+")
     one.add_argument("--crops", help="the folder of crops, for the print under each glyph")
+    one.add_argument("--grid", action="store_true", help="a line each 100 units of the frame of the glyph")
     args = parser.parse_args()
     if args.step == "capture":
         print(len(capture.capture(args.spec, args.crops, args.procs, args.grids)), "areas")
@@ -136,8 +143,11 @@ def main():
         print("\n".join(repair.swap(args.font, jobs)))
     elif args.step == "replace":
         print("%d replaced %d added" % repair.replace(args.target, args.blocks))
+    elif args.step == "edit":
+        edits = [raw.split() for raw in open(args.edits, encoding="utf-8") if raw.split()]
+        print("\n".join(repair.edit(args.font, edits)))
     else:
-        print(view.view(args.font, args.sheet, args.glyphs, args.crops), "glyphs")
+        print(view.view(args.font, args.sheet, args.glyphs, args.crops, args.grid), "glyphs")
 
 
 if __name__ == "__main__":

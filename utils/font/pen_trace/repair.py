@@ -13,6 +13,9 @@
 #
 # The replace puts each glyph block of a file of blocks in the place of the block of the same name. A block with no
 # match goes in at the end. Then each component goes in before the first block that uses it.
+#
+# The edit gives pieces new kinds and points in the frame of their glyph, and glyphs new base orders. A component
+# of one use that an edit takes past the frame of the fit then takes a place that holds each of its points.
 from multiprocessing import Pool
 
 import numpy as np
@@ -26,6 +29,8 @@ import pen
 
 # the units past the half width of a piece of another stroke where a point of a stroke is still on that piece
 NEAR = 8.0
+# the bounds in its own frame that the fit keeps each point of a component in
+FRAME = (-100.0, 1100.0)
 
 
 def renumbered(words, keep):
@@ -243,6 +248,99 @@ def swap(path, jobs):
         raise SystemExit("no glyph with an order: " + " ".join(sorted(jobs)))
     open(path, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
     return changed
+
+
+def moved(values, old, new):
+    # The points of a piece or an edge in the frame of the place `old`, given in the frame of the place `new`
+    out = []
+    for at, value in enumerate(values):
+        axis = at % 2
+        out.append(str(int(round((old[axis] + old[2 + axis] * value - new[axis]) / new[2 + axis]))))
+    return out
+
+
+def widths(rest, ratio):
+    # The words after the points of a piece, with its two widths times `ratio`
+    out = list(rest)
+    if "w" in out:
+        at = out.index("w") + 1
+        while at < len(out) and at <= out.index("w") + 2 and pen.is_number(out[at]):
+            out[at] = str(max(1, int(round(float(out[at]) * ratio))))
+            at += 1
+    return out
+
+
+def placed_again(name, comp, lines):
+    # The component `comp` of the glyph `name` takes the place that maps the box of its points onto 0 to 1000 of its
+    # own frame. Its points, edges and widths keep their places in the glyph.
+    uses = [w for block in lines.values() for w in block if w and w[0] == "use" and w[1] == comp]
+    at = next((at for at, w in enumerate(lines[name]) if w and w[0] == "use" and w[1] == comp), None)
+    if len(uses) != 1 or at is None:
+        raise SystemExit("%s: %s passes its frame, and only a component of one use in the glyph moves" % (name, comp))
+    old = pen.place_of(lines[name][at])
+    points = [v for piece in pen.pieces_of(name, lines) if piece["owner"] == comp for v in piece["coords"]]
+    xs, ys = points[0::2], points[1::2]
+    dx, dy = int(np.floor(min(xs))), int(np.floor(min(ys)))
+    sx = max(1, int(np.ceil((max(xs) - dx) / 10.0)))
+    sy = max(1, int(np.ceil((max(ys) - dy) / 10.0)))
+    new = (dx, dy, sx / 100.0, sy / 100.0)
+    ratio = ((old[2] * old[3]) / (new[2] * new[3])) ** 0.5
+    for line_at, words in enumerate(lines[comp]):
+        if words and words[0] in pen.COUNT:
+            n = pen.COUNT[words[0]]
+            lines[comp][line_at] = [words[0]] + moved([float(v) for v in words[1:1 + n]], old, new) + widths(
+                words[1 + n:], ratio)
+        elif words and words[0] == "edge":
+            lines[comp][line_at] = words[:2] + moved([float(v) for v in words[2:]], old, new)
+    lines[name][at] = ["use", comp, str(dx), str(dy), str(sx), str(sy)]
+    return "%s %s placed at %s" % (name, comp, " ".join(lines[name][at][2:]))
+
+
+def edit(path, edits):
+    # Each edit is a piece or an order of one glyph. A piece edit gives a glyph, the number of a piece there, a kind
+    # and the points in the frame of the glyph. The piece takes the kind and the points in the frame of the block
+    # that owns it. Its widths and its tip stay. An order edit gives a glyph and the strokes of its base order, and
+    # they must hold the same pieces as before. A component with a point past FRAME then takes a new place.
+    head, blocks = pen.read(path)
+    lines = {block["name"]: block["lines"] for block in blocks}
+    report = []
+    past = []
+    for words in edits:
+        if words[0] == "order":
+            name, groups = words[1], words[2:]
+            at = next((at for at, w in enumerate(lines[name]) if w and w[0] == "order"), None)
+            if at is None:
+                raise SystemExit("%s has no order" % name)
+            old = sorted(n for group in pen.order_of(lines[name]) for n in group)
+            if old != sorted(n for group in pen.groups_of(groups) for n in group):
+                raise SystemExit("%s: the new order does not hold the pieces of the old order" % name)
+            tail = lines[name][at].index("source") if "source" in lines[name][at] else len(lines[name][at])
+            lines[name][at] = ["order"] + groups + lines[name][at][tail:]
+            report.append(" ".join(lines[name][at]))
+        elif words[0] == "piece":
+            name, number, kind = words[1], int(words[2]), words[3]
+            values = [float(v) for v in words[4:]]
+            if kind not in pen.COUNT or len(values) != pen.COUNT[kind]:
+                raise SystemExit("%s %d: a %s takes %d numbers" % (name, number, kind, pen.COUNT.get(kind, 0)))
+            piece = pen.pieces_of(name, lines)[number - 1]
+            local = moved(values, (0.0, 0.0, 1.0, 1.0), piece["place"])
+            owner = lines[piece["owner"]]
+            index = -1
+            for at, line in enumerate(owner):
+                if line and line[0] in pen.COUNT:
+                    index += 1
+                    if index == piece["index"]:
+                        owner[at] = [kind] + local + line[1 + pen.COUNT[line[0]]:]
+                        break
+            report.append("%s %d %s" % (name, number, " ".join(owner[at])))
+            if piece["owner"] != name and any(not FRAME[0] <= float(v) <= FRAME[1] for v in local):
+                past.append((name, piece["owner"]))
+        else:
+            raise SystemExit("an edit is a piece or an order: " + " ".join(words))
+    for name, comp in sorted(set(past)):
+        report.append(placed_again(name, comp, lines))
+    pen.write(path, head, blocks, lines)
+    return report
 
 
 def replace(target, blocks):

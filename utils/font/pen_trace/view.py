@@ -5,6 +5,8 @@
 # each stroke. On the fill, each piece is a line in the color of its stroke, with a dot at its end. The middle of the
 # piece shows the number of the piece and the number of its stroke. The head of each glyph gives its name, its count
 # of strokes and its order. With a folder of crops, the print of each glyph is gray, and it shows through the fill.
+#
+# With the grid, a blue line marks each GRID units of the frame of the glyph, with its value at the edge.
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -14,6 +16,8 @@ import pen
 
 SIDE = 560
 COLUMNS = 3
+# the step in units between two lines of the grid
+GRID = 100
 COLORS = ((200, 0, 0), (0, 130, 0), (0, 0, 220), (200, 120, 0), (150, 0, 150), (0, 140, 140), (100, 100, 0),
           (230, 60, 140), (60, 60, 60), (120, 70, 20), (0, 90, 200), (160, 60, 0), (90, 0, 160))
 
@@ -22,7 +26,7 @@ def tint(color):
     return tuple(int(255 - 0.45 * (255 - value)) for value in color)
 
 
-def tile_of(name, lines, folder, font):
+def tile_of(name, lines, folder, font, grid):
     if folder and capture.has_crop(folder, name):
         dark = capture.dark_of(folder, name)
         frame = capture.frame_of(folder, name)
@@ -50,6 +54,14 @@ def tile_of(name, lines, folder, font):
     # The fill multiplies the print, so that the gray of the print shows through the tint
     image = Image.fromarray((np.asarray(image, dtype=np.uint16) * np.asarray(fill) // 255).astype(np.uint8))
     drawing = ImageDraw.Draw(image)
+    if grid:
+        for value in range(-100, 1101, GRID):
+            (x, _), = at([(value, 0)])
+            (_, y), = at([(0, value)])
+            drawing.line([(x, 0), (x, image.size[1])], fill=(170, 200, 255), width=1)
+            drawing.line([(0, y), (image.size[0], y)], fill=(170, 200, 255), width=1)
+            drawing.text((x + 2, image.size[1] - 14), str(value), fill=(60, 90, 200), font=font)
+            drawing.text((image.size[0] - 34, y + 1), str(value), fill=(60, 90, 200), font=font)
     for number, piece in enumerate(pieces, 1):
         points = at(check.curve_points(piece["kind"], piece["coords"]))
         color = COLORS[(stroke_of.get(number, 1) - 1) % len(COLORS)]
@@ -64,14 +76,14 @@ def tile_of(name, lines, folder, font):
     return image
 
 
-def view(path, sheet, names, folder=None):
+def view(path, sheet, names, folder=None, grid=False):
     _, blocks = pen.read(path)
     lines = {block["name"]: block["lines"] for block in blocks}
     missing = [name for name in names if name not in lines]
     if missing:
         raise SystemExit("no such glyph: " + " ".join(missing))
     font = ImageFont.load_default(15)
-    tiles = [tile_of(name, lines, folder, font) for name in names]
+    tiles = [tile_of(name, lines, folder, font, grid) for name in names]
     width = max(tile.size[0] for tile in tiles)
     height = max(tile.size[1] for tile in tiles)
     columns = min(COLUMNS, len(tiles))
