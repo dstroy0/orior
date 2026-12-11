@@ -1836,138 +1836,153 @@ a thin vapor layer between two liquids as the first stage.
 
 ## Pfeiffer, Shahrooz, Tortora, Casciola, Holman, Salomir, Meloni and Ohl, arXiv:2306.01571v1
 
-*Heterogeneous cavitation from atomically smooth liquid--liquid interfaces.* Read in full from the
-text layer.
+*Heterogeneous cavitation from atomically smooth liquid--liquid interfaces.* A reader read all of it
+from the text layer, and checked the quotes against the paper's LaTeX source of v1 from arXiv.
 
 - Abstract. "Here, we present the finding of a so far unreported nucleation site, namely the
   atomically smooth interface between two immiscible liquids. The non-polar liquid of the two has
   a higher gas solubility and acts upon pressure reduction as a gas reservoir that accumulates at
   the interface."
-- Background. Few experiments reach the cavitation threshold of water predicted by classical
-  nucleation theory; "most experiments however suffer from a considerably lower threshold".
-- Experiment. Tension from a Lamb-type wave in a gap of 3 to 5 µm of water holding droplets of a
-  perfluorocarbon. "Bubbles are mostly nucleated along the PFC/water interface." A droplet can
-  nucleate more than once and is not used up.
-- Simulation. Water and perfluorocarbon slabs with dissolved nitrogen at $-20$ MPa: the nitrogen
-  gathers at the interface, the two liquids separate there, and "no gas bubbles are formed in the
-  PFC bulk" at 1 bar.
-- Conclusion. Nucleation at the interface needs a liquid of high gas solubility and its interface
-  with a second, immiscible liquid; "not only PFC droplets can induce cavitation, but any liquid
+- Background. Few experiments reach the cavitation threshold of water that classical nucleation
+  theory predicts. "Most experiments however suffer from a considerably lower threshold".
+- Experiment. A Lamb-type wave puts tension on a gap of 3 to 5 µm of water. The water holds
+  droplets of a perfluorocarbon. The authors find that "bubbles are mostly nucleated along the
+  PFC/water interface". A droplet can nucleate more than once, and the process does not use it up.
+- Simulation. Water and perfluorocarbon slabs, with dissolved nitrogen at $-20$ MPa. The nitrogen
+  gathers at the interface, and the two liquids separate there. At 1 bar, "no gas bubbles are
+  formed in the PFC bulk".
+- Conclusion. Nucleation at the interface needs two things: a liquid of high gas solubility, and
+  its interface with a second liquid that does not mix with it.
+- Conclusion, any such liquid. "not only PFC droplets can induce cavitation, but any liquid
   immiscible with water that has also a high gas solubility."
 
 What changes. The author's addition to I13, the chemical and dissolved-gas difference. Under
-tension the vapor or gas starts at the boundary between two liquids and not in the bulk of
-either.
+tension the vapor or gas starts at the boundary between two liquids, and not in the bulk of either.
 
 ## Maquet, Darbois-Texier, Duchesne, Brandenbourger, Dorbolo, Sobac, Rednikov and Colinet, arXiv:1603.05821v2
 
-*Leidenfrost drops on a heated liquid pool.* Read in full from the text layer.
+*Leidenfrost drops on a heated liquid pool.* A reader read all of it from the text layer, and
+checked the quotes against the paper's LaTeX source of v2 from arXiv.
 
-- Abstract. "A volatile liquid drop placed at the surface of a non-volatile liquid pool warmer
-  than the boiling point of the drop can experience a Leidenfrost effect even for vanishingly
-  small superheats."
-- Section III A. Ethanol over silicone oil: the drop levitates on its vapor once the pool is above
-  78 °C, and "Observing the Leidenfrost effect for a superheat as low as ΔT = 1°C is a feat that is
-  never seen on a solid substrate". The drops are "highly mobile". On aluminum the Leidenfrost
-  point of ethanol is near 158 °C.
-- Section III B. For a 1.2 mm drop at a pool of 118 °C the vapor film is 57 µm at the center and
+- Abstract. The authors show that "a volatile liquid drop placed at the surface of a non-volatile
+  liquid pool warmer than the boiling point of the drop can experience a Leidenfrost effect even
+  for vanishingly small superheats."
+- Section III A. Ethanol over silicone oil. The drop levitates on its vapor once the pool is above
+  78 °C. The drops are "highly mobile". On aluminum, the Leidenfrost point of ethanol is near
+  158 °C.
+- Section III A, the superheat. "Observing the Leidenfrost effect for a superheat as low as
+  ΔT = 1°C is a feat that is never seen on a solid substrate".
+- Section III B. For a 1.2 mm drop on a pool at 118 °C, the vapor film is 57 µm at the center and
   18 µm at the neck.
-- Section IV B. No Leidenfrost drop was seen on oils of viscosity above 150 mPa s, which the
-  authors relate to convection in the pool that keeps the surface warm.
-- Conclusion. "Over a pool, a Leidenfrost state is possible as soon as the liquid of the pool is
-  just hotter than the drop boiling point, with no apparent Leidenfrost threshold. This is at
-  least partly due to the fact that a liquid substrate has no roughness unlike the solid ones."
+- Section IV B. The authors saw no Leidenfrost drop on oils of viscosity above 150 mPa s. They
+  relate it to convection in the pool that keeps the surface warm.
+- Conclusion. The authors showed that "over a pool, a Leidenfrost state is possible as soon as the
+  liquid of the pool is just hotter than the drop boiling point, with no apparent Leidenfrost
+  threshold".
+- Conclusion, the roughness. "This is at least partly due to the fact that a liquid substrate has
+  no roughness unlike the solid ones."
 
-What changes. I13, both halves and the addition. One liquid rides another on a cushion of vapor,
-mobile, at a step in temperature and composition between them, with a superheat near one kelvin.
-The drive here is heat and not shear.
+What changes. I13, both halves and the addition. One liquid rides another on a cushion of vapor. It
+is mobile, at a step in temperature and composition between them, with a superheat near one kelvin.
+Here heat drives it, and not shear.
 
 ## Koplik and Banavar, arXiv:cond-mat/0508612v2
 
-*Slip, immiscibility and boundary conditions at the liquid-liquid interface.* Read in full from
-the text layer.
+*Slip, immiscibility and boundary conditions at the liquid-liquid interface.* A reader read all of
+it from the text layer, and checked the quotes against the paper's LaTeX source of v2 from arXiv.
 
 - Abstract. "When the total liquid density near the interface drops significantly compared to the
   bulk values, the tangential velocity varies very rapidly there, and would appear discontinuous
   at continuum resolution. The value of this apparent slip is given by a Navier boundary
   condition."
 - Introduction. "It is difficult to imagine how two intermixed dense liquids could maintain
-  distinct molecular speeds", and that argument "might fail when interfacial mixing is poor and the
-  molecules of different species are spatially separated." For simple liquids they know of no
-  measurement or systematic computation of liquid-liquid slip; for polymer melts there is indirect
-  and direct evidence.
-- Method. Molecular dynamics of Couette and Poiseuille flow of two layers of Lennard-Jones chains.
-  The attraction between unlike atoms is set by $A_{12}$: $A_{12} = 0$ is immiscible, and the
-  Lorentz--Berthelot value $A_{12} = 0.97$ is partly miscible.
-- Results. In the miscible case the density varies monotonically across the interface and the
-  velocity is continuous. In the immiscible case the density dips at the interface, by
-  $\Delta = 0.66$ of the mean in the main example, and the velocity changes so fast there that at
-  continuum resolution it is a slip. The slip is the Navier condition $\Delta u = \kappa S$, with
-  $\kappa$ "approximately constant" for each pair of liquids, "independent of the flow
+  distinct molecular speeds".
+- Introduction, where the argument fails. That argument "might fail when interfacial mixing is
+  poor and the molecules of different species are spatially separated."
+- Introduction, the evidence. For simple liquids, the authors know of no measurement or systematic
+  computation of slip between liquids. For polymer melts there is indirect and direct evidence.
+- Method. Molecular dynamics of Couette and Poiseuille flow, with two layers of Lennard-Jones
+  chains. $A_{12}$ sets the attraction between unlike atoms. At $A_{12} = 0$ the liquids do not
+  mix. The Lorentz--Berthelot value, $A_{12} = 0.97$, makes them partly mix.
+- Results, the miscible case. Here the density varies monotonically across the interface, and the
+  velocity is continuous.
+- Results, the immiscible case. Here the density dips at the interface, by $\Delta = 0.66$ of the
+  mean in the main example. The velocity changes so fast there that, at continuum resolution, it is
+  a slip.
+- Results, the Navier condition. The slip is the Navier condition $\Delta u = \kappa S$. For each
+  pair of liquids, $\kappa$ is "approximately constant". It is "independent of the flow
   configuration and the value of the driving force."
 - Interaction strength. With $A_{12} = 0.2$ to $0.8$, "the apparent slip and the density dip were
-  found to decrease roughly linearly to zero from their values at $A_{12} = 0$".
-- Size. In argon units $\kappa \approx 10^{-5}$ m/(Pa s), "a value three orders of magnitude
-  larger than observed or inferred in polymer melts"; the authors suggest their interactions may
-  be too repulsive. A density dip is reported at the water/octane interface and not at the
-  water/carbon tetrachloride interface, by other simulations they cite.
+  found to decrease roughly linearly to zero from their values at $A_{12}=0$".
+- Size. In argon units, $\kappa \approx 10^{-5}$ m/(Pa s). That is "a value three orders of
+  magnitude larger than observed or inferred in polymer melts". The authors suggest that their
+  interactions may be too repulsive.
+- Size, other simulations. Other simulations that they cite report a density dip at the
+  water/octane interface, and none at the water/carbon tetrachloride interface.
 
 What changes. I14. The velocity jump at the interface between two liquids grows as the attraction
-between unlike molecules weakens, and vanishes as the liquids become miscible. The jump sits where
-the density dips: the two liquids hold apart at the interface. That gap is where I13's addition
-and I15 put a vapor film.
+between unlike molecules weakens. It goes to zero as the liquids mix. The jump sits where the
+density dips: the two liquids hold apart at the interface. In that gap, I13's addition and I15 put
+a vapor film.
 
 ## Komuro, Sukumaran, Sugimoto and Koyama, Rheologica Acta 53 (2014) 23--30
 
 *Slip at the interface between immiscible polymer melts I: method to measure slip.* Open access,
-doi:10.1007/s00397-013-0742-2. Read in full from the text layer.
+doi:10.1007/s00397-013-0742-2. A reader read all of it from the text layer.
 
 - Introduction. "Typically, two chemically different polymers are immiscible, and the distinct
   phases are separated by interfaces. At the interface between two phases, the chemically
   different chains are likely to be weakly entangled. If entanglements are the main source of
   adhesion between the two components, then poor interfacial adhesion can be expected at the
-  interface." As the stress at the interface rises, "one of the phases might slip with respect to
-  the other."
-- Method. Polypropylene coated with a thin sheath of polystyrene, of nearly equal viscosity,
-  extruded through capillaries of three diameters at 230 °C; the slip velocity at the interface
-  from a modified Mooney method, checked against the deviation from no-slip.
-- Results. Slip at the interface appears above a critical interfacial stress, at stresses "that
-  are significantly lower than the shear stress necessary for the onset of wall slip" near
-  $10^5$ Pa. The slip velocity is a power of the interfacial stress, with exponent near 3 at low
-  stress and near 2 above about $2\times10^4$ Pa. Their slip velocities are two to three times
-  those measured at 200 °C by others, which they attribute to temperature.
+  interface."
+- Introduction, the slip. As the stress at the interface rises, "one of the phases might slip with
+  respect to the other."
+- Method. Polypropylene with a thin sheath of polystyrene, of nearly equal viscosity, goes through
+  capillaries of three diameters at 230 °C. A modified Mooney method gives the slip velocity at the
+  interface. The deviation from no slip checks it.
+- Results. Slip at the interface starts above a critical interfacial stress. The stresses "are
+  significantly lower than the shear stress necessary for the onset of wall slip", near $10^5$ Pa.
+- Results, the power law. The slip velocity is a power of the interfacial stress. The exponent is
+  near 3 at low stress, and near 2 above about $2\times10^4$ Pa. Their slip velocities are two to
+  three times those that others measured at 200 °C. They give temperature as the cause.
 
-What changes. I14. Two liquids unlike enough not to mix slip on each other, measured, and at a
-lower stress than either slips on a wall. The source does not vary how unlike the two are.
+What changes. I14. Two liquids, unlike enough not to mix, slip on each other. The source measures
+it, at a lower stress than either needs to slip on a wall. The source does not vary how unlike the
+two are.
 
 ## Hutli and Nedeljković, FME Transactions 35 (2007) 113--119
 
 *Investigation of a submerged cavitating jet ...: Part one, the phenomenon, detection
-technique and sono-luminescence.* Read in full from the text layer.
+technique and sono-luminescence.* A reader read all of it from the text layer.
 
-- The rig. Water forced through nozzles of 0.4 to 0.6 mm into a chamber of water, at up to 450
-  bar upstream and 1 to 5 bar downstream, with the water temperature kept to within 1 °C. In the
-  cases shown the jet leaves at 147 to 191 m/s, with cavitation numbers from 0.0063 to 0.025.
+- The rig. Water goes through nozzles of 0.4 to 0.6 mm into a chamber of water, at up to 450 bar
+  upstream and 1 to 5 bar downstream. The water temperature stays within 1 °C.
+- The rig, the cases. In the cases shown, the jet leaves at 147 to 191 m/s, with cavitation
+  numbers from 0.0063 to 0.025.
 - Introduction, from the work it reviews. "The inception bubbles grew intensively in the shear
-  layer and developed into cloudlike coherent structures", and "the instabilities of the shear
-  layer caused the cloud cavitation structures to break off". Soyama and others report the clouds
-  shed periodically at 0.5 to 2 kHz.
-- Section 3. The jet is seen as white clouds of small bubbles in clusters along its length, its
-  surface "like rough surface". Its width, its reach and the number of bubbles grow as the
-  downstream pressure falls. "Along the jet path hundred thousands of bubbles are collapsing." Where
-  the jet reaches the wall it spreads over it as rings of bubbles.
-- Section 4. Light from collapsing bubbles is recorded as spots all along the jet, "from its
-  starting point until its end". The density of spots falls as the temperature of the water rises.
+  layer and developed into cloudlike coherent structures". Also, "the instabilities of the shear
+  layer caused the cloud cavitation structures to break off".
+- Introduction, the frequency. Soyama and others report that the clouds shed periodically, at 0.5
+  to 2 kHz.
+- Section 3. The jet shows as white clouds of small bubbles, in clusters along its length. Its
+  surface is "like rough surface". Its width, its reach and the number of bubbles grow as the
+  downstream pressure falls.
+- Section 3, the collapse. "Along the jet path hundred thousands of bubbles are collapsing." Where
+  the jet reaches the wall, it spreads over it as rings of bubbles.
+- Section 4. Light from bubbles that collapse shows as spots all along the jet, "from its starting
+  point until its end". The density of spots falls as the temperature of the water rises.
 - Conclusion. "The collapsing of bubbles takes place everywhere in the jet path."
 
 What changes.
 
-1. I15. Water moving through water at 150 to 190 m/s tears vapor out of the liquid at the boundary
-   between them, in the shear layer. What forms is clouds of bubbles that break off and collapse,
-   not a film the two sides slide on, and the source does not report a window of temperature or
-   composition for it.
-2. Propositions 17 and 18. At 156 m/s the contact heating of Proposition 18 is about 1.4 K, and the
-   cavitation numbers of 0.006 to 0.025 put the vapor at the pressure the flow lowers. The vapor in
-   this jet is torn out by tension, as the propositions expect, and not boiled out.
-3. I11 and I12. The light of collapsing bubbles appears in water torn by water alone, with no
-   sound field, and it dims as the water warms, as Barber and others report for single bubbles.
+1. I15. Water through water at 150 to 190 m/s tears vapor out of the liquid in the shear layer.
+2. I15, what forms. Clouds of bubbles form, break off and collapse. No film forms for the two sides
+   to slide on.
+3. I15, no window. The source reports no window of temperature or composition for it.
+4. Propositions 17 and 18. At 156 m/s, the contact heat of Proposition 18 is about 1.4 K.
+5. Propositions 17 and 18, the tension. The cavitation numbers of 0.006 to 0.025 put the vapor at
+   the pressure that the flow lowers. Tension tears this vapor out, as the propositions expect.
+6. I11 and I12. Bubbles that collapse give light in water that only water tears, with no sound
+   field.
+7. I11 and I12, the temperature. The light dims as the water gets warmer, as Barber and others
+   report for single bubbles.
