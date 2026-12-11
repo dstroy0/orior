@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // utf8.h: a text of UTF-8 read character by character, and walked by a set of bytes. It gives the character at a place
-// and the one before a place, each with its bytes. A byte that starts no character reads as a character of its own
-// byte, and so does a character cut short. It gives the bytes of the well-formed character at a place, 0 where none is
-// there. It gives the first place from a place whose byte a set holds or does not hold. It gives the place past the
-// last such byte before a place, with the widest lane the build has, then a word (utf8.c)
+// and the one before a place, each with its bytes. Where the bytes at a place are no well-formed character of RFC 3629,
+// the read gives the place's one byte as its value. It gives the bytes of the well-formed character at a place, 0
+// where none is there.
+//
+// It gives the first place from a place whose byte a set holds or does not hold. That walk reads the widest lane that
+// the build has, then a word. It gives the place past the last such byte before a place, a word at a time (utf8.c)
 #ifndef UTF8_H
 #define UTF8_H
 #include "embed_dispatch_layout.h"
@@ -27,19 +29,25 @@ typedef struct
     embed_lane lane_at[UTF8_SET_MAX];
 } Utf8Set;
 
-// the character at `at` of `size` bytes of `text` and the bytes it takes into `length`; and the character that ends
-// before `end` and the bytes it takes
+// The character at `at` of `size` bytes of `text`, and the bytes it takes into `length`. The value is always a Unicode
+// scalar value where `length` is past 1. Where utf8_whole finds no well-formed character at `at`, the value is the
+// byte at `at` and `length` is 1. Thus a value from 0x80 to 0xff with `length` 1 is a byte, and the caller that must
+// tell it from U+0080 to U+00FF asks utf8_whole.
+//
+// Then the character that ends before `end`, and the bytes it takes, read the same way. At an `end` of 0, no byte comes
+// before it: the value is 0, and `length` is 0
 unsigned int utf8_character(const Utf8AtCfg *args);
 unsigned int utf8_character_before(const Utf8EndCfg *args);
 // the bytes of the character at `at` of `size` bytes of `text`, 0 where they are no well-formed character of RFC 3629.
 // A byte that leads none fails, and so does a character that `size` cuts or a byte that does not continue it. A
 // surrogate fails, and so do a code point past U+10FFFF and a form longer than its shortest. The read of a character
-// takes those as a byte of their own, and a reader that keeps the text needs this answer instead. This call leaves
-// `length` unread
+// takes those as a byte of their own. This call leaves `length` unread
 unsigned long long utf8_whole(const Utf8AtCfg *args);
 // the first place from `at` below `size` whose byte the set `set` holds, `size` where none is; the first whose byte it
 // does not hold. The place past the last byte before `at` the set holds, and the place past the last it does not hold,
-// 0 where none is. A set is at max UTF8_SET_MAX bytes, and no walk reads a byte past the bounds that the caller gives
+// 0 where none is. A set is a zero-ended string of at max UTF8_SET_MAX bytes. Thus it cannot hold the byte 0x00. A walk
+// is for delimiters of text, and not for any set of binary bytes. No walk reads a byte past the bounds that the caller
+// gives
 unsigned long long utf8_to_any(const Utf8SetCfg *args);
 unsigned long long utf8_end_any(const Utf8SetCfg *args);
 unsigned long long utf8_back_any(const Utf8SetCfg *args);

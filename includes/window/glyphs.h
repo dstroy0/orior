@@ -8,6 +8,7 @@
 #define GUI_GLYPHS_H
 #include "../compositor/compositor.h"
 #include "../font/font.h"
+#include "../font/font_program.h"
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "verba_scribo/verba_linea.h"
@@ -18,6 +19,7 @@ typedef struct GuiGlyphsRasterCfg GuiGlyphsRasterCfg;
 typedef struct GuiGlyphsFaceCfg GuiGlyphsFaceCfg;
 typedef struct GuiGlyphsCfg GuiGlyphsCfg;
 typedef struct GuiGlyphsBakeCfg GuiGlyphsBakeCfg;
+typedef struct GuiGlyphsPenCfg GuiGlyphsPenCfg;
 
 // the faces. They are the code face regular, bold, italic and bold italic, and the interface face. Then come the
 // reading face, the bold interface face and the face of the large name. The last is the symbol face, which draws a
@@ -31,6 +33,12 @@ typedef struct GuiGlyphsBakeCfg GuiGlyphsBakeCfg;
 #define GUI_FACE_HEAD_BOLD 6u
 #define GUI_FACE_SYMBOL 7u
 #define GUI_FACES 8u
+// The faces of font programs come after the faces of the system's files. They are a chain of at most GUI_PEN_FACES
+// programs. The face of each is GUI_FACE_PEN on from its place in the chain. The pen face asked for draws a character
+// from the first program that holds it. The code face draws it where no program holds it, or the chain is empty. The
+// chain also draws a character that no face of the system holds
+#define GUI_FACE_PEN 8u
+#define GUI_PEN_FACES 8u
 // the drawn glyphs that the cache keeps at once. Past three quarters of them, the cache lets each go and draws it again
 // when a caller asks for it
 #define GUI_GLYPH_CACHE_ENTRIES 4096u
@@ -141,7 +149,10 @@ typedef struct
 // are in use and the order of their keys. They hold the cells, one glyph in one color each, how many are in use and
 // the order of their keys. The entries and the cells are in use from the first place on. They hold the ASCII tables,
 // the last table found and the next table to take. They hold how far the lanes of the cells and the masks of the
-// entries took their rings of the block
+// entries took their rings of the block.
+//
+// They hold the chain of font programs of the pen faces and its count, 0 where the caller puts none. The caller owns
+// each program. They hold the locale tag of the chain and its pen in percent of its width
 typedef struct
 {
     const GuiGlyphsFaces *faces;
@@ -149,6 +160,12 @@ typedef struct
     int has[GUI_FACES];
     const unsigned char *data[GUI_FACES];
     unsigned long long data_size[GUI_FACES];
+    const FontProgram *pen[GUI_PEN_FACES];
+    FontSheet pen_sheet[GUI_PEN_FACES];
+    unsigned int pen_sheet_size;
+    unsigned int pens;
+    char pen_tag[FONT_PROGRAM_TAG];
+    unsigned int pen_width;
     int symbol_looked;
     FontContours *contours;
     GuiCachedGlyph *entry;
@@ -176,6 +193,17 @@ unsigned int gui_face_had(const GuiGlyphsFaceCfg *args);
 // with the masks of its characters
 int gui_glyphs_head_bold_read(const GuiGlyphsCfg *args);
 void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args);
+// The `count` font programs of `programs` put as the chain of pen faces, in their order, for the locale `tag` with the
+// pen at `pen` percent of its width. A count of 0 takes the chain away. The masks and the cells go, and the code draws
+// each again when a caller asks for it. The result is 1, or 0 with no change where the count passes GUI_PEN_FACES,
+// the pen is past its range or the tag passes its bound.
+//
+// The second call gives the kern in pixels at `size` in `face` between the characters `left` and `right`. That is the
+// move of the right glyph toward the left one. It is 0 where one pen face does not draw both. The kern pairs come from
+// the sheet of each program. The call bakes the sheets at `size` the first time it gets a pair at that size. The
+// sheets go with the chain
+int gui_glyphs_pen_put(const GuiGlyphsPenCfg *args);
+int gui_glyphs_pen_kern(const GuiGlyphsPenCfg *args);
 // the glyph of `character` in `face` at `size` pixels an em, drawn and kept. Where `face` does not hold the character
 // and the symbol face does, the glyph comes from the symbol face. The code reads that face from the fonts of the system
 // the first time a character needs it.
@@ -269,6 +297,19 @@ struct GuiGlyphsCfg
     VerbaLinea *err_msg;
 };
 
+struct GuiGlyphsPenCfg
+{
+    GuiGlyphs *glyphs;
+    const FontProgram *const *programs;
+    unsigned int count;
+    const char *tag;
+    unsigned int pen;
+    unsigned int face;
+    unsigned int size;
+    unsigned int left;
+    unsigned int right;
+};
+
 typedef struct
 {
     int (*init)(const GuiGlyphsCfg *args);
@@ -282,6 +323,17 @@ EMBED_TABLE_STORAGE GuiGlyphsNs gui_glyphs EMBED_UNUSED = {
     .free = gui_glyphs_free,
     .head_bold_read = gui_glyphs_head_bold_read,
     .head_bold_free = gui_glyphs_head_bold_free,
+};
+
+typedef struct
+{
+    int (*put)(const GuiGlyphsPenCfg *args);
+    int (*kern)(const GuiGlyphsPenCfg *args);
+} GuiGlyphsPenNs;
+EMBED_TABLE_LAYOUT(GuiGlyphsPenNs, put, kern);
+EMBED_TABLE_STORAGE GuiGlyphsPenNs gui_glyphs_pen EMBED_UNUSED = {
+    .put = gui_glyphs_pen_put,
+    .kern = gui_glyphs_pen_kern,
 };
 
 typedef struct

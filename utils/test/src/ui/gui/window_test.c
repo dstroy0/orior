@@ -13,12 +13,16 @@
 // takes the keys. A right press away closes that menu.
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
+#include "../../../../../includes/window/work.h"
 #include "../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../ui/cli/src/builds/builds.h"
+#include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/references.h"
+#include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
+#include "../../../../../ui/cli/src/command_line/reader_menus.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
 #include "../../../../../ui/cli/src/databases/db_pane.h"
@@ -39,6 +43,7 @@
 #include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/cli/src/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
+#include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
@@ -755,6 +760,7 @@ static unsigned int row_runs_waited(unsigned int row, unsigned long long millise
 static void cursor_put(unsigned long long line, unsigned long long col);
 static int state_saved(const char *key, const char *required);
 static void stepped_for(unsigned long long milliseconds);
+static int checks_on(const char *checks);
 
 // A C file opens and takes typed text. The walk colors the typed line again after each edit, and its runs come back
 // in the frame.
@@ -2348,11 +2354,28 @@ static const GuiTheme *theme_at(unsigned int at)
     return &s_theme_read;
 }
 
+// whether the home's setting of the dark scheme's theme names `name`
+static int choice_saved(const char *name)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return 0;
+    }
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    char chosen_text[CLI_NAME_MAX_LEN];
+    const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = "theme.dark", .out = chosen_text, .capacity = sizeof(chosen_text)});
+    const int named = (chosen != NULL) && same(chosen, name);
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    return named;
+}
+
 // The theme commands through the interface. The check makes a theme from the scheme's colors and chooses it. It
 // renames the theme, gives it an icon the explorer's marks take, and a color the palette takes. It shares the theme to
 // the clipboard, leaves it for the scheme's own colors, and chooses it again. It reads the clipboard back as a theme
-// of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state, and the image
-// commands stay refused.
+// of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state.
 static void themes_checked(void)
 {
     GuiThemes *const themes = &s_window.themes;
@@ -2362,7 +2385,9 @@ static void themes_checked(void)
     cli_check(asked("theme-new", NULL), "theme-new runs through the interface");
     cli_check((themes->count == 1u) && (s_window.theme_chosen == 0u) && same(theme_at(0u)->name, "Dark 2"),
               "a theme from the scheme's colors is named after it and chosen");
-    cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night"), "theme-rename renames it");
+    cli_check(choice_saved("Dark 2"), "the home's setting names the new theme");
+    cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night") && choice_saved("Night"),
+              "theme-rename renames it, and the setting names it by its new name");
     const char *const icon_words[3] = {"*.txt", "Tx", "accent"};
     cli_check(asked_words("theme-icon", icon_words, 3u) && (theme_at(0u)->icons == 1u),
               "theme-icon gives the theme an icon");
@@ -2397,7 +2422,7 @@ static void themes_checked(void)
     cli_check(asked("theme-choose", "Dark") && (s_window.theme_chosen == 1u) && (s_window.palette->signal == accent),
               "theme-choose Dark puts the scheme's colors back");
     cli_check(asked("theme-choose", "Night") && (s_window.theme_chosen == 0u) &&
-                  (s_window.palette->signal == GUI_RGB(0x10u, 0x20u, 0x30u)),
+                  (s_window.palette->signal == GUI_RGB(0x10u, 0x20u, 0x30u)) && choice_saved("Night"),
               "theme-choose by name positions the theme's colors again");
     cli_check(!asked("theme-choose", "Nowhere"), "a name no theme has is refused");
     cli_check(asked("theme-import", NULL) && (themes->count == 2u) && (s_window.theme_chosen == 1u) &&
@@ -2429,7 +2454,158 @@ static void themes_checked(void)
               "the home's state retains the themes as they are");
     cli_check((chosen != NULL) && same(chosen, "Dark"), "and the choice");
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
-    cli_check(!asked("theme-image", NULL), "theme-image stays refused: the window reads no image files");
+}
+
+// the pixel of the window's raster near the bottom right corner of the editor, where no text is
+static GuiColor editor_corner(void)
+{
+    EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
+    const GuiRect editor = s_window.frame.editor;
+    // the editor is inside the raster
+    const unsigned long long x = (unsigned long long)(editor.x + editor.width - 4);
+    const unsigned long long y = (unsigned long long)(editor.y + editor.height - 4);
+    return s_window.raster->pixels[(y * s_window.raster->width) + x];
+}
+
+// The image commands through the interface. `theme-image` reads a PNG of the tree into a new theme from the scheme's
+// colors and chooses it. A frame then draws the image over the editor's ground by its share. `theme-image-share` sets
+// the share, and a value that does not read leaves it. The window refuses a file that is no PNG or is not there, and
+// the theme keeps its image. `theme-image-remove` takes the image off and gives its pages back, and the frame draws
+// the ground alone again
+static void theme_image_checked(void)
+{
+    // a PNG 2 by 2, RGB at 8 bits, every pixel red
+    static const unsigned char s_red[76] = {
+        0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u,
+        0x00u, 0x00u, 0x00u, 0x02u, 0x00u, 0x00u, 0x00u, 0x02u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0xfdu, 0xd4u, 0x9au,
+        0x73u, 0x00u, 0x00u, 0x00u, 0x13u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0x9cu, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0xf0u,
+        0x9fu, 0x01u, 0x8cu, 0xffu, 0x33u, 0x30u, 0x00u, 0x00u, 0x1fu, 0xeeu, 0x03u, 0xfdu, 0x35u, 0x1bu, 0x00u, 0x33u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
+    char path[CLI_PATH_MAX_LEN];
+    tree_path("red.png", path);
+    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_red,
+                     .size = sizeof(s_red), .fresh = 1);
+    file_written("not.png", "no image\n");
+    GuiThemes *const themes = &s_window.themes;
+    const GuiColor ground = editor_corner();
+    const unsigned int before = themes->count;
+    cli_check(asked("theme-image", "red.png") && (themes->count == before + 1u) && (s_window.theme_chosen == before) &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
+                  (theme_at(before)->image_share == GUI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
+              "theme-image reads the tree's PNG into a new theme from the scheme's colors");
+    const GuiColor tenth = editor_corner();
+    cli_check((GUI_RED_OF(tenth) > GUI_RED_OF(ground)) && (GUI_GREEN_OF(tenth) <= GUI_GREEN_OF(ground)) &&
+                  (GUI_BLUE_OF(tenth) <= GUI_BLUE_OF(ground)),
+              "the frame draws the red image over the editor's ground by its share");
+    cli_check(asked("theme-image-share", "40%") && (theme_at(before)->image_share == 40u),
+              "theme-image-share sets the share, with a percent sign or not");
+    const GuiColor more = editor_corner();
+    cli_check(GUI_RED_OF(more) > GUI_RED_OF(tenth), "a larger share draws more of the image");
+    (void)asked("theme-image-share", "most");
+    (void)asked("theme-image-share", "101");
+    cli_check(theme_at(before)->image_share == 40u, "a share that does not read, or past 100, leaves the share");
+    cli_check(!asked("theme-image", "not.png") && !asked("theme-image", "gone.png") &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
+                  (s_window.theme_image.width == 2u),
+              "a file that is no PNG, or is not there, is refused and the theme keeps its image");
+    cli_check(asked("theme-image-remove", NULL) && (theme_at(before)->image[0] == '\0') &&
+                  (s_window.theme_image.pixels == NULL),
+              "theme-image-remove takes the image off and gives its pages back");
+    cli_check(editor_corner() == ground, "the frame draws the ground alone again");
+    cli_check(asked("theme-delete", NULL) && (themes->count == before), "the theme of the check goes");
+}
+
+// 1 where the tab `at` has the group `name`, empty for none, and the fold `folded`
+static int grouped(unsigned int at, const char *name, int folded)
+{
+    char group[CLI_VIEW_GROUP];
+    return cli_view_group_at(&(CliViewAtCfg){.at = at, .group_out = group}) && same(group, name) &&
+           (cli_view_folded(&(CliViewAtCfg){.at = at}) == folded);
+}
+
+// whether the tab `at` shows the file `name`
+static int tab_is(unsigned int at, const char *name)
+{
+    char path[CLI_PATH_MAX_LEN];
+    return cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) && same(path, name);
+}
+
+// `tab-group` puts a tab after the last tab of its group, or asks for the group where it has none. The window refuses
+// a name past the bound. `group-fold` folds and unfolds the group. The session keeps each tab's group and fold, and
+// they come back with the tabs. `group-rename` gives the group another name, or puts its tabs into the group of that
+// name. `tab-ungroup` and `group-ungroup` let tabs go, and `group-close` closes the group's tabs
+static void groups_checked(void)
+{
+    tabs_closed("group_a.txt", "a\n", "group_b.txt", "b\n");
+    file_written("group_c.txt", "c\n");
+    cli_check(tab_opened("group_a.txt") && tab_opened("group_b.txt") && tab_opened("group_c.txt"),
+              "three files open for the groups");
+    char a[CLI_NAME_MAX_LEN];
+    char b[CLI_NAME_MAX_LEN];
+    char c[CLI_NAME_MAX_LEN];
+    (void)cli_view_key(&(CliViewAtCfg){.at = 0u, .key_out = a});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 1u, .key_out = b});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 2u, .key_out = c});
+    const char *const a_pair[2] = {a, "pair"};
+    const char *const c_pair[2] = {c, "pair"};
+    cli_check(asked_words("tab-group", a_pair, 2u) && asked_words("tab-group", c_pair, 2u) &&
+                  tab_is(0u, "group_a.txt") && tab_is(1u, "group_c.txt") && tab_is(2u, "group_b.txt") &&
+                  grouped(0u, "pair", 0) && grouped(1u, "pair", 0) && grouped(2u, "", 0) &&
+                  tab_is((unsigned int)cli_view_displayed(), "group_c.txt"),
+              "tab-group puts a tab after the group's last tab, and the tab on display stays on display");
+    (void)asked("tab-group", b);
+    cli_check(cli_notice_failed() && !s_window.words.open && grouped(2u, "", 0),
+              "tab-group with the file alone, sent with no person, says what it needs");
+    const char *const b_long[2] = {b, "a-name-of-the-group-that-is-past-the-bound-of-sixty-four-bytes-with-its-end"};
+    (void)asked_words("tab-group", b_long, 2u);
+    cli_check(cli_notice_failed() && grouped(2u, "", 0), "a group's name past the bound is refused");
+    cli_check(asked("group-fold", "pair") && grouped(0u, "pair", 1) && grouped(1u, "pair", 1),
+              "group-fold with the group alone folds it");
+    const char *const pair_off[2] = {"pair", "off"};
+    const char *const pair_on[2] = {"pair", "on"};
+    cli_check(asked_words("group-fold", pair_off, 2u) && grouped(0u, "pair", 0) &&
+                  asked_words("group-fold", pair_on, 2u) && grouped(1u, "pair", 1),
+              "group-fold off and on set the fold");
+    char key[CLI_PATH_MAX_LEN + 32u];
+    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    mmgr_line_put(&keyed, "window.session.");
+    mmgr_line_put(&keyed, cli_command_line_root());
+    (void)mmgr_line_finish(&keyed);
+    cli_check(state_saved(key, "group_c.txt\ngroup_a.txt\tpair\t1\ngroup_c.txt\tpair\t1\ngroup_b.txt\n"),
+              "the session keeps each tab's group and fold after its path");
+    // the session read before the tabs close, which saves the session again with no tabs
+    char folder[CLI_PATH_MAX_LEN];
+    (void)EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder);
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    for (unsigned int asks = 0u; (cli_view_count() != 0u) && (asks < 16u); asks += 1u)
+    {
+        (void)asked("close-all", NULL);
+    }
+    cli_view_session_restore(cli_command_line_root(), &entries, s_window.rows, s_window.columns);
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    cli_check((cli_view_count() == 3u) && tab_is(1u, "group_c.txt") && grouped(0u, "pair", 1) &&
+                  grouped(1u, "pair", 1) && grouped(2u, "", 0),
+              "the tabs come back from the session in their group, folded");
+    (void)asked("group-fold", "pair");
+    const char *const pair_duo[2] = {"pair", "duo"};
+    cli_check(asked_words("group-rename", pair_duo, 2u) && grouped(0u, "duo", 0) && grouped(1u, "duo", 0),
+              "group-rename gives the group another name");
+    cli_check(asked("tab-ungroup", a) && tab_is(1u, "group_a.txt") && grouped(1u, "", 0) && grouped(0u, "duo", 0),
+              "tab-ungroup moves the tab after its group and takes it out");
+    cli_check(asked("group-ungroup", "duo") && grouped(0u, "", 0), "group-ungroup lets the group's tabs go");
+    const char *const c_x[2] = {c, "x"};
+    const char *const b_y[2] = {b, "y"};
+    const char *const y_x[2] = {"y", "x"};
+    cli_check(asked_words("tab-group", c_x, 2u) && asked_words("tab-group", b_y, 2u) &&
+                  asked_words("group-rename", y_x, 2u) && tab_is(1u, "group_b.txt") && grouped(0u, "x", 0) &&
+                  grouped(1u, "x", 0),
+              "group-rename to a group that is there puts the tabs after that group's own");
+    cli_check(asked("group-close", "x") && (cli_view_count() == 1u) && tab_is(0u, "group_a.txt"),
+              "group-close closes the group's tabs");
+    (void)asked("close-all", NULL);
 }
 
 // whether the View menu's row `label` shows checked
@@ -2438,6 +2614,207 @@ static int view_checked_on(const char *label)
     CliItem item;
     (void)row_chosen("View", label, &item);
     return cli_menus_checked(&(CliMenusCfg){.rows = &item});
+}
+
+// the rectangle of the tab `at`, or with `header` 1 of the label or the header before it
+static GuiRect tab_box(unsigned int at, int header)
+{
+    return header ? EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
+                               .frame = &s_window.frame, .at = at)
+                  : EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &s_window.glyphs,
+                               .frame = &s_window.frame, .at = at);
+}
+
+// View, Tabs Down the Side. The switch puts the tabs in a column left of the editor, and the editor takes the row's
+// height. The tabs stack down the column, and a group's header goes before its tabs. A marked file comes first.
+//
+// A fold leaves the header alone. While the editor splits, the column narrows and a tab there has no close mark. A
+// press on a tab of the column finds it. The switch off puts the row back, and each state saves and shows in the menu
+static void side_tabs_checked(void)
+{
+    tabs_closed("side_a.txt", "a\n", "side_b.txt", "b\n");
+    file_written("side_c.txt", "c\n");
+    cli_check(tab_opened("side_a.txt") && tab_opened("side_b.txt") && tab_opened("side_c.txt"),
+              "three files open for the column");
+    char b[CLI_NAME_MAX_LEN];
+    char c[CLI_NAME_MAX_LEN];
+    (void)cli_view_key(&(CliViewAtCfg){.at = 1u, .key_out = b});
+    (void)cli_view_key(&(CliViewAtCfg){.at = 2u, .key_out = c});
+    const char *const b_pair[2] = {b, "pair"};
+    const char *const c_pair[2] = {c, "pair"};
+    (void)asked_words("tab-group", b_pair, 2u);
+    (void)asked_words("tab-group", c_pair, 2u);
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(asked("side-tabs", "on") && frame->tabs_down && view_checked_on("Tabs Down the Side") &&
+                  state_saved("side-tabs", "true") && (frame->editor.x >= frame->tabs.x + frame->tabs.width) &&
+                  (frame->editor.y == frame->inside.y),
+              "side-tabs on puts the tabs in a column left of the editor, saves and shows checked");
+    const GuiRect first = tab_box(0u, 0);
+    const GuiRect header = tab_box(1u, 1);
+    const GuiRect second = tab_box(1u, 0);
+    const GuiRect third = tab_box(2u, 0);
+    cli_check((first.x == second.x) && (second.x == third.x) && (header.height > 0) && (header.y > first.y) &&
+                  (second.y > header.y) && (third.y > second.y) && (tab_box(2u, 1).height == 0),
+              "the tabs stack down the column, and the group's header goes before its first tab alone");
+    cli_check(asked("tab-mark", "side_c.txt") && (tab_box(2u, 0).y < tab_box(0u, 0).y),
+              "a marked file comes first in the column");
+    (void)asked("tab-mark", "side_c.txt");
+    cli_check(asked("group-fold", "pair") && (tab_box(1u, 0).height == 0) && (tab_box(1u, 1).height > 0),
+              "a fold leaves the group's header alone");
+    (void)asked("group-fold", "pair");
+    unsigned int at = 9u;
+    int closing = 1;
+    const GuiRect pressed = tab_box(2u, 0);
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &s_window.glyphs,
+                         .frame = frame, .x = pressed.x + 4, .y = pressed.y + (pressed.height / 2), .at_pointer = &at,
+                         .closing = &closing) &&
+                  (at == 2u) && !closing,
+              "a press on a tab of the column finds it");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
+               .displayed = GUI_FRAME_SPLIT_RIGHT);
+    cli_check((frame->tabs.width < first.width) && (EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg,
+                                                               .glyphs = &s_window.glyphs, .frame = frame, .at = 0u)
+                                                        .width == 0),
+              "while the editor splits the column narrows, and its tabs have no close mark");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &s_window.frame,
+               .displayed = GUI_FRAME_SPLIT_OFF);
+    cli_check(asked("side-tabs", "off") && !frame->tabs_down && !view_checked_on("Tabs Down the Side") &&
+                  state_saved("side-tabs", "false") && (frame->editor.y == frame->tabs.y + frame->tabs.height) &&
+                  (frame->editor.x == frame->tabs.x),
+              "side-tabs off puts the row back over the editor");
+    (void)asked("close-all", NULL);
+}
+
+// the bar's title `at` and its menu's list
+static const char *bar_title(unsigned int at)
+{
+    return cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
+}
+
+// the bar's title named `title`, the count of the titles where none is
+static unsigned int bar_title_at(const char *title)
+{
+    const unsigned int titles = cli_menu_titles();
+    for (unsigned int at = 0u; at < titles; at += 1u)
+    {
+        if (same(bar_title(at), title))
+        {
+            return at;
+        }
+    }
+    return titles;
+}
+
+// orior's menus.json written to read `text`, or taken away where `text` is NULL, and read again by the window
+static void reader_menus_written(const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)cli_path_err_msg_type_internal.home_menus(&(CliPathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg});
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+    if (text != NULL)
+    {
+        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = text,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), .fresh = 1);
+    }
+    // the window reads the file again as it comes back to the front
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
+    stepped();
+}
+
+// The reader's menus.json. A menu with the title of one of orior's takes its place, and `hide` takes Run away. The
+// reader's other menu goes before Help. Its rows are a command under its own label, a line, a command under the
+// reader's label, and a list. In the list, a command that the catalog has not says so, and the reader cannot choose
+// it. The toolbar holds its item with its icon.
+//
+// A file that is no JSON says why, and orior's menus stay. With no file, orior's menus are back. File, Menus and
+// Toolbar makes the file with its note and opens it in a tab
+static void reader_menus_checked(void)
+{
+    const unsigned int before = cli_menu_titles();
+    const unsigned int help_before = bar_title_at("Help");
+    reader_menus_written("{\"menus\": [{\"title\": \"Mine\", \"items\": [\"about\", \"-\", {\"label\": \"Keys Here\", "
+                         "\"command\": \"keys\"}, {\"label\": \"More\", \"items\": [\"no-such-command\"]}]}, "
+                         "{\"title\": \"Edit\", \"items\": [\"undo\"]}], \"hide\": [\"Run\"], \"toolbar\": "
+                         "[{\"command\": \"save\", \"icon\": \"S\"}]}");
+    const unsigned int mine = bar_title_at("Mine");
+    const unsigned int edit = bar_title_at("Edit");
+    cli_check((cli_menu_titles() == before) && (bar_title_at("Run") == before) && (mine + 1u == bar_title_at("Help")) &&
+                  (bar_title_at("Help") == help_before) && (edit < mine),
+              "the reader's menu goes before Help, Edit stays in its place, and Run is hidden");
+    cli_menus_title_open(&(CliMenusCfg){.at = edit});
+    CliItem row;
+    cli_check((cli_menus_level_rows(&(CliMenusCfg){.level = 0u}) == 1u) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &row}) && same(row.command, "undo"),
+              "the reader's Edit holds its own rows alone");
+    cli_menus_title_open(&(CliMenusCfg){.at = mine});
+    CliItem first;
+    CliItem line;
+    CliItem keyed;
+    CliItem list;
+    cli_check((cli_menus_level_rows(&(CliMenusCfg){.level = 0u}) == 4u) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &first}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 1u, .item = &line}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 2u, .item = &keyed}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 3u, .item = &list}) && same(first.command, "about") &&
+                  (first.label[0] != '\0') && line.line && same(keyed.command, "keys") &&
+                  same(keyed.label, "Keys Here") && same(list.label, "More") && (list.list != 0u),
+              "the reader's menu holds a command, a line, a command under the reader's label and a list");
+    cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = 3u});
+    CliItem unknown;
+    cli_check((cli_menus_levels() == 2u) && cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 0u, .item = &unknown}) &&
+                  same(unknown.label, "no-such-command: no such command") &&
+                  cli_menus_disabled(&(CliMenusCfg){.rows = &unknown}),
+              "a command that the catalog has not says so, and the reader cannot choose it");
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    CliItem tool;
+    const char *icon = NULL;
+    cli_check(
+        (EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 1u) &&
+            EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = 0u, .item = &tool, .icon_out = &icon) &&
+            same(tool.command, "save") && same(icon, "S"),
+        "the toolbar holds its item with its icon");
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(frame->reader_bar_shown && (frame->reader_bar.height > 0) &&
+                  (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
+                  (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
+              "the toolbar's row shows under the bar's titles, and the work starts under it");
+    const GuiRect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
+    cli_check((button.width > 0) &&
+                  (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame, .x = button.x + (button.width / 2),
+                              .y = button.y + (button.height / 2)) == 0u),
+              "a press on the row's button finds its item");
+    cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
+                  asked("toolbar", "on") && frame->reader_bar_shown,
+              "View, Toolbar hides the row and shows it again");
+    reader_menus_written("{\"menus\": [");
+    cli_check(cli_notice_failed(), "a file that is no JSON says why");
+    cli_check((bar_title_at("Run") < cli_menu_titles()) && (bar_title_at("Mine") == cli_menu_titles()),
+              "and orior's menus stay");
+    reader_menus_written(NULL);
+    cli_check((cli_menu_titles() == before) && (bar_title_at("Run") < before) &&
+                  (EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 0u) &&
+                  !frame->reader_bar_shown,
+              "with no file, orior's menus are back and the toolbar's row goes");
+    // the file that File, Menus and Toolbar opens in the reader's own program, which a check does not start
+    char path[CLI_PATH_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long size = 0ULL;
+    const int made = EMBED_CALL(cli_reader_menus.file, CliReaderMenusCfg, .path_out = path, .err_msg = &err_msg);
+    const unsigned char *const bytes = made ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+                                                         .size_pointer = &size, .owner = g_checks_owner)
+                                            : NULL;
+    cli_check((bytes != NULL) &&
+                  (cellul.find(&(CatenaFinitaCfg){
+                       .src = (const char *)bytes, .cap = size, .other = "\"toolbar\"", .other_cap = 16ULL}) != NULL),
+              "the menus' file is made with its note and its parts");
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
+    reader_menus_written(NULL);
 }
 
 // The sticky rows stop short of the controls' pane. The check places the view inside a long function with the edges
@@ -2582,6 +2959,50 @@ static void scheme_checked(void)
     cli_check(asked("scheme", "dark") && !s_window.scheme_follows && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
               "a chosen scheme turns System Scheme off");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
+}
+
+// 1 where the rows of the frame that the window builds next show the lines `required`, each after a space
+static int rows_are(const char *required)
+{
+    stepped_for(300ULL);
+    const CliViewFrame *const frame = editor_frame();
+    char shown[256];
+    VerbaLinea line = {shown, sizeof(shown), 0ULL};
+    for (unsigned int row = 0u; (frame != NULL) && (row < frame->count); row += 1u)
+    {
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_decimal(&line, frame->row[row].number, 1u);
+    }
+    (void)mmgr_line_finish(&line);
+    return same(shown, required);
+}
+
+// `hide-comments` takes a line of a comment and blanks alone out of the view, and keeps a line of code with a comment
+// after it. The cursor moves past the hidden lines. A comment on the first line gives the first line on display
+// below it. The cursor's own line stays on display. Off shows each line again, and the setting goes into the state
+static void hide_comments_checked(void)
+{
+    tabs_closed("hidden.c", "// head\nint a;\n// one\n    /* two */\nint b; // trail\n// last\n", NULL, NULL);
+    cli_check(tab_opened("hidden.c") && (row_runs_waited(5u, 3000ULL) > 0u), "a C file of comments opens, colored");
+    cursor_put(1ULL, 0ULL);
+    cli_check(asked("hide-comments", "on") && checks_on("hide-comments") && rows_are(" 1 4 6"),
+              "hide-comments on takes the lines of a comment alone out of the view");
+    cursor_put(4ULL, 0ULL);
+    key_pressed("Up");
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 1ULL),
+              "the cursor moves up past the hidden lines");
+    // keys through the window, which builds the frame again after each
+    cursor_put(2ULL, 0ULL);
+    key_pressed("Right");
+    key_pressed("Left");
+    cli_check(rows_are(" 1 2 4 6"), "the cursor's own line stays on display");
+    cursor_put(1ULL, 0ULL);
+    cli_check(asked("hide-comments", NULL) && !checks_on("hide-comments") && rows_are(" 1 2 3 4 5 6"),
+              "hide-comments with no word turns it off, and each line under the top shows again");
+    cli_check(asked("hide-comments", "on") && asked("hide-comments", "off") && !checks_on("hide-comments"),
+              "on and off set it");
+    cli_check(state_saved("hide-comments", "false"), "the switch is saved as its setting");
+    (void)asked("close-all", NULL);
 }
 
 // whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
@@ -2736,6 +3157,45 @@ static void strip_edge_checked(void)
     {
         (void)asked("auto-collapse", "on");
     }
+}
+
+// the hit of the main window at x, y, as the system asks for it
+static unsigned int main_hit(int x, int y)
+{
+    return EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = &s_window,
+                      .input = &(GuiInput){.x = x, .y = y});
+}
+
+// View, System Title Bar. The switch on hides the window's own controls, and the bar's tools go to the bar's right
+// end. The window's corner, its bar and the place of its close control then answer as the client. The switch off brings
+// the controls, the drag of the bar and the edges back. Each state saves under its key and shows in the menu's check
+static void system_title_checked(void)
+{
+    const GuiFrame *const frame = &s_window.frame;
+    const GuiRect close = EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = GUI_CONTROL_CLOSE);
+    const int close_x = close.x + (close.width / 2);
+    const int close_y = close.y + (close.height / 2);
+    const int tools_before = frame->top_menu_tools.x;
+    // a place on the bar that no title, tool or mark of the window holds
+    const int bar_x = frame->top_menu_tools.x - 4;
+    const int bar_y = frame->top_menu.y + (frame->top_menu.height / 2);
+    cli_check((main_hit(1, 1) == GUI_HIT_TOP_LEFT) && (main_hit(close_x, close_y) == GUI_HIT_CLOSE) &&
+                  (main_hit(bar_x, bar_y) == GUI_HIT_CAPTION) && !view_checked_on("System Title Bar"),
+              "without the system's title bar the window's corner sizes it, its bar moves it and its close closes it");
+    cli_check(asked("system-title", "on") && s_window.system_title && frame->controls_hidden &&
+                  view_checked_on("System Title Bar") && (frame->top_menu_tools.x > tools_before) &&
+                  state_saved("system-title", "true"),
+              "system-title on hides the controls, moves the bar's tools to its end, saves and shows checked");
+    cli_check((main_hit(1, 1) == GUI_HIT_CLIENT) && (main_hit(close_x, close_y) == GUI_HIT_CLIENT) &&
+                  (main_hit(bar_x, bar_y) == GUI_HIT_CLIENT) &&
+                  (EMBED_CALL(gui_controls.hit, GuiControlsCfg, .frame = frame, .x = close_x, .y = close_y) ==
+                   GUI_CONTROL_NONE),
+              "with the system's title bar the corner, the bar and the close control's place are the client's");
+    cli_check(asked("system-title", "off") && !s_window.system_title && !frame->controls_hidden &&
+                  !view_checked_on("System Title Bar") && (frame->top_menu_tools.x == tools_before) &&
+                  state_saved("system-title", "false") && (main_hit(1, 1) == GUI_HIT_TOP_LEFT) &&
+                  (main_hit(close_x, close_y) == GUI_HIT_CLOSE),
+              "system-title off brings the controls, the bar's tools, the corner and the close control back");
 }
 
 // The View menu's switches and tool views through the interface. The check turns whitespace marks, the eased scroll,
@@ -3270,6 +3730,29 @@ static void commands_run_checked(void)
     stepped();
     command_printed_checked("branch-delete", "[exited 2]", "and with no branch named it ends refused on its tab");
     (void)asked("terminal-close", NULL);
+    // Two rows give the name keys: Preferences' setting first, then Help's command of the console. The name alone
+    // reads as the first. The row that a person chose says which one it is, and Help's runs as a job
+    {
+        CliItem help_keys;
+        (void)row_chosen("Help", "Keyboard Shortcuts", &help_keys);
+        cli_check(!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "keys"),
+                  "keys by its name alone reads as Preferences' setting, which no job runs");
+        cli_check(EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "keys", .item = &help_keys),
+                  "Help's row of keys is a command of the console");
+        // a part builds its own rows with no flags and no input, and such a row reads as its name
+        const CliItem built = {.label = "About", .command = "about", .keys = "", .args = ""};
+        cli_check(EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = "about", .item = &built),
+                  "a row that a part builds, of about, reads the catalog by its name and is a command of the console");
+        char keys_why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea keys_err = {keys_why, sizeof(keys_why), 0ULL};
+        cli_check(EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "keys", .item = &help_keys, .words = NULL,
+                             .count = 0u, .root = NULL, .err_msg = &keys_err),
+                  "and its job starts");
+        cli_command_job_waited();
+        stepped();
+        command_printed_checked("keys", "Ctrl+S", "and its tab prints the keys, then its end");
+        (void)asked("terminal-close", NULL);
+    }
     // A command that serves another process on its standard streams starts no job, and the window says why
     {
         char served_why[CLI_ERR_MSG_MAX_LEN];
@@ -4108,6 +4591,70 @@ typedef struct
     void (*run)(void);
 } WindowCheck;
 
+// the view over the editor, the window's own (window_internal.h)
+extern GuiWork g_window_work;
+
+// git run in the tree with `count` words of `request`: 1, or 0
+static int tree_git_ran(const char *const *request, unsigned int count)
+{
+    char out_text[4096];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root, .out = &out,
+                      .count = count, .err_msg = &err_msg, .request = request);
+}
+
+// The Review popup's commands through the interface, on a comment of a file that moved since its commit. The check
+// makes the tree a repository, and thus it runs last. Open opens the file at the line where the comment's text moved
+// to. Copy Comment puts its body on the clipboard. Resolve takes done, open, or no word, which turns it over.
+//
+// Show Changes opens the file's changes over the editor. Delete deletes it, and an id that no comment has says so
+static void review_comments_checked(void)
+{
+    static const char *const s_name[3] = {"config", "user.name", "check"};
+    static const char *const s_mail[3] = {"config", "user.email", "check@example.invalid"};
+    static const char *const s_add[3] = {"add", "--", "review.txt"};
+    static const char *const s_commit[6] = {"-c", "commit.gpgsign=false", "commit", "-q", "-m", "base"};
+    file_written("review.txt", "alpha\nbeta\ngamma\n");
+    char out_text[1024];
+    char why_text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why) &&
+                  tree_git_ran(s_name, 3u) && tree_git_ran(s_mail, 3u) && tree_git_ran(s_add, 3u) &&
+                  tree_git_ran(s_commit, 6u),
+              "the tree is a repository with review.txt committed");
+    file_written("review.txt", "zero\nalpha\nbeta\ngamma\n");
+    const unsigned int before = EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u);
+    CliComment comment;
+    char id[CLI_COMMENT_ID];
+    cli_check(EMBED_CALL(cli_comments.add, CliCommentsCfg, .path = "review.txt", .line = 1u, .text = "beta",
+                         .body = "look here", .err_msg = &why) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment),
+              "a comment goes on the file's second line");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = id, .src = comment.id, .cap = sizeof(id)});
+    cli_check(asked("comment-open", id) && displayed_at("review.txt", 2ULL),
+              "Open opens the file at the line where the comment's text moved to");
+    cli_check(asked("comment-copy", id) && clipboard_holds("look here"), "Copy Comment puts its body on the clipboard");
+    const char *const done_words[2] = {id, "done"};
+    const char *const open_words[2] = {id, "open"};
+    cli_check(asked_words("comment-resolve", done_words, 2u) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && comment.done &&
+                  asked("comment-resolve", id) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done &&
+                  asked_words("comment-resolve", open_words, 2u) &&
+                  EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = before, .comment_out = &comment) && !comment.done,
+              "Resolve takes done and open, and with no word turns the comment over");
+    cli_check(asked("comment-changes", id) && EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work),
+              "Show Changes opens the file's changes over the editor");
+    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &s_window.frame);
+    stepped();
+    cli_check(asked("comment-delete", id) && (EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == before),
+              "Delete deletes the comment");
+    cli_check(!asked("comment-open", id) && cli_notice_failed(), "an id that no comment has says so");
+}
+
 static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"closes", closes_checked},
                                        {"save_rows", save_rows_checked},
@@ -4140,14 +4687,20 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"raw", raw_checked},
                                        {"map_collapses", map_collapses_checked},
                                        {"themes", themes_checked},
+                                       {"theme_image", theme_image_checked},
+                                       {"groups", groups_checked},
+                                       {"side_tabs", side_tabs_checked},
+                                       {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
+                                       {"system_title", system_title_checked},
                                        {"solo", solo_checked},
                                        {"tool_dock", tool_dock_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
                                        {"scheme", scheme_checked},
+                                       {"hide_comments", hide_comments_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
@@ -4157,7 +4710,8 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"symbols", symbols_checked},
                                        {"hover", hover_checked},
                                        {"view_thread", view_thread_checked},
-                                       {"file", file_checked}};
+                                       {"file", file_checked},
+                                       {"review_comments", review_comments_checked}};
 
 int program_main(int word_count, char **words)
 {

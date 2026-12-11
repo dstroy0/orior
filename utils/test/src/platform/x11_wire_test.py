@@ -5,16 +5,17 @@
     python3 -I utils/test/src/platform/x11_wire_test.py <x11_wire_test> <x11_xlib_keys> <x11_xlib_case> <keysymdef.h>
 
 The last argument is keysymdef.h of the commit of xorgproto that utils/maint/engine/ucs_case_tables.py names. That
-script fetches it into build/xorgproto.
+script fetches it into build/xorgproto. The script x11_wire_test.sh builds the three programs, fetches the file and
+runs this script. The env x11_wire of test_matrix.json runs x11_wire_test.sh.
 
 The script starts Xvfb on the first free display from :90, with a cookie file of its own, and listens on TCP too.
 Each tool gets that display in its environment, and no tool reads the DISPLAY of the caller. Thus no window opens on
 the screen of the person who runs the test.
 
 The script checks each form of DISPLAY that libxcb parses, against what xdpyinfo does with it. It checks a refused
-cookie, and the screen against xdpyinfo. It checks every key against Xlib's XLookupString with XKB off, and the pixels
-of PutImage through xwd. Last, it checks the requests that have a reply, and real keys and buttons through xdotool.
-The script prints one line a check and exits 1 where any check fails.
+cookie, and the screen against xdpyinfo. It checks every key against Xlib's XLookupString with XKB off. It checks the
+pixels of PutImage, and of CopyArea from a pixmap, through xwd. Last, it checks the requests that have a reply, and real keys and buttons through xdotool.
+The script prints one line a check, then the count of checks and of failures, and exits 1 where any check fails.
 """
 
 import os
@@ -29,11 +30,13 @@ import tempfile
 import time
 
 FAILURES = []
+CHECKS = []
 
 
 def check(name, passed, detail=""):
     """One check reported, and its failure counted."""
     print("%s %s%s" % ("ok  " if passed else "FAIL", name, (": " + detail) if detail else ""))
+    CHECKS.append(name)
     if not passed:
         FAILURES.append(name)
 
@@ -98,6 +101,36 @@ def window_checked(test, env, width, height):
     wrong = sum(1 for y in range(read_height) for x in range(read_width) if rows[y][x] != pattern(x, y))
     check("put image %dx%d" % (width, height), (read_width, read_height) == (width, height) and wrong == 0,
           "%dx%d read, %d pixels differ" % (read_width, read_height, wrong))
+
+
+def copy_checked(test, env, width, height):
+    """A window of the copy mode opened, and xwd reads its pixels. The top left quarter has to hold the pattern
+    from width / 4, height / 4. The quarter from width / 2, height / 2 has to hold the pattern with blue 0xff ORed in,
+    and the rest the pattern at its place. The copy through graphics exposures has to send one NoExposure, and the
+    copy without them none."""
+    process = subprocess.Popen([test, "copy", str(width), str(height)], env=env, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, text=True)
+    words = process.stdout.readline().split()
+    if (len(words) != 4) or (words[0] != "window"):
+        process.kill()
+        check("copy area %dx%d" % (width, height), False, "the test printed %r" % " ".join(words))
+        return
+    read_width, read_height, rows = xwd_pixels(words[1], env)
+    process.stdin.close()
+    process.wait(timeout=30)
+
+    def wanted(x, y):
+        if (x < width // 2) and (y < height // 2):
+            return pattern(x + width // 4, y + height // 4)
+        if (width // 2 <= x < width // 2 + width // 4) and (height // 2 <= y < height // 2 + height // 4):
+            return pattern(x, y) | 0xFF
+        return pattern(x, y)
+
+    wrong = sum(1 for y in range(read_height) for x in range(read_width) if rows[y][x] != wanted(x, y))
+    check("copy area %dx%d" % (width, height), (read_width, read_height) == (width, height) and wrong == 0,
+          "%dx%d read, %d pixels differ" % (read_width, read_height, wrong))
+    check("copy area %dx%d sends one NoExposure, through graphics exposures only" % (width, height), words[3] == "1",
+          "%s NoExposure events" % words[3])
 
 
 def displays_checked(test, number, authority):
@@ -270,6 +303,8 @@ def main():
         window_checked(test, environment(display, authority), 64, 32)
         window_checked(test, environment(display, authority), 1280, 800)
         window_checked(test, environment(display, authority), 4096, 3)
+        copy_checked(test, environment(display, authority), 64, 32)
+        copy_checked(test, environment(display, authority), 640, 400)
         code, out = run([test, "calls"], environment(display, authority))
         check("requests with replies", code == 0, "\n      ".join([""] + out.strip().splitlines()))
         events_checked(test, display, authority)
@@ -277,7 +312,8 @@ def main():
         server.send_signal(signal.SIGTERM)
         server.wait(timeout=10)
         shutil.rmtree(folder, ignore_errors=True)
-    print("%d checks failed" % len(FAILURES))
+    # the line that harness.py run counts the checks of a suite from
+    print("%d checks, %d failed" % (len(CHECKS), len(FAILURES)))
     sys.exit(1 if FAILURES else 0)
 
 

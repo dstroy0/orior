@@ -69,6 +69,10 @@
 // a row of the pane in the side at the right, `index` its row; and an action of its head, `index` which
 #define CLI_HIT_RIGHT_ROW 39u
 #define CLI_HIT_RIGHT_ACTION 40u
+// the label of a group of the tabs, `index` the group's first tab
+#define CLI_HIT_TAB_GROUP 41u
+// a button of the reader's toolbar, `index` its item
+#define CLI_HIT_READER_TOOL 42u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct
@@ -118,9 +122,12 @@ typedef struct
 
 // What the window does to itself through the system: minimized, maximized or restored, and closed. Then the mouse's raw
 // input read and not read: each motion of the mouse comes as a relative input as well as a move. Then the pointer
-// locked and freed: a locked pointer stays in the window's middle, and the system's moves of it come to nothing. Last,
+// locked and freed: a locked pointer stays in the window's middle, and the system's moves of it come to nothing. Then
 // the window moved to the next monitor in the system's order. It keeps its size and its place in the monitor's area, as
-// far as the area holds it. A window that fills its monitor fills the next one
+// far as the area holds it. A window that fills its monitor fills the next one.
+//
+// Last, the system's decorations on the window and off it. The system then draws the title bar, its controls and the
+// border
 #define GUI_ACT_MINIMIZE 0u
 #define GUI_ACT_MAXIMIZE 1u
 #define GUI_ACT_CLOSE 2u
@@ -129,6 +136,8 @@ typedef struct
 #define GUI_ACT_LOCK_ON 5u
 #define GUI_ACT_LOCK_OFF 6u
 #define GUI_ACT_DISPLAY_NEXT 7u
+#define GUI_ACT_DECORATED 8u
+#define GUI_ACT_UNDECORATED 9u
 
 // the icon's sides in pixels, the small one the title's and the large one the taskbar's and the switcher's
 #define GUI_ICON_SMALL 32u

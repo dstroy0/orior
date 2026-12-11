@@ -356,13 +356,34 @@ embed_u32 gui_compositor_record_end(const GuiCompositorLayerCfg *args)
     }
     const GuiCompositorSurface *const surface = &args->compositor->surface[args->surface];
     const embed_u32 before = compositor_bits_count(layer->dirty, surface->words);
-    const embed_u32 most = (layer->recorded_count > layer->shown_count) ? layer->recorded_count : layer->shown_count;
+    // The commands that the two lists share at their starts and at their ends draw the same, and mark nothing. A
+    // command put in or taken out then marks only itself, and not each command after it. A dirty tile draws each of its
+    // commands again in their order. Thus a shared command never needs a mark of its own
+    const embed_u32 recorded_count = layer->recorded_count;
+    const embed_u32 shown_count = layer->shown_count;
+    embed_u32 head = 0u;
+    while ((head < recorded_count) && (head < shown_count) &&
+           EMBED_CALL(compositor_same, CompositorCtx, .command = &layer->recorded[head], .other = &layer->shown[head]))
+    {
+        head += 1u;
+    }
+    embed_u32 tail = 0u;
+    while (((head + tail) < recorded_count) && ((head + tail) < shown_count) &&
+           EMBED_CALL(compositor_same, CompositorCtx, .command = &layer->recorded[recorded_count - 1u - tail],
+                      .other = &layer->shown[shown_count - 1u - tail]))
+    {
+        tail += 1u;
+    }
+    const embed_u32 recorded_middle = recorded_count - head - tail;
+    const embed_u32 shown_middle = shown_count - head - tail;
+    // middles of one length pair by place, as a command changed where it was; else each command of each middle marks
+    const int paired = (recorded_middle == shown_middle);
+    const embed_u32 most = (recorded_middle > shown_middle) ? recorded_middle : shown_middle;
     for (embed_u32 at = 0u; at < most; at += 1u)
     {
-        const GuiCompositorCommand *const recorded = (at < layer->recorded_count) ? &layer->recorded[at] : NULL;
-        const GuiCompositorCommand *const shown = (at < layer->shown_count) ? &layer->shown[at] : NULL;
-        if ((recorded != NULL) && (shown != NULL) &&
-            EMBED_CALL(compositor_same, CompositorCtx, .command = recorded, .other = shown))
+        const GuiCompositorCommand *const recorded = (at < recorded_middle) ? &layer->recorded[head + at] : NULL;
+        const GuiCompositorCommand *const shown = (at < shown_middle) ? &layer->shown[head + at] : NULL;
+        if (paired && EMBED_CALL(compositor_same, CompositorCtx, .command = recorded, .other = shown))
         {
             continue;
         }

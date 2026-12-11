@@ -518,17 +518,19 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
 
 // A command of the catalog that impero runs at a terminal or in its console. The window runs it itself on a bounded
 // job, as impero runs it, and what it writes prints on a printed tab of the terminal. 1 where `name` is such a command,
-// whether the job starts or a notice tells why not; 0 where it is not one
+// whether the job starts or a notice tells why not; 0 where it is not one. The `item` that a person chose says which
+// item of the name it is
 EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
 {
-    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name))
+    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name, .item = args->item))
     {
         return 0;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .words = args->words,
-                    .count = args->count, .root = cli_command_line_root(), .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .item = args->item,
+                    .words = args->words, .count = args->count, .root = cli_command_line_root(),
+                    .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
@@ -576,7 +578,8 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
-// the command `name` run with its `count` `words`, its keys `value`, whoever asked for it
+// The command `name` run with its `count` `words`, its keys `value`, whoever asked for it. The catalog's `item` comes
+// where a person chose a row or pressed the keys of one, and NULL where the command comes by its name alone
 int window_command_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -778,9 +781,9 @@ int window_command_run(const GuiWindowCtx *args)
         {
             const unsigned int bit = 1u << tool;
             const int shown = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1,
-                                         .count = args->count - 1u,
-                                         .on = (window->frame.strip_hidden & bit) == 0u);
-            window->frame.strip_hidden = shown ? (window->frame.strip_hidden & ~bit) : (window->frame.strip_hidden | bit);
+                                         .count = args->count - 1u, .on = (window->frame.strip_hidden & bit) == 0u);
+            window->frame.strip_hidden =
+                shown ? (window->frame.strip_hidden & ~bit) : (window->frame.strip_hidden | bit);
             char key[CLI_NAME_MAX_LEN];
             VerbaLinea line = {key, sizeof(key), 0ULL};
             mmgr_line_put(&line, GUI_WINDOW_STRIP_ICON_KEY);
@@ -870,7 +873,8 @@ int window_command_run(const GuiWindowCtx *args)
             char path[CLI_PATH_MAX_LEN];
             const int displayed = cli_view_displayed();
             // the view displayed is among the views where it is not negative
-            ran = (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
+            ran =
+                (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
             if (ran)
             {
                 gui_structure_pin(&(GuiPaneCfg){.path = path});
@@ -1030,6 +1034,11 @@ int window_command_run(const GuiWindowCtx *args)
         // a marked files' command ran
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_group_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        // a command of the tabs' groups ran
+    }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
     {
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -1170,6 +1179,36 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_comments_is, GuiWindowCtx, .name = name))
+    {
+        // a command of the Review popup on a review comment by its id
+        ran = EMBED_CALL(window_comments_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count);
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "conflicts"))
+    {
+        // A file that a merge left in conflict, in three columns over the editor. A word names the file under the
+        // tree, and with none the view takes the first file that git holds in conflict
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const char *const root = cli_command_line_root();
+        ran = (root != NULL) && EMBED_CALL(cli_merge.open, CliMergeCfg, .root = root,
+                                           .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg);
+        if (ran)
+        {
+            EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_mergeview_table,
+                       .frame = &window->frame);
+        }
+        else
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
+                                                         ? why
+                                                         : cli_message("merge-view.no-file-in-conflict"),
+                                             .failed = 1});
+        }
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "review-structure"))
     {
         // The change of the tree against its last commit, reviewed by its structure over the editor. A word names a
@@ -1203,6 +1242,22 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // the definitions' column shown or taken away, as the bar's m does
         EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "reader-menus"))
+    {
+        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as the
+        // reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the front
+        char path[CLI_PATH_MAX_LEN];
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        ran = EMBED_CALL(cli_reader_menus.file, CliReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
+              EMBED_CALL(cli_path_err_msg_name_internal.home_reveal, CliPathErrMsgNameCtx, .path = path,
+                         .err_msg = &err_msg);
+        if (!ran && (mmgr_line_finish(&err_msg) != 0ULL))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone"))
@@ -1246,8 +1301,8 @@ int window_command_run(const GuiWindowCtx *args)
             cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
         }
     }
-    else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
+    else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .item = args->item,
+                        .words = args->words, .count = args->count))
     {
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
@@ -1592,7 +1647,7 @@ void window_menu_chosen(const GuiWindowCtx *args)
         // a person chose the row, and a command that needs its words asks for them
         args->window->words_asking = 1;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
-                         .value = args->item->keys, .words = words, .count = count);
+                         .item = args->item, .value = args->item->keys, .words = words, .count = count);
         args->window->words_asking = 0;
     }
 }

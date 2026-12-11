@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes.h: the reader's color themes. A theme is a name, and the scheme that it sits over. Also the colors that it
-// sets in place of the scheme's, by the palette's names. Also the icons that it gives files by patterns of their names.
-// The themes are the state store's `themes` entry, read from its JSON and written back to it. One theme goes out as
-// text, and reads back from such text (themes.c).
+// sets in place of the scheme's, by the palette's names. Also the icons that it gives files by patterns of their names,
+// and the image behind the editor. The themes are the state store's `themes` entry, read from its JSON and written back
+// to it. One theme goes out as text, and reads back from such text (themes.c).
 #ifndef GUI_THEMES_H
 #define GUI_THEMES_H
 #include "../../../includes/raster/raster.h"
@@ -18,6 +18,7 @@ typedef struct GuiThemesAtCfg GuiThemesAtCfg;
 typedef struct GuiThemesAtNameCfg GuiThemesAtNameCfg;
 typedef struct GuiThemesAtColorCfg GuiThemesAtColorCfg;
 typedef struct GuiThemesAtIconCfg GuiThemesAtIconCfg;
+typedef struct GuiThemesAtImageCfg GuiThemesAtImageCfg;
 typedef struct GuiThemeOutCfg GuiThemeOutCfg;
 typedef struct GuiThemeTextCfg GuiThemeTextCfg;
 typedef struct GuiThemeNameCfg GuiThemeNameCfg;
@@ -34,6 +35,11 @@ typedef struct GuiThemeNameCfg GuiThemeNameCfg;
 #define GUI_THEME_MARK 13u
 #define GUI_THEME_COLOR_TEXT 32u
 #define GUI_THEME_BASE_NAME "Dark"
+// the max bytes of the path of a theme's image with its end. Then the image's share in percent where a theme gives
+// none, and its max
+#define GUI_THEME_IMAGE 1024u
+#define GUI_THEME_IMAGE_SHARE 10u
+#define GUI_THEME_IMAGE_SHARE_MAX 100u
 
 // One color a theme sets: the palette's name for it and the color
 typedef struct
@@ -52,7 +58,8 @@ typedef struct
     char color[GUI_THEME_COLOR_TEXT];
 } GuiThemeIcon;
 
-// A theme: its name, its colors and its icons
+// A theme: its name, its colors and its icons. Then the path of the PNG image behind the editor, empty for none. Last,
+// the image's share of each pixel of the editor's ground in percent
 typedef struct
 {
     char name[GUI_THEME_NAME];
@@ -60,6 +67,8 @@ typedef struct
     unsigned int colors;
     GuiThemeIcon icon[GUI_THEME_ICONS];
     unsigned int icons;
+    char image[GUI_THEME_IMAGE];
+    unsigned int image_share;
 } GuiTheme;
 
 // The kept themes, in the order of the entry: `count` records of GuiTheme in one movable cell that their holder owns.
@@ -104,6 +113,8 @@ int gui_theme_color_get(const GuiThemesAtColorCfg *args);
 // `pattern` taken off
 void gui_theme_icon_set(const GuiThemesAtIconCfg *args);
 void gui_theme_icon_remove(const GuiThemesAtIconCfg *args);
+// the image of the theme `at` set to the path `image`, empty for none, with the share `share` in percent
+void gui_theme_image_set(const GuiThemesAtImageCfg *args);
 // the first icon of `theme` whose pattern covers the file name `name`, `length` bytes, characters compared without
 // case: the icon, or NULL where none does
 const GuiThemeIcon *gui_theme_icon_match(const GuiThemeNameCfg *args);
@@ -172,6 +183,14 @@ struct GuiThemesAtIconCfg
     const char *pattern;
     const char *mark;
     const char *color;
+};
+
+struct GuiThemesAtImageCfg
+{
+    GuiThemes *themes;
+    unsigned int at;
+    const char *image;
+    unsigned int share;
 };
 
 struct GuiThemeOutCfg
@@ -277,6 +296,15 @@ EMBED_TABLE_LAYOUT(GuiThemesAtIconNs, icon_set, icon_remove);
 EMBED_TABLE_STORAGE GuiThemesAtIconNs gui_themes_at_icon EMBED_UNUSED = {
     .icon_set = gui_theme_icon_set,
     .icon_remove = gui_theme_icon_remove,
+};
+
+typedef struct
+{
+    void (*image_set)(const GuiThemesAtImageCfg *args);
+} GuiThemesAtImageNs;
+EMBED_TABLE_LAYOUT(GuiThemesAtImageNs, image_set);
+EMBED_TABLE_STORAGE GuiThemesAtImageNs gui_themes_at_image EMBED_UNUSED = {
+    .image_set = gui_theme_image_set,
 };
 
 typedef struct

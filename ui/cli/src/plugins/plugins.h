@@ -52,6 +52,8 @@
 // in the new language to open and try
 #ifndef PLUGINS_H
 #define PLUGINS_H
+#include "../../../../includes/font/font_line.h"
+#include "../../../../includes/font/font_program.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
@@ -239,15 +241,68 @@ int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args);
 // `folder` of the tree `tree`. The pattern of `unless` matches no row's cell in its column. The name is not among
 // `except` (plugins_tables.c)
 int cli_plugins_folder_exists(const CliPluginsJsonCfg *args);
-// the code of the script plugin `id` into `out`. The code is the file that its plugin.json names as `main`, or each
-// file of a list there in order, with a line's end between. It is plugin.js where `main` names none. All the files are
+// the code of the script plugin or the font plugin `id` into `out`. The code is the file that its plugin.json names as
+// `main`, or each file of a list there in order, with a line's end between. It is plugin.js where `main` names none,
+// and font.pen for a font. All the files are
 // in the plugin's own folder, and the call refuses a name that leaves it. A plugin that comes with orior has its code
 // in the program. 1, or 0 with why given (plugins.c).
 //
 // The second call reads the same code for the plugin `id` of the folder `folder`, whose plugin.json is `size` bytes of
-// `text` (plugins_code.c)
+// `text` (plugins_code.c). Each call with no `out` writes nothing, and puts the bytes of the code into `bytes_out`
 int cli_plugins_code_get(const CliPluginsIdCfg *args);
 int cli_plugins_code_in(const CliPluginsIdCfg *args);
+
+// The max font plugins that load. Then the max bytes of a font's sheet at FONT_PROGRAM_PIXELS_MAX, its largest height
+#define CLI_PLUGINS_FONTS 8u
+#define CLI_PLUGINS_FONT_SHEET_BYTES (1ULL << 24u)
+
+typedef struct CliPluginsFontCfg CliPluginsFontCfg;
+
+// The broker of the font plugins (plugins_font.c). A font is a program from somebody else. The broker checks each one
+// before any part of it loads, and refuses it with the reason where a check fails:
+//
+// - its plugin.json declares no right but `reads`. A font never writes, reaches, keeps secrets or starts programs;
+// - its program reads whole, as font_program_read checks it, and stays resident on the persistent tier;
+// - its sheet at the largest height fits CLI_PLUGINS_FONT_SHEET_BYTES.
+//
+// The first call checks the font `id`, whose code is `size` bytes of `text` and whose rights are the bits of
+// `declared`. The program goes into `program_out`. 1, or 0 with why given. The caller gives the program back with
+// font_program_release.
+//
+// The second call loads every font plugin, in the order of the plugins, at most CLI_PLUGINS_FONTS of them. The
+// programs go into `programs_out`, sized for CLI_PLUGINS_FONTS, and their count into `count_out`. Each refused font
+// posts a failure notice with its reason. A load first gives back the programs and the keys of the load before it.
+//
+// Each font that passes becomes a part of the comms layer. Its key sends on the channels under input/ alone, the
+// macros of text entry (entry.h). It listens on no channel. The load opens the part that takes those macros first.
+//
+// The third call gives the cells of the grid that the character `code` takes. The first loaded font whose category
+// holds the character gives the width of that category. A font that draws the character and puts it in no category
+// gives width 1. Where no font names the character, the width is 1, the default of the font format. The CLI's view and
+// the window step a character by this width.
+//
+// The fourth call gives the step of the cursor after the character `code`, a neighbor of font_program.h. The first
+// loaded font that names the character gives it: the step of its category, else the step of the font. Where no font
+// names the character, the step is east, the default of the font format. The fifth gives 1 where a loaded font gives a
+// step with a part west. The window lays a line by these steps (font_line.h)
+int cli_plugins_font_read(const CliPluginsFontCfg *args);
+void cli_plugins_fonts_load(const CliPluginsFontCfg *args);
+unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args);
+unsigned int cli_plugins_font_step(const CliPluginsFontCfg *args);
+int cli_plugins_font_west(const CliPluginsFontCfg *args);
+
+struct CliPluginsFontCfg
+{
+    const char *id;
+    const char *text;
+    unsigned long long size;
+    unsigned int declared;
+    FontProgram *program_out;
+    VerbaLinea *err_msg;
+    const FontProgram **programs_out;
+    unsigned int *count_out;
+    unsigned int code;
+};
 // a name as an id into `id`, sized for CLI_NAME_MAX_LEN: its characters and digits in lower case, every run of anything
 // else one dash
 void cli_plugins_slug(const CliPluginsIdNameCfg *args);
@@ -283,6 +338,7 @@ struct CliPluginsIdCfg
     const char *folder_read;
     const char *text;
     unsigned long long size;
+    unsigned long long *bytes_out;
 };
 
 struct CliPluginsErrMsgCfg
@@ -616,6 +672,23 @@ EMBED_TABLE_LAYOUT(CliPluginsErrMsgNs, create_in, create);
 EMBED_TABLE_STORAGE CliPluginsErrMsgNs cli_plugins_err_msg EMBED_UNUSED = {
     .create_in = cli_plugins_create_in,
     .create = cli_plugins_create,
+};
+
+typedef struct
+{
+    int (*read)(const CliPluginsFontCfg *args);
+    void (*load)(const CliPluginsFontCfg *args);
+    unsigned int (*width)(const CliPluginsFontCfg *args);
+    unsigned int (*step)(const CliPluginsFontCfg *args);
+    int (*west)(const CliPluginsFontCfg *args);
+} CliPluginsFontNs;
+EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width, step, west);
+EMBED_TABLE_STORAGE CliPluginsFontNs cli_plugins_font EMBED_UNUSED = {
+    .read = cli_plugins_font_read,
+    .load = cli_plugins_fonts_load,
+    .width = cli_plugins_font_width,
+    .step = cli_plugins_font_step,
+    .west = cli_plugins_font_west,
 };
 
 #endif

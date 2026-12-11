@@ -13,6 +13,10 @@
 #define ATLAS_ALIGN 64ULL
 #define ATLAS_ALIGNED(bytes_) ((((embed_u64)(bytes_)) + ATLAS_ALIGN - 1ULL) & ~(ATLAS_ALIGN - 1ULL))
 #define ATLAS_GUTTER 1u
+// The places of each skyline array of a page. Each segment is at least a pixel wide. Thus a page holds at most `side`
+// segments. The call atlas_page_take puts the new segment in before it takes out the ones it covers. It needs one place
+// more
+#define ATLAS_SEGMENT_SLOTS(side_) ((embed_u64)(side_) + 1ULL)
 
 // the gamma that each contrast band lifts coverage through, the band of the most contrast first. That band lifts text
 // as the text gamma of the window lifts it. Each band of less contrast lifts it more
@@ -53,7 +57,7 @@ embed_u64 gui_compositor_atlas_bytes(const GuiCompositorLimitsCfg *limits)
     }
     const embed_u64 pages = limits->atlas_pages;
     return ATLAS_ALIGNED(pages * side * side) + ATLAS_ALIGNED(pages * sizeof(GuiCompositorPage)) +
-           ATLAS_ALIGNED(pages * 3ULL * side * sizeof(embed_u16)) +
+           ATLAS_ALIGNED(pages * 3ULL * ATLAS_SEGMENT_SLOTS(side) * sizeof(embed_u16)) +
            ATLAS_ALIGNED((embed_u64)limits->glyphs_max * sizeof(GuiCompositorGlyphEntry)) +
            ATLAS_ALIGNED((embed_u64)atlas_hash_size(limits->glyphs_max) * sizeof(embed_u32));
 }
@@ -78,13 +82,14 @@ unsigned char *gui_compositor_atlas_place(GuiCompositor *compositor, unsigned ch
     compositor->page = (GuiCompositorPage *)(void *)place;
     place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * sizeof(GuiCompositorPage));
     embed_u16 *const segments = (embed_u16 *)(void *)place;
-    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * 3ULL * side * sizeof(embed_u16));
+    const embed_u64 slots = ATLAS_SEGMENT_SLOTS(side);
+    place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * 3ULL * slots * sizeof(embed_u16));
     for (embed_u32 at = 0u; at < limits->atlas_pages; at += 1u)
     {
         GuiCompositorPage *const page = &compositor->page[at];
-        page->segment_x = segments + ((embed_u64)at * 3ULL * side);
-        page->segment_y = page->segment_x + side;
-        page->segment_width = page->segment_y + side;
+        page->segment_x = segments + ((embed_u64)at * 3ULL * slots);
+        page->segment_y = page->segment_x + slots;
+        page->segment_width = page->segment_y + slots;
         page->stamp = 0u;
         page->pinned = 0;
         EMBED_CALL(atlas_page_clear, AtlasCtx, .page = page, .compositor_read = compositor);
@@ -411,7 +416,30 @@ embed_u32 gui_compositor_glyph_bake(const GuiCompositorGlyphBakeCfg *args)
     embed_u32 page = 0u;
     embed_u32 x = 0u;
     embed_u32 y = 0u;
-    if ((args->width != 0u) && (args->height != 0u))
+    // A glyph baked again writes over its own box where the new box fits in it. A skyline cannot give back one box.
+    // Thus a new box would hold the old one's room until its page goes
+    const GuiCompositorGlyphEntry *const old = &compositor->entry[entry];
+    const int in_place = old->baked && (old->width != 0u) && (args->width != 0u) && (args->height != 0u) &&
+                         (args->width <= old->width) && (args->height <= old->height);
+    if (in_place)
+    {
+        page = old->page;
+        x = old->x;
+        y = old->y;
+        unsigned char *const bytes = compositor->coverage + ((embed_u64)page * side * side);
+        // the old box cleared first: none of its coverage then stays beside a smaller glyph
+        for (embed_u32 row = 0u; row < old->height; row += 1u)
+        {
+            __builtin_memset(bytes + ((embed_u64)(y + row) * side) + x, 0, old->width);
+        }
+        for (embed_u32 row = 0u; row < args->height; row += 1u)
+        {
+            __builtin_memcpy(bytes + ((embed_u64)(y + row) * side) + x, args->coverage + ((embed_u64)row * args->width),
+                             args->width);
+        }
+        compositor->page[page].stamp = compositor->stamp;
+    }
+    else if ((args->width != 0u) && (args->height != 0u))
     {
         page = EMBED_CALL(atlas_room, AtlasCtx, .compositor = compositor, .width = args->width + ATLAS_GUTTER,
                           .height = args->height + ATLAS_GUTTER, .x_out = &x, .y_out = &y);

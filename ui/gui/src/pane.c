@@ -8,6 +8,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/machine/overseer.h"
 #include "changes.h"
+#include "comments.h"
 #include "comms.h"
 #include "containers.h"
 #include "database.h"
@@ -27,10 +28,10 @@
 
 // the tables, one a tool that has a pane
 static const GuiPaneTable *const s_tables[] = {
-    &gui_explorer_table,  &gui_search_table,  &gui_references_table, &gui_problems_table,
-    &gui_structure_table, &gui_changes_table, &gui_tests_table,      &gui_git_table,
-    &gui_runs_table,      &gui_run_table,     &gui_debug_table,      &gui_comms_table,
-    &gui_database_table,  &gui_profile_table, &gui_containers_table, &gui_plugin_panels_table,
+    &gui_explorer_table,   &gui_search_table,        &gui_references_table, &gui_problems_table, &gui_structure_table,
+    &gui_changes_table,    &gui_tests_table,         &gui_git_table,        &gui_runs_table,     &gui_run_table,
+    &gui_debug_table,      &gui_comms_table,         &gui_comments_table,   &gui_database_table, &gui_profile_table,
+    &gui_containers_table, &gui_plugin_panels_table,
 };
 
 void gui_pane_init(const GuiPaneCfg *args)
@@ -612,6 +613,32 @@ float gui_pane_part_text_draw(const GuiPanePartCfg *args)
 int gui_pane_part_share(const GuiPanePartCfg *args)
 {
     return EMBED_CALL(pane_share, PaneCtx, .table = args->pane->table, .frame = args->pane->frame);
+}
+
+int gui_pane_part_count_draw(const GuiPanePartCfg *args)
+{
+    const GuiPaneCfg *const pane = args->pane;
+    const GuiRect row = args->clip;
+    char digits[24];
+    VerbaLinea count = {digits, sizeof(digits), 0ULL};
+    mmgr_line_decimal(&count, args->count, 1u);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = args->x);
+    const int count_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_COUNT_PAD);
+    const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = GUI_FACE_CODE,
+                                   .size = GUI_PANE_COUNT_SIZE, .text = digits, .length = count.at);
+    const int pill_width = (int)(width + 0.5f) + (2 * count_pad);
+    const int pill_height =
+        row.height - (2 * EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_COUNT_GAP));
+    const GuiRect pill = {row.x + row.width - pad - pill_width, row.y + ((row.height - pill_height) / 2), pill_width,
+                          pill_height};
+    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = pane->raster,
+               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = pill, .other = pane->clip),
+               .radius = (unsigned int)(pill_height / 2),
+               .color = GUI_FRAME_FADED(args->color, gui_pane_part.share(args)));
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_CODE,
+                     .size = GUI_PANE_COUNT_SIZE, .x_f32 = (float)(pill.x + count_pad), .text = digits,
+                     .length = count.at, .color = pane->palette->text_2, .clip = row);
+    return pill.x;
 }
 
 void gui_pane_box_draw(const GuiPaneFieldCfg *args)

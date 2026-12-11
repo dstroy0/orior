@@ -1,9 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins_code.c: a script plugin's code. That is the file that its plugin.json names as `main`, or each of the files
-// that it names there in order, joined by a line's end. Where it names none, plugin.js. Every one is in the plugin's
-// own folder. The build reads the code of a script plugin that comes with orior the same way, and builds it into the
-// program
+// plugins_code.c: the code of a script plugin or a font plugin. That is the file that its plugin.json names as `main`,
+// or each of the files that it names there in order, joined by a line's end. Where it names none, plugin.js for a
+// script and font.pen for a font. Every one is in the plugin's own folder. The build reads the code of a plugin that
+// comes with orior the same way, and builds it into the program.
+//
+// A call with no `out` writes nothing, and puts the bytes that the code takes into `bytes_out`. A caller counts the
+// code first, takes one cell at that count, then reads the code into it
 #include "../command_line/pool.h"
 #include "../messages/messages.h"
 #include "../text/json_tree.h"
@@ -28,6 +31,7 @@ typedef struct
     const char *folder;
     VerbaLinea *out;
     VerbaLinea *err_msg;
+    unsigned long long *bytes_out;
 } PluginsCodeCtx;
 // `name` recorded as one of the files that the call reads the plugin's code from, where capacity remains
 EMBED_INLINE void code_main_append(const PluginsCodeCtx *args)
@@ -73,9 +77,19 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     }
     const char *const one = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                        .json_read = &json, .node = main, .length_pointer = NULL);
+    const char *const type =
+        (root != CLI_JSON_NONE)
+            ? EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
+                         .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                            .object = root, .name = "type"),
+                         .length_pointer = NULL)
+            : NULL;
+    const int font =
+        (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_NAME_MAX_LEN});
     if (mains->mains == 0u)
     {
-        EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (one != NULL) ? one : "plugin.js");
+        EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains,
+                   .name = (one != NULL) ? one : (font ? "font.pen" : "plugin.js"));
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
@@ -102,7 +116,8 @@ EMBED_INLINE int code_own(const PluginsCodeCtx *args)
     return own && (args->name[0] != '\0');
 }
 
-// the file `name` of the plugin's folder `folder` read onto the end of `out`: 1, or 0 with why given
+// The file `name` of the plugin's folder `folder` read onto the end of `out`: 1, or 0 with why given. With no `out`,
+// its size goes onto `bytes_out`
 EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
 {
     char file[CLI_PATH_MAX_LEN];
@@ -111,11 +126,16 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long file_size = 0ULL;
-    const unsigned long long capacity = mmgr_line_ok(args->out) ? (args->out->capacity - args->out->at) : 0ULL;
-    const int found =
-        (mmgr_line_finish(&line) != 0ULL) &&
-        EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = file, .size_pointer = &file_size) &&
-        (capacity > file_size);
+    const int sized = (mmgr_line_finish(&line) != 0ULL) && EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx,
+                                                                      .path = file, .size_pointer = &file_size);
+    if ((args->out == NULL) && sized)
+    {
+        *args->bytes_out += file_size;
+        return 1;
+    }
+    const unsigned long long capacity =
+        ((args->out != NULL) && mmgr_line_ok(args->out)) ? (args->out->capacity - args->out->at) : 0ULL;
+    const int found = sized && (capacity > file_size);
     const unsigned long long size =
         found ? qry_member_file_read(file, (unsigned char *)(args->out->out + args->out->at), capacity)
               : QRY_MEMBER_UNREAD;
@@ -165,15 +185,26 @@ static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeI
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
-        mmgr_line_put(args->out, (at > 0u) ? "\n" : "");
+        if (args->out != NULL)
+        {
+            mmgr_line_put(args->out, (at > 0u) ? "\n" : "");
+        }
+        else
+        {
+            *args->bytes_out += (at > 0u) ? 1ULL : 0ULL;
+        }
         done = EMBED_CALL(code_file_read, PluginsCodeCtx, .folder = args->folder_read, .name = cell->mains.main[at],
-                          .out = args->out, .err_msg = args->err_msg);
+                          .out = args->out, .err_msg = args->err_msg, .bytes_out = args->bytes_out);
     }
     return done;
 }
 
 int cli_plugins_code_in(const CliPluginsIdCfg *args)
 {
+    if (args->out == NULL)
+    {
+        *args->bytes_out = 0ULL;
+    }
     CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_plugins_owner);
     if (cell == NULL)
     {

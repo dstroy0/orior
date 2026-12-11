@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tabs_test.c: the tabs row's check. A tab whose text has changes not saved is wider by the dot and the gap after it.
 // The dot is before its name in the hover's color. A tab whose close waits on a second shows ×? for its close mark,
-// which is wider and still at the tab's right
+// which is wider and still at the tab's right. A group's label goes before its tabs, and a folded group shows the label
+// alone. A tab moves to another place
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/tabs.h"
 #include "../cli/cli_check.h"
@@ -113,6 +114,73 @@ int program_main(int word_count, char **words)
                   (hit_at == 1u),
               "a press finds the tab where the slide put it");
     frame.tabs_left = 0;
+    // A group of the last two tabs. Its label goes before its first tab, and a press on the label finds the group. Its
+    // line goes under its tabs in its color. A folded group shows its label alone and its tabs take no press
+    cli_view_group_set(&(CliViewAtCfg){.at = 1u, .group = "pair", .on = 0});
+    cli_view_group_set(&(CliViewAtCfg){.at = 2u, .group = "pair", .on = 0});
+    const GuiRect label =
+        EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
+    const GuiRect first =
+        EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u);
+    cli_check(
+        (EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 0u).width ==
+         0) &&
+            (EMBED_CALL(gui_tabs_glyphs.group_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u)
+                 .width == 0),
+        "a label goes before the first tab of a group alone");
+    cli_check((label.width > 0) && (label.x == plain.x + plain.width) && (first.x == label.x + label.width) &&
+                  (first.width == changed.width),
+              "the label goes before the group's first tab, and the tab keeps its width");
+    int hit_grouped = 0;
+    cli_check(EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &glyphs,
+                         .frame = &frame, .x = label.x + 2, .y = label.y + 2, .at_pointer = &hit_at,
+                         .closing = &hit_closing, .grouped = &hit_grouped) &&
+                  (hit_at == 1u) && hit_grouped,
+              "a press on the label finds the group's first tab");
+    (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
+                     .raster = &raster, .palette = palette);
+    cli_check(
+        colored(&raster,
+                (GuiRect){first.x, first.y + first.height - GUI_TAB_LINE, first.width - GUI_TAB_SPACE, GUI_TAB_LINE},
+                palette->signal),
+        "the first group's line is under its tabs in the signal's color");
+    cli_view_group_set(&(CliViewAtCfg){.at = 1u, .group = "pair", .on = 1});
+    cli_view_group_set(&(CliViewAtCfg){.at = 2u, .group = "pair", .on = 1});
+    cli_check(
+        (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 1u).width ==
+         0) &&
+            (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u)
+                 .width == 0) &&
+            (EMBED_CALL(gui_tabs_glyphs.whole, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame) ==
+             label.x + label.width - frame.tabs.x),
+        "a folded group shows its label alone");
+    hit_grouped = 0;
+    cli_check(!EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = &glyphs,
+                          .frame = &frame, .x = first.x + (first.width / 2), .y = first.y + 2, .at_pointer = &hit_at,
+                          .closing = &hit_closing, .grouped = &hit_grouped),
+              "a folded group's tabs take no press");
+    char group[CLI_VIEW_GROUP];
+    cli_check(cli_view_folded(&(CliViewAtCfg){.at = 2u}) &&
+                  cli_view_group_at(&(CliViewAtCfg){.at = 2u, .group_out = group}) && (group[0] == 'p'),
+              "a tab keeps its group's name and its fold");
+    cli_view_group_set(&(CliViewAtCfg){.at = 1u, .group = "", .on = 1});
+    cli_view_group_set(&(CliViewAtCfg){.at = 2u, .group = "", .on = 1});
+    cli_check(
+        !cli_view_folded(&(CliViewAtCfg){.at = 1u}) &&
+            (EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &glyphs, .frame = &frame, .at = 2u).x ==
+             waiting.x),
+        "a tab in no group is not folded, and the row is as it was");
+    // a tab moved to another place, the tabs between it and there one place back, the tab on display the same
+    char key[CLI_NAME_MAX_LEN];
+    cli_view_show(&(CliViewAtCfg){.at = 1u});
+    cli_view_move(&(CliViewAtCfg){.at = 0u, .to = 2u});
+    cli_check(cli_view_key(&(CliViewAtCfg){.at = 2u, .key_out = key}) && (key[6] == 'p') &&
+                  cli_view_key(&(CliViewAtCfg){.at = 0u, .key_out = key}) && (key[6] == 'c') &&
+                  (cli_view_displayed() == 0),
+              "a move puts the tab at its place and the tab on display stays on display");
+    cli_view_move(&(CliViewAtCfg){.at = 2u, .to = 0u});
+    cli_check(cli_view_key(&(CliViewAtCfg){.at = 0u, .key_out = key}) && (key[6] == 'p') && (cli_view_displayed() == 1),
+              "a move back puts the tabs as they were");
     // halfway through the claim the row is whole, risen by half out of the work's head, each tab with it
     GuiAutohideNumbers numbers = frame.claim;
     numbers.claim = GUI_FIXED_ONE / 2;

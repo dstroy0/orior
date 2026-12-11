@@ -19,7 +19,7 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
         return 0;
     }
     window->words_asking = 1;
-    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command,
+    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item,
                                .value = item.keys, .keyed = 1);
     window->words_asking = 0;
     return ran != 0;
@@ -329,6 +329,7 @@ static void window_start_called(const GuiWindowCfg *args)
     (void)EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
     cli_menus_answers(&(CliMenusOpenCfg){
         .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
+    EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = window);
     cli_servers_problems_begin(args->woken);
     EMBED_CALL(cli_scripts_window.begin, CliScriptsWindowCfg, .woken = args->woken);
     EMBED_CALL(cli_notebook_cells_step.begin, CliNotebookCellsStepCfg, .woken = args->woken);
@@ -360,6 +361,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
+    EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
@@ -1083,6 +1085,11 @@ static void window_draw_called(const GuiWindowCfg *args)
         EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &args->window->base, .raster = raster,
                    .background_fill = background_fill, .color = palette->deep);
     }
+    // the theme's image over the editor's ground, where the base drew anew and the view shows
+    if (view_displayed && !(clipped && retained_fits))
+    {
+        EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window = args->window);
+    }
     if (!clipped)
     {
         // the base a whole frame positioned retained for the frames of changes alone after it
@@ -1163,6 +1170,8 @@ static void window_draw_called(const GuiWindowCfg *args)
                .unread = (cli_notices_waiting() != 0u) || cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}));
     EMBED_CALL(gui_controls_raster.draw, GuiControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &args->window->controls_buttons, .time_ms = cli_clock_milliseconds());
+    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .glyphs = &args->window->glyphs,
+               .icons = &args->window->icons, .palette = palette, .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
     const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
@@ -1298,8 +1307,18 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
         hits->client[clients] = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = at);
         clients += 1u;
     }
+    // the reader's toolbar row is the client's, its buttons and the room between them
+    hits->client[clients] = frame->reader_bar;
+    clients += 1u;
     hits->clients = clients;
     hits->caption = frame->top_menu;
+    // The system's title bar moves the window, and the system's frame sizes it. The window's own row and edges are
+    // then the client's, and a tiling manager's edges show no cursor of a resize
+    if (window->system_title)
+    {
+        hits->border = 0;
+        hits->caption = (GuiRect){0, 0, 0, 0};
+    }
 }
 
 void gui_window_hits(const GuiWindowHitsCfg *args)

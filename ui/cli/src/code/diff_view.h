@@ -50,11 +50,13 @@ typedef struct CliDiffViewAtRowLengthCfg CliDiffViewAtRowLengthCfg;
 #define CLI_DIFF_VIEW_SPACE 0u
 #define CLI_DIFF_VIEW_STRUCTURE 1u
 
-// the bar's texts: the file's label, the sentence that sets the two sides apart, and each option's box's words
+// The bar's texts: the file's label, the sentence that sets the two sides apart, and each option's box's words. Then
+// the file's path under its tree where the view shows its changes against its last commit, else nothing
 #define CLI_DIFF_VIEW_BAR_LABEL 0u
 #define CLI_DIFF_VIEW_BAR_SIDES 1u
 #define CLI_DIFF_VIEW_BAR_SPACE 2u
 #define CLI_DIFF_VIEW_BAR_STRUCTURE 3u
+#define CLI_DIFF_VIEW_BAR_PATH 4u
 
 // what a row is: the same on both sides, or changed, from the list in structure.h. Also a line put in on the right
 // alone, and one taken out of the left alone, the two after the last of that list
@@ -177,6 +179,9 @@ const char *cli_diff_view_bar(const CliDiffViewAtRowLengthCfg *args);
 const char *cli_diff_view_summary(const CliDiffViewAtRowLengthCfg *args);
 // the sentence that the body shows in place of rows, empty while rows differ
 const char *cli_diff_view_empty(const CliDiffViewAtRowLengthCfg *args);
+// How many times the view changed its compare since the process began: each open and close, an option's turn among
+// them. A caller that keeps what it read of the rows reads them again where the count moved
+unsigned long long cli_diff_view_changes(const CliDiffViewAtRowLengthCfg *args);
 struct CliDiffViewAtRowLengthCfg
 {
     unsigned int at;
@@ -199,8 +204,9 @@ typedef struct
     const char *(*bar)(const CliDiffViewAtRowLengthCfg *args);
     const char *(*summary)(const CliDiffViewAtRowLengthCfg *args);
     const char *(*empty)(const CliDiffViewAtRowLengthCfg *args);
+    unsigned long long (*changes)(const CliDiffViewAtRowLengthCfg *args);
 } CliDiffViewAtRowLengthNs;
-EMBED_TABLE_LAYOUT(CliDiffViewAtRowLengthNs, rows, row, marks, step, where, bar, summary, empty);
+EMBED_TABLE_LAYOUT(CliDiffViewAtRowLengthNs, rows, row, marks, step, where, bar, summary, empty, changes);
 EMBED_TABLE_STORAGE CliDiffViewAtRowLengthNs cli_diff_view_at_row_length EMBED_UNUSED = {
     .rows = cli_diff_view_rows,
     .row = cli_diff_view_row,
@@ -210,6 +216,7 @@ EMBED_TABLE_STORAGE CliDiffViewAtRowLengthNs cli_diff_view_at_row_length EMBED_U
     .bar = cli_diff_view_bar,
     .summary = cli_diff_view_summary,
     .empty = cli_diff_view_empty,
+    .changes = cli_diff_view_changes,
 };
 
 #endif

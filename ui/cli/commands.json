@@ -681,6 +681,7 @@
         { "command": "smooth-scroll", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "toolbar", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "strip-edge", "args": "[on|off]", "setting": true, "hidden": true },
+        { "command": "side-tabs", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "focus-follows", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "flick-scroll", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "bracket-pairs", "args": "[on|off]", "setting": true, "hidden": true },
@@ -696,7 +697,7 @@
             { "command": "parallel", "args": "[on|off]", "setting": true }
           ]
         },
-        { "command": "titlebar", "setting": true, "reader": true, "hidden": true },
+        { "command": "system-title", "args": "[on|off]", "setting": true, "reader": true, "hidden": true },
         { "command": "signing", "setting": true, "each": true, "machine": true, "reader": true, "hidden": true },
         { "command": "network", "setting": true, "reader": true, "hidden": true }
       ]

@@ -58,7 +58,7 @@ typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 // each open menu and the eye. Then the milliseconds of one refresh of a monitor before the system sends its own. Last,
 // the
 #define GUI_BORDER 5
-#define GUI_WINDOW_HIT_CLIENTS (GUI_MENUBAR_TITLES + GUI_MENU_LEVELS + 1u + GUI_TOP_MENU_TOOLS)
+#define GUI_WINDOW_HIT_CLIENTS (GUI_MENUBAR_TITLES + GUI_MENU_LEVELS + 1u + GUI_TOP_MENU_TOOLS + 1u)
 #define GUI_VIEW_FRAME_MS 17u
 // The least milliseconds between two releases of the cellblock's free pages to the system, on ticks that run for other
 // reasons. Then the bytes of the RAM readout's last digit, a tenth of a megabyte
@@ -185,6 +185,8 @@ typedef struct GuiWindow
     GuiMenubar menubar;
     GuiSideMenu side_menu;
     unsigned int top_menu_tool_pointed;
+    // the button of the reader's toolbar that the pointer is on, -1 for none
+    int reader_bar_pointed;
     GuiSides sides;
     GuiDocks docks;
     GuiPane panes[GUI_PANE_TOOLS];
@@ -335,6 +337,10 @@ typedef struct GuiWindow
     GuiThemes themes;
     unsigned int theme_chosen;
     GuiTheme theme_displayed;
+    // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
+    // that its pixels come from, empty where the raster holds none
+    GuiRaster theme_image;
+    char theme_image_path[GUI_THEME_IMAGE];
     int system_scale;
     GuiAutohide claim;
     int autohide_moving;
@@ -362,6 +368,10 @@ typedef struct GuiWindow
     // whether the side_menu stays away until the pointer rests at the window's left edge. It is the View menu's
     // switch and its setting
     int strip_edge;
+    // Whether the system draws the window's title bar, its controls and its border, View's System Title Bar and its
+    // setting. The view's thread orders it of the system. The window's own menu row then stays, without its controls,
+    // its drag and the edges that size the window
+    int system_title;
     // The scheme that the View menu chose, GUI_SCHEME_DARK or GUI_SCHEME_LIGHT. Then whether the window follows the
     // system's scheme in place of it, and whether the system's scheme is light
     unsigned int scheme_chosen;

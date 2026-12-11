@@ -10,10 +10,9 @@
 #define GUI_WINDOW_REFERENCES_H
 #include "pane.h"
 
-// the sizes in unscaled pixels: the report row, a count pill's padding, and the text sizes of the report, a place and a
-// line's text. Also the bytes of a line that show before the name where the name is past the lead
+// the sizes in unscaled pixels: the report row, and the text sizes of the report, a place and a line's text. Also the
+// bytes of a line that show before the name where the name is past the lead
 #define GUI_REFERENCES_REPORT 20
-#define GUI_REFERENCES_COUNT_PAD 6
 #define GUI_REFERENCES_REPORT_SIZE 12u
 #define GUI_REFERENCES_PLACE_SIZE 11u
 #define GUI_REFERENCES_TEXT_SIZE 12u

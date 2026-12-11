@@ -1,0 +1,144 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#
+# pen_trace: glyphs for a font from the print of a page. The capture cuts the em box of each glyph from a PDF or an
+# image. The fit brings the pieces of a seed onto the printed centerlines and takes their widths. The trace gives
+# each piece the outline of its printed ink in lines and cubics. The check holds the outlines against the print.
+# The merge puts the glyphs into a font, in its base or as forms of a layer.
+#
+# The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
+# their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap and the
+# replace repair a font in place. The view draws glyphs with their pieces and strokes numbered for a review.
+#
+# The steps are `capture`, `seed`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`, `trim`, `swap`,
+# `replace` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and `--help` after a step gives its
+# arguments.
+#
+# The run does the capture, the fit, the trace and the check in the folder <work>: the crops in <work>/crops, then
+# <work>/fitted.pen, <work>/traced.pen and <work>/check.png. Each step that works in parallel takes --procs
+# processes.
+import argparse
+import os
+
+import audit
+import capture
+import check
+import fit
+import font_file
+import medians
+import outline
+import repair
+import view
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="pen_trace")
+    parser.add_argument("--procs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    steps = parser.add_subparsers(dest="step", required=True)
+    one = steps.add_parser("capture")
+    one.add_argument("spec")
+    one.add_argument("crops")
+    one.add_argument("--grids", action="store_true")
+    one = steps.add_parser("seed")
+    one.add_argument("font")
+    one.add_argument("seed")
+    one.add_argument("glyphs", nargs="+")
+    one.add_argument("--suffix", default="")
+    one = steps.add_parser("fit")
+    one.add_argument("seed")
+    one.add_argument("crops")
+    one.add_argument("fitted")
+    one.add_argument("--rounds", type=int, default=3)
+    one.add_argument("--placed", action="store_true", help="the seed lies on its strokes: narrow stages only")
+    one = steps.add_parser("trace")
+    one.add_argument("fitted")
+    one.add_argument("crops")
+    one.add_argument("traced")
+    one = steps.add_parser("check")
+    one.add_argument("traced")
+    one.add_argument("crops")
+    one.add_argument("sheet")
+    one = steps.add_parser("run")
+    one.add_argument("spec")
+    one.add_argument("seed")
+    one.add_argument("work")
+    one.add_argument("--rounds", type=int, default=3)
+    one.add_argument("--placed", action="store_true", help="the seed lies on its strokes: narrow stages only")
+    one.add_argument("--grids", action="store_true")
+    one = steps.add_parser("merge")
+    one.add_argument("font")
+    one.add_argument("traced")
+    one.add_argument("--layer")
+    one.add_argument("--source")
+    one = steps.add_parser("audit")
+    one.add_argument("font")
+    one.add_argument("report")
+    one.add_argument("--crops", help="the folder of crops, for the ink check")
+    one.add_argument("--classes", help="a file of a hex character and its class sequence to a line")
+    one = steps.add_parser("medians")
+    one.add_argument("font")
+    one.add_argument("medians")
+    one.add_argument("report")
+    one.add_argument("--sheet")
+    one = steps.add_parser("cut")
+    one.add_argument("font")
+    one = steps.add_parser("trim")
+    one.add_argument("font")
+    one.add_argument("crops")
+    one = steps.add_parser("swap")
+    one.add_argument("font")
+    one.add_argument("jobs", nargs="+", help="a glyph and two stroke numbers, one or more times")
+    one = steps.add_parser("replace")
+    one.add_argument("target")
+    one.add_argument("blocks")
+    one = steps.add_parser("view")
+    one.add_argument("font")
+    one.add_argument("sheet")
+    one.add_argument("glyphs", nargs="+")
+    one.add_argument("--crops", help="the folder of crops, for the print under each glyph")
+    args = parser.parse_args()
+    if args.step == "capture":
+        print(len(capture.capture(args.spec, args.crops, args.procs, args.grids)), "areas")
+    elif args.step == "seed":
+        print(font_file.seed(args.font, args.seed, args.glyphs, args.suffix), "components")
+    elif args.step == "fit":
+        print(len(fit.fit(args.seed, args.crops, args.fitted, args.rounds, args.procs, args.placed)), "glyphs")
+    elif args.step == "trace":
+        print(outline.trace(args.fitted, args.crops, args.traced, args.procs), "glyphs traced")
+    elif args.step == "check":
+        print("\n".join(check.check(args.traced, args.crops, args.sheet, args.procs)))
+    elif args.step == "run":
+        crops = os.path.join(args.work, "crops")
+        capture.capture(args.spec, crops, args.procs, args.grids)
+        fit.fit(args.seed, crops, os.path.join(args.work, "fitted.pen"), args.rounds, args.procs, args.placed)
+        outline.trace(os.path.join(args.work, "fitted.pen"), crops, os.path.join(args.work, "traced.pen"), args.procs)
+        print("\n".join(check.check(os.path.join(args.work, "traced.pen"), crops, os.path.join(args.work, "check.png"),
+                                    args.procs)))
+    elif args.step == "merge":
+        counts = font_file.merge(args.font, args.traced, args.layer, args.source)
+        print(" ".join("%d %s" % (n, kind) for kind, n in counts.items()))
+    elif args.step == "audit":
+        counts = audit.audit(args.font, args.report, args.crops, args.classes, args.procs)
+        print(" ".join("%d %s" % (n, kind) for kind, n in sorted(counts.items())) or "no finding")
+    elif args.step == "medians":
+        counts = medians.medians(args.font, args.medians, args.report, args.sheet)
+        print(" ".join("%d %s" % (n, kind) for kind, n in sorted(counts.items())) or "no finding")
+    elif args.step == "cut":
+        print(repair.cut(args.font), "spurs cut")
+    elif args.step == "trim":
+        report = repair.trim(args.font, args.crops, args.procs)
+        print("\n".join(report + ["%d pieces" % len(report)]))
+    elif args.step == "swap":
+        words = args.jobs
+        if len(words) % 3:
+            raise SystemExit("swap takes a glyph and two stroke numbers, one or more times")
+        jobs = [(words[at], int(words[at + 1]), int(words[at + 2])) for at in range(0, len(words), 3)]
+        print("\n".join(repair.swap(args.font, jobs)))
+    elif args.step == "replace":
+        print("%d replaced %d added" % repair.replace(args.target, args.blocks))
+    else:
+        print(view.view(args.font, args.sheet, args.glyphs, args.crops), "glyphs")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,261 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#
+# The repairs of a pen font, in place.
+#
+# The cut takes each spur that the audit finds out of the block that holds it, with its edges. Each order that
+# counts through that block then takes the new numbers of its pieces: the glyphs, the components, the layer orders
+# and the forms.
+#
+# The trim cuts each end of a stroke that runs onto another part of the ink of the print back to its own part.
+#
+# The swap puts two strokes of the base order of a glyph in the place of each other.
+#
+# The replace puts each glyph block of a file of blocks in the place of the block of the same name. A block with no
+# match goes in at the end. Then each component goes in before the first block that uses it.
+from multiprocessing import Pool
+
+import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+import audit
+import capture
+import font_file
+import pen
+
+# the units past the half width of a piece of another stroke where a point of a stroke is still on that piece
+NEAR = 8.0
+
+
+def renumbered(words, keep):
+    # The words of an order with each piece at its new number. A piece that leaves drops out of its stroke.
+    tail = words.index("source") if "source" in words else len(words)
+    groups = []
+    for group in words[:tail]:
+        numbers = [str(keep[int(number) - 1]) for number in group.split("+") if keep[int(number) - 1]]
+        groups.append("+".join(numbers))
+    return groups + words[tail:]
+
+
+def kept(name, lines, cut):
+    # The new number of each piece of the glyph `name`, or 0 where the piece leaves
+    keep, count = [], 0
+    for piece in pen.pieces_of(name, lines):
+        if (piece["owner"], piece["index"]) in cut:
+            keep.append(0)
+        else:
+            count += 1
+            keep.append(count)
+    return keep
+
+
+def cut(path):
+    items = font_file.items_of(path)
+    lines = {item["name"]: [line.split() for line in item["lines"]] for item in items if item["kind"] == "glyph"}
+    gone = {(owner, index) for _, _, _, owner, index in audit.spur_pieces(lines)}
+    if gone:
+        rewrite(path, items, lines, gone, {})
+    return len(gone)
+
+
+def rewrite(path, items, lines, gone, changed):
+    # The font with each piece of `gone` taken out with its edges, and each piece of `changed` on its new line. The
+    # orders of the glyphs, the components, the layers and the forms take the new numbers of their pieces.
+    glyphs = {item["name"]: item for item in items if item["kind"] == "glyph"}
+    keep_of = {name: kept(name, lines, gone) for name in glyphs}
+    for name, item in glyphs.items():
+        out, index, dropping = [], 0, False
+        for line in item["lines"]:
+            words = line.split()
+            if words and words[0] in pen.COUNT:
+                dropping = (name, index) in gone
+                line = " ".join(changed.get((name, index), words))
+                index += 1
+            elif not words or words[0] != "edge":
+                dropping = False
+            if dropping:
+                continue
+            if words and words[0] == "order":
+                line = " ".join(["order"] + renumbered(words[1:], keep_of[name]))
+            out.append(line)
+        item["lines"] = out
+    for layer in (item for item in items if item["kind"] == "layer"):
+        for inner in layer["items"]:
+            words = inner["lines"][0].split()
+            if inner["kind"] == "text" and words and words[0] == "order" and words[1] in keep_of:
+                inner["lines"] = [" ".join(["order", words[1]] + renumbered(words[2:], keep_of[words[1]]))]
+            elif inner["kind"] == "form":
+                form_lines = dict(lines)
+                form_lines[" form"] = [line.split() for line in inner["lines"]]
+                keep = kept(" form", form_lines, gone)
+                inner["lines"] = [" ".join(["order"] + renumbered(line.split()[1:], keep))
+                                  if line.split()[:1] == ["order"] else line for line in inner["lines"]]
+    open(path, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
+
+
+def stroke_ends(job):
+    # For each end of each stroke of a glyph, the piece at that end and the share of it to cut. A point is the
+    # stroke's own where it is more than NEAR units past the half width of each piece of other strokes. A stroke
+    # has a main part of the ink: the part with the most of its own points. From each end, the step goes in to the
+    # first point on the main part. The cut takes the points before it where one of them lies on another part. An end
+    # piece with no point on the main part gets None: its stroke holds the wrong pieces.
+    folder, name = job
+    dark = capture.dark_of(folder, name)
+    frame = capture.frame_of(folder, name)
+    parts, _ = ndimage.label(dark >= 0.5)
+    pieces = pen.pieces_of(name, audit.LINES)
+    groups = pen.order_of(audit.LINES[name])
+    samples = [audit.sampled(piece) for piece in pieces]
+    hits = []
+    for points in samples:
+        cols = np.clip(np.round(points[:, 0] * frame["ux"] + frame["fx"] - 0.5).astype(int), 0, dark.shape[1] - 1)
+        rows = np.clip(np.round(points[:, 1] * frame["uy"] + frame["fy"] - 0.5).astype(int), 0, dark.shape[0] - 1)
+        hits.append(parts[rows, cols])
+    found = []
+    for at, group in enumerate(groups):
+        mine = np.vstack([samples[number - 1] for number in group])
+        shared = np.zeros(len(mine), dtype=bool)
+        for other, rest in enumerate(groups):
+            if other == at:
+                continue
+            for number in rest:
+                reach = max(pieces[number - 1]["half"]) + NEAR
+                shared |= cKDTree(samples[number - 1]).query(mine)[0] <= reach
+        every = np.concatenate([hits[number - 1] for number in group])
+        own = every[(every > 0) & ~shared]
+        on = own if len(own) else every[every > 0]
+        if len(on) == 0:
+            continue
+        main = int(np.bincount(on).argmax())
+        for end, number in (("start", group[0]), ("end", group[-1])):
+            piece = pieces[number - 1]
+            hit = hits[number - 1] if end == "start" else hits[number - 1][::-1]
+            inside = np.nonzero(hit == main)[0]
+            key = (piece["owner"], piece["index"], end)
+            if len(inside) == 0:
+                found.append((key, name, None if len(group) > 1 and piece["kind"] != "dot" else 0.0))
+                continue
+            head = hit[:inside[0]]
+            other = bool(((head > 0) & (head != main)).any())
+            found.append((key, name, inside[0] / float(audit.SAMPLES - 1) if other else 0.0))
+    return found
+
+
+def split(points, t):
+    # The control points of the part of a curve before `t` and of the part after it
+    left, right = [points[0]], [points[-1]]
+    while len(points) > 1:
+        points = [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(points, points[1:])]
+        left.append(points[0])
+        right.append(points[-1])
+    return left, right[::-1]
+
+
+def trimmed(words, start, end):
+    # The line of a piece that keeps its curve from `start` to `end`, with its widths at those places. Each number is
+    # a whole unit of the grid of the font, as the fit writes it.
+    count = pen.COUNT[words[0]]
+    values = [float(v) for v in words[1:1 + count]]
+    points = list(zip(values[0::2], values[1::2]))
+    first, second, rest = pen.ramp_of(words[1 + count:])
+    if end < 1.0:
+        points = split(points, end)[0]
+    if start > 0.0:
+        points = split(points, start / end)[1]
+    out = [words[0]] + [str(int(round(v))) for point in points for v in point]
+    if first is not None:
+        out += ["w"] + [str(int(round(first + (second - first) * at))) for at in (start, end)]
+    return out + rest
+
+
+def trim(path, folder, procs):
+    # Each end of a stroke that runs onto another part of the ink goes back to its own part. A piece changes only
+    # where each of its uses in the glyphs asks for a cut at that end, and no form uses it. Then it takes the least of
+    # those cuts. The trace must follow, since the edges of a cut piece stay as they were. An end piece with no point
+    # on the part of its stroke stays, and the report names it, since the order groups it wrong. The answer is the
+    # report, one change or one such piece to a line.
+    items = font_file.items_of(path)
+    lines = {item["name"]: [line.split() for line in item["lines"]] for item in items if item["kind"] == "glyph"}
+    names = [name for name in lines if name.startswith("uni") and capture.has_crop(folder, name)]
+    with Pool(max(1, min(procs, len(names))), audit.keep_lines, (lines,)) as pool:
+        found = [one for many in pool.imap(stroke_ends, [(folder, name) for name in names], chunksize=8)
+                 for one in many]
+    asks = {}
+    for key, name, share in found:
+        asks.setdefault(key, []).append((name, share))
+    uses = {}
+    for name in lines:
+        if name.startswith("uni"):
+            for piece in pen.pieces_of(name, lines):
+                uses[(piece["owner"], piece["index"])] = uses.get((piece["owner"], piece["index"]), 0) + 1
+    in_forms = set()
+    for layer in (item for item in items if item["kind"] == "layer"):
+        for inner in (inner for inner in layer["items"] if inner["kind"] == "form"):
+            for words in (line.split() for line in inner["lines"]):
+                if words and words[0] == "use":
+                    in_forms |= pen.used_by(words[1], lines) | {words[1]}
+    report = ["%s piece %d of %s lies off the part of its stroke at its %s" % (name, index + 1, owner, end)
+              for (owner, index, end), wanted in sorted(asks.items()) for name, share in wanted if share is None]
+    ends = {}
+    for (owner, index, end), wanted in asks.items():
+        cuts = [share for _, share in wanted if share is not None]
+        if not cuts or 0.0 in cuts or len(wanted) < uses[(owner, index)] or owner in in_forms:
+            continue
+        ends.setdefault((owner, index), {})[end] = min(cuts)
+    changed = {}
+    for (owner, index), cut_at in ends.items():
+        words = [w for w in lines[owner] if w and w[0] in pen.COUNT][index]
+        users = sorted({name for (key_owner, key_index, _), wanted in asks.items()
+                        if (key_owner, key_index) == (owner, index) for name, _ in wanted})
+        start = cut_at.get("start", 0.0)
+        end = 1.0 - cut_at.get("end", 0.0)
+        if end - start < 0.2:
+            report.append("%s piece %d kept: the cut leaves %.2f of it (%s)" % (owner, index + 1, end - start,
+                                                                                 " ".join(users)))
+            continue
+        changed[(owner, index)] = trimmed(words, start, end)
+        report.append("%s piece %d %.2f to %.2f (%s)" % (owner, index + 1, start, end, " ".join(users)))
+    if changed:
+        rewrite(path, items, lines, set(), changed)
+    return report
+
+
+def swap(path, jobs):
+    # Each job is a glyph and the numbers of two strokes of its base order. The answer is the new order lines.
+    items = font_file.items_of(path)
+    jobs = dict((name, (first, second)) for name, first, second in jobs)
+    changed = []
+    for item in items:
+        if item["kind"] != "glyph" or item["name"] not in jobs:
+            continue
+        first, second = jobs.pop(item["name"])
+        for at, line in enumerate(item["lines"]):
+            words = line.split()
+            if words[:1] == ["order"]:
+                tail = words.index("source") if "source" in words else len(words)
+                groups = words[1:tail]
+                groups[first - 1], groups[second - 1] = groups[second - 1], groups[first - 1]
+                item["lines"][at] = " ".join(["order"] + groups + words[tail:])
+                changed.append("%s %s" % (item["name"], item["lines"][at]))
+                break
+    if jobs:
+        raise SystemExit("no glyph with an order: " + " ".join(sorted(jobs)))
+    open(path, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
+    return changed
+
+
+def replace(target, blocks):
+    items = font_file.items_of(target)
+    new = [item for item in font_file.items_of(blocks) if item["kind"] == "glyph"]
+    place = {item["name"]: at for at, item in enumerate(items) if item["kind"] == "glyph"}
+    added = 0
+    for block in new:
+        if block["name"] in place:
+            items[place[block["name"]]] = block
+        else:
+            items.append(block)
+            added += 1
+    font_file.used_first(items)
+    open(target, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
+    return len(new) - added, added

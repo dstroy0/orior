@@ -225,6 +225,9 @@ typedef struct
     const char *root;
     void *frame_out;
     unsigned long long capacity;
+    const char *group;
+    char *group_out;
+    unsigned int to;
 } CliViewAtCfg;
 unsigned long long cli_view_frame_build(const CliViewAtCfg *args);
 unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args);
@@ -289,6 +292,22 @@ typedef struct CliViewWatcher
     void (*closing)(const char *key);
 } CliViewWatcher;
 
+// The groups of the tabs. A tab's group is a name of CLI_VIEW_GROUP bytes at most with its end, empty for none
+#define CLI_VIEW_GROUP 64u
+
+// The group of the tab at `at` into `group_out`, sized CLI_VIEW_GROUP: 1, or 0 past the views
+int cli_view_group_at(const CliViewAtCfg *args);
+
+// Whether the group of the tab at `at` folds
+int cli_view_folded(const CliViewAtCfg *args);
+
+// The tab at `at` put in the group `group`, folded as `on` asks
+void cli_view_group_set(const CliViewAtCfg *args);
+
+// The tab at `at` moved to the place `to`, and the tabs between moved one place. The tab on display, the one before
+// it and the one beside it stay the same tabs
+void cli_view_move(const CliViewAtCfg *args);
+
 // the views watched by `watcher` from here on, NULL for none
 void cli_view_watch(const CliViewAtCfg *args);
 // The views open in the order they opened, which are the files open as the window's tabs. A view opened with no path
@@ -325,6 +344,10 @@ void cli_view_sticky_set(const CliViewAtCfg *args);
 // A cursor past the end stands in cells of no text, and text typed there comes after spaces that fill those cells
 int cli_view_past_ends(void);
 void cli_view_past_ends_set(const CliViewAtCfg *args);
+// Whether Hide Comments is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a
+// line of a comment and blanks alone leaves the view, as the lines of a closed fold do. The cursor's line stays
+int cli_view_comments_hidden(void);
+void cli_view_comments_hidden_set(const CliViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
 unsigned long long cli_view_fill(void);
 void cli_view_fill_set(const CliViewAtCfg *args);

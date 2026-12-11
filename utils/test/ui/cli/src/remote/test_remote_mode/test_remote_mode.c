@@ -945,6 +945,10 @@ void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its
 
 void test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link(void)
 {
+#if !defined(_WIN32)
+    // the way's program is wsl, which Windows alone has
+    TEST_IGNORE_MESSAGE("a WSL distribution is Windows's");
+#endif
     char distribution[256];
     char imp[CLI_PATH_MAX_LEN];
     if ((platform_environment("ORIOR_REMOTE_TEST_WSL", distribution, sizeof(distribution)) == 0ULL) ||

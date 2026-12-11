@@ -13,3 +13,9 @@ pdflatex	all	preview	the LaTeX file the preview's checks make into pages
 pdftocairo	all	preview	the pages the preview's checks draw
 gdb	posix	debug	the debugger the checks attach
 lldb-dap	posix	debug	the debugger the checks attach
+Xvfb	posix	x11	the X server in memory that x11_wire_test opens a display of its own on
+xauth	posix	x11	the cookie file of that display, and a cookie that the server does not hold
+xdpyinfo	posix	x11	the reference of each form of DISPLAY and of the screen that the X11 client reads
+xwd	posix	x11	the read of the pixels that the X11 client draws with PutImage
+xdotool	posix	x11	the keys, motion and buttons that XTEST sends to the X11 client's window
+X11/Xlib.h	posix	x11	the header and library of Xlib, which the two references of x11_wire_test link

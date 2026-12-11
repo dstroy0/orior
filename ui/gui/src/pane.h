@@ -41,6 +41,11 @@ typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 #define GUI_PANE_SIDE_HEAD_SIZE 12u
 #define GUI_PANE_HEAD_SIZE 12u
 #define GUI_PANE_ROW_SIZE 13u
+// a count pill's padding each side of its number, and the gap above and below it in its row. Then its number's text
+// size
+#define GUI_PANE_COUNT_PAD 6
+#define GUI_PANE_COUNT_GAP 4
+#define GUI_PANE_COUNT_SIZE 11u
 
 // the sizes in the page's pixels of what a table's head shows under the pane's head. That is a field's row, the field's
 // padding inside its row, and its text's padding inside its border. Also its corners' radius, the caret's width, a
@@ -73,12 +78,14 @@ typedef struct
     int keys;
 } GuiPane;
 
-// What a row pressed opens: the file's path in the tree, and the place in it where `placed`
+// What a row pressed opens: the file's path in the tree, and the place in it where `placed`. A file that git holds in
+// conflict is `conflicted`, and it opens in the merge's view in place of a tab
 typedef struct
 {
     const char *path;
     CliPosition place;
     int placed;
+    int conflicted;
 } GuiPaneOpen;
 
 // A pane's table, the one of the tool `tool`. It is in the panel at the work's foot where `foot`, in the definitions'
@@ -227,6 +234,10 @@ float gui_pane_part_text_width(const GuiPanePartCfg *args);
 float gui_pane_part_text_draw(const GuiPanePartCfg *args);
 // the share of its colors that the part the pane is in reached, which GUI_FRAME_FADED takes
 int gui_pane_part_share(const GuiPanePartCfg *args);
+// The number `count` in a pill at the right end of the row `clip`, `x` page pixels in from its right, its ground in
+// `color`. A file's row in a pane that groups lines under files shows how many it holds this way. The pill's left,
+// where the row's text stops
+int gui_pane_part_count_draw(const GuiPanePartCfg *args);
 struct GuiPanePartCfg
 {
     const GuiPaneCfg *pane;
@@ -239,6 +250,7 @@ struct GuiPanePartCfg
     GuiColor color;
     GuiRect clip;
     int clipped;
+    unsigned long long count;
 };
 
 typedef struct
@@ -247,13 +259,15 @@ typedef struct
     float (*text_width)(const GuiPanePartCfg *args);
     float (*text_draw)(const GuiPanePartCfg *args);
     int (*share)(const GuiPanePartCfg *args);
+    int (*count_draw)(const GuiPanePartCfg *args);
 } GuiPanePartNs;
-EMBED_TABLE_LAYOUT(GuiPanePartNs, scaled, text_width, text_draw, share);
+EMBED_TABLE_LAYOUT(GuiPanePartNs, scaled, text_width, text_draw, share, count_draw);
 EMBED_TABLE_STORAGE GuiPanePartNs gui_pane_part EMBED_UNUSED = {
     .scaled = gui_pane_part_scaled,
     .text_width = gui_pane_part_text_width,
     .text_draw = gui_pane_part_text_draw,
     .share = gui_pane_part_share,
+    .count_draw = gui_pane_part_count_draw,
 };
 
 // what a table shows in its head: a box `rect` with its corners rounded by `radius` page pixels, drawn in `color`. Its

@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // themes.c: the reader's color themes, read from the state store's entry and written back to it. The call finds, adds,
-// renames and takes out themes, and sets their colors and icons. It matches an icon to a file's name, and shares one
-// theme as text. The themes are records in one movable cell that their holder owns, each read into a record of the call
-// that reads it
+// renames and takes out themes, and sets their colors, icons and images. It matches an icon to a file's name, and
+// shares one theme as text. The themes are records in one movable cell that their holder owns, each read into a record
+// of the call that reads it
 #include "themes.h"
 #include "embed_types.h"
 
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/text/json_tree.h"
+#include "../../cli/src/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the scheme that the call draws every theme over, as the entry names it
@@ -37,6 +38,8 @@ typedef struct
     const char *mark;
     const char *color_text;
     char character;
+    const char *image;
+    unsigned int share;
 } ThemesCtx;
 
 // the theme at `at` of `themes_read`, read into `theme`, which stays zero where the themes have no cell
@@ -176,6 +179,35 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                    .out_text = icon->color, .capacity = sizeof(icon->color));
         theme->icons += 1u;
     }
+    // The image's path, none where the path passes its bound. Then its share, which stays the default where the
+    // theme gives no whole number up to the max
+    unsigned long long image_length = 0ULL;
+    const char *const image =
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                      .object = args->node, .name = "image"),
+                   .length_pointer = &image_length);
+    if ((image != NULL) && (image_length < GUI_THEME_IMAGE))
+    {
+        EMBED_CALL(theme_text_copy, ThemesCtx, .text = image, .out_text = theme->image,
+                   .capacity = sizeof(theme->image));
+    }
+    theme->image_share = GUI_THEME_IMAGE_SHARE;
+    const unsigned int share = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                          .object = args->node, .name = "image_share");
+    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = share,
+                   .type = CFG_JSON_NUMBER))
+    {
+        unsigned long long end = 0ULL;
+        const unsigned long long value =
+            EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = json->text + json->node[share].text,
+                       .at = 0ULL, .size = json->node[share].length, .end = &end);
+        if ((end == json->node[share].length) && (end != 0ULL) && (value <= GUI_THEME_IMAGE_SHARE_MAX))
+        {
+            // the share is at most its max, far inside what an unsigned int represents
+            theme->image_share = (unsigned int)value;
+        }
+    }
     return 1;
 }
 
@@ -268,7 +300,8 @@ EMBED_INLINE void theme_member_write(const ThemesCtx *args)
     EMBED_CALL(theme_quote, ThemesCtx, .out = args->out, .text = args->text);
 }
 
-// `theme_read` written as a JSON object: its name, its base, its colors by name and its icons where it has any
+// `theme_read` written as a JSON object: its name, its base, its colors by name and its icons where it has any. Last,
+// its image and the image's share where it has an image
 EMBED_INLINE void theme_write(const ThemesCtx *args)
 {
     const GuiTheme *const theme = args->theme_read;
@@ -321,6 +354,16 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
         }
         EMBED_CALL(theme_break, ThemesCtx, .out = out, .pretty = pretty, .indent = inner);
         mmgr_line_ch(out, ']');
+    }
+    if (theme->image[0] != '\0')
+    {
+        EMBED_CALL(theme_member_write, ThemesCtx, .out = out, .pretty = pretty, .indent = inner, .node = 1u,
+                   .name = "image", .text = theme->image);
+        mmgr_line_ch(out, ',');
+        EMBED_CALL(theme_break, ThemesCtx, .out = out, .pretty = pretty, .indent = inner);
+        EMBED_CALL(theme_quote, ThemesCtx, .out = out, .text = "image_share");
+        mmgr_line_put(out, pretty ? ": " : ":");
+        mmgr_line_decimal(out, theme->image_share, 1u);
     }
     EMBED_CALL(theme_break, ThemesCtx, .out = out, .pretty = pretty, .indent = args->indent);
     mmgr_line_ch(out, '}');
@@ -646,6 +689,23 @@ void gui_theme_icon_remove(const GuiThemesAtIconCfg *args)
     }
     (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_icon_removed,
                         &(ThemesCtx){.pattern = args->pattern});
+}
+
+// the theme's image set to the path `image` with the share `share`: 1
+static int theme_image_changed(const ThemesCtx *args)
+{
+    EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->image, .out_text = args->theme->image,
+               .capacity = sizeof(args->theme->image));
+    args->theme->image_share = args->share;
+    return 1;
+}
+
+void gui_theme_image_set(const GuiThemesAtImageCfg *args)
+{
+    (void)theme_changed(
+        &(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_image_changed,
+        &(ThemesCtx){.image = args->image,
+                     .share = (args->share <= GUI_THEME_IMAGE_SHARE_MAX) ? args->share : GUI_THEME_IMAGE_SHARE_MAX});
 }
 
 // a byte in lower case where it is an ASCII capital

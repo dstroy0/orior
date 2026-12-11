@@ -27,6 +27,7 @@ const GuiTool g_gui_tools[] = {
     {"references", "references", "tool.references", "", GUI_TOOL_TOP, 0, 1},
     {"structure", "structure", "tool.structure", "", GUI_TOOL_TOP, 0, 1},
     {"commit", "commit", "tool.commit", "", GUI_TOOL_TOP, 0, 1},
+    {"review", "review", "tool.review", "", GUI_TOOL_TOP, 0, 1},
     {"more", "more", "tool.more-tool-windows", "", GUI_TOOL_TOP, 1, 0},
     {"run", "run", "tool.run", "Ctrl+Shift+D", GUI_TOOL_FOOTER, 0, 0},
     {"debug", "debug", "tool.debug", "Alt+5", GUI_TOOL_FOOTER, 0, 0},

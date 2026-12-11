@@ -125,8 +125,9 @@ typedef struct
 // the cursor, the text's serial and the count of the text's states at that read, and the pair. A frame reads the pair
 // again only where one of those three moved.
 //
-// Last, the view's last frame, in a movable cell the view keeps, with its bytes and the cell's capacity. Then the
-// places of its lists in it. A reader reads the frame into a buffer of its own call
+// Then the view's last frame, in a movable cell the view keeps, with its bytes and the cell's capacity. Then the
+// places of its lists in it. A reader reads the frame into a buffer of its own call. Then the record's place in the
+// table. Last, its tab's group, empty for none, and whether the group folds
 typedef struct
 {
     int used;
@@ -205,6 +206,8 @@ typedef struct
     unsigned long long frame_capacity;
     ViewFrameLayout frame_layout;
     unsigned int place;
+    char group[CLI_VIEW_GROUP];
+    int folded;
 } CliView;
 // The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how many
 typedef struct
@@ -410,6 +413,7 @@ typedef struct
 extern const CarcerMovableEntry *g_views;
 extern int g_view_sticky;
 extern int g_view_past_ends;
+extern int g_view_comments_hidden;
 extern const CliViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
 

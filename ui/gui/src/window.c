@@ -60,6 +60,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
     EMBED_CALL(gui_side_menu_table.init, GuiSideMenuInitCfg, .side_menu = &args->window->side_menu);
     args->window->top_menu_tool_pointed = GUI_TOP_MENU_TOOL_NONE;
+    args->window->reader_bar_pointed = -1;
     EMBED_CALL(gui_sides.init, GuiSidesCfg, .sides = &args->window->sides);
     EMBED_CALL(gui_docks.init, GuiDocksCfg, .docks = &args->window->docks);
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &args->window->icons);
@@ -123,6 +124,14 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     {
         return 0;
     }
+    // the font plugins that pass the broker are the chain of pen faces, in the order of the plugins. They draw at the
+    // base locale and the pen's whole width. A refused font posts its notice, and the window goes on without it
+    _Static_assert(CLI_PLUGINS_FONTS <= GUI_PEN_FACES, "the window's chain of pen faces holds every font that loads");
+    const FontProgram *fonts[CLI_PLUGINS_FONTS];
+    unsigned int font_count = 0u;
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = fonts, .count_out = &font_count);
+    (void)EMBED_CALL(gui_glyphs_pen.put, GuiGlyphsPenCfg, .glyphs = &args->window->glyphs, .programs = fonts,
+                     .count = font_count, .tag = "", .pen = 100u);
     args->window->pressed = GUI_HIT_CLIENT;
     // no thumb's drag waits for a frame, and the first frame the view passes on sets where the scroll is
     args->window->scroll_drag_top = ~0ULL;
@@ -213,6 +222,8 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->stage = NULL;
     args->window->base_retained.pixels = NULL;
     args->window->base_retained_whole = 0;
+    args->window->theme_image = (GuiRaster){0};
+    args->window->theme_image_path[0] = '\0';
     args->window->preferences_raster.pixels = NULL;
     args->window->preferences_raster.width = 0u;
     args->window->preferences_raster.height = 0u;

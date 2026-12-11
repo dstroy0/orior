@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/coverage/coverage.h"
 #include "includes/font/font.h"
+#include "includes/font/font_inverse.h"
 #include "ui/cli/src/print/font_families.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -105,13 +105,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/font/test_font_outline/test_font_outline.c");
-  run_test(test_a_square_of_four_draws_five_by_four, "test_a_square_of_four_draws_five_by_four", 100);
-  run_test(test_a_pixel_inside_is_fully_covered, "test_a_pixel_inside_is_fully_covered", 108);
-  run_test(test_a_pixel_end_the_edge_is_not_covered, "test_a_pixel_end_the_edge_is_not_covered", 115);
-  run_test(test_a_pixel_halved_by_the_edge_is_half_covered, "test_a_pixel_halved_by_the_edge_is_half_covered", 122);
-  run_test(test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area, "test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area", 129);
-  run_test(test_a_slope_in_the_top_row_covers_each_cell_by_its_area, "test_a_slope_in_the_top_row_covers_each_cell_by_its_area", 140);
-  run_test(test_h_draws_ink_and_not_everywhere, "test_h_draws_ink_and_not_everywhere", 149);
+  run_test(test_a_square_of_four_draws_five_by_four, "test_a_square_of_four_draws_five_by_four", 117);
+  run_test(test_a_pixel_inside_is_fully_covered, "test_a_pixel_inside_is_fully_covered", 125);
+  run_test(test_a_pixel_end_the_edge_is_not_covered, "test_a_pixel_end_the_edge_is_not_covered", 132);
+  run_test(test_a_pixel_halved_by_the_edge_is_half_covered, "test_a_pixel_halved_by_the_edge_is_half_covered", 139);
+  run_test(test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area, "test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area", 146);
+  run_test(test_a_slope_in_the_top_row_covers_each_cell_by_its_area, "test_a_slope_in_the_top_row_covers_each_cell_by_its_area", 157);
+  run_test(test_h_draws_ink_and_not_everywhere, "test_h_draws_ink_and_not_everywhere", 166);
 
   return UNITY_END();
 }

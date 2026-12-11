@@ -117,8 +117,8 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/include" -DMMG
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 "$MMGR_HIGH_WATER"
     -DMMGR_CARCER_OWNERS=1024u "${MMGR_REGION_WORDS[@]}")
 # the window block's parts of the program's own, after the toolkit's: the tab beads, Preferences' tabs' and the
-# editor's tabs', a segment each
-WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)')
+# editor's tabs', a segment each. Then the chosen theme's image behind the editor, one segment
+WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc" ;;
@@ -183,6 +183,12 @@ SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/
 for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
+# the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the
+# CRC of zip checks each chunk
+for source in "$TOP/includes/codecs/inflate"/*.c; do
+    SOURCES+=("$source")
+done
+SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/codecs/zip/zip_crc.c")
 # the exact integers that the palette places its colors with
 for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c; do
     SOURCES+=("$source")

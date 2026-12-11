@@ -25,9 +25,11 @@ _Static_assert((3 * GUI_CONTROL_GLYPH) <= (2 * GUI_TOP_MENU_TOOL),
 
 // The controls drawn at `time_ms`: the three controls in the controls rectangle of the frame, each its glyph under
 // its bead. Nothing goes under the beads. The atlas of the beads sits at the rest places of the controls. The call
-// bakes the frames of a control the first time that it draws the control
+// bakes the frames of a control the first time that it draws the control. Where the frame hides the controls, it draws
+// none
 void gui_controls_draw(const GuiControlsRasterCfg *args);
-// the control the pointer at x, y is on, GUI_CONTROL_NONE off them all; and the rectangle of the control `which`
+// The control the pointer at x, y is on, GUI_CONTROL_NONE off them all, and the rectangle of the control `which`. A
+// hidden control's rectangle has no width
 unsigned int gui_controls_hit(const GuiControlsCfg *args);
 GuiRect gui_control_rect(const GuiControlsCfg *args);
 

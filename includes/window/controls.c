@@ -15,11 +15,14 @@ typedef struct
     unsigned int which;
 } ControlsCtx;
 
-// the rectangle of the control `which` among the frame's controls
+// the rectangle of the control `which` among the frame's controls. A hidden control's has no width, and no point is on
+// it
 EMBED_INLINE GuiRect controls_button(const ControlsCtx *args)
 {
     const int pixel_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_WIDTH, .scale = args->frame->scale);
+        args->frame->controls_hidden ? 0
+                                     : EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                  .pixels = GUI_CONTROL_WIDTH, .scale = args->frame->scale);
     const int gap =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_GAP, .scale = args->frame->scale);
     // the row that holds the control: the one passed in, else the row of the frame. The index of a control is one of
@@ -68,6 +71,11 @@ EMBED_INLINE void controls_beads_positioned(const GuiControlsRasterCfg *args)
 
 void gui_controls_draw(const GuiControlsRasterCfg *args)
 {
+    // the system's title bar holds the controls of a window that it decorates
+    if (args->frame->controls_hidden)
+    {
+        return;
+    }
     EMBED_CALL(controls_beads_positioned, GuiControlsRasterCfg, .buttons = args->buttons, .palette = args->palette,
                .frame = args->frame);
     const int box =

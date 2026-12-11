@@ -96,6 +96,23 @@ class Window:
             raise SystemExit(f"the window showed no frame in {DISPLAYED_S} s; its log is {self.run / 'window.log'}")
         harness_window.window_placed(self.process.pid, self.display)
         self.handle, _ = win.main_window(self.process.pid)
+        self.cursor_away()
+
+    def cursor_away(self):
+        """The system's cursor put on a corner of a display that no window of the process covers. While the cursor is
+        over the window, the window moves its own pointer to the cursor. Thus a cursor on the window pulls back the
+        pointer that a test drives, and the frames come at a different time. The first corner clear of every window of
+        the process takes the cursor. Where the windows cover every corner, the method says so."""
+        if not self.alive():
+            return
+        win = harness_window.screen()
+        frames = [win.window_rect(handle) for handle in win.windows_of(self.process.pid)]
+        for left, top, right, bottom in win.displays().values():
+            for x, y in ((right - 1, bottom - 1), (left, bottom - 1), (right - 1, top), (left, top)):
+                if not any(f_left <= x < f_right and f_top <= y < f_bottom for f_left, f_top, f_right, f_bottom in frames):
+                    win.cursor_set(x, y)
+                    return
+        print("the system's cursor stays where it is: the window's frames cover each corner of every display", flush=True)
 
     def alive(self):
         return self.process.poll() is None

@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// glyphs_test.c: the glyphs' check: the system's code font is read, a character's glyph is drawn once and saved, a
-// space has an advance and no pixels, the code face's cell is its glyphs' advance, and a text drawn lands its pixels
-// where its characters are and ends where its width says. Then a glyph baked into the compositor's atlas at each place
-// across a pixel: at the first place its coverage is the glyph's own mask byte for byte, and at the others it moves
-// right
+// glyphs_test.c: the glyphs' check. The check reads the system's code font, and the code draws a character's glyph
+// once and keeps it. A space has an advance and no pixels, and the code face's cell is its glyphs' advance. A text puts
+// its pixels where its characters are and ends where its width says.
+//
+// Then the check bakes a glyph into the compositor's atlas at each place across a pixel. At the first place its
+// coverage is the glyph's own mask byte for byte, and at the others it moves right. Last, a font program as the pen
+// face draws a character that no face of the system holds
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/glyphs.h"
 #include "../cli/cli_check.h"
@@ -373,6 +375,108 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
                               .face = GUI_FACE_CODE, .character = 'Q', .size = 20u, .advance = &late_advance) == late),
               "a glyph drawn after the cache empties is retained");
+
+    // A font program put as the pen face. It holds one character of the last private plane, which no face of the
+    // system holds. That character asked of the code face comes from the program
+    static const char s_pen_text[] = "font pen\nbaseline 800\nglyph corner U+10FFFD\nline 100 100 400 100\n"
+                                     "line 400 100 400 700\nend\n";
+    static FontProgram s_pen;
+    unsigned int pen_line = 0u;
+    cli_check(EMBED_CALL(font_program.read, FontProgramCfg, .text = s_pen_text, .size = sizeof(s_pen_text) - 1ULL,
+                         .owner = g_cli_view_owner, .program_out = &s_pen, .line_out = &pen_line) == FONT_READ,
+              "a font program for the pen face reads");
+    // A second program after it in the chain. It holds the same character, and one more of two columns
+    static const char s_wide_text[] = "font wide\ncategory wide U+10FFFC\nwidth 2\nend\nglyph bar U+10FFFC\n"
+                                      "line 100 400 900 400\nend\nglyph dot U+10FFFD\ndot 250 400\nend\n"
+                                      "kern U+10FFFC U+10FFFC 100\n";
+    static FontProgram s_wide;
+    cli_check(EMBED_CALL(font_program.read, FontProgramCfg, .text = s_wide_text, .size = sizeof(s_wide_text) - 1ULL,
+                         .owner = g_cli_view_owner, .program_out = &s_wide, .line_out = &pen_line) == FONT_READ,
+              "a second font program for the chain reads");
+    const FontProgram *const chain[2] = {&s_pen, &s_wide};
+    cli_check(!EMBED_CALL(gui_glyphs_pen.put, GuiGlyphsPenCfg, .glyphs = &glyphs, .programs = chain, .count = 2u,
+                          .pen = 0u) &&
+                  (glyphs.pens == 0u),
+              "a pen of no width is refused, and no face is put");
+    cli_check(!EMBED_CALL(gui_glyphs_pen.put, GuiGlyphsPenCfg, .glyphs = &glyphs, .programs = chain,
+                          .count = GUI_PEN_FACES + 1u, .pen = 100u) &&
+                  (glyphs.pens == 0u),
+              "a chain past its bound is refused");
+    cli_check(EMBED_CALL(gui_glyphs_pen.put, GuiGlyphsPenCfg, .glyphs = &glyphs, .programs = chain, .count = 2u,
+                         .pen = 100u) &&
+                  (EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                              .face = GUI_FACE_PEN) == GUI_FACE_PEN),
+              "the programs put are the chain of pen faces");
+    float pen_advance = 0.0f;
+    const GuiMask *const pen_mask =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = 0x10fffdu, .size = 32u, .advance = &pen_advance);
+    cli_check((pen_mask != NULL) && (pen_mask->width == 16u) && (pen_mask->height == 32u) && (pen_mask->top == 26) &&
+                  (pen_mask->left == 0) && (off(pen_advance, 16.0f) < 1e-6f),
+              "a character that only the program holds is its cell: one column of 16 pixels, 32 high, its top at the "
+              "baseline");
+    // the bar of the corner lies along row 3, and its stem down column 13. Both programs hold the character, and the
+    // first of the chain draws it: the second's dot would cover row 16 at column 8
+    cli_check((pen_mask != NULL) && (pen_mask->cover[(3u * 16u) + 8u] > 200u) &&
+                  (pen_mask->cover[(16u * 16u) + 13u] > 200u) && (pen_mask->cover[(28u * 16u) + 2u] == 0u) &&
+                  (pen_mask->cover[(13u * 16u) + 8u] == 0u),
+              "the pen draws the strokes of the program, and nothing off them");
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_CODE, .character = 0x10fffdu, .size = 32u,
+                         .advance = &pen_advance) == pen_mask,
+              "the pen face's glyph asked again is the one retained");
+    float wide_advance = 0.0f;
+    const GuiMask *const wide_mask =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = 0x10fffcu, .size = 32u, .advance = &wide_advance);
+    cli_check((wide_mask != NULL) && (wide_mask != pen_mask) && (wide_mask->width == 32u) &&
+                  (off(wide_advance, 32.0f) < 1e-6f) && (wide_mask->cover[(13u * 32u) + 16u] > 200u),
+              "a character that only the second program holds comes from it, two columns wide");
+    // 100 units of an em of 1000 at 32 pixels is 3.2 pixels, and the sheet rounds it to 3
+    cli_check(EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 32u,
+                         .left = 0x10fffcu, .right = 0x10fffcu) == 3,
+              "a kern pair of the font moves the right glyph by its pixels at the size");
+    cli_check(EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 32u,
+                         .left = 0x10fffcu, .right = 0x10fffdu) == 0,
+              "a pair that two fonts draw takes no kern");
+    float code_advance = 0.0f;
+    const GuiMask *const code_m =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .face = GUI_FACE_CODE,
+                   .character = 'M', .size = 32u, .advance = &code_advance);
+    cli_check(EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+                         .face = GUI_FACE_PEN, .character = 'M', .size = 32u, .advance = &pen_advance) == code_m,
+              "the pen face asked for a character that its program does not hold draws the code face's");
+    cli_check((off(EMBED_CALL(gui_glyphs_face.ascent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs, .face = GUI_FACE_PEN,
+                              .size = 32u),
+                   26.0f) < 1e-6f) &&
+                  (off(EMBED_CALL(gui_glyphs_face.descent, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                                  .face = GUI_FACE_PEN, .size = 32u),
+                       6.0f) < 1e-6f),
+              "the pen face's ascent is its baseline, and its descent the rest of the cell");
+    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 64u, .height = 40u),
+              "a raster for the pen face's text is made");
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 40},
+               .color = black);
+    const float pen_after =
+        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs,
+                   .face = GUI_FACE_CODE, .size = 32u, .x_f32 = 2.0f, .y = 30, .text = "\xf4\x8f\xbf\xbd",
+                   .length = 4ULL, .color = white, .clip = (GuiRect){0, 0, 64, 40});
+    cli_check((off(pen_after, 18.0f) < 1e-6f) && painted(&raster, (GuiRect){2, 4, 16, 32}, black) &&
+                  !painted(&raster, (GuiRect){18, 0, 46, 40}, black),
+              "a text draws the pen face's cell in its column and ends a column on");
+    const embed_u32 pen_baked =
+        EMBED_CALL(gui_glyphs_atlas.bake, GuiGlyphsBakeCfg, .glyphs = &glyphs, .compositor = &s_atlas,
+                   .face = GUI_FACE_CODE, .character = 0x10fffdu, .size = 32u, .phase = 0u);
+    cli_check((pen_baked != GUI_COMPOSITOR_NO_GLYPH) && (s_atlas.entry[pen_baked].width == 16u) &&
+                  (s_atlas.entry[pen_baked].height == 32u) && (s_atlas.entry[pen_baked].advance == (16 << 16)),
+              "the pen face's cell bakes into the atlas at its size and advance");
+    cli_check(EMBED_CALL(gui_glyphs_pen.put, GuiGlyphsPenCfg, .glyphs = &glyphs, .count = 0u) &&
+                  (EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = &glyphs,
+                              .face = GUI_FACE_PEN) == GUI_FACE_CODE) &&
+                  (glyphs.cached == 0u),
+              "the chain taken away draws the code face, and its masks go with it");
+    EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_pen);
+    EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_wide);
 
     raster.pixels = NULL;
     raster.width = 0u;

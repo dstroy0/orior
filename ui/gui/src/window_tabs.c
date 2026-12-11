@@ -632,6 +632,22 @@ void window_file_open(const GuiWindowCtx *args)
     }
 }
 
+// What a pane's row opens. A file that git holds in conflict opens in the merge's view, as Git's Conflicts opens it.
+// Any other file opens in a tab at the row's place where it has one
+void window_pane_opened(const GuiWindowCtx *args)
+{
+    const GuiPaneOpen *const open = args->open;
+    if (open->conflicted)
+    {
+        const char *const words[1] = {open->path};
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = "conflicts", .words = words,
+                         .count = 1u);
+        return;
+    }
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = open->path,
+               .place = open->placed ? &open->place : NULL);
+}
+
 // A settings file opened, each made an empty object where it is not there yet. Where `on` is 1, it is the tree's
 // `.orior/settings.json` in the editor. Else it is the reader's own in orior's folder, outside every tree, as the
 // system opens it
@@ -864,6 +880,50 @@ EMBED_INLINE int window_displayed_language(const GuiWindowCtx *args)
            cellul.eq(&(CatenaFinitaCfg){.src = language, .other = args->name, .cap = CLI_NAME_MAX_LEN});
 }
 
+// The reader's menus.json read again, as the window starts and as it comes back to the front. Where the reader's menus
+// changed, the bar sets its titles out again. A file that is no JSON says why on the status bar, and orior's menus stay
+void window_reader_menus_read(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int changed = 0;
+    if (!EMBED_CALL(cli_reader_menus.read, CliReaderMenusCfg, .changed_out = &changed, .err_msg = &err_msg) &&
+        (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+    }
+    if (changed && (window->frame.width != 0u))
+    {
+        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = &window->menubar,
+                   .glyphs = &window->glyphs, .frame = &window->frame);
+        window->pending = 1;
+    }
+    EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
+}
+
+// The reader's toolbar row shown where menus.json gives the toolbar items and View's Toolbar is on, else taken away.
+// The editor and the screens follow the row where it changed
+void window_reader_bar_follow(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int shown = (EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) != 0u) &&
+                      !window->frame.toolbar_hidden;
+    if (shown == window->frame.reader_bar_shown)
+    {
+        return;
+    }
+    EMBED_CALL(gui_frame_displayed.reader_bar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = shown);
+    window->reader_bar_pointed = -1;
+    // a slide under way takes stages made from the frame as it is now
+    window->stages_stale = 1;
+    if (window->frame.width != 0u)
+    {
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+    }
+    window->pending = 1;
+}
+
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
 // none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. Else it is off
@@ -944,6 +1004,14 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && g_window->strip_edge;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
+    {
+        return (g_window != NULL) && g_window->system_title;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SIDE_TABS_KEY))
+    {
+        return (g_window != NULL) && g_window->frame.tabs_down;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
     {
         return (g_window != NULL) && g_window->scheme_follows;
@@ -955,6 +1023,10 @@ int window_item_checked(const CliItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "past-ends"))
     {
         return cli_view_past_ends();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
+    {
+        return cli_view_comments_hidden();
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
     {

@@ -132,9 +132,11 @@ typedef struct
     // Each hand as last ordered onto its surface, with the window's hands counted from 1. It holds its shape, and the
     // scale and the fill of its picture's bake. Also the place, whether it shows, and whether a picture is on its way
     ViewHandSent hand_sent[1u + GUI_WINDOW_HANDS];
-    // the mouse's raw input and the pointer's lock as last ordered of the system
+    // the mouse's raw input and the pointer's lock as last ordered of the system. Then the system's decorations as
+    // last ordered, none as the system opens the window
     int raw_ordered;
     int lock_ordered;
+    int title_ordered;
     // the moves to the next monitor ordered of the system, and each minimize that a command asked for, as ordered
     unsigned int displays_ordered;
     unsigned int minimized_ordered;
@@ -1229,6 +1231,22 @@ static void view_raw_follow(void)
     }
 }
 
+// The system's decorations ordered of the main window's system where View's System Title Bar changed. A full ring
+// leaves the order to the next pass
+static void view_title_follow(void)
+{
+    const GuiWindow *const window = &s_view.window;
+    if (window->system_title != s_view.title_ordered)
+    {
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
+                                    .act = window->system_title ? GUI_ACT_DECORATED : GUI_ACT_UNDECORATED};
+        if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
+        {
+            s_view.title_ordered = window->system_title;
+        }
+    }
+}
+
 // each move to the next monitor that a command asked for, ordered of the system. A full ring keeps the rest for the
 // next frame
 static void view_display_follow(void)
@@ -1303,6 +1321,7 @@ static void view_run(void *context)
         view_pointer_follow();
         view_hands_follow();
         view_raw_follow();
+        view_title_follow();
         view_display_follow();
         view_preferences_follow();
         view_dialog_follow();

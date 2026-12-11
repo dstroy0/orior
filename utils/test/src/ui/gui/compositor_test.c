@@ -28,6 +28,7 @@ static embed_u32 s_scalar[TEST_BLEND_PIXELS];
 static embed_u32 s_source[TEST_BLEND_PIXELS];
 static unsigned char s_letter[4u * 5u];
 static unsigned char s_half[1];
+static unsigned char s_quarter[1] = {64u};
 static unsigned char s_large[60u * 60u];
 static const embed_u32 s_image[6] = {GUI_RGB(1u, 2u, 3u),    GUI_RGB(4u, 5u, 6u),    GUI_RGB(7u, 8u, 9u),
                                      GUI_RGB(10u, 11u, 12u), GUI_RGB(13u, 14u, 15u), GUI_RGB(16u, 17u, 18u)};
@@ -152,6 +153,19 @@ static void glyphs_checked(void)
     const GuiCompositorGlyphFindCfg hashed_find = {&s_compositor, 1u, 12u, 1000u, 0u};
     cli_check((hashed >= (4u * GUI_COMPOSITOR_PHASES)) && (gui_compositor_atlas.find(&hashed_find) == hashed),
               "a glyph past the ranges takes an entry after them and is found by the hash");
+    // the same glyph baked again with other coverage: it keeps its box, and the page's skyline does not grow
+    const GuiCompositorGlyphEntry kept = s_compositor.entry[hashed];
+    const embed_u32 segments_kept = s_compositor.page[kept.page].segments;
+    const embed_u32 side = s_compositor.limits.atlas_side;
+    const unsigned char *const kept_byte =
+        s_compositor.coverage + ((embed_u64)kept.page * side * side) + ((embed_u64)kept.y * side) + kept.x;
+    const embed_u32 again = baked(1u, 1000u, 0u, s_quarter, 1u, 1u);
+    const GuiCompositorGlyphEntry rebaked = s_compositor.entry[hashed];
+    cli_check((again == hashed) && (rebaked.page == kept.page) && (rebaked.x == kept.x) && (rebaked.y == kept.y) &&
+                  (s_compositor.page[kept.page].segments == segments_kept) && (*kept_byte == 64u) &&
+                  (gui_compositor_atlas.find(&hashed_find) == hashed),
+              "a glyph baked again writes its new coverage over its own box, and takes no new room");
+    (void)baked(1u, 1000u, 0u, s_half, 1u, 1u);
 
     const GuiCompositorGlyph run[2] = {{GUI_COMPOSITOR_FIXED(10), GUI_COMPOSITOR_FIXED(40), letter},
                                        {GUI_COMPOSITOR_FIXED(16), GUI_COMPOSITOR_FIXED(40), second}};
@@ -182,6 +196,73 @@ static void glyphs_checked(void)
               "text far from its ground's brightness is lifted as the window's text is, and text near it more");
     (void)ran(run, 2u, TEST_CURSOR);
     (void)composed(0u, s_first);
+}
+
+// the layer `layer` of surface 0 recorded with a fill 4 by 4 pixels at each place of `places`, `count` of them, and
+// ended: the tiles it marked
+static embed_u32 fills_recorded(embed_u32 layer, const embed_i32 (*places)[2], embed_u32 count)
+{
+    EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = layer);
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        (void)EMBED_CALL(gui_compositor_record.fill, GuiCompositorFillCfg, .compositor = &s_compositor, .surface = 0u,
+                         .layer = layer, .x = GUI_COMPOSITOR_FIXED(places[at][0]),
+                         .y = GUI_COMPOSITOR_FIXED(places[at][1]), .width = GUI_COMPOSITOR_FIXED(4),
+                         .height = GUI_COMPOSITOR_FIXED(4), .color = TEST_CURSOR);
+    }
+    return EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                      .layer = layer);
+}
+
+// A command put in among others, and taken out again, marks its own tile alone, and not the tile of each command
+// after it. The cursor's layer holds the fills, each in a tile of its own, and is empty again at the end
+static void inserted_checked(void)
+{
+    static const embed_i32 s_three[3][2] = {{5, 70}, {70, 70}, {140, 70}};
+    static const embed_i32 s_four[4][2] = {{5, 70}, {195, 5}, {70, 70}, {140, 70}};
+    cli_check(fills_recorded(GUI_COMPOSITOR_CURSOR, s_three, 3u) == 3u, "three fills in three tiles mark three tiles");
+    (void)composed(0u, s_first);
+    cli_check(fills_recorded(GUI_COMPOSITOR_CURSOR, s_four, 4u) == 1u,
+              "a fill put in after the first marks its own tile, and not the tiles of the fills after it");
+    (void)composed(0u, s_first);
+    cli_check(fills_recorded(GUI_COMPOSITOR_CURSOR, s_three, 3u) == 1u,
+              "the fill taken out again marks its own tile alone");
+    (void)composed(0u, s_first);
+    (void)fills_recorded(GUI_COMPOSITOR_CURSOR, s_three, 0u);
+    (void)composed(0u, s_first);
+}
+
+// A page cut into one-pixel segments of two heights, as many as the page is wide. A glyph put on it adds a segment
+// before the segments that it covers go, one more than the page has pixels. The skyline after it still spans the page,
+// each segment after the last, and no height is past the glyph's top
+static void fragmented_checked(void)
+{
+    GuiCompositorPage *const page = &s_compositor.page[0];
+    const embed_u32 side = s_compositor.limits.atlas_side;
+    const embed_u16 next_page_x = s_compositor.page[1].segment_x[0];
+    page->segments = side;
+    for (embed_u32 at = 0u; at < side; at += 1u)
+    {
+        // a page's places are at most 4096, inside 16 bits
+        page->segment_x[at] = (embed_u16)at;
+        page->segment_width[at] = 1u;
+        page->segment_y[at] = (embed_u16)(((at & 1u) != 0u) ? 11u : 10u);
+    }
+    const embed_u32 entry = baked(3u, 7u, 0u, s_half, 1u, 1u);
+    embed_u32 total = 0u;
+    embed_u32 highest = 0u;
+    int contiguous = 1;
+    for (embed_u32 at = 0u; at < page->segments; at += 1u)
+    {
+        contiguous &= (page->segment_x[at] == total);
+        total += page->segment_width[at];
+        highest = (page->segment_y[at] > highest) ? page->segment_y[at] : highest;
+    }
+    cli_check((entry != GUI_COMPOSITOR_NO_GLYPH) && (s_compositor.entry[entry].page == 0u) && (page->segments < side) &&
+                  contiguous && (total == side) && (highest <= 13u) &&
+                  (s_compositor.page[1].segment_x[0] == next_page_x),
+              "a glyph put on a page of as many segments as pixels keeps its skyline whole and writes past no array");
 }
 
 // a full atlas: a glyph that fits no page lets the page drawn from least recently go, and never the page a range holds
@@ -301,6 +382,7 @@ int program_main(int word_count, char **words)
                   (pixel(s_first, 102u, 101u) == s_image[5]) && (pixel(s_first, 103u, 101u) == TEST_BACKDROP),
               "an image is put with its top left at the place's pixel, the fraction dropped");
 
+    inserted_checked();
     glyphs_checked();
     (void)EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &s_compositor, .surface = 1u,
                      .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR, .retained = retained);
@@ -329,5 +411,6 @@ int program_main(int word_count, char **words)
 
     cli_check(blends_same(), "the vector blend gives the same pixels as the scalar blend over every alpha");
     evictions_checked();
+    fragmented_checked();
     return cli_on_check();
 }

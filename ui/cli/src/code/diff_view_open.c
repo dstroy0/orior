@@ -105,9 +105,11 @@ EMBED_INLINE void view_released(const DiffViewCtx *args)
     EMBED_CALL(cell_released, DiffViewCtx, .cell = g_cli_diff_view.rows_cell);
     const int space = g_cli_diff_view.space;
     const int structure = g_cli_diff_view.structure;
+    const unsigned long long released = g_cli_diff_view.released;
     memor.set(&(MemoriaCfg){.dst = &g_cli_diff_view, .val = 0, .bytes = sizeof(g_cli_diff_view)});
     g_cli_diff_view.space = space;
     g_cli_diff_view.structure = structure;
+    g_cli_diff_view.released = released + 1ULL;
 }
 
 // the bytes of `path`, none for NULL

@@ -87,6 +87,9 @@ struct GuiSystem
     int locked;
     // whether the compositor keeps the window out of sight until the window's first frame shows in it
     int cloaked;
+    // 1 where the system draws the window's caption, controls and frame, View's System Title Bar. The client is then
+    // the system's own client, and the system answers the hits off it
+    int decorated;
 };
 // the message another thread posts to wake the window's thread
 #define GUI_WAKE_MESSAGE (WM_APP + 1u)
@@ -783,9 +786,9 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
     switch (message)
     {
     case WM_SETCURSOR:
-        // the window draws its own pointer over all of its pixels; the system shows its own only while it moves or
-        // sizes the window
-        if (!system->sizing)
+        // The window draws its own pointer over all of its pixels. The system shows its own while it moves or sizes
+        // the window, and over the frame that it draws for a decorated window
+        if (!system->sizing && (!system->decorated || (LOWORD(low) == HTCLIENT)))
         {
             SetCursor(NULL);
             return TRUE;
@@ -813,7 +816,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         return DefWindowProcW(window, message, pixel_width, low);
     case WM_NCCALCSIZE:
-        if (pixel_width == 0u)
+        // a decorated window keeps the client that the system's frame leaves
+        if ((pixel_width == 0u) || system->decorated)
         {
             return DefWindowProcW(window, message, pixel_width, low);
         }
@@ -830,14 +834,24 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         return 0;
     case WM_NCACTIVATE:
-        // the window takes or loses the focus. The call colors its border for the state. It also tells the system not
-        // to paint its own frame over the client, and -1 in place of the update region does that
+        // The window takes or loses the focus. The call colors its border for the state. It also tells the system not
+        // to paint its own frame over the client, and -1 in place of the update region does that. A decorated window's
+        // frame is the system's, which paints it for the state
+        if (system->decorated)
+        {
+            return DefWindowProcW(window, message, pixel_width, low);
+        }
         EMBED_CALL(system_border_color, SystemWindowsCtx, .window = window, .active = pixel_width != 0u);
         return DefWindowProcW(window, message, pixel_width, (LPARAM)-1);
     case WM_NCPAINT:
-        // there is no non-client area to paint
-        return 0;
+        // there is no non-client area to paint, but on a decorated window
+        return system->decorated ? DefWindowProcW(window, message, pixel_width, low) : 0;
     case WM_NCHITTEST: {
+        // the system answers the hits on its own frame, and the window's client is the client alone
+        if (system->decorated)
+        {
+            return DefWindowProcW(window, message, pixel_width, low);
+        }
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         return EMBED_CALL(system_hit_code, SystemWindowsCtx,
@@ -1597,6 +1611,21 @@ void gui_system_act(const GuiSystemCfg *args)
     {
         args->system->locked = 0;
         ClipCursor(NULL);
+    }
+    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    {
+        // The style of an overlapped window gives the caption and the frame, and the popup's style takes them off. The
+        // window keeps its state: on the screen, over its whole monitor, or off the screen. The frame's change then
+        // sizes the client again
+        args->system->decorated = args->act == GUI_ACT_DECORATED;
+        const LONG_PTR kept =
+            GetWindowLongPtrW(args->system->window, GWL_STYLE) & (LONG_PTR)(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
+        const LONG_PTR style =
+            args->system->decorated ? (LONG_PTR)WS_OVERLAPPEDWINDOW
+                                    : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+        SetWindowLongPtrW(args->system->window, GWL_STYLE, style | kept);
+        SetWindowPos(args->system->window, NULL, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
     else
     {

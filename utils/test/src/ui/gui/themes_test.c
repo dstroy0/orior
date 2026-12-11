@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// themes_test.c: the themes' check: the entry's list read and written back the same, a theme found and a free name
-// made, one added from another, renamed and taken out, its colors set and put back, its icons set, taken off and
-// matched to a file's name, and one theme shared as text and read back
+// themes_test.c: the themes' check. The entry's list reads and writes back the same. The check finds a theme, makes a
+// free name, adds one theme from another, renames it and takes it out. It sets the colors and puts them back, and it
+// sets the icons, takes them off and matches them to a file's name. It shares one theme as text and reads it back, with
+// its image and the image's share. A share past its max reads as the default, and a share set past its max is the max
 #include "../../../../../includes/platform/owners.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/themes.h"
@@ -20,8 +21,8 @@ static const GuiTheme *theme_at(GuiThemes *themes, unsigned int at)
     return &s_read;
 }
 
-// the list `[Night, Day]`: Night sets two colors and gives two icons, Day sets one color, and a light theme and a
-// color that does not read are left out
+// the list `[Night, Day]`: Night sets two colors and gives two icons, and Day sets one color. The list leaves out a
+// light theme and a color that does not read
 static const char s_list[] =
     "[{\"name\":\"Night\",\"base\":\"dark\",\"colors\":{\"accent\":\"#112233\",\"text.primary\":\"#aabbccdd\","
     "\"divider\":\"blue\"},\"icons\":[{\"pattern\":\"*.c\",\"mark\":\"C\",\"color\":\"accent\"},"
@@ -142,6 +143,12 @@ int program_main(int word_count, char **words)
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = theme_at(&s_themes, 2u)->icon[0].pattern, .other = "Make*", .cap = 8ULL}),
               "an icon taken off closes the gap");
+    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &s_themes, .at = 2u,
+               .image = "pictures/sky.png", .share = 35u);
+    cli_check(cellul.eq(&(CatenaFinitaCfg){
+                  .src = theme_at(&s_themes, 2u)->image, .other = "pictures/sky.png", .cap = GUI_THEME_IMAGE}) &&
+                  (theme_at(&s_themes, 2u)->image_share == 35u),
+              "a theme's image is set with its share");
 
     out = (VerbaLinea){text, sizeof(text), 0ULL};
     EMBED_CALL(gui_theme_out.text, GuiThemeOutCfg, .theme_read = theme_at(&s_themes, 2u), .out = &out);
@@ -156,6 +163,23 @@ int program_main(int word_count, char **words)
                   (read.colors == 2u) && (read.icons == 2u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.name, .other = "Dusk", .cap = sizeof(read.name)}),
               "the text shared reads back as the theme");
+    cli_check(cellul.has(&(CatenaFinitaCfg){
+                  .src = text, .other = "\n  \"image_share\": 35\n", .cap = sizeof(text), .other_cap = 22u}) &&
+                  (read.image_share == 35u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = read.image, .other = "pictures/sky.png", .cap = GUI_THEME_IMAGE}),
+              "the image and its share are shared, and read back");
+    static const char s_glow[] =
+        "{\"name\":\"Glow\",\"base\":\"dark\",\"colors\":{},\"image\":\"a.png\",\"image_share\":250}";
+    cli_check(EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = s_glow, .size = sizeof(s_glow) - 1ULL,
+                         .theme_out = &read, .owner = g_cli_view_owner) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = read.image, .other = "a.png", .cap = GUI_THEME_IMAGE}) &&
+                  (read.image_share == GUI_THEME_IMAGE_SHARE),
+              "a share past its max reads as the default");
+    EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &s_themes, .at = 2u, .image = "",
+               .share = 300u);
+    cli_check((theme_at(&s_themes, 2u)->image[0] == '\0') &&
+                  (theme_at(&s_themes, 2u)->image_share == GUI_THEME_IMAGE_SHARE_MAX),
+              "an image taken off leaves none, and a share set past its max is the max");
     static const char s_light[] = "{\"name\":\"Noon\",\"base\":\"light\",\"colors\":{}}";
     cli_check(!EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = s_light, .size = sizeof(s_light) - 1ULL,
                           .theme_out = &read, .owner = g_cli_view_owner),

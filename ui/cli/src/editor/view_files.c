@@ -241,12 +241,13 @@ void cli_view_session_save(const CliViewAtCfg *args)
     const int displayed = cli_view_displayed();
     unsigned long long bytes = 2ULL;
     char path[CLI_PATH_MAX_LEN];
+    // each line: its path, and where its tab is in a group, a tab, the group, a tab and 1 or 0 for its fold
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         bytes += (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path})
                       ? cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN})
                       : 0ULL) +
-                 1ULL;
+                 CLI_VIEW_GROUP + 4ULL;
     }
     // the view displayed is among the views
     char displayed_path[CLI_PATH_MAX_LEN];
@@ -269,6 +270,14 @@ void cli_view_session_save(const CliViewAtCfg *args)
         if (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}))
         {
             mmgr_line_put(&text, path);
+        }
+        char group[CLI_VIEW_GROUP];
+        if (cli_view_group_at(&(CliViewAtCfg){.at = at, .group_out = group}) && (group[0] != '\0'))
+        {
+            mmgr_line_ch(&text, '\t');
+            mmgr_line_put(&text, group);
+            mmgr_line_ch(&text, '\t');
+            mmgr_line_ch(&text, cli_view_folded(&(CliViewAtCfg){.at = at}) ? '1' : '0');
         }
         mmgr_line_ch(&text, '\n');
     }
@@ -312,13 +321,30 @@ void cli_view_session_restore(const char *root, const CliStateEntries *entries, 
     {
         const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
                                                   .text = session, .at = at, .size = size, .set = "\n");
+        // the path up to a tab, then the group up to the next tab, then the fold's digit
+        const unsigned long long path_end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+                                                       .text = session, .at = at, .size = end, .set = "\t");
+        const unsigned long long group_end =
+            (path_end < end) ? EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = session,
+                                          .at = path_end + 1ULL, .size = end, .set = "\t")
+                             : end;
         char path[CLI_PATH_MAX_LEN];
         VerbaLinea line = {path, sizeof(path), 0ULL};
-        mmgr_line_put_n(&line, session + at, end - at);
+        mmgr_line_put_n(&line, session + at, path_end - at);
+        char group[CLI_VIEW_GROUP];
+        VerbaLinea grouped = {group, sizeof(group), 0ULL};
+        mmgr_line_put_n(&grouped, session + path_end + ((path_end < end) ? 1ULL : 0ULL),
+                        (path_end < end) ? (group_end - path_end - 1ULL) : 0ULL);
+        const int folded = (group_end + 1ULL < end) && (session[group_end + 1ULL] == '1');
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if ((end > at) && (mmgr_line_finish(&line) != 0ULL))
+        if ((path_end > at) && (mmgr_line_finish(&line) != 0ULL))
         {
-            (void)cli_view_file_open(root, path, rows, columns, NULL, &err_msg);
+            const int opened = cli_view_file_open(root, path, rows, columns, NULL, &err_msg);
+            // a group past its bound reads as none
+            if ((opened >= 0) && (mmgr_line_finish(&grouped) != 0ULL))
+            {
+                cli_view_group_set(&(CliViewAtCfg){.at = (unsigned int)opened, .group = group, .on = folded});
+            }
         }
         at = end + 1ULL;
     }

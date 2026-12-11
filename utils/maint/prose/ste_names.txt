@@ -169,6 +169,7 @@ zero-padding
 #
 # The proper names in lower case.
 hamming
+stinespring
 stirling
 turing
 #

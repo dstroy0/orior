@@ -11,7 +11,14 @@
 // half has a tint by what its row is, and a side with no line is a gap. The CLI's sentence can stand in place of rows.
 //
 // A press on a tool steps or closes, and on a box turns its option. The wheel scrolls the rows, and F7 and Shift+F7
-// step. Escape closes through the host (diffview.c)
+// step. Escape closes through the host.
+//
+// The view can show a file's changes against its last commit. There, a press on a right line's number begins a review
+// comment on that line, in a box under its row. Typed text, Enter and Backspace write it. Ctrl+Enter or Comment keeps
+// it, and Escape or Cancel drops it.
+//
+// Each comment of the file sits in a box under the row of its line, with Resolve or Reopen and Delete. A resolved
+// comment's box is quieter. Where no line holds a comment's text, its box has a dashed edge (diffview.c)
 #ifndef GUI_WINDOW_DIFFVIEW_H
 #define GUI_WINDOW_DIFFVIEW_H
 #include "../../../includes/window/work.h"
@@ -39,14 +46,23 @@
 #define GUI_DIFFVIEW_LINE_BYTES 769u
 #define GUI_DIFFVIEW_TINT 0x38u
 
-// what a press is on: the next change, the change before, close, the white space box, and the structure box. From
-// GUI_DIFFVIEW_ROWS on, it is the row whose index is its number less GUI_DIFFVIEW_ROWS
+// What a press is on: the next change, the change before, close, the white space box, and the structure box. Then a
+// draft's Comment and Cancel. From GUI_DIFFVIEW_ROWS on, it is the row whose index is its number less
+// GUI_DIFFVIEW_ROWS. From GUI_DIFFVIEW_NUMBERS on, the right line's number of such a row. From GUI_DIFFVIEW_NOTES on, a
+// comment's button: two for each comment of the CLI's table in turn, Resolve or Reopen, and Delete
 #define GUI_DIFFVIEW_NEXT 1u
 #define GUI_DIFFVIEW_PREVIOUS 2u
 #define GUI_DIFFVIEW_CLOSE 3u
 #define GUI_DIFFVIEW_SPACE 4u
 #define GUI_DIFFVIEW_STRUCTURE 5u
+#define GUI_DIFFVIEW_KEEP 6u
+#define GUI_DIFFVIEW_DROP 7u
 #define GUI_DIFFVIEW_ROWS 16u
+#define GUI_DIFFVIEW_NUMBERS 0x40000000u
+#define GUI_DIFFVIEW_NOTES 0x50000000u
+// the alpha of a comment box's ground, and the dashes and gaps of a gone comment's edge in unscaled pixels
+#define GUI_DIFFVIEW_NOTE_TINT 0x30u
+#define GUI_DIFFVIEW_DASH 4
 
 // the compare's table of the work host
 extern const GuiWorkTable gui_diffview_table;

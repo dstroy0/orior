@@ -223,11 +223,16 @@ def answered(read, is_image):
     missing = []
     for workflow, rows in workflows().items():
         for row in rows:
+            # a row of a header names a library's header, which the probe looks for on the compiler's include path
+            header = row["program"].endswith(".h")
+            if header and read["headers"].get(row["program"], False):
+                continue
             path, _ = read["programs"].get(row["program"], ("", ""))
             if path:
                 continue
             missing.append(row["program"])
-            line = "%s: %s is not on the host's PATH, for %s" % (workflow, row["program"], row["for"])
+            line = "%s: %s is not on the host's %s, for %s" % (workflow, row["program"],
+                                                               "include path" if header else "PATH", row["for"])
             (stops if workflow in (CHECKS_WORKFLOW, "host") else helps).append(line)
     for tool in needed_tools():
         for program in tool.get("programs", []):

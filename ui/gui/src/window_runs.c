@@ -59,6 +59,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "smooth-scroll",
                                                   "flick-scroll",
                                                   "past-ends",
+                                                  GUI_WINDOW_HIDE_COMMENTS_KEY,
                                                   "whitespace",
                                                   "auto-collapse",
                                                   "margin-line",
@@ -73,6 +74,8 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "toolbar",
                                                   "float",
                                                   "strip-edge",
+                                                  GUI_WINDOW_SYSTEM_TITLE_KEY,
+                                                  GUI_WINDOW_SIDE_TABS_KEY,
                                                   "solo",
                                                   CLI_POOL_BUDGET_KEY,
                                                   "find-slow-plugin",
@@ -345,9 +348,39 @@ int window_view_run(const GuiWindowCtx *args)
         const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
                                   .on = !window->frame.toolbar_hidden);
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        // the reader's toolbar row shows and hides with the bar's tools
+        EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
         // a slide under way takes stages made from the frame as it is now
         window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
+        window->pending = 1;
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
+    {
+        // the system's title bar takes the controls, and the view's thread orders the decorations of the system
+        window->system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                          .count = args->count, .on = window->system_title);
+        EMBED_CALL(gui_frame_displayed.controls, GuiFrameDisplayedCfg, .frame = &window->frame,
+                   .displayed = !window->system_title);
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SYSTEM_TITLE_KEY,
+                   .value = window->system_title ? "true" : "false");
+        window->pending = 1;
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SIDE_TABS_KEY))
+    {
+        // the tabs go to the column left of the editor, or back to the row above it, each scrolled to the tab shown
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = window->frame.tabs_down);
+        EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        window->tabs_displayed_seen = -2;
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SIDE_TABS_KEY, .value = on ? "true" : "false");
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
         window->pending = 1;
         return 1;
     }
@@ -412,6 +445,17 @@ int window_view_run(const GuiWindowCtx *args)
                                   .on = cli_view_past_ends());
         cli_view_past_ends_set(&(CliViewAtCfg){.on = on});
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAST_ENDS_KEY, .value = on ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_view_comments_hidden());
+        cli_view_comments_hidden_set(&(CliViewAtCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_HIDE_COMMENTS_KEY,
+                   .value = on ? "true" : "false");
+        // the lines on display change, and the views build their frames again
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "flick-scroll"))

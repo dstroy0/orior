@@ -44,6 +44,7 @@ static void outlined(unsigned int glyph)
     const float matrix[6] = {scale, 0.0f, 0.0f, scale, 0.0f, 0.0f};
     s_contours.points = 0u;
     s_contours.contours = 0u;
+    s_contours.matrices = 0u;
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = &s_font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = &s_contours);
 }

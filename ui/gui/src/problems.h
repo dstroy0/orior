@@ -14,9 +14,8 @@
 typedef struct GuiProblemsPathRasterCfg GuiProblemsPathRasterCfg;
 
 // the sizes in unscaled pixels: a file's row, a diagnostic's row, the pane's head, and a row's padding at the left.
-// Also the guide's width before a diagnostic, the mark's side, the gap after it, and the count's padding and its corner
-// radius. Then the file's name size, the folder's size, the message's size, the count's size and the head's. Last, the
-// head's one action, the check, and the severities
+// Also the guide's width before a diagnostic, the mark's side, and the gap after it. Then the file's name size, the
+// folder's size, the message's size and the head's. Last, the head's one action, the check, and the severities
 #define GUI_PROBLEMS_FILE_ROW 24
 #define GUI_PROBLEMS_ROW 22
 #define GUI_PROBLEMS_HEAD 22
@@ -24,12 +23,9 @@ typedef struct GuiProblemsPathRasterCfg GuiProblemsPathRasterCfg;
 #define GUI_PROBLEMS_GUIDE 12
 #define GUI_PROBLEMS_MARK 8
 #define GUI_PROBLEMS_GAP 6
-#define GUI_PROBLEMS_COUNT_PAD 6
-#define GUI_PROBLEMS_COUNT_RADIUS 9
 #define GUI_PROBLEMS_NAME_SIZE 13u
 #define GUI_PROBLEMS_WHERE_SIZE 11u
 #define GUI_PROBLEMS_MESSAGE_SIZE 12u
-#define GUI_PROBLEMS_COUNT_SIZE 11u
 #define GUI_PROBLEMS_HEAD_SIZE 12u
 #define GUI_PROBLEMS_CHECK 1u
 #define GUI_PROBLEMS_ERROR 1u

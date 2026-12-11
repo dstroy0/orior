@@ -6,8 +6,27 @@
 #include "diffview.h"
 
 #include "../../cli/src/code/diff_view.h"
+#include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/editor/document.h"
+#include "../../cli/src/messages/messages.h"
+
+// A review comment of the view's file as the body sets it out. Its place in the CLI's table, and the right line where
+// it sits. Then whether no line holds its text. The draft is the comment CLI_COMMENTS_NONE
+typedef struct
+{
+    unsigned int comment;
+    unsigned int line;
+    int gone;
+} DiffviewNote;
+
+// the body's notes: the comments of the view's file and the draft, and how many
+typedef struct
+{
+    DiffviewNote note[CLI_COMMENTS_MAX + 1u];
+    unsigned int count;
+} DiffviewNotes;
 
 typedef struct
 {
@@ -246,6 +265,16 @@ EMBED_INLINE GuiColor diffview_tint(const DiffviewCtx *args)
     return (mark != 0u) ? ((mark & 0x00ffffffu) | (GUI_DIFFVIEW_TINT << 24u)) : 0u;
 }
 
+// The line of the row `row` on its right side where `right`, else its left, as UTF-8 at the end of `out`. A drawn half
+// takes `units` at max, as many as it shows. A comment takes the row's own, which the line's text then matches whole
+static void diffview_line_utf8(const CliDiffViewRow *row, int right, unsigned long long units, VerbaLinea *out)
+{
+    const unsigned long long count = right ? row->right_count : row->left_count;
+    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg,
+               .units = right ? row->right_units : row->left_units, .count = (count < units) ? count : units,
+               .out = out);
+}
+
 // a half of the row `row_read` drawn in `rect`, `right` the right one. A gap where the side has no line, else its tint
 // and its number counted from 1. Also its line's units as UTF-8, as many as the half shows
 EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
@@ -274,19 +303,382 @@ EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
     (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_CODE, .size = GUI_DIFFVIEW_NUMBER_SIZE,
                      .x_f32 = (float)(half.x + pad), .text = digits, .length = line.at, .color = palette->text_3,
                      .rect = half, .clip = (GuiRect){half.x, half.y, number, half.height});
-    const unsigned long long count = args->right ? row->right_count : row->left_count;
     char text[GUI_DIFFVIEW_LINE_BYTES];
     VerbaLinea utf8 = {text, sizeof(text), 0ULL};
-    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg,
-               .units = args->right ? row->right_units : row->left_units,
-               .count = (count < GUI_DIFFVIEW_LINE_UNITS) ? count : GUI_DIFFVIEW_LINE_UNITS, .out = &utf8);
+    diffview_line_utf8(row, args->right, GUI_DIFFVIEW_LINE_UNITS, &utf8);
     (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_CODE, .size = GUI_DIFFVIEW_LINE_SIZE,
                      .x_f32 = (float)(half.x + number), .text = text, .length = utf8.at, .color = palette->text,
                      .rect = half, .clip = (GuiRect){half.x + number, half.y, half.width - number, half.height});
 }
 
-// the body drawn: the CLI's sentence in place of rows where it answers one. Else the rows from the one scrolled to, as
-// many as the body shows, each in two halves
+// The view's file's path into `path`, sized for CLI_DIFF_VIEW_TEXT_MAX, where the view shows its changes against its
+// last commit: its length, else 0
+static unsigned long long diffview_path(char *path)
+{
+    unsigned long long length = 0ULL;
+    (void)EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_PATH,
+                     .length_out = &length, .text_out = path);
+    return length;
+}
+
+// The right side's lines gathered from the rows, as cli_comments.anchor reads them. Each line's start goes into
+// `starts`, its length into `lengths` and its text at `text`'s end, and their count into `count`. A first walk with no
+// `starts` counts the lines and their bytes, into `count` and `text->at`
+static void diffview_right_lines(const char **starts, unsigned long long *lengths, VerbaLinea *text,
+                                 unsigned int *count)
+{
+    const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
+    *count = 0u;
+    for (unsigned int at = 0u; at < rows; at += 1u)
+    {
+        CliDiffViewRow row;
+        if (!EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg, .at = at, .row = &row) ||
+            !row.has_right || (row.right_line < *count))
+        {
+            continue;
+        }
+        *count = row.right_line + 1u;
+        if (starts == NULL)
+        {
+            const unsigned long long units =
+                (row.right_count < CLI_DIFF_VIEW_ROW_UNITS) ? row.right_count : CLI_DIFF_VIEW_ROW_UNITS;
+            text->at += 3ULL * units;
+        }
+        else
+        {
+            const unsigned long long start = text->at;
+            diffview_line_utf8(&row, 1, CLI_DIFF_VIEW_ROW_UNITS, text);
+            starts[row.right_line] = text->out + start;
+            lengths[row.right_line] = text->at - start;
+        }
+    }
+}
+
+// The comments of the view's file into `notes`. Each sits at the right line where cli_comments.anchor finds it among
+// the right side's lines. Where no line holds its text, the note marks it gone from its line
+static void diffview_notes_anchored(DiffviewNotes *notes)
+{
+    notes->count = 0u;
+    char path[CLI_DIFF_VIEW_TEXT_MAX];
+    if (diffview_path(path) == 0ULL)
+    {
+        return;
+    }
+    const unsigned int comments = EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u);
+    for (unsigned int at = 0u; at < comments; at += 1u)
+    {
+        CliComment comment;
+        if (EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = comment.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+        {
+            notes->note[notes->count] = (DiffviewNote){at, comment.line, 1};
+            notes->count += 1u;
+        }
+    }
+    if (notes->count != 0u)
+    {
+        // The lines' starts, their lengths and their texts go in one cell of the temporary tier. Each line takes a
+        // pointer and a length, and the texts' bytes follow them all
+        VerbaLinea sizing = {NULL, 0ULL, 0ULL};
+        unsigned int count = 0u;
+        diffview_right_lines(NULL, NULL, &sizing, &count);
+        const unsigned long long slots = (unsigned long long)count * (sizeof(char *) + sizeof(unsigned long long));
+        const char **const starts =
+            g_platform_guard->temporary_buf_alloc(slots + sizing.at + 1ULL, g_cli_diff_view_owner);
+        if (starts != NULL)
+        {
+            unsigned long long *const lengths = (unsigned long long *)(void *)(starts + count);
+            for (unsigned int line = 0u; line < count; line += 1u)
+            {
+                starts[line] = "";
+                lengths[line] = 0ULL;
+            }
+            VerbaLinea text = {(char *)(void *)(lengths + count), sizing.at + 1ULL, 0ULL};
+            unsigned int filled = 0u;
+            diffview_right_lines(starts, lengths, &text, &filled);
+            for (unsigned int each = 0u; each < notes->count; each += 1u)
+            {
+                unsigned int line = notes->note[each].line;
+                const int held = EMBED_CALL(cli_comments.anchor, CliCommentsCfg, .at = notes->note[each].comment,
+                                            .lines = starts, .lengths = lengths, .length = filled, .line_out = &line);
+                notes->note[each] = (DiffviewNote){notes->note[each].comment, line, !held};
+            }
+        }
+        g_platform_guard->buf_release((void *)starts, g_cli_diff_view_owner);
+    }
+}
+
+// The body's notes, kept from read to read. The comments' notes and how many, and the counts of changes that they
+// follow: of the CLI's comments and of its compare. The anchors walk every row. Thus the view finds them again only
+// where either count moved. An empty table, no compare and no change match the notes as they begin
+static struct
+{
+    DiffviewNotes notes;
+    unsigned int comments;
+    unsigned long long comment_changes;
+    unsigned long long view_changes;
+} s_diffview_notes;
+
+// The body's notes: the comments of the view's file at their anchors, found again where the comments or the compare
+// changed. Then the draft where it is on the file. The draft changes with each key, and each call reads it
+static const DiffviewNotes *diffview_notes(void)
+{
+    const unsigned long long comment_changes = EMBED_CALL(cli_comments.changes, CliCommentsCfg, .at = 0u);
+    const unsigned long long view_changes =
+        EMBED_CALL(cli_diff_view_at_row_length.changes, CliDiffViewAtRowLengthCfg, .at = 0u);
+    DiffviewNotes *const notes = &s_diffview_notes.notes;
+    if ((comment_changes != s_diffview_notes.comment_changes) || (view_changes != s_diffview_notes.view_changes))
+    {
+        diffview_notes_anchored(notes);
+        s_diffview_notes.comments = notes->count;
+        s_diffview_notes.comment_changes = comment_changes;
+        s_diffview_notes.view_changes = view_changes;
+    }
+    notes->count = s_diffview_notes.comments;
+    CliComment draft;
+    unsigned long long length = 0ULL;
+    char path[CLI_DIFF_VIEW_TEXT_MAX];
+    if (EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length) &&
+        (diffview_path(path) != 0ULL) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = draft.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+    {
+        notes->note[notes->count] = (DiffviewNote){CLI_COMMENTS_NONE, draft.line, 0};
+        notes->count += 1u;
+    }
+    return notes;
+}
+
+// The body of the note `note`: the comment's, or the draft's. Its length goes into `length`, and whether the reader
+// resolved its comment into `done`
+static const char *diffview_note_body(const DiffviewNote *note, unsigned long long *length, int *done)
+{
+    CliComment comment;
+    *done = 0;
+    if (note->comment == CLI_COMMENTS_NONE)
+    {
+        return EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &comment, .length_out = length)
+                   ? comment.body
+                   : "";
+    }
+    if (!EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = note->comment, .comment_out = &comment))
+    {
+        *length = 0ULL;
+        return "";
+    }
+    *done = comment.done;
+    *length = cellul.len(&(CatenaFinitaCfg){.src = comment.body, .cap = CLI_COMMENTS_DRAFT});
+    return comment.body;
+}
+
+// the rows of a note's box: its body's lines and the row of its buttons
+static unsigned int diffview_note_rows(const DiffviewNote *note)
+{
+    unsigned long long length = 0ULL;
+    int done = 0;
+    const char *const body = diffview_note_body(note, &length, &done);
+    unsigned int rows = 2u;
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+    {
+        rows += (body[at] == '\n') ? 1u : 0u;
+    }
+    return rows;
+}
+
+// The button `which` of a note's box in `rect`, 0 the first and 1 the second, at the right end of its last row. A
+// comment's are Resolve or Reopen and Delete, and the draft's Comment and Cancel. Each is as wide as its label
+EMBED_INLINE GuiRect diffview_note_button(const DiffviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
+    const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
+    // a text size is far inside an int and stays positive at any scale
+    const unsigned int size =
+        (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = (int)GUI_DIFFVIEW_LINE_SIZE);
+    int right = args->rect.x + args->rect.width - pad;
+    GuiRect button = {right, args->rect.y + args->rect.height - height, 0, height};
+    for (unsigned int at = 2u; at > args->which; at -= 1u)
+    {
+        const char *const label = args->text;
+        const char *const named = (at == 2u) ? args->text + 64 : label;
+        const int width = (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = work->glyphs,
+                                          .face = GUI_FACE_HEAD, .size = size, .text = named,
+                                          .length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = 64ULL})) +
+                          (2 * pad);
+        button = (GuiRect){right - width, button.y, width, height};
+        right = button.x - pad;
+    }
+    return button;
+}
+
+// the labels of a note's two buttons into `labels`, two texts of 64 bytes, the first's and the second's
+static void diffview_note_labels(const DiffviewNote *note, int done, char *labels)
+{
+    const char *const first = (note->comment == CLI_COMMENTS_NONE)
+                                  ? cli_message("review-comments.comment")
+                                  : cli_message(done ? "review-comments.reopen" : "review-comments.resolve");
+    const char *const second =
+        cli_message((note->comment == CLI_COMMENTS_NONE) ? "review-comments.drop" : "review-comments.delete");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = labels, .src = first, .cap = 64ULL});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = labels + 64, .src = second, .cap = 64ULL});
+}
+
+// A dashed line of a pixel from x, y, `width` wide where `across`, else `height` tall, in `color`, cut to the view
+EMBED_INLINE void diffview_dashes(const DiffviewCtx *args)
+{
+    const int dash = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_DASH);
+    const int across = args->on;
+    const int whole = across ? args->rect.width : args->rect.height;
+    for (int at = 0; (dash > 0) && (at < whole); at += 2 * dash)
+    {
+        const int piece = (at + dash < whole) ? dash : (whole - at);
+        EMBED_CALL(diffview_fill, DiffviewCtx, .work = args->work,
+                   .rect = across ? (GuiRect){args->rect.x + at, args->rect.y, piece, 1}
+                                  : (GuiRect){args->rect.x, args->rect.y + at, 1, piece},
+                   .color = args->color);
+    }
+}
+
+// The box of the note `note` in `rect`: its ground and its edge, dashed where no line holds its comment's text. Then
+// its body's lines, quieter for a resolved comment, and the sentence that says no line holds it. Last its buttons, and
+// the draft's caret
+static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const GuiRect rect = args->rect;
+    const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
+    const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
+    unsigned long long length = 0ULL;
+    int done = 0;
+    const char *const body = diffview_note_body(note, &length, &done);
+    const GuiColor edge = (note->comment == CLI_COMMENTS_NONE) ? palette->signal : palette->note;
+    EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = rect,
+               .color = (edge & 0x00ffffffu) | (GUI_DIFFVIEW_NOTE_TINT << 24u));
+    const GuiRect sides[4] = {{rect.x, rect.y, rect.width, 1},
+                              {rect.x, rect.y + rect.height - 1, rect.width, 1},
+                              {rect.x, rect.y, 1, rect.height},
+                              {rect.x + rect.width - 1, rect.y, 1, rect.height}};
+    for (unsigned int side = 0u; side < 4u; side += 1u)
+    {
+        if (note->gone)
+        {
+            EMBED_CALL(diffview_dashes, DiffviewCtx, .work = work, .rect = sides[side], .on = side < 2u, .color = edge);
+        }
+        else
+        {
+            EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = sides[side], .color = edge);
+        }
+    }
+    unsigned long long start = 0ULL;
+    int y = rect.y;
+    float end = (float)(rect.x + pad);
+    for (unsigned long long at = 0ULL; at <= length; at += 1ULL)
+    {
+        if ((at < length) && (body[at] != '\n'))
+        {
+            continue;
+        }
+        const GuiRect line = {rect.x, y, rect.width, height};
+        end =
+            EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_LINE_SIZE,
+                       .x_f32 = (float)(rect.x + pad), .text = body + start, .length = at - start,
+                       .color = done ? palette->text_3 : palette->text, .rect = line, .clip = line);
+        start = at + 1ULL;
+        y += height;
+    }
+    if (note->comment == CLI_COMMENTS_NONE)
+    {
+        // the caret after the draft's text, on its last line
+        EMBED_CALL(diffview_fill, DiffviewCtx, .work = work,
+                   .rect = (GuiRect){(int)end + 1, y - height + 3, 2, height - 6}, .color = palette->signal);
+    }
+    const GuiRect last = {rect.x, rect.y + rect.height - height, rect.width, height};
+    if (note->gone)
+    {
+        const char *const said = cli_message("review-comments.gone");
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+                         .size = GUI_DIFFVIEW_LINE_SIZE, .x_f32 = (float)(rect.x + pad), .text = said,
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = said, .cap = 128ULL}), .color = palette->text_3,
+                         .rect = last, .clip = last);
+    }
+    char labels[128];
+    diffview_note_labels(note, done, labels);
+    for (unsigned int which = 0u; which < 2u; which += 1u)
+    {
+        const GuiRect button =
+            EMBED_CALL(diffview_note_button, DiffviewCtx, .work = work, .rect = rect, .which = which, .text = labels);
+        const char *const label = labels + ((which == 0u) ? 0 : 64);
+        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                                      .one = (GuiRect){button.x, button.y + 2, button.width, button.height - 4},
+                                      .other = work->rect),
+                   .radius = 4u, .color = palette->line, .corners = 0u, .stroke = 1);
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+                         .size = GUI_DIFFVIEW_LINE_SIZE, .x_f32 = (float)(button.x + pad), .text = label,
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 64ULL}),
+                         .color = (which == 0u) ? palette->link : palette->text_2, .rect = button, .clip = button);
+    }
+}
+
+// The walk of the body from the row scrolled to. Each row has its height, and the boxes of its notes go under it in
+// the right half. `y` finds what the walk puts there: the row into `row_out`, or the note into `note_out` with its box
+// into `box_out`. A `y` of -1 draws each in place. 1 where the walk found `y`, else 0
+static int diffview_walk(const DiffviewCtx *args, const DiffviewNotes *notes, int y, unsigned int *row_out,
+                         unsigned int *note_out, GuiRect *box_out)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = work);
+    const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
+    const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
+    const int left_width = body.width / 2;
+    int top = body.y;
+    for (unsigned int at = work->work_read->scroll; (at < rows) && (top < body.y + body.height); at += 1u)
+    {
+        CliDiffViewRow row;
+        if (!EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg, .at = at, .row = &row))
+        {
+            break;
+        }
+        if ((y >= top) && (y < top + height))
+        {
+            *row_out = at;
+            return 1;
+        }
+        if (y < 0)
+        {
+            EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 0,
+                       .rect = (GuiRect){body.x, top, left_width, height});
+            EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 1,
+                       .rect = (GuiRect){body.x + left_width, top, body.width - left_width, height});
+        }
+        top += height;
+        for (unsigned int each = 0u; row.has_right && (each < notes->count); each += 1u)
+        {
+            if (notes->note[each].line != row.right_line)
+            {
+                continue;
+            }
+            // a note's rows are few, far inside an int
+            const GuiRect box = {body.x + left_width, top, body.width - left_width,
+                                 (int)diffview_note_rows(&notes->note[each]) * height};
+            if ((y >= box.y) && (y < box.y + box.height))
+            {
+                *note_out = each;
+                *box_out = box;
+                return 1;
+            }
+            if (y < 0)
+            {
+                diffview_note_draw(&(DiffviewCtx){.work = work, .rect = box}, &notes->note[each]);
+            }
+            top += box.height;
+        }
+    }
+    return 0;
+}
+
+// The body drawn: the CLI's sentence in place of rows where it answers one. Else the rows from the one scrolled to, as
+// many as the body shows, each in two halves. The boxes of their review comments go under them
 EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -305,24 +697,11 @@ EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
                          .length = length, .color = work->palette->text_2, .rect = band, .clip = band);
         return;
     }
-    const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
-    const unsigned int displayed = EMBED_CALL(diffview_displayed, DiffviewCtx, .work = work) + 1u;
-    const unsigned int first = work->work_read->scroll;
     const int left_width = body.width / 2;
-    for (unsigned int at = first; (at < rows) && (at < first + displayed); at += 1u)
-    {
-        CliDiffViewRow row;
-        if (!EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg, .at = at, .row = &row))
-        {
-            break;
-        }
-        // the rows drawn are fewer than the body shows, far inside an int
-        const int y = body.y + ((int)(at - first) * height);
-        EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 0,
-                   .rect = (GuiRect){body.x, y, left_width, height});
-        EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 1,
-                   .rect = (GuiRect){body.x + left_width, y, body.width - left_width, height});
-    }
+    unsigned int row = 0u;
+    unsigned int note = 0u;
+    GuiRect box = {0, 0, 0, 0};
+    (void)diffview_walk(args, diffview_notes(), -1, &row, &note, &box);
     EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = (GuiRect){body.x + left_width, body.y, 1, body.height},
                .color = work->palette->line);
 }
@@ -348,20 +727,50 @@ static int diffview_hit(const GuiWorkCfg *args)
         }
     }
     const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args);
-    const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args, .pixels = GUI_DIFFVIEW_ROW);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = body, .x = args->x, .y = args->y) ||
-        (height <= 0))
+    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = body, .x = args->x, .y = args->y))
     {
         return 0;
     }
-    // the pixel is below the body's top, and the rows it is down are far fewer than an unsigned int counts
-    const unsigned int row = args->work_read->scroll + (unsigned int)((args->y - body.y) / height);
-    if (row >= EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u))
+    const DiffviewNotes *const notes = diffview_notes();
+    unsigned int row = 0u;
+    unsigned int note = CLI_COMMENTS_NONE;
+    GuiRect box = {0, 0, 0, 0};
+    int found = diffview_walk(&(DiffviewCtx){.work = args}, notes, args->y, &row, &note, &box);
+    if (found && (note != CLI_COMMENTS_NONE))
     {
-        return 0;
+        // a note's button: the draft's Comment and Cancel, or a comment's two
+        const DiffviewNote held = notes->note[note];
+        unsigned long long length = 0ULL;
+        int done = 0;
+        (void)diffview_note_body(&held, &length, &done);
+        char labels[128];
+        diffview_note_labels(&held, done, labels);
+        found = 0;
+        for (unsigned int which = 0u; which < 2u; which += 1u)
+        {
+            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                           .rect = EMBED_CALL(diffview_note_button, DiffviewCtx, .work = args, .rect = box,
+                                              .which = which, .text = labels),
+                           .x = args->x, .y = args->y))
+            {
+                *args->index_out = (held.comment == CLI_COMMENTS_NONE)
+                                       ? ((which == 0u) ? GUI_DIFFVIEW_KEEP : GUI_DIFFVIEW_DROP)
+                                       : (GUI_DIFFVIEW_NOTES + (held.comment * 2u) + which);
+                found = 1;
+            }
+        }
     }
-    *args->index_out = GUI_DIFFVIEW_ROWS + row;
-    return 1;
+    else if (found)
+    {
+        // a press on the right line's number begins a comment, where the view shows a file's changes
+        const int left_width = body.width / 2;
+        const int number = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args, .pixels = GUI_DIFFVIEW_NUMBER);
+        char path[CLI_DIFF_VIEW_TEXT_MAX];
+        const int on_number = (args->x >= body.x + left_width) && (args->x < body.x + left_width + number) &&
+                              (diffview_path(path) != 0ULL);
+        *args->index_out = on_number ? (GUI_DIFFVIEW_NUMBERS + row) : (GUI_DIFFVIEW_ROWS + row);
+    }
+    return found;
 }
 
 // the scroll moved by `rows` rows, no further than the last row fills the body. Where `on`, the code also steps to the
@@ -403,6 +812,57 @@ EMBED_INLINE void diffview_stepped(const DiffviewCtx *args)
     EMBED_CALL(diffview_centered, DiffviewCtx, .work = args->work, .row = row);
 }
 
+// the draft kept as a comment, and why on the status bar where the CLI refuses it
+EMBED_INLINE void diffview_draft_kept(const DiffviewCtx *args)
+{
+    (void)args;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_comments.draft_keep, CliCommentsCfg, .err_msg = &err_msg) &&
+        (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+    }
+}
+
+// A press `which` past the rows: a comment's button resolves it, opens it again or deletes it. A right line's number
+// begins a draft on that line, with the line's text
+EMBED_INLINE void diffview_note_pressed(const DiffviewCtx *args)
+{
+    if (args->which >= GUI_DIFFVIEW_NOTES)
+    {
+        CliComment comment;
+        const unsigned int at = (args->which - GUI_DIFFVIEW_NOTES) / 2u;
+        if (!EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment))
+        {
+            return;
+        }
+        if (((args->which - GUI_DIFFVIEW_NOTES) % 2u) == 0u)
+        {
+            (void)EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = comment.id, .done = !comment.done);
+        }
+        else
+        {
+            (void)EMBED_CALL(cli_comments.remove, CliCommentsCfg, .id = comment.id);
+        }
+        return;
+    }
+    CliDiffViewRow row;
+    char path[CLI_DIFF_VIEW_TEXT_MAX];
+    if ((args->which < GUI_DIFFVIEW_NUMBERS) || (diffview_path(path) == 0ULL) ||
+        !EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg,
+                    .at = args->which - GUI_DIFFVIEW_NUMBERS, .row = &row) ||
+        !row.has_right)
+    {
+        return;
+    }
+    char text[CLI_COMMENTS_LINE];
+    VerbaLinea utf8 = {text, sizeof(text), 0ULL};
+    diffview_line_utf8(&row, 1, CLI_DIFF_VIEW_ROW_UNITS, &utf8);
+    EMBED_CALL(cli_comments.draft_begin, CliCommentsCfg, .path = path, .line = row.right_line, .text = text,
+               .length = utf8.at);
+}
+
 static unsigned int diffview_press(const GuiWorkCfg *args)
 {
     switch (args->index)
@@ -425,7 +885,14 @@ static unsigned int diffview_press(const GuiWorkCfg *args)
         EMBED_CALL(diffview_centered, DiffviewCtx, .work = args, .row = row);
         return GUI_WORK_TAKEN;
     }
+    case GUI_DIFFVIEW_KEEP:
+        EMBED_CALL(diffview_draft_kept, DiffviewCtx, .work = args);
+        return GUI_WORK_TAKEN;
+    case GUI_DIFFVIEW_DROP:
+        EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
+        return GUI_WORK_TAKEN;
     default:
+        EMBED_CALL(diffview_note_pressed, DiffviewCtx, .work = args, .which = args->index);
         return GUI_WORK_TAKEN;
     }
 }
@@ -451,6 +918,26 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
 {
     static const char *const s_scrolls[6] = {"Up", "Down", "PageUp", "PageDown", "Home", "End"};
     static const char *const s_edits[5] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab"};
+    // While the reader writes a comment, Escape drops it and Ctrl+Enter keeps it, and Enter and Backspace write it
+    CliComment draft;
+    unsigned long long draft_length = 0ULL;
+    if (EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &draft_length))
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
+        {
+            EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
+            return GUI_WORK_TAKEN;
+        }
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL}))
+        {
+            EMBED_CALL(diffview_draft_kept, DiffviewCtx, .work = args);
+            return GUI_WORK_TAKEN;
+        }
+        if (EMBED_CALL(cli_comments.draft_key, CliCommentsCfg, .name = args->name))
+        {
+            return GUI_WORK_TAKEN;
+        }
+    }
     const int displayed = (int)EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
     // the rows are far fewer than an int counts
     const int turns[6] = {-1, 1, -displayed, displayed, -0x3fffffff, 0x3fffffff};
@@ -478,16 +965,19 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
     return GUI_WORK_PASSED;
 }
 
-// the view takes typed text and does nothing, with the editor under the view kept where it is
+// Typed text goes to the draft while the reader writes a comment. Else the view takes it and does nothing, and the
+// editor under the view stays as it is
 static unsigned int diffview_text_typed(const GuiWorkCfg *args)
 {
-    (void)args;
+    EMBED_CALL(cli_comments.draft_type, CliCommentsCfg, .text = args->text, .length = args->length);
     return GUI_WORK_TAKEN;
 }
 
+// the view closed, with the draft dropped
 static void diffview_close(const GuiWorkCfg *args)
 {
     (void)args;
+    EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
     EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = NULL);
 }
 

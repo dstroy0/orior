@@ -13,6 +13,7 @@
 // window.
 #include "../messages/messages.h"
 #include "commands_internal.h"
+#include "reader_menus.h"
 
 // the list as the program holds it, with a zero after it, read where it lies. Also its tokens, a cell of their count
 // for as long as the program runs. Also each string token's text, read once, in one cell for as long as the program
@@ -731,6 +732,10 @@ unsigned int cli_menu_items_count(const CliMenusCfg *args)
 
 static unsigned int cli_rows_count_run(const CliMenusCfg *args)
 {
+    if ((args->list & CLI_MENUS_READER) != 0u)
+    {
+        return cli_reader_list_rows(&(CliReaderMenusCfg){.list = args->list});
+    }
     return (args->list != 0u) ? g_commands_tokens[args->list].count : 0u;
 }
 
@@ -818,6 +823,16 @@ void cli_items_release(const CliMenusCfg *args)
 static unsigned int cli_menu_rows_run(const CliMenusCfg *args)
 {
     unsigned int count = 0u;
+    // the rows of a list of the reader's, each as the reader's table holds it
+    if ((args->list & CLI_MENUS_READER) != 0u)
+    {
+        while ((count < args->capacity) &&
+               cli_reader_list_row(&(CliReaderMenusCfg){.list = args->list, .at = count, .item = &args->items[count]}))
+        {
+            count += 1u;
+        }
+        return count;
+    }
     unsigned int at = args->list + 1u;
     // the own keys' text lies after the args->items of a cell of cli_items_alloc
     const char *const keys_tail = (const char *)(const void *)(args->items + args->capacity);
@@ -869,6 +884,10 @@ unsigned int cli_menu_rows(const CliMenusCfg *args)
 
 static unsigned int cli_menu_list_run(const CliMenusCfg *args)
 {
+    if ((args->menu & CLI_MENUS_READER) != 0u)
+    {
+        return cli_reader_list(&(CliReaderMenusCfg){.menu = args->menu});
+    }
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = g_commands_menu,
@@ -901,6 +920,11 @@ unsigned int cli_menu_list(const CliMenusCfg *args)
 
 static int cli_menu_displayed_run(const CliMenusCfg *args)
 {
+    // a menu of the reader's is on the bar where its order puts it
+    if ((args->menu & CLI_MENUS_READER) != 0u)
+    {
+        return 1;
+    }
     const unsigned int list = cli_menu_list(&(CliMenusCfg){.menu = args->menu});
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(

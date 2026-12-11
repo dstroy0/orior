@@ -13,7 +13,9 @@ extern void test_whole_holds_the_second_byte_of_three_byte_characters_to_its_ran
 extern void test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range(void);
 extern void test_whole_takes_no_character_cut_short_or_broken(void);
 extern void test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead(void);
+extern void test_a_character_that_is_not_well_formed_reads_as_its_lead_alone(void);
 extern void test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone(void);
+extern void test_the_character_before_the_start_is_none_and_before_a_broken_form_is_its_last_byte(void);
 extern void test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one(void);
 extern void test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text(void);
 extern void test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part(void);
@@ -96,7 +98,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_character_that_is_not_well_formed_reads_as_its_lead_alone");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_character_before_the_start_is_none_and_before_a_broken_form_is_its_last_byte");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one");
       UNITY_PRINT_EOL();
@@ -115,10 +121,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range", 52);
   run_test(test_whole_takes_no_character_cut_short_or_broken, "test_whole_takes_no_character_cut_short_or_broken", 64);
   run_test(test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead, "test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead", 87);
-  run_test(test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone, "test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone", 115);
-  run_test(test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one, "test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one", 131);
-  run_test(test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text, "test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text", 176);
-  run_test(test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part, "test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part", 198);
+  run_test(test_a_character_that_is_not_well_formed_reads_as_its_lead_alone, "test_a_character_that_is_not_well_formed_reads_as_its_lead_alone", 109);
+  run_test(test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone, "test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone", 156);
+  run_test(test_the_character_before_the_start_is_none_and_before_a_broken_form_is_its_last_byte, "test_the_character_before_the_start_is_none_and_before_a_broken_form_is_its_last_byte", 170);
+  run_test(test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one, "test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one", 185);
+  run_test(test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text, "test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text", 230);
+  run_test(test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part, "test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part", 252);
 
   return UNITY_END();
 }

@@ -3,7 +3,6 @@
 // zip_archive.c: the open of an archive and the walk of its entries
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
-#include "zip_crc_tables.h"
 #include "zip_internal.h"
 
 static const unsigned char zip_central[4u] = {'P', 'K', 0x01u, 0x02u};
@@ -41,32 +40,6 @@ int zip_fetch(const EngineIngestTools *tools, const char *path, unsigned long lo
     const long long got = tools->read(&range);
     // a non-negative long long count converts to unsigned long long exactly
     return ((got >= 0LL) && ((unsigned long long)got == bytes)) ? 1 : 0;
-}
-
-// eight bytes a step through the precomputed tables (zip_crc_tables.h). The call reads each byte through the row of
-// the bytes after it. Then it reads the bytes short of eight one at a time through row 0
-unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long length)
-{
-    unsigned int crc = 0xFFFFFFFFu;
-    unsigned long long at = 0ULL;
-    for (; (length - at) >= 8ULL; at += 8ULL)
-    {
-        // the eight bytes as two little-endian words, assembled byte by byte. Thus `bytes` needs no alignment
-        const unsigned int low =
-            crc ^ ((unsigned int)bytes[at] | ((unsigned int)bytes[at + 1ULL] << 8u) |
-                   ((unsigned int)bytes[at + 2ULL] << 16u) | ((unsigned int)bytes[at + 3ULL] << 24u));
-        const unsigned int high = (unsigned int)bytes[at + 4ULL] | ((unsigned int)bytes[at + 5ULL] << 8u) |
-                                  ((unsigned int)bytes[at + 6ULL] << 16u) | ((unsigned int)bytes[at + 7ULL] << 24u);
-        crc = zip_crc_slices[7][low & 0xFFu] ^ zip_crc_slices[6][(low >> 8u) & 0xFFu] ^
-              zip_crc_slices[5][(low >> 16u) & 0xFFu] ^ zip_crc_slices[4][low >> 24u] ^
-              zip_crc_slices[3][high & 0xFFu] ^ zip_crc_slices[2][(high >> 8u) & 0xFFu] ^
-              zip_crc_slices[1][(high >> 16u) & 0xFFu] ^ zip_crc_slices[0][high >> 24u];
-    }
-    for (; at < length; at += 1ULL)
-    {
-        crc = zip_crc_slices[0][(crc ^ bytes[at]) & 0xFFu] ^ (crc >> 8u);
-    }
-    return (unsigned long long)(crc ^ 0xFFFFFFFFu);
 }
 
 int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchive *archive, EngineError *error)

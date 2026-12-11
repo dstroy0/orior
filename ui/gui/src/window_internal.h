@@ -13,13 +13,16 @@
 #include "../../cli/src/code/crumbs.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/git.h"
+#include "../../cli/src/code/merge_view.h"
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/code/review.h"
+#include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/pool.h"
+#include "../../cli/src/command_line/reader_menus.h"
 #include "../../cli/src/comms/comms.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -66,10 +69,12 @@
 #include "faces.h"
 #include "git.h"
 #include "gutter.h"
+#include "mergeview.h"
 #include "pages.h"
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
+#include "reader_bar.h"
 #include "reviewview.h"
 #include "run.h"
 #include "runs.h"
@@ -106,12 +111,18 @@
 #define GUI_WINDOW_FLICK_KEY "flick-scroll"
 // the View menu's switch of the cursor past its line's end, as a setting
 #define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
+// the View menu's switch of the lines of a comment alone, as a setting
+#define GUI_WINDOW_HIDE_COMMENTS_KEY "hide-comments"
 // the View menu's switch of the colors of bracket pairs by their depth, as a setting
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the View menu's switch of the bar's tools, as a setting
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the View menu's switch of the side_menu kept away until its edge, as a setting
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
+// the View menu's switch of the system's title bar, as a setting
+#define GUI_WINDOW_SYSTEM_TITLE_KEY "system-title"
+// the View menu's switch of the tabs down the side, as a setting
+#define GUI_WINDOW_SIDE_TABS_KEY "side-tabs"
 // the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
 #define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
 // the start of the setting that docks a tool's pane at the left, the right or the bottom. The tool's name follows it
@@ -176,6 +187,7 @@ typedef struct
     const CliPosition *place;
     unsigned long long *row_out;
     const CliQuickChoice *choice;
+    const GuiPaneOpen *open;
     const CliStateEntries *entries;
     unsigned int *percent_out;
     int edited;
@@ -311,6 +323,9 @@ void window_hints_want(const GuiWindowCtx *args);
 void window_theme_colored(const GuiWindowCtx *args);
 int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);
+// The chosen theme's image over the editor's ground and the ground of its split, in the raster's clip. The base draws
+// first, and the frame keeps both as its base (window_themes.c)
+void window_theme_image_draw(const GuiWindowCtx *args);
 int window_setting_on(const GuiWindowCtx *args);
 unsigned int window_tool_named(const GuiWindowCtx *args);
 // the dock that the word `name` names, one of GUI_TOOL_DOCK_*: `left`, `bottom` or `right`. Past the docks for any
@@ -422,6 +437,9 @@ int window_pane_command(void *context, const char *name, const char *const *word
 void window_file_reread(void *context, const char *path);
 int window_place_go(const GuiWindowCtx *args);
 void window_file_open(const GuiWindowCtx *args);
+void window_pane_opened(const GuiWindowCtx *args);
+int window_comments_is(const GuiWindowCtx *args);
+int window_comments_run(const GuiWindowCtx *args);
 void window_settings_file_open(const GuiWindowCtx *args);
 void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);
@@ -429,6 +447,8 @@ void window_menus_fill(const char *name);
 int window_name_among(const GuiWindowCtx *args);
 int window_item_disabled(const CliItem *item);
 int window_item_checked(const CliItem *item);
+void window_reader_menus_read(const GuiWindowCtx *args);
+void window_reader_bar_follow(const GuiWindowCtx *args);
 unsigned int window_tab_at(const GuiWindowCtx *args);
 void window_clipboard_put(const GuiWindowCtx *args);
 int window_row_folder(const GuiWindowCtx *args);
@@ -460,5 +480,19 @@ void window_tabs_bar_numbers(const GuiWindowCtx *args);
 void window_tabs_bar_layout(const GuiWindowCtx *args);
 void window_tabs_follow(const GuiWindowCtx *args);
 int window_editor_menu(const GuiWindowCtx *args);
+
+// The box of the command `name` opened for the words after the first. The first word stays before what the reader
+// types. 1 where the box opened
+int window_words_rest_ask(const GuiWindowCtx *args);
+
+// The commands of the tabs' groups in window_groups.c run with `words`, `count` of them. These are tab-group,
+// tab-ungroup, group-fold, group-rename, group-ungroup and group-close. 1, or 0 where `name` is none of them
+int window_group_run(const GuiWindowCtx *args);
+
+// A press on the label of the group of the tab `at`, which folds or unfolds the group
+void window_group_press(const GuiWindowCtx *args);
+
+// The label's menu as the menus' own rows: Fold, Rename, Ungroup and Close. 1, or 0 where the tab `at` has no group
+int window_group_menu(const GuiWindowCtx *args);
 
 #endif

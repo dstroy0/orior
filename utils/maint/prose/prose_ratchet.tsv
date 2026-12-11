@@ -1062,9 +1062,7 @@ utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
 utils/test/src/ui/gui/glass_test.c	5
-utils/test/src/ui/gui/glyphs_test.c	4
 utils/test/src/ui/gui/ground_bench.c	3
-utils/test/src/ui/gui/gutter_test.c	1
 utils/test/src/ui/gui/icons_test.c	5
 utils/test/src/ui/gui/input_event_test.c	2
 utils/test/src/ui/gui/menubar_test.c	8
@@ -1085,7 +1083,6 @@ utils/test/src/ui/gui/system_test.c	10
 utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/test_clock.h	1
 utils/test/src/ui/gui/tests_test.c	1
-utils/test/src/ui/gui/themes_test.c	3
 utils/test/src/ui/gui/wordmark_test.c	3
 utils/test/src/ui/gui/work_test.c	6
 utils/test/src/ui/gui/xsettings_test.c	1
@@ -1282,5 +1279,4 @@ utils/test/ui/query/src/runs/test_writer/test_writer.c	9
 utils/test/ui/query/src/test_commands_list/test_commands_list.c	10
 utils/test/ui/query/src/test_query_commands/test_query_commands.c	10
 utils/test/window_cpu.ps1	1
-utils/test/window_host_probe.sh	3
 utils/tools/findroot.py	3

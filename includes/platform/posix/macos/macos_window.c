@@ -25,6 +25,8 @@ extern id const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
 
 // The constants of AppKit that the window names, as the headers of the macOS SDK give them. A C file cannot read the
 // headers of AppKit, which are Objective-C
+#define SYSTEM_STYLE_TITLED 1UL
+#define SYSTEM_STYLE_CLOSABLE 2UL
 #define SYSTEM_STYLE_RESIZABLE 8UL
 #define SYSTEM_STYLE_MINIATURIZABLE 4UL
 #define SYSTEM_BACKING_BUFFERED 2UL
@@ -111,6 +113,9 @@ struct GuiSystem
     int focused;
     int maximized;
     CGRect restored;
+    // 1 where AppKit draws the window's title bar with its buttons, View's System Title Bar. The window then has no
+    // border and no round corners of its own
+    int decorated;
     // whether the window is on the screen, as the last note gave it
     int on_screen;
     // whether the window reads the raw motion of the mouse, and whether it locks the pointer in its middle
@@ -375,13 +380,15 @@ EMBED_INLINE void system_input(const SystemMacCtx *args)
 }
 
 // The border on the window's layer in the theme's color for whether the window has the focus. A window that fills its
-// screen has no border and no round corners, as on Windows 11. The call sets the layer only where the color changed
+// screen has no border and no round corners, as on Windows 11, and a decorated window has AppKit's. The call sets the
+// layer only where the color changed
 EMBED_INLINE void system_border_set(const SystemMacCtx *args)
 {
     GuiSystem *const system = args->system;
-    const GuiColor color = system->maximized ? 0u : (system->focused ? system->border_active : system->border_inactive);
+    const int plain = system->maximized || system->decorated;
+    const GuiColor color = plain ? 0u : (system->focused ? system->border_active : system->border_inactive);
     const id layer = system_send(system->view, "layer");
-    system_send_double(layer, "setCornerRadius:", system->maximized ? 0.0 : SYSTEM_CORNER_RADIUS);
+    system_send_double(layer, "setCornerRadius:", plain ? 0.0 : SYSTEM_CORNER_RADIUS);
     if ((color == system->border_shown) || (layer == NULL))
     {
         return;
@@ -1464,6 +1471,18 @@ void gui_system_act(const GuiSystemCfg *args)
     {
         (void)CGAssociateMouseAndMouseCursorPosition(1);
         system->locked = 0;
+    }
+    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    {
+        // AppKit's title bar with its close, minimize and zoom buttons, or none. The content view then takes the frame
+        // less the title bar, and the window hears of its new size
+        system->decorated = args->act == GUI_ACT_DECORATED;
+        const unsigned long style = system->decorated ? (SYSTEM_STYLE_TITLED | SYSTEM_STYLE_CLOSABLE |
+                                                         SYSTEM_STYLE_MINIATURIZABLE | SYSTEM_STYLE_RESIZABLE)
+                                                      : (SYSTEM_STYLE_RESIZABLE | SYSTEM_STYLE_MINIATURIZABLE);
+        ((void (*)(id, SEL, unsigned long))objc_msgSend)(system->window, system_selector("setStyleMask:"), style);
+        EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
+        (void)system_send(system->window, "invalidateShadow");
     }
     else
     {

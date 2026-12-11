@@ -106,6 +106,47 @@ void test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead(void)
     TEST_ASSERT_EQUAL_UINT64(1ULL, length);
 }
 
+void test_a_character_that_is_not_well_formed_reads_as_its_lead_alone(void)
+{
+    unsigned long long length = 0ULL;
+    // leads that start no character: five- and six-byte forms that RFC 3629 took out, and 0xff
+    TEST_ASSERT_EQUAL_HEX32(0xf8u, CHARACTER_AT("\xf8\x88\x80\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xffu, CHARACTER_AT("\xff\x80\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    // forms longer than their shortest: the two-byte NUL and slash, and a three- and a four-byte form of small values
+    TEST_ASSERT_EQUAL_HEX32(0xc0u, CHARACTER_AT("\xc0\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xc1u, CHARACTER_AT("\xc1\xaf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xe0u, CHARACTER_AT("\xe0\x80\xaf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xf0u, CHARACTER_AT("\xf0\x80\x80\xaf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    // a surrogate, and code points past U+10FFFF from the lead 0xf4 and from 0xf5
+    TEST_ASSERT_EQUAL_HEX32(0xedu, CHARACTER_AT("\xed\xa0\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xf4u, CHARACTER_AT("\xf4\x90\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xf5u, CHARACTER_AT("\xf5\x80\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    // the edges that stay well formed: U+0080, U+07FF, U+0800, U+D7FF, U+E000, U+10000 and U+10FFFF
+    TEST_ASSERT_EQUAL_HEX32(0x80u, CHARACTER_AT("\xc2\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0x7ffu, CHARACTER_AT("\xdf\xbf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0x800u, CHARACTER_AT("\xe0\xa0\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xd7ffu, CHARACTER_AT("\xed\x9f\xbf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0xe000u, CHARACTER_AT("\xee\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0x10000u, CHARACTER_AT("\xf0\x90\x80\x80", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0x10ffffu, CHARACTER_AT("\xf4\x8f\xbf\xbf", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, length);
+}
+
 // the character that ends at `end` of `text`, its bytes into `length`
 static unsigned int character_before(const char *text, unsigned long long end, unsigned long long *length)
 {
@@ -123,6 +164,19 @@ void test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_al
     TEST_ASSERT_EQUAL_HEX32(0x80u, character_before("a\x80", 2ULL, &length));
     TEST_ASSERT_EQUAL_UINT64(1ULL, length);
     TEST_ASSERT_EQUAL_HEX32(0x80u, character_before("\x80\x80\x80\x80\x80", 5ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+}
+
+void test_the_character_before_the_start_is_none_and_before_a_broken_form_is_its_last_byte(void)
+{
+    unsigned long long length = 9ULL;
+    // at the start no byte comes before, and the read reads no byte
+    TEST_ASSERT_EQUAL_HEX32(0u, character_before("a", 0ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, length);
+    // an overlong form and a surrogate before the end each read as their last byte alone
+    TEST_ASSERT_EQUAL_HEX32(0x80u, character_before("a\xc0\x80", 3ULL, &length));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, length);
+    TEST_ASSERT_EQUAL_HEX32(0x80u, character_before("\xed\xa0\x80", 3ULL, &length));
     TEST_ASSERT_EQUAL_UINT64(1ULL, length);
 }
 
