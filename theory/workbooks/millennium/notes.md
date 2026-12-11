@@ -1129,20 +1129,22 @@ parts is unique only on all of space, with decay at infinity. That is the settin
 ## Stokes, Trans. Camb. Phil. Soc. 8 (1845) 287--319
 
 *On the theories of the internal friction of fluids in motion, and of the equilibrium and motion of
-elastic solids*, read 14 April 1845, in the reprint of *Mathematical and Physical Papers*, vol. I
-(Cambridge, 1880), pp. 75--129, from the archive.org scan `mathphyspapers01stokrich`. Read from the
-optical text layer. Words survive it; the equations do not, and are taken from the words around
-them.
+elastic solids*, read 14 April 1845. The text is the reprint in *Mathematical and Physical Papers*,
+volume I (Cambridge, 1880), pages 75--129, from the archive.org scan `mathphyspapers01stokrich`. A
+reader read the optical text layer. The words survive it, but the equations do not. The notes take
+the equations from the words around them.
 
 - Opening. The common equations rest on "the fundamental hypothesis that the mutual action of two
-  adjacent elements of the fluid is normal to the surface which separates them". "There is a whole
-  class of motions of which the common theory takes no cognizance whatever, namely, those which
-  depend on the tangential action." A ball pendulum in water: the common theory gives a constant
-  arc; observation shows it diminishes.
+  adjacent elements of the fluid is normal to the surface which separates them".
+- Opening, tangential action. "There is a whole class of motions of which the common theory takes
+  no cognizance whatever, namely, those which depend on the tangential action." Take a ball
+  pendulum in water. The common theory gives a constant arc, but observation shows that the arc
+  diminishes.
 - Opening, footnote. "The same equations have also been obtained by Navier in the case of an
   incompressible fluid (Mém. de l'Académie, t. vi. p. 389), but his principles differ from mine
-  still more than do Poisson's." Stokes reached the equations independently of Navier and by a
-  different route.
+  still more than do Poisson's."
+- Opening, what the footnote bears on. Stokes reached the equations by a different route, and not
+  from Navier.
 - Introduction. Cauchy's equations for elastic solids are the same as Stokes's, "except that he has
   not considered the effect of the heat developed by sudden compression."
 <!-- docs-check: quoting -->
@@ -1154,137 +1156,167 @@ them.
   the neighborhood of the one considered are moving. Or, we may consider the mean velocity of the
   molecules in the neighborhood of the one considered, apart from the velocity due to the
   irregular motion. It is this regular velocity which I shall understand by the velocity of a fluid
-  at any point." Bears directly on the averaged-fluid chapter and Proposition 8: the velocity of the
-  equation is defined by its author as a mean over molecules, with the irregular part neglected.
+  at any point."
 <!-- docs-check: end quoting -->
-- Art. 1. The molecular forces are "sensible only at
-  insensible distances"; a state of "relative equilibrium". The principle: the excess of pressure
-  over the equilibrium pressure depends only on the relative motion near the point.
-- Art. 2. The instantaneous motion of an element is translation, rotation, uniform dilatation and
-  two motions of shifting (the axes of extension, roots $e', e'', e'''$ of a cubic).
-- Art. 3. "The change of density and temperature about the point P is to be neglected" in finding
-  the form of the pressure. Linearity in the rates of strain is reached by the "hypothesis of
-  starts": impulsive molecular displacements replaced by continuous forces, with time $\tau$ "so
-  short that all summations with respect to such intervals of time may be replaced without sensible
-  error by integrations". That the effects of shifting and of dilatation "are superimposed" is
-  stated: "it must be taken as an additional assumption, and not a matter of absolute
-  demonstration". Bears on the research paper's thesis: the linear stress law is an assumption,
-  named as such by its author.
+- Art. 1, what the velocity bears on. Bears directly on the averaged-fluid chapter and Proposition
+  8. The author of the equation defines its velocity as a mean over molecules, and neglects the
+  irregular part.
+- Art. 1, the forces. The molecular forces are "sensible only at insensible distances", in a state
+  of "relative equilibrium". The principle: the excess of pressure over the equilibrium pressure
+  depends only on the relative motion near the point.
+- Art. 2. The instantaneous motion of an element is a translation, a rotation, a uniform dilatation
+  and two motions of shift. The axes of extension are the roots $e', e'', e'''$ of a cubic.
+- Art. 3. "The change of density and temperature about the point P is to be neglected" in the
+  search for the form of the pressure.
+- Art. 3, the hypothesis of starts. Linearity in the rates of strain comes from the "hypothesis of
+  starts". Continuous forces take the place of impulsive molecular displacements, over a time
+  $\tau$.
+- Art. 3, the time. The time $\tau$ is "so short that all summations with respect to such intervals
+  of time may be replaced without sensible error by integrations".
+- Art. 3, an assumption. Stokes states that the effects of shift and of dilatation "are
+  superimposed". He adds: "it must be taken as an additional assumption, and not a matter of
+  absolute demonstration". Bears on the research paper's thesis. The linear stress law is an
+  assumption, and its author names it so.
 - Art. 3, the bulk term $\kappa$. "We may at once put $K = 0$ if we assume that in the case of a
   uniform motion of dilatation the pressure at any instant depends only on the actual density and
-  temperature at that instant, and not on the rate at which the former changes with the time. In
-  most cases to which it would be interesting to apply the theory of the friction of fluids the
-  density of the fluid is either constant, or may without sensible error be regarded as constant,
-  or else changes slowly with the time." And: "if theory and experiment should in such cases
-  agree, the experiments must not be regarded as confirming that part of the theory which relates
-  to supposing K to be equal to zero." Bears on the bulk viscosity row (Holmes, Parker and Povey):
-  Stokes dropped the bulk viscosity by an assumption he says agreement with experiment does not
-  test.
+  temperature at that instant, and not on the rate at which the former changes with the time."
+- Art. 3, the density. "In most cases to which it would be interesting to apply the theory of the
+  friction of fluids the density of the fluid is either constant, or may without sensible error be
+  regarded as constant, or else changes slowly with the time."
+- Art. 3, experiment. "if theory and experiment should in such cases agree, the experiments must
+  not be regarded as confirming that part of the theory which relates to supposing K to be equal
+  to zero."
+- Art. 3, what the bulk term bears on. Bears on the bulk viscosity row (Holmes, Parker and Povey).
+  Stokes dropped the bulk viscosity by an assumption. He says that agreement with experiment does
+  not test that assumption.
 - Art. 5. "As it is quite useless to consider cases of the utmost degree of generality, I shall
   suppose the fluid to be homogeneous, and of a uniform temperature throughout, except in so far
   as the temperature may be raised by sudden compression in the case of small vibrations. Hence in
   equations (10) $\mu$ may be supposed to be constant as far as regards the temperature; for, in the
   case of small vibrations, the terms introduced by supposing it to vary with the temperature would
-  involve the square of the velocity, which is supposed to be neglected." Bears directly on
-  Proposition 3 of the research paper: the term $2\mu'(T)D\nabla T$ is the term Stokes names here,
-  and he drops it as quadratic in the velocity, for small vibrations. The research paper's thesis,
-  that the term was dropped and is not zero, now has its source: the bound that justified dropping
-  it is small velocity, and the forced construction's velocity is unbounded.
-- Art. 5. "If we suppose $\mu$ to be independent of the pressure also": Du Buat's experiments on
-  pipes and canals show the total retardation "is not increased by increasing the pressure", and
-  "I shall therefore suppose that for water, and by analogy for other incompressible fluids, $\mu$
-  is independent of the pressure." Bears on the row for viscosity with pressure: Stokes dropped it
-  on Du Buat's evidence, by analogy for other fluids.
-- Art. 5. The equations are "applicable to the determination of the motion of water in pipes and
-  canals, to the calculation of the effect of friction on the motions of tides and waves, and
-  such questions". For very small motion the square of the velocity is neglected.
-- Art. 6. Free surface conditions (15); capillary attraction is neglected and its term given.
-- Art. 6, the solid wall. Stokes first assumed no slip; his pipe formulae "did not at all agree"
-  with Bossut and Du Buat. Poisson's conditions did no better. At the wall "the tangential force
-  varies nearly as the square of the velocity with which the fluid flows past the surface of a
-  solid, at least when the velocity is not very small"; he supposes "that the total friction
-  varies as the first power of the velocity" for small velocities. Du Buat found the water at the
-  wall of a pipe at rest when the mean velocity is under about an inch a second. Bears on the open
-  entry "Friction is not linear, anywhere": Stokes reports from experiment that friction at a wall
-  varies as the square of the velocity except at small speeds, and attributes it to roughness and,
-  in a later note, to eddies.
-- Art. 6, the later note (1880). "By friction that the eddies die away, and the kinetic energy of the
-  mass is converted into molecular kinetic energy, that is, heat." Bears on Proposition 4 and the
-  energy balance: Stokes names the dissipated energy as heat, the term equation (1) does not carry.
-- Art. 6. "The most interesting questions connected with this subject require for their solution a
-  knowledge of the conditions which must be satisfied at the surface of a solid in contact with the
-  fluid, which, except perhaps in case of very small motions, are unknown."
-- Art. 7, sound. Plane waves with the temperature changes of compression kept through the ratio of
-  specific heats (20); "the effect of the tangential force is to make the intensity of the sound
-  diminish as the time increases, and to render the velocity of propagation less than what it
-  would otherwise be." Neither can yet be tested "as we do not possess any means of measuring the
-  intensity of sound".
-- Art. 8. Fluid between two coaxial cylinders turning at constant rates, the velocity $q = Ar +
-  C/r$ (23); Newton's Principia, Lib. II, Prop. 51, gets the wrong law because he balanced force
-  instead of moment. A sphere turning in an infinite fluid cannot drive a motion in annuli alone:
-  "from the excess of centrifugal force in the neighborhood of the equator of the revolving
-  sphere the particles in that part will recede from the sphere, and approach it again in the
-  neighborhood of the poles, and this circulating motion will be combined with a motion about the
-  axis." Bears on I7 and I8: a turning body throws the fluid outward at its equator, the source's
-  statement of the author's "imparts mass outward".
-- Art. 8, the proposed experiment. Two cylinders turned in opposite directions; "if the inner were
-  made to revolve too fast, the fluid near it would have a tendency to fly outwards in
-  consequence of the centrifugal force, and eddies would be produced." The instability later
-  named for Taylor and Couette is stated here.
-- Art. 9. Pipe and canal flow; for a round pipe the profile is parabolic once the wall velocity
+  involve the square of the velocity, which is supposed to be neglected."
+- Art. 5, what the temperature bears on. Bears directly on Proposition 3 of the research paper.
+  Stokes names here the term $2\mu'(T)D\nabla T$, and he drops it as quadratic in the velocity, for
+  small vibrations. The research paper's thesis is that someone dropped the term, and that it is
+  not zero, and that thesis now has its source. The bound that made the drop correct is a small
+  velocity, and the velocity of the forced construction has no bound.
+- Art. 5, the pressure. "If we suppose $\mu$ to be independent of the pressure also": Du Buat's
+  experiments on pipes and canals show that the total retardation "is not increased by increasing
+  the pressure".
+- Art. 5, water. "I shall therefore suppose that for water, and by analogy for other incompressible
+  fluids, $\mu$ is independent of the pressure."
+- Art. 5, what the pressure bears on. Bears on the row for viscosity with pressure. Stokes dropped
+  it on Du Buat's evidence, and for other fluids by analogy.
+- Art. 5, the uses. The equations are "applicable to the determination of the motion of water in
+  pipes and canals, to the calculation of the effect of friction on the motions of tides and waves,
+  and such questions". For very small motion, Stokes neglects the square of the velocity.
+- Art. 6. Free surface conditions (15). Stokes neglects capillary attraction, and gives its term.
+- Art. 6, the solid wall. Stokes first assumed no slip, and his pipe formulae "did not at all agree"
+  with Bossut and Du Buat. Poisson's conditions did no better.
+- Art. 6, friction at the wall. At the wall, "the tangential force varies nearly as the square of
+  the velocity with which the fluid flows past the surface of a solid, at least when the velocity is
+  not very small".
+- Art. 6, small velocities. For small velocities, he supposes "that the total friction varies as
+  the first power of the velocity". Du Buat found the water at a pipe's wall at rest below a mean
+  velocity of about an inch a second.
+- Art. 6, what the wall bears on. Bears on the open entry "Friction is not linear, anywhere". Stokes
+  reports from experiment that friction at a wall varies as the square of the velocity, except at
+  small speeds. He gives roughness as the cause, and eddies in a later note.
+- Art. 6, the later note (1880). "By friction that the eddies die away, and the kinetic energy of
+  the mass is converted into molecular kinetic energy, that is, heat."
+- Art. 6, what the note bears on. Bears on Proposition 4 and the energy balance. Stokes names the
+  dissipated energy as heat, which equation (1) does not carry.
+- Art. 6, the conditions at a solid. "The most interesting questions connected with this subject
+  require for their solution a knowledge of the conditions which must be satisfied at the surface
+  of a solid in contact with the fluid, which, except perhaps in case of very small motions, are
+  unknown."
+- Art. 7, sound. Plane waves, with the temperature changes of compression kept through the ratio of
+  specific heats (20).
+- Art. 7, the tangential force. "the effect of the tangential force is to make the intensity of the
+  sound diminish as the time increases, and to render the velocity of propagation less than what it
+  would otherwise be."
+- Art. 7, no test yet. Neither effect can yet have a test, "as we do not possess any means of
+  measuring the intensity of sound".
+- Art. 8. Take fluid between two coaxial cylinders that turn at constant rates. Its velocity is
+  $q = Ar + C/r$ (23). Newton's Principia, Book II, Proposition 51, gets the wrong law, because he
+  balanced force and not moment.
+- Art. 8, a sphere. A sphere that turns in an infinite fluid cannot drive a motion in annuli alone:
+  "from the excess of centrifugal force in the neighborhood of the equator of the revolving sphere
+  the particles in that part will recede from the sphere, and approach it again in the neighborhood
+  of the poles, and this circulating motion will be combined with a motion about the axis."
+- Art. 8, what the sphere bears on. Bears on I7 and I8. A turning body throws the fluid outward at
+  its equator. That is the source's statement of the author's "imparts mass outward".
+- Art. 8, the proposed experiment. Turn two cylinders in opposite directions. "if the inner were
+  made to revolve too fast, the fluid near it would have a tendency to fly outwards in consequence
+  of the centrifugal force, and eddies would be produced."
+- Art. 8, the instability. Here Stokes states the instability that later took the names of Taylor
+  and Couette.
+- Art. 9. Pipe and canal flow. For a round pipe, the profile is parabolic once the wall velocity
   $U$ is given.
-- Section II, Arts. 10 to 12. Lagrange's proof that a velocity potential persists is inadmissible
-  because $u, v, w$ need not expand in powers of $t$; Cauchy's proof is sound; Stokes gives a new
-  one by a lemma on differential inequalities. "It appears to me to be sometimes assumed as a
-  principle that two variables, functions of another, $t$, are proved to be equal for all values
-  of $t$ when it is shewn that they are equal for a certain value of $t$, and that whenever they
-  are equal for the same value of $t$ their increments for the same increment of $t$ are ultimately
-  equal ... a conclusion manifestly false." Bears on the research paper's thesis about rules
-  carried over without proof: Stokes names a principle of his own time as false.
-- Art. 14. A small element "suddenly solidified" moves with translation alone, or with rotation
-  as well, as $u\,dx + v\,dy + w\,dz$ is or is not an exact differential.
-- Section III, Art. 15. Elastic solids by the same method; two constants $A$, $B$. Cauchy's
-  equations agree "except that he has not considered the effect of the heat developed by sudden
-  compression"; Stokes keeps it through $m$, the ratio of specific heats, for rapid vibration.
-- Section IV, Art. 17. Poisson supposes ultimate molecules acting along lines between centers, and
+- Section II, Arts. 10 to 12. Lagrange's proof that a velocity potential persists is not
+  admissible, because $u, v, w$ need not expand in powers of $t$. Cauchy's proof is sound. Stokes
+  gives a new one, by a lemma on differential inequalities.
+- Section II, a false principle. "It appears to me to be sometimes assumed as a principle that two
+  variables, functions of another, $t$, are proved to be equal for all values of $t$ when it is
+  shewn that they are equal for a certain value of $t$, and that whenever they are equal for the
+  same value of $t$ their increments for the same increment of $t$ are ultimately equal ... a
+  conclusion manifestly false."
+- Section II, what the principle bears on. Bears on the research paper's thesis about rules that
+  people carry over with no proof. Stokes names a principle of his own time as false.
+- Art. 14. Take a small element "suddenly solidified". It moves with translation alone, or with
+  rotation as well, as $u\,dx + v\,dy + w\,dz$ is or is not an exact differential.
+- Section III, Art. 15. Elastic solids by the same method, with two constants $A$, $B$. Cauchy's
+  equations agree, "except that he has not considered the effect of the heat developed by sudden
+  compression". Stokes keeps that heat through $m$, the ratio of specific heats, for rapid
+  vibration.
+- Section IV, Art. 17. Poisson supposes ultimate molecules that act along lines between centers. He
   neglects "the irregular part of the force exerted by a hemisphere of the medium on a molecule in
-  the centre of its base"; that gives one constant ($A = 5B$) for solids. Stokes calls this
-  "very questionable" for solids.
-- Art. 18. Poisson's fluid is displaced as a solid for a short time $\tau$ and then rearranges; as
-  $\tau \to 0$ his equations reduce to Stokes's (12) when $K = 0$. "Poisson himself has not made
+  the centre of its base". That gives one constant ($A = 5B$) for solids, which Stokes calls "very
+  questionable" for solids.
+- Art. 18. Poisson's fluid moves as a solid for a short time $\tau$, and then rearranges. As
+  $\tau \to 0$, his equations reduce to Stokes's (12) when $K = 0$. "Poisson himself has not made
   this reduction of his equations."
-- Art. 19. For India rubber the cubical compressibility by the one-constant theory "would turn out
+- Art. 19. For India rubber, the cubical compressibility by the one-constant theory "would turn out
   comparable with that of a gas". Oersted's direct experiments give compressibilities for solids
-  20 or 30 times smaller than Poisson's theory. Bears on the thesis: a theory with one constant
-  where the material has two gives answers off by an order of magnitude.
+  20 or 30 times smaller than Poisson's theory. Bears on the thesis. A theory with one constant,
+  where the material has two, gives answers off by an order of magnitude.
 - Art. 21. Two types of elasticity: of volume and of form. "There seems no line of demarcation
-  between a solid and a viscous fluid", and the distinction depends on gravity compared with the
-  cohesive forces: "what on the Earth is a soft solid might, if carried to the Sun, and retained at
-  the same temperature, be a viscous fluid". "Some experiments which have been made on the sudden
-  conversion of water and ether into vapor, when enclosed in strong vessels and exposed to high
-  temperatures, go towards breaking down the distinction between liquids and gases." Bears on I9:
-  water in a strong vessel at high temperature is the gem-growing vessel, and the source names it
-  as the place where liquid and gas stop being distinct.
-- Art. 21. "According to the law of continuity, then, we should expect the property of elasticity
-  to run through the whole series ... it may become insensible, or else may be masked by some other
-  more conspicuous property." A fluid "admits of a finite, but exceedingly small amount of
-  constraint before it will be relieved from its state of tension by its molecules assuming new
-  positions of equilibrium". "Should it be otherwise, equations (8) and (12) will not be true, or
-  only approximately true." Bears on the fluid-tension analogy: Stokes holds that a fluid carries a
-  small tension of form before its molecules rearrange, and that his equations hold only where
+  between a solid and a viscous fluid".
+- Art. 21, gravity. The distinction depends on gravity, compared with the cohesive forces: "what on
+  the Earth is a soft solid might, if carried to the Sun, and retained at the same temperature, be
+  a viscous fluid".
+- Art. 21, water and ether. "Some experiments which have been made on the sudden conversion of
+  water and ether into vapor, when enclosed in strong vessels and exposed to high temperatures, go
+  towards breaking down the distinction between liquids and gases."
+- Art. 21, what the vessels bear on. Bears on I9. Water in a strong vessel at high temperature is
+  the vessel that grows gems. The source names it as the place where liquid and gas stop being
+  distinct.
+- Art. 21, continuity. "According to the law of continuity, then, we should expect the property of
+  elasticity to run through the whole series ... it may become insensible, or else may be masked by
+  some other more conspicuous property."
+- Art. 21, tension. A fluid "admits of a finite, but exceedingly small amount of constraint before
+  it will be relieved from its state of tension by its molecules assuming new positions of
+  equilibrium".
+- Art. 21, where the equations hold. "Should it be otherwise, equations (8) and (12) will not be
+  true, or only approximately true."
+- Art. 21, what the tension bears on. Bears on the fluid-tension analogy. Stokes holds that a fluid
+  carries a small tension of form before its molecules rearrange. His equations hold only where
   that tension is insensible.
 
 What changes. Three sentences of this source answer the research paper's "no account is given of
-who dropped which term". They are not an account of who; they are the reasons stated by the author
-of the equation, and belong beside the propositions they bear on. Proposition 3: Stokes holds
-$\mu$ constant in temperature because the terms "would involve the square of the velocity, which
-is supposed to be neglected", for small vibrations. The row for viscosity with pressure: Stokes
-holds $\mu$ independent of pressure on Du Buat's pipe experiments, "and by analogy for other
-incompressible fluids". The row for bulk viscosity: $K = 0$ is assumed, and agreement with
-experiment "must not be regarded as confirming" it. Art. 1 defines the velocity of the equation as
-the mean velocity of the molecules, the irregular part neglected; Proposition 8 and the
-averaged-fluid chapter rest on that. The research paper's sentence that the papers of Stokes were
-not read is to change for Stokes; Navier remains.
+who dropped which term". They do not say who. They are the reasons that the author of the equation
+states, and they belong beside the propositions that they bear on.
+
+For Proposition 3, Stokes holds $\mu$ constant in temperature, since the terms "would involve the
+square of the velocity, which is supposed to be neglected". For the row for
+viscosity with pressure, Stokes holds $\mu$ independent of pressure on Du Buat's pipe experiments,
+"and by analogy for other incompressible fluids". For the row for bulk viscosity, Stokes assumes
+$K = 0$, and agreement with experiment "must not be regarded as confirming" it.
+
+Art. 1 defines the velocity of the equation as the mean velocity of the molecules, with the
+irregular part neglected. Proposition 8 and the averaged-fluid chapter rest on that. The research
+paper said that nobody read the papers of Stokes. That sentence changes for Stokes, and the
+research paper now cites him in `theory/theory/millennium/chapters/chapter_discarded_terms.tex`.
 
 ## OpenAI, *Finite time blowup for Navier-Stokes* (2026), the forced construction
 
