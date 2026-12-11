@@ -19,39 +19,20 @@ unsigned int utf8_character(const Utf8AtCfg *args)
 {
     unsigned long long *length = args->length;
     const unsigned char lead = (unsigned char)args->text[args->at];
-    unsigned long long want;
-    if (lead < 0xc0u)
-    {
-        want = 1u;
-    }
-    else if (lead < 0xe0u)
-    {
-        want = 2u;
-    }
-    else if (lead < 0xf0u)
-    {
-        want = 3u;
-    }
-    else
-    {
-        want = 4u;
-    }
-    if ((want == 1u) || (args->at + want > args->size))
+    // utf8_whole alone decides what is well formed. Thus the read never gives a surrogate, a code point past U+10FFFF
+    // or a value from a form longer than its shortest
+    const unsigned long long want = utf8_whole(args);
+    if (want <= 1ULL)
     {
         *length = 1u;
         return lead;
     }
-    const unsigned int long_lead_bits = (want == 3u) ? 0x0fu : 0x07u;
-    unsigned int character = lead & ((want == 2u) ? 0x1fu : long_lead_bits);
+    const unsigned int long_lead_bits = (want == 3ULL) ? 0x0fu : 0x07u;
+    unsigned int character = lead & ((want == 2ULL) ? 0x1fu : long_lead_bits);
     for (unsigned long long next = 1ULL; next < want; next += 1u)
     {
-        const unsigned char more = (unsigned char)args->text[args->at + next];
-        if ((more & 0xc0u) != 0x80u)
-        {
-            *length = 1u;
-            return lead;
-        }
-        character = (character << 6u) | (more & 0x3fu);
+        // utf8_whole checked that each of these bytes continues the character
+        character = (character << 6u) | ((unsigned char)args->text[args->at + next] & 0x3fu);
     }
     *length = want;
     return character;
@@ -89,6 +70,12 @@ unsigned long long utf8_whole(const Utf8AtCfg *args)
 unsigned int utf8_character_before(const Utf8EndCfg *args)
 {
     unsigned long long *length = args->length;
+    if (args->end == 0ULL)
+    {
+        // no byte comes before the text's start, and the place one before it would wrap round
+        *length = 0ULL;
+        return 0u;
+    }
     unsigned long long start = args->end - 1u;
     while ((start > 0u) && (args->end - start < 4u) && (((unsigned char)args->text[start] & 0xc0u) == 0x80u))
     {
