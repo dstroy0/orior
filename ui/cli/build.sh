@@ -183,6 +183,10 @@ SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/
 for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
+# the lattice coder of the engine's host path: the suites of includes/codecs/kcr link it from here
+for source in "$TOP/includes/codecs/kcr"/*.c; do
+    SOURCES+=("$source")
+done
 # the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the
 # CRC of zip checks each chunk
 for source in "$TOP/includes/codecs/inflate"/*.c; do
