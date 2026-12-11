@@ -211,9 +211,10 @@ static void cubin_run_answers_read(const unsigned int *written, unsigned int cou
 // The container in s_container, loaded, with its kernel launched as `shape` specifies. Every thread gets a case: thread
 // t takes case t of the cases, taken round. The answer of each case goes into s_answers as the kernel wrote it. Where
 // `launches` is not 0, the call times that many launches after it into `nanoseconds`. The return is 0, or the status
-// that the driver gave
-static CubinRunStatus cubin_run_launch_admitted(const char *kernel, const CubinRunShape *shape, unsigned int launches,
-                                                unsigned long long *nanoseconds)
+// that the driver gave. The process holds its tessera job from its first question, and the launch goes to the part at
+// once
+CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
+                                unsigned long long *nanoseconds)
 {
     void *module = NULL;
     void *function = NULL;
@@ -289,25 +290,6 @@ static CubinRunStatus cubin_run_launch_admitted(const char *kernel, const CubinR
     const unsigned long long freed_began = cubin_run_host_now();
     platform_device_library_unloaded(module);
     s_clocks.memory += cubin_run_host_now() - freed_began;
-    return status;
-}
-
-// The launch of the container, `container_size` bytes of s_container, once the tessera daemon admitted it as a job.
-// The job declares the cases, the answers and the container. A launch that the daemon did not admit reaches no
-// part, and its status is CUBIN_RUN_STATUS_UNKNOWN
-CubinRunStatus cubin_run_launch(const char *kernel, unsigned long long container_size, const CubinRunShape *shape,
-                                unsigned int launches, unsigned long long *nanoseconds)
-{
-    const unsigned long long count = (unsigned long long)shape->threads * shape->blocks;
-    const unsigned long long declared =
-        (count * sizeof(s_cases[0])) + (count * CUBIN_RUN_OUT_ROOM * sizeof(unsigned int)) + container_size;
-    if (!cubin_run_job_admitted(s_container, container_size, declared))
-    {
-        *nanoseconds = 0ULL;
-        return CUBIN_RUN_STATUS_UNKNOWN;
-    }
-    const CubinRunStatus status = cubin_run_launch_admitted(kernel, shape, launches, nanoseconds);
-    cubin_run_job_released();
     return status;
 }
 

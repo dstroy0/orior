@@ -1,43 +1,78 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// job.c: each launch of the carrier is a job on the tessera daemon of the part. The daemon admits the job against the
-// measured room of the part. Thus the daemon decides which launch of which process goes to the part, and when. The
-// job declares the cases, the answers and the container of its launch. The daemon counts with it the room that the
-// process already holds.
+// job.c: the carrier is one job on the tessera daemon of the part, from its first question to the end of the process.
+// The daemon admits the job against the measured room of the part. The process takes its device storage before it
+// submits, and the daemon counts that storage as located. Thus the job declares 0 on top. The sweeps measure the
+// module that the driver loads for each question, and the recorded peak keeps it.
 //
-// The signum of the job is the hash of its container. The shape copies src/sims/cu/sim_job.cu
+// The daemon refuses at once a job that needs more than the whole part. A job that other memory blocks waits, and the
+// daemon measures the part again at each sweep of the job.
+//
+// The signum of the job is the hash of the name of the carrier. The shape copies src/sims/cu/sim_job.cu
 #include "cubin_run_internal.h"
 
+#include "../../../../engine/engine_note.h"
 #include "../../../../engine/runtime/daemon/tessera.h"
 #include "../../../../engine/runtime/obsignatio/obsignatio.h"
 #include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
 
 // the grace of a reservation and the sweep of the measure, as a sim takes them
 #define CUBIN_RUN_JOB_GRACE_MICROSECONDS 2000000ULL
 #define CUBIN_RUN_JOB_SWEEP_MICROSECONDS 20000ULL
 
-// the job of the launch under way, NULL between two launches
+// the text that the signum of the job hashes. Each process of the carrier is the same job
+static const unsigned char s_job_name[] = "cubin_run";
+
+// the job of the process, NULL before its first question and after the release
 static TesseraClient *s_job;
 
-int cubin_run_job_admitted(const unsigned char *container, unsigned long long container_size,
-                           unsigned long long declared)
+// the note of a job that the daemon did not admit. A refusal gives the bytes that the job needs and the room that
+// the device can give it
+static void cubin_run_job_noted(const TesseraTicket *ticket)
 {
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    if (ticket->needed != 0ULL)
+    {
+        mmgr_line_put(&engine_note.line, "the tessera daemon refused the job: it needs ");
+        mmgr_line_decimal(&engine_note.line, ticket->needed, 1u);
+        mmgr_line_put(&engine_note.line, " bytes, and the device can give ");
+        mmgr_line_decimal(&engine_note.line, ticket->room, 1u);
+    }
+    else
+    {
+        mmgr_line_put(&engine_note.line, "the tessera daemon did not admit the job");
+    }
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
+}
+
+int cubin_run_job_admitted(void)
+{
+    if (s_job != NULL)
+    {
+        return 1;
+    }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
+    TesseraTicket ticket;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
     PlatformDeviceIdentity identity;
-    const ObsignatioSignumRequest signum = {
-        container, container_size, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
+    const ObsignatioSignumRequest signum = {s_job_name,          sizeof(s_job_name) - 1u, NULL,  OBSIGNATIO_MODE_HASH,
+                                            submit.signum.bytes, ENGINE_SIGNUM_BYTES,     &error};
     if (!platform_device_identity_read(&identity) || (obsignatio_signum(&signum) != 0L))
     {
+        cubin_run_job_noted(&ticket);
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = identity.uuid, .bytes = TESSERA_DEVICE_BYTES);
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = identity.luid, .bytes = sizeof(submit.luid));
 #endif
-    submit.declared = declared;
+    submit.declared = 0ULL;
     submit.grace_microseconds = CUBIN_RUN_JOB_GRACE_MICROSECONDS;
     submit.sweep_microseconds = CUBIN_RUN_JOB_SWEEP_MICROSECONDS;
     char override_text[PLATFORM_ENVIRONMENT_BYTES];
@@ -45,7 +80,6 @@ int cubin_run_job_admitted(const unsigned char *container, unsigned long long co
         (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
     submit.error = &error;
     // the submit waits until the job fits the room of the part. A job over its recorded peak waits for the override
-    TesseraTicket ticket;
     TesseraClient *client = NULL;
     const int submitted = tessera_job_submit(&submit, &client, &ticket) == 0L;
     int admitted = submitted;
@@ -60,6 +94,7 @@ int cubin_run_job_admitted(const unsigned char *container, unsigned long long co
         {
             (void)tessera_job_release(client, &ticket, &error);
         }
+        cubin_run_job_noted(&ticket);
         return 0;
     }
     s_job = client;

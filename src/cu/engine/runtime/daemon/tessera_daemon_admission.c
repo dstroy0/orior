@@ -47,16 +47,24 @@ static unsigned int daemon_device_index(const TesseraDaemonDevice *device)
     return (unsigned int)(device - g_daemon.devices);
 }
 
-
-static void daemon_post(TesseraPeer *peer, unsigned int type, unsigned long long identity, unsigned long long bytes,
-                        unsigned long long measured)
+// The peer's decisive notice. The delivery copies the frame into the peer's ring at once. This call therefore sets
+// every field of the frame before the delivery
+static void daemon_decided(TesseraPeer *peer, unsigned int type, unsigned long long identity, unsigned long long bytes,
+                           unsigned long long measured, unsigned long long declared)
 {
     daemon_frame_start(&peer->decisive, peer->device, type, identity);
     peer->decisive.signum = peer->signum;
     peer->decisive.bytes = bytes;
     peer->decisive.measured = measured;
+    peer->decisive.declared = declared;
     peer->has_decisive = 1;
     daemon_peer_delivered(peer);
+}
+
+static void daemon_post(TesseraPeer *peer, unsigned int type, unsigned long long identity, unsigned long long bytes,
+                        unsigned long long measured)
+{
+    daemon_decided(peer, type, identity, bytes, measured, 0ULL);
 }
 
 static TesseraPeer *daemon_peer_of(unsigned long long identity)
@@ -112,12 +120,19 @@ static void daemon_admit(unsigned long long now)
     for (unsigned long long at = 0ULL; at < made; at += 1ULL)
     {
         TesseraPeer *const peer = daemon_peer_of(events[at].identity);
+        if ((peer != NULL) && (events[at].type == TESSERA_EVENT_REFUSED))
+        {
+            // the ledger dropped the job, and its client errs with the bytes that it needs and the device's room
+            daemon_post(peer, TESSERA_NOTICE_REFUSED, events[at].identity, events[at].bytes, events[at].measured);
+            peer->identity = 0ULL;
+            continue;
+        }
         if (peer != NULL)
         {
-            daemon_post(peer, TESSERA_NOTICE_ADMITTED, events[at].identity, events[at].bytes, events[at].measured);
             // An admission gives the job its whole declaration as the daemon records it. That is the bytes that its
             // process allocated as it requested, and the bytes that it declared on top
-            peer->decisive.declared = peer->located + peer->declared;
+            daemon_decided(peer, TESSERA_NOTICE_ADMITTED, events[at].identity, events[at].bytes, events[at].measured,
+                           peer->located + peer->declared);
         }
     }
     platform_cell_released(events, (unsigned int)platform_place_g_engine_owner);
@@ -144,9 +159,10 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         // a job names a device of the system, whose LUID the first job on it reports and every later one repeats
         TesseraDaemonDevice *const device = daemon_device_of(frame->device);
         const int known = (device != NULL) && (!device->luid_known || (frame->luid == device->luid));
-        // once the system asks the daemon to stop, it admits no new job, and the job's client errs
+        // once the system asks the daemon to stop, it admits no new job, and the job's client errs. A declaration of 0
+        // is a job whose process already holds all that it needs
         const int acceptable = !daemon_stopping() && (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) &&
-                               known && (frame->declared != 0ULL) && (frame->sweep_microseconds != 0ULL);
+                               known && (frame->sweep_microseconds != 0ULL);
         if (acceptable && !device->luid_known)
         {
             device->luid = frame->luid;

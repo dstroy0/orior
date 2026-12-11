@@ -92,7 +92,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
             mmgr_line_put(output_line, name);
             mmgr_line_put(output_line, " declares ");
             mmgr_line_decimal(output_line, declared, 1u);
-            mmgr_line_put(output_line, " bytes over its recorded peak of ");
+            mmgr_line_put(output_line, " bytes. With what its process holds, that is over its recorded peak of ");
             mmgr_line_decimal(output_line, ticket.last_peak, 1u);
             mmgr_line_put(output_line, "; TESSERA_OVERRIDE=1 admits it");
             mmgr_line_ch(output_line, '\n');

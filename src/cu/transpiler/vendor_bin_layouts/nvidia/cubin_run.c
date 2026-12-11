@@ -282,6 +282,7 @@ int program_main(int count, char **words)
             kernel, pattern_size, words[3],
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 10),
             words[5], words[6], place, launches, (count == 11) ? shape : unshaped, count == 11);
+        cubin_run_job_released();
         return (carried == 2) ? 2 : 0;
     }
     // Each line of the list is one question of no shape of its own:
@@ -352,5 +353,6 @@ int program_main(int count, char **words)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
+    cubin_run_job_released();
     return (carried == 2) ? 2 : 0;
 }

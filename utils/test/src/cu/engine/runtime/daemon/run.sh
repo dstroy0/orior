@@ -29,7 +29,21 @@ printf '#define TESSERA_ENDPOINT "%s"\n' "$ENDPOINT" > "$OUT/tessera_test_endpoi
 DAEMON_STATE="$(cygpath -w "$OUT/daemon_state" 2>/dev/null || echo "$OUT/daemon_state")"
 # the run's daemon, which the run starts once the daemon links, and stops as it ends
 DAEMON_PID=""
-trap '[ -z "$DAEMON_PID" ] || kill "$DAEMON_PID" 2> /dev/null' EXIT
+# The run's daemon ends with the run. On Windows the shell's kill does not end the program behind its process. The
+# system then ends it by its own pid
+daemon_stopped()
+{
+    [ -n "$DAEMON_PID" ] || return 0
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*)
+            local windows_pid
+            windows_pid="$(cat "/proc/$DAEMON_PID/winpid" 2> /dev/null)"
+            [ -z "$windows_pid" ] || taskkill //F //PID "$windows_pid" > /dev/null 2>&1 ;;
+    esac
+    kill "$DAEMON_PID" 2> /dev/null
+    return 0
+}
+trap daemon_stopped EXIT
 daemon_started()
 {
     [ -n "$DAEMON_PID" ] && return 0
@@ -39,7 +53,14 @@ daemon_started()
     local tries=0
     while [ "$tries" -lt 100 ]; do
         case "$(uname -s)" in
-            MINGW* | MSYS* | CYGWIN*) sleep 1; return 0 ;;
+            # A daemon that another process already answers for cannot take the pipe, and it ends. The run then
+            # stops, so that no test talks to the other daemon
+            MINGW* | MSYS* | CYGWIN*)
+                sleep 1
+                kill -0 "$DAEMON_PID" 2> /dev/null && return 0
+                echo "  the run's daemon ended: another daemon may hold $ENDPOINT"
+                DAEMON_PID=""
+                return 1 ;;
             *) [ -S "$ENDPOINT" ] && return 0 ;;
         esac
         sleep 0.1

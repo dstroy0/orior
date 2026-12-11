@@ -7,7 +7,8 @@
 
 // A process that holds bytes as it requests gets them in its reservation beside its declaration. The ledger admits it
 // on what it does not find yet, since the device's measured use already counts what it holds. The rule of the budget
-// weighs the declaration alone against the recorded peak
+// weighs its whole need against the recorded peak: what its process holds and its declaration. The reservation weighs
+// the same sum
 static void test_located(TestResults *results)
 {
     TesseraLedger ledger;
@@ -33,16 +34,23 @@ static void test_located(TestResults *results)
                             (tessera_ledger_job(&ledger, first)->reservation == 900ULL));
     test_check(results, tessera_ledger_release(&ledger, first, 50ULL, 1) &&
                             (tessera_ledger_history(&ledger, &request.owner, &request.signum)->peak == 900ULL));
-    // a job located on 300 that declares 650 under the recorded 900 is in budget, and its reservation is its whole 950
-    request.located = 300ULL;
+    // a job located on 200 that declares 650, a whole 850 under the recorded 900, is in budget. The recorded peak is
+    // its reservation
+    request.located = 200ULL;
     unsigned long long third = 0ULL;
     test_check(results, tessera_ledger_submit(&ledger, &request, 60ULL, &third, &event) &&
                             (event.type == TESSERA_EVENT_NONE) &&
-                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, third)) == 950ULL));
-    // a job that declares 950 over the recorded 900 is over budget, whatever its process is on
-    const TesseraJobRequest greedy = test_request(11ULL, 950ULL);
+                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, third)) == 900ULL));
+    // a job located on 300 that declares 650, a whole 950 over the recorded 900, is over budget
+    TesseraJobRequest located_over = test_request(11ULL, 650ULL);
+    located_over.located = 300ULL;
     unsigned long long fourth = 0ULL;
-    test_check(results, tessera_ledger_submit(&ledger, &greedy, 70ULL, &fourth, &event) &&
+    test_check(results, tessera_ledger_submit(&ledger, &located_over, 70ULL, &fourth, &event) &&
+                            (event.type == TESSERA_EVENT_OVER_BUDGET));
+    // a job that declares 950 over the recorded 900 is over budget on no located bytes
+    const TesseraJobRequest greedy = test_request(11ULL, 950ULL);
+    unsigned long long fifth = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &greedy, 80ULL, &fifth, &event) &&
                             (event.type == TESSERA_EVENT_OVER_BUDGET));
     tessera_ledger_close(&ledger);
 }
@@ -112,6 +120,95 @@ static void test_idle(TestResults *results)
     tessera_ledger_release(&ledger, identity, 6100ULL, 1);
     tessera_ledger_submit(&ledger, &request, 6200ULL, &identity, &event);
     test_check(results, test_idle_fired(&ledger, 6100ULL + 5000ULL) == 0);
+    tessera_ledger_close(&ledger);
+}
+
+// The pass refuses a job that needs more than the whole part. The refusal gives the bytes that the job needs and the
+// room that the part can give it. The job leaves the ledger, and the jobs behind it go on. A job that a process
+// outside the ledger blocks waits. Its sweep runs a pass, and the pass admits it once that process frees the room
+static void test_refused(TestResults *results)
+{
+    TesseraLedger ledger;
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
+    TesseraEvent event;
+    TesseraEvent events[TEST_EVENTS];
+    // 1500 is past the part of 1000, and 50 behind it fits
+    const TesseraJobRequest whole = test_request(61ULL, 1500ULL);
+    const TesseraJobRequest small = test_request(62ULL, 50ULL);
+    unsigned long long first = 0ULL;
+    unsigned long long second = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &whole, 0ULL, &first, &event) &&
+                            tessera_ledger_submit(&ledger, &small, 0ULL, &second, &event));
+    test_check(results, tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) == 2ULL);
+    test_check(results, (events[0].type == TESSERA_EVENT_REFUSED) && (events[0].identity == first) &&
+                            (events[0].bytes == 1500ULL) && (events[0].measured == 1000ULL));
+    test_check(results, (events[1].type == TESSERA_EVENT_ADMITTED) && (events[1].identity == second));
+    test_check(results, tessera_ledger_job(&ledger, first) == NULL);
+    tessera_ledger_close(&ledger);
+
+    // a process with no job holds 900 of the 1000. A job of 200 waits, and its sweep comes each 100 while it waits.
+    // Once the process frees 200, the next pass admits it
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 900ULL);
+    const TesseraJobRequest blocked = test_request(66ULL, 200ULL);
+    unsigned long long sixth = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &blocked, 0ULL, &sixth, &event) &&
+                            (tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) == 0ULL) &&
+                            (tessera_ledger_job(&ledger, sixth)->state == TESSERA_JOB_WAITING));
+    test_check(results, !tessera_ledger_fire(&ledger, 99ULL, &event));
+    test_check(results, tessera_ledger_fire(&ledger, 100ULL, &event) && (event.type == TESSERA_EVENT_SWEEP) &&
+                            (event.identity == sixth));
+    test_check(results, tessera_ledger_admit(&ledger, 100ULL, events, TEST_EVENTS) == 0ULL);
+    test_check(results, tessera_ledger_fire(&ledger, 200ULL, &event) && (event.type == TESSERA_EVENT_SWEEP) &&
+                            (event.identity == sixth));
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 700ULL);
+    test_check(results, (tessera_ledger_admit(&ledger, 200ULL, events, TEST_EVENTS) == 1ULL) &&
+                            (events[0].type == TESSERA_EVENT_ADMITTED) && (events[0].identity == sixth));
+    tessera_ledger_close(&ledger);
+
+    // an override takes a job out of its over-budget state, and the job that then waits gets its sweep
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 900ULL);
+    const TesseraHistory seen = {.signum = blocked.signum, .owner = blocked.owner, .peak = 100ULL, .duration = 10ULL};
+    test_check(results, tessera_ledger_remember(&ledger, &seen));
+    unsigned long long seventh = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &blocked, 0ULL, &seventh, &event) &&
+                            (event.type == TESSERA_EVENT_OVER_BUDGET) &&
+                            tessera_ledger_override(&ledger, seventh, 50ULL));
+    test_check(results, tessera_ledger_fire(&ledger, 150ULL, &event) && (event.type == TESSERA_EVENT_SWEEP) &&
+                            (event.identity == seventh));
+    tessera_ledger_close(&ledger);
+
+    // the pass refuses a job past the whole part, and the refusal that empties the ledger starts the idle time
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
+    tessera_ledger_idle(&ledger, 0ULL, 5000ULL);
+    const TesseraJobRequest past = test_request(63ULL, 1500ULL);
+    unsigned long long third = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &past, 10ULL, &third, &event) &&
+                            (tessera_ledger_admit(&ledger, 10ULL, events, TEST_EVENTS) == 1ULL));
+    test_check(results, (events[0].type == TESSERA_EVENT_REFUSED) && (events[0].bytes == 1500ULL) &&
+                            (events[0].measured == 1000ULL) && (ledger.job_count == 0ULL));
+    test_check(results, test_idle_fired(&ledger, 10ULL + 4999ULL) == 0);
+    test_check(results, test_idle_fired(&ledger, 10ULL + 5000ULL) == 1);
+    tessera_ledger_close(&ledger);
+
+    // a running job of no recorded run time holds 800. A job of 500 waits for it, and its release admits that job
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
+    const TesseraJobRequest holder = test_request(64ULL, 800ULL);
+    const TesseraJobRequest waiter = test_request(65ULL, 500ULL);
+    unsigned long long fourth = 0ULL;
+    unsigned long long fifth = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &holder, 20ULL, &fourth, &event) &&
+                            (tessera_ledger_admit(&ledger, 20ULL, events, TEST_EVENTS) == 1ULL));
+    test_check(results, tessera_ledger_submit(&ledger, &waiter, 21ULL, &fifth, &event) &&
+                            (tessera_ledger_admit(&ledger, 21ULL, events, TEST_EVENTS) == 0ULL) &&
+                            (tessera_ledger_job(&ledger, fifth)->state == TESSERA_JOB_WAITING));
+    test_check(results, tessera_ledger_release(&ledger, fourth, 30ULL, 0) &&
+                            (tessera_ledger_admit(&ledger, 30ULL, events, TEST_EVENTS) == 1ULL) &&
+                            (events[0].type == TESSERA_EVENT_ADMITTED) && (events[0].identity == fifth));
     tessera_ledger_close(&ledger);
 }
 
@@ -399,6 +496,7 @@ int program_main(int word_count, char **words)
     TestResults located = {"located beside the declaration", 0ULL, 0ULL};
     TestResults overshoot = {"a peak past the capacity counts as the capacity", 0ULL, 0ULL};
     TestResults idle = {"idle teardown", 0ULL, 0ULL};
+    TestResults refused = {"a job past the part, a job that waits on outside use", 0ULL, 0ULL};
     TestResults head_results = {"backfill preserves the head", 0ULL, 0ULL};
     TestResults finished = {"every scenario finishes", 0ULL, 0ULL};
     test_headroom(&headroom);
@@ -407,6 +505,7 @@ int program_main(int word_count, char **words)
     test_located(&located);
     test_overshoot(&overshoot);
     test_idle(&idle);
+    test_refused(&refused);
     test_backfill(&head_results, &finished);
     test_devices(&devices);
     test_lend(&lend);
@@ -420,11 +519,12 @@ int program_main(int word_count, char **words)
     test_report(&located);
     test_report(&overshoot);
     test_report(&idle);
+    test_report(&refused);
     test_report(&head_results);
     test_report(&finished);
     const unsigned long long failed = lend.failed + owners.failed + devices.failed + headroom.failed + heap.failed +
-                                      budget.failed + located.failed + overshoot.failed + idle.failed + head_results.failed +
-                                      finished.failed;
+                                      budget.failed + located.failed + overshoot.failed + idle.failed + refused.failed +
+                                      head_results.failed + finished.failed;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tessera ledger: ");

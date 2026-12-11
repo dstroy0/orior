@@ -50,7 +50,10 @@ extern "C"
         TESSERA_NOTICE_GREW = 18,
         TESSERA_NOTICE_LOST = 19,
         TESSERA_NOTICE_RELEASED = 20,
-        TESSERA_NOTICE_ERROR = 21
+        TESSERA_NOTICE_ERROR = 21,
+        // the job needs more than the whole device. The frame's bytes are what the job needs, and its measured bytes
+        // are the device's capacity less what its process already holds there
+        TESSERA_NOTICE_REFUSED = 22
     } TesseraFrameType;
 
     typedef struct
@@ -138,6 +141,10 @@ _Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is
         // the microseconds the submit waited for its answer; a submit that errs with `waited` at or past the request's
         // `waiting_microseconds` found no headroom in time
         unsigned long long waited;
+        // Where the daemon refused the job, the bytes that it needs and the room that the device can give it. The
+        // daemon refuses a job that needs more than the whole device. Both are 0 where the daemon did not refuse it
+        unsigned long long needed;
+        unsigned long long room;
         unsigned int over_budget;
         unsigned int lost;
         char lost_path[ENGINE_PATH_CAPACITY];

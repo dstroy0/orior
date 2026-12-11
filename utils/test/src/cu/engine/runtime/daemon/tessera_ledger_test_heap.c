@@ -209,13 +209,17 @@ void test_budget(TestResults *results)
     unsigned long long late = 0ULL;
     test_check(results, tessera_ledger_submit(&ledger, &greedy, 4000ULL, &late, &event) &&
                             !tessera_ledger_override(&ledger, late, 5001ULL));
-    const TesseraJobRequest empty = test_request(9ULL, 0ULL);
-    unsigned long long error = 0ULL;
-    test_check(results, !tessera_ledger_submit(&ledger, &empty, 6000ULL, &error, &event));
+    // a job that declares nothing on top: its process already holds all that it needs, and that is its whole need
+    TesseraJobRequest held = test_request(9ULL, 0ULL);
+    held.located = 300ULL;
+    unsigned long long holder = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &held, 6000ULL, &holder, &event) &&
+                            (event.type == TESSERA_EVENT_NONE) &&
+                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, holder)) == 300ULL));
     tessera_ledger_close(&ledger);
 
-    // declaring under its recorded peak, a job is reserved the peak: with room for its declaration but not its peak it
-    // waits, and once the peak fits it is admitted with the peak reserved
+    // A job that declares less than its recorded peak gets the peak as its reservation. With room for its declaration
+    // but not for its peak, it waits. Once the peak fits, the ledger admits it and reserves the peak
     TesseraLedger saved;
     tessera_ledger_open(&saved);
     tessera_ledger_device(&saved, 0u, 1000ULL, 700ULL);

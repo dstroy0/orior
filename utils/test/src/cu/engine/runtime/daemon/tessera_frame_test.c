@@ -19,16 +19,16 @@ static unsigned long long frame_test_next(FrameTestStream *stream)
     return mixed ^ (mixed >> 31u);
 }
 
-static const unsigned int s_frame_types[11] = {1u, 2u, 3u, 4u, 5u, 16u, 17u, 18u, 19u, 20u, 21u};
+static const unsigned int s_frame_types[12] = {1u, 2u, 3u, 4u, 5u, 16u, 17u, 18u, 19u, 20u, 21u, 22u};
 
 static void frame_test_fill(FrameTestStream *stream, TesseraFrame *frame)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
     frame->magic = TESSERA_MAGIC;
     frame->version = TESSERA_VERSION;
-    // the draw is reduced below ten before it indexes the table
-    frame->type = s_frame_types[(unsigned int)(frame_test_next(stream) % 11ULL)];
-    // the draw is reduced to one bit
+    // the remainder takes the draw below twelve before it indexes the table
+    frame->type = s_frame_types[(unsigned int)(frame_test_next(stream) % 12ULL)];
+    // the mask takes the draw to one bit
     frame->override_budget = (unsigned int)(frame_test_next(stream) & 1ULL);
     for (unsigned int byte = 0u; byte < TESSERA_DEVICE_BYTES; byte += 1u)
     {
@@ -138,7 +138,7 @@ static unsigned long long frame_test_error(unsigned long long *failed)
             const unsigned int type_after =
                 (byte >= 8u) && (byte < 12u) ? (frame.type ^ ((1u << bit) << (8u * (byte - 8u)))) : frame.type;
             const int type_legal =
-                ((type_after >= 1u) && (type_after <= 5u)) || ((type_after >= 16u) && (type_after <= 21u));
+                ((type_after >= 1u) && (type_after <= 5u)) || ((type_after >= 16u) && (type_after <= 22u));
             const int override_legal = !((byte >= 12u) && (byte < 16u)) ||
                                        (((frame.override_budget ^ ((1u << bit) << (8u * (byte - 12u))))) <= 1u);
             const int expect = ((byte >= 8u) && (byte < 12u) && type_legal) || ((byte >= 12u) && override_legal);

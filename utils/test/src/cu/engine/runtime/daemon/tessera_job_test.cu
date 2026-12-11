@@ -2,17 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 //
 // tessera end to end: the client against the system's daemon, on this device. The run starts the daemon, and its own
-// folder is the one argument here. No client starts a daemon.
+// folder is the sole argument here. No client starts a daemon.
 //
 // The daemon reserves each job its declaration over the bytes that its process already occupied as it requested. The
-// daemon measures those bytes and reports them on admission. The test retains its first job's memory, and every later
-// job's process is on it. A job that declares less than it then occupies gets its declaration, and the daemon tells it
-// that it grew. The daemon records its peak under its signum.
+// daemon measures those bytes and reports them on admission. The process takes its whole device pool before its first
+// submit, and the job's take comes from inside that pool. Thus the job does not grow past its declaration. The daemon
+// records its peak under its signum.
 //
-// The daemon prompts a job of the same signum that declares four times that peak, and the override admits it. A job
-// within the peak starts at once. A job over it again that gives no answer stays reserved past its grace time, and the
-// daemon counts it lost. Its ticket names the lost and found place, a folder of the user's own. The precalc saved there
-// releases it. The daemon seals its own ticket, in the daemon's folder, with the precalc note in it.
+// The budget weighs the whole need of a job, what its process holds and its declaration, against that peak. The
+// daemon prompts a job of the same signum that declares more on top, and the override admits it. A job that declares
+// nothing on top is within the peak, and it starts at once.
+//
+// A job over it again that gives no answer stays reserved past its grace time, and the daemon counts it lost. Its
+// ticket names the lost and found place, a folder of the user's own. The precalc saved there releases it. The daemon
+// seals its own ticket in the daemon's folder, and the ticket holds the precalc note.
+//
 // tessera_history_test checks the history's seal, since a test cannot end the system's daemon.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
@@ -31,6 +35,10 @@
 
 #define JOB_TEST_DECLARED (64ULL << 20u)
 #define JOB_TEST_BYTES (256ULL << 20u)
+
+// The pool of the device that the test defines, twice the default. The test takes one cell of the whole default, and
+// the pool's own records need room beside that cell
+extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
 
 static unsigned long long s_job_checks = 0ULL;
 static unsigned long long s_job_failed = 0ULL;
@@ -91,7 +99,7 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
 
 static int job_ticket_sealed(const char *lost_path)
 {
-    // the ticket's last line is "seal " and 64 hex digits, sealing every byte above it
+    // the ticket's last line is "seal " and 64 hex digits, and it seals every byte above it
     char path[ENGINE_PATH_CAPACITY];
     VerbaLinea formed_line_1 = mmgr_line_over(path, sizeof(path));
     mmgr_line_put(&formed_line_1, lost_path);
@@ -104,7 +112,7 @@ static int job_ticket_sealed(const char *lost_path)
     (void)mmgr_line_finish(&formed_line_1);
     const int named = (int)formed_line_1.at;
     unsigned long long length = 0ULL;
-    // a non-negative length is compared whole against the capacity
+    // the test compares a non-negative length whole against the capacity
     unsigned char *const text = ((named > 0) && ((size_t)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
     const unsigned long long line = 5ULL + (2ULL * OBSIGNATIO_SIGNUM_BYTES) + 1ULL;
     int passed = (text != NULL) && (length > line) &&
@@ -203,7 +211,9 @@ int program_main(int count, char **arguments)
     job_sleep_milliseconds(400u);
     answer = (client != NULL) ? tessera_job_release(client, &ticket, &error) : -1L;
     job_check(answer == 0L, "the job releases");
-    job_check(ticket.grown_to >= JOB_TEST_BYTES, "a job occupying more than it declared is informed it grew");
+    // the process took its whole pool before the submit, and the daemon counts it as located. The take comes from
+    // inside the pool. Thus the job does not grow past its declaration
+    job_check(ticket.grown_to == 0ULL, "a take inside the pool that its process holds does not grow the job");
     job_check(ticket.last_peak >= JOB_TEST_BYTES, "its release reports the peak measured by its pid");
     const unsigned long long peak = ticket.last_peak;
     {
@@ -218,13 +228,14 @@ int program_main(int count, char **arguments)
         platform_line_out_ended();
     }
 
-    // 2: over its signum's peak it is prompted, and the override admits it
-    submit.declared = 4ULL * peak;
+    // 2: over its signum's peak the daemon prompts it, and the override admits it. The process holds about its peak.
+    // Thus a declaration of JOB_TEST_BYTES on top takes the whole need past the peak
+    submit.declared = JOB_TEST_BYTES;
     answer = tessera_job_submit(&submit, &client, &ticket);
-    job_check((answer == 0L) && (ticket.over_budget != 0u), "declaring four times the recorded peak is prompted");
+    job_check((answer == 0L) && (ticket.over_budget != 0u), "declaring more on top of the recorded peak is prompted");
     job_check((answer == 0L) && (ticket.last_peak == peak), "the prompt names the recorded peak");
     answer = (answer == 0L) ? tessera_job_override(client, &ticket, &error) : -1L;
-    job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.granted == (ticket.located + (4ULL * peak))),
+    job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.granted == (ticket.located + JOB_TEST_BYTES)),
               "the override admits it on its declaration over what its process occupied");
     job_check((answer == 0L) && (ticket.located >= JOB_TEST_BYTES),
               "the memory its process retained from the first job is measured as located");
@@ -239,16 +250,18 @@ int program_main(int count, char **arguments)
     answer = (answer == 0L) ? tessera_job_release(client, &ticket, &error) : -1L;
     job_check(answer == 0L, "the overridden job releases");
 
-    // 3: within its peak it is admitted at once
-    submit.declared = peak;
+    // 3: a job that declares nothing on top is within its peak, and the daemon admits it at once. The daemon grants it
+    // the larger of what its process holds and the recorded peak
+    submit.declared = 0ULL;
     answer = tessera_job_submit(&submit, &client, &ticket);
-    job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.granted == (ticket.located + peak)),
-              "declaring the recorded peak is admitted, over what its process occupied");
+    job_check((answer == 0L) && (ticket.over_budget == 0u) &&
+                  (ticket.granted == ((ticket.last_peak > ticket.located) ? ticket.last_peak : ticket.located)),
+              "declaring nothing on top of what its process holds is admitted at once");
     answer = (answer == 0L) ? tessera_job_release(client, &ticket, &error) : -1L;
     job_check(answer == 0L, "that job releases");
 
     // 4: over it with no answer, reserved past its grace time and lost, then released by the precalc saved
-    submit.declared = 4ULL * peak;
+    submit.declared = JOB_TEST_BYTES;
     answer = tessera_job_submit(&submit, &client, &ticket);
     job_check((answer == 0L) && (ticket.over_budget != 0u), "over the peak again is prompted");
     answer = (answer == 0L) ? tessera_job_wait(client, &ticket, &error) : -1L;
@@ -269,6 +282,28 @@ int program_main(int count, char **arguments)
                                                daemon_lost, sizeof(daemon_lost));
     job_check((answer == 0L) && daemon_named && job_ticket_sealed(daemon_lost),
               "the daemon's lost ticket is sealed with the precalc note in it");
+
+    // 5: the daemon refuses at once a job that declares twice the device's memory. The override takes it past its
+    // peak, and the device still has no room for it. The refusal gives the bytes that it needs and the device's room
+    submit.declared = 2ULL * properties.memory_bytes;
+    submit.override_budget = 1u;
+    answer = tessera_job_submit(&submit, &client, &ticket);
+    job_check((answer == TESSERA_ERROR) && (client == NULL), "a job past the whole device is refused, not held");
+    job_check((ticket.needed == submit.declared) && (ticket.room != 0ULL) && (ticket.room < ticket.needed),
+              "the refusal gives the bytes that the job needs and the room that the device can give");
+    job_check(ticket.waited < 5000000ULL, "the refusal comes at once");
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  refused: needs ");
+        mmgr_line_decimal(output_line, ticket.needed, 1u);
+        mmgr_line_put(output_line, ", the device can give ");
+        mmgr_line_decimal(output_line, ticket.room, 1u);
+        mmgr_line_put(output_line, ", after ");
+        mmgr_line_decimal(output_line, ticket.waited, 1u);
+        mmgr_line_put(output_line, " us");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
 
     platform_device_given(device_memory, platform_place_g_program_owner);
     {

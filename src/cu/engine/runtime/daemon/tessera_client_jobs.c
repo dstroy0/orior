@@ -123,6 +123,14 @@ static long tessera_decided(TesseraClient *client, TesseraTicket *ticket, unsign
             ticket->grown_to = (frame.measured > ticket->grown_to) ? frame.measured : ticket->grown_to;
             continue;
         }
+        if (frame.type == TESSERA_NOTICE_REFUSED)
+        {
+            // the daemon dropped the job: it needs more than the whole device
+            ticket->needed = frame.bytes;
+            ticket->room = frame.measured;
+            TESSERA_CHECK(0, &frame, error, ENGINE_ERROR_RESOURCE);
+            return TESSERA_ERROR;
+        }
         client->identity = frame.identity;
         ticket->identity = frame.identity;
         ticket->last_peak = frame.measured;
@@ -162,9 +170,9 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
 {
     *client = NULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ticket, .bytes = sizeof(*ticket), .val = 0);
-    if (!TESSERA_CHECK((submit->declared != 0ULL) && (submit->sweep_microseconds != 0ULL) &&
-                           (submit->override_budget <= 1u),
-                       submit, submit->error, ENGINE_ERROR_REQUEST))
+    // a declaration of 0 is a job whose process already holds all that it needs
+    if (!TESSERA_CHECK((submit->sweep_microseconds != 0ULL) && (submit->override_budget <= 1u), submit, submit->error,
+                       ENGINE_ERROR_REQUEST))
     {
         return TESSERA_ERROR;
     }

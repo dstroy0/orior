@@ -61,6 +61,7 @@ TESSERA_CORE int tessera_core_signum_same(const EngineSignum *left, const Engine
 // the arrays that a call of `type` on a ledger can take:
 //
 // - a job and a deadline for a submit
+// - a deadline for an override
 // - a tracked peak and a deadline for a release
 // - a deadline for an idle
 // - a tracked peak for a remember
@@ -70,7 +71,8 @@ TESSERA_CORE TesseraCapacity tessera_core_capacity(const TesseraLedger *ledger, 
     TesseraCapacity needed = {ledger->job_count, ledger->history_count, ledger->heap_count};
     needed.jobs += (type == TESSERA_CALL_SUBMIT) ? 1ULL : 0ULL;
     needed.history += ((type == TESSERA_CALL_RELEASE) || (type == TESSERA_CALL_REMEMBER)) ? 1ULL : 0ULL;
-    needed.heap += ((type == TESSERA_CALL_SUBMIT) || (type == TESSERA_CALL_RELEASE) || (type == TESSERA_CALL_IDLE))
+    needed.heap += ((type == TESSERA_CALL_SUBMIT) || (type == TESSERA_CALL_OVERRIDE) ||
+                    (type == TESSERA_CALL_RELEASE) || (type == TESSERA_CALL_IDLE))
                        ? 1ULL
                        : ((type == TESSERA_CALL_ADMIT) ? ledger->job_count : 0ULL);
     return needed;
@@ -269,13 +271,16 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
                                      unsigned long long *identity, TesseraEvent *event)
 {
     *event = tessera_core_event(TESSERA_EVENT_NONE, 0ULL, 0ULL, 0ULL);
-    if ((request->declared == 0ULL) || (request->device >= TESSERA_LEDGER_DEVICES) ||
-        (ledger->job_count >= ledger->job_capacity))
+    // A declaration of 0 is a job whose process already holds all that it needs. Its whole need is its located bytes
+    if ((request->device >= TESSERA_LEDGER_DEVICES) || (ledger->job_count >= ledger->job_capacity))
     {
         return 0;
     }
     const TesseraHistory *const previous = tessera_core_history(ledger, &request->owner, &request->signum);
-    const int over = (previous != NULL) && (request->declared > previous->peak) && (request->override_budget == 0u);
+    // The recorded peak is the whole use of the job's process. The budget therefore weighs the whole need of the job,
+    // what its process holds and its declaration, as tessera_core_wants does
+    const unsigned long long whole = tessera_core_sum(request->located, request->declared);
+    const int over = (previous != NULL) && (whole > previous->peak) && (request->override_budget == 0u);
     TesseraJob *const job = &ledger->jobs[ledger->job_count];
     job->identity = ledger->next_identity;
     job->request = *request;
@@ -288,27 +293,37 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     job->started = 0ULL;
     job->expected_end = 0ULL;
     job->grace_until = over ? tessera_core_sum(now, request->grace_microseconds) : 0ULL;
-    job->next_sweep = 0ULL;
+    // A job over its budget waits for the override until its grace time ends. A job that waits gets its first sweep,
+    // and each sweep runs a pass over a device that the daemon measures again
+    job->next_sweep = over ? 0ULL : tessera_core_sum(now, request->sweep_microseconds);
     job->lent = 0ULL;
-    if (over && !tessera_core_heap_push(ledger, job->grace_until, job->identity, TESSERA_EVENT_LOST))
+    if (!tessera_core_heap_push(ledger, over ? job->grace_until : job->next_sweep, job->identity,
+                                over ? TESSERA_EVENT_LOST : TESSERA_EVENT_SWEEP))
     {
         return 0;
     }
     ledger->job_count += 1ULL;
     ledger->next_identity += 1ULL;
     *identity = job->identity;
-    *event = tessera_core_event(over ? TESSERA_EVENT_OVER_BUDGET : TESSERA_EVENT_NONE, job->identity, request->declared,
+    *event = tessera_core_event(over ? TESSERA_EVENT_OVER_BUDGET : TESSERA_EVENT_NONE, job->identity, whole,
                                 (previous != NULL) ? previous->peak : 0ULL);
     return 1;
 }
 
-TESSERA_CORE int tessera_core_override(const TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
+TESSERA_CORE int tessera_core_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     TesseraJob *const job = tessera_core_find(ledger, identity);
     if ((job == NULL) || (job->state != TESSERA_JOB_OVER_BUDGET) || (now > job->grace_until))
     {
         return 0;
     }
+    // the job that now waits gets its first sweep, as a job that waits from its submit does
+    const unsigned long long next_sweep = tessera_core_sum(now, job->request.sweep_microseconds);
+    if (!tessera_core_heap_push(ledger, next_sweep, job->identity, TESSERA_EVENT_SWEEP))
+    {
+        return 0;
+    }
+    job->next_sweep = next_sweep;
     job->state = TESSERA_JOB_WAITING;
     job->request.override_budget = 1u;
     return 1;

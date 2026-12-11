@@ -16,6 +16,10 @@
 
 #define MEASURE_TEST_BYTES (256ULL << 20u)
 
+// The pool of the device that the test defines, twice the default. The test takes one cell of the whole default, and
+// the pool's own records need room beside that cell
+extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+
 static unsigned long long measure_test_self(void)
 {
 #if defined(_WIN32)
@@ -137,7 +141,7 @@ int program_main(int word_count, char **words)
     const int read_device = tessera_measure_device(measure, &capacity, &in_use_before);
     failed += (read_device && (capacity >= properties.memory_bytes) && (in_use_before <= capacity)) ? 0ULL : 1ULL;
     cases += 1ULL;
-    // under WSL no pid is read from outside: this process reads itself, as a job's client does there
+    // under WSL the daemon reads no pid from outside: this process reads itself, as a job's client does there
     const int reported = tessera_measure_reported(measure) && tessera_self_paravirtual();
     failed += (tessera_measure_reported(measure) == tessera_self_paravirtual()) ? 0ULL : 1ULL;
     cases += 1ULL;
@@ -154,13 +158,19 @@ int program_main(int word_count, char **words)
                                     : tessera_measure_process(measure, measure_test_self(), &used_after);
     unsigned long long in_use_after = 0ULL;
     const int read_device_after = tessera_measure_device(measure, &capacity, &in_use_after);
-    failed += (read_before && read_after && touched && (used_after >= used_before + MEASURE_TEST_BYTES)) ? 0ULL : 1ULL;
+    // The process takes its whole pool one time, before the first read. The measure reads that pool in the process's
+    // bytes. A take comes from inside the pool. Thus the bytes of the process do not grow by the take
+    failed += (read_before && read_after && touched && (used_before >= g_device_pool_bytes) &&
+               (used_after < used_before + MEASURE_TEST_BYTES))
+                  ? 0ULL
+                  : 1ULL;
     cases += 1ULL;
-    failed += (read_device_after && (in_use_after >= in_use_before + MEASURE_TEST_BYTES)) ? 0ULL : 1ULL;
+    // the use of the device includes the pool that this process holds
+    failed += (read_device_after && (in_use_before >= used_before)) ? 0ULL : 1ULL;
     cases += 1ULL;
     unsigned long long used_other = 0ULL;
     const int read_other = tessera_measure_process(measure, 0xFFFFFFF0ULL, &used_other);
-    // a pid with no device work reads 0; under WSL no pid is read from outside at all
+    // a pid with no device work reads 0; under WSL the daemon reads no pid from outside at all
     failed += ((reported ? !read_other : read_other) && (used_other == 0ULL)) ? 0ULL : 1ULL;
     cases += 1ULL;
     // the runtime's byte count is a size_t, which fits in an unsigned long long

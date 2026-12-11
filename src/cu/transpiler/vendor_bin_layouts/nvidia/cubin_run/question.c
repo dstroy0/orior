@@ -429,13 +429,19 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
             }
             return 2;
         }
+        // the process is one job on the tessera daemon from here to its end. The facts above took the device storage,
+        // and the daemon counts it as located. A job that the daemon refuses stops the run, and the note gives why
+        if (!cubin_run_job_admitted())
+        {
+            return 2;
+        }
         // the fault telemetry of the part, opened beside the platform, for rule 8 to read after each launch. Where it
         // is not there, a run goes on under rule 7 alone, and prints the warning
         cubin_run_telemetry_open();
         s_driver_opened = 1;
     }
     unsigned long long nanoseconds = 0ULL;
-    const CubinRunStatus status = cubin_run_launch(kernel, size, &shape, launches, &nanoseconds);
+    const CubinRunStatus status = cubin_run_launch(kernel, &shape, launches, &nanoseconds);
     if (status != 0)
     {
         const char *name = NULL;

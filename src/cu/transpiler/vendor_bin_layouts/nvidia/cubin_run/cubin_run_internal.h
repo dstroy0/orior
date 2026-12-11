@@ -214,15 +214,14 @@ int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int pr
 int cubin_run_telemetry_open(void);
 void cubin_run_telemetry_drain(void);
 int cubin_run_telemetry_faulted(CubinRunStatus status);
-// The launch as a job on the tessera daemon of the part (job.c): 1 where the daemon admitted the job, else 0. The job
-// declares `declared` bytes, and its signum is the hash of `container_size` bytes of `container`. The release gives
-// the job of the launch back, and does nothing where no job is under way
-int cubin_run_job_admitted(const unsigned char *container, unsigned long long container_size,
-                           unsigned long long declared);
+// The process as one job on the tessera daemon of the part (job.c). The return is 1 where the daemon admitted the job.
+// Else it is 0, and a note gives the cause. The first call submits the job, and each later call finds it admitted. The
+// release gives the job back at the end of the process, and does nothing where no job is under way
+int cubin_run_job_admitted(void);
 void cubin_run_job_released(void);
 
-CubinRunStatus cubin_run_launch(const char *kernel, unsigned long long container_size, const CubinRunShape *shape,
-                                unsigned int launches, unsigned long long *nanoseconds);
+CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
+                                unsigned long long *nanoseconds);
 void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
 void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,
                            const CubinRunShape *shape, unsigned int verdict, unsigned long long at);

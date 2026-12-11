@@ -135,6 +135,21 @@ TESSERA_CORE unsigned long long tessera_core_lendable(const TesseraLedger *ledge
     return (room < needs) ? room : needs;
 }
 
+// Each job that a pass refused, out of the ledger, and the count of the pass's events. A job leaves the ledger only
+// after the pass, since the pass walks the queue in place. The release of the last job starts the idle time
+TESSERA_CORE unsigned long long tessera_core_refused_removed(TesseraLedger *ledger, unsigned long long now,
+                                                             const TesseraEvent *events, unsigned long long made)
+{
+    for (unsigned long long at = 0ULL; at < made; at += 1ULL)
+    {
+        if (events[at].type == TESSERA_EVENT_REFUSED)
+        {
+            (void)tessera_core_release(ledger, events[at].identity, now, 0);
+        }
+    }
+    return made;
+}
+
 // the place of a device in one pass of admission
 #define TESSERA_CORE_OPEN 0u
 #define TESSERA_CORE_HELD 1u
@@ -144,9 +159,13 @@ TESSERA_CORE unsigned long long tessera_core_lendable(const TesseraLedger *ledge
 // is what must fit the device's headroom. On an open device each job that waits and fits starts. The first job that
 // does not fit holds its device.
 //
+// The pass refuses a job that needs more than the measured capacity of its device. The bytes that its process
+// already holds count in that need. The jobs behind it go on, and each refused job leaves the ledger after the pass.
+// A job that memory outside the ledger blocks waits, and its sweep runs the next pass.
+//
 // Behind that job, only a job with a tracked run starts. It must end before the first job's room frees, or fit in what
-// is spare then. A device whose running jobs never free that room shuts for the pass. A job that holds one device holds
-// back no job of another device
+// is spare then. A device whose running jobs have no tracked end for that room shuts for the pass. A job that holds
+// one device holds back no job of another device
 TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsigned long long now, TesseraEvent *events,
                                                    unsigned long long start_limit)
 {
@@ -164,8 +183,7 @@ TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsign
     {
         TesseraJob *const job = &ledger->jobs[at];
         const unsigned int device = job->request.device;
-        if ((job->state != TESSERA_JOB_WAITING) || (device >= TESSERA_LEDGER_DEVICES) ||
-            (place[device] == TESSERA_CORE_SHUT))
+        if ((job->state != TESSERA_JOB_WAITING) || (device >= TESSERA_LEDGER_DEVICES))
         {
             continue;
         }
@@ -175,13 +193,27 @@ TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsign
         const long long headroom = tessera_core_headroom(ledger, device);
         // the needed bytes are a device's bytes, below two to the sixty-third
         const int fits = (long long)rest <= headroom;
+        // the room is the device's whole capacity less what the job's process already holds on it
+        const unsigned long long capacity = ledger->capacity[device];
+        const unsigned long long located = job->request.located;
+        const unsigned long long room = (located < capacity) ? (capacity - located) : 0ULL;
+        if (!fits && (capacity != 0ULL) && (rest > room))
+        {
+            events[made] = tessera_core_event(TESSERA_EVENT_REFUSED, job->identity, rest, room);
+            made += 1ULL;
+            continue;
+        }
+        if (place[device] == TESSERA_CORE_SHUT)
+        {
+            continue;
+        }
         if (place[device] == TESSERA_CORE_OPEN)
         {
             if (fits)
             {
                 if (!tessera_core_start(ledger, job, now, &events[made]))
                 {
-                    return made;
+                    return tessera_core_refused_removed(ledger, now, events, made);
                 }
                 job->lent = lent;
                 made += 1ULL;
@@ -206,12 +238,12 @@ TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsign
         spare[device] -= (!before_shadow) ? rest : 0ULL;
         if (!tessera_core_start(ledger, job, now, &events[made]))
         {
-            return made;
+            return tessera_core_refused_removed(ledger, now, events, made);
         }
         job->lent = lent;
         made += 1ULL;
     }
-    return made;
+    return tessera_core_refused_removed(ledger, now, events, made);
 }
 
 TESSERA_CORE int tessera_core_next(const TesseraLedger *ledger, TesseraDeadline *root)
@@ -246,7 +278,11 @@ TESSERA_CORE int tessera_core_fire(TesseraLedger *ledger, unsigned long long now
         {
             continue;
         }
-        if ((due.type == TESSERA_EVENT_SWEEP) && (job->state == TESSERA_JOB_RUNNING) && (job->next_sweep == due.when))
+        // a running job's sweep measures its process. The sweep of a job that waits runs a pass, and the daemon
+        // measures the device again first. That pass admits the job where memory outside the ledger came free
+        if ((due.type == TESSERA_EVENT_SWEEP) &&
+            ((job->state == TESSERA_JOB_RUNNING) || (job->state == TESSERA_JOB_WAITING)) &&
+            (job->next_sweep == due.when))
         {
             job->next_sweep = tessera_core_sum(due.when, job->request.sweep_microseconds);
             event->type = TESSERA_EVENT_SWEEP;

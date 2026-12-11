@@ -25,15 +25,19 @@ extern "C"
         TESSERA_EVENT_GREW = 3,
         TESSERA_EVENT_LOST = 4,
         TESSERA_EVENT_SWEEP = 5,
-        TESSERA_EVENT_IDLE = 6
+        TESSERA_EVENT_IDLE = 6,
+        // the job needs more than the whole device. Its bytes are the bytes that it needs, and its measured bytes are
+        // the device's capacity less what its process already holds there
+        TESSERA_EVENT_REFUSED = 7
     } TesseraEventType;
 
 // the max devices that one ledger gates: the host's processors, and every GPU of the system
 #define TESSERA_LEDGER_DEVICES 17u
 
     // A job as it requests. `device` is the ledger's index of the device that it runs on. `declared` is the bytes the
-    // job states it will take there. `located` is the bytes its process already allocated on the device as it
-    // requests, as the daemon measures them. They hold its CUDA context and what it kept from an earlier job.
+    // job states it will take there, 0 where its process already holds all that it needs. `located` is the bytes its
+    // process already allocated on the device as it requests, as the daemon measures them. They hold its CUDA context
+    // and what it kept from an earlier job.
     //
     // The job's whole declaration is the two together, and the device's measured use already counts the located
     // bytes. `parent` is the running job of an ancestor process on the same device, 0 for none. The job draws on that
@@ -162,7 +166,7 @@ extern "C"
 
     // the answer of a call:
     //
-    // - what the ledger function returned (for ADMIT, the jobs that it started)
+    // - what the ledger function returned (for ADMIT, the jobs that it started and the jobs that it refused)
     // - 1 where the ledger had no room for the max that the call could add, and nothing changed
     // - the identity that a submit gave, and the headroom after the call
     // - the deadline due first (NEXT), and the events that the call made
@@ -190,7 +194,7 @@ extern "C"
     int tessera_ledger_submit(TesseraLedger *ledger, const TesseraJobRequest *request, unsigned long long now,
                               unsigned long long *identity, TesseraEvent *event);
 
-    int tessera_ledger_override(const TesseraLedger *ledger, unsigned long long identity, unsigned long long now);
+    int tessera_ledger_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now);
 
     int tessera_ledger_measure(const TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
                                TesseraEvent *event);

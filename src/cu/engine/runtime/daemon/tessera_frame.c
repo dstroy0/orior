@@ -63,7 +63,7 @@ static unsigned long long tessera_get_long(const unsigned char *bytes, unsigned 
 static int tessera_type_known(unsigned int type)
 {
     return ((type >= TESSERA_REQUEST_SUBMIT) && (type <= TESSERA_REQUEST_MEASURED)) ||
-           ((type >= TESSERA_NOTICE_ADMITTED) && (type <= TESSERA_NOTICE_ERROR));
+           ((type >= TESSERA_NOTICE_ADMITTED) && (type <= TESSERA_NOTICE_REFUSED));
 }
 
 int tessera_frame_pack(const TesseraFrame *frame, unsigned char bytes[TESSERA_FRAME_BYTES])
