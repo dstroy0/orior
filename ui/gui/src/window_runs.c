@@ -348,6 +348,8 @@ int window_view_run(const GuiWindowCtx *args)
         const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
                                   .on = !window->frame.toolbar_hidden);
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        // the reader's toolbar row shows and hides with the bar's tools
+        EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
         // a slide under way takes stages made from the frame as it is now
         window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");

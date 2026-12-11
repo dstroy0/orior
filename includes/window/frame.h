@@ -29,6 +29,8 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 //   - how far their row ends from the right end of the bar. That is the gap of the frame, and the right edge of the
 //     close control is then on the right edge of the work.
 #define GUI_TOP_MENU_HEIGHT 42
+// the height of the reader's toolbar row under the bar's titles, in the pixels of the page
+#define GUI_READER_BAR_HEIGHT 32
 #define GUI_STATUS_HEIGHT 22
 #define GUI_SIDE_MENU_WIDTH 47
 #define GUI_FRAME_GAP 8
@@ -202,6 +204,8 @@ typedef struct
 //   - whether the side at the right shows, with its rectangle left of the definitions' column. It has no width while
 //     it does not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
+//   - whether the reader's toolbar shows, a row under the bar's titles, with its rectangle. The bar then slides as
+//     the titles' row and the toolbar's row together. The row has no height while it does not show.
 //   - whether the frame hides the controls, as the system's title bar holds its own. A hidden control has no width
 //     and no pane, and no point is on it. The bar's tools then go to the right end of the bar.
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
@@ -231,6 +235,8 @@ typedef struct
     int right_displayed;
     GuiRect right;
     int toolbar_hidden;
+    int reader_bar_shown;
+    GuiRect reader_bar;
     int controls_hidden;
     unsigned int strip_hidden;
     int solo;
@@ -314,6 +320,8 @@ void gui_frame_right(const GuiFrameDisplayedCfg *args);
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with the window's controls shown where `displayed` is 1, else hidden
 void gui_frame_controls(const GuiFrameDisplayedCfg *args);
+// the parts positioned again with the reader's toolbar row shown under the bar's titles where `displayed` is 1
+void gui_frame_reader_bar(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with the tabs down the side where `displayed` is 1, else in the row above the editor
 void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
@@ -393,11 +401,12 @@ typedef struct
     void (*right)(const GuiFrameDisplayedCfg *args);
     void (*toolbar)(const GuiFrameDisplayedCfg *args);
     void (*controls)(const GuiFrameDisplayedCfg *args);
+    void (*reader_bar)(const GuiFrameDisplayedCfg *args);
     void (*tabs_down)(const GuiFrameDisplayedCfg *args);
     void (*solo)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, tabs_down,
-                   solo);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls,
+                   reader_bar, tabs_down, solo);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
@@ -407,6 +416,7 @@ EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .right = gui_frame_right,
     .toolbar = gui_frame_toolbar,
     .controls = gui_frame_controls,
+    .reader_bar = gui_frame_reader_bar,
     .tabs_down = gui_frame_tabs_down,
     .solo = gui_frame_solo,
 };

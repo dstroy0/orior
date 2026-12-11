@@ -20,6 +20,7 @@
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/pool.h"
+#include "../../cli/src/command_line/reader_menus.h"
 #include "../../cli/src/comms/comms.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -70,6 +71,7 @@
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
+#include "reader_bar.h"
 #include "reviewview.h"
 #include "run.h"
 #include "runs.h"
@@ -438,6 +440,8 @@ void window_menus_fill(const char *name);
 int window_name_among(const GuiWindowCtx *args);
 int window_item_disabled(const CliItem *item);
 int window_item_checked(const CliItem *item);
+void window_reader_menus_read(const GuiWindowCtx *args);
+void window_reader_bar_follow(const GuiWindowCtx *args);
 unsigned int window_tab_at(const GuiWindowCtx *args);
 void window_clipboard_put(const GuiWindowCtx *args);
 int window_row_folder(const GuiWindowCtx *args);

@@ -179,6 +179,19 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         window->buttons_moving = 1;
         EMBED_CALL(window_bar_tool_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         break;
+    case CLI_HIT_READER_TOOL: {
+        // the reader's button runs its item as a menu's row does, where the reader can choose it now
+        CliItem item;
+        const char *icon = NULL;
+        if (EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = hit->index, .item = &item,
+                       .icon_out = &icon) &&
+            !item.line && !window_item_disabled(&item))
+        {
+            EMBED_CALL(window_menu_chosen, GuiWindowCtx, .window = window, .item = &item, .on = 1);
+        }
+        window->pending = 1;
+        break;
+    }
     case CLI_HIT_PANE_ACTION:
     case CLI_HIT_FOOT_ACTION:
     case CLI_HIT_RIGHT_ACTION: {
@@ -1078,6 +1091,19 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         keys = g_gui_top_menu_tools[hit->index].keys;
         anchor = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = hit->index);
     }
+    else if (hit->hit == CLI_HIT_READER_TOOL)
+    {
+        // the reader's button's label and keys, whose texts last while the reader's menus do
+        CliItem item;
+        const char *icon = NULL;
+        if (EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = hit->index, .item = &item,
+                       .icon_out = &icon))
+        {
+            label = item.label;
+            keys = item.keys;
+            anchor = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = hit->index);
+        }
+    }
     else if (control < GUI_CONTROLS)
     {
         label = cli_message(s_control_labels[control]);
@@ -1295,6 +1321,13 @@ static void window_move(const GuiInputHandlerCfg *args)
         window->top_menu_tool_pointed = top_menu_tool;
         window->pending = 1;
     }
+    // and so does the reader's toolbar's button. Its index is a button among the items, which an int counts
+    const int reader_tool = (moved.hit == CLI_HIT_READER_TOOL) ? (int)moved.index : -1;
+    if (reader_tool != window->reader_bar_pointed)
+    {
+        window->reader_bar_pointed = reader_tool;
+        window->pending = 1;
+    }
     // the menus mark the title or the row the pointer moved onto
     if (moved.hit == CLI_HIT_MENU_TITLE)
     {
@@ -1438,6 +1471,8 @@ static void window_blur(const GuiInputHandlerCfg *args)
 // On the main window, the caret's blink begins again after the input rest.
 static void window_focus(const GuiInputHandlerCfg *args)
 {
+    // the reader can change menus.json while the window is in the back
+    EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = args->window);
     args->window->blurred = 0;
     args->window->caret_blink_start_ms = cli_clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
     args->window->preferences.focused = 0;

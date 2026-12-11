@@ -71,6 +71,8 @@
 #define CLI_HIT_RIGHT_ACTION 40u
 // the label of a group of the tabs, `index` the group's first tab
 #define CLI_HIT_TAB_GROUP 41u
+// a button of the reader's toolbar, `index` its item
+#define CLI_HIT_READER_TOOL 42u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct

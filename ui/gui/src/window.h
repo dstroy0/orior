@@ -58,7 +58,7 @@ typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 // each open menu and the eye. Then the milliseconds of one refresh of a monitor before the system sends its own. Last,
 // the
 #define GUI_BORDER 5
-#define GUI_WINDOW_HIT_CLIENTS (GUI_MENUBAR_TITLES + GUI_MENU_LEVELS + 1u + GUI_TOP_MENU_TOOLS)
+#define GUI_WINDOW_HIT_CLIENTS (GUI_MENUBAR_TITLES + GUI_MENU_LEVELS + 1u + GUI_TOP_MENU_TOOLS + 1u)
 #define GUI_VIEW_FRAME_MS 17u
 // The least milliseconds between two releases of the cellblock's free pages to the system, on ticks that run for other
 // reasons. Then the bytes of the RAM readout's last digit, a tenth of a megabyte
@@ -185,6 +185,8 @@ typedef struct GuiWindow
     GuiMenubar menubar;
     GuiSideMenu side_menu;
     unsigned int top_menu_tool_pointed;
+    // the button of the reader's toolbar that the pointer is on, -1 for none
+    int reader_bar_pointed;
     GuiSides sides;
     GuiDocks docks;
     GuiPane panes[GUI_PANE_TOOLS];

@@ -60,6 +60,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
     EMBED_CALL(gui_side_menu_table.init, GuiSideMenuInitCfg, .side_menu = &args->window->side_menu);
     args->window->top_menu_tool_pointed = GUI_TOP_MENU_TOOL_NONE;
+    args->window->reader_bar_pointed = -1;
     EMBED_CALL(gui_sides.init, GuiSidesCfg, .sides = &args->window->sides);
     EMBED_CALL(gui_docks.init, GuiDocksCfg, .docks = &args->window->docks);
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &args->window->icons);

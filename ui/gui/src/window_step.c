@@ -329,6 +329,7 @@ static void window_start_called(const GuiWindowCfg *args)
     (void)EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
     cli_menus_answers(&(CliMenusOpenCfg){
         .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
+    EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = window);
     cli_servers_problems_begin(args->woken);
     EMBED_CALL(cli_scripts_window.begin, CliScriptsWindowCfg, .woken = args->woken);
     EMBED_CALL(cli_notebook_cells_step.begin, CliNotebookCellsStepCfg, .woken = args->woken);
@@ -1168,6 +1169,8 @@ static void window_draw_called(const GuiWindowCfg *args)
                .unread = (cli_notices_waiting() != 0u) || cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}));
     EMBED_CALL(gui_controls_raster.draw, GuiControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &args->window->controls_buttons, .time_ms = cli_clock_milliseconds());
+    EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .glyphs = &args->window->glyphs,
+               .icons = &args->window->icons, .palette = palette, .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
     const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
@@ -1303,6 +1306,9 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
         hits->client[clients] = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = at);
         clients += 1u;
     }
+    // the reader's toolbar row is the client's, its buttons and the room between them
+    hits->client[clients] = frame->reader_bar;
+    clients += 1u;
     hits->clients = clients;
     hits->caption = frame->top_menu;
     // The system's title bar moves the window, and the system's frame sizes it. The window's own row and edges are

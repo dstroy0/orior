@@ -3,6 +3,7 @@
 // commands_menus.c: the menus open in the window. It holds their levels and rows, and the presses and the moves of
 // the pointer on them. It also holds the menus of their own rows, and the keys that open and choose their items.
 #include "commands_internal.h"
+#include "reader_menus.h"
 
 // the menus open, which only the jobs of the menus read and write
 static CliMenusOpen s_menus_open = {.open = -1};
@@ -237,6 +238,11 @@ int cli_menus_checked(const CliMenusCfg *args)
 static unsigned int cli_menu_titles_run(void)
 {
     unsigned int count = 0u;
+    // the reader's menus.json sets the bar's titles out where it has menus or hides some
+    if (cli_reader_titles(&(CliReaderMenusCfg){.count_out = &count}))
+    {
+        return count;
+    }
     for (unsigned int at = 0u; at < g_commands_menus; at += 1u)
     {
         count += cli_menu_displayed(&(CliMenusCfg){.menu = at}) ? 1u : 0u;
@@ -266,6 +272,11 @@ unsigned int cli_menu_titles(void)
 static unsigned int cli_menu_title_menu_run(const CliMenusCfg *args)
 {
     unsigned int seen = 0u;
+    unsigned int titles = 0u;
+    if (cli_reader_titles(&(CliReaderMenusCfg){.count_out = &titles}))
+    {
+        return cli_reader_title_menu(&(CliReaderMenusCfg){.at = args->at});
+    }
     for (unsigned int menu = 0u; menu < g_commands_menus; menu += 1u)
     {
         if (cli_menu_displayed(&(CliMenusCfg){.menu = menu}))
@@ -302,6 +313,10 @@ unsigned int cli_menu_title_menu(const CliMenusCfg *args)
 
 static const char *cli_menu_title_text_run(const CliMenusCfg *args)
 {
+    if ((args->menu & CLI_MENUS_READER) != 0u)
+    {
+        return cli_reader_title_text(&(CliReaderMenusCfg){.menu = args->menu});
+    }
     if (args->menu >= g_commands_menus)
     {
         return "";
@@ -339,6 +354,11 @@ const char *cli_menu_title_text(const CliMenusCfg *args)
 // when the menu opens. The code reads it into `item`, where `item` is not NULL. Returns 1, or 0 past them
 static int commands_list_row(const CommandsCtx *args)
 {
+    // a list of the reader's shows each of its rows
+    if ((args->list & CLI_MENUS_READER) != 0u)
+    {
+        return cli_reader_list_row(&(CliReaderMenusCfg){.list = args->list, .at = args->at, .item = args->item});
+    }
     unsigned int seen = 0u;
     unsigned int token = args->list + 1u;
     for (unsigned int each = 0u; (args->list != 0u) && (each < g_commands_tokens[args->list].count); each += 1u)
@@ -373,7 +393,9 @@ static int commands_list_row(const CommandsCtx *args)
 static const char *commands_list_fill(const CommandsCtx *args)
 {
     unsigned int token = args->list + 1u;
-    for (unsigned int each = 0u; (args->list != 0u) && (each < g_commands_tokens[args->list].count); each += 1u)
+    // a list of the reader's has no row that the window fills
+    const int own = (args->list != 0u) && ((args->list & CLI_MENUS_READER) == 0u);
+    for (unsigned int each = 0u; own && (each < g_commands_tokens[args->list].count); each += 1u)
     {
         const char *const name = (g_commands_tokens[token].type == CFG_JSON_OBJECT)
                                      ? EMBED_CALL(cli_member_string, CommandsCtx, .object = token, .name = "fill")

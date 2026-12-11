@@ -19,6 +19,7 @@
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
+#include "../../../../../ui/cli/src/command_line/reader_menus.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
 #include "../../../../../ui/cli/src/databases/db_pane.h"
@@ -39,6 +40,7 @@
 #include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/cli/src/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
+#include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
@@ -2681,6 +2683,139 @@ static void side_tabs_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// the bar's title `at` and its menu's list
+static const char *bar_title(unsigned int at)
+{
+    return cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
+}
+
+// the bar's title named `title`, the count of the titles where none is
+static unsigned int bar_title_at(const char *title)
+{
+    const unsigned int titles = cli_menu_titles();
+    for (unsigned int at = 0u; at < titles; at += 1u)
+    {
+        if (same(bar_title(at), title))
+        {
+            return at;
+        }
+    }
+    return titles;
+}
+
+// orior's menus.json written to read `text`, or taken away where `text` is NULL, and read again by the window
+static void reader_menus_written(const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)cli_path_err_msg_type_internal.home_menus(&(CliPathErrMsgTypeCtx){.path_out = path, .err_msg = &err_msg});
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+    if (text != NULL)
+    {
+        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = text,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), .fresh = 1);
+    }
+    // the window reads the file again as it comes back to the front
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
+    stepped();
+}
+
+// The reader's menus.json. A menu with the title of one of orior's takes its place, and `hide` takes Run away. The
+// reader's other menu goes before Help. Its rows are a command under its own label, a line, a command under the
+// reader's label, and a list. In the list, a command that the catalog has not says so, and the reader cannot choose
+// it. The toolbar holds its item with its icon.
+//
+// A file that is no JSON says why, and orior's menus stay. With no file, orior's menus are back. File, Menus and
+// Toolbar makes the file with its note and opens it in a tab
+static void reader_menus_checked(void)
+{
+    const unsigned int before = cli_menu_titles();
+    const unsigned int help_before = bar_title_at("Help");
+    reader_menus_written("{\"menus\": [{\"title\": \"Mine\", \"items\": [\"about\", \"-\", {\"label\": \"Keys Here\", "
+                         "\"command\": \"keys\"}, {\"label\": \"More\", \"items\": [\"no-such-command\"]}]}, "
+                         "{\"title\": \"Edit\", \"items\": [\"undo\"]}], \"hide\": [\"Run\"], \"toolbar\": "
+                         "[{\"command\": \"save\", \"icon\": \"S\"}]}");
+    const unsigned int mine = bar_title_at("Mine");
+    const unsigned int edit = bar_title_at("Edit");
+    cli_check((cli_menu_titles() == before) && (bar_title_at("Run") == before) && (mine + 1u == bar_title_at("Help")) &&
+                  (bar_title_at("Help") == help_before) && (edit < mine),
+              "the reader's menu goes before Help, Edit stays in its place, and Run is hidden");
+    cli_menus_title_open(&(CliMenusCfg){.at = edit});
+    CliItem row;
+    cli_check((cli_menus_level_rows(&(CliMenusCfg){.level = 0u}) == 1u) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &row}) && same(row.command, "undo"),
+              "the reader's Edit holds its own rows alone");
+    cli_menus_title_open(&(CliMenusCfg){.at = mine});
+    CliItem first;
+    CliItem line;
+    CliItem keyed;
+    CliItem list;
+    cli_check((cli_menus_level_rows(&(CliMenusCfg){.level = 0u}) == 4u) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &first}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 1u, .item = &line}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 2u, .item = &keyed}) &&
+                  cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 3u, .item = &list}) &&
+                  same(first.command, "about") && (first.label[0] != '\0') && line.line &&
+                  same(keyed.command, "keys") && same(keyed.label, "Keys Here") && same(list.label, "More") &&
+                  (list.list != 0u),
+              "the reader's menu holds a command, a line, a command under the reader's label and a list");
+    cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = 3u});
+    CliItem unknown;
+    cli_check((cli_menus_levels() == 2u) && cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 0u, .item = &unknown}) &&
+                  same(unknown.label, "no-such-command: no such command") &&
+                  cli_menus_disabled(&(CliMenusCfg){.rows = &unknown}),
+              "a command that the catalog has not says so, and the reader cannot choose it");
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    CliItem tool;
+    const char *icon = NULL;
+    cli_check((EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 1u) &&
+                  EMBED_CALL(cli_reader_menus.toolbar_item, CliReaderMenusCfg, .at = 0u, .item = &tool,
+                             .icon_out = &icon) &&
+                  same(tool.command, "save") && same(icon, "S"),
+              "the toolbar holds its item with its icon");
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(frame->reader_bar_shown && (frame->reader_bar.height > 0) &&
+                  (frame->reader_bar.y == frame->top_menu.y + frame->top_menu.height) &&
+                  (frame->work.y >= frame->reader_bar.y + frame->reader_bar.height),
+              "the toolbar's row shows under the bar's titles, and the work starts under it");
+    const GuiRect button = EMBED_CALL(gui_reader_bar.button, GuiReaderBarCfg, .frame = frame, .at = 0u);
+    cli_check((button.width > 0) && (EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = frame,
+                                                .x = button.x + (button.width / 2),
+                                                .y = button.y + (button.height / 2)) == 0u),
+              "a press on the row's button finds its item");
+    cli_check(asked("toolbar", "off") && !frame->reader_bar_shown && (frame->reader_bar.height == 0) &&
+                  asked("toolbar", "on") && frame->reader_bar_shown,
+              "View, Toolbar hides the row and shows it again");
+    reader_menus_written("{\"menus\": [");
+    cli_check(cli_notice_failed(), "a file that is no JSON says why");
+    cli_check((bar_title_at("Run") < cli_menu_titles()) && (bar_title_at("Mine") == cli_menu_titles()),
+              "and orior's menus stay");
+    reader_menus_written(NULL);
+    cli_check((cli_menu_titles() == before) && (bar_title_at("Run") < before) &&
+                  (EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u) == 0u) &&
+                  !frame->reader_bar_shown,
+              "with no file, orior's menus are back and the toolbar's row goes");
+    // the file that File, Menus and Toolbar opens in the reader's own program, which a check does not start
+    char path[CLI_PATH_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long size = 0ULL;
+    const int made = EMBED_CALL(cli_reader_menus.file, CliReaderMenusCfg, .path_out = path, .err_msg = &err_msg);
+    const unsigned char *const bytes = made ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+                                                         .size_pointer = &size, .owner = g_checks_owner)
+                                            : NULL;
+    cli_check((bytes != NULL) &&
+                  (cellul.find(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = size, .other = "\"toolbar\"",
+                                                  .other_cap = 16ULL}) != NULL),
+              "the menus' file is made with its note and its parts");
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
+    reader_menus_written(NULL);
+}
+
 // The sticky rows stop short of the controls' pane. The check places the view inside a long function with the edges
 // claimed. A rest in the controls' corner brings the pane down over the editor's top corner. The pinned row's ground
 // ends before the border's bend round the pane.
@@ -4491,6 +4626,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"theme_image", theme_image_checked},
                                        {"groups", groups_checked},
                                        {"side_tabs", side_tabs_checked},
+                                       {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},

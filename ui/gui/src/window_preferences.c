@@ -1334,6 +1334,7 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame,
                    .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
+        EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FOCUS_FOLLOWS_KEY))
     {

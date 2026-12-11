@@ -1213,6 +1213,22 @@ int window_command_run(const GuiWindowCtx *args)
         // the definitions' column shown or taken away, as the bar's m does
         EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "reader-menus"))
+    {
+        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as the
+        // reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the front
+        char path[CLI_PATH_MAX_LEN];
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        ran = EMBED_CALL(cli_reader_menus.file, CliReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
+              EMBED_CALL(cli_path_err_msg_name_internal.home_reveal, CliPathErrMsgNameCtx, .path = path,
+                         .err_msg = &err_msg);
+        if (!ran && (mmgr_line_finish(&err_msg) != 0ULL))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone"))
     {
