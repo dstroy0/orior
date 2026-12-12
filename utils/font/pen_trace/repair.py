@@ -306,7 +306,15 @@ def edit(path, edits):
     # drop gives a glyph and the number of a piece of its own block. The piece and its edges go, and each later piece
     # takes the number before its own. At the end, the order of each changed glyph must hold each of its pieces
     # once. A component with a point past FRAME then takes a new place.
+    #
+    # The file holds only glyph blocks, as a seeded file does. A file with a locale layer is a refusal, because the
+    # write keeps only the head and the blocks.
     head, blocks = pen.read(path)
+    kept = len([line for line in head if line.strip()])
+    kept += sum(1 + len([words for words in block["lines"] if words]) for block in blocks)
+    if kept != len([raw for raw in open(path, encoding="utf-8") if raw.strip()]):
+        raise SystemExit("%s has lines outside its glyph blocks. Edit a seeded file, then merge it with replace."
+                         % path)
     lines = {block["name"]: block["lines"] for block in blocks}
 
     def piece_of(name, number):
