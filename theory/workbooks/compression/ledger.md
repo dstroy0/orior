@@ -250,3 +250,21 @@ The samples are the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, seque
 | the frame before, through the tower's coarse floors | the frames, the split at each floor from 0 to 6 | the best, from floor 4, 5.0916 against 5.0942 | refuted: the coarse floors of a cell that moves hold little that the frame before knows |
 | the signal level as a context of the tower path, priced as F3 + counts | the frames, 8 bins of level | 0.17% fewer bits | refuted as a gain worth its tables: the bucket of the neighbors already follows the noise of each level |
 | a second estimate of each probability after the mix, 33 bins a context | the animation and the first 8 differences of each 1080p set | +0.02%, +0.09% and −0.14% | refuted: the mix is already near its contexts' bound |
+
+## The tower's wavelet
+
+The tower path lifted by four integer wavelets, each written as lifting steps in the form of the engine's TowerLiftingStep. The 5/3 written as steps gives the built-in 5/3's coefficients value for value. The tower path of kcr alone codes each set, each frame or photograph alone, and each reads back sample for sample.
+
+| tower path, bits a pixel | 5/3 | Haar, the S transform | 9/7-M | 13/7 | the best against the 5/3 |
+|---|---|---|---|---|---|
+| HeLa, the frames | 5.0942 | 5.3125 | 5.0682 | 5.0576 | −0.72% |
+| HeLa, the differences | 5.5832 | 5.7834 | 5.5591 | 5.5475 | −0.64% |
+| the nature film, the first 8 differences | 2.2170 | 2.4546 | 2.1752 | 2.1779 | −1.89% |
+| the drama, the first 8 differences | 3.9841 | 4.3909 | 3.8803 | 3.8835 | −2.61% |
+| the gray photographs at 8 bits | 3.3487 | 3.6814 | 3.2907 | 3.2743 | −2.22% |
+| the gray photographs at 16 bits, linear | 9.1981 | 9.5457 | 9.1891 | 9.1917 | −0.10% |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| a four-tap prediction in place of the 5/3's two taps | the six sets | 9/7-M or 13/7 is shorter on each, by 0.1% to 2.6% | measured: kcr_tower_ruleset gives both; on the drama's differences the tower with 9/7-M is 1.4% under kcr's plane path with JPEG XL's predictor |
+| Haar, the S transform | the six sets | 3.6% to 10.7% more bits than the 5/3 | refuted: the shortest filter loses on noise and on structure alike |

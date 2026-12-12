@@ -412,3 +412,37 @@ a second estimate of each probability after the mix, 33 bins a context & the ani
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The tower's wavelet}{The tower's wavelet}}
+
+The tower path lifted by four integer wavelets, each written as lifting steps in the form of the engine's TowerLiftingStep. The 5/3 written as steps gives the built-in 5/3's coefficients value for value. The tower path of kcr alone codes each set, each frame or photograph alone, and each reads back sample for sample.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2721\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1727\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1563\linewidth-2\tabcolsep\relax}}
+\toprule
+tower path, bits a pixel & 5/3 & Haar, the S transform & 9/7-M & 13/7 & the best against the 5/3 \\
+\midrule
+\endhead
+HeLa, the frames & 5.0942 & 5.3125 & 5.0682 & 5.0576 & −0.72\% \\
+HeLa, the differences & 5.5832 & 5.7834 & 5.5591 & 5.5475 & −0.64\% \\
+the nature film, the first 8 differences & 2.2170 & 2.4546 & 2.1752 & 2.1779 & −1.89\% \\
+the drama, the first 8 differences & 3.9841 & 4.3909 & 3.8803 & 3.8835 & −2.61\% \\
+the gray photographs at 8 bits & 3.3487 & 3.6814 & 3.2907 & 3.2743 & −2.22\% \\
+the gray photographs at 16 bits, linear & 9.1981 & 9.5457 & 9.1891 & 9.1917 & −0.10\% \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2337\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1598\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3936\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+a four-tap prediction in place of the 5/3's two taps & the six sets & 9/7-M or 13/7 is shorter on each, by 0.1\% to 2.6\% & measured: kcr\_\allowbreak{}tower\_\allowbreak{}ruleset gives both; on the drama's differences the tower with 9/7-M is 1.4\% under kcr's plane path with JPEG XL's predictor \\
+Haar, the S transform & the six sets & 3.6\% to 10.7\% more bits than the 5/3 & refuted: the shortest filter loses on noise and on structure alike \\
+\bottomrule
+\end{longtable}
+}
