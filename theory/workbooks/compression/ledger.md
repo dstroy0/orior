@@ -380,3 +380,23 @@ On the five sets that the harness coded, the build's sizes match the scratch bui
 | a fourth token model in the mix, of the far terms alone: the parent, the siblings and the lattice before | the same | 0.04% fewer bits on HeLa, 0.17% more on the animation, within 0.03% on the rest | refuted: the bucket's sum already carries the far terms |
 | groups of G frames lifted in time as one lattice, G of 1 to 16, the tower with 9/7-M or 13/7 | HeLa's frames 1 to 32, the animation's frames | HeLa: 5.0292 bits a pixel at G 1, 5.0194 at G 2, 5.0578 to 5.0783 at G 4 to 16; the animation's frames: 2.8328 at G 1 and 1.8796 at G 4, against 0.5618 for its differences | refuted: a sensor's shot noise does not repeat from frame to frame, and the decoded video's repeated frames code shorter as differences |
 | a least-squares predictor of 12 neighbors, its weights fitted to each whole frame after the fact, the residual coded by the plane path with no predictor | HeLa's frames 1 to 8, 8 differences of each 1080p film | 5.1480 bits a pixel on HeLa against the tower's 5.0234 on the same frames; 3.5641 and 3.9018 on the films' differences | refuted: one linear predictor for a whole frame is short of the tower on a sensor's frames and far short of it on decoded video |
+
+## The frames against their differences
+
+Each frame t of 1 to 32 codes two ways by select of the build of commit cbaa21f3a: the frame itself and its difference from frame t − 1. Each file reads back byte for byte. JPEG XL effort 9 codes the same frames as the harness runs it. The stream is bench_kcr's of commit e944c3ea7. It codes each frame as the frame or as its difference, the shorter, and it reads back byte for byte.
+
+| frames 1 to 32, bits a pixel | the differences, each alone | the frames, each alone | the shorter, frame by frame | the stream of commit e944c3ea7 | JPEG XL effort 9, the frames | JPEG XL effort 9, the differences |
+|---|---|---|---|---|---|---|
+| the nature film | 2.2467 | 1.9721 | 1.9120, 31 frames | 1.8992, 31 frames | 1.9309 | 2.2524 |
+| the drama | 4.1772 | 3.8236 | 3.8218, 31 frames | 3.8217, 31 frames | 3.9207 | 4.2913 |
+| HeLa | 5.5169 | 5.0294 | 5.0294, 32 frames | 5.0292, 32 frames | 5.1522 | 5.6747 |
+| the animation | 0.5618 | 2.2245 | 0.5618, 0 frames | 0.5540, 6 frames | 2.2627 | 0.5936 |
+
+Each count is of the frames that went as frames. The rest went as differences.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the frames against their differences | the four sets | the frames take 12.2% fewer bits on the nature film, 8.5% on the drama and 8.8% on HeLa; the differences take 75% fewer on the animation | measured: a difference holds two frames' noise, and only a scene that repeats codes shorter as one; the table's rows of differences measured the wrong form for the films |
+| the stream that chooses the form frame by frame | the same | 14.7% fewer bits than the stream of differences on the nature film, 8.5% on the drama, 8.8% on HeLa and 1.4% on the animation | measured: bench_kcr's stream takes it |
+| kcr against JPEG XL effort 9, each on the frames | the same | kcr's frames 2.1% over on the nature film, 2.5% under on the drama, 2.4% under on HeLa and 1.7% under on the animation; kcr's stream 1.6% under JPEG XL's frames on the nature film | measured: on the nature film's frames alone JPEG XL is ahead |
+| a predictor of 12 neighbors by NLMS, as one more subpredictor of the weighted predictor, steps of 2^-3 to 2^-5 | the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, 3 photographs at 8 bits and at 16 bits | 0.16% to 0.25% fewer bits on the animation, 0.13% to 0.15% more on the 16-bit photographs, within 0.05% on the rest | refuted |

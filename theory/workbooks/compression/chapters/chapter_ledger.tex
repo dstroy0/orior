@@ -638,3 +638,39 @@ a least-squares predictor of 12 neighbors, its weights fitted to each whole fram
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The frames against their differences}{The frames against their differences}}
+
+Each frame t of 1 to 32 codes two ways by select of the build of commit cbaa21f3a: the frame itself and its difference from frame t − 1. Each file reads back byte for byte. JPEG XL effort 9 codes the same frames as the harness runs it. The stream is bench\_\allowbreak{}kcr's of commit e944c3ea7. It codes each frame as the frame or as its difference, the shorter, and it reads back byte for byte.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1455\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1663\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1176\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1450\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1553\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1109\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1594\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 1 to 32, bits a pixel & the differences, each alone & the frames, each alone & the shorter, frame by frame & the stream of commit e944c3ea7 & JPEG XL effort 9, the frames & JPEG XL effort 9, the differences \\
+\midrule
+\endhead
+the nature film & 2.2467 & 1.9721 & 1.9120, 31 frames & 1.8992, 31 frames & 1.9309 & 2.2524 \\
+the drama & 4.1772 & 3.8236 & 3.8218, 31 frames & 3.8217, 31 frames & 3.9207 & 4.2913 \\
+HeLa & 5.5169 & 5.0294 & 5.0294, 32 frames & 5.0292, 32 frames & 5.1522 & 5.6747 \\
+the animation & 0.5618 & 2.2245 & 0.5618, 0 frames & 0.5540, 6 frames & 2.2627 & 0.5936 \\
+\bottomrule
+\end{longtable}
+}
+
+Each count is of the frames that went as frames. The rest went as differences.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2448\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2097\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3036\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2419\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the frames against their differences & the four sets & the frames take 12.2\% fewer bits on the nature film, 8.5\% on the drama and 8.8\% on HeLa; the differences take 75\% fewer on the animation & measured: a difference holds two frames' noise, and only a scene that repeats codes shorter as one; the table's rows of differences measured the wrong form for the films \\
+the stream that chooses the form frame by frame & the same & 14.7\% fewer bits than the stream of differences on the nature film, 8.5\% on the drama, 8.8\% on HeLa and 1.4\% on the animation & measured: bench\_\allowbreak{}kcr's stream takes it \\
+kcr against JPEG XL effort 9, each on the frames & the same & kcr's frames 2.1\% over on the nature film, 2.5\% under on the drama, 2.4\% under on HeLa and 1.7\% under on the animation; kcr's stream 1.6\% under JPEG XL's frames on the nature film & measured: on the nature film's frames alone JPEG XL is ahead \\
+a predictor of 12 neighbors by NLMS, as one more subpredictor of the weighted predictor, steps of 2\textasciicircum{}-3 to 2\textasciicircum{}-5 & the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, 3 photographs at 8 bits and at 16 bits & 0.16\% to 0.25\% fewer bits on the animation, 0.13\% to 0.15\% more on the 16-bit photographs, within 0.05\% on the rest & refuted \\
+\bottomrule
+\end{longtable}
+}
