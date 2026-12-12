@@ -623,14 +623,18 @@ gray photographs, 16 bits, linear & 9.0528 &  & 9.1002 & effort 7: 9.2610 \\
 
 {\footnotesize
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2038\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2282\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3181\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2499\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2519\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2237\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2733\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2511\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles \\
 \midrule
 \endhead
 the build, each frame alone & the eight sets & under JPEG XL on each: 0.25\% under effort 9 on the nature film, 2.7\% on the drama, 2.8\% on HeLa's differences, 3.1\% under effort 7 on HeLa's frames, 1.4\% to 2.3\% on the photographs & measured: the nature film, 0.30\% over effort 9 before, is now under it \\
 the build, the stream & the four sets of differences & 1.1\% under effort 9 on the nature film & measured \\
-each coder's model carried from the last frame that it coded, in the stream & the animation, HeLa's frames and differences & 0.75\%, 0.08\% and 0.12\% more bits; each stream read back & refuted: a model that starts each frame fresh codes shorter than one that carries the frame before \\
+each coder's model carried from the last frame that it coded, in the stream & the animation, HeLa's frames and differences, the nature film and the drama & 0.75\%, 0.08\% and 0.12\% more bits on the first three, 0.03\% and 0.06\% fewer on the 1080p sets; each stream read back & refuted: a model that starts each frame fresh codes shorter on the small frames, and the 1080p frames take almost nothing \\
+the bucket of 48 at half octaves, and of 48 or 72 at thirds of an octave & the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, and 3 photographs at 8 bits and at 16 bits, through select, each read back & 48 at half octaves: 0.08\% fewer bits on the 16-bit photographs and the same bytes on every other set; thirds at 72: 0.11\% fewer on the 16-bit photographs, 0.05\% more on the animation, within 0.03\% on the rest & refuted: past 2\textasciicircum{}16 the 32 buckets pool the 16-bit photographs' largest sums, and taking them apart gains 0.1\% on that set alone \\
+a fourth token model in the mix, of the far terms alone: the parent, the siblings and the lattice before & the same & 0.04\% fewer bits on HeLa, 0.17\% more on the animation, within 0.03\% on the rest & refuted: the bucket's sum already carries the far terms \\
+groups of G frames lifted in time as one lattice, G of 1 to 16, the tower with 9/7-M or 13/7 & HeLa's frames 1 to 32, the animation's frames & HeLa: 5.0292 bits a pixel at G 1, 5.0194 at G 2, 5.0578 to 5.0783 at G 4 to 16; the animation's frames: 2.8328 at G 1 and 1.8796 at G 4, against 0.5618 for its differences & refuted: a sensor's shot noise does not repeat from frame to frame, and the decoded video's repeated frames code shorter as differences \\
+a least-squares predictor of 12 neighbors, its weights fitted to each whole frame after the fact, the residual coded by the plane path with no predictor & HeLa's frames 1 to 8, 8 differences of each 1080p film & 5.1480 bits a pixel on HeLa against the tower's 5.0234 on the same frames; 3.5641 and 3.9018 on the films' differences & refuted: one linear predictor for a whole frame is short of the tower on a sensor's frames and far short of it on decoded video \\
 \bottomrule
 \end{longtable}
 }
