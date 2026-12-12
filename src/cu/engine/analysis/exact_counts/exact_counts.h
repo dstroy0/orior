@@ -101,6 +101,23 @@ void exact_transfer_close(ExactTransferCtx *transfer);
 int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before, const unsigned short *after,
                        unsigned long long width, unsigned long long height);
 
+// C18's sums over every frame pair added, each an exact integer of EXACT_TRANSFER_LINE_LIMBS limbs of 32 bits, least
+// first. They are the sum of d squared, the sum of the rows' sums of d squared, the columns' and the plane's. A row of W pixels
+// holds W (W - 1) ordered pairs, a column of H holds H (H - 1), and the plane H W (H W - 1). A = X - T of each line
+// is then the sum of its ordered pairs' products
+#define EXACT_TRANSFER_LINE_SQUARES 0u
+#define EXACT_TRANSFER_LINE_ROWS 1u
+#define EXACT_TRANSFER_LINE_COLUMNS 2u
+#define EXACT_TRANSFER_LINE_PLANE 3u
+#define EXACT_TRANSFER_LINE_SUMS 4u
+#define EXACT_TRANSFER_LINE_LIMBS 8u
+
+// the sum `which` of C18 [BORROWS]
+const unsigned int *exact_transfer_line(const ExactTransferCtx *transfer, unsigned int which);
+
+// the frame pairs that the sums of C18 hold
+unsigned long long exact_transfer_frame_pairs(const ExactTransferCtx *transfer);
+
 // the sums of the time level `level`, below EXACT_TRANSFER_LEVELS [BORROWS]
 const ExactTransferSums *exact_transfer_time(const ExactTransferCtx *transfer, unsigned long long level);
 

@@ -351,3 +351,17 @@ The program decodes each frame from its bytes and lowers it against its samples.
 | what | samples | result | settles |
 |---|---|---|---|
 | the enumerative code by level | the 182 frames | the ranks take F2 by level to the bit, and the counts F2's counts to the bit; each frame reads back sample for sample | proved: the coder reaches C0's count exactly, with no rounding; a frame of 770,000 samples takes about 120 s |
+
+## The row, column and plane sums of HeLa (C18)
+
+The program is exact_counts transfer, on the 91 frame pairs of frames 0 to 91 of each sequence. Every pixel of a frame pair is a member, with no static set chosen. Thus the structure of the cells is in the sums. Each pair adds d squared, each row's sum of d squared, each column's and the plane's, as exact integers. A of a line is its squared sums less the squares. The pairs counts are K_row = 91 · 700 · 1100 · 1099, K_column = 91 · 1100 · 700 · 699 and K_plane less both.
+
+| exact sums | A_row | A_column | A_plane − A_row − A_column |
+|---|---|---|---|
+| sequence 01 | 4,152,788,133,870 | 3,920,740,089,832 | 415,167,875,565,152 |
+| sequence 02 | 17,989,877,253,840 | 16,424,768,309,012 | 966,163,564,719,514 |
+| K | 77,006,930,000 | 48,978,930,000 | 53,827,844,070,000 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| C18 over every pixel of each frame pair | the 182 frame pairs | each A is positive in each sequence | measured: the rows, the columns and the plane each share a part of the frame differences; with every pixel a member, the cells' structure is in each part |

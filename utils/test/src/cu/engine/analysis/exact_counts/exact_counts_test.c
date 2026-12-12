@@ -101,8 +101,7 @@ static void test_code_group(ExactCodeCtx *code, ExactCountsCtx *counts, const ch
             top >>= 1u;
         }
     }
-    good = good && (rank_bits <= bits) &&
-           exact_code_decode(code, s_rank, rank_limbs, n, s_counts, values, s_decoded);
+    good = good && (rank_bits <= bits) && exact_code_decode(code, s_rank, rank_limbs, n, s_counts, values, s_decoded);
     for (unsigned long long at = 0ULL; good && (at < n); at += 1ULL)
     {
         good = (s_decoded[at] == s_symbols[at]);
@@ -259,6 +258,25 @@ int program_main(int argc, char **argv)
         {
             s_failed += 1u;
             test_say("  FAIL the transfer sums of 10 12 15 then 13 12 11\n");
+        }
+        // C18 on d = 3 0 -4, added twice: squares 2 (9 + 0 + 16), the one row's sum -1 squared twice, each column one
+        // pixel, and the plane's sum -1 squared twice
+        const unsigned long long lines[EXACT_TRANSFER_LINE_SUMS] = {50ULL, 2ULL, 50ULL, 2ULL};
+        s_checks += 1u;
+        int lines_good = (exact_transfer_frame_pairs(transfer) == 2ULL);
+        for (unsigned int which = 0u; which < EXACT_TRANSFER_LINE_SUMS; which += 1u)
+        {
+            const unsigned int *sum = exact_transfer_line(transfer, which);
+            lines_good = lines_good && (sum[0] == (unsigned int)lines[which]);
+            for (unsigned int limb = 1u; limb < EXACT_TRANSFER_LINE_LIMBS; limb += 1u)
+            {
+                lines_good = lines_good && (sum[limb] == 0u);
+            }
+        }
+        if (!lines_good)
+        {
+            s_failed += 1u;
+            test_say("  FAIL the line sums of C18\n");
         }
     }
     exact_transfer_close(transfer);

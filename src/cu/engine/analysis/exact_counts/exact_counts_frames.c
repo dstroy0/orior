@@ -241,6 +241,41 @@ static void exact_frames_signed(long long number)
     }
 }
 
+// An exact integer of `limbs` limbs of 32 bits, least first, in decimal: a copy divided by 10 a digit at a time
+static void exact_frames_wide(const unsigned int *number, unsigned int limbs)
+{
+    unsigned int copy[EXACT_TRANSFER_LINE_LIMBS];
+    char digits[(EXACT_TRANSFER_LINE_LIMBS * 10u) + 1u];
+    unsigned int used = (limbs < EXACT_TRANSFER_LINE_LIMBS) ? limbs : EXACT_TRANSFER_LINE_LIMBS;
+    for (unsigned int at = 0u; at < used; at += 1u)
+    {
+        copy[at] = number[at];
+    }
+    unsigned int count = 0u;
+    do
+    {
+        unsigned long long rest = 0ULL;
+        for (unsigned int at = used; at > 0u; at -= 1u)
+        {
+            const unsigned long long current = (rest << 32u) | copy[at - 1u];
+            copy[at - 1u] = (unsigned int)(current / 10ULL);
+            rest = current % 10ULL;
+        }
+        digits[count] = (char)('0' + rest);
+        count += 1u;
+        while ((used > 0u) && (copy[used - 1u] == 0u))
+        {
+            used -= 1u;
+        }
+    } while (used > 0u);
+    char text[(EXACT_TRANSFER_LINE_LIMBS * 10u) + 1u];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        text[at] = digits[count - 1u - at];
+    }
+    platform_terminal_write(0, text, count);
+}
+
 static void exact_frames_sums_row(const char *table, unsigned long long level, const ExactTransferSums *sums)
 {
     exact_frames_say(table);
@@ -325,6 +360,17 @@ static int exact_frames_transfer(char **argv)
             {
                 exact_frames_sums_row("neighbor", level, exact_transfer_neighbor(transfer, level));
             }
+        }
+        static const char *const LINE_NAMES[EXACT_TRANSFER_LINE_SUMS] = {"squares", "rows", "columns", "plane"};
+        for (unsigned int which = 0u; which < EXACT_TRANSFER_LINE_SUMS; which += 1u)
+        {
+            exact_frames_say("lines\t");
+            exact_frames_say(LINE_NAMES[which]);
+            exact_frames_say("\t");
+            exact_frames_number(exact_transfer_frame_pairs(transfer));
+            exact_frames_say("\t");
+            exact_frames_wide(exact_transfer_line(transfer, which), EXACT_TRANSFER_LINE_LIMBS);
+            exact_frames_say("\n");
         }
     }
     platform_cell_released(after, EXACT_FRAMES_PLACE);
