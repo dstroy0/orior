@@ -17,7 +17,8 @@
 # `trim`, `swap`, `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and
 # `--help` after a step gives its arguments.
 #
-# Each line of the file of an edit is `piece <glyph> <number> <kind> <points>` or `order <glyph> <strokes>`.
+# Each line of the file of an edit is `piece <glyph> <number> <kind> <points>`, `add <glyph> <kind> <points> w <a>
+# <b>`, `drop <glyph> <number>` or `order <glyph> <strokes>`.
 #
 # The run does the capture, the fit, the trace and the check in the folder <work>: the crops in <work>/crops, then
 # <work>/fitted.pen, <work>/traced.pen and <work>/check.png. Each step that works in parallel takes --procs
@@ -107,7 +108,7 @@ def main():
     one.add_argument("--source", required=True, help="the source of the order of the strokes")
     one = steps.add_parser("edit")
     one.add_argument("font")
-    one.add_argument("edits", help="a file of piece and order lines")
+    one.add_argument("edits", help="a file of piece, add, drop and order lines")
     one = steps.add_parser("view")
     one.add_argument("font")
     one.add_argument("sheet")

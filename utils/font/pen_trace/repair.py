@@ -297,32 +297,69 @@ def placed_again(name, comp, lines):
 
 
 def edit(path, edits):
-    # Each edit is a piece or an order of one glyph. A piece edit gives a glyph, the number of a piece there, a kind
-    # and the points in the frame of the glyph. The piece takes the kind and the points in the frame of the block
-    # that owns it. Its widths and its tip stay. An order edit gives a glyph and the strokes of its base order, and
-    # they must hold the same pieces as before. A component with a point past FRAME then takes a new place.
+    # Each edit is a piece, an add, a drop or an order of one glyph. A piece edit gives a glyph, the number of a piece
+    # there, a kind and the points in the frame of the glyph. The piece takes the kind and the points in the frame of
+    # the block that owns it. Its widths and its tip stay. An order edit gives a glyph and the strokes of its base
+    # order.
+    #
+    # An add gives a glyph and a whole piece line. The piece goes into the block of the glyph as its last piece. A
+    # drop gives a glyph and the number of a piece of its own block. The piece and its edges go, and each later piece
+    # takes the number before its own. At the end, the order of each changed glyph must hold each of its pieces
+    # once. A component with a point past FRAME then takes a new place.
     head, blocks = pen.read(path)
     lines = {block["name"]: block["lines"] for block in blocks}
+
+    def piece_of(name, number):
+        # The piece of that number in the glyph, or a refusal where the glyph has no such piece
+        pieces = pen.pieces_of(name, lines)
+        if not 1 <= number <= len(pieces):
+            raise SystemExit("%s has %d pieces, and no piece %d" % (name, len(pieces), number))
+        return pieces[number - 1]
+
     report = []
     past = []
+    counted = set()
     for words in edits:
         if words[0] == "order":
             name, groups = words[1], words[2:]
             at = next((at for at, w in enumerate(lines[name]) if w and w[0] == "order"), None)
             if at is None:
                 raise SystemExit("%s has no order" % name)
-            old = sorted(n for group in pen.order_of(lines[name]) for n in group)
-            if old != sorted(n for group in pen.groups_of(groups) for n in group):
-                raise SystemExit("%s: the new order does not hold the pieces of the old order" % name)
             tail = lines[name][at].index("source") if "source" in lines[name][at] else len(lines[name][at])
             lines[name][at] = ["order"] + groups + lines[name][at][tail:]
+            counted.add(name)
             report.append(" ".join(lines[name][at]))
+        elif words[0] == "add":
+            name, kind = words[1], words[2]
+            if kind not in pen.COUNT or len(words) < 3 + pen.COUNT[kind]:
+                raise SystemExit("%s: an added %s takes %d numbers" % (name, kind, pen.COUNT.get(kind, 0)))
+            at = next((at for at, w in enumerate(lines[name]) if w and w[0] in ("order", "end")), len(lines[name]))
+            lines[name].insert(at, words[2:])
+            counted.add(name)
+            report.append("%s %d %s" % (name, len(pen.pieces_of(name, lines)), " ".join(words[2:])))
+        elif words[0] == "drop":
+            name, number = words[1], int(words[2])
+            piece = piece_of(name, number)
+            if piece["owner"] != name:
+                raise SystemExit("%s %d lies in the component %s" % (name, number, piece["owner"]))
+            index = -1
+            for at, line in enumerate(lines[name]):
+                if line and line[0] in pen.COUNT:
+                    index += 1
+                    if index == piece["index"]:
+                        end = at + 1
+                        while end < len(lines[name]) and lines[name][end][:1] == ["edge"]:
+                            end += 1
+                        del lines[name][at:end]
+                        break
+            counted.add(name)
+            report.append("%s %d dropped" % (name, number))
         elif words[0] == "piece":
             name, number, kind = words[1], int(words[2]), words[3]
             values = [float(v) for v in words[4:]]
             if kind not in pen.COUNT or len(values) != pen.COUNT[kind]:
                 raise SystemExit("%s %d: a %s takes %d numbers" % (name, number, kind, pen.COUNT.get(kind, 0)))
-            piece = pen.pieces_of(name, lines)[number - 1]
+            piece = piece_of(name, number)
             local = moved(values, (0.0, 0.0, 1.0, 1.0), piece["place"])
             owner = lines[piece["owner"]]
             index = -1
@@ -336,7 +373,11 @@ def edit(path, edits):
             if piece["owner"] != name and any(not FRAME[0] <= float(v) <= FRAME[1] for v in local):
                 past.append((name, piece["owner"]))
         else:
-            raise SystemExit("an edit is a piece or an order: " + " ".join(words))
+            raise SystemExit("an edit is a piece, an add, a drop or an order: " + " ".join(words))
+    for name in sorted(counted):
+        held = sorted(n for group in pen.order_of(lines[name]) for n in group)
+        if held != list(range(1, len(pen.pieces_of(name, lines)) + 1)):
+            raise SystemExit("%s: the order does not hold each piece of the glyph once" % name)
     for name, comp in sorted(set(past)):
         report.append(placed_again(name, comp, lines))
     pen.write(path, head, blocks, lines)
