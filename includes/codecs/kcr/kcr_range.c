@@ -8,8 +8,10 @@
 // The clamp keeps both parts of a split nonzero at the smallest range the coder normalizes to
 #define KCR_PROB_MIN 32u
 #define KCR_PROB_MAX (KCR_PROB_ONE - 32u)
-#define KCR_RATE_FAST 4u
-#define KCR_RATE_SLOW 7u
+// The rates, as shifts. Slower rates code each set measured shorter: noise holds its odds still, and a fast estimate
+// chases its draws. Past 6 and 9 the flat frames of the animation begin to lose (the compression ledger)
+#define KCR_RATE_FAST 6u
+#define KCR_RATE_SLOW 9u
 #define KCR_TOP (1u << 24)
 // past this count both estimates step at their own fixed rates. Thus the count stops there
 #define KCR_SEEN_CAP (1u << KCR_RATE_SLOW)
@@ -222,7 +224,8 @@ static int kcr_one_4096(const KcrProb *prob)
 // The mixer's weights are in 1/65536. A weight of 65536 passes its input as it is
 #define KCR_MIX_ONE 65536
 #define KCR_MIX_START 22000
-#define KCR_MIX_LEARN_SHIFT 14
+// A mixer that learns at 13 codes each set measured shorter than at 14, and at 15 it codes them longer
+#define KCR_MIX_LEARN_SHIFT 13
 
 // One token decision from three models mixed in the logistic domain: the weighted sum of their stretched
 // probabilities and a bias, squashed. After the decision, each model and the weights learn from it

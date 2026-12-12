@@ -1,8 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_context.c: the tower path. It codes the lifted lattice subband by subband, the coarse floor first. Each
-// coefficient takes a context of its coded neighbors and of its parent on the floor above
+// coefficient takes a context of its coded neighbors and of its parent on the floor above. The context also reads the
+// same place in the subbands of its floor that the coder coded before it
 #include "kcr_internal.h"
+
+// A floor of four axes has 15 subbands, and the last reads the 14 before it
+#define KCR_SIBLINGS_MAX 14u
+// A sibling's weight in the bucket's sum, as a parent's is 2. Of 1, 2, 4 and 8, 4 codes the sets measured shortest
+// together; 8 takes a little more off the animation's tower and gives it back on HeLa and the drama
+#define KCR_SIBLING_WEIGHT 4ULL
 
 // One subband of one floor: the axes the floor splits, which of them are high, and where the subband starts
 typedef struct
@@ -13,6 +20,11 @@ typedef struct
     unsigned long long parent_origin[4];
     unsigned long long parent_size[4];
     unsigned int class_at;
+    // The subbands of the same floor coded before this one. At an edge or in noise the subbands of one place rise
+    // together, and a decoder has these by the time it reaches this one
+    unsigned int siblings;
+    unsigned long long sibling_origin[KCR_SIBLINGS_MAX][4];
+    unsigned long long sibling_size[KCR_SIBLINGS_MAX][4];
 } KcrBand;
 
 static unsigned int kcr_split_mask(const unsigned long long extent[4])
@@ -108,6 +120,19 @@ static void kcr_band_code(const KcrTower *tower, const KcrBand *band, int *value
                     {
                         sum += 3ULL * kcr_magnitude(source->previous[at]);
                     }
+                    // a sibling one shorter on an axis, as an odd extent leaves it, reads its last index there
+                    const unsigned long long place[4] = {t, z, y, x};
+                    for (unsigned int sibling = 0u; sibling < band->siblings; sibling += 1u)
+                    {
+                        unsigned long long index = 0ULL;
+                        for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+                        {
+                            const unsigned long long size = band->sibling_size[sibling][axis];
+                            const unsigned long long within = (place[axis] < size) ? place[axis] : (size - 1ULL);
+                            index += (band->sibling_origin[sibling][axis] + within) * stride[axis];
+                        }
+                        sum += KCR_SIBLING_WEIGHT * kcr_magnitude(values[index]);
+                    }
                     const unsigned long long local = (4ULL * (kcr_magnitude(west) + kcr_magnitude(north))) +
                                                      (2ULL * (kcr_magnitude(north_west) + kcr_magnitude(north_east)));
                     KcrContexts contexts;
@@ -135,6 +160,7 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
                                                : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     root.parent_ok = 0;
+    root.siblings = 0u;
     root.class_at = ((KCR_LEVEL_CLASSES - 1u) * KCR_ORIENTS);
     kcr_band_code(tower, &root, values, source, model, range);
     for (unsigned int level = tower->count; level > 0u; level -= 1u)
@@ -159,6 +185,16 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
                 kcr_band_place(tower->floor[level].extent, coarser_split, high, band.parent_origin, band.parent_size);
             }
             band.class_at = (level_class * KCR_ORIENTS) + kcr_orient(high);
+            band.siblings = 0u;
+            for (unsigned int earlier = 1u; earlier < high; earlier += 1u)
+            {
+                if ((earlier & ~split) == 0u)
+                {
+                    kcr_band_place(extent, split, earlier, band.sibling_origin[band.siblings],
+                                   band.sibling_size[band.siblings]);
+                    band.siblings += 1u;
+                }
+            }
             kcr_band_code(tower, &band, values, source, model, range);
         }
     }

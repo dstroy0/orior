@@ -145,6 +145,15 @@ void test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two(void)
     }
 }
 
+// Each of the four axes splits. Thus the last subband of a floor reads the 14 subbands coded before it, at the same
+// place. Each extent is odd. Thus a sibling is one shorter than its subband on an axis, and it reads its last index there
+void test_kcr_context_code_reads_back_a_lattice_whose_subbands_read_their_siblings(void)
+{
+    const unsigned long long extent[4] = {3ULL, 3ULL, 11ULL, 13ULL};
+    context_lattice(extent);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, context_round_trip(extent, 0));
+}
+
 // A frame lifted by each of 9/7-M and 13/7 codes and reads back, its coefficients and its samples
 void test_kcr_context_code_reads_back_a_frame_of_each_ruleset(void)
 {
