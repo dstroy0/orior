@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_input.c: the input of the pointer and of the keys, which goes to the part of the window that it is for.
 // It also holds the bars of the editor and of the tabs.
+#include "../../../includes/font/font_input.h"
 #include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
@@ -1455,11 +1456,71 @@ static void window_release(const GuiInputHandlerCfg *args)
     }
 }
 
+// The keys that the input of the fonts takes while it composes, by name in the order of their bytes, and the kind of
+// each (font_input.h)
+#define WINDOW_INPUT_KEYS 9u
+static const char *const s_input_key_names[WINDOW_INPUT_KEYS] = {"Backspace", "Down",   "Enter", "Escape", "Left",
+                                                                 "PageDown",  "PageUp", "Right", "Up"};
+static const unsigned int s_input_key_kinds[WINDOW_INPUT_KEYS] = {
+    FONT_INPUT_BACK,      FONT_INPUT_DOWN,    FONT_INPUT_ENTER, FONT_INPUT_ESCAPE, FONT_INPUT_LEFT,
+    FONT_INPUT_PAGE_DOWN, FONT_INPUT_PAGE_UP, FONT_INPUT_RIGHT, FONT_INPUT_UP};
+
+// The key `name` given to the input of the fonts that is on, by a binary search of the names. 1 where the input takes
+// it, and the window draws again
+EMBED_INLINE int window_input_keyed(const GuiWindowCtx *args)
+{
+    unsigned int low = 0u;
+    unsigned int high = WINDOW_INPUT_KEYS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = s_input_key_names[middle],
+                                     .other_pointer = args->name);
+        if (order == 0)
+        {
+            const unsigned int answer =
+                EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = s_input_key_kinds[middle]);
+            args->window->pending = args->window->pending || (answer != 0u);
+            return (answer & FONT_INPUT_TAKEN) != 0u;
+        }
+        if (order < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return 0;
+}
+
+// The text `name`, `row` bytes, given to the input of the fonts that is on. A space and a printable byte of ASCII go to
+// it, one key at a time. 1 where the input takes it, and the window draws again
+EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
+{
+    const char byte = args->name[0];
+    if ((args->row != 1ULL) || (byte < ' ') || (byte > '~'))
+    {
+        return 0;
+    }
+    const unsigned int answer = EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg,
+                                           .kind = (byte == ' ') ? FONT_INPUT_SPACE : FONT_INPUT_TYPED, .byte = byte);
+    args->window->pending = args->window->pending || (answer != 0u);
+    return (answer & FONT_INPUT_TAKEN) != 0u;
+}
+
 static void window_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     cli_notices_key(&(CliNoticesCfg){.name = args->input->name, .editing = window->editing});
+    // the input of the fonts takes its keys while it composes, before any part of the window
+    if (!window->wordmark.exists &&
+        EMBED_CALL(window_input_keyed, GuiWindowCtx, .window = window, .name = args->input->name))
+    {
+        return;
+    }
     EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->input->name,
                .on = window->wordmark.exists);
 }
@@ -1718,6 +1779,12 @@ static void window_text(const GuiInputHandlerCfg *args)
                    .root = cli_command_line_root()))
     {
         window->pending = 1;
+        return;
+    }
+    // the input of the fonts that is on takes the text that goes to the view
+    if (EMBED_CALL(window_input_typed, GuiWindowCtx, .window = window, .name = args->input->text,
+                   .row = args->input->size))
+    {
         return;
     }
     const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = args->input->text, .length = args->input->size};

@@ -123,7 +123,8 @@
         },
         { "label": "menu.edit.quick-fix", "command": "quick-fix", "keys": "Ctrl+.", "also": "Alt+Enter", "needs": "editor" },
         { "label": "menu.edit.parameter-info", "command": "parameter-info", "keys": "Ctrl+Shift+Space", "needs": "editor" },
-        { "label": "menu.edit.quick-doc", "command": "quick-doc", "keys": "Ctrl+K Ctrl+I", "also": "Ctrl+Q", "needs": "editor" }
+        { "label": "menu.edit.quick-doc", "command": "quick-doc", "keys": "Ctrl+K Ctrl+I", "also": "Ctrl+Q", "needs": "editor" },
+        { "label": "menu.edit.input", "command": "input", "args": "[<name>|off]", "input": "menu.edit.input.input", "hint": "menu.edit.input.hint" }
       ]
     },
     {

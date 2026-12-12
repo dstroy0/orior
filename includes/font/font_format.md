@@ -192,6 +192,46 @@ end
 end
 ```
 
+## Inputs
+
+An input block begins with `input`, a name, an optional BCP 47 tag, and an optional `source` with its text. It ends
+with `end`. An input turns the keys of a keyboard into the characters of the font (`font_input.c`).
+
+| Statement | Meaning |
+|---|---|
+| `key <keys> <characters>` | the keys, printable ASCII of 7 bytes at most, give 1 to 4 characters |
+| `pair <first> <second> <joined>` | two signs that join into a third, as two Hangul vowels do |
+| `compose hangul` | the jamo that the keys give compose into Hangul syllables |
+| `dictionary <file>` | the file of candidates of the input, in the folder of the font |
+
+Two keys of one input must not be the same, and two pairs of one input must not share their first and second signs.
+The name of a dictionary file holds letters, digits, `.`, `_` and `-`, and does not begin with `.`.
+
+An input works in one of three ways:
+
+- With `compose hangul`, each key gives a jamo, and the jamo compose into a syllable as they come.
+- With a dictionary, the keys typed make a code, and the characters of the code are the candidates. Space or a digit
+  commits a candidate, and the arrows and the page keys move through the list.
+- Else each key gives its characters. A key that begins a longer key waits for the next key, and the longest key wins.
+
+A line of a dictionary holds a code, a tab, and its candidates with a space between each. The lines go in the order
+of the bytes of their codes, and a line holds 1023 bytes and 128 candidates at most. The input reads the file by a
+binary search, and does not keep it in memory.
+
+```
+input pinyin zh-CN source "Unihan 18.0.0"
+dictionary pinyin.dict
+end
+input kana ja-JP
+key ka U+304B
+key kka U+3063 U+304B
+end
+```
+
+The tool `utils/font/input_tables` writes the inputs of the CJK font and its dictionaries from Unihan. A dictionary
+holds only characters that the font draws. The dictionaries come from the data of Unicode, Inc., under the Unicode
+License v3 in `LICENSES/Unicode-3.0.txt`.
+
 ## The bake
 
 A bake (`font_bake.c`) takes the program, a height in pixels, a locale tag and a budget of bytes. An empty tag, or a
@@ -235,7 +275,14 @@ A font plugin is a folder that holds `plugin.json` of type `font`. Its code is t
 - its sheet at the largest height fits the budget.
 
 A font that fails a check does not load, and a notice gives its reason. The window loads every font that passes, in
-the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that names no channel.
+the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that sends on the
+channels of text entry alone (`ui/cli/src/comms/entry.h`).
+
+The command `input <name>` turns on the input of that name, from the first loaded font that has it, and `input off`
+turns it off. With no word, a notice names the inputs of the loaded fonts. While an input is on, the keys typed into
+the editor go to it first. The font sends the composition, the candidates and each commit as the macros of text
+entry. The window shows them at the cursor, and a commit goes into the view. A font that comes with orior carries its
+dictionaries in the program, and a reader's font reads them from its folder.
 
 The loaded fonts give the width of each character on the grid, in the CLI's view and in the window. The first font
 whose category holds a character gives the width of that category. A font that draws the character and puts it in no
@@ -255,8 +302,8 @@ width of a range of characters, and the font file sets every width.
 | `FONT_WORDS` | a statement has too many or too few words |
 | `FONT_NUMBER` | a word is not a number or a character |
 | `FONT_RANGE` | a number is past its range, or a step lies on one axis |
-| `FONT_TEXT_LONG` | a line, a name, a tag or a source passes its bound |
-| `FONT_TWICE` | a name, a character, a chain, a fact, a tag, a kern pair or a range comes twice |
+| `FONT_TEXT_LONG` | a line, a name, a tag, a source, a key or a file passes its bound |
+| `FONT_TWICE` | a name, a character, a chain, a fact, a tag, a kern pair, a range, a key or a pair comes twice |
 | `FONT_NAME_UNKNOWN` | a component, a rule or a form names no glyph |
 | `FONT_LATER` | a component comes after the glyph that uses it |
 | `FONT_DEEP` | the components pass their depth |

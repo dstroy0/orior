@@ -33,6 +33,12 @@ typedef struct FontSheetCfg FontSheetCfg;
 #define FONT_PROGRAM_DEPTH 8u
 #define FONT_PROGRAM_EDGES 32u
 
+// The bounds of an input. The bytes of the keys of a key statement with their end, and the characters that it gives.
+// Then the bytes of the name of a dictionary file with its end
+#define FONT_PROGRAM_KEYS 8u
+#define FONT_PROGRAM_KEY_CODES 4u
+#define FONT_PROGRAM_FILE 64u
+
 // the bounds of the em in design units, and of the cell height of a bake in pixels
 #define FONT_PROGRAM_EM_MIN 16
 #define FONT_PROGRAM_EM_MAX 4096
@@ -218,6 +224,41 @@ typedef struct
     unsigned int component;
 } FontRule;
 
+// An input of the font: its name, its BCP 47 tag, empty for none, and where it comes from. Then the name of its
+// dictionary file, empty for none, and 1 in `hangul` where its signs compose into Hangul syllables. Last, its keys
+// from `key_first` in the program's keys, and its pairs from `pair_first` in the program's pairs
+typedef struct
+{
+    char name[FONT_PROGRAM_NAME];
+    char tag[FONT_PROGRAM_TAG];
+    char source[FONT_PROGRAM_SOURCE];
+    char dictionary[FONT_PROGRAM_FILE];
+    int hangul;
+    unsigned int key_first;
+    unsigned int keys;
+    unsigned int pair_first;
+    unsigned int pairs;
+} FontInput;
+
+// A key statement of an input: the place of its input, the keys typed with their end, and the characters that they
+// give, `codes` of them. The keys of one input go in the order of their bytes
+typedef struct
+{
+    unsigned int input;
+    char keys[FONT_PROGRAM_KEYS];
+    unsigned int code[FONT_PROGRAM_KEY_CODES];
+    unsigned int codes;
+} FontKey;
+
+// two signs of an input that join into one, as two Hangul vowels join into a third
+typedef struct
+{
+    unsigned int input;
+    unsigned int first;
+    unsigned int second;
+    unsigned int joined;
+} FontPair;
+
 // a glyph of the base found by its name, and one found by its character, each a key and the glyph's place
 typedef struct
 {
@@ -266,6 +307,12 @@ typedef struct
     unsigned int layers;
     FontRule *rule;
     unsigned int rules;
+    FontInput *input;
+    unsigned int inputs;
+    FontKey *key;
+    unsigned int keys;
+    FontPair *pair;
+    unsigned int pairs;
     FontNameKey *by_name;
     unsigned int named;
     FontCodeKey *by_code;

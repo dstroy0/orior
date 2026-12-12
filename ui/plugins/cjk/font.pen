@@ -182517,3 +182517,620 @@ edge cubic 897 923 875 845 832 776 789 707
 order 1+2+3 4 5 6 7 8 9 10 source "香港小學學習字詞表"
 end
 end
+input kana ja-JP
+key , U+3001
+key - U+30FC
+key . U+3002
+key [ U+300C
+key ] U+300D
+key a U+3042
+key ba U+3070
+key bba U+3063 U+3070
+key bbe U+3063 U+3079
+key bbi U+3063 U+3073
+key bbo U+3063 U+307C
+key bbu U+3063 U+3076
+key bbya U+3063 U+3073 U+3083
+key bbyo U+3063 U+3073 U+3087
+key bbyu U+3063 U+3073 U+3085
+key be U+3079
+key bi U+3073
+key bo U+307C
+key bu U+3076
+key bya U+3073 U+3083
+key byo U+3073 U+3087
+key byu U+3073 U+3085
+key ccha U+3063 U+3061 U+3083
+key cchi U+3063 U+3061
+key ccho U+3063 U+3061 U+3087
+key cchu U+3063 U+3061 U+3085
+key cha U+3061 U+3083
+key chi U+3061
+key cho U+3061 U+3087
+key chu U+3061 U+3085
+key da U+3060
+key dda U+3063 U+3060
+key dde U+3063 U+3067
+key ddi U+3063 U+3062
+key ddo U+3063 U+3069
+key ddu U+3063 U+3065
+key de U+3067
+key di U+3062
+key do U+3069
+key du U+3065
+key e U+3048
+key ffu U+3063 U+3075
+key fu U+3075
+key ga U+304C
+key ge U+3052
+key gga U+3063 U+304C
+key gge U+3063 U+3052
+key ggi U+3063 U+304E
+key ggo U+3063 U+3054
+key ggu U+3063 U+3050
+key ggya U+3063 U+304E U+3083
+key ggyo U+3063 U+304E U+3087
+key ggyu U+3063 U+304E U+3085
+key gi U+304E
+key go U+3054
+key gu U+3050
+key gya U+304E U+3083
+key gyo U+304E U+3087
+key gyu U+304E U+3085
+key ha U+306F
+key he U+3078
+key hha U+3063 U+306F
+key hhe U+3063 U+3078
+key hhi U+3063 U+3072
+key hho U+3063 U+307B
+key hhu U+3063 U+3075
+key hhya U+3063 U+3072 U+3083
+key hhyo U+3063 U+3072 U+3087
+key hhyu U+3063 U+3072 U+3085
+key hi U+3072
+key ho U+307B
+key hu U+3075
+key hya U+3072 U+3083
+key hyo U+3072 U+3087
+key hyu U+3072 U+3085
+key i U+3044
+key ja U+3058 U+3083
+key ji U+3058
+key jja U+3063 U+3058 U+3083
+key jji U+3063 U+3058
+key jjo U+3063 U+3058 U+3087
+key jju U+3063 U+3058 U+3085
+key jo U+3058 U+3087
+key ju U+3058 U+3085
+key ka U+304B
+key ke U+3051
+key ki U+304D
+key kka U+3063 U+304B
+key kke U+3063 U+3051
+key kki U+3063 U+304D
+key kko U+3063 U+3053
+key kku U+3063 U+304F
+key kkya U+3063 U+304D U+3083
+key kkyo U+3063 U+304D U+3087
+key kkyu U+3063 U+304D U+3085
+key ko U+3053
+key ku U+304F
+key kya U+304D U+3083
+key kyo U+304D U+3087
+key kyu U+304D U+3085
+key la U+3041
+key le U+3047
+key li U+3043
+key lo U+3049
+key ltu U+3063
+key lu U+3045
+key ma U+307E
+key me U+3081
+key mi U+307F
+key mma U+3063 U+307E
+key mme U+3063 U+3081
+key mmi U+3063 U+307F
+key mmo U+3063 U+3082
+key mmu U+3063 U+3080
+key mmya U+3063 U+307F U+3083
+key mmyo U+3063 U+307F U+3087
+key mmyu U+3063 U+307F U+3085
+key mo U+3082
+key mu U+3080
+key mya U+307F U+3083
+key myo U+307F U+3087
+key myu U+307F U+3085
+key n U+3093
+key n' U+3093
+key na U+306A
+key ne U+306D
+key ni U+306B
+key nn U+3093
+key no U+306E
+key nu U+306C
+key nya U+306B U+3083
+key nyo U+306B U+3087
+key nyu U+306B U+3085
+key o U+304A
+key pa U+3071
+key pe U+307A
+key pi U+3074
+key po U+307D
+key ppa U+3063 U+3071
+key ppe U+3063 U+307A
+key ppi U+3063 U+3074
+key ppo U+3063 U+307D
+key ppu U+3063 U+3077
+key ppya U+3063 U+3074 U+3083
+key ppyo U+3063 U+3074 U+3087
+key ppyu U+3063 U+3074 U+3085
+key pu U+3077
+key pya U+3074 U+3083
+key pyo U+3074 U+3087
+key pyu U+3074 U+3085
+key ra U+3089
+key re U+308C
+key ri U+308A
+key ro U+308D
+key rra U+3063 U+3089
+key rre U+3063 U+308C
+key rri U+3063 U+308A
+key rro U+3063 U+308D
+key rru U+3063 U+308B
+key rrya U+3063 U+308A U+3083
+key rryo U+3063 U+308A U+3087
+key rryu U+3063 U+308A U+3085
+key ru U+308B
+key rya U+308A U+3083
+key ryo U+308A U+3087
+key ryu U+308A U+3085
+key sa U+3055
+key se U+305B
+key sha U+3057 U+3083
+key shi U+3057
+key sho U+3057 U+3087
+key shu U+3057 U+3085
+key si U+3057
+key so U+305D
+key ssa U+3063 U+3055
+key sse U+3063 U+305B
+key ssha U+3063 U+3057 U+3083
+key sshi U+3063 U+3057
+key ssho U+3063 U+3057 U+3087
+key sshu U+3063 U+3057 U+3085
+key ssi U+3063 U+3057
+key sso U+3063 U+305D
+key ssu U+3063 U+3059
+key ssya U+3063 U+3057 U+3083
+key ssyo U+3063 U+3057 U+3087
+key ssyu U+3063 U+3057 U+3085
+key su U+3059
+key sya U+3057 U+3083
+key syo U+3057 U+3087
+key syu U+3057 U+3085
+key ta U+305F
+key te U+3066
+key ti U+3061
+key to U+3068
+key tsu U+3064
+key tta U+3063 U+305F
+key tte U+3063 U+3066
+key tti U+3063 U+3061
+key tto U+3063 U+3068
+key ttsu U+3063 U+3064
+key ttu U+3063 U+3064
+key ttya U+3063 U+3061 U+3083
+key ttyo U+3063 U+3061 U+3087
+key ttyu U+3063 U+3061 U+3085
+key tu U+3064
+key tya U+3061 U+3083
+key tyo U+3061 U+3087
+key tyu U+3061 U+3085
+key u U+3046
+key wa U+308F
+key wo U+3092
+key wwa U+3063 U+308F
+key wwo U+3063 U+3092
+key xa U+3041
+key xe U+3047
+key xi U+3043
+key xo U+3049
+key xtsu U+3063
+key xtu U+3063
+key xu U+3045
+key xya U+3083
+key xyo U+3087
+key xyu U+3085
+key ya U+3084
+key yo U+3088
+key yu U+3086
+key yya U+3063 U+3084
+key yyo U+3063 U+3088
+key yyu U+3063 U+3086
+key za U+3056
+key ze U+305C
+key zi U+3058
+key zo U+305E
+key zu U+305A
+key zya U+3058 U+3083
+key zyo U+3058 U+3087
+key zyu U+3058 U+3085
+key zza U+3063 U+3056
+key zze U+3063 U+305C
+key zzi U+3063 U+3058
+key zzo U+3063 U+305E
+key zzu U+3063 U+305A
+key zzya U+3063 U+3058 U+3083
+key zzyo U+3063 U+3058 U+3087
+key zzyu U+3063 U+3058 U+3085
+end
+input kanji ja-JP source "Unihan 18.0.0"
+key , U+3001
+key - U+30FC
+key . U+3002
+key [ U+300C
+key ] U+300D
+key a U+3042
+key ba U+3070
+key bba U+3063 U+3070
+key bbe U+3063 U+3079
+key bbi U+3063 U+3073
+key bbo U+3063 U+307C
+key bbu U+3063 U+3076
+key bbya U+3063 U+3073 U+3083
+key bbyo U+3063 U+3073 U+3087
+key bbyu U+3063 U+3073 U+3085
+key be U+3079
+key bi U+3073
+key bo U+307C
+key bu U+3076
+key bya U+3073 U+3083
+key byo U+3073 U+3087
+key byu U+3073 U+3085
+key ccha U+3063 U+3061 U+3083
+key cchi U+3063 U+3061
+key ccho U+3063 U+3061 U+3087
+key cchu U+3063 U+3061 U+3085
+key cha U+3061 U+3083
+key chi U+3061
+key cho U+3061 U+3087
+key chu U+3061 U+3085
+key da U+3060
+key dda U+3063 U+3060
+key dde U+3063 U+3067
+key ddi U+3063 U+3062
+key ddo U+3063 U+3069
+key ddu U+3063 U+3065
+key de U+3067
+key di U+3062
+key do U+3069
+key du U+3065
+key e U+3048
+key ffu U+3063 U+3075
+key fu U+3075
+key ga U+304C
+key ge U+3052
+key gga U+3063 U+304C
+key gge U+3063 U+3052
+key ggi U+3063 U+304E
+key ggo U+3063 U+3054
+key ggu U+3063 U+3050
+key ggya U+3063 U+304E U+3083
+key ggyo U+3063 U+304E U+3087
+key ggyu U+3063 U+304E U+3085
+key gi U+304E
+key go U+3054
+key gu U+3050
+key gya U+304E U+3083
+key gyo U+304E U+3087
+key gyu U+304E U+3085
+key ha U+306F
+key he U+3078
+key hha U+3063 U+306F
+key hhe U+3063 U+3078
+key hhi U+3063 U+3072
+key hho U+3063 U+307B
+key hhu U+3063 U+3075
+key hhya U+3063 U+3072 U+3083
+key hhyo U+3063 U+3072 U+3087
+key hhyu U+3063 U+3072 U+3085
+key hi U+3072
+key ho U+307B
+key hu U+3075
+key hya U+3072 U+3083
+key hyo U+3072 U+3087
+key hyu U+3072 U+3085
+key i U+3044
+key ja U+3058 U+3083
+key ji U+3058
+key jja U+3063 U+3058 U+3083
+key jji U+3063 U+3058
+key jjo U+3063 U+3058 U+3087
+key jju U+3063 U+3058 U+3085
+key jo U+3058 U+3087
+key ju U+3058 U+3085
+key ka U+304B
+key ke U+3051
+key ki U+304D
+key kka U+3063 U+304B
+key kke U+3063 U+3051
+key kki U+3063 U+304D
+key kko U+3063 U+3053
+key kku U+3063 U+304F
+key kkya U+3063 U+304D U+3083
+key kkyo U+3063 U+304D U+3087
+key kkyu U+3063 U+304D U+3085
+key ko U+3053
+key ku U+304F
+key kya U+304D U+3083
+key kyo U+304D U+3087
+key kyu U+304D U+3085
+key la U+3041
+key le U+3047
+key li U+3043
+key lo U+3049
+key ltu U+3063
+key lu U+3045
+key ma U+307E
+key me U+3081
+key mi U+307F
+key mma U+3063 U+307E
+key mme U+3063 U+3081
+key mmi U+3063 U+307F
+key mmo U+3063 U+3082
+key mmu U+3063 U+3080
+key mmya U+3063 U+307F U+3083
+key mmyo U+3063 U+307F U+3087
+key mmyu U+3063 U+307F U+3085
+key mo U+3082
+key mu U+3080
+key mya U+307F U+3083
+key myo U+307F U+3087
+key myu U+307F U+3085
+key n U+3093
+key n' U+3093
+key na U+306A
+key ne U+306D
+key ni U+306B
+key nn U+3093
+key no U+306E
+key nu U+306C
+key nya U+306B U+3083
+key nyo U+306B U+3087
+key nyu U+306B U+3085
+key o U+304A
+key pa U+3071
+key pe U+307A
+key pi U+3074
+key po U+307D
+key ppa U+3063 U+3071
+key ppe U+3063 U+307A
+key ppi U+3063 U+3074
+key ppo U+3063 U+307D
+key ppu U+3063 U+3077
+key ppya U+3063 U+3074 U+3083
+key ppyo U+3063 U+3074 U+3087
+key ppyu U+3063 U+3074 U+3085
+key pu U+3077
+key pya U+3074 U+3083
+key pyo U+3074 U+3087
+key pyu U+3074 U+3085
+key ra U+3089
+key re U+308C
+key ri U+308A
+key ro U+308D
+key rra U+3063 U+3089
+key rre U+3063 U+308C
+key rri U+3063 U+308A
+key rro U+3063 U+308D
+key rru U+3063 U+308B
+key rrya U+3063 U+308A U+3083
+key rryo U+3063 U+308A U+3087
+key rryu U+3063 U+308A U+3085
+key ru U+308B
+key rya U+308A U+3083
+key ryo U+308A U+3087
+key ryu U+308A U+3085
+key sa U+3055
+key se U+305B
+key sha U+3057 U+3083
+key shi U+3057
+key sho U+3057 U+3087
+key shu U+3057 U+3085
+key si U+3057
+key so U+305D
+key ssa U+3063 U+3055
+key sse U+3063 U+305B
+key ssha U+3063 U+3057 U+3083
+key sshi U+3063 U+3057
+key ssho U+3063 U+3057 U+3087
+key sshu U+3063 U+3057 U+3085
+key ssi U+3063 U+3057
+key sso U+3063 U+305D
+key ssu U+3063 U+3059
+key ssya U+3063 U+3057 U+3083
+key ssyo U+3063 U+3057 U+3087
+key ssyu U+3063 U+3057 U+3085
+key su U+3059
+key sya U+3057 U+3083
+key syo U+3057 U+3087
+key syu U+3057 U+3085
+key ta U+305F
+key te U+3066
+key ti U+3061
+key to U+3068
+key tsu U+3064
+key tta U+3063 U+305F
+key tte U+3063 U+3066
+key tti U+3063 U+3061
+key tto U+3063 U+3068
+key ttsu U+3063 U+3064
+key ttu U+3063 U+3064
+key ttya U+3063 U+3061 U+3083
+key ttyo U+3063 U+3061 U+3087
+key ttyu U+3063 U+3061 U+3085
+key tu U+3064
+key tya U+3061 U+3083
+key tyo U+3061 U+3087
+key tyu U+3061 U+3085
+key u U+3046
+key wa U+308F
+key wo U+3092
+key wwa U+3063 U+308F
+key wwo U+3063 U+3092
+key xa U+3041
+key xe U+3047
+key xi U+3043
+key xo U+3049
+key xtsu U+3063
+key xtu U+3063
+key xu U+3045
+key xya U+3083
+key xyo U+3087
+key xyu U+3085
+key ya U+3084
+key yo U+3088
+key yu U+3086
+key yya U+3063 U+3084
+key yyo U+3063 U+3088
+key yyu U+3063 U+3086
+key za U+3056
+key ze U+305C
+key zi U+3058
+key zo U+305E
+key zu U+305A
+key zya U+3058 U+3083
+key zyo U+3058 U+3087
+key zyu U+3058 U+3085
+key zza U+3063 U+3056
+key zze U+3063 U+305C
+key zzi U+3063 U+3058
+key zzo U+3063 U+305E
+key zzu U+3063 U+305A
+key zzya U+3063 U+3058 U+3083
+key zzyo U+3063 U+3058 U+3087
+key zzyu U+3063 U+3058 U+3085
+dictionary kanji.dict
+end
+input zhuyin zh-TW
+key , U+311D
+key - U+3126
+key . U+3121
+key / U+3125
+key 0 U+3122
+key 1 U+3105
+key 2 U+3109
+key 3 U+02C7
+key 4 U+02CB
+key 5 U+3113
+key 6 U+02CA
+key 7 U+02D9
+key 8 U+311A
+key 9 U+311E
+key ; U+3124
+key a U+3107
+key b U+3116
+key c U+310F
+key d U+310E
+key e U+310D
+key f U+3111
+key g U+3115
+key h U+3118
+key i U+311B
+key j U+3128
+key k U+311C
+key l U+3120
+key m U+3129
+key n U+3119
+key o U+311F
+key p U+3123
+key q U+3106
+key r U+3110
+key s U+310B
+key t U+3114
+key u U+3127
+key v U+3112
+key w U+310A
+key x U+310C
+key y U+3117
+key z U+3108
+end
+input pinyin zh-CN source "Unihan 18.0.0"
+dictionary pinyin.dict
+end
+input cangjie zh-HK source "Unihan 18.0.0"
+dictionary cangjie.dict
+end
+input hangul ko-KR
+compose hangul
+key A U+3141
+key B U+3160
+key C U+314A
+key D U+3147
+key E U+3138
+key F U+3139
+key G U+314E
+key H U+3157
+key I U+3151
+key J U+3153
+key K U+314F
+key L U+3163
+key M U+3161
+key N U+315C
+key O U+3152
+key P U+3156
+key Q U+3143
+key R U+3132
+key S U+3134
+key T U+3146
+key U U+3155
+key V U+314D
+key W U+3149
+key X U+314C
+key Y U+315B
+key Z U+314B
+key a U+3141
+key b U+3160
+key c U+314A
+key d U+3147
+key e U+3137
+key f U+3139
+key g U+314E
+key h U+3157
+key i U+3151
+key j U+3153
+key k U+314F
+key l U+3163
+key m U+3161
+key n U+315C
+key o U+3150
+key p U+3154
+key q U+3142
+key r U+3131
+key s U+3134
+key t U+3145
+key u U+3155
+key v U+314D
+key w U+3148
+key x U+314C
+key y U+315B
+key z U+314B
+pair U+3157 U+314F U+3158
+pair U+3157 U+3150 U+3159
+pair U+3157 U+3163 U+315A
+pair U+315C U+3153 U+315D
+pair U+315C U+3154 U+315E
+pair U+315C U+3163 U+315F
+pair U+3161 U+3163 U+3162
+pair U+3131 U+3145 U+3133
+pair U+3134 U+3148 U+3135
+pair U+3134 U+314E U+3136
+pair U+3139 U+3131 U+313A
+pair U+3139 U+3141 U+313B
+pair U+3139 U+3142 U+313C
+pair U+3139 U+3145 U+313D
+pair U+3139 U+314C U+313E
+pair U+3139 U+314D U+313F
+pair U+3139 U+314E U+3140
+pair U+3142 U+3145 U+3144
+end

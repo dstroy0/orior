@@ -2,7 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/font/font_input.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/comms/entry.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
 
@@ -15,6 +17,7 @@ extern void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void);
 extern void test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character(void);
 extern void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes(void);
 extern void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void);
+extern void test_an_input_of_a_font_sends_the_macros_of_text_entry(void);
 
 
 /*=======Mock Management=====*/
@@ -96,18 +99,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_input_of_a_font_sends_the_macros_of_text_entry");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/plugins/test_plugins_font/test_plugins_font.c");
-  run_test(test_a_font_that_declares_a_right_past_reads_is_refused, "test_a_font_that_declares_a_right_past_reads_is_refused", 43);
-  run_test(test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason, "test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason", 57);
-  run_test(test_a_font_that_declares_reads_alone_reads_as_a_kept_program, "test_a_font_that_declares_reads_alone_reads_as_a_kept_program", 69);
-  run_test(test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character, "test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character", 102);
-  run_test(test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes, "test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes", 114);
-  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 181);
+  run_test(test_a_font_that_declares_a_right_past_reads_is_refused, "test_a_font_that_declares_a_right_past_reads_is_refused", 45);
+  run_test(test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason, "test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason", 59);
+  run_test(test_a_font_that_declares_reads_alone_reads_as_a_kept_program, "test_a_font_that_declares_reads_alone_reads_as_a_kept_program", 71);
+  run_test(test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character, "test_the_latin_font_that_comes_with_orior_reads_whole_and_draws_each_printable_character", 104);
+  run_test(test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes, "test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of_those_strokes", 116);
+  run_test(test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part, "test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part", 225);
+  run_test(test_an_input_of_a_font_sends_the_macros_of_text_entry, "test_an_input_of_a_font_sends_the_macros_of_text_entry", 299);
 
   return UNITY_END();
 }

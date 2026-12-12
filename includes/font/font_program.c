@@ -23,16 +23,23 @@ static const char s_tag_bytes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs
 // the bytes of a link of a category's dot chain
 static const char s_chain_bytes[] = "abcdefghijklmnopqrstuvwxyz0123456789-";
 
+// The bytes of the name of a dictionary file. The name holds no slash, and thus the file lies in the font's own
+// folder. Then the bytes of the keys of a key statement: each printable byte of ASCII
+static const char s_file_bytes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-";
+static const char s_key_bytes[] = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+                                  "abcdefghijklmnopqrstuvwxyz{|}~";
+
 // the names of the tips and of the 8 neighbors, in the order of their numbers
 static const char *const s_tips[3] = {"stop", "hook", "sweep"};
 static const char *const s_directions[FONT_DIRECTIONS] = {"n", "ne", "e", "se", "s", "sw", "w", "nw"};
 
-// the blocks that a statement sits in: the top, a glyph, a locale layer, a form inside a layer, and a category
+// the blocks that a statement sits in: the top, a glyph, a locale layer, a form inside a layer, a category and an input
 #define FONT_IN_TOP 0u
 #define FONT_IN_GLYPH 1u
 #define FONT_IN_LAYER 2u
 #define FONT_IN_FORM 3u
 #define FONT_IN_CATEGORY 4u
+#define FONT_IN_INPUT 5u
 
 // the mark of a fact of a category that the category does not give
 #define FONT_UNSET 0xffffffffu
@@ -52,9 +59,9 @@ typedef struct
     unsigned int length;
 } FontWord;
 
-// The state of a read. The program, the pass, the line and the block. Whether the head came, and the glyph, the layer
-// and the category of the block, with the first glyph of the layer. Then the count of each table, which the fill uses
-// as the place of its next record
+// The state of a read. The program, the pass, the line and the block. Whether the head came, and the glyph, the layer,
+// the category and the input of the block, with the first glyph of the layer. Then the count of each table, which the
+// fill uses as the place of its next record
 typedef struct
 {
     FontProgram *program;
@@ -65,6 +72,10 @@ typedef struct
     unsigned int glyph;
     unsigned int layer;
     unsigned int category;
+    unsigned int input;
+    unsigned int inputs;
+    unsigned int keys;
+    unsigned int pairs;
     unsigned int layer_first;
     unsigned int categories;
     unsigned int glyphs;
@@ -223,6 +234,20 @@ static int font_kern_order(const void *left, const void *right)
     const FontKern *const other = right;
     const int first = (one->left > other->left) - (one->left < other->left);
     return (first != 0) ? first : ((one->right > other->right) - (one->right < other->right));
+}
+
+static int font_key_order(const void *left, const void *right)
+{
+    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const FontKey *)left)->keys,
+                           .other = ((const FontKey *)right)->keys, .bytes = FONT_PROGRAM_KEYS);
+}
+
+static int font_pair_order(const void *left, const void *right)
+{
+    const FontPair *const one = left;
+    const FontPair *const other = right;
+    const int first = (one->first > other->first) - (one->first < other->first);
+    return (first != 0) ? first : ((one->second > other->second) - (one->second < other->second));
 }
 
 static int font_range_order(const void *left, const void *right)
@@ -995,6 +1020,167 @@ EMBED_INLINE unsigned int font_step_read(const FontReadCtx *args)
     return FONT_READ;
 }
 
+// 1 where the word is not empty and holds only bytes of `text`
+EMBED_INLINE int font_word_of(const FontReadCtx *args)
+{
+    return (args->word->length != 0u) &&
+           (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = args->word->text, .cap = args->word->length,
+                       .other = args->text) == args->word->length);
+}
+
+// An input begins: `input`, its name, an optional BCP 47 tag, and an optional `source` with its text. The name holds
+// bytes of s_chain_bytes. Two inputs must not share a name. The input's keys and pairs begin at the counts now
+EMBED_INLINE unsigned int font_input_begun(const FontReadCtx *args)
+{
+    FontReader *const reader = args->reader;
+    if ((args->count < 2u) || (args->count > 5u))
+    {
+        return FONT_WORDS;
+    }
+    const int sourced = (args->count >= 4u) &&
+                        EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[args->count - 2u], .text = "source");
+    const unsigned int tagged = args->count - (sourced ? 2u : 0u) - 2u;
+    if (tagged > 1u)
+    {
+        return FONT_WORDS;
+    }
+    if (!EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[1], .text = s_chain_bytes) ||
+        ((tagged == 1u) && !EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[2], .text = s_tag_bytes)))
+    {
+        return FONT_UNKNOWN;
+    }
+    unsigned int answer = FONT_READ;
+    if (reader->pass == FONT_PASS_FILL)
+    {
+        FontProgram *const program = reader->program;
+        FontInput *const input = &program->input[reader->inputs];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = input, .val = 0, .bytes = sizeof(*input));
+        answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1], .dst = input->name,
+                            .capacity = FONT_PROGRAM_NAME);
+        answer = ((answer == FONT_READ) && (tagged == 1u))
+                     ? EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[2], .dst = input->tag,
+                                  .capacity = FONT_PROGRAM_TAG)
+                     : answer;
+        answer = ((answer == FONT_READ) && sourced)
+                     ? EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[args->count - 1u],
+                                  .dst = input->source, .capacity = FONT_PROGRAM_SOURCE)
+                     : answer;
+        input->key_first = reader->keys;
+        input->pair_first = reader->pairs;
+        for (unsigned int earlier = 0u; (answer == FONT_READ) && (earlier < reader->inputs); earlier += 1u)
+        {
+            answer = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = program->input[earlier].name, .other = input->name,
+                                 .bytes = FONT_PROGRAM_NAME) == 0)
+                         ? FONT_TWICE
+                         : answer;
+        }
+    }
+    reader->input = reader->inputs;
+    reader->inputs += 1u;
+    reader->block = FONT_IN_INPUT;
+    return answer;
+}
+
+// `key`, the keys typed, and the characters that they give. The keys are printable bytes of ASCII
+EMBED_INLINE unsigned int font_key_read(const FontReadCtx *args)
+{
+    FontReader *const reader = args->reader;
+    if ((args->count < 3u) || (args->count > (2u + FONT_PROGRAM_KEY_CODES)))
+    {
+        return FONT_WORDS;
+    }
+    if (!EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[1], .text = s_key_bytes))
+    {
+        return FONT_UNKNOWN;
+    }
+    FontKey key;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    key.input = reader->input;
+    key.codes = args->count - 2u;
+    unsigned int answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1], .dst = key.keys,
+                                     .capacity = FONT_PROGRAM_KEYS);
+    for (unsigned int at = 0u; (answer == FONT_READ) && (at < key.codes); at += 1u)
+    {
+        answer = EMBED_CALL(font_word_code, FontReadCtx, .word = &args->words[2u + at], .code_out = &key.code[at]);
+    }
+    if ((answer == FONT_READ) && (reader->pass == FONT_PASS_FILL))
+    {
+        reader->program->key[reader->keys] = key;
+        reader->program->input[reader->input].keys += 1u;
+    }
+    reader->keys += 1u;
+    return answer;
+}
+
+// `pair`, two signs, and the sign that they join into
+EMBED_INLINE unsigned int font_pair_read(const FontReadCtx *args)
+{
+    FontReader *const reader = args->reader;
+    if (args->count != 4u)
+    {
+        return FONT_WORDS;
+    }
+    FontPair pair = {reader->input, 0u, 0u, 0u};
+    unsigned int answer = EMBED_CALL(font_word_code, FontReadCtx, .word = &args->words[1], .code_out = &pair.first);
+    answer = (answer == FONT_READ)
+                 ? EMBED_CALL(font_word_code, FontReadCtx, .word = &args->words[2], .code_out = &pair.second)
+                 : answer;
+    answer = (answer == FONT_READ)
+                 ? EMBED_CALL(font_word_code, FontReadCtx, .word = &args->words[3], .code_out = &pair.joined)
+                 : answer;
+    if ((answer == FONT_READ) && (reader->pass == FONT_PASS_FILL))
+    {
+        reader->program->pair[reader->pairs] = pair;
+        reader->program->input[reader->input].pairs += 1u;
+    }
+    reader->pairs += 1u;
+    return answer;
+}
+
+// A statement of the input of the block: a key, a pair, `compose hangul`, or `dictionary` and the name of a file in
+// the font's folder. A dictionary given twice is a refusal
+EMBED_INLINE unsigned int font_input_statement(const FontReadCtx *args)
+{
+    FontReader *const reader = args->reader;
+    const FontWord *const first = &args->words[0];
+    if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "key"))
+    {
+        return EMBED_CALL(font_key_read, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
+    }
+    if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "pair"))
+    {
+        return EMBED_CALL(font_pair_read, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
+    }
+    const int compose = EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "compose");
+    if (!compose && !EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "dictionary"))
+    {
+        return FONT_UNKNOWN;
+    }
+    if (args->count != 2u)
+    {
+        return FONT_WORDS;
+    }
+    if (compose ? !EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[1], .text = "hangul")
+                : (!EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[1], .text = s_file_bytes) ||
+                   (args->words[1].text[0] == '.')))
+    {
+        return FONT_UNKNOWN;
+    }
+    if (reader->pass != FONT_PASS_FILL)
+    {
+        return FONT_READ;
+    }
+    FontInput *const input = &reader->program->input[reader->input];
+    if (compose)
+    {
+        input->hangul = 1;
+        return FONT_READ;
+    }
+    return (input->dictionary[0] != '\0') ? FONT_TWICE
+                                          : EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1],
+                                                       .dst = input->dictionary, .capacity = FONT_PROGRAM_FILE);
+}
+
 // One statement of `count` words, by its first word and its block. The answer is FONT_READ, or why not
 EMBED_INLINE unsigned int font_statement(const FontReadCtx *args)
 {
@@ -1016,6 +1202,11 @@ EMBED_INLINE unsigned int font_statement(const FontReadCtx *args)
     if (reader->block == FONT_IN_CATEGORY)
     {
         return EMBED_CALL(font_category_fact, FontReadCtx, .reader = reader, .words = args->words,
+                          .count = args->count);
+    }
+    if (reader->block == FONT_IN_INPUT)
+    {
+        return EMBED_CALL(font_input_statement, FontReadCtx, .reader = reader, .words = args->words,
                           .count = args->count);
     }
     static const char *const s_strokes[4] = {"line", "quad", "cubic", "dot"};
@@ -1080,6 +1271,10 @@ EMBED_INLINE unsigned int font_statement(const FontReadCtx *args)
     if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "layer"))
     {
         return EMBED_CALL(font_layer_begun, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
+    }
+    if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "input"))
+    {
+        return EMBED_CALL(font_input_begun, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
     }
     if (EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "kern"))
     {
@@ -1195,7 +1390,7 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
     const FontReader *const reader = args->reader;
     FontProgram *const program = reader->program;
     unsigned char *const base = (unsigned char *)program->cell;
-    const unsigned long long sizes[14] = {(unsigned long long)reader->glyphs * sizeof(FontGlyph),
+    const unsigned long long sizes[17] = {(unsigned long long)reader->glyphs * sizeof(FontGlyph),
                                           (unsigned long long)reader->strokes * sizeof(FontStroke),
                                           (unsigned long long)reader->uses * sizeof(FontUse),
                                           (unsigned long long)reader->orders * sizeof(FontOrder),
@@ -1208,20 +1403,25 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
                                           (unsigned long long)reader->coded * sizeof(FontCodeKey),
                                           (unsigned long long)reader->categories * sizeof(FontCategory),
                                           (unsigned long long)reader->categories * sizeof(FontNameKey),
-                                          (unsigned long long)reader->edges * sizeof(FontEdge)};
-    unsigned long long place[14];
+                                          (unsigned long long)reader->edges * sizeof(FontEdge),
+                                          (unsigned long long)reader->inputs * sizeof(FontInput),
+                                          (unsigned long long)reader->keys * sizeof(FontKey),
+                                          (unsigned long long)reader->pairs * sizeof(FontPair)};
+    unsigned long long place[17];
     unsigned long long at = 0ULL;
-    for (unsigned int table = 0u; table < 14u; table += 1u)
+    for (unsigned int table = 0u; table < 17u; table += 1u)
     {
         place[table] = at;
         at += (sizes[table] + 7ULL) & ~7ULL;
     }
-    // the sorts order the names, the characters, the categories, the kern pairs and the ranges
+    // the sorts order the names, the characters, the categories, the kern pairs, the ranges, the keys and the pairs
     unsigned long long room = sizes[9];
     room = (sizes[10] > room) ? sizes[10] : room;
     room = (sizes[12] > room) ? sizes[12] : room;
     room = (sizes[5] > room) ? sizes[5] : room;
     room = (sizes[4] > room) ? sizes[4] : room;
+    room = (sizes[15] > room) ? sizes[15] : room;
+    room = (sizes[16] > room) ? sizes[16] : room;
     if (base != NULL)
     {
         program->glyph = (FontGlyph *)(void *)(base + place[0]);
@@ -1238,6 +1438,9 @@ EMBED_INLINE unsigned long long font_tables_placed(const FontReadCtx *args)
         program->category = (FontCategory *)(void *)(base + place[11]);
         program->by_category = (FontNameKey *)(void *)(base + place[12]);
         program->edge = (FontEdge *)(void *)(base + place[13]);
+        program->input = (FontInput *)(void *)(base + place[14]);
+        program->key = (FontKey *)(void *)(base + place[15]);
+        program->pair = (FontPair *)(void *)(base + place[16]);
     }
     *args->bytes_out = at;
     return at + room + 8ULL;
@@ -1461,6 +1664,19 @@ EMBED_INLINE unsigned int font_filled(const FontReadCtx *args)
     {
         return FONT_TWICE;
     }
+    // The keys and the pairs of each input lie together, as its block holds them, and each input sorts its own. Two
+    // keys of the same bytes, and two pairs of the same two signs, are a refusal
+    for (unsigned int at = 0u; at < program->inputs; at += 1u)
+    {
+        const FontInput *const input = &program->input[at];
+        if ((EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = &program->key[input->key_first], .scratch = scratch,
+                        .count = input->keys, .size = sizeof(FontKey), .order = font_key_order) != 0u) ||
+            (EMBED_CALL(font_sorted_twice, FontSortCtx, .dst = &program->pair[input->pair_first], .scratch = scratch,
+                        .count = input->pairs, .size = sizeof(FontPair), .order = font_pair_order) != 0u))
+        {
+            return FONT_TWICE;
+        }
+    }
     EMBED_CALL(font_categories_resolved, FontReadCtx, .reader = reader);
     answer = EMBED_CALL(font_orders_checked, FontReadCtx, .reader = reader);
     return (answer == FONT_READ) ? EMBED_CALL(font_forms_checked, FontReadCtx, .reader = reader) : answer;
@@ -1521,6 +1737,9 @@ unsigned int font_program_read(const FontProgramCfg *args)
     program->forms_count = reader.forms;
     program->layers = reader.layers;
     program->rules = reader.rules;
+    program->inputs = reader.inputs;
+    program->keys = reader.keys;
+    program->pairs = reader.pairs;
     program->named = reader.named;
     program->coded = reader.coded;
     program->categories = reader.categories;

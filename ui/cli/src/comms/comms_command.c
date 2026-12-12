@@ -5,6 +5,8 @@
 #include "../command_line/command_line.h"
 #include "../editor/view.h"
 #include "../machine/net.h"
+#include "../messages/messages.h"
+#include "../plugins/plugins.h"
 #include "../requests/requests.h"
 #include "../text/json_tree.h"
 #include "comms_internal.h"
@@ -31,11 +33,47 @@ typedef struct
 } CommsShown;
 
 static const CommsCommand s_commands[] = {
-    {"send-request", CLI_COMMS_VIEW_REQUESTS}, {"copy-as-curl", COMMAND_NO_VIEW},
-    {"private-environment", COMMAND_NO_VIEW},  {"network", CLI_COMMS_VIEW_NETWORK},
-    {"network-off", COMMAND_NO_VIEW},          {"report", CLI_COMMS_VIEW_REPORT},
-    {"remote-rejoin", COMMAND_NO_VIEW},        {"remote-copy-address", COMMAND_NO_VIEW},
+    {"send-request", CLI_COMMS_VIEW_REQUESTS},
+    {"copy-as-curl", COMMAND_NO_VIEW},
+    {"private-environment", COMMAND_NO_VIEW},
+    {"network", CLI_COMMS_VIEW_NETWORK},
+    {"network-off", COMMAND_NO_VIEW},
+    {"report", CLI_COMMS_VIEW_REPORT},
+    {"remote-rejoin", COMMAND_NO_VIEW},
+    {"remote-copy-address", COMMAND_NO_VIEW},
+    {"input", COMMAND_NO_VIEW},
 };
+
+// The input of the fonts that sends the macros of text entry. Its word turns on the input of that name, or `off` turns
+// it off. A notice says the input that is on. With no word, the notice also names the inputs of the loaded fonts
+EMBED_INLINE void command_input(const CliCommsCommandCfg *args)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if ((args->count != 0u) &&
+        !EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = args->words[0], .err_msg = &err_msg))
+    {
+        if (mmgr_line_finish(&err_msg) != 0ULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        return;
+    }
+    char on[FONT_PROGRAM_NAME];
+    char names[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea listed = {names, sizeof(names), 0ULL};
+    EMBED_CALL(cli_plugins_font.inputs, CliPluginsFontCfg, .err_msg = &listed, .name_out = on);
+    (void)mmgr_line_finish(&listed);
+    cli_message_put(&(CliMessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
+                                     .out = &err_msg,
+                                     .names = (const char *const[]){"name", "names"},
+                                     .values = (const char *const[]){on, names},
+                                     .count = 2u});
+    if (mmgr_line_finish(&err_msg) != 0ULL)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 0});
+    }
+}
 
 typedef struct
 {
@@ -149,6 +187,9 @@ int cli_comms_command_run(const CliCommsCommandCfg *args)
         EMBED_CALL(cli_net.disable, CliNetCfg, .off = on || (!off && !cli_net_is_disable()));
         return 1;
     }
+    case 8u:
+        EMBED_CALL(command_input, CliCommsCommandCfg, .words = args->words, .count = args->count);
+        return 1;
     default:
         return 1;
     }
