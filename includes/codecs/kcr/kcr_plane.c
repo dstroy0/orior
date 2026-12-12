@@ -78,6 +78,144 @@ static int kcr_sub_predict(unsigned int sub, int west, int north, int north_west
     return kcr_predict(sub, west, north, north_west);
 }
 
+// JPEG XL's self-correcting predictor, as libjxl's weighted::State (context_predict.h) computes it, with its
+// lossless16 defaults. Values carry 3 extra bits. Each of 4 subpredictors corrects itself by the signed errors that
+// the predictor left at W, N, NW and NE. Each weighs by its own recent errors at W, WW, N, NW and NE
+#define KCR_SC_EXTRA 3u
+#define KCR_SC_ROUND 3LL
+
+typedef struct
+{
+    int *error;
+    int *sub_error[KCR_SC_PREDICTORS];
+    long long prediction[KCR_SC_PREDICTORS];
+    long long predicted;
+    long long max_error;
+    unsigned long long row;
+} KcrSelfCorrect;
+
+static const unsigned int KCR_SC_WEIGHT[KCR_SC_PREDICTORS] = {13u, 12u, 12u, 12u};
+
+static unsigned int kcr_floor_log2(unsigned long long value)
+{
+    return kcr_bit_length(value) - 1u;
+}
+
+// (1 << 24) / (i + 1), libjxl's divlookup, which its division stands in for
+static long long kcr_sc_divide(unsigned long long i)
+{
+    return (long long)((1ULL << 24) / (i + 1ULL));
+}
+
+static long long kcr_sc_error_weight(unsigned long long summed, unsigned int max_weight)
+{
+    const int shift = ((int)kcr_floor_log2(summed + 1ULL) - 5 > 0) ? ((int)kcr_floor_log2(summed + 1ULL) - 5) : 0;
+    return 4LL + (((long long)max_weight * kcr_sc_divide(summed >> shift)) >> shift);
+}
+
+static long long kcr_sc_average(const long long *prediction, long long *weight)
+{
+    unsigned long long sum_weight = 0ULL;
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        sum_weight += (unsigned long long)weight[sub];
+    }
+    const unsigned int log_weight = kcr_floor_log2(sum_weight);
+    sum_weight = 0ULL;
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        weight[sub] >>= (log_weight - 4u);
+        sum_weight += (unsigned long long)weight[sub];
+    }
+    long long sum = (long long)(sum_weight >> 1) - 1LL;
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        sum += prediction[sub] * weight[sub];
+    }
+    return kcr_floor_shift(sum * kcr_sc_divide(sum_weight - 1ULL), 24u);
+}
+
+static long long kcr_sc_max(long long a, long long b)
+{
+    return (a > b) ? a : b;
+}
+
+static long long kcr_sc_min(long long a, long long b)
+{
+    return (a < b) ? a : b;
+}
+
+static long long kcr_sc_abs(long long a)
+{
+    return (a < 0LL) ? -a : a;
+}
+
+// the prediction of the sample at (x, y), as weighted::State::Predict does it, with libjxl's edge rules
+static int kcr_sc_predict(KcrSelfCorrect *state, const int *values, unsigned long long x, unsigned long long y,
+                          unsigned long long width)
+{
+    const unsigned long long at = (y * width) + x;
+    const unsigned long long cur = ((y & 1ULL) != 0ULL) ? 0ULL : (width + 2ULL);
+    const unsigned long long prev = ((y & 1ULL) != 0ULL) ? (width + 2ULL) : 0ULL;
+    const unsigned long long pos_n = prev + x;
+    const unsigned long long pos_ne = ((x + 1ULL) < width) ? (pos_n + 1ULL) : pos_n;
+    const unsigned long long pos_nw = (x > 0ULL) ? (pos_n - 1ULL) : pos_n;
+    long long weight[KCR_SC_PREDICTORS];
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        const unsigned long long summed = (unsigned long long)state->sub_error[sub][pos_n] +
+                                          (unsigned long long)state->sub_error[sub][pos_ne] +
+                                          (unsigned long long)state->sub_error[sub][pos_nw];
+        weight[sub] = kcr_sc_error_weight(summed, KCR_SC_WEIGHT[sub]);
+    }
+    const long long left = (x > 0ULL) ? values[at - 1ULL] : ((y > 0ULL) ? values[at - width] : 0);
+    const long long top = (y > 0ULL) ? values[at - width] : left;
+    const long long top_right = (((x + 1ULL) < width) && (y > 0ULL)) ? values[at - width + 1ULL] : top;
+    const long long n = top * 8LL;
+    const long long w = left * 8LL;
+    const long long ne = top_right * 8LL;
+    const long long te_w = (x == 0ULL) ? 0LL : state->error[cur + x - 1ULL];
+    const long long te_n = state->error[pos_n];
+    const long long te_nw = state->error[pos_nw];
+    const long long te_ne = state->error[pos_ne];
+    const long long sum_wn = te_n + te_w;
+    long long largest = te_w;
+    largest = (kcr_sc_abs(te_n) > kcr_sc_abs(largest)) ? te_n : largest;
+    largest = (kcr_sc_abs(te_nw) > kcr_sc_abs(largest)) ? te_nw : largest;
+    largest = (kcr_sc_abs(te_ne) > kcr_sc_abs(largest)) ? te_ne : largest;
+    state->max_error = largest;
+    state->prediction[0] = w + ne - n;
+    state->prediction[1] = n - kcr_floor_shift((sum_wn + te_ne) * 16LL, 5u);
+    state->prediction[2] = w - kcr_floor_shift((sum_wn + te_nw) * 10LL, 5u);
+    state->prediction[3] = n - kcr_floor_shift((te_nw * 7LL) + (te_n * 7LL) + (te_ne * 7LL), 5u);
+    long long predicted = kcr_sc_average(state->prediction, weight);
+    // where the three nearest errors share a sign the prediction stands; else it stays between W, N and NE
+    if (((te_n ^ te_w) | (te_n ^ te_nw)) <= 0LL)
+    {
+        const long long most = kcr_sc_max(w, kcr_sc_max(ne, n));
+        const long long least = kcr_sc_min(w, kcr_sc_min(ne, n));
+        predicted = kcr_sc_max(least, kcr_sc_min(most, predicted));
+    }
+    state->predicted = predicted;
+    state->row = y;
+    return (int)kcr_floor_shift(predicted + KCR_SC_ROUND, KCR_SC_EXTRA);
+}
+
+// the errors of the sample just coded, as weighted::State::UpdateErrors keeps them
+static void kcr_sc_update(KcrSelfCorrect *state, int value, unsigned long long x, unsigned long long width)
+{
+    const unsigned long long cur = ((state->row & 1ULL) != 0ULL) ? 0ULL : (width + 2ULL);
+    const unsigned long long prev = ((state->row & 1ULL) != 0ULL) ? (width + 2ULL) : 0ULL;
+    const long long scaled = (long long)value * 8LL;
+    state->error[cur + x] = (int)(state->predicted - scaled);
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        const int error = (int)kcr_floor_shift(kcr_sc_abs(state->prediction[sub] - scaled) + KCR_SC_ROUND, KCR_SC_EXTRA);
+        state->sub_error[sub][cur + x] = error;
+        state->sub_error[sub][prev + x + 1ULL] += error;
+    }
+}
+
 static int kcr_plane_inside(long long value)
 {
     return (value < (long long)KCR_PLANE_LIMIT) && (value > -(long long)KCR_PLANE_LIMIT);
@@ -96,6 +234,18 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
         error_rows[sub][0] = plane->scratch + ((2ULL + (2ULL * sub)) * width);
         error_rows[sub][1] = error_rows[sub][0] + width;
     }
+    KcrSelfCorrect correct;
+    int *tail = plane->scratch + (2ULL * (1ULL + KCR_SUBPREDICTORS) * width);
+    correct.error = tail;
+    for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
+    {
+        correct.sub_error[sub] = tail + ((1ULL + sub) * 2ULL * (width + 2ULL));
+    }
+    for (unsigned long long at = 0ULL; at < (2ULL * (1ULL + KCR_SC_PREDICTORS) * (width + 2ULL)); at += 1ULL)
+    {
+        tail[at] = 0;
+    }
+    correct.max_error = 0LL;
     for (unsigned long long y = 0ULL; y < plane->height; y += 1ULL)
     {
         const int *residual_above = residual_rows[(y + 1ULL) & 1ULL];
@@ -155,6 +305,10 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
                 predicted = (int)kcr_divide_round(numerator, denominator);
                 expected_error = (2LL * error_numerator) / denominator;
             }
+            else if (plane->predictor == KCR_PREDICT_SELF_CORRECTING)
+            {
+                predicted = kcr_sc_predict(&correct, values, x, y, width);
+            }
             else
             {
                 predicted = sub_predicted[(plane->predictor < KCR_SUBPREDICTORS) ? plane->predictor : 0u];
@@ -163,6 +317,10 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
             if ((plane->context == KCR_CONTEXT_ERROR) && (plane->predictor == KCR_PREDICT_WEIGHTED))
             {
                 sum = (unsigned long long)expected_error;
+            }
+            else if ((plane->context == KCR_CONTEXT_MAX_ERROR) && (plane->predictor == KCR_PREDICT_SELF_CORRECTING))
+            {
+                sum = (unsigned long long)kcr_sc_abs(correct.max_error);
             }
             else if (plane->context != KCR_CONTEXT_VALUES)
             {
@@ -216,6 +374,14 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
                 values[at] = (int)decoded;
             }
             residual_here[x] = residual;
+            if (plane->residuals != 0)
+            {
+                plane->residuals[at] = residual;
+            }
+            if (plane->predictor == KCR_PREDICT_SELF_CORRECTING)
+            {
+                kcr_sc_update(&correct, values[at], x, width);
+            }
             for (unsigned int sub = 0u; sub < KCR_SUBPREDICTORS; sub += 1u)
             {
                 error_rows[sub][y & 1ULL][x] = (int)kcr_magnitude(values[at] - sub_predicted[sub]);

@@ -125,6 +125,7 @@ scanning
 scattering
 scheduling
 scraping
+self-correcting
 setting
 shading
 shaping

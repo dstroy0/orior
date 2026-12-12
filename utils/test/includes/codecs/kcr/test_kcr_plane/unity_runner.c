@@ -13,6 +13,9 @@ extern void test_kcr_plane_code_packs_a_ramp_into_a_few_bytes_with_the_gradient_
 extern void test_kcr_plane_code_reads_back_a_plane_where_every_subpredictor_errs_wide(void);
 extern void test_kcr_plane_code_refuses_to_encode_a_sample_outside_the_limit(void);
 extern void test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit(void);
+extern void test_kcr_plane_code_carries_the_residuals_of_the_plane_before(void);
+extern void test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column(void);
+extern void test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes(void);
 
 
 /*=======Mock Management=====*/
@@ -94,6 +97,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_plane_code_carries_the_residuals_of_the_plane_before");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -106,6 +115,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_kcr_plane_code_reads_back_a_plane_where_every_subpredictor_errs_wide, "test_kcr_plane_code_reads_back_a_plane_where_every_subpredictor_errs_wide", 130);
   run_test(test_kcr_plane_code_refuses_to_encode_a_sample_outside_the_limit, "test_kcr_plane_code_refuses_to_encode_a_sample_outside_the_limit", 146);
   run_test(test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit, "test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit", 162);
+  run_test(test_kcr_plane_code_carries_the_residuals_of_the_plane_before, "test_kcr_plane_code_carries_the_residuals_of_the_plane_before", 184);
+  run_test(test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column, "test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column", 216);
+  run_test(test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes, "test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes", 230);
 
   return UNITY_END();
 }

@@ -78,7 +78,7 @@ static unsigned long long plane_round_trip(KcrPlane plane, const int *previous, 
 static KcrPlane plane_of(unsigned long long width, unsigned long long height, unsigned int predictor,
                          unsigned int context)
 {
-    KcrPlane plane = {width, height, predictor, context, 0, s_scratch, 0u};
+    KcrPlane plane = {width, height, predictor, context, 0, s_scratch, 0u, 0};
     return plane;
 }
 
@@ -86,9 +86,9 @@ void test_kcr_plane_code_reads_back_each_predictor_in_each_context(void)
 {
     plane_filled(s_previous, 29ULL, 19ULL);
     plane_filled(s_values, 29ULL, 19ULL);
-    for (unsigned int predictor = KCR_PREDICT_NONE; predictor <= KCR_PREDICT_WEIGHTED; predictor += 1u)
+    for (unsigned int predictor = KCR_PREDICT_NONE; predictor <= KCR_PREDICT_SELF_CORRECTING; predictor += 1u)
     {
-        for (unsigned int context = KCR_CONTEXT_VALUES; context <= KCR_CONTEXT_ERROR; context += 1u)
+        for (unsigned int context = KCR_CONTEXT_VALUES; context <= KCR_CONTEXT_MAX_ERROR; context += 1u)
         {
             const KcrPlane plane = plane_of(29ULL, 19ULL, predictor, context);
             TEST_ASSERT_GREATER_THAN_UINT64(0ULL, plane_round_trip(plane, 0, s_bytes));
@@ -174,4 +174,66 @@ void test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit(void)
     s_decoded[0] = 0;
     TEST_ASSERT_EQUAL_INT(0, kcr_plane_code(&plane, s_decoded, &s_decoder, &range));
     TEST_ASSERT_EQUAL_INT(0, s_decoded[0]);
+}
+
+static int s_encode_residuals[2][PLANE_TEST_VALUES];
+static int s_decode_residuals[2][PLANE_TEST_VALUES];
+
+// Three planes in a row, each with the residuals of the one before in its context. The encoder and the decoder each
+// keep their own residuals, and they agree on every sample; each plane reads back
+void test_kcr_plane_code_carries_the_residuals_of_the_plane_before(void)
+{
+    const unsigned long long count = PLANE_TEST_VALUES;
+    for (unsigned int plane_at = 0u; plane_at < 3u; plane_at += 1u)
+    {
+        const unsigned int now = plane_at & 1u;
+        const unsigned int before = now ^ 1u;
+        plane_filled(s_values, PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT);
+        KcrPlane plane = plane_of(PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT, KCR_PREDICT_SELF_CORRECTING,
+                                  KCR_CONTEXT_RESIDUALS);
+        KcrRange range;
+        kcr_model_reset(&s_encoder, 1u);
+        kcr_model_reset(&s_decoder, 1u);
+        plane.previous = (plane_at > 0u) ? s_encode_residuals[before] : 0;
+        plane.residuals = s_encode_residuals[now];
+        kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, PLANE_TEST_BYTES);
+        TEST_ASSERT_EQUAL_INT(1, kcr_plane_code(&plane, s_values, &s_encoder, &range));
+        const unsigned long long length = kcr_range_finish(&range);
+        for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+        {
+            s_decoded[at] = 0;
+        }
+        plane.previous = (plane_at > 0u) ? s_decode_residuals[before] : 0;
+        plane.residuals = s_decode_residuals[now];
+        kcr_range_start(&range, KCR_ROLE_DECODE, s_bytes, length);
+        TEST_ASSERT_EQUAL_INT(1, kcr_plane_code(&plane, s_decoded, &s_decoder, &range));
+        TEST_ASSERT_EQUAL_INT_ARRAY(s_values, s_decoded, (unsigned int)count);
+        TEST_ASSERT_EQUAL_INT_ARRAY(s_encode_residuals[now], s_decode_residuals[now], (unsigned int)count);
+    }
+}
+
+// A row and a column, where every neighbor of the self-correcting predictor falls back by libjxl's rules
+void test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column(void)
+{
+    plane_filled(s_values, 37ULL, 1ULL);
+    for (unsigned int context = KCR_CONTEXT_VALUES; context <= KCR_CONTEXT_MAX_ERROR; context += 1u)
+    {
+        TEST_ASSERT_GREATER_THAN_UINT64(
+            0ULL, plane_round_trip(plane_of(37ULL, 1ULL, KCR_PREDICT_SELF_CORRECTING, context), 0, s_bytes));
+        TEST_ASSERT_GREATER_THAN_UINT64(
+            0ULL, plane_round_trip(plane_of(1ULL, 37ULL, KCR_PREDICT_SELF_CORRECTING, context), 0, s_bytes));
+    }
+}
+
+// On a plane of one value the subpredictors' errors fall to 0 after the first samples. The predictor then predicts
+// each sample exactly, and the whole plane takes a few bytes
+void test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes(void)
+{
+    for (unsigned int at = 0u; at < PLANE_TEST_VALUES; at += 1u)
+    {
+        s_values[at] = 1234;
+    }
+    const KcrPlane plane = plane_of(PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT, KCR_PREDICT_SELF_CORRECTING,
+                                    KCR_CONTEXT_MAX_ERROR);
+    TEST_ASSERT_LESS_THAN_UINT64(64ULL, plane_round_trip(plane, 0, s_bytes));
 }

@@ -142,6 +142,11 @@ extern "C"
 #define KCR_PREDICT_MEAN 2u
 #define KCR_PREDICT_GRADIENT 3u
 #define KCR_PREDICT_WEIGHTED 4u
+// JPEG XL's self-correcting predictor, its 4 subpredictors corrected by the signed errors around each sample. The
+// algorithm and its lossless16 constants are libjxl's (lib/jxl/modular/encoding/context_predict.h, BSD license),
+// written again here in exact integers
+#define KCR_PREDICT_SELF_CORRECTING 5u
+#define KCR_SC_PREDICTORS 4u
 // The subpredictors: none, MED, mean and gradient, then west, north, and the mean of north and north-east
 #define KCR_SUBPREDICTORS 7u
 
@@ -151,9 +156,14 @@ extern "C"
 #define KCR_CONTEXT_VALUES 0u
 #define KCR_CONTEXT_RESIDUALS 1u
 #define KCR_CONTEXT_ERROR 2u
+// the largest of the self-correcting predictor's signed errors at W, N, NW and NE, as JPEG XL's first property
+#define KCR_CONTEXT_MAX_ERROR 3u
 
-// The scratch of a plane of `width_`: two rows of residuals, and two rows of the error of each subpredictor
-#define KCR_PLANE_SCRATCH(width_) (2ULL * (1ULL + KCR_SUBPREDICTORS) * (unsigned long long)(width_))
+// The scratch of a plane of `width_`: two rows of residuals and two rows of the error of each subpredictor. The
+// self-correcting predictor adds two rows of its signed errors and two rows of each of its subpredictors' errors
+#define KCR_PLANE_SCRATCH(width_)                                                                                    \
+    ((2ULL * (1ULL + KCR_SUBPREDICTORS) * (unsigned long long)(width_)) +                                              \
+     (2ULL * (1ULL + KCR_SC_PREDICTORS) * ((unsigned long long)(width_) + 2ULL)))
 
     typedef struct
     {
@@ -161,10 +171,14 @@ extern "C"
         unsigned long long height;
         unsigned int predictor;
         unsigned int context;
+        // where not 0, a plane of the same extent that the decoder already has, whose magnitude at each sample joins
+        // that sample's bucket. The residuals of the plane before suit it: the decode of this plane then needs that one
         const int *previous;
         int *scratch;
         // how many subpredictors the weighted predictor weighs, from the first; 0, or a count past them, is all
         unsigned int subpredictors;
+        // where not 0, each residual that the plane codes, at its sample's index: the `previous` of the next plane
+        int *residuals;
     } KcrPlane;
 
 // A sample of a plane stays inside this. Then each prediction, residual and gradient of the plane path fits an int
