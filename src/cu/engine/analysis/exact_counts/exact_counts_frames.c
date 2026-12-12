@@ -1445,8 +1445,9 @@ static int exact_frames_dicom(char **argv)
     ExactCountsBound totals[2] = {{0ULL, 0ULL}, {0ULL, 0ULL}};
     unsigned long long raw_total = 0ULL;
     unsigned long long series = 0ULL;
-    int status = 0;
-    for (unsigned long long at = 0ULL; (status == 0) && (at < list_bytes);)
+    unsigned long long failed = 0ULL;
+    // a series that fails names its error and counts, and the rest still run: the totals hold the series that passed
+    for (unsigned long long at = 0ULL; at < list_bytes;)
     {
         unsigned long long end = at;
         while ((end < list_bytes) && (list[end] != '\n'))
@@ -1456,15 +1457,23 @@ static int exact_frames_dicom(char **argv)
         list[end] = '\0';
         if (end > at)
         {
-            status = exact_dicom_series(&tools, argv[2], &list[at], counts, volume, capacity, values, line, index,
-                                        totals, &raw_total);
-            series += 1ULL;
+            if (exact_dicom_series(&tools, argv[2], &list[at], counts, volume, capacity, values, line, index, totals,
+                                   &raw_total) == 0)
+            {
+                series += 1ULL;
+            }
+            else
+            {
+                failed += 1ULL;
+            }
         }
         at = end + 1ULL;
     }
-    if (status == 0)
+    const int status = (failed == 0ULL) ? 0 : 1;
     {
-        exact_frames_say("total\t");
+        exact_frames_say("failed\t");
+        exact_frames_number(failed);
+        exact_frames_say("\ntotal\t");
         exact_frames_number(series);
         exact_frames_say("\t\t\t\t");
         exact_frames_number(raw_total);
