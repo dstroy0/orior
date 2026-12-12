@@ -20,24 +20,21 @@ typedef struct FontProgramCfg FontProgramCfg;
 typedef struct FontBakeCfg FontBakeCfg;
 typedef struct FontSheetCfg FontSheetCfg;
 
-// The bounds of a program. The bytes of a file, of a statement, of a name, of a locale tag and of a source. Then the
+// The bounds of a program. The bytes of a file, of a statement, of a name and of a locale tag. Then the
 // words of a statement, the strokes of one glyph after its components, and the depth of components inside components.
 // Last, the edges of the outline of one stroke
 #define FONT_PROGRAM_BYTES (1ULL << 26u)
 #define FONT_PROGRAM_STATEMENT 1024u
 #define FONT_PROGRAM_NAME 32u
 #define FONT_PROGRAM_TAG 16u
-#define FONT_PROGRAM_SOURCE 128u
 #define FONT_PROGRAM_WORDS 24u
 #define FONT_PROGRAM_STROKES 64u
 #define FONT_PROGRAM_DEPTH 8u
 #define FONT_PROGRAM_EDGES 32u
 
-// The bounds of an input. The bytes of the keys of a key statement with their end, and the characters that it gives.
-// Then the bytes of the name of a dictionary file with its end
+// The bounds of an input: the bytes of the keys of a key statement with their end, and the characters that it gives
 #define FONT_PROGRAM_KEYS 8u
 #define FONT_PROGRAM_KEY_CODES 4u
-#define FONT_PROGRAM_FILE 64u
 
 // the bounds of the em in design units, and of the cell height of a bake in pixels
 #define FONT_PROGRAM_EM_MIN 16
@@ -167,7 +164,6 @@ typedef struct
     unsigned int count;
     unsigned char piece[FONT_PROGRAM_STROKES];
     unsigned char joined[FONT_PROGRAM_STROKES];
-    char source[FONT_PROGRAM_SOURCE];
 } FontOrder;
 
 // a range of characters and the place of their category
@@ -214,7 +210,6 @@ typedef struct
     char tag[FONT_PROGRAM_TAG];
     unsigned int step;
     unsigned int line;
-    char source[FONT_PROGRAM_SOURCE];
 } FontLayer;
 
 // a rule: its form and the component that it names
@@ -224,15 +219,13 @@ typedef struct
     unsigned int component;
 } FontRule;
 
-// An input of the font: its name, its BCP 47 tag, empty for none, and where it comes from. Then the name of its
-// dictionary file, empty for none, and 1 in `hangul` where its signs compose into Hangul syllables. Last, its keys
-// from `key_first` in the program's keys, and its pairs from `pair_first` in the program's pairs
+// An input of the font: its name and its BCP 47 tag, empty for none. Then 1 in `hangul` where its signs compose into
+// Hangul syllables. Last, its keys from `key_first` in the program's keys, and its pairs from `pair_first` in the
+// program's pairs
 typedef struct
 {
     char name[FONT_PROGRAM_NAME];
     char tag[FONT_PROGRAM_TAG];
-    char source[FONT_PROGRAM_SOURCE];
-    char dictionary[FONT_PROGRAM_FILE];
     int hangul;
     unsigned int key_first;
     unsigned int keys;

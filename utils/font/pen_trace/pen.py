@@ -113,12 +113,10 @@ def pieces_of(name, lines, place=(0.0, 0.0, 1.0, 1.0)):
 
 
 def groups_of(words):
-    # The strokes of the words of an order, after `order` and before `source`. Each stroke is a list of the numbers
+    # The strokes of the words of an order, after `order`. Each stroke is a list of the numbers
     # of its pieces, and `+` joins two pieces of one stroke.
     groups = []
     for word in words:
-        if word == "source":
-            break
         groups.append([int(number) for number in word.split("+")])
     return groups
 

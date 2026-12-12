@@ -9,22 +9,22 @@ import match
 import pen
 
 
-def write(font, match_path, forms, tag, source):
+def write(font, match_path, forms, tag):
     # Put the forms and the order lines into the layer `tag` of the font, and give the counts
     formed = set()
     if forms:
         _, blocks = pen.read(forms)
         formed = {block["name"] for block in blocks if not block["component"]}
-        font_file.merge(font, forms, tag, source)
+        font_file.merge(font, forms, tag)
     orders = {}
     for code, (kind, strokes) in match.kinds_of(match_path).items():
         name = "uni" + code
         if kind == "order" and name not in formed:
-            orders[name] = 'order %s %s source "%s"' % (name, " ".join(strokes), source)
+            orders[name] = "order %s %s" % (name, " ".join(strokes))
     items = font_file.items_of(font)
     layer = next((item for item in items if item["kind"] == "layer" and item["tag"] == tag), None)
     if layer is None:
-        layer = {"kind": "layer", "tag": tag, "head": 'layer %s source "%s"' % (tag, source), "items": []}
+        layer = {"kind": "layer", "tag": tag, "head": "layer %s" % tag, "items": []}
         items.append(layer)
     kept = []
     for item in layer["items"]:

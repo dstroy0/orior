@@ -1,26 +1,12 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The inputs of a font: its key tables and its dictionaries (includes/font/font_format.md). The call is
-# `python -I utils/font/input_tables <unihan folder> <font.pen>`. The folder holds the text files of Unihan.
-#
-# The call writes each dictionary beside the font, and puts the input blocks at the end of the font in place of the
-# ones that it holds. A dictionary holds the characters that the font draws, and no other. Its lines go in the order of
-# the bytes of their codes, and the candidates of a code go with the most frequent first.
+# The key tables of a font (includes/font/font_format.md). The call is `python -I utils/font/input_tables <font.pen>`.
+# It puts the input blocks at the end of the font in place of the ones that it holds.
 #
 # The inputs are kana and zhuyin, which commit each sign as it is whole. Then Hangul, whose jamo compose into
-# syllables. Then pinyin and Cangjie, each a code of letters with a dictionary, and kanji, whose kana are the code.
-#
-# Unihan is under the Unicode License v3, in LICENSES/Unicode-3.0.txt. Each input from it names Unihan and its version
-# as its source.
-import os
-import re
+# syllables.
 import sys
-import unicodedata
-
-# the bounds of a line of a dictionary and of its candidates (includes/font/font_input.h)
-LINE = 1024
-ITEMS = 128
 
 VOWELS = "aiueo"
 # each row of kana: its consonant in romaji, and its five kana from a to o, `-` where the row has no kana there
@@ -79,93 +65,12 @@ def key_lines(keys):
     return out
 
 
-def fields_of(folder):
-    fields = {}
-    for name in sorted(os.listdir(folder)):
-        if not name.endswith(".txt"):
-            continue
-        for line in open(os.path.join(folder, name), encoding="utf-8"):
-            if line.startswith("U+"):
-                point, field, value = line.rstrip("\n").split("\t", 2)
-                fields.setdefault(field, {})[int(point[2:], 16)] = value
-    return fields
-
-
-def version_of(folder):
-    for line in open(os.path.join(folder, "Unihan_Readings.txt"), encoding="utf-8"):
-        found = re.match(r"# Unicode Version (\S+)", line)
-        if found:
-            return found.group(1)
-    raise SystemExit("Unihan_Readings.txt names no version")
-
-
-def toneless(reading):
-    plain = "".join(c for c in unicodedata.normalize("NFD", reading) if not unicodedata.combining(c))
-    return plain.replace("ü", "v").lower()
-
-
-def hiragana(text):
-    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text)
-
-
-def rank_of(fields):
-    # The order of the characters: the most frequent in the counts of kHanyuPinlu first, then the order of the
-    # 2013 table of general standard characters in kTGH, then the order of their characters
-    def rank(point):
-        counts = [int(n) for n in re.findall(r"\((\d+)\)", fields.get("kHanyuPinlu", {}).get(point, ""))]
-        serial = re.search(r"2013:(\d+)", fields.get("kTGH", {}).get(point, ""))
-        return (-sum(counts), int(serial.group(1)) if serial else 99999, point)
-    return rank
-
-
-def kanji_rank_of(fields, rank):
-    # The order of the kanji: the kanji of the Jōyō table in kJoyoKanji first, then the order of `rank`
-    def kanji_rank(point):
-        return (point not in fields.get("kJoyoKanji", {}),) + rank(point)
-    return kanji_rank
-
-
-def dictionary(table, rank, path):
-    # The lines of the codes of `table` written to `path` in the order of the bytes of their codes
-    lines = []
-    for key in sorted(table, key=lambda k: k.encode()):
-        items = sorted(set(table[key]), key=rank)
-        line = "%s\t%s\n" % (key, " ".join(chr(p) for p in items))
-        if len(items) > ITEMS or len(line.encode()) >= LINE:
-            raise SystemExit("the code %s passes the bounds of a line" % key)
-        lines.append(line)
-    open(path, "w", encoding="utf-8", newline="\n").write("".join(lines))
-    return len(lines)
-
-
 def main():
-    folder, font = sys.argv[1], sys.argv[2]
+    font = sys.argv[1]
     text = open(font, encoding="utf-8").read().split("\n")
-    drawn = {int(line.split()[2][2:], 16) for line in text if line.startswith("glyph ") and len(line.split()) > 2}
-    fields = fields_of(folder)
-    rank = rank_of(fields)
-    source = "Unihan %s" % version_of(folder)
-    pinyin, cangjie, kanji = {}, {}, {}
-    for point in drawn:
-        readings = set(fields.get("kMandarin", {}).get(point, "").split())
-        readings |= set(re.findall(r":([^\s,]+)", fields.get("kTGHZ2013", {}).get(point, "")))
-        readings |= set(re.findall(r"([^\s(]+)\(", fields.get("kHanyuPinlu", {}).get(point, "")))
-        for reading in readings:
-            pinyin.setdefault(toneless(reading), []).append(point)
-        if point in fields.get("kCangjie", {}):
-            cangjie.setdefault(fields["kCangjie"][point].lower(), []).append(point)
-        for reading in fields.get("kJapanese", {}).get(point, "").split():
-            kanji.setdefault(hiragana(reading), []).append(point)
-    here = os.path.dirname(os.path.abspath(font))
-    counts = {"pinyin": dictionary(pinyin, rank, os.path.join(here, "pinyin.dict")),
-              "cangjie": dictionary(cangjie, rank, os.path.join(here, "cangjie.dict")),
-              "kanji": dictionary(kanji, kanji_rank_of(fields, rank), os.path.join(here, "kanji.dict"))}
     kana = key_lines(kana_keys())
     blocks = ["input kana ja-JP", *kana, "end",
-              "input kanji ja-JP source \"%s\"" % source, *kana, "dictionary kanji.dict", "end",
               "input zhuyin zh-TW", *key_lines(dict((w[:-1], w[-1]) for w in ZHUYIN.split())), "end",
-              "input pinyin zh-CN source \"%s\"" % source, "dictionary pinyin.dict", "end",
-              "input cangjie zh-HK source \"%s\"" % source, "dictionary cangjie.dict", "end",
               "input hangul ko-KR", "compose hangul",
               *key_lines(dict([(w[0], w[1]) for w in HANGUL.split()] + [(w[0].upper(), w[1]) for w in HANGUL.split()]
                               + [(w[0], w[1]) for w in HANGUL_SHIFT.split()])),
@@ -180,8 +85,7 @@ def main():
     while kept and kept[-1] == "":
         kept.pop()
     open(font, "w", encoding="utf-8", newline="\n").write("\n".join(kept + blocks) + "\n")
-    print("pinyin %d, cangjie %d and kanji %d codes; kana %d keys" % (counts["pinyin"], counts["cangjie"],
-                                                                       counts["kanji"], len(kana)))
+    print("kana %d keys" % len(kana))
 
 
 main()

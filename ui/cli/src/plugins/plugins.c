@@ -822,31 +822,6 @@ static void plugins_code_each(const CliEachPluginCfg *args)
     }
 }
 
-const CliBundledFile *cli_bundled_file(const CliBundled *bundled, const char *name)
-{
-    unsigned int low = 0u;
-    unsigned int high = (bundled != NULL) ? bundled->files : 0u;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = bundled->file[middle].name,
-                                     .other_pointer = name);
-        if (order == 0)
-        {
-            return &bundled->file[middle];
-        }
-        if (order < 0)
-        {
-            low = middle + 1u;
-        }
-        else
-        {
-            high = middle;
-        }
-    }
-    return NULL;
-}
-
 // the code built into the program of the plugin `id` that comes with orior, or NULL where it runs none
 EMBED_INLINE const CliBundled *plugins_code_bundle(const PluginsCtx *args)
 {

@@ -57,7 +57,7 @@ The layers carry the IETF BCP 47 tags, as each region lists itself in Latin, so 
 A tag can carry the script where it must be exact, as `zh-Hant-HK`.
 
 The differences between the CJK locales are in a few anchor characters. Each difference traces to a published
-standard or a teacher, and each layer entry records its source:
+standard or a teacher:
 
 - `ja-JP`: 筆順指導の手びき, of the Japanese ministry of education.
 - `zh-TW`: 常用國字標準字體筆順手冊, of the Taiwan ministry of education.
@@ -139,9 +139,6 @@ orior supports chords. Many input methods are a key or a run of keys to a charac
   and the page keys move in the list, and Enter commits the raw letters. The text in composition shows underlined at the
   cursor. Japanese conversion splits a sentence into phrases, and the arrows move between them.
 
-The build of the font sorts the phonetic dictionary once. A binary search finds a sound in its file, and the
-dictionary does not stay resident.
-
 The font program sends what to show and what to commit to the editor as macros through the comms layer:
 
 - the text in composition, underlined and not committed.
@@ -165,7 +162,7 @@ A font is a program from somebody else. It goes through the same model as the pl
 The font declares:
 
 - the channels it sends on: the text-entry macros of section 7 alone, under one channel prefix. Never `command`.
-- what it reads: its own file and its dictionary.
+- what it reads: its own file.
 - no writes, no reaches, no secrets, no starts.
 - its resources: the program's cell and the sheet of records. orior knows the size of each before it takes it.
 

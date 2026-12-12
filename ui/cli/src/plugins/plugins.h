@@ -104,20 +104,8 @@ typedef struct
 // the bytes for a plugin's text and for its sample, as the generator writes a plugin
 #define CLI_PLUGIN_TEXT_CAPACITY (1ULL << 20u)
 
-// A file of a coded plugin that comes with orior: its name in the plugin's folder, and its bytes, `size` of them. The
-// bundle holds each file whose name ends in CLI_BUNDLED_FILE_END, as a font's dictionary
-#define CLI_BUNDLED_FILE_END ".dict"
-#define CLI_BUNDLED_FILES 8u
-typedef struct
-{
-    const char *name;
-    const unsigned char *bytes;
-    unsigned long long size;
-} CliBundledFile;
-
 // A plugin that comes with orior: its id, and the text of its plugin.json, `size` bytes. The record also holds the code
-// of a script plugin, `code_size` bytes, NULL for a plugin with no code. Last, the files of a coded plugin, `files` of
-// them, in the order of their names
+// of a script plugin, `code_size` bytes, NULL for a plugin with no code
 typedef struct
 {
     const char *id;
@@ -125,12 +113,7 @@ typedef struct
     unsigned long long size;
     const unsigned char *code;
     unsigned long long code_size;
-    const CliBundledFile *file;
-    unsigned int files;
 } CliBundled;
-
-// the file `name` of the bundled plugin `bundled`, by a binary search of its files, NULL where it has none
-const CliBundledFile *cli_bundled_file(const CliBundled *bundled, const char *name);
 
 // the plugins in the program, in the order of their ids (plugins_bundled.c, which the build writes)
 extern const CliBundled g_cli_bundled[];
@@ -315,11 +298,8 @@ int cli_plugins_font_west(const CliPluginsFontCfg *args);
 // of the input that is on, or "off", into `name_out`, sized for FONT_PROGRAM_NAME.
 //
 // The third call gives the key of the kind `kind`, with its byte `byte` for a typed key, to the input that is on. The
-// font sends what changed as the macros of text entry with its key (entry.h): the commit first, then the composition,
-// the list and the selection. The answer holds the bits of font_input.h. It is 0 where no input is on, and the key then
-// goes to the view.
-//
-// The dictionary of a font that comes with orior is its bundled file. A reader's font reads its file from its folder
+// font sends what changed as the macros of text entry with its key (entry.h): the commit first, then the composition.
+// The answer holds the bits of font_input.h. It is 0 where no input is on, and the key then goes to the view
 int cli_plugins_font_input_choose(const CliPluginsFontCfg *args);
 void cli_plugins_font_inputs(const CliPluginsFontCfg *args);
 unsigned int cli_plugins_font_input_key(const CliPluginsFontCfg *args);

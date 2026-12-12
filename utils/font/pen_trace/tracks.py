@@ -291,14 +291,14 @@ def seed_glyph(job):
     return lines, order
 
 
-def seed(tracks_path, folder, target, source, procs):
+def seed(tracks_path, folder, target, procs):
     blocks = tracks_of(tracks_path)
     with Pool(procs) as pool:
         made = pool.map(seed_glyph, [(block, folder) for block in blocks])
     out = []
     for lines, order in made:
         out += lines
-        out.append('order %s source "%s"' % (" ".join(order), source))
+        out.append("order %s" % " ".join(order))
         out.append("end")
     open(target, "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
     return len(made)

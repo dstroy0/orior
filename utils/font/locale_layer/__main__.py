@@ -31,10 +31,10 @@ import match  # noqa: E402
 import moe  # noqa: E402
 import render  # noqa: E402
 
-# the module, the tag of the layer and the source of each site
+# the module and the tag of the layer of each site
 SITES = {
-    "moe": (moe, "zh-TW", "常用國字標準字體筆順手冊"),
-    "edb": (edb, "zh-HK", "香港小學學習字詞表"),
+    "moe": (moe, "zh-TW"),
+    "edb": (edb, "zh-HK"),
 }
 
 
@@ -78,9 +78,8 @@ def main():
     one.add_argument("match")
     one.add_argument("--forms", help="the traced forms, a pen file")
     one.add_argument("--tag", help="the tag of the layer, else the tag of the site")
-    one.add_argument("--source", help="the source of the lines, else the source of the site")
     args = parser.parse_args()
-    site, tag, source = SITES[args.site] if "site" in args else (None, None, None)
+    site, tag = SITES[args.site] if "site" in args else (None, None)
     if args.step == "codes":
         print(codes.codes(args.font, args.codes, site.ENCODING), "codes")
     elif args.step == "fetch":
@@ -96,7 +95,7 @@ def main():
     elif args.step == "guides":
         print(guides.guides(args.font, site, args.codes, args.pages, args.guides), "glyphs")
     elif args.step == "layer":
-        print(layer.write(args.font, args.match, args.forms, args.tag or tag, args.source or source))
+        print(layer.write(args.font, args.match, args.forms, args.tag or tag))
 
 
 if __name__ == "__main__":

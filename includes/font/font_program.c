@@ -23,9 +23,7 @@ static const char s_tag_bytes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrs
 // the bytes of a link of a category's dot chain
 static const char s_chain_bytes[] = "abcdefghijklmnopqrstuvwxyz0123456789-";
 
-// The bytes of the name of a dictionary file. The name holds no slash, and thus the file lies in the font's own
-// folder. Then the bytes of the keys of a key statement: each printable byte of ASCII
-static const char s_file_bytes[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-";
+// the bytes of the keys of a key statement: each printable byte of ASCII
 static const char s_key_bytes[] = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
                                   "abcdefghijklmnopqrstuvwxyz{|}~";
 
@@ -538,14 +536,12 @@ EMBED_INLINE unsigned int font_use_read(const FontReadCtx *args)
     return FONT_READ;
 }
 
-// The pieces of an order array from `from`, each a stroke number or numbers joined by `+`. Then `source` and the text
-// of where the order comes from. The fill writes the record into `order`
+// The pieces of an order array from `from`, each a stroke number or numbers joined by `+`. The fill writes the record
+// into `order`
 EMBED_INLINE unsigned int font_pieces_read(const FontReadCtx *args)
 {
     FontOrder *const order = args->order;
-    unsigned int at = args->from;
-    for (; (at < args->count) && !EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[at], .text = "source");
-         at += 1u)
+    for (unsigned int at = args->from; at < args->count; at += 1u)
     {
         const FontWord *const word = &args->words[at];
         unsigned int begun = 0u;
@@ -577,15 +573,6 @@ EMBED_INLINE unsigned int font_pieces_read(const FontReadCtx *args)
             joined = 1;
             begun = end + 1u;
         }
-    }
-    if (at < args->count)
-    {
-        if (at + 2u != args->count)
-        {
-            return FONT_WORDS;
-        }
-        return EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[at + 1u], .dst = order->source,
-                          .capacity = FONT_PROGRAM_SOURCE);
     }
     return (order->count != 0u) ? FONT_READ : FONT_WORDS;
 }
@@ -729,11 +716,11 @@ EMBED_INLINE unsigned int font_form_begun(const FontReadCtx *args)
     return FONT_READ;
 }
 
-// A locale layer begins: `layer`, its BCP 47 tag, and `source` with the text of where it comes from
+// A locale layer begins: `layer` and its BCP 47 tag
 EMBED_INLINE unsigned int font_layer_begun(const FontReadCtx *args)
 {
     FontReader *const reader = args->reader;
-    if ((args->count != 2u) && (args->count != 4u))
+    if (args->count != 2u)
     {
         return FONT_WORDS;
     }
@@ -743,10 +730,6 @@ EMBED_INLINE unsigned int font_layer_begun(const FontReadCtx *args)
     {
         return FONT_UNKNOWN;
     }
-    if ((args->count == 4u) && !EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[2], .text = "source"))
-    {
-        return FONT_WORDS;
-    }
     unsigned int answer = FONT_READ;
     if (reader->pass == FONT_PASS_FILL)
     {
@@ -754,10 +737,6 @@ EMBED_INLINE unsigned int font_layer_begun(const FontReadCtx *args)
         FontLayer *const layer = &program->layer[reader->layers];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = layer, .val = 0, .bytes = sizeof(*layer));
         answer = EMBED_CALL(font_word_copy, FontReadCtx, .word = tag, .dst = layer->tag, .capacity = FONT_PROGRAM_TAG);
-        answer = ((answer == FONT_READ) && (args->count == 4u))
-                     ? EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[3], .dst = layer->source,
-                                  .capacity = FONT_PROGRAM_SOURCE)
-                     : answer;
         layer->step = FONT_DIRECTION_NONE;
         layer->line = FONT_DIRECTION_NONE;
         for (unsigned int earlier = 0u; (answer == FONT_READ) && (earlier < reader->layers); earlier += 1u)
@@ -1028,22 +1007,16 @@ EMBED_INLINE int font_word_of(const FontReadCtx *args)
                        .other = args->text) == args->word->length);
 }
 
-// An input begins: `input`, its name, an optional BCP 47 tag, and an optional `source` with its text. The name holds
-// bytes of s_chain_bytes. Two inputs must not share a name. The input's keys and pairs begin at the counts now
+// An input begins: `input`, its name and an optional BCP 47 tag. The name holds bytes of s_chain_bytes. Two inputs
+// must not share a name. The input's keys and pairs begin at the counts now
 EMBED_INLINE unsigned int font_input_begun(const FontReadCtx *args)
 {
     FontReader *const reader = args->reader;
-    if ((args->count < 2u) || (args->count > 5u))
+    if ((args->count < 2u) || (args->count > 3u))
     {
         return FONT_WORDS;
     }
-    const int sourced = (args->count >= 4u) &&
-                        EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[args->count - 2u], .text = "source");
-    const unsigned int tagged = args->count - (sourced ? 2u : 0u) - 2u;
-    if (tagged > 1u)
-    {
-        return FONT_WORDS;
-    }
+    const unsigned int tagged = args->count - 2u;
     if (!EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[1], .text = s_chain_bytes) ||
         ((tagged == 1u) && !EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[2], .text = s_tag_bytes)))
     {
@@ -1060,10 +1033,6 @@ EMBED_INLINE unsigned int font_input_begun(const FontReadCtx *args)
         answer = ((answer == FONT_READ) && (tagged == 1u))
                      ? EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[2], .dst = input->tag,
                                   .capacity = FONT_PROGRAM_TAG)
-                     : answer;
-        answer = ((answer == FONT_READ) && sourced)
-                     ? EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[args->count - 1u],
-                                  .dst = input->source, .capacity = FONT_PROGRAM_SOURCE)
                      : answer;
         input->key_first = reader->keys;
         input->pair_first = reader->pairs;
@@ -1137,8 +1106,7 @@ EMBED_INLINE unsigned int font_pair_read(const FontReadCtx *args)
     return answer;
 }
 
-// A statement of the input of the block: a key, a pair, `compose hangul`, or `dictionary` and the name of a file in
-// the font's folder. A dictionary given twice is a refusal
+// A statement of the input of the block: a key, a pair or `compose hangul`
 EMBED_INLINE unsigned int font_input_statement(const FontReadCtx *args)
 {
     FontReader *const reader = args->reader;
@@ -1151,8 +1119,7 @@ EMBED_INLINE unsigned int font_input_statement(const FontReadCtx *args)
     {
         return EMBED_CALL(font_pair_read, FontReadCtx, .reader = reader, .words = args->words, .count = args->count);
     }
-    const int compose = EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "compose");
-    if (!compose && !EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "dictionary"))
+    if (!EMBED_CALL(font_word_is, FontReadCtx, .word = first, .text = "compose"))
     {
         return FONT_UNKNOWN;
     }
@@ -1160,25 +1127,15 @@ EMBED_INLINE unsigned int font_input_statement(const FontReadCtx *args)
     {
         return FONT_WORDS;
     }
-    if (compose ? !EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[1], .text = "hangul")
-                : (!EMBED_CALL(font_word_of, FontReadCtx, .word = &args->words[1], .text = s_file_bytes) ||
-                   (args->words[1].text[0] == '.')))
+    if (!EMBED_CALL(font_word_is, FontReadCtx, .word = &args->words[1], .text = "hangul"))
     {
         return FONT_UNKNOWN;
     }
-    if (reader->pass != FONT_PASS_FILL)
+    if (reader->pass == FONT_PASS_FILL)
     {
-        return FONT_READ;
+        reader->program->input[reader->input].hangul = 1;
     }
-    FontInput *const input = &reader->program->input[reader->input];
-    if (compose)
-    {
-        input->hangul = 1;
-        return FONT_READ;
-    }
-    return (input->dictionary[0] != '\0') ? FONT_TWICE
-                                          : EMBED_CALL(font_word_copy, FontReadCtx, .word = &args->words[1],
-                                                       .dst = input->dictionary, .capacity = FONT_PROGRAM_FILE);
+    return FONT_READ;
 }
 
 // One statement of `count` words, by its first word and its block. The answer is FONT_READ, or why not

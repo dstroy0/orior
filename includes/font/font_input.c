@@ -3,15 +3,11 @@
 // font_input.c: an input of a font program turns keys into text (font_input.h).
 //
 // The keys of an input are sorted by their bytes, and its pairs by their two signs (font_program.c). A binary search
-// finds each. A dictionary file holds a line for each code, sorted by the bytes of the code. A line is the code, a tab,
-// and its candidates with a space between two of them. A binary search over the bytes of the file finds the line of a
-// code. Thus the dictionary does not stay in memory, and the state holds only the line of the code typed.
+// finds each.
 //
 // The caller owns the state, and the state holds every text at a fixed bound. A key that would pass a bound is a
 // refusal: the input takes it and changes nothing
 #include "font_input.h"
-#include "../platform/platform.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The first Hangul syllable, and the counts of its vowels and of its last consonants with none. Then the first
@@ -27,7 +23,7 @@
 #define FONT_JAMO_NONE 0xffu
 
 // The place of each compatibility consonant, from U+3131, as the first consonant of a syllable. Then its place as the
-// last consonant, from 1. The order is the one of the Unicode standard, chapter 3.12
+// last consonant, from 1
 static const unsigned char s_jamo_first[FONT_JAMO_CONSONANTS] = {0u,
                                                                  1u,
                                                                  FONT_JAMO_NONE,
@@ -107,26 +103,8 @@ typedef struct
     char *dst;
     unsigned long long *length_out;
     unsigned long long capacity;
-    const FontInputSource *source;
-    unsigned long long from;
-    unsigned long long *got;
     int final;
 } InputCtx;
-
-// The bytes of the dictionary from its byte `from` read into `dst`, FONT_INPUT_LINE of them at most, their count into
-// `got`. A read past the end gives fewer. The answer is 1, or 0 where the file does not read
-EMBED_INLINE int input_read(const InputCtx *args)
-{
-    const FontInputSource *const source = args->source;
-    if (source->bytes == NULL)
-    {
-        return platform_file_read_at(source->path, args->from, args->dst, FONT_INPUT_LINE, args->got);
-    }
-    const unsigned long long rest = (args->from < source->size) ? (source->size - args->from) : 0ULL;
-    *args->got = (rest < FONT_INPUT_LINE) ? rest : FONT_INPUT_LINE;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->dst, .src = source->bytes + args->from, .bytes = *args->got);
-    return 1;
-}
 
 EMBED_INLINE const FontInput *input_of(const FontInputState *state)
 {
@@ -323,109 +301,12 @@ EMBED_INLINE void input_syllable(const InputCtx *args)
     }
 }
 
-// the candidates of the state let go
-EMBED_INLINE void input_unlisted(FontInputState *state)
-{
-    state->items = 0u;
-    state->page = 0u;
-    state->selected = 0u;
-}
-
-// The line of the code `bytes`, `length` of them, read from the dictionary `source` into the state's line. Its
-// candidates go into the state. The answer is 1 where the dictionary has the line, and 0 where it has none, or where
-// the line passes its bound or holds more candidates than the state does
-EMBED_INLINE int input_looked_up(const InputCtx *args)
-{
-    FontInputState *const state = args->state;
-    const FontInputSource *const source = args->source;
-    input_unlisted(state);
-    unsigned long long size = (source != NULL) ? source->size : 0ULL;
-    if ((source == NULL) || (args->length == 0u) ||
-        ((source->bytes == NULL) && ((source->path == NULL) || !platform_file_size(source->path, &size))))
-    {
-        return 0;
-    }
-    char *const line = state->line;
-    unsigned long long low = 0ULL;
-    unsigned long long high = size;
-    while (low < high)
-    {
-        const unsigned long long middle = low + ((high - low) / 2ULL);
-        unsigned long long start = middle;
-        unsigned long long got = 0ULL;
-        if (middle != 0ULL)
-        {
-            // the line before the middle ends at the first newline from the byte before the middle
-            if (!EMBED_CALL(input_read, InputCtx, .source = source, .from = middle - 1ULL, .dst = line, .got = &got))
-            {
-                return 0;
-            }
-            const char *const newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = got, .byte = '\n');
-            // the newline, where found, lies inside the bytes read
-            start = (newline != NULL) ? (middle + (unsigned long long)(newline - line)) : high;
-        }
-        if (start >= high)
-        {
-            high = middle;
-            continue;
-        }
-        if (!EMBED_CALL(input_read, InputCtx, .source = source, .from = start, .dst = line, .got = &got))
-        {
-            return 0;
-        }
-        const char *const newline = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = got, .byte = '\n');
-        const char *const tab = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = got, .byte = '\t');
-        if ((newline == NULL) || (tab == NULL) || (tab > newline))
-        {
-            return 0;
-        }
-        // the tab and the newline lie inside the line read, which is below FONT_INPUT_LINE bytes
-        const unsigned int code = (unsigned int)(tab - line);
-        const unsigned int end = (unsigned int)(newline - line);
-        const unsigned int common = (code < args->length) ? code : args->length;
-        int order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = args->bytes, .bytes = common);
-        order = (order != 0) ? order : ((code > args->length) - (code < args->length));
-        if (order < 0)
-        {
-            low = start + end + 1ULL;
-        }
-        else if (order > 0)
-        {
-            high = middle;
-        }
-        else
-        {
-            unsigned int at = code + 1u;
-            while (at < end)
-            {
-                const char *const space =
-                    EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line + at, .cap = end - at, .byte = ' ');
-                // the space, where found, lies inside the line
-                const unsigned int stop = (space != NULL) ? (unsigned int)(space - line) : end;
-                if (state->items == FONT_INPUT_ITEMS)
-                {
-                    input_unlisted(state);
-                    return 0;
-                }
-                // a place in a line is below FONT_INPUT_LINE, inside an unsigned short
-                state->item[state->items] = (unsigned short)at;
-                state->item_length[state->items] = (unsigned short)(stop - at);
-                state->items += (stop > at) ? 1u : 0u;
-                at = stop + 1u;
-            }
-            return state->items != 0u;
-        }
-    }
-    return 0;
-}
-
-// The composition of the state made again from its keys or its jamo, and the candidates of a dictionary looked up. The
-// answer holds the bits of what changed, or 0 where the composition passes its bound
+// The composition of the state made again from its keys or its jamo. The answer holds the bits of what changed, or 0
+// where the composition passes its bound
 EMBED_INLINE unsigned int input_composed(const InputCtx *args)
 {
     FontInputState *const state = args->state;
     const FontInput *const input = input_of(state);
-    const unsigned int listed = state->items;
     if (input->hangul)
     {
         EMBED_CALL(input_syllable, InputCtx, .state = state, .dst = state->compose,
@@ -434,20 +315,13 @@ EMBED_INLINE unsigned int input_composed(const InputCtx *args)
     }
     const unsigned int waiting =
         EMBED_CALL(input_turned, InputCtx, .state = state, .dst = state->compose, .length_out = &state->compose_length,
-                   .capacity = FONT_INPUT_TEXT, .final = input->dictionary[0] != '\0');
+                   .capacity = FONT_INPUT_TEXT, .final = 0);
     if (waiting == FONT_INPUT_RAW)
     {
         return 0u;
     }
-    if (input->dictionary[0] != '\0')
-    {
-        // the composition is below FONT_INPUT_TEXT bytes, inside an unsigned int
-        (void)EMBED_CALL(input_looked_up, InputCtx, .state = state, .bytes = state->compose,
-                         .length = (unsigned int)state->compose_length, .source = args->source);
-        return FONT_INPUT_COMPOSED | (((listed != 0u) || (state->items != 0u)) ? FONT_INPUT_LISTED : 0u);
-    }
-    // An input with neither commits each sign as soon as no longer key waits for it. The turn stops at the keys that
-    // wait, and thus its text is the commit. The keys that wait stay, and they show as the composition
+    // The input commits each sign as soon as no longer key waits for it. The turn stops at the keys that wait, and
+    // thus its text is the commit. The keys that wait stay, and they show as the composition
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state->commit, .src = state->compose,
                .bytes = state->compose_length + 1ULL);
     state->commit_length = state->compose_length;
@@ -460,8 +334,7 @@ EMBED_INLINE unsigned int input_composed(const InputCtx *args)
     return FONT_INPUT_COMPOSED | ((state->commit_length != 0ULL) ? FONT_INPUT_COMMITTED : 0u);
 }
 
-// The composition put into the text to commit, and the state let go. The commit is the text of the composition. A
-// dictionary input commits its keys turned whole
+// The composition put into the text to commit, and the state let go. The commit is the text of the composition
 EMBED_INLINE unsigned int input_flushed(const InputCtx *args)
 {
     FontInputState *const state = args->state;
@@ -476,13 +349,11 @@ EMBED_INLINE unsigned int input_flushed(const InputCtx *args)
         (void)EMBED_CALL(input_turned, InputCtx, .state = state, .dst = state->commit,
                          .length_out = &state->commit_length, .capacity = FONT_INPUT_TEXT, .final = 1);
     }
-    const unsigned int listed = (state->items != 0u) ? FONT_INPUT_LISTED : 0u;
     state->raw_length = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = sizeof(state->jamo));
     state->compose_length = 0ULL;
     state->compose[0] = '\0';
-    input_unlisted(state);
-    return ((state->commit_length != 0ULL) ? FONT_INPUT_COMMITTED : 0u) | FONT_INPUT_COMPOSED | listed;
+    return ((state->commit_length != 0ULL) ? FONT_INPUT_COMMITTED : 0u) | FONT_INPUT_COMPOSED;
 }
 
 // 1 where the state holds a composition
@@ -569,88 +440,13 @@ void font_input_begin(const FontInputCfg *args)
     args->state->input = args->input;
 }
 
-unsigned int font_input_items(const FontInputCfg *args)
-{
-    const FontInputState *const state = args->state_read;
-    const unsigned int first = state->page * FONT_INPUT_PAGE;
-    const unsigned int rest = (state->items > first) ? (state->items - first) : 0u;
-    return (rest < FONT_INPUT_PAGE) ? rest : FONT_INPUT_PAGE;
-}
-
-void font_input_item(const FontInputCfg *args)
-{
-    const FontInputState *const state = args->state_read;
-    const unsigned int at = (state->page * FONT_INPUT_PAGE) + args->at;
-    *args->text_out = state->line + state->item[at];
-    *args->length_out = state->item_length[at];
-}
-
-// The candidate `at` of the page put into the text to commit, and the state let go
-EMBED_INLINE unsigned int input_chosen(const FontInputCfg *args)
-{
-    FontInputState *const state = args->state;
-    const char *text = NULL;
-    unsigned long long length = 0ULL;
-    font_input_item(&(FontInputCfg){.state_read = state, .at = args->at, .text_out = &text, .length_out = &length});
-    // a candidate lies in a line below FONT_INPUT_LINE bytes, and a commit holds FONT_INPUT_TEXT
-    if (length >= FONT_INPUT_TEXT)
-    {
-        return FONT_INPUT_TAKEN;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state->commit, .src = text, .bytes = length);
-    state->commit[length] = '\0';
-    state->commit_length = length;
-    state->raw_length = 0u;
-    state->compose_length = 0ULL;
-    state->compose[0] = '\0';
-    input_unlisted(state);
-    return FONT_INPUT_TAKEN | FONT_INPUT_COMMITTED | FONT_INPUT_COMPOSED | FONT_INPUT_LISTED;
-}
-
-// A key that moves in the candidates: up and down by one, and the page keys by a page. A move past the page shows the
-// page next to it. The answer holds the bits of what changed
-EMBED_INLINE unsigned int input_moved(const FontInputCfg *args)
-{
-    FontInputState *const state = args->state;
-    const unsigned int pages = (state->items + FONT_INPUT_PAGE - 1u) / FONT_INPUT_PAGE;
-    const unsigned int place = (state->page * FONT_INPUT_PAGE) + state->selected;
-    unsigned int next = place;
-    if (args->kind == FONT_INPUT_UP)
-    {
-        next = (place > 0u) ? (place - 1u) : place;
-    }
-    else if (args->kind == FONT_INPUT_DOWN)
-    {
-        next = ((place + 1u) < state->items) ? (place + 1u) : place;
-    }
-    else if (args->kind == FONT_INPUT_PAGE_UP)
-    {
-        next = (state->page > 0u) ? ((state->page - 1u) * FONT_INPUT_PAGE) : place;
-    }
-    else
-    {
-        next = ((state->page + 1u) < pages) ? ((state->page + 1u) * FONT_INPUT_PAGE) : place;
-    }
-    const unsigned int page = next / FONT_INPUT_PAGE;
-    const unsigned int changed = (page != state->page) ? FONT_INPUT_LISTED : 0u;
-    state->page = page;
-    state->selected = next % FONT_INPUT_PAGE;
-    return FONT_INPUT_TAKEN | changed | ((next != place) ? FONT_INPUT_SELECTED : 0u);
-}
-
-// A typed key: a digit of the page takes its candidate. A key of the input goes on the keys typed, and a byte that no
-// key begins with commits the composition and goes to the view
+// A typed key: a key of the input goes on the keys typed, and a byte that no key begins with commits the composition
+// and goes to the view
 EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
 {
     FontInputState *const state = args->state;
     const FontInput *const input = input_of(state);
     const char byte = args->byte;
-    const unsigned int shown = font_input_items(&(FontInputCfg){.state_read = state});
-    if ((byte >= '1') && (byte <= '9') && ((unsigned int)(byte - '1') < shown))
-    {
-        // the digit is 1 to 9, a place on the page from 0
-        return EMBED_CALL(input_chosen, FontInputCfg, .state = state, .at = (unsigned int)(byte - '1'));
-    }
     if (input->hangul)
     {
         const FontKey *const key = EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u);
@@ -661,17 +457,12 @@ EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
             return input_composing(state) ? EMBED_CALL(input_flushed, InputCtx, .state = state) : 0u;
         }
         const unsigned int changed = EMBED_CALL(input_jamo, InputCtx, .state = state, .code = key->code[0]);
-        return FONT_INPUT_TAKEN | changed |
-               EMBED_CALL(input_composed, InputCtx, .state = state, .source = args->source);
+        return FONT_INPUT_TAKEN | changed | EMBED_CALL(input_composed, InputCtx, .state = state);
     }
-    // a byte begins a code where the input has a key that begins with it, or where it has no keys and the byte is a
-    // small letter
-    const int begins =
-        (input->keys == 0u)
-            ? ((byte >= 'a') && (byte <= 'z')) || (input_composing(state) && (byte == '\''))
-            : (EMBED_CALL(input_key_extends, InputCtx, .state = state, .bytes = &byte, .length = 1u) ||
-               (EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u) != NULL) ||
-               input_composing(state));
+    // a byte goes on the keys typed where the input has a key that begins with it, or where a composition waits
+    const int begins = EMBED_CALL(input_key_extends, InputCtx, .state = state, .bytes = &byte, .length = 1u) ||
+                       (EMBED_CALL(input_key_exact, InputCtx, .state = state, .bytes = &byte, .length = 1u) != NULL) ||
+                       input_composing(state);
     if (!begins)
     {
         return input_composing(state) ? EMBED_CALL(input_flushed, InputCtx, .state = state) : 0u;
@@ -682,17 +473,17 @@ EMBED_INLINE unsigned int input_typed(const FontInputCfg *args)
     }
     state->raw[state->raw_length] = byte;
     state->raw_length += 1u;
-    const unsigned int changed = EMBED_CALL(input_composed, InputCtx, .state = state, .source = args->source);
+    const unsigned int changed = EMBED_CALL(input_composed, InputCtx, .state = state);
     if (changed == 0u)
     {
         state->raw_length -= 1u;
-        (void)EMBED_CALL(input_composed, InputCtx, .state = state, .source = args->source);
+        (void)EMBED_CALL(input_composed, InputCtx, .state = state);
         return FONT_INPUT_TAKEN;
     }
     return FONT_INPUT_TAKEN | changed;
 }
 
-// Back takes away the last key typed, or the last jamo, and a composition left empty lets the list go
+// Back takes away the last key typed, or the last jamo
 EMBED_INLINE unsigned int input_backed(const FontInputCfg *args)
 {
     FontInputState *const state = args->state;
@@ -714,7 +505,7 @@ EMBED_INLINE unsigned int input_backed(const FontInputCfg *args)
     {
         return FONT_INPUT_TAKEN | EMBED_CALL(input_flushed, InputCtx, .state = state);
     }
-    return FONT_INPUT_TAKEN | EMBED_CALL(input_composed, InputCtx, .state = state, .source = args->source);
+    return FONT_INPUT_TAKEN | EMBED_CALL(input_composed, InputCtx, .state = state);
 }
 
 unsigned int font_input_key(const FontInputCfg *args)
@@ -724,7 +515,7 @@ unsigned int font_input_key(const FontInputCfg *args)
     state->commit[0] = '\0';
     if (args->kind == FONT_INPUT_TYPED)
     {
-        return EMBED_CALL(input_typed, FontInputCfg, .state = state, .byte = args->byte, .source = args->source);
+        return EMBED_CALL(input_typed, FontInputCfg, .state = state, .byte = args->byte);
     }
     if (!input_composing(state))
     {
@@ -732,33 +523,22 @@ unsigned int font_input_key(const FontInputCfg *args)
     }
     if (args->kind == FONT_INPUT_BACK)
     {
-        return EMBED_CALL(input_backed, FontInputCfg, .state = state, .source = args->source);
+        return EMBED_CALL(input_backed, FontInputCfg, .state = state);
     }
     if (args->kind == FONT_INPUT_ESCAPE)
     {
-        const unsigned int listed = (state->items != 0u) ? FONT_INPUT_LISTED : 0u;
         state->raw_length = 0u;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = state->jamo, .val = 0, .bytes = sizeof(state->jamo));
         state->compose_length = 0ULL;
         state->compose[0] = '\0';
-        input_unlisted(state);
-        return FONT_INPUT_TAKEN | FONT_INPUT_CANCELLED | listed;
-    }
-    const int listed = font_input_items(&(FontInputCfg){.state_read = state}) != 0u;
-    if ((args->kind == FONT_INPUT_SPACE) && listed)
-    {
-        return EMBED_CALL(input_chosen, FontInputCfg, .state = state, .at = state->selected);
-    }
-    if (listed && (args->kind >= FONT_INPUT_UP) && (args->kind <= FONT_INPUT_PAGE_DOWN))
-    {
-        return EMBED_CALL(input_moved, FontInputCfg, .state = state, .kind = args->kind);
+        return FONT_INPUT_TAKEN | FONT_INPUT_CANCELLED;
     }
     if ((args->kind == FONT_INPUT_LEFT) || (args->kind == FONT_INPUT_RIGHT) ||
         ((args->kind >= FONT_INPUT_UP) && (args->kind <= FONT_INPUT_PAGE_DOWN)))
     {
         return FONT_INPUT_TAKEN;
     }
-    // Enter commits the composition as it shows and takes the key. Space with no list commits it and goes to the view
+    // Enter commits the composition as it shows and takes the key. Space commits it and goes to the view
     const unsigned int flushed = EMBED_CALL(input_flushed, InputCtx, .state = state);
     return flushed | ((args->kind == FONT_INPUT_ENTER) ? FONT_INPUT_TAKEN : 0u);
 }

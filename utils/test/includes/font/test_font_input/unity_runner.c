@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/font/font_input.h"
 #include "includes/platform/owners.h"
-#include "includes/platform/platform.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -13,9 +12,6 @@ extern void test_the_read_takes_inputs_with_their_keys_sorted(void);
 extern void test_the_read_refuses_a_broken_input(void);
 extern void test_a_kana_input_commits_each_sign_when_it_is_whole(void);
 extern void test_a_hangul_input_composes_syllables(void);
-extern void test_a_dictionary_input_lists_and_takes_candidates(void);
-extern void test_a_dictionary_input_moves_through_its_pages(void);
-extern void test_a_dictionary_that_comes_with_orior_reads_from_its_bytes(void);
 
 
 /*=======Mock Management=====*/
@@ -93,25 +89,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_hangul_input_composes_syllables");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_dictionary_input_lists_and_takes_candidates");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_dictionary_input_moves_through_its_pages");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_dictionary_that_comes_with_orior_reads_from_its_bytes");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/font/test_font_input/test_font_input.c");
-  run_test(test_the_read_takes_inputs_with_their_keys_sorted, "test_the_read_takes_inputs_with_their_keys_sorted", 95);
-  run_test(test_the_read_refuses_a_broken_input, "test_the_read_refuses_a_broken_input", 114);
-  run_test(test_a_kana_input_commits_each_sign_when_it_is_whole, "test_a_kana_input_commits_each_sign_when_it_is_whole", 129);
-  run_test(test_a_hangul_input_composes_syllables, "test_a_hangul_input_composes_syllables", 150);
-  run_test(test_a_dictionary_input_lists_and_takes_candidates, "test_a_dictionary_input_lists_and_takes_candidates", 175);
-  run_test(test_a_dictionary_input_moves_through_its_pages, "test_a_dictionary_input_moves_through_its_pages", 202);
-  run_test(test_a_dictionary_that_comes_with_orior_reads_from_its_bytes, "test_a_dictionary_that_comes_with_orior_reads_from_its_bytes", 225);
+  run_test(test_the_read_takes_inputs_with_their_keys_sorted, "test_the_read_takes_inputs_with_their_keys_sorted", 74);
+  run_test(test_the_read_refuses_a_broken_input, "test_the_read_refuses_a_broken_input", 91);
+  run_test(test_a_kana_input_commits_each_sign_when_it_is_whole, "test_a_kana_input_commits_each_sign_when_it_is_whole", 104);
+  run_test(test_a_hangul_input_composes_syllables, "test_a_hangul_input_composes_syllables", 125);
 
   return UNITY_END();
 }

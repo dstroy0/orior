@@ -79,7 +79,6 @@ def main():
     one.add_argument("font")
     one.add_argument("traced")
     one.add_argument("--layer")
-    one.add_argument("--source")
     one = steps.add_parser("audit")
     one.add_argument("font")
     one.add_argument("report")
@@ -105,7 +104,6 @@ def main():
     one.add_argument("tracks", help="a file of glyph blocks with one track line for each stroke")
     one.add_argument("crops")
     one.add_argument("seed")
-    one.add_argument("--source", required=True, help="the source of the order of the strokes")
     one = steps.add_parser("edit")
     one.add_argument("font")
     one.add_argument("edits", help="a file of piece, add, drop and order lines")
@@ -134,7 +132,7 @@ def main():
         print("\n".join(check.check(os.path.join(args.work, "traced.pen"), crops, os.path.join(args.work, "check.png"),
                                     args.procs)))
     elif args.step == "merge":
-        counts = font_file.merge(args.font, args.traced, args.layer, args.source)
+        counts = font_file.merge(args.font, args.traced, args.layer)
         print(" ".join("%d %s" % (n, kind) for kind, n in counts.items()))
     elif args.step == "audit":
         counts = audit.audit(args.font, args.report, args.crops, args.classes, args.procs)
@@ -156,7 +154,7 @@ def main():
     elif args.step == "replace":
         print("%d replaced %d added" % repair.replace(args.target, args.blocks))
     elif args.step == "tracks":
-        print(tracks.seed(args.tracks, args.crops, args.seed, args.source, args.procs), "glyphs")
+        print(tracks.seed(args.tracks, args.crops, args.seed, args.procs), "glyphs")
     elif args.step == "edit":
         edits = [raw.split() for raw in open(args.edits, encoding="utf-8") if raw.split()]
         print("\n".join(repair.edit(args.font, edits)))

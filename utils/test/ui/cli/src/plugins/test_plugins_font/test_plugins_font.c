@@ -305,38 +305,32 @@ void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
                  "{\"id\": \"letters\", \"name\": \"Letters\", \"version\": \"1.0.0\", \"type\": \"font\"}");
     file_written(home, "plugins/letters/font.pen",
                  "font letters\nglyph corner U+10FFFD\nline 100 100 400 100\nend\n"
-                 "input letters\ndictionary letters.dict\nend\n");
-    file_written(home, "plugins/letters/letters.dict", "ab\t\xc3\xa5 \xc3\xa6\n");
+                 "input letters\nkey ab U+00E5\nend\n");
     cli_plugins_languages_changed();
     const FontProgram *programs[CLI_PLUGINS_FONTS];
     unsigned int count = 0u;
     EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT(3u, count);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ri"), "a load turns no input on, and the keys go to the view");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ka"), "a load turns no input on, and the keys go to the view");
     char names[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea listed = {names, sizeof(names), 0ULL};
     char on[FONT_PROGRAM_NAME];
     EMBED_CALL(cli_plugins_font.inputs, CliPluginsFontCfg, .err_msg = &listed, .name_out = on);
     (void)mmgr_line_finish(&listed);
-    TEST_ASSERT_EQUAL_STRING(" kana kanji zhuyin pinyin cangjie hangul letters", names);
+    TEST_ASSERT_EQUAL_STRING(" kana zhuyin hangul letters", names);
     TEST_ASSERT_EQUAL_STRING("off", on);
-    // The pinyin of the CJK font reads its dictionary from the program. Sun, U+65E5, is the first candidate of ri
+    // The kana of the CJK font composes k, and a commits ka, U+304B. No view is on display, and the part refuses the
+    // commit with that reason
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "pinyin", .err_msg = &err_msg));
-    const unsigned int typed = input_typed("ri");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "kana", .err_msg = &err_msg));
+    const unsigned int typed = input_typed("k");
     TEST_ASSERT_TRUE((typed & FONT_INPUT_TAKEN) != 0u);
     const CliEntry *const entry = cli_entry_state();
-    TEST_ASSERT_EQUAL_STRING("ri", entry->compose);
-    TEST_ASSERT_TRUE(entry->candidates >= 1u);
-    TEST_ASSERT_EQUAL_STRING("\xe6\x97\xa5", entry->candidate[0]);
-    // Down selects the second candidate. Space commits it, which empties the composition and the list. No view is on
-    // display, and the part refuses the commit with that reason
-    (void)EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_DOWN);
-    TEST_ASSERT_EQUAL_UINT(1u, entry->selected);
-    const unsigned int spaced = EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_SPACE);
-    TEST_ASSERT_TRUE((spaced & FONT_INPUT_COMMITTED) != 0u);
+    TEST_ASSERT_EQUAL_STRING("k", entry->compose);
+    const unsigned int committed = input_typed("a");
+    TEST_ASSERT_TRUE((committed & FONT_INPUT_COMMITTED) != 0u);
+    TEST_ASSERT_EQUAL_STRING("", entry->compose);
     TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_NO_VIEW, entry->reason);
     // Hangul composes the jamo of r and k into the syllable ga, U+AC00
     TEST_ASSERT_TRUE(
@@ -347,12 +341,11 @@ void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "letters", .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("", entry->compose);
-    // the reader's font reads its dictionary from its folder
-    (void)input_typed("ab");
-    TEST_ASSERT_EQUAL_UINT(2u, entry->candidates);
-    TEST_ASSERT_EQUAL_STRING("\xc3\xa6", entry->candidate[1]);
+    // the reader's font gives its own keys, and Escape lets the composition go
+    (void)input_typed("a");
+    TEST_ASSERT_EQUAL_STRING("a", entry->compose);
     (void)EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_ESCAPE);
-    TEST_ASSERT_EQUAL_UINT(0u, entry->candidates);
+    TEST_ASSERT_EQUAL_STRING("", entry->compose);
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "none", .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);

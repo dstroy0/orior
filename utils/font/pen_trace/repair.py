@@ -35,12 +35,11 @@ FRAME = (-100.0, 1100.0)
 
 def renumbered(words, keep):
     # The words of an order with each piece at its new number. A piece that leaves drops out of its stroke.
-    tail = words.index("source") if "source" in words else len(words)
     groups = []
-    for group in words[:tail]:
+    for group in words:
         numbers = [str(keep[int(number) - 1]) for number in group.split("+") if keep[int(number) - 1]]
         groups.append("+".join(numbers))
-    return groups + words[tail:]
+    return groups
 
 
 def kept(name, lines, cut):
@@ -238,10 +237,9 @@ def swap(path, jobs):
         for at, line in enumerate(item["lines"]):
             words = line.split()
             if words[:1] == ["order"]:
-                tail = words.index("source") if "source" in words else len(words)
-                groups = words[1:tail]
+                groups = words[1:]
                 groups[first - 1], groups[second - 1] = groups[second - 1], groups[first - 1]
-                item["lines"][at] = " ".join(["order"] + groups + words[tail:])
+                item["lines"][at] = " ".join(["order"] + groups)
                 changed.append("%s %s" % (item["name"], item["lines"][at]))
                 break
     if jobs:
@@ -333,8 +331,7 @@ def edit(path, edits):
             at = next((at for at, w in enumerate(lines[name]) if w and w[0] == "order"), None)
             if at is None:
                 raise SystemExit("%s has no order" % name)
-            tail = lines[name][at].index("source") if "source" in lines[name][at] else len(lines[name][at])
-            lines[name][at] = ["order"] + groups + lines[name][at][tail:]
+            lines[name][at] = ["order"] + groups
             counted.add(name)
             report.append(" ".join(lines[name][at]))
         elif words[0] == "add":

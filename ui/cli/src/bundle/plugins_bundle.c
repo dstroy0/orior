@@ -23,31 +23,20 @@
 #include "../text/text.h"
 
 // the bundled tables of the bundler itself, which runs before plugins_bundled.c exists: empty
-const CliBundled g_cli_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL, NULL, 0u}};
+const CliBundled g_cli_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
 const unsigned int g_cli_bundled_count = 0u;
 const CliMessagesBundled g_cli_messages[1] = {{"", NULL, 0ULL}};
 const unsigned int g_cli_messages_count = 0u;
 
 // A plugin found under the plugins' folder: its id, and whether its plugin.json read and went into the bundle. For a
-// script plugin, also whether its code went into the bundle, and that code's bytes. Last, the count of its files that
-// went into the bundle
+// script plugin, also whether its code went into the bundle, and that code's bytes
 typedef struct
 {
     char id[CLI_NAME_MAX_LEN];
     unsigned long long code_size;
     int bundled;
     int coded;
-    unsigned int files;
 } CliBundlePlugin;
-
-// The names of the files of a coded plugin that go into the bundle, `count` of them, and the count past the bound. The
-// names sort once, and the plugin's table of files goes in their order
-typedef struct
-{
-    char name[CLI_BUNDLED_FILES][CLI_NAME_MAX_LEN];
-    unsigned int count;
-    unsigned int past;
-} CliBundleFiles;
 
 // the plugins found, in a movable cell of the run grown as the folder's names fill it, in the order of their names
 #define CLI_BUNDLE_FIRST (16ULL * sizeof(CliBundlePlugin))
@@ -232,121 +221,6 @@ static void cli_code_file_each(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// the bytes that a bundled file's name may hold, which a C string takes as they are
-#define CLI_BUNDLE_NAME_BYTES "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
-
-// Each file of a coded plugin's folder whose name ends in CLI_BUNDLED_FILE_END: its name taken. A name past the bound
-// of the names, or with a byte outside CLI_BUNDLE_NAME_BYTES, counts as past
-static void cli_bundle_file_each(const CliEachNameIsFolderCfg *args)
-{
-    CliBundleFiles *const files = args->context;
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->name, .cap = CLI_NAME_MAX_LEN, .byte = '.');
-    if (args->is_folder || (dot == NULL) ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .other = CLI_BUNDLED_FILE_END, .cap = CLI_NAME_MAX_LEN))
-    {
-        return;
-    }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = CLI_NAME_MAX_LEN);
-    const size_t named = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = args->name, .cap = CLI_NAME_MAX_LEN,
-                                    .other = CLI_BUNDLE_NAME_BYTES);
-    if ((files->count == CLI_BUNDLED_FILES) || (length >= CLI_NAME_MAX_LEN) || (named != length))
-    {
-        files->past += 1u;
-        return;
-    }
-    VerbaLinea name = {files->name[files->count], CLI_NAME_MAX_LEN, 0ULL};
-    mmgr_line_put(&name, args->name);
-    (void)mmgr_line_finish(&name);
-    files->count += 1u;
-}
-
-// two names of bundled files in the order of their bytes
-static int cli_bundle_name_order(const void *one, const void *other)
-{
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = (const char *)one,
-                      .other_pointer = (const char *)other);
-}
-
-// The files of the coded plugin at `at`, `plugin`, under `plugins`, put on the end of the file at `written`. Each goes
-// as the array s_file_ and `at` and its place, then their table as s_files_ and `at`. The call records their count in
-// `plugin`. It gives 1, or 0 where a name or a count passes its bound, or a file does not read. That stops the build
-EMBED_INLINE int cli_files_bundle(const PluginsBundleCtx *args)
-{
-    CliBundleFiles files = {{{0}}, 0u, 0u};
-    char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {folder, sizeof(folder), 0ULL};
-    mmgr_line_put(&line, args->plugins);
-    mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, args->plugin->id);
-    if (mmgr_line_finish(&line) == 0ULL)
-    {
-        return 0;
-    }
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
-               .each = cli_bundle_file_each, .context_bytess = &files);
-    if (files.past != 0u)
-    {
-        return 0;
-    }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = files.name, .count = files.count, .size = sizeof(files.name[0]),
-               .order = cli_bundle_name_order);
-    char prefix[CLI_NAME_MAX_LEN];
-    VerbaLinea named = {prefix, sizeof(prefix), 0ULL};
-    mmgr_line_put(&named, "s_file_");
-    mmgr_line_decimal(&named, args->at, 1u);
-    mmgr_line_ch(&named, '_');
-    (void)mmgr_line_finish(&named);
-    unsigned long long size[CLI_BUNDLED_FILES] = {0ULL};
-    for (unsigned int place = 0u; place < files.count; place += 1u)
-    {
-        char path[CLI_PATH_MAX_LEN];
-        VerbaLinea file = {path, sizeof(path), 0ULL};
-        mmgr_line_put(&file, folder);
-        mmgr_line_ch(&file, '/');
-        mmgr_line_put(&file, files.name[place]);
-        const unsigned char *const bytes = (mmgr_line_finish(&file) != 0ULL)
-                                               ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                            .size_pointer = &size[place], .owner = g_cli_bundle_owner)
-                                               : NULL;
-        if (bytes == NULL)
-        {
-            return 0;
-        }
-        const int done = EMBED_CALL(cli_array_appended, PluginsBundleCtx, .prefix = prefix, .at = place, .bytes = bytes,
-                                    .size = size[place], .written = args->written);
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
-        if (!done)
-        {
-            return 0;
-        }
-    }
-    if (files.count == 0u)
-    {
-        args->plugin->files = 0u;
-        return 1;
-    }
-    char table[(CLI_BUNDLED_FILES + 1u) * (2u * CLI_NAME_MAX_LEN + CLI_BUNDLE_ARRAY_MORE)];
-    VerbaLinea out = {table, sizeof(table), 0ULL};
-    mmgr_line_put(&out, "static const CliBundledFile s_files_");
-    mmgr_line_decimal(&out, args->at, 1u);
-    mmgr_line_put(&out, "[] = {\n");
-    for (unsigned int place = 0u; place < files.count; place += 1u)
-    {
-        mmgr_line_put(&out, "    {\"");
-        mmgr_line_put(&out, files.name[place]);
-        mmgr_line_put(&out, "\", ");
-        mmgr_line_put(&out, prefix);
-        mmgr_line_decimal(&out, place, 1u);
-        mmgr_line_put(&out, ", ");
-        mmgr_line_decimal(&out, size[place], 1u);
-        mmgr_line_put(&out, "ull},\n");
-    }
-    mmgr_line_put(&out, "};\n\n");
-    args->plugin->files = files.count;
-    return EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-}
-
 // the code of the script plugin at `at`, `plugin`, under `plugins`, whose plugin.json is `size` bytes of `text`. The
 // code reads it into a cell of its folder's files' size. Then it writes it as the array s_code_ and `at` on the end of
 // the file at `written`. It records in `plugin` that it wrote the code: 1, or 0 where it does not read
@@ -525,9 +399,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     if (done && EMBED_CALL(cli_coded, PluginsBundleCtx, .text = bytes, .size = size))
     {
         done = EMBED_CALL(cli_code_bundle, PluginsBundleCtx, .plugins = args->plugins, .at = args->at,
-                          .plugin = &plugin, .text = bytes, .size = size, .written = args->written) &&
-               EMBED_CALL(cli_files_bundle, PluginsBundleCtx, .plugins = args->plugins, .at = args->at,
-                          .plugin = &plugin, .written = args->written);
+                          .plugin = &plugin, .text = bytes, .size = size, .written = args->written);
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
     plugin.bundled = done;
@@ -581,27 +453,15 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
             mmgr_line_decimal(&out, at, 1u);
             mmgr_line_put(&out, ", ");
             mmgr_line_decimal(&out, plugin.code_size, 1u);
-            mmgr_line_put(&out, "ull");
+            mmgr_line_put(&out, "ull},\n");
         }
         else
         {
-            mmgr_line_put(&out, "ull, NULL, 0ULL");
-        }
-        if (plugin.files != 0u)
-        {
-            mmgr_line_put(&out, ", s_files_");
-            mmgr_line_decimal(&out, at, 1u);
-            mmgr_line_put(&out, ", ");
-            mmgr_line_decimal(&out, plugin.files, 1u);
-            mmgr_line_put(&out, "u},\n");
-        }
-        else
-        {
-            mmgr_line_put(&out, ", NULL, 0u},\n");
+            mmgr_line_put(&out, "ull, NULL, 0ULL},\n");
         }
         bundled += 1u;
     }
-    mmgr_line_put(&out, (bundled == 0u) ? "    {\"\", NULL, 0ULL, NULL, 0ULL, NULL, 0u}};\n\n" : "};\n\n");
+    mmgr_line_put(&out, (bundled == 0u) ? "    {\"\", NULL, 0ULL, NULL, 0ULL}};\n\n" : "};\n\n");
     mmgr_line_put(&out, "const unsigned int g_cli_bundled_count = ");
     mmgr_line_decimal(&out, bundled, 1u);
     mmgr_line_put(&out, "u;\n\n");
