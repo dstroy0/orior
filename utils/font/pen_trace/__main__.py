@@ -6,14 +6,16 @@
 # each piece the outline of its printed ink in lines and cubics. The check holds the outlines against the print.
 # The merge puts the glyphs into a font, in its base or as forms of a layer.
 #
+# The tracks step makes a seed from the tracks of the strokes of each glyph and the printed centerline.
+#
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
 # their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap, the
 # replace and the edit repair a font in place. The view draws glyphs with their pieces and strokes numbered for a
 # review. Its grid gives the points of the frame of each glyph for an edit.
 #
-# The steps are `capture`, `seed`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`, `trim`, `swap`,
-# `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and `--help` after a step
-# gives its arguments.
+# The steps are `capture`, `seed`, `tracks`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`,
+# `trim`, `swap`, `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and
+# `--help` after a step gives its arguments.
 #
 # Each line of the file of an edit is `piece <glyph> <number> <kind> <points>` or `order <glyph> <strokes>`.
 #
@@ -22,6 +24,7 @@
 # processes.
 import argparse
 import os
+import sys
 
 import audit
 import capture
@@ -31,10 +34,13 @@ import font_file
 import medians
 import outline
 import repair
+import tracks
 import view
 
 
 def main():
+    # The reports hold CJK text, which the code page of a console may not hold
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="pen_trace")
     parser.add_argument("--procs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     steps = parser.add_subparsers(dest="step", required=True)
@@ -94,6 +100,11 @@ def main():
     one = steps.add_parser("replace")
     one.add_argument("target")
     one.add_argument("blocks")
+    one = steps.add_parser("tracks")
+    one.add_argument("tracks", help="a file of glyph blocks with one track line for each stroke")
+    one.add_argument("crops")
+    one.add_argument("seed")
+    one.add_argument("--source", required=True, help="the source of the order of the strokes")
     one = steps.add_parser("edit")
     one.add_argument("font")
     one.add_argument("edits", help="a file of piece and order lines")
@@ -143,6 +154,8 @@ def main():
         print("\n".join(repair.swap(args.font, jobs)))
     elif args.step == "replace":
         print("%d replaced %d added" % repair.replace(args.target, args.blocks))
+    elif args.step == "tracks":
+        print(tracks.seed(args.tracks, args.crops, args.seed, args.source, args.procs), "glyphs")
     elif args.step == "edit":
         edits = [raw.split() for raw in open(args.edits, encoding="utf-8") if raw.split()]
         print("\n".join(repair.edit(args.font, edits)))

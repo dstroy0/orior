@@ -175,6 +175,26 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout, glyph.piece, 7u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout_joined, glyph.joined, 7u);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
+    // In the zh-TW layer the handbook writes the left stroke of then, U+4E43, first, and the base writes it last
+    static const unsigned char s_then[7] = {6u, 7u, 1u, 2u, 3u, 4u, 5u};
+    static const unsigned char s_then_joined[7] = {0u, 1u, 0u, 1u, 1u, 1u, 1u};
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .tag = "zh-TW", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .sheet_out = &sheet));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x4e43u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(7u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_then, glyph.piece, 7u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_then_joined, glyph.joined, 7u);
+    // Inhale, U+5438, takes the form of the layer, with fourteen pieces in seven strokes
+    static const unsigned char s_inhale[14] = {1u, 2u, 3u, 5u, 4u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u};
+    static const unsigned char s_inhale_joined[14] = {0u, 0u, 1u, 1u, 0u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 1u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x5438u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(14u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale, glyph.piece, 14u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale_joined, glyph.joined, 14u);
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 
