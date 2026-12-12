@@ -676,3 +676,32 @@ the second token model of the plane path by the predictor's maximum error, or by
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{Fluo-N2DL-HeLa in full}{Fluo-N2DL-HeLa in full}}
+
+Both sequences of the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, 92 frames each at 1100 × 700, 16 bits a sample, the largest sample 36863. The stream is bench\_\allowbreak{}kcr's of commit e944c3ea7 by select, and it reads back byte for byte. JPEG XL effort 9 codes frames 1 to 91 of each, one file a frame, as the harness runs it, and each reads back. Each count is in bytes. kcr's count for frames 1 to 91 holds each frame's head of 5 bytes.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1386\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1795\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1702\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1792\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1640\linewidth-2\tabcolsep\relax}}
+\toprule
+bytes & raw, frames 1 to 91 & kcr, the whole stream & kcr, frames 1 to 91 & JPEG XL effort 9, frames 1 to 91 & kcr less JPEG XL \\
+\midrule
+\endhead
+sequence 01 & 140,140,000 & 44,991,142 & 44,516,752 & 45,706,717 & −1,189,965 \\
+sequence 02 & 140,140,000 & 49,315,803 & 48,821,006 & 49,452,820 & −631,814 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2770\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1753\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3673\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1804\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against JPEG XL effort 9 on both sequences in full & 182 frames & 1,189,965 and 631,814 bytes fewer; the stream takes each of the 182 frames as a frame and none as a difference & measured \\
+\bottomrule
+\end{longtable}
+}

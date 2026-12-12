@@ -402,3 +402,16 @@ Each count is of the frames that went as frames. The rest went as differences.
 | a predictor of 12 neighbors by NLMS, as one more subpredictor of the weighted predictor, steps of 2^-3 to 2^-5 | the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, 3 photographs at 8 bits and at 16 bits | 0.16% to 0.25% fewer bits on the animation, 0.13% to 0.15% more on the 16-bit photographs, within 0.05% on the rest | refuted |
 | JPEG XL's predictor with its maximum error as the bucket, in place of the residuals around the sample | the nature film's frames 1 to 8, each alone | 4.6% more bits on frame 1, 0.03% more on the rest | refuted: JPEG XL's first property alone does not take its lead |
 | the second token model of the plane path by the predictor's maximum error, or by the gradient, with the west residual's sign, in place of the values' bucket and the prediction's sign | the nature film's frames 1 to 8, HeLa's frames 1 to 8, the animation's 32 frames, each alone | 0.05% fewer bits and 0.12% more on the nature film, the same bytes on HeLa, 0.09% more and 0.03% fewer on the animation | refuted: the mix already weighs the values' bucket down where it says nothing |
+
+## Fluo-N2DL-HeLa in full
+
+Both sequences of the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, 92 frames each at 1100 × 700, 16 bits a sample, the largest sample 36863. The stream is bench_kcr's of commit e944c3ea7 by select, and it reads back byte for byte. JPEG XL effort 9 codes frames 1 to 91 of each, one file a frame, as the harness runs it, and each reads back. Each count is in bytes. kcr's count for frames 1 to 91 holds each frame's head of 5 bytes.
+
+| bytes | raw, frames 1 to 91 | kcr, the whole stream | kcr, frames 1 to 91 | JPEG XL effort 9, frames 1 to 91 | kcr less JPEG XL |
+|---|---|---|---|---|---|
+| sequence 01 | 140,140,000 | 44,991,142 | 44,516,752 | 45,706,717 | −1,189,965 |
+| sequence 02 | 140,140,000 | 49,315,803 | 48,821,006 | 49,452,820 | −631,814 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| kcr against JPEG XL effort 9 on both sequences in full | 182 frames | 1,189,965 and 631,814 bytes fewer; the stream takes each of the 182 frames as a frame and none as a difference | measured |
