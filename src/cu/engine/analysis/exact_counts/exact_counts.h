@@ -5,14 +5,15 @@
 // here is that bit length, of an exact integer. It uses no float, it does not round, and it puts no two values in one
 // class.
 //
-// The program of exact_counts links apart from the engine library, at its own width of the exact integer. A frame's
-// multinomial runs to millions of bits, and the engine's width is 8192 bits
+// A frame's multinomial runs to millions of bits, and the engine's exact integer is 8192. Thus each number here is a
+// run of limbs as long as its value. The ladder of exact_types multiplies them, and the program links apart from the
+// engine library
 #ifndef EXACT_COUNTS_H
 #define EXACT_COUNTS_H
 
-// The width that exact_counts.sh builds at, 2^24 bits. A group's number is under K^n for n values over a span of K. A
-// frame of 770,000 values over a span of 2^20 stays under it. A product past it returns an error
-#define EXACT_COUNTS_LIMBS 524288u
+// The limbs of the largest number, 2^24 bits. A group's number is under K^n for n values over a span of K. A frame of
+// 770,000 values over a span of 2^20 stays under it. A product past it returns an error
+#define EXACT_COUNTS_LIMBS_MAX (1ULL << 19)
 
 // the product tree's levels, past the 2^24 / 62 leaves of the widest product
 #define EXACT_COUNTS_LEVELS 48u
