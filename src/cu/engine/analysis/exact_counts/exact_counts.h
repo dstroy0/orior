@@ -51,6 +51,27 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
 int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,
                        ExactCountsBound *bound);
 
+// ---- the enumerative code (C0 and C13) ----
+
+// The code of groups of at max `symbols_max` symbols over at max `values_max` values. NULL where the pool cannot hold
+// it
+typedef struct ExactCodeCtx ExactCodeCtx;
+ExactCodeCtx *exact_code_open(unsigned long long symbols_max, unsigned long long values_max);
+void exact_code_close(ExactCodeCtx *code);
+
+// The rank of `symbols`, n of them, each below `values`, among the arrangements of their counts `counts`. The rank goes
+// to `rank` as `rank_limbs` limbs of 32 bits, least first. `bits` gets the bits that every rank of these counts fits:
+// ceil(log2(n! / prod counts!)), the count of C0. 1, or 0 where the symbols do not match the counts or the work
+// does not fit
+int exact_code_encode(ExactCodeCtx *code, const unsigned int *symbols, unsigned long long n,
+                      const unsigned long long *counts, unsigned long long values, unsigned int *rank,
+                      unsigned long long *rank_limbs, unsigned long long *bits);
+
+// The symbols of the rank `rank`, `rank_limbs` limbs, among the arrangements of `counts`, into `symbols`. 1, or 0
+// where the counts do not sum to n or the work does not fit
+int exact_code_decode(ExactCodeCtx *code, const unsigned int *rank, unsigned long long rank_limbs, unsigned long long n,
+                      const unsigned long long *counts, unsigned long long values, unsigned int *symbols);
+
 // ---- the photon transfer curve as exact sums (C3, C5 and C7 in the compression workbook) ----
 
 // The level of a pixel across two frames is the sum of its two samples, a and b, and its difference d = b - a. A pixel

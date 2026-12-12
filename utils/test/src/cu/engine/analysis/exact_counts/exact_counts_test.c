@@ -52,6 +52,121 @@ static void test_bits(ExactCountsCtx *counts, const char *name, unsigned long lo
     }
 }
 
+#define TEST_CODE_SYMBOLS 5000u
+#define TEST_CODE_VALUES 37u
+
+static unsigned int s_symbols[TEST_CODE_SYMBOLS];
+static unsigned int s_decoded[TEST_CODE_SYMBOLS];
+static unsigned int s_rank[TEST_CODE_SYMBOLS];
+static unsigned long long s_counts[TEST_CODE_VALUES];
+
+// one group through the code and back: the decode gives the symbols, the bits are the count of C0, and the rank fits
+// them
+static void test_code_group(ExactCodeCtx *code, ExactCountsCtx *counts, const char *name, unsigned long long n,
+                            unsigned long long values)
+{
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+    {
+        s_counts[value] = 0ULL;
+    }
+    for (unsigned long long at = 0ULL; at < n; at += 1ULL)
+    {
+        s_counts[s_symbols[at]] += 1ULL;
+    }
+    unsigned long long rank_limbs = 0ULL;
+    unsigned long long bits = 0ULL;
+    unsigned long long expected = 0ULL;
+    unsigned long long parts[TEST_CODE_VALUES];
+    unsigned long long parts_count = 0ULL;
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+    {
+        if (s_counts[value] != 0ULL)
+        {
+            parts[parts_count] = s_counts[value];
+            parts_count += 1ULL;
+        }
+    }
+    s_checks += 1u;
+    int good = exact_code_encode(code, s_symbols, n, s_counts, values, s_rank, &rank_limbs, &bits) &&
+               exact_counts_multinomial_bits(counts, n, parts, parts_count, &expected) && (bits == expected);
+    // the rank is below the arrangements, under 2^bits: its used limbs hold no bit past `bits`
+    unsigned long long rank_bits = 0ULL;
+    if (good && (rank_limbs != 0ULL))
+    {
+        unsigned int top = s_rank[rank_limbs - 1ULL];
+        rank_bits = (rank_limbs - 1ULL) * 32ULL;
+        while (top != 0u)
+        {
+            rank_bits += 1ULL;
+            top >>= 1u;
+        }
+    }
+    good = good && (rank_bits <= bits) &&
+           exact_code_decode(code, s_rank, rank_limbs, n, s_counts, values, s_decoded);
+    for (unsigned long long at = 0ULL; good && (at < n); at += 1ULL)
+    {
+        good = (s_decoded[at] == s_symbols[at]);
+    }
+    if (!good)
+    {
+        s_failed += 1u;
+        test_say("  FAIL the code of ");
+        test_say(name);
+        test_say("\n");
+    }
+}
+
+// The code of groups of one symbol, of two, of 1 1 2 3, and of 5,000 symbols drawn over 37 values, the first and the
+// last arrangement among them
+static void test_code(void)
+{
+    ExactCodeCtx *code = exact_code_open(TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    ExactCountsCtx *counts = exact_counts_open(1ULL << 20);
+    s_checks += 1u;
+    if ((code == 0) || (counts == 0))
+    {
+        s_failed += 1u;
+        test_say("  FAIL the code did not open\n");
+        exact_code_close(code);
+        exact_counts_close(counts);
+        return;
+    }
+    s_symbols[0] = 0u;
+    test_code_group(code, counts, "one symbol", 1ULL, 1ULL);
+    s_symbols[0] = 1u;
+    s_symbols[1] = 0u;
+    test_code_group(code, counts, "1 0", 2ULL, 2ULL);
+    s_symbols[0] = 1u;
+    s_symbols[1] = 1u;
+    s_symbols[2] = 2u;
+    s_symbols[3] = 3u;
+    test_code_group(code, counts, "1 1 2 3", 4ULL, 4ULL);
+    unsigned long long state = 0x9E3779B97F4A7C15ULL;
+    for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
+    {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        // a skewed draw: low values more often, as residuals fall
+        const unsigned int drawn = (unsigned int)((state >> 20) % TEST_CODE_VALUES);
+        s_symbols[at] = (drawn * drawn) / TEST_CODE_VALUES;
+    }
+    test_code_group(code, counts, "5,000 drawn symbols", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    // the first arrangement, every value in order, has rank 0; the last, in reverse, has the greatest
+    for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
+    {
+        s_symbols[at] = (unsigned int)((at * TEST_CODE_VALUES) / TEST_CODE_SYMBOLS);
+    }
+    test_code_group(code, counts, "the first arrangement", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
+    {
+        s_symbols[at] = (unsigned int)(TEST_CODE_VALUES - 1ULL - ((at * TEST_CODE_VALUES) / TEST_CODE_SYMBOLS));
+    }
+    test_code_group(code, counts, "the last arrangement", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    exact_code_close(code);
+    exact_counts_close(counts);
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -147,6 +262,7 @@ int program_main(int argc, char **argv)
         }
     }
     exact_transfer_close(transfer);
+    test_code();
     test_say("  exact_counts: ");
     test_number(s_checks);
     test_say(" checks, ");
