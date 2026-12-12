@@ -950,6 +950,126 @@ static int exact_frames_fifth(char **argv)
     return status;
 }
 
+// ---- the fixed pattern and the quantization: the bits that never flip, and the step of the values ----
+
+static unsigned long long exact_frames_gcd(unsigned long long left, unsigned long long right)
+{
+    while (right != 0ULL)
+    {
+        const unsigned long long rest = left % right;
+        left = right;
+        right = rest;
+    }
+    return left;
+}
+
+// The readings of the frames from `first`. Each bit plane counts the pixels whose bit is the same in every frame. These
+// are the anchor bits of C10, set in every frame or clear in every frame. Then come the values' least, greatest and count of
+// distinct values, and their step: the greatest common divisor of each value less the least. 0, or the exit code of
+// the failure
+static int exact_frames_fixed(char **argv)
+{
+    unsigned long long width = 0ULL;
+    unsigned long long height = 0ULL;
+    unsigned long long first = 0ULL;
+    unsigned long long frames = 0ULL;
+    if (!exact_frames_read(argv[3], &width) || !exact_frames_read(argv[4], &height) ||
+        !exact_frames_read(argv[5], &first) || !exact_frames_read(argv[6], &frames) || (width == 0ULL) ||
+        (height == 0ULL) || (frames == 0ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+    {
+        exact_frames_say("exact_counts fixed <frames.u16le> <width> <height> <first frame> <frames>\n");
+        return 2;
+    }
+    const unsigned long long pixels = width * height;
+    unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
+    unsigned short *all_set =
+        (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    unsigned short *any_set =
+        (unsigned short *)platform_cell_cleared(pixels, sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    unsigned long long *histogram =
+        (unsigned long long *)platform_cell_cleared(65536ULL, sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    int status = 2;
+    if ((raw == 0) || (all_set == 0) || (any_set == 0) || (histogram == 0))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the work\n");
+    }
+    else
+    {
+        status = 0;
+        for (unsigned long long p = 0ULL; p < pixels; p += 1ULL)
+        {
+            all_set[p] = 0xFFFFu;
+        }
+    }
+    for (unsigned long long frame = first; (status == 0) && (frame < (first + frames)); frame += 1ULL)
+    {
+        unsigned long long got = 0ULL;
+        if (!platform_file_read_at(argv[2], frame * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
+            (got != (pixels * 2ULL)))
+        {
+            exact_frames_say("exact_counts: the file ends before the frame\n");
+            status = 2;
+            break;
+        }
+        for (unsigned long long p = 0ULL; p < pixels; p += 1ULL)
+        {
+            const unsigned short sample =
+                (unsigned short)((unsigned int)raw[2ULL * p] | ((unsigned int)raw[(2ULL * p) + 1ULL] << 8));
+            all_set[p] &= sample;
+            any_set[p] |= sample;
+            histogram[sample] += 1ULL;
+        }
+    }
+    if (status == 0)
+    {
+        exact_frames_say("plane\tpixels set in every frame\tpixels clear in every frame\n");
+        for (unsigned int bit = 0u; bit < 16u; bit += 1u)
+        {
+            unsigned long long set = 0ULL;
+            unsigned long long clear = 0ULL;
+            for (unsigned long long p = 0ULL; p < pixels; p += 1ULL)
+            {
+                set += (unsigned long long)((all_set[p] >> bit) & 1u);
+                clear += (unsigned long long)(((any_set[p] >> bit) & 1u) ^ 1u);
+            }
+            exact_frames_number(bit);
+            exact_frames_say("\t");
+            exact_frames_number(set);
+            exact_frames_say("\t");
+            exact_frames_number(clear);
+            exact_frames_say("\n");
+        }
+        unsigned long long least = 65536ULL;
+        unsigned long long greatest = 0ULL;
+        unsigned long long distinct = 0ULL;
+        unsigned long long step = 0ULL;
+        for (unsigned long long value = 0ULL; value < 65536ULL; value += 1ULL)
+        {
+            if (histogram[value] != 0ULL)
+            {
+                least = (least == 65536ULL) ? value : least;
+                greatest = value;
+                distinct += 1ULL;
+                step = exact_frames_gcd(step, value - least);
+            }
+        }
+        exact_frames_say("least\t");
+        exact_frames_number(least);
+        exact_frames_say("\ngreatest\t");
+        exact_frames_number(greatest);
+        exact_frames_say("\ndistinct values\t");
+        exact_frames_number(distinct);
+        exact_frames_say("\nstep\t");
+        exact_frames_number(step);
+        exact_frames_say("\n");
+    }
+    platform_cell_released(histogram, EXACT_FRAMES_PLACE);
+    platform_cell_released(any_set, EXACT_FRAMES_PLACE);
+    platform_cell_released(all_set, EXACT_FRAMES_PLACE);
+    platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    return status;
+}
+
 static int exact_frames_same(const char *left, const char *right)
 {
     while ((*left != '\0') && (*left == *right))
@@ -973,6 +1093,10 @@ int program_main(int argc, char **argv)
     if ((argc == 7) && exact_frames_same(argv[1], "fifth"))
     {
         return exact_frames_fifth(argv);
+    }
+    if ((argc == 7) && exact_frames_same(argv[1], "fixed"))
+    {
+        return exact_frames_fixed(argv);
     }
     return exact_frames_bounds(argc, argv);
 }

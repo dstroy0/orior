@@ -365,3 +365,17 @@ The program is exact_counts transfer, on the 91 frame pairs of frames 0 to 91 of
 | what | samples | result | settles |
 |---|---|---|---|
 | C18 over every pixel of each frame pair | the 182 frame pairs | each A is positive in each sequence | measured: the rows, the columns and the plane each share a part of the frame differences; with every pixel a member, the cells' structure is in each part |
+
+## The fixed pattern and the quantization of HeLa
+
+The program is exact_counts fixed, on frames 0 to 91 of each sequence. Each bit plane counts the pixels whose bit is the same in every frame: set in every frame, or clear in every frame (C10). The step is the greatest common divisor of each value present less the least.
+
+| pixels of 770,000, set or clear in every frame | bit 5 | bit 6 | bit 7 | bit 8 | bit 9 | bit 10 | bit 11 | bits 12 to 14 | bit 15 |
+|---|---|---|---|---|---|---|---|---|---|
+| sequence 01 | 3 | 105,749 | 520,442 | 549,131 | 573,325 | 672,390 | 754,425 | 770,000 clear | 770,000 set |
+| sequence 02 | 0 | 38,719 | 74,741 | 102,153 | 183,685 | 359,256 | 693,742 | 770,000 clear | 770,000 set |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the bits that never flip | the 92 frames of each sequence | no pixel holds a bit 0 to 4 in every frame; bit 15 is set and bits 12 to 14 clear in every pixel | measured: the anchor bits lie from bit 5 up, and the 4 top bits are the same in every sample of both sequences |
+| the step of the values | the same | values 32,995 to 36,863 and 32,978 to 36,863, 3,813 and 3,882 distinct, step 1 | measured: the quantization keeps every unit; no low bit is constant |
