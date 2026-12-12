@@ -431,3 +431,19 @@ The count for kcr is its stream of commit e944c3ea7 on the same frames, each fra
 |---|---|---|---|
 | F1 and F2 in exact integers | the 182 frames, 70,070,000 pixels a sequence | F2 is 96,046,596 and 145,024,303 bits under F1 | measured: the first exact counts of C0; the tower takes that much as a coder that sees each subband with no order |
 | kcr against F2 | the same | 7,164,604 and 14,468,053 bits under F2; 15,617,840 and 24,094,015 under F2 with its counts | measured: kcr's contexts take more than any coder of F2's class can |
+
+## The photon transfer curve of HeLa as exact sums
+
+The program is exact_counts transfer of commit 17349515f, on frames 0 to 91 of each sequence. Each pixel adds its difference d = b − a, between a frame and the frame before, to the sums of its level, a + b. Each pixel and its x neighbor add e = d − d_x to the sums of their level, the sum of their four samples (C5). Each level keeps its pairs, the sum and the sum of squares, each an exact integer. The table gives the totals over the levels.
+
+| exact sums | levels | pairs | sum | sum of squares |
+|---|---|---|---|---|
+| sequence 01, d | 6,623 | 70,070,000 | 49,939,250 | 441,681,378,390 |
+| sequence 01, e | 12,288 | 70,006,300 | −12,703 | 42,285,220,139 |
+| sequence 02, d | 7,694 | 70,070,000 | 133,488,536 | 1,863,858,302,558 |
+| sequence 02, e | 15,150 | 70,006,300 | −23,493 | 144,317,063,735 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the photon transfer curve as exact sums, a level each | 91 pairs of frames a sequence | 6,623 and 7,694 exact levels in time, 12,288 and 15,150 for the neighbors, with no level shared and no fraction | measured: step 2 of the order of work, the input of each category's functional |
+| the neighbor's squares against the time's | the same | 10 times the sum of the squares of e is under the sum of the squares of d in each sequence, where noise alone gives e twice the squares of d | measured: most of what the frame differences hold is common to a pixel and its neighbor; the neighbor's difference removes it (C5) |
