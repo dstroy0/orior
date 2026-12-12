@@ -379,3 +379,18 @@ The program is exact_counts fixed, on frames 0 to 91 of each sequence. Each bit 
 |---|---|---|---|
 | the bits that never flip | the 92 frames of each sequence | no pixel holds a bit 0 to 4 in every frame; bit 15 is set and bits 12 to 14 clear in every pixel | measured: the anchor bits lie from bit 5 up, and the 4 top bits are the same in every sample of both sequences |
 | the step of the values | the same | values 32,995 to 36,863 and 32,978 to 36,863, 3,813 and 3,882 distinct, step 1 | measured: the quantization keeps every unit; no low bit is constant |
+
+## The exact counts of the RSNA knee test series
+
+The program is exact_counts dicom of commit b511c3776. It reads the 15 test series of the RSNA knee set from the competition's zip, through the tree's own zip, inflate and DICOM modules. Each slice is a frame of its own: F1 over its values, and F2 over the levels of its 5/3, each with its counts. A signed series takes its samples signed. Each count is in bits, but the raw bytes.
+
+| series | slices | rows × columns | sign | raw bytes | F1 | F1 counts | F2 by level | F2 counts |
+|---|---|---|---|---|---|---|---|---|
+| the 15 test series | 557 | 512 × 512 to 960 × 960, one of 640 × 1280 | 5 unsigned, 10 signed | 599,191,552 | 2,302,011,930 | 13,523,243 | 1,355,020,260 | 27,961,679 |
+| the series of 34 × 960 × 960 | 34 | 960 × 960 | unsigned | 62,668,800 | 307,818,817 | 1,016,479 | 185,984,315 | 3,200,817 |
+| the series of 24 × 640 × 640 | 24 | 640 × 640 | signed | 19,660,800 | 110,588,596 | 1,543,964 | 84,194,940 | 2,573,729 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the raw bytes against the table | the 15 test series | 599,191,552, the table's row; the two single series are the table's 62,668,800 and 19,660,800 | measured: the zip and DICOM modules read the set the table measured |
+| F2 by level with its counts against the stored set | the same | 1,382,981,939 bits, 172,872,743 bytes, 19,147,529 bytes under the 192,020,272 that the table gives the stored set | measured: a coder of F2's class, coding each slice alone, takes 19,147,529 bytes fewer than the stored files; those also hold their hash trees, 5.4% of a knee file by the table |
