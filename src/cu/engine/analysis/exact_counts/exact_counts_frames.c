@@ -1,0 +1,226 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// exact_counts_frames.c: the program of exact_counts on frames of 16-bit samples, little endian, one after another.
+// For each frame it prints F1, the count of its values as one group. It also prints F2, the counts of the subbands of
+// its tower lifted by 9/7-M. Each comes with the bits that state its counts. The total of each column follows. Each is
+// an integer of bits, exact.
+//
+//     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
+#include "../../../../../includes/codecs/kcr/kcr_codec.h"
+#include "../../../../../includes/platform/platform.h"
+#include "exact_counts.h"
+
+#define EXACT_FRAMES_PLACE platform_place_g_program_owner
+
+// the sieve, the tree's 48 integers of 2 MB, the histogram and a frame's samples, coefficients and indexes
+const unsigned long long g_program_pool_bytes = 1ULL << 30;
+
+static void exact_frames_say(const char *text)
+{
+    unsigned long long length = 0ULL;
+    while (text[length] != '\0')
+    {
+        length += 1ULL;
+    }
+    platform_terminal_write(0, text, length);
+}
+
+static void exact_frames_number(unsigned long long number)
+{
+    char digits[20];
+    unsigned int at = 20u;
+    do
+    {
+        at -= 1u;
+        digits[at] = (char)('0' + (number % 10ULL));
+        number /= 10ULL;
+    } while (number != 0ULL);
+    platform_terminal_write(0, digits + at, 20ULL - at);
+}
+
+// A decimal argument, digits only: 1, or 0 where it holds anything else or passes 2^64
+static int exact_frames_read(const char *text, unsigned long long *out)
+{
+    unsigned long long value = 0ULL;
+    if (*text == '\0')
+    {
+        return 0;
+    }
+    for (; *text != '\0'; text += 1)
+    {
+        if ((*text < '0') || (*text > '9'))
+        {
+            return 0;
+        }
+        const unsigned long long digit = (unsigned long long)(*text - '0');
+        if (value > ((0xFFFFFFFFFFFFFFFFULL - digit) / 10ULL))
+        {
+            return 0;
+        }
+        value = (value * 10ULL) + digit;
+    }
+    *out = value;
+    return 1;
+}
+
+// the indexes of one subband in raster order, as the context code reads it: their count
+static unsigned long long exact_frames_subband(const KcrTower *tower, const unsigned long long origin[4],
+                                               const unsigned long long size[4], unsigned long long *index)
+{
+    unsigned long long n = 0ULL;
+    for (unsigned long long t = 0ULL; t < size[0]; t += 1ULL)
+    {
+        for (unsigned long long z = 0ULL; z < size[1]; z += 1ULL)
+        {
+            for (unsigned long long y = 0ULL; y < size[2]; y += 1ULL)
+            {
+                for (unsigned long long x = 0ULL; x < size[3]; x += 1ULL)
+                {
+                    index[n] = ((origin[0] + t) * tower->stride[0]) + ((origin[1] + z) * tower->stride[1]) +
+                               ((origin[2] + y) * tower->stride[2]) + ((origin[3] + x) * tower->stride[3]);
+                    n += 1ULL;
+                }
+            }
+        }
+    }
+    return n;
+}
+
+// F2: the root, then each floor's subbands from the coarsest, each subband one group
+static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, const int *values,
+                              unsigned long long *index, ExactCountsBound *bound)
+{
+    unsigned long long origin[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long size[4];
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        size[axis] =
+            (tower->count == 0u) ? tower->extent[axis] : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
+    }
+    if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index), bound))
+    {
+        return 0;
+    }
+    for (unsigned int level = tower->count; level > 0u; level -= 1u)
+    {
+        const unsigned long long *extent = tower->floor[level - 1u].extent;
+        const unsigned int split = kcr_tower_split(extent);
+        for (unsigned int high = 1u; high < 16u; high += 1u)
+        {
+            if ((high & ~split) != 0u)
+            {
+                continue;
+            }
+            kcr_tower_subband(extent, split, high, origin, size);
+            if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index), bound))
+            {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static void exact_frames_row(unsigned long long first, unsigned long long pixels, const ExactCountsBound *f1,
+                             const ExactCountsBound *f2)
+{
+    exact_frames_number(first);
+    exact_frames_say("\t");
+    exact_frames_number(pixels);
+    exact_frames_say("\t");
+    exact_frames_number(f1->bits);
+    exact_frames_say("\t");
+    exact_frames_number(f1->count_bits);
+    exact_frames_say("\t");
+    exact_frames_number(f2->bits);
+    exact_frames_say("\t");
+    exact_frames_number(f2->count_bits);
+    exact_frames_say("\n");
+}
+
+int program_main(int argc, char **argv)
+{
+    unsigned long long width = 0ULL;
+    unsigned long long height = 0ULL;
+    unsigned long long first = 0ULL;
+    unsigned long long frames = 0ULL;
+    if ((argc != 6) || !exact_frames_read(argv[2], &width) || !exact_frames_read(argv[3], &height) ||
+        !exact_frames_read(argv[4], &first) || !exact_frames_read(argv[5], &frames) || (width == 0ULL) ||
+        (height == 0ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+    {
+        exact_frames_say("exact_counts <frames.u16le> <width> <height> <first frame> <frames>\n");
+        return 2;
+    }
+    const unsigned long long pixels = width * height;
+    // the counts' statement reaches n + K - 1, with K at most the span of a group
+    const unsigned long long total_max = (pixels + EXACT_COUNTS_SPAN_MAX < EXACT_COUNTS_TOTAL_MAX)
+                                             ? (pixels + EXACT_COUNTS_SPAN_MAX)
+                                             : EXACT_COUNTS_TOTAL_MAX;
+    ExactCountsCtx *counts = exact_counts_open(total_max);
+    unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
+    int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    int *line =
+        (int *)platform_cell_taken(2ULL * ((width > height) ? width : height) * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    unsigned long long *index =
+        (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    if ((counts == 0) || (raw == 0) || (values == 0) || (line == 0) || (index == 0))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the work\n");
+        return 2;
+    }
+    ExactCountsBound f1_total = {0ULL, 0ULL};
+    ExactCountsBound f2_total = {0ULL, 0ULL};
+    exact_frames_say("frame\tpixels\tF1\tF1 counts\tF2 by subband\tF2 counts\n");
+    for (unsigned long long frame = first; frame < (first + frames); frame += 1ULL)
+    {
+        unsigned long long got = 0ULL;
+        if (!platform_file_read_at(argv[1], frame * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
+            (got != (pixels * 2ULL)))
+        {
+            exact_frames_say("exact_counts: the file ends before the frame\n");
+            return 2;
+        }
+        for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+        {
+            values[i] = (int)raw[2ULL * i] | ((int)raw[(2ULL * i) + 1ULL] << 8);
+        }
+        ExactCountsBound f1 = {0ULL, 0ULL};
+        ExactCountsBound f2 = {0ULL, 0ULL};
+        if (!exact_counts_group(counts, values, 0, pixels, &f1))
+        {
+            exact_frames_say("exact_counts: a count of the values does not fit\n");
+            return 2;
+        }
+        const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
+        KcrTower tower;
+        kcr_tower_plan(extent, &tower);
+        kcr_tower_ruleset(&tower, KCR_RULESET_97M);
+        if (!kcr_tower_lift(&tower, values, line) || !exact_frames_tower(counts, &tower, values, index, &f2))
+        {
+            exact_frames_say("exact_counts: a count of the subbands does not fit\n");
+            return 2;
+        }
+        exact_frames_row(frame, pixels, &f1, &f2);
+        f1_total.bits += f1.bits;
+        f1_total.count_bits += f1.count_bits;
+        f2_total.bits += f2.bits;
+        f2_total.count_bits += f2.count_bits;
+    }
+    exact_frames_say("total\t");
+    exact_frames_number(pixels * frames);
+    exact_frames_say("\t");
+    exact_frames_number(f1_total.bits);
+    exact_frames_say("\t");
+    exact_frames_number(f1_total.count_bits);
+    exact_frames_say("\t");
+    exact_frames_number(f2_total.bits);
+    exact_frames_say("\t");
+    exact_frames_number(f2_total.count_bits);
+    exact_frames_say("\n");
+    platform_cell_released(index, EXACT_FRAMES_PLACE);
+    platform_cell_released(line, EXACT_FRAMES_PLACE);
+    platform_cell_released(values, EXACT_FRAMES_PLACE);
+    platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    exact_counts_close(counts);
+    return 0;
+}

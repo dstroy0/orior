@@ -1,0 +1,121 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// exact_counts_test.c: the counts of exact_counts against multinomials worked apart from it, each the bit length of
+// M - 1 for M = total! / prod parts!. Exact integers outside the tree's code gave the large cases.
+#include "../../../../../../../src/cu/engine/analysis/exact_counts/exact_counts.h"
+#include "../../../../../../../includes/platform/platform.h"
+
+const unsigned long long g_program_pool_bytes = 1ULL << 30;
+
+static unsigned int s_failed;
+static unsigned int s_checks;
+
+static void test_say(const char *text)
+{
+    unsigned long long length = 0ULL;
+    while (text[length] != '\0')
+    {
+        length += 1ULL;
+    }
+    platform_terminal_write(0, text, length);
+}
+
+static void test_number(unsigned long long number)
+{
+    char digits[20];
+    unsigned int at = 20u;
+    do
+    {
+        at -= 1u;
+        digits[at] = (char)('0' + (number % 10ULL));
+        number /= 10ULL;
+    } while (number != 0ULL);
+    platform_terminal_write(0, digits + at, 20ULL - at);
+}
+
+static void test_bits(ExactCountsCtx *counts, const char *name, unsigned long long total,
+                      const unsigned long long *parts, unsigned long long count, unsigned long long expected)
+{
+    unsigned long long bits = 0ULL;
+    const int ok = exact_counts_multinomial_bits(counts, total, parts, count, &bits);
+    s_checks += 1u;
+    if (!ok || (bits != expected))
+    {
+        s_failed += 1u;
+        test_say("  FAIL ");
+        test_say(name);
+        test_say(": ");
+        test_number(bits);
+        test_say(" bits, expected ");
+        test_number(expected);
+        test_say("\n");
+    }
+}
+
+int program_main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    ExactCountsCtx *counts = exact_counts_open(1ULL << 20);
+    if (counts == 0)
+    {
+        test_say("  FAIL the counts did not open\n");
+        return 1;
+    }
+    // 4! / (2! 1! 1!) = 12, under 2^4
+    const unsigned long long twelve[3] = {2ULL, 1ULL, 1ULL};
+    test_bits(counts, "4! / 2! 1! 1!", 4ULL, twelve, 3ULL, 4ULL);
+    // 10! = 3,628,800, under 2^22
+    const unsigned long long ones[10] = {1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL, 1ULL};
+    test_bits(counts, "10!", 10ULL, ones, 10ULL, 22ULL);
+    // C(19, 9) = 92,378, under 2^17
+    const unsigned long long nineteen[2] = {10ULL, 9ULL};
+    test_bits(counts, "C(19, 9)", 19ULL, nineteen, 2ULL, 17ULL);
+    // one value alone has one arrangement, and it costs nothing
+    const unsigned long long alone[1] = {5ULL};
+    test_bits(counts, "5! / 5!", 5ULL, alone, 1ULL, 0ULL);
+    // an exact power of two: 8 arrangements take 3 bits and not 4, and 2 take 1
+    const unsigned long long eight[2] = {7ULL, 1ULL};
+    test_bits(counts, "8! / 7!", 8ULL, eight, 2ULL, 3ULL);
+    const unsigned long long two[2] = {1ULL, 1ULL};
+    test_bits(counts, "2! / 1! 1!", 2ULL, two, 2ULL, 1ULL);
+    // 6 arrangements, between the powers 4 and 8
+    const unsigned long long six[2] = {2ULL, 2ULL};
+    test_bits(counts, "4! / 2! 2!", 4ULL, six, 2ULL, 3ULL);
+    // C(100, 50) = 100,891,344,545,564,193,334,812,497,256, under 2^97
+    const unsigned long long hundred[2] = {50ULL, 50ULL};
+    test_bits(counts, "C(100, 50)", 100ULL, hundred, 2ULL, 97ULL);
+    // 300 parts of (7919 i mod 613) + 1, which sum to 92,717: a product of many limbs
+    static unsigned long long many[300];
+    unsigned long long total = 0ULL;
+    for (unsigned long long i = 0ULL; i < 300ULL; i += 1ULL)
+    {
+        many[i] = ((i * 7919ULL) % 613ULL) + 1ULL;
+        total += many[i];
+    }
+    test_bits(counts, "92,717 over 300 parts", total, many, 300ULL, 735680ULL);
+    // parts that do not sum to the total are no multinomial, and the call refuses them
+    unsigned long long bits = 0ULL;
+    s_checks += 1u;
+    if (exact_counts_multinomial_bits(counts, 5ULL, twelve, 3ULL, &bits))
+    {
+        s_failed += 1u;
+        test_say("  FAIL parts of 4 taken as a total of 5\n");
+    }
+    // a group of the values 1, 1, 2 and 3: 12 arrangements, and C(4 + 3 - 1, 3 - 1) = 15 for its counts
+    const int values[4] = {1, 1, 2, 3};
+    ExactCountsBound bound = {0ULL, 0ULL};
+    s_checks += 1u;
+    if (!exact_counts_group(counts, values, 0, 4ULL, &bound) || (bound.bits != 4ULL) || (bound.count_bits != 4ULL))
+    {
+        s_failed += 1u;
+        test_say("  FAIL the group 1, 1, 2, 3\n");
+    }
+    exact_counts_close(counts);
+    test_say("  exact_counts: ");
+    test_number(s_checks);
+    test_say(" checks, ");
+    test_number(s_failed);
+    test_say(" failed\n");
+    return (s_failed == 0u) ? 0 : 1;
+}

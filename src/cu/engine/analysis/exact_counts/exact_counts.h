@@ -1,0 +1,53 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// exact_counts.h: the exact counts of C0 in the compression workbook. A group of n values with counts c_v has
+// n! / prod c_v! arrangements. The enumerative code of the group spends ceil(log2) of that number in bits. The count
+// here is that bit length, of an exact integer. It uses no float, it does not round, and it puts no two values in one
+// class.
+//
+// The program of exact_counts links apart from the engine library, at its own width of the exact integer. A frame's
+// multinomial runs to millions of bits, and the engine's width is 8192 bits
+#ifndef EXACT_COUNTS_H
+#define EXACT_COUNTS_H
+
+// The width that exact_counts.sh builds at, 2^24 bits. A group's number is under K^n for n values over a span of K. A
+// frame of 770,000 values over a span of 2^20 stays under it. A product past it returns an error
+#define EXACT_COUNTS_LIMBS 524288u
+
+// the product tree's levels, past the 2^24 / 62 leaves of the widest product
+#define EXACT_COUNTS_LEVELS 48u
+
+// The largest total that a count takes: the sieve of the primes runs to it
+#define EXACT_COUNTS_TOTAL_MAX (1ULL << 22)
+
+// The span of the values in one group, from its least to its greatest
+#define EXACT_COUNTS_SPAN_MAX (1ULL << 20)
+
+// The state of the counts. The sieve, the tree's integers and the histogram of a group are cells of the pool
+typedef struct ExactCountsCtx ExactCountsCtx;
+
+// The two counts of one group of values. The first is the arrangements of the values. The second states the counts:
+// the arrangements of n values over the K values from the least to the greatest, C(n + K - 1, K - 1)
+typedef struct
+{
+    unsigned long long bits;
+    unsigned long long count_bits;
+} ExactCountsBound;
+
+// The state for totals up to `total_max`, at most EXACT_COUNTS_TOTAL_MAX. NULL where the pool cannot hold it
+ExactCountsCtx *exact_counts_open(unsigned long long total_max);
+
+void exact_counts_close(ExactCountsCtx *counts);
+
+// ceil(log2(total! / prod parts[i]!)) into `bits`, where the `count` parts sum to `total`. Each prime's exponent is
+// Legendre's sum of integer floors, and the number is their exact product. 1, or 0 where the parts do not sum to the
+// total, the total passes the sieve, or an exact operation does not fit
+int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long total, const unsigned long long *parts,
+                                  unsigned long long count, unsigned long long *bits);
+
+// Adds one group's two counts into `bound`. The group is values[index[i]] for i below n, or values[i] where `index` is
+// NULL. 1, or 0 where its span passes EXACT_COUNTS_SPAN_MAX or a count fails
+int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,
+                       ExactCountsBound *bound);
+
+#endif

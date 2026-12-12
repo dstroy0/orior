@@ -1024,6 +1024,17 @@
         "src/cu/engine/analysis/residual"
       ]
     },
+    "exact_counts": {
+      "desc": "Exact counts against multinomials worked apart.",
+      "script": "utils/test/src/cu/engine/analysis/exact_counts/exact_counts_test.sh",
+      "src": [
+        "+<cu/engine/analysis/exact_counts/*>",
+        "+<../includes/exact_types/integers/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/exact_counts"
+      ]
+    },
     "shift_agreement_reserve": {
       "desc": "Shift agreement held.",
       "script": "utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.sh",
