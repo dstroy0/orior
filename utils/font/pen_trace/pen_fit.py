@@ -152,6 +152,28 @@ def own_pieces(words_of):
     return out
 
 
+def inner_of(name, lines, pieces):
+    # Mark each own piece of the block that a later piece of its stroke follows. The renderer tapers a sweep to
+    # nothing at the end of its piece, so a sweep there makes a gap inside the stroke. Thus such a piece ends with a
+    # stop, and no move gives it a sweep.
+    number = 0
+    numbers = {}
+    for at, words in enumerate(lines[name]):
+        if not words:
+            continue
+        if words[0] == "use":
+            number += len(pen.pieces_of(words[1], lines))
+        elif words[0] in pen.COUNT:
+            number += 1
+            numbers[at] = number
+    inside = {n for group in pen.order_of(lines[name]) for n in group[:-1]}
+    for piece in pieces:
+        if numbers.get(piece["at"]) in inside:
+            piece["inner"] = True
+            piece["tip"] = "stop"
+    return pieces
+
+
 def words_of(piece):
     words = [piece["kind"]] + ["%d" % round(v) for v in piece["coords"]]
     # A piece with the same width at its two ends gives the width once
@@ -187,7 +209,7 @@ def moves(piece, step, wstep):
         if piece["kind"] != "dot":
             yield dict(piece, h1=piece["h1"] + sign * half)
             yield dict(piece, h0=piece["h0"] + sign * half, h1=piece["h1"] + sign * half)
-    if piece["kind"] != "dot":
+    if piece["kind"] != "dot" and not piece.get("inner"):
         yield dict(piece, tip="stop" if piece["tip"] == "sweep" else "sweep")
 
 
@@ -231,7 +253,7 @@ def fit_block(name, lines, target):
             mine = {"kind": piece["kind"], "coords": piece["coords"], "h0": piece["half"][0],
                     "h1": piece["half"][1], "tip": piece["tip"]}
             fixed += placed(*drawn(mine))
-    pieces = own_pieces(lines[name])
+    pieces = inner_of(name, lines, own_pieces(lines[name]))
     masks = [drawn(piece) for piece in pieces]
     count = fixed.copy()
     for mask in masks:
@@ -351,7 +373,7 @@ def fit_component(job):
     # where it lowers the sum of the costs of the users.
     component, users = job
     lines = LINES
-    pieces = own_pieces(lines[component])
+    pieces = inner_of(component, lines, own_pieces(lines[component]))
     holders = []
     for folder, user in users:
         target = print_of(folder, user)

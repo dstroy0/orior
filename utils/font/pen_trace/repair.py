@@ -7,6 +7,8 @@
 # counts through that block then takes the new numbers of its pieces: the glyphs, the components, the layer orders
 # and the forms.
 #
+# The sweeps step ends each piece inside a stroke with a stop in place of a sweep.
+#
 # The trim cuts each end of a stroke that runs onto another part of the ink of the print back to its own part.
 #
 # The swap puts two strokes of the base order of a glyph in the place of each other.
@@ -61,6 +63,56 @@ def cut(path):
     if gone:
         rewrite(path, items, lines, gone, {})
     return len(gone)
+
+
+def sweeps(path):
+    # Each piece with a sweep that a later piece of its stroke follows ends with a stop. The renderer tapers a sweep
+    # to nothing at the end of its piece, so a sweep there makes a gap inside the stroke. The strokes come from the
+    # order of each glyph, each order of a layer for it, and the order of each form. A piece of a component that is
+    # inside a stroke of one user ends with a stop in each user.
+    items = font_file.items_of(path)
+    lines = {item["name"]: [line.split() for line in item["lines"][1:-1]] for item in items if item["kind"] == "glyph"}
+    blocks = dict(lines)
+    groups = {name: pen.order_of(blocks[name]) for name in blocks}
+    for layer in (item for item in items if item["kind"] == "layer"):
+        for inner in layer["items"]:
+            words = inner["lines"][0].split()
+            if inner["kind"] == "text" and len(words) > 2 and words[0] == "order" and words[1] in groups:
+                groups[words[1]] = groups[words[1]] + pen.groups_of(words[2:])
+            elif inner["kind"] == "form":
+                key = " form %s %s" % (layer["tag"], inner["name"])
+                blocks[key] = [line.split() for line in inner["lines"][1:-1]]
+                groups[key] = pen.order_of(blocks[key])
+    stops = set()
+    for name, strokes in groups.items():
+        pieces = pen.pieces_of(name, blocks)
+        for group in strokes:
+            for number in group[:-1]:
+                if 0 < number <= len(pieces) and pieces[number - 1]["tip"] == "sweep":
+                    stops.add((pieces[number - 1]["owner"], pieces[number - 1]["index"]))
+
+    def stopped(name, block_lines):
+        out, index = [], 0
+        for line in block_lines:
+            words = line.split()
+            if words and words[0] in pen.COUNT:
+                if (name, index) in stops and "tip" in words:
+                    at = words.index("tip")
+                    words = words[:at] + words[at + 2:]
+                    line = " ".join(words)
+                index += 1
+            out.append(line)
+        return out
+
+    for item in items:
+        if item["kind"] == "glyph":
+            item["lines"] = stopped(item["name"], item["lines"])
+        elif item["kind"] == "layer":
+            for inner in item["items"]:
+                if inner["kind"] == "form":
+                    inner["lines"] = stopped(" form %s %s" % (item["tag"], inner["name"]), inner["lines"])
+    open(path, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
+    return len(stops)
 
 
 def rewrite(path, items, lines, gone, changed):

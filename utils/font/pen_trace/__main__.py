@@ -16,13 +16,13 @@
 # component against the prints of its users at once, then the pieces of each glyph's own.
 #
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
-# their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap, the
-# replace and the edit repair a font in place. The view draws glyphs with their pieces and strokes numbered for a
-# review. Its grid gives the points of the frame of each glyph for an edit.
+# their print. The medians step holds the base order to a file of stroke medians. The cut, the sweeps, the trim, the
+# swap, the replace and the edit repair a font in place. The view draws glyphs with their pieces and strokes numbered
+# for a review. Its grid gives the points of the frame of each glyph for an edit.
 #
 # The steps are `capture`, `seed`, `tracks`, `fit`, `trace`, `check`, `run`, `pen`, `share`, `placed`, `merge`,
-# `audit`, `medians`, `cut`, `trim`, `swap`, `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and
-# `--help` after a step gives its arguments.
+# `audit`, `medians`, `cut`, `sweeps`, `trim`, `swap`, `replace`, `edit` and `view`. The call is
+# `python -I utils/font/pen_trace <step> ...`, and `--help` after a step gives its arguments.
 #
 # Each line of the file of an edit is `piece <glyph> <number> <kind> <points>`, `add <glyph> <kind> <points> w <a>
 # <b>`, `drop <glyph> <number>` or `order <glyph> <strokes>`.
@@ -115,6 +115,8 @@ def main():
     one.add_argument("--sheet")
     one = steps.add_parser("cut")
     one.add_argument("font")
+    one = steps.add_parser("sweeps")
+    one.add_argument("font")
     one = steps.add_parser("trim")
     one.add_argument("font")
     one.add_argument("crops")
@@ -174,6 +176,8 @@ def main():
         print(" ".join("%d %s" % (n, kind) for kind, n in sorted(counts.items())) or "no finding")
     elif args.step == "cut":
         print(repair.cut(args.font), "spurs cut")
+    elif args.step == "sweeps":
+        print(repair.sweeps(args.font), "sweeps ended with a stop")
     elif args.step == "trim":
         report = repair.trim(args.font, args.crops, args.procs)
         print("\n".join(report + ["%d pieces" % len(report)]))
