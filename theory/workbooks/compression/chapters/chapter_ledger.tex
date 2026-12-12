@@ -298,3 +298,56 @@ keys from the coder's own neighbors & the three sets & none takes more than 1.8\
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{JPEG XL's predictor in kcr}{JPEG XL's predictor in kcr}}
+
+kcr's plane path takes JPEG XL's self-correcting predictor, libjxl's algorithm and lossless16 constants in exact integers. Each frame takes the shortest of three coders: the tower, kcr's weighted predictor and JPEG XL's predictor. The stream also gives each frame the residuals of the frame before, where the plane path coded that frame. Thus the stream's frames each need the frame before them, as FFV1's frames with a key frame each 32 do.
+
+The harness, the inputs and the other codecs' rows are those of the first table of this date. Each output read back byte for byte. The build is the tree's commit 0520a3e34.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2368\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1266\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1532\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1139\linewidth-2\tabcolsep\relax}}
+\toprule
+bits a pixel & nature film & drama & animation & encode MB/s & decode MB/s & peak MB \\
+\midrule
+\endhead
+kcr, the stream, mixed & 2.2429 & 4.2764 & 0.5613 & 3.6 & 8.6 & 170.1 \\
+kcr, each frame alone, mixed & 2.2591 & 4.2955 & 0.5631 & 3.6 & 8.5 & 35.7 \\
+kcr, each frame alone, one token model & 2.2684 & 4.3063 & 0.5686 & 4.8 & 10.9 & 35.7 \\
+kcr before this predictor, each frame alone, mixed & 2.3134 & 4.3308 & 0.5631 & 6.6 & 11.1 & 18.2 \\
+JPEG XL lossless, effort 9 & 2.2524 & 4.2913 & 0.5936 & 0.6 & 16.4 & 325.5 \\
+JPEG XL lossless, effort 7 & 2.2672 & 4.3172 & 0.5996 & 2.0 & 16.4 & 325.5 \\
+\bottomrule
+\end{longtable}
+}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2605\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1405\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1562\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1517\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1481\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1431\linewidth-2\tabcolsep\relax}}
+\toprule
+photographs, bits a pixel & 8 bits & 16 bits & 16 bits, linear & kcr encode MB/s, 8 bits & kcr peak MB \\
+\midrule
+\endhead
+kcr, mixed & 3.2337 & 10.8664 & 9.1190 & 1.5 & 758.2 \\
+kcr, one token model & 3.2483 & 10.8518 & 9.1085 & 2.2 & 757.8 \\
+JPEG XL lossless, effort 7 & 3.2319 & 10.9086 & 9.2610 & 1.4 & 380.4 \\
+FFV1 level 1 & 3.2539 & 11.5328 & 9.5667 & 11.9 & 2229.9 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2260\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2001\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2719\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3021\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+JPEG XL's predictor in kcr, each frame alone & the three sets & 0.30\% and 0.10\% more bits than JPEG XL effort 9 on the 1080p sets, 5.1\% fewer on the animation; 6 times its encode speed and half its decode speed & measured: the predictor took most of the gap; JPEG XL stays ahead by a small part of a percent on frames alone \\
+the residual of the frame before, in the stream & the three sets & 0.42\%, 0.35\% and 5.4\% fewer bits than JPEG XL effort 9 & measured: kcr is ahead of every codec of the table on the frame differences, with each frame then needing the one before \\
+kcr against JPEG XL effort 7 on photographs & the three gray sets & 0.06\% more bits at 8 bits, 0.39\% fewer at 16 bits, 1.5\% fewer at 16 bits linear & measured: the 8-bit gap of 1.7\% is gone; one token model codes the 16-bit sets shorter than three \\
+the cost of the three coders & the nature film and the photographs & the encode speed falls from 6.6 to 3.6 MB/s, and the peak memory doubles, to 758 MB on the largest photograph & measured: each candidate keeps its whole output; a coder that keeps only the shortest so far is not built \\
+\bottomrule
+\end{longtable}
+}
