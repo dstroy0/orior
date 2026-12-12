@@ -336,3 +336,18 @@ The program is exact_counts fifth, on frames 1 to 91 of each sequence. A pixel's
 |---|---|---|---|
 | F5 with each pixel's level as the sum of its samples | the 182 frames | 17,243,588 and 36,385,696 bits over F2 by level, before F5's counts and the model | measured: a level of one pixel over time holds the fixed pattern and the shot level, and none of the structure of the cells that move; the lifting transform takes that structure, and F5 by this level does not |
 | F5's counts against F2's | the same | 63,168,222 and 146,661,134 bits over 44,402 and 66,020 levels, against 5,413,938 and 6,105,668 over F2's levels | measured: each level states its own counts, and a group of few pixels pays for its span |
+
+## The enumerative code of HeLa, by level
+
+The program is exact_counts code of commit 69f4e3aa3, on frames 1 to 91 of each sequence. Each decomposition level of the 5/3 is one group. A group writes its least value and its span in 64 bits. Then it writes its counts as the rank of their stars and bars, and its arrangement as a rank (C0, C13). Each rank takes exactly the bits of its count.
+
+The program decodes each frame from its bytes and lowers it against its samples. Each count is in bits, but the file's.
+
+| frames 1 to 91 | ranks | counts | heads | file, bytes |
+|---|---|---|---|---|
+| sequence 01 | 374,892,321 | 5,413,938 | 69,888 | 47,547,058 |
+| sequence 02 | 420,140,782 | 6,105,668 | 69,888 | 53,289,585 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the enumerative code by level | the 182 frames | the ranks take F2 by level to the bit, and the counts F2's counts to the bit; each frame reads back sample for sample | proved: the coder reaches C0's count exactly, with no rounding; a frame of 770,000 samples takes about 120 s |
