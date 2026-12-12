@@ -705,3 +705,35 @@ kcr against JPEG XL effort 9 on both sequences in full & 182 frames & 1,189,965 
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The exact counts of HeLa, C0}{The exact counts of HeLa, C0}}
+
+The program is the engine's exact\_\allowbreak{}counts of commit a4a3c099c. It takes each bound as the bit length of n! / prod c\_\allowbreak{}v! less 1, in exact integers. Each frame of 1 to 91 of each sequence is its own group for F1. Each subband of its tower, lifted by 9/7-M, is its own group for F2. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest.
+
+The count for kcr is its stream of commit e944c3ea7 on the same frames, each frame's head of 5 bytes in. Each count is in bits.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1626\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1707\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1557\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1833\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1557\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1719\linewidth-2\tabcolsep\relax}}
+\toprule
+bits, frames 1 to 91 & F1 & F1 counts & F2 by subband & F2 counts & kcr \\
+\midrule
+\endhead
+sequence 01 & 459,345,216 & 2,827,422 & 363,298,620 & 8,453,236 & 356,134,016 \\
+sequence 02 & 550,060,404 & 3,163,018 & 405,036,101 & 9,625,962 & 390,568,048 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1869\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2211\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2930\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2990\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+F1 and F2 in exact integers & the 182 frames, 70,070,000 pixels a sequence & F2 is 96,046,596 and 145,024,303 bits under F1 & measured: the first exact counts of C0; the tower takes that much as a coder that sees each subband with no order \\
+kcr against F2 & the same & 7,164,604 and 14,468,053 bits under F2; 15,617,840 and 24,094,015 under F2 with its counts & measured: kcr's contexts take more than any coder of F2's class can \\
+\bottomrule
+\end{longtable}
+}
