@@ -19,10 +19,13 @@ static int s_decoded[CONTEXT_TEST_VALUES];
 static int s_line[CONTEXT_TEST_LINE];
 static unsigned char s_bytes[CONTEXT_TEST_BYTES];
 static unsigned long long s_state;
+// the floors that context_round_trip caps its tower at; setUp leaves every floor
+static unsigned int s_floors;
 
 void setUp(void)
 {
     s_state = 0xD1B54A32D192ED03ULL;
+    s_floors = 99u;
     kcr_model_reset(&s_encoder, 1u);
     kcr_model_reset(&s_decoder, 1u);
 }
@@ -62,6 +65,7 @@ static unsigned long long context_round_trip(const unsigned long long extent[4],
     const unsigned int count = context_count(extent);
     KcrTower tower;
     kcr_tower_plan(extent, &tower);
+    kcr_tower_limit(&tower, s_floors);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         s_lifted[at] = s_original[at];
@@ -123,4 +127,16 @@ void test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length(void)
     const unsigned long long line[4] = {1ULL, 1ULL, 1ULL, 37ULL};
     context_lattice(line);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, context_round_trip(line, 0));
+}
+
+// A tower capped at one floor and at two: the root is then most of the lattice, and it reads back
+void test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 37ULL, 53ULL};
+    for (unsigned int floors = 1u; floors <= 2u; floors += 1u)
+    {
+        s_floors = floors;
+        context_lattice(extent);
+        TEST_ASSERT_GREATER_THAN_UINT64(0ULL, context_round_trip(extent, 0));
+    }
 }

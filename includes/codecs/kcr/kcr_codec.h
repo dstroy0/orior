@@ -44,6 +44,10 @@ extern "C"
     int kcr_tower_lift(const KcrTower *tower, int *values, int *line);
     void kcr_tower_lower(const KcrTower *tower, int *values, int *line);
 
+    // Caps the tower at `floors` floors, the finest first; a cap past its floors leaves it as it is. A noisy lattice
+    // can code shorter on fewer floors. The lift, the lower and the context code all read the cap
+    void kcr_tower_limit(KcrTower *tower, unsigned int floors);
+
     // The adaptive binary range coder. A probability is two estimates of the chance of a 0, in 1/65536, one fast and
     // one slow, and the coder reads their mean. `seen` counts the decisions that the probability took, to a cap. Each
     // estimate moves by 1/(seen + 2) until that is slower than its own rate. Thus a new context learns from its first
@@ -149,6 +153,11 @@ extern "C"
 #define KCR_SC_PREDICTORS 4u
 // The subpredictors: none, MED, mean and gradient, then west, north, and the mean of north and north-east
 #define KCR_SUBPREDICTORS 7u
+// The temporal subpredictors read a reference plane, the plane before as the decoder has it. They are the mean of its
+// 3 x 3 around the sample, that mean and MED averaged, its sample, and its sample and MED averaged. The mean carries a
+// ninth of the reference's noise
+#define KCR_TEMPORAL_SUBPREDICTORS 4u
+#define KCR_ALL_SUBPREDICTORS (KCR_SUBPREDICTORS + KCR_TEMPORAL_SUBPREDICTORS)
 
 // What the bucket reads. VALUES reads the values of the neighbors. RESIDUALS reads their residuals, the errors that the
 // predictor made there. ERROR reads the weighted predictor's expected error: the errors of its subpredictors,
@@ -162,7 +171,7 @@ extern "C"
 // The scratch of a plane of `width_`: two rows of residuals and two rows of the error of each subpredictor. The
 // self-correcting predictor adds two rows of its signed errors and two rows of each of its subpredictors' errors
 #define KCR_PLANE_SCRATCH(width_)                                                                                    \
-    ((2ULL * (1ULL + KCR_SUBPREDICTORS) * (unsigned long long)(width_)) +                                              \
+    ((2ULL * (1ULL + KCR_ALL_SUBPREDICTORS) * (unsigned long long)(width_)) +                                            \
      (2ULL * (1ULL + KCR_SC_PREDICTORS) * ((unsigned long long)(width_) + 2ULL)))
 
     typedef struct
@@ -179,6 +188,8 @@ extern "C"
         unsigned int subpredictors;
         // where not 0, each residual that the plane codes, at its sample's index: the `previous` of the next plane
         int *residuals;
+        // where not 0, the plane before, as the decoder has it: the temporal subpredictors read it
+        const int *reference;
     } KcrPlane;
 
 // A sample of a plane stays inside this. Then each prediction, residual and gradient of the plane path fits an int

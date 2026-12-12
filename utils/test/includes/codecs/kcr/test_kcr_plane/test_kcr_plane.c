@@ -237,3 +237,63 @@ void test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes(void
                                     KCR_CONTEXT_MAX_ERROR);
     TEST_ASSERT_LESS_THAN_UINT64(64ULL, plane_round_trip(plane, 0, s_bytes));
 }
+
+static int s_reference[PLANE_TEST_VALUES];
+static int s_decoded_reference[PLANE_TEST_VALUES];
+
+// s_values coded with s_reference as the reference, then decoded with s_decoded_reference: the bytes
+static unsigned long long plane_referenced(KcrPlane plane)
+{
+    const unsigned long long count = plane.width * plane.height;
+    KcrRange range;
+    kcr_model_reset(&s_encoder, 1u);
+    kcr_model_reset(&s_decoder, 1u);
+    plane.reference = s_reference;
+    kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, PLANE_TEST_BYTES);
+    TEST_ASSERT_EQUAL_INT(1, kcr_plane_code(&plane, s_values, &s_encoder, &range));
+    const unsigned long long length = kcr_range_finish(&range);
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        s_decoded[at] = 0;
+    }
+    plane.reference = s_decoded_reference;
+    kcr_range_start(&range, KCR_ROLE_DECODE, s_bytes, length);
+    TEST_ASSERT_EQUAL_INT(1, kcr_plane_code(&plane, s_decoded, &s_decoder, &range));
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_values, s_decoded, (unsigned int)count);
+    return length;
+}
+
+// Three planes in a row, each with the one before as its reference; the decoder reads its own copy
+void test_kcr_plane_code_reads_back_planes_with_the_plane_before_as_reference(void)
+{
+    const unsigned long long count = PLANE_TEST_VALUES;
+    plane_filled(s_values, PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT);
+    for (unsigned int round = 0u; round < 3u; round += 1u)
+    {
+        for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+        {
+            s_reference[at] = s_values[at];
+            s_decoded_reference[at] = (round == 0u) ? s_values[at] : s_decoded[at];
+            s_values[at] = s_values[at] + plane_draw(3);
+        }
+        const KcrPlane plane = plane_of(PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT, KCR_PREDICT_WEIGHTED,
+                                        KCR_CONTEXT_RESIDUALS);
+        TEST_ASSERT_GREATER_THAN_UINT64(0ULL, plane_referenced(plane));
+    }
+}
+
+// A plane that repeats its reference up to +-1 takes fewer bytes with the reference than without it
+void test_kcr_plane_code_takes_fewer_bytes_with_a_reference_that_repeats(void)
+{
+    const unsigned long long count = PLANE_TEST_VALUES;
+    plane_filled(s_reference, PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT);
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        s_reference[at] = s_reference[at] * 40;
+        s_decoded_reference[at] = s_reference[at];
+        s_values[at] = s_reference[at] + plane_draw(1);
+    }
+    const KcrPlane plane = plane_of(PLANE_TEST_WIDTH, PLANE_TEST_HEIGHT, KCR_PREDICT_WEIGHTED, KCR_CONTEXT_RESIDUALS);
+    const unsigned long long with = plane_referenced(plane);
+    TEST_ASSERT_LESS_THAN_UINT64(plane_round_trip(plane, 0, s_bytes), with);
+}

@@ -130,3 +130,29 @@ void test_kcr_tower_lift_refuses_a_coefficient_at_the_engine_limit(void)
     s_values[2] = 1 << 27;
     TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&tower, s_values, s_line));
 }
+
+// A cap lowers the count of floors and never raises it, and a capped tower lowers what it lifted
+void test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 13ULL, 29ULL};
+    const unsigned int count = 13u * 29u;
+    KcrTower tower;
+    kcr_tower_plan(extent, &tower);
+    const unsigned int floors = tower.count;
+    kcr_tower_limit(&tower, 99u);
+    TEST_ASSERT_EQUAL_UINT(floors, tower.count);
+    for (unsigned int cap = 1u; cap <= 2u; cap += 1u)
+    {
+        kcr_tower_plan(extent, &tower);
+        kcr_tower_limit(&tower, cap);
+        TEST_ASSERT_EQUAL_UINT(cap, tower.count);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            s_original[at] = tower_draw(1 << 16);
+            s_values[at] = s_original[at];
+        }
+        TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&tower, s_values, s_line));
+        kcr_tower_lower(&tower, s_values, s_line);
+        TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
+    }
+}

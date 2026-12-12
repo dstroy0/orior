@@ -16,6 +16,8 @@ extern void test_kcr_plane_code_refuses_a_decoded_sample_outside_the_limit(void)
 extern void test_kcr_plane_code_carries_the_residuals_of_the_plane_before(void);
 extern void test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column(void);
 extern void test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes(void);
+extern void test_kcr_plane_code_reads_back_planes_with_the_plane_before_as_reference(void);
+extern void test_kcr_plane_code_takes_fewer_bytes_with_a_reference_that_repeats(void);
 
 
 /*=======Mock Management=====*/
@@ -103,6 +105,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_plane_code_reads_back_planes_with_the_plane_before_as_reference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_plane_code_takes_fewer_bytes_with_a_reference_that_repeats");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -118,6 +124,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_kcr_plane_code_carries_the_residuals_of_the_plane_before, "test_kcr_plane_code_carries_the_residuals_of_the_plane_before", 184);
   run_test(test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column, "test_kcr_self_correcting_predictor_reads_back_a_row_and_a_column", 216);
   run_test(test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes, "test_kcr_self_correcting_predictor_packs_a_flat_plane_into_a_few_bytes", 230);
+  run_test(test_kcr_plane_code_reads_back_planes_with_the_plane_before_as_reference, "test_kcr_plane_code_reads_back_planes_with_the_plane_before_as_reference", 267);
+  run_test(test_kcr_plane_code_takes_fewer_bytes_with_a_reference_that_repeats, "test_kcr_plane_code_takes_fewer_bytes_with_a_reference_that_repeats", 286);
 
   return UNITY_END();
 }

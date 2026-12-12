@@ -32,6 +32,11 @@ void kcr_tower_plan(const unsigned long long extent[4], KcrTower *tower)
     }
 }
 
+void kcr_tower_limit(KcrTower *tower, unsigned int floors)
+{
+    tower->count = (floors < tower->count) ? floors : tower->count;
+}
+
 // The 5/3 forward step of one line, as tower_forward_span. The highs come first from the evens, then the lows from the
 // highs. An index past either end reads that end. Returns 1 where each coefficient stays inside KCR_COEFFICIENT_LIMIT,
 // as tower_forward_span flags it. Returns 0 where one reaches it, and the line is then no crystal

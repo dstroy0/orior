@@ -227,15 +227,29 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
     const unsigned int subpredictors = ((plane->subpredictors == 0u) || (plane->subpredictors > KCR_SUBPREDICTORS))
                                            ? KCR_SUBPREDICTORS
                                            : plane->subpredictors;
+    // the subpredictors that the weighted predictor weighs: the spatial ones asked for, then the temporal ones where the
+    // plane has a reference
+    unsigned int active[KCR_ALL_SUBPREDICTORS];
+    unsigned int active_count = 0u;
+    for (unsigned int sub = 0u; sub < subpredictors; sub += 1u)
+    {
+        active[active_count] = sub;
+        active_count += 1u;
+    }
+    for (unsigned int sub = KCR_SUBPREDICTORS; (plane->reference != 0) && (sub < KCR_ALL_SUBPREDICTORS); sub += 1u)
+    {
+        active[active_count] = sub;
+        active_count += 1u;
+    }
     int *residual_rows[2] = {plane->scratch, plane->scratch + width};
-    int *error_rows[KCR_SUBPREDICTORS][2];
-    for (unsigned int sub = 0u; sub < KCR_SUBPREDICTORS; sub += 1u)
+    int *error_rows[KCR_ALL_SUBPREDICTORS][2];
+    for (unsigned int sub = 0u; sub < KCR_ALL_SUBPREDICTORS; sub += 1u)
     {
         error_rows[sub][0] = plane->scratch + ((2ULL + (2ULL * sub)) * width);
         error_rows[sub][1] = error_rows[sub][0] + width;
     }
     KcrSelfCorrect correct;
-    int *tail = plane->scratch + (2ULL * (1ULL + KCR_SUBPREDICTORS) * width);
+    int *tail = plane->scratch + (2ULL * (1ULL + KCR_ALL_SUBPREDICTORS) * width);
     correct.error = tail;
     for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
     {
@@ -262,10 +276,41 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
             const int north2 = (y > 1ULL) ? values[at - (2ULL * width)] : 0;
             const int north_west = (has_north && has_west) ? values[at - width - 1ULL] : 0;
             const int north_east = (has_north && has_east) ? values[at - width + 1ULL] : 0;
-            int sub_predicted[KCR_SUBPREDICTORS];
+            int sub_predicted[KCR_ALL_SUBPREDICTORS];
             for (unsigned int sub = 0u; sub < KCR_SUBPREDICTORS; sub += 1u)
             {
                 sub_predicted[sub] = kcr_sub_predict(sub, west, north, north_west, north_east);
+            }
+            if (plane->reference != 0)
+            {
+                // the mean of the reference's 3 x 3 around the sample, clamped at the edges: a ninth of its noise
+                const unsigned long long rows = plane->height;
+                long long summed = 0LL;
+                for (int dy = -1; dy <= 1; dy += 1)
+                {
+                    const long long ry = (long long)y + dy;
+                    const unsigned long long cy = (ry < 0) ? 0ULL : (((unsigned long long)ry >= rows) ? (rows - 1ULL) : (unsigned long long)ry);
+                    for (int dx = -1; dx <= 1; dx += 1)
+                    {
+                        const long long rx = (long long)x + dx;
+                        const unsigned long long cx = (rx < 0) ? 0ULL : (((unsigned long long)rx >= width) ? (width - 1ULL) : (unsigned long long)rx);
+                        summed += plane->reference[(cy * width) + cx];
+                    }
+                }
+                const int smooth = (int)kcr_divide_round(summed, 9LL);
+                const int same = plane->reference[at];
+                const long long med = (long long)sub_predicted[KCR_PREDICT_MED];
+                sub_predicted[KCR_SUBPREDICTORS] = smooth;
+                sub_predicted[KCR_SUBPREDICTORS + 1u] = (int)kcr_floor_shift((long long)smooth + med, 1u);
+                sub_predicted[KCR_SUBPREDICTORS + 2u] = same;
+                sub_predicted[KCR_SUBPREDICTORS + 3u] = (int)kcr_floor_shift((long long)same + med, 1u);
+            }
+            else
+            {
+                for (unsigned int sub = KCR_SUBPREDICTORS; sub < KCR_ALL_SUBPREDICTORS; sub += 1u)
+                {
+                    sub_predicted[sub] = 0;
+                }
             }
             int predicted = 0;
             long long expected_error = 0LL;
@@ -274,9 +319,10 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
                 long long numerator = 0LL;
                 long long denominator = 0LL;
                 long long error_numerator = 0LL;
-                long long sub_error[KCR_SUBPREDICTORS];
-                for (unsigned int sub = 0u; sub < subpredictors; sub += 1u)
+                long long sub_error[KCR_ALL_SUBPREDICTORS];
+                for (unsigned int listed = 0u; listed < active_count; listed += 1u)
                 {
+                    const unsigned int sub = active[listed];
                     const int *error_above = error_rows[sub][(y + 1ULL) & 1ULL];
                     const int *error_here = error_rows[sub][y & 1ULL];
                     const long long summed = 1LL + (has_west ? error_here[x - 1ULL] : 0) +
@@ -295,8 +341,9 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
                 // sample predicts as it did before this case had an answer
                 if (denominator == 0LL)
                 {
-                    for (unsigned int sub = 0u; sub < subpredictors; sub += 1u)
+                    for (unsigned int listed = 0u; listed < active_count; listed += 1u)
                     {
+                        const unsigned int sub = active[listed];
                         numerator += (long long)sub_predicted[sub];
                         denominator += 1LL;
                         error_numerator += sub_error[sub];
@@ -382,7 +429,7 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
             {
                 kcr_sc_update(&correct, values[at], x, width);
             }
-            for (unsigned int sub = 0u; sub < KCR_SUBPREDICTORS; sub += 1u)
+            for (unsigned int sub = 0u; sub < KCR_ALL_SUBPREDICTORS; sub += 1u)
             {
                 error_rows[sub][y & 1ULL][x] = (int)kcr_magnitude(values[at] - sub_predicted[sub]);
             }

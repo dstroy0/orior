@@ -12,6 +12,7 @@ extern void test_kcr_tower_plan_halves_each_extent_until_every_extent_is_1(void)
 extern void test_kcr_tower_lift_gives_the_53_coefficients_worked_by_hand(void);
 extern void test_kcr_tower_lower_rebuilds_each_lattice_that_the_lift_lifted(void);
 extern void test_kcr_tower_lift_refuses_a_coefficient_at_the_engine_limit(void);
+extern void test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back(void);
 
 
 /*=======Mock Management=====*/
@@ -91,6 +92,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_tower_lift_refuses_a_coefficient_at_the_engine_limit");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -102,6 +105,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_kcr_tower_lift_gives_the_53_coefficients_worked_by_hand, "test_kcr_tower_lift_gives_the_53_coefficients_worked_by_hand", 70);
   run_test(test_kcr_tower_lower_rebuilds_each_lattice_that_the_lift_lifted, "test_kcr_tower_lower_rebuilds_each_lattice_that_the_lift_lifted", 87);
   run_test(test_kcr_tower_lift_refuses_a_coefficient_at_the_engine_limit, "test_kcr_tower_lift_refuses_a_coefficient_at_the_engine_limit", 118);
+  run_test(test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back, "test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back", 135);
 
   return UNITY_END();
 }
