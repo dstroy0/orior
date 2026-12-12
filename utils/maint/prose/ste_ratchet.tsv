@@ -2,7 +2,7 @@ CONTRIBUTING.md	0
 README.md	0
 SECURITY.md	0
 docs/ENGINE_DIRECTIONS.md	0
-docs/ENGINE_PROOF.md	172
+docs/ENGINE_PROOF.md	171
 docs/app.md	0
 docs/condition_of_use.md	0
 docs/engine.md	0
@@ -79,7 +79,7 @@ theory/workbooks/cell_tracking/scan_then_sort.md	4
 theory/workbooks/cell_tracking/walk_back.md	9
 theory/workbooks/compression/README.md	6
 theory/workbooks/compression/build_plan.md	1
-theory/workbooks/compression/compression_table.md	111
+theory/workbooks/compression/compression_table.md	108
 theory/workbooks/compression/ledger.md	9
 theory/workbooks/engine/README.md	7
 theory/workbooks/engine/build_plan.md	220

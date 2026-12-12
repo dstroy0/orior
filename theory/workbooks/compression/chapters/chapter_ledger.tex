@@ -352,3 +352,63 @@ a coder that keeps only the shortest output so far, and a stream that reads one 
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{A microscope's frames: Fluo-N2DL-HeLa}{A microscope's frames: Fluo-N2DL-HeLa}}
+
+The samples are the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, sequence 01, frames 0 to 32: HeLa nuclei under a fluorescence microscope, 1100 × 700, 16 bits a sample. The samples run from 32995 to about 36800. The differences reach 3813, and the harness codes them at 12 bits. These are a sensor's frames, with its shot noise in them, and no video codec touched them. The harness, the settings and the read back are those of the first table of this date.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3318\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1731\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1581\linewidth-2\tabcolsep\relax}}
+\toprule
+the differences, bits a pixel & bits a pixel & encode MB/s & decode MB/s & peak MB \\
+\midrule
+\endhead
+kcr, each frame alone & 5.5834 & 2.1 & 7.2 & 8.7 \\
+kcr, the stream & 5.5832 & 2.2 & 7.3 & 16.1 \\
+FFV1 level 1, a key frame each 32 & 5.6716 & 27.6 & 23.9 & 205.2 \\
+JPEG XL lossless, effort 9 & 5.6747 & 0.6 & 14.5 & 43.4 \\
+JPEG XL lossless, effort 7 & 5.7120 & 1.7 & 14.2 & 39.5 \\
+FFV1 level 1, each frame a key frame & 5.7540 & 28.0 & 23.4 & 205.2 \\
+the engine's Rice code & 5.8549 &  &  &  \\
+HTJ2K & 6.1708 & 51.9 & 78.0 & 6.2 \\
+zstd --ultra -22 --long=27 & 6.8048 & 0.7 & 217.7 & 744.0 \\
+\bottomrule
+\end{longtable}
+}
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6969\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3031\linewidth-2\tabcolsep\relax}}
+\toprule
+the frames themselves, 1 to 32, bits a pixel & bits a pixel \\
+\midrule
+\endhead
+kcr, each frame alone & 5.0944 \\
+kcr, the stream, each frame with the frame before as the plane path's reference & 5.0943 \\
+JPEG XL lossless, effort 7 & 5.1918 \\
+FFV1 level 1, each frame a key frame & 5.2493 \\
+HTJ2K & 5.6591 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2341\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2094\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2609\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2955\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against every codec of the table, on the differences & the 32 differences & 1.6\% under FFV1 and JPEG XL effort 9, 2.3\% under effort 7, 4.6\% under the Rice code & measured: on a sensor's frames kcr is the shortest; the tower path codes each frame \\
+the noise floor of the differences, F4 by C5, C7 and C8 & the 32 differences, every pixel, 64 bins of level & 5.2144 bits a pixel; the noise is σ² of the x neighbor's difference, a robust spread, per bin & measured, an estimate: kcr is 0.37 bits a pixel above it, 7\% \\
+the frames themselves against their differences & the 32 frames & 5.0944 bits a pixel against 5.5834, 8.8\% fewer; under the differences' own F4 & measured: a difference doubles the noise (C3), as row 4 of the synthetic test says; on a sensor's frames the frames code shorter than their differences \\
+the noise floor of the frames & the same & about 4.71 bits a pixel, half a bit under the differences', since a frame holds σ² and a difference 2σ² & an estimate: kcr is 0.38 bits a pixel above it, 8\% \\
+the tower's floors on the differences & the 32 differences & 1 floor 5.5644, 2 floors 5.5650, 3 floors 5.5739, every floor 5.5832 & measured: noise takes no gain from the deep floors; kcr\_\allowbreak{}tower\_\allowbreak{}limit and the coder tower1 are built from this \\
+the frame before, through the plane path's reference & the frames & the plane path from 5.3174 to 5.2655 with a 3 × 3 mean of the reference; the tower path stays at 5.0944 and codes each frame & measured: the reference helps the plane path, and the tower path is shorter on these frames still \\
+the frame before, through the tower's coarse floors & the frames, the split at each floor from 0 to 6 & the best, from floor 4, 5.0916 against 5.0942 & refuted: the coarse floors of a cell that moves hold little that the frame before knows \\
+the signal level as a context of the tower path, priced as F3 + counts & the frames, 8 bins of level & 0.17\% fewer bits & refuted as a gain worth its tables: the bucket of the neighbors already follows the noise of each level \\
+a second estimate of each probability after the mix, 33 bins a context & the animation and the first 8 differences of each 1080p set & +0.02\%, +0.09\% and −0.14\% & refuted: the mix is already near its contexts' bound \\
+\bottomrule
+\end{longtable}
+}
