@@ -20,6 +20,10 @@ struct ExactCountsCtx
     unsigned int level[EXACT_COUNTS_LEVELS];
     unsigned int depth;
     OriorExactInteger *one;
+    // the running power of the multinomial, B_K^2 * B_(K-1), squared and multiplied down to B_0
+    OriorExactInteger *power;
+    // exponent[p], the exponent of the prime p in the multinomial
+    unsigned int *exponent;
     // a group's count of each value from its least, and the counts that are not 0
     unsigned int *histogram;
     unsigned long long *parts;
@@ -32,6 +36,8 @@ static void exact_counts_release(ExactCountsCtx *counts)
         platform_cell_released(counts->stack[slot], EXACT_COUNTS_PLACE);
     }
     platform_cell_released(counts->one, EXACT_COUNTS_PLACE);
+    platform_cell_released(counts->power, EXACT_COUNTS_PLACE);
+    platform_cell_released(counts->exponent, EXACT_COUNTS_PLACE);
     platform_cell_released(counts->composite, EXACT_COUNTS_PLACE);
     platform_cell_released(counts->histogram, EXACT_COUNTS_PLACE);
     platform_cell_released(counts->parts, EXACT_COUNTS_PLACE);
@@ -53,11 +59,15 @@ ExactCountsCtx *exact_counts_open(unsigned long long total_max)
     counts->total_max = total_max;
     counts->composite = (unsigned char *)platform_cell_cleared(total_max + 1ULL, 1ULL, EXACT_COUNTS_PLACE, 0);
     counts->one = (OriorExactInteger *)platform_cell_taken(sizeof(OriorExactInteger), EXACT_COUNTS_PLACE, 0);
+    counts->power = (OriorExactInteger *)platform_cell_taken(sizeof(OriorExactInteger), EXACT_COUNTS_PLACE, 0);
+    counts->exponent =
+        (unsigned int *)platform_cell_cleared(total_max + 1ULL, sizeof(unsigned int), EXACT_COUNTS_PLACE, 0);
     counts->histogram =
         (unsigned int *)platform_cell_cleared(EXACT_COUNTS_SPAN_MAX, sizeof(unsigned int), EXACT_COUNTS_PLACE, 0);
     counts->parts = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
                                                               EXACT_COUNTS_PLACE, 0);
-    int ready = (counts->composite != 0) && (counts->one != 0) && (counts->histogram != 0) && (counts->parts != 0);
+    int ready = (counts->composite != 0) && (counts->one != 0) && (counts->power != 0) && (counts->exponent != 0) &&
+                (counts->histogram != 0) && (counts->parts != 0);
     for (unsigned int slot = 0u; ready && (slot < EXACT_COUNTS_LEVELS); slot += 1u)
     {
         counts->stack[slot] =
@@ -135,6 +145,47 @@ static unsigned long long exact_counts_bit_length(const OriorExactInteger *value
     return 0ULL;
 }
 
+// The product of the primes up to `total` whose exponent holds bit `bit`, into stack[0] through the product tree. 1,
+// or 0 where a product does not fit
+static int exact_counts_bit_product(ExactCountsCtx *counts, unsigned long long total, unsigned int bit)
+{
+    counts->depth = 0u;
+    unsigned long long leaf = 1ULL;
+    for (unsigned long long p = 2ULL; p <= total; p += 1ULL)
+    {
+        if ((counts->composite[p] != 0u) || (((counts->exponent[p] >> bit) & 1u) == 0u))
+        {
+            continue;
+        }
+        if (leaf > (EXACT_COUNTS_LEAF_LIMIT / p))
+        {
+            if (!exact_counts_push(counts, leaf))
+            {
+                return 0;
+            }
+            leaf = 1ULL;
+        }
+        leaf *= p;
+    }
+    if (!exact_counts_push(counts, leaf))
+    {
+        return 0;
+    }
+    while (counts->depth >= 2u)
+    {
+        OriorExactInteger *into = counts->stack[counts->depth - 2u];
+        if (orior_exact_multiply(into, counts->stack[counts->depth - 1u], into) != ORIOR_EXACT_OK)
+        {
+            return 0;
+        }
+        counts->depth -= 1u;
+    }
+    return 1;
+}
+
+// Each exponent goes in binary, M = prod over bits k of B_k^(2^k), with B_k the product of the primes whose exponent
+// holds bit k. Each operation of the exact integer writes its whole width. Thus the count of operations sets the time.
+// The leaves then hold each prime once a set bit of its exponent, not once a unit of it
 int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long total, const unsigned long long *parts,
                                   unsigned long long count, unsigned long long *bits)
 {
@@ -149,8 +200,7 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
     {
         return 0;
     }
-    counts->depth = 0u;
-    unsigned long long leaf = 1ULL;
+    unsigned int top = 0u;
     for (unsigned long long p = 2ULL; p <= total; p += 1ULL)
     {
         if (counts->composite[p] != 0u)
@@ -172,38 +222,29 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
                 break;
             }
         }
-        for (unsigned long long times = 0ULL; times < exponent; times += 1ULL)
+        // the exponent is at most that of total!, under the total, which EXACT_COUNTS_TOTAL_MAX keeps under 2^32
+        counts->exponent[p] = (unsigned int)exponent;
+        while ((top < 32u) && ((exponent >> top) != 0ULL))
         {
-            if (leaf > (EXACT_COUNTS_LEAF_LIMIT / p))
-            {
-                if (!exact_counts_push(counts, leaf))
-                {
-                    return 0;
-                }
-                leaf = 1ULL;
-            }
-            leaf *= p;
+            top += 1u;
         }
     }
-    if (!exact_counts_push(counts, leaf))
+    orior_exact_from_i64(1, counts->power);
+    for (unsigned int bit = top; bit > 0u; bit -= 1u)
     {
-        return 0;
-    }
-    while (counts->depth >= 2u)
-    {
-        OriorExactInteger *into = counts->stack[counts->depth - 2u];
-        if (orior_exact_multiply(into, counts->stack[counts->depth - 1u], into) != ORIOR_EXACT_OK)
+        if ((orior_exact_multiply(counts->power, counts->power, counts->power) != ORIOR_EXACT_OK) ||
+            !exact_counts_bit_product(counts, total, bit - 1u) ||
+            (orior_exact_multiply(counts->power, counts->stack[0], counts->power) != ORIOR_EXACT_OK))
         {
             return 0;
         }
-        counts->depth -= 1u;
     }
     // ceil(log2(M)) is the bit length of M - 1, and M is 1 or more: a group of one value costs 0 bits
-    if (orior_exact_subtract(counts->stack[0], counts->one, counts->stack[0]) != ORIOR_EXACT_OK)
+    if (orior_exact_subtract(counts->power, counts->one, counts->power) != ORIOR_EXACT_OK)
     {
         return 0;
     }
-    *bits = exact_counts_bit_length(counts->stack[0]);
+    *bits = exact_counts_bit_length(counts->power);
     return 1;
 }
 
