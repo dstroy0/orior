@@ -10,6 +10,8 @@ long long kcr_floor_shift(long long value, unsigned int shift)
 
 void kcr_tower_plan(const unsigned long long extent[4], KcrTower *tower)
 {
+    tower->steps = 0;
+    tower->step_count = 0u;
     tower->stride[3] = 1ULL;
     tower->stride[2] = extent[3];
     tower->stride[1] = extent[2] * extent[3];
@@ -35,6 +37,24 @@ void kcr_tower_plan(const unsigned long long extent[4], KcrTower *tower)
 void kcr_tower_limit(KcrTower *tower, unsigned int floors)
 {
     tower->count = (floors < tower->count) ? floors : tower->count;
+}
+
+// The four-tap prediction of 9/7-M and 13/7, the 5/3's update, and 13/7's four-tap update
+static const KcrLiftStep KCR_RULESET_STEPS[KCR_RULESETS][2] = {
+    {{1u, -1, 2u, {0, 1}, {1, 1}, 0LL, 1u}, {0u, 1, 2u, {-1, 0}, {1, 1}, 2LL, 2u}},
+    {{1u, -1, 4u, {-1, 0, 1, 2}, {-1, 9, 9, -1}, 8LL, 4u}, {0u, 1, 2u, {-1, 0}, {1, 1}, 2LL, 2u}},
+    {{1u, -1, 4u, {-1, 0, 1, 2}, {-1, 9, 9, -1}, 8LL, 4u}, {0u, 1, 4u, {-2, -1, 0, 1}, {-1, 9, 9, -1}, 16LL, 5u}}};
+
+void kcr_tower_ruleset(KcrTower *tower, unsigned int which)
+{
+    if ((which == KCR_RULESET_53) || (which >= KCR_RULESETS))
+    {
+        tower->steps = 0;
+        tower->step_count = 0u;
+        return;
+    }
+    tower->steps = KCR_RULESET_STEPS[which];
+    tower->step_count = 2u;
 }
 
 // The 5/3 forward step of one line, as tower_forward_span. The highs come first from the evens, then the lows from the
@@ -82,6 +102,65 @@ static void kcr_line_inverse(const int *in, int *out, unsigned long long length)
     }
 }
 
+// One line by the tower's ruleset. Forward, the evens go to the lows and the odds to the highs in `out`, and each
+// step runs in order. Inverse, the bands in `in` take each step back, the last first, and interleave into `out`.
+// Returns 1, or 0 where a forward step takes a coefficient to KCR_COEFFICIENT_LIMIT
+static unsigned int kcr_line_ruleset(const KcrTower *tower, int *in, int *out, unsigned long long length, int forward)
+{
+    const unsigned long long lows = (length + 1ULL) / 2ULL;
+    const unsigned long long highs = length / 2ULL;
+    int *low = (forward != 0) ? out : in;
+    int *high = low + lows;
+    unsigned int inside = 1u;
+    if (forward != 0)
+    {
+        for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
+        {
+            low[i] = in[2ULL * i];
+        }
+        for (unsigned long long j = 0ULL; j < highs; j += 1ULL)
+        {
+            high[j] = in[(2ULL * j) + 1ULL];
+        }
+    }
+    for (unsigned int listed = 0u; listed < tower->step_count; listed += 1u)
+    {
+        const unsigned int index = (forward != 0) ? listed : (tower->step_count - 1u - listed);
+        const KcrLiftStep *step = &tower->steps[index];
+        int *target = (step->target == 0u) ? low : high;
+        const int *other = (step->target == 0u) ? high : low;
+        const long long target_count = (long long)((step->target == 0u) ? lows : highs);
+        const long long other_count = (long long)((step->target == 0u) ? highs : lows);
+        const long long sign = (forward != 0) ? (long long)step->sign : -(long long)step->sign;
+        for (long long at = 0LL; (other_count > 0LL) && (at < target_count); at += 1LL)
+        {
+            long long sum = step->rounding;
+            for (unsigned int tap = 0u; tap < step->taps; tap += 1u)
+            {
+                long long read = at + step->offset[tap];
+                read = (read < 0LL) ? 0LL : ((read >= other_count) ? (other_count - 1LL) : read);
+                sum += (long long)step->weight[tap] * (long long)other[read];
+            }
+            const long long moved = (long long)target[at] + (sign * kcr_floor_shift(sum, step->shift));
+            inside &= ((moved < KCR_COEFFICIENT_LIMIT) && (moved > -KCR_COEFFICIENT_LIMIT)) ? 1u : 0u;
+            target[at] = (int)moved;
+        }
+    }
+    if (forward == 0)
+    {
+        for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
+        {
+            out[2ULL * i] = low[i];
+        }
+        for (unsigned long long j = 0ULL; j < highs; j += 1ULL)
+        {
+            out[(2ULL * j) + 1ULL] = high[j];
+        }
+    }
+    return inside;
+}
+
+
 // Every line of the region `region` along `axis`, gathered into `line`, stepped, and scattered back. 1, or 0 where a
 // forward step reached the coefficient limit on any line
 static unsigned int kcr_axis_step(const KcrTower *tower, const unsigned long long region[4], unsigned int axis,
@@ -110,7 +189,11 @@ static unsigned int kcr_axis_step(const KcrTower *tower, const unsigned long lon
                     {
                         line[at] = values[base + (at * stride)];
                     }
-                    if (forward != 0)
+                    if (tower->steps != 0)
+                    {
+                        inside &= kcr_line_ruleset(tower, line, stepped, length, forward);
+                    }
+                    else if (forward != 0)
                     {
                         inside &= kcr_line_forward(line, stepped, length);
                     }

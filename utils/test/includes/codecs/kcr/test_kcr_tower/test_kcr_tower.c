@@ -156,3 +156,74 @@ void test_kcr_tower_limit_caps_the_floors_and_the_lattice_reads_back(void)
         TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
     }
 }
+
+// The 5/3 written as steps lifts to the built-in 5/3's coefficients, value for value
+void test_kcr_tower_steps_of_the_53_give_the_built_in_53(void)
+{
+    static const KcrLiftStep steps[2] = {{1u, -1, 2u, {0, 1}, {1, 1}, 0LL, 1u}, {0u, 1, 2u, {-1, 0}, {1, 1}, 2LL, 2u}};
+    const unsigned long long extent[4] = {3ULL, 2ULL, 7ULL, 5ULL};
+    const unsigned int count = 3u * 2u * 7u * 5u;
+    KcrTower built_in;
+    KcrTower stepped;
+    kcr_tower_plan(extent, &built_in);
+    kcr_tower_plan(extent, &stepped);
+    stepped.steps = steps;
+    stepped.step_count = 2u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_original[at] = tower_draw(1 << 20);
+        s_values[at] = s_original[at];
+    }
+    TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&built_in, s_values, s_line));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_values[count + at] = s_original[at];
+    }
+    TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&stepped, &s_values[count], s_line));
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_values, &s_values[count], count);
+}
+
+// Each ruleset lowers what it lifted, on a lattice of 4 axes, a line of odd length and a column
+void test_kcr_tower_each_ruleset_lowers_what_it_lifted(void)
+{
+    const unsigned long long extents[3][4] = {{3ULL, 2ULL, 7ULL, 5ULL}, {1ULL, 1ULL, 1ULL, 37ULL}, {1ULL, 1ULL, 9ULL, 1ULL}};
+    for (unsigned int which = KCR_RULESET_97M; which < KCR_RULESETS; which += 1u)
+    {
+        for (unsigned int case_at = 0u; case_at < 3u; case_at += 1u)
+        {
+            const unsigned long long *extent = extents[case_at];
+            const unsigned int count = (unsigned int)(extent[0] * extent[1] * extent[2] * extent[3]);
+            KcrTower tower;
+            kcr_tower_plan(extent, &tower);
+            kcr_tower_ruleset(&tower, which);
+            TEST_ASSERT_EQUAL_UINT(2u, tower.step_count);
+            for (unsigned int at = 0u; at < count; at += 1u)
+            {
+                s_original[at] = tower_draw(1 << 20);
+                s_values[at] = s_original[at];
+            }
+            TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&tower, s_values, s_line));
+            kcr_tower_lower(&tower, s_values, s_line);
+            TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
+        }
+    }
+    KcrTower plain;
+    const unsigned long long one[4] = {1ULL, 1ULL, 1ULL, 4ULL};
+    kcr_tower_plan(one, &plain);
+    kcr_tower_ruleset(&plain, KCR_RULESETS);
+    TEST_ASSERT_EQUAL_UINT(0u, plain.step_count);
+}
+
+// The ruleset path refuses a coefficient at the engine's limit, as the 5/3 does
+void test_kcr_tower_ruleset_refuses_a_coefficient_at_the_engine_limit(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, 3ULL};
+    const int wide = (1 << 30) - 1;
+    KcrTower tower;
+    kcr_tower_plan(extent, &tower);
+    kcr_tower_ruleset(&tower, KCR_RULESET_137);
+    s_values[0] = wide;
+    s_values[1] = -wide;
+    s_values[2] = wide;
+    TEST_ASSERT_EQUAL_INT(0, kcr_tower_lift(&tower, s_values, s_line));
+}

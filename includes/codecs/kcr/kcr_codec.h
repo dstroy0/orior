@@ -29,7 +29,30 @@ extern "C"
         unsigned long long stride[4];
         unsigned int count;
         KcrFloor floor[KCR_FLOORS_MAX];
+        // where not 0, the lifting steps of the wavelet in their order, in place of the 5/3; kcr_tower_plan sets 0
+        const struct KcrLiftStep *steps;
+        unsigned int step_count;
     } KcrTower;
+
+// One lifting step, as the engine's TowerLiftingStep. The band `target` (0 the lows, 1 the highs) moves by
+// sign * floor((rounding + the sum of weight * other[at + offset]) / 2^shift). An index past either end of the other
+// band reads that end. The inverse runs the steps last first, each with its sign turned
+#define KCR_LIFT_TAPS_MAX 8u
+    typedef struct KcrLiftStep
+    {
+        unsigned int target;
+        int sign;
+        unsigned int taps;
+        int offset[KCR_LIFT_TAPS_MAX];
+        int weight[KCR_LIFT_TAPS_MAX];
+        long long rounding;
+        unsigned int shift;
+    } KcrLiftStep;
+
+#define KCR_RULESET_53 0u
+#define KCR_RULESET_97M 1u
+#define KCR_RULESET_137 2u
+#define KCR_RULESETS 3u
 
     // The floors of a lattice, as tower_floors in tower.cu plans them: each floor halves every extent, rounded up,
     // until every extent is 1
@@ -47,6 +70,11 @@ extern "C"
     // Caps the tower at `floors` floors, the finest first; a cap past its floors leaves it as it is. A noisy lattice
     // can code shorter on fewer floors. The lift, the lower and the context code all read the cap
     void kcr_tower_limit(KcrTower *tower, unsigned int floors);
+
+    // Gives the tower the wavelet `which`. KCR_RULESET_97M predicts by four taps 9, 9, -1 and -1 over 16 and updates
+    // as the 5/3. KCR_RULESET_137 also updates by four taps over 32. KCR_RULESET_53, or a number past them, is the
+    // built-in 5/3. A decoder gives its tower the same wavelet before it lowers
+    void kcr_tower_ruleset(KcrTower *tower, unsigned int which);
 
     // The adaptive binary range coder. A probability is two estimates of the chance of a 0, in 1/65536, one fast and
     // one slow, and the coder reads their mean. `seen` counts the decisions that the probability took, to a cap. Each

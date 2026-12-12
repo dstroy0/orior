@@ -12,6 +12,7 @@ extern void test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_
 extern void test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes(void);
 extern void test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length(void);
 extern void test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two(void);
+extern void test_kcr_context_code_reads_back_a_frame_of_each_ruleset(void);
 
 
 /*=======Mock Management=====*/
@@ -91,17 +92,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_kcr_context_code_reads_back_a_frame_of_each_ruleset");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/codecs/kcr/test_kcr_context/test_kcr_context.c");
-  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 89);
-  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 97);
-  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 112);
-  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 122);
-  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 133);
+  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 93);
+  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 101);
+  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 116);
+  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 126);
+  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 137);
+  run_test(test_kcr_context_code_reads_back_a_frame_of_each_ruleset, "test_kcr_context_code_reads_back_a_frame_of_each_ruleset", 149);
 
   return UNITY_END();
 }
