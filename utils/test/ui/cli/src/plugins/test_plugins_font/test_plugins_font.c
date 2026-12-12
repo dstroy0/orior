@@ -195,6 +195,28 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale, glyph.piece, 14u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale_joined, glyph.joined, 14u);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
+    // In the zh-HK layer the list writes the left dot of must, U+5FC5, first and its long left stroke last. The
+    // base writes the top dot first
+    static const unsigned char s_must[6] = {4u, 2u, 3u, 1u, 6u, 5u};
+    static const unsigned char s_must_joined[6] = {0u, 0u, 1u, 0u, 0u, 0u};
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .tag = "zh-HK", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .sheet_out = &sheet));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x5fc5u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(6u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_must, glyph.piece, 6u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_must_joined, glyph.joined, 6u);
+    // Convex, U+51F8, takes the form of the layer. Its top horizontal joins the inner vertical on its right, and its
+    // right vertical is a stroke of its own
+    static const unsigned char s_convex[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    static const unsigned char s_convex_joined[8] = {0u, 0u, 1u, 1u, 0u, 0u, 1u, 0u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x51f8u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(8u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_convex, glyph.piece, 8u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_convex_joined, glyph.joined, 8u);
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 

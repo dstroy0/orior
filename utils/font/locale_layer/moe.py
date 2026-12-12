@@ -16,32 +16,9 @@ import xml.etree.ElementTree as ElementTree
 import numpy as np
 
 PAGE = "https://stroke-order.learningweb.moe.edu.tw/searchW.jsp?WORD="
+ENCODING = "cp950"
 # the seconds between two fetches of a page
 PAUSE = 1.0
-
-
-def codes(font, out):
-    # Write to `out` the hex code of each ideograph of the base that Big5 encodes, one to a line, and give the count
-    found = []
-    for raw in open(font, encoding="utf-8"):
-        words = raw.split()
-        if not words or words[0] != "glyph" or len(words) < 3 or not words[2].startswith("U+"):
-            continue
-        code = int(words[2][2:], 16)
-        if not (0x3400 <= code <= 0x9FFF or 0x20000 <= code <= 0x3FFFF):
-            continue
-        try:
-            chr(code).encode("cp950")
-        except UnicodeEncodeError:
-            continue
-        found.append("%04X" % code)
-    open(out, "w", encoding="ascii", newline="\n").write("\n".join(found) + "\n")
-    return len(found)
-
-
-def codes_of(path):
-    # The hex codes of a file of codes, the first word of each line
-    return [raw.split()[0] for raw in open(path, encoding="ascii") if raw.strip()]
 
 
 def page_of(pages, code):
@@ -50,10 +27,10 @@ def page_of(pages, code):
     return page if os.path.exists(page) and os.path.getsize(page) > 0 else None
 
 
-def fetch(codes_path, pages):
+def fetch(codes, pages):
     # Get the page of each code that the folder does not hold, one each PAUSE seconds, and give the count of pages
     os.makedirs(pages, exist_ok=True)
-    for code in codes_of(codes_path):
+    for code in codes:
         if page_of(pages, code):
             continue
         word = urllib.parse.quote(chr(int(code, 16)).encode("utf-8"))
@@ -63,7 +40,7 @@ def fetch(codes_path, pages):
         except OSError as failure:
             print(code, failure)
         time.sleep(PAUSE)
-    return sum(1 for code in codes_of(codes_path) if page_of(pages, code))
+    return sum(1 for code in codes if page_of(pages, code))
 
 
 def xml_of(page):

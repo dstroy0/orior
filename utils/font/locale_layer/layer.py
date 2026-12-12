@@ -1,7 +1,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The layer of Taiwan in the font. Each glyph of the forms file goes into the layer as a form. Each character that
+# The layer of a region in the font. Each glyph of the forms file goes into the layer as a form. Each character that
 # the match gives as an order and that has no form takes an order line. The order lines stand before the forms of
 # the layer, by code. A line or a form for a glyph takes the place of the old one.
 import font_file
