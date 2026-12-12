@@ -27,43 +27,6 @@ typedef struct
     unsigned long long sibling_size[KCR_SIBLINGS_MAX][4];
 } KcrBand;
 
-static unsigned int kcr_split_mask(const unsigned long long extent[4])
-{
-    unsigned int mask = 0u;
-    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
-    {
-        if (extent[axis] >= 2ULL)
-        {
-            mask |= 1u << axis;
-        }
-    }
-    return mask;
-}
-
-static void kcr_band_place(const unsigned long long extent[4], unsigned int split, unsigned int high,
-                           unsigned long long origin[4], unsigned long long size[4])
-{
-    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
-    {
-        const unsigned int bit = 1u << axis;
-        if ((split & bit) == 0u)
-        {
-            origin[axis] = 0ULL;
-            size[axis] = extent[axis];
-        }
-        else if ((high & bit) != 0u)
-        {
-            origin[axis] = (extent[axis] + 1ULL) / 2ULL;
-            size[axis] = extent[axis] / 2ULL;
-        }
-        else
-        {
-            origin[axis] = 0ULL;
-            size[axis] = (extent[axis] + 1ULL) / 2ULL;
-        }
-    }
-}
-
 // The orientation as the high axes among t, y and x; z joins t, since no lattice here has both
 static unsigned int kcr_orient(unsigned int high)
 {
@@ -166,8 +129,8 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
     for (unsigned int level = tower->count; level > 0u; level -= 1u)
     {
         const unsigned long long *extent = tower->floor[level - 1u].extent;
-        const unsigned int split = kcr_split_mask(extent);
-        const unsigned int coarser_split = (level < tower->count) ? kcr_split_mask(tower->floor[level].extent) : 0u;
+        const unsigned int split = kcr_tower_split(extent);
+        const unsigned int coarser_split = (level < tower->count) ? kcr_tower_split(tower->floor[level].extent) : 0u;
         const unsigned int level_class =
             ((level - 1u) < (KCR_LEVEL_CLASSES - 1u)) ? (level - 1u) : (KCR_LEVEL_CLASSES - 1u);
         for (unsigned int high = 1u; high < 16u; high += 1u)
@@ -178,11 +141,12 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
                 continue;
             }
             KcrBand band;
-            kcr_band_place(extent, split, high, band.origin, band.size);
+            kcr_tower_subband(extent, split, high, band.origin, band.size);
             band.parent_ok = ((level < tower->count) && ((high & ~coarser_split) == 0u)) ? 1 : 0;
             if (band.parent_ok != 0)
             {
-                kcr_band_place(tower->floor[level].extent, coarser_split, high, band.parent_origin, band.parent_size);
+                kcr_tower_subband(tower->floor[level].extent, coarser_split, high, band.parent_origin,
+                                  band.parent_size);
             }
             band.class_at = (level_class * KCR_ORIENTS) + kcr_orient(high);
             band.siblings = 0u;
@@ -190,8 +154,8 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
             {
                 if ((earlier & ~split) == 0u)
                 {
-                    kcr_band_place(extent, split, earlier, band.sibling_origin[band.siblings],
-                                   band.sibling_size[band.siblings]);
+                    kcr_tower_subband(extent, split, earlier, band.sibling_origin[band.siblings],
+                                      band.sibling_size[band.siblings]);
                     band.siblings += 1u;
                 }
             }

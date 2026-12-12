@@ -76,6 +76,15 @@ extern "C"
     // built-in 5/3. A decoder gives its tower the same wavelet before it lowers
     void kcr_tower_ruleset(KcrTower *tower, unsigned int which);
 
+    // The axes that a floor of `extent` splits, as bits: t 1, z 2, y 4 and x 8. An axis of 2 or more splits
+    unsigned int kcr_tower_split(const unsigned long long extent[4]);
+
+    // Where the subband `high` of a floor of `extent` lies in the lifted lattice. `high` names the axes on which the
+    // subband is the high half, a part of `split`. The context code and a count of the coefficients by subband read
+    // the subbands by this one placement
+    void kcr_tower_subband(const unsigned long long extent[4], unsigned int split, unsigned int high,
+                           unsigned long long origin[4], unsigned long long size[4]);
+
     // The adaptive binary range coder. A probability is two estimates of the chance of a 0, in 1/65536, one fast and
     // one slow, and the coder reads their mean. `seen` counts the decisions that the probability took, to a cap. Each
     // estimate moves by 1/(seen + 2) until that is slower than its own rate. Thus a new context learns from its first

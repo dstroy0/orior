@@ -39,6 +39,44 @@ void kcr_tower_limit(KcrTower *tower, unsigned int floors)
     tower->count = (floors < tower->count) ? floors : tower->count;
 }
 
+unsigned int kcr_tower_split(const unsigned long long extent[4])
+{
+    unsigned int mask = 0u;
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        if (extent[axis] >= 2ULL)
+        {
+            mask |= 1u << axis;
+        }
+    }
+    return mask;
+}
+
+// A split axis holds the low half first, the longer where the extent is odd, and the high half after it
+void kcr_tower_subband(const unsigned long long extent[4], unsigned int split, unsigned int high,
+                       unsigned long long origin[4], unsigned long long size[4])
+{
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        const unsigned int bit = 1u << axis;
+        if ((split & bit) == 0u)
+        {
+            origin[axis] = 0ULL;
+            size[axis] = extent[axis];
+        }
+        else if ((high & bit) != 0u)
+        {
+            origin[axis] = (extent[axis] + 1ULL) / 2ULL;
+            size[axis] = extent[axis] / 2ULL;
+        }
+        else
+        {
+            origin[axis] = 0ULL;
+            size[axis] = (extent[axis] + 1ULL) / 2ULL;
+        }
+    }
+}
+
 // The four-tap prediction of 9/7-M and 13/7, the 5/3's update, and 13/7's four-tap update
 static const KcrLiftStep KCR_RULESET_STEPS[KCR_RULESETS][2] = {
     {{1u, -1, 2u, {0, 1}, {1, 1}, 0LL, 1u}, {0u, 1, 2u, {-1, 0}, {1, 1}, 2LL, 2u}},
