@@ -268,3 +268,24 @@ The tower path lifted by four integer wavelets, each written as lifting steps in
 |---|---|---|---|
 | a four-tap prediction in place of the 5/3's two taps | the six sets | 9/7-M or 13/7 is shorter on each, by 0.1% to 2.6% | measured: kcr_tower_ruleset gives both; on the drama's differences the tower with 9/7-M is 1.4% under kcr's plane path with JPEG XL's predictor |
 | Haar, the S transform | the six sets | 3.6% to 10.7% more bits than the 5/3 | refuted: the shortest filter loses on noise and on structure alike |
+
+## kcr with the four-tap wavelets in its choice
+
+bench_kcr's select now takes the shortest of four coders a frame: the tower with 9/7-M, the tower with 13/7, kcr's weighted predictor and JPEG XL's predictor. The stream also gives the plane path the frame before as its reference. The harness, the inputs and the other codecs' rows are those of the tables above. Each output reads back byte for byte. The build is the tree's commit b39239d54.
+
+| bits a pixel | kcr, each frame alone | kcr, the stream | the same before the wavelets, each frame alone | JPEG XL, the reference row |
+|---|---|---|---|---|
+| the nature film, differences | 2.2591 | 2.2429 | 2.2591 | effort 9: 2.2524 |
+| the drama, differences | 4.2016 | 4.2015 | 4.2955 | effort 9: 4.2913 |
+| the animation, differences | 0.5631 | 0.5634 | 0.5631 | effort 9: 0.5936 |
+| HeLa, differences | 5.5476 | 5.5475 | 5.5834 | effort 9: 5.6747 |
+| HeLa, the frames themselves | 5.0578 | | 5.0944 | effort 7: 5.1918 |
+| gray photographs, 8 bits | 3.1981 | | 3.2337 | effort 7: 3.2319 |
+| gray photographs, 16 bits | 10.7446 | | 10.8664 | effort 7: 10.9086 |
+| gray photographs, 16 bits, linear | 9.1002 | | 9.1190 | effort 7: 9.2610 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| kcr with the four-tap wavelets, each frame alone | the eight sets | under JPEG XL on each but the nature film: 2.1% on the drama, 2.2% on HeLa's differences, 2.6% on HeLa's frames, 1.0% to 1.7% on the photographs; the nature film stays 0.30% over effort 9 | measured: the 8-bit photographs, 0.06% over JPEG XL before, are now 1.0% under |
+| the cost of four coders with four taps | the same | the encode falls to 1.6 MB/s on the drama and 0.8 to 1.0 MB/s on the photographs, against JPEG XL effort 7's 1.4 to 1.9 MB/s there; with one token model 2.5 and 1.4 to 1.7 MB/s | measured: on photographs kcr now encodes slower than JPEG XL effort 7 |
+| the frame before as the plane path's reference, in the stream | the animation | 0.5634 bits a pixel against 0.5613 with the residuals alone | refuted on this set: the weighted predictor with the reference takes the frames there and codes them 0.4% longer |

@@ -446,3 +446,40 @@ Haar, the S transform & the six sets & 3.6\% to 10.7\% more bits than the 5/3 & 
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{kcr with the four-tap wavelets in its choice}{kcr with the four-tap wavelets in its choice}}
+
+bench\_\allowbreak{}kcr's select now takes the shortest of four coders a frame: the tower with 9/7-M, the tower with 13/7, kcr's weighted predictor and JPEG XL's predictor. The stream also gives the plane path the frame before as its reference. The harness, the inputs and the other codecs' rows are those of the tables above. Each output reads back byte for byte. The build is the tree's commit b39239d54.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2747\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1631\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1437\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1965\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2219\linewidth-2\tabcolsep\relax}}
+\toprule
+bits a pixel & kcr, each frame alone & kcr, the stream & the same before the wavelets, each frame alone & JPEG XL, the reference row \\
+\midrule
+\endhead
+the nature film, differences & 2.2591 & 2.2429 & 2.2591 & effort 9: 2.2524 \\
+the drama, differences & 4.2016 & 4.2015 & 4.2955 & effort 9: 4.2913 \\
+the animation, differences & 0.5631 & 0.5634 & 0.5631 & effort 9: 0.5936 \\
+HeLa, differences & 5.5476 & 5.5475 & 5.5834 & effort 9: 5.6747 \\
+HeLa, the frames themselves & 5.0578 &  & 5.0944 & effort 7: 5.1918 \\
+gray photographs, 8 bits & 3.1981 &  & 3.2337 & effort 7: 3.2319 \\
+gray photographs, 16 bits & 10.7446 &  & 10.8664 & effort 7: 10.9086 \\
+gray photographs, 16 bits, linear & 9.1002 &  & 9.1190 & effort 7: 9.2610 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2251\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1650\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3264\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2835\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr with the four-tap wavelets, each frame alone & the eight sets & under JPEG XL on each but the nature film: 2.1\% on the drama, 2.2\% on HeLa's differences, 2.6\% on HeLa's frames, 1.0\% to 1.7\% on the photographs; the nature film stays 0.30\% over effort 9 & measured: the 8-bit photographs, 0.06\% over JPEG XL before, are now 1.0\% under \\
+the cost of four coders with four taps & the same & the encode falls to 1.6 MB/s on the drama and 0.8 to 1.0 MB/s on the photographs, against JPEG XL effort 7's 1.4 to 1.9 MB/s there; with one token model 2.5 and 1.4 to 1.7 MB/s & measured: on photographs kcr now encodes slower than JPEG XL effort 7 \\
+the frame before as the plane path's reference, in the stream & the animation & 0.5634 bits a pixel against 0.5613 with the residuals alone & refuted on this set: the weighted predictor with the reference takes the frames there and codes them 0.4\% longer \\
+\bottomrule
+\end{longtable}
+}
