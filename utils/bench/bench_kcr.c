@@ -5,20 +5,15 @@
 //
 // `kcr enc <in.pgm> <out.kcr> <coders>` codes one frame alone, and `kcr dec <in.kcr> <out.pgm>` decodes it.
 // `kcr senc <in.u16le> <out.kcs> <width> <height> <frames> <maxval> <coders>` codes a stream of frames, and
-// `kcr sdec <in.kcs> <out.u16le>` decodes it. The stream's input is the frames themselves, each sample at most maxval.
+// `kcr sdec <in.kcs> <out.u16le>` decodes it.
 //
 // <coders> is tower, tower1 (one floor), tower97 (9/7-M), tower137 (13/7), weighted, sc, or select: the shortest of
 // tower97, tower137, weighted and sc, frame by frame. A coder
 // with -fast after it codes each token decision by one model. kcr codes each sample as itself less (maxval + 1) / 2.
 //
-// Each frame of the stream after the first goes as the frame or as its difference from the frame before, the shorter.
-// A sensor's noise is independent from frame to frame, and a difference holds two frames' noise. Thus a moving scene
-// codes shorter as frames, and a scene that repeats codes shorter as differences. The plane path's reference is the
-// frame before, or the difference before where the frame goes as a difference. Where the plane path coded the frame
-// before, its residuals also join the context.
-//
-// Each frame of either file starts with one byte that names its coder. The encoder sets its high bit where one model
-// coded the frame. In the stream, the encoder sets the next bit where the frame went as a difference.
+// The stream gives each frame the samples of the frame before, as the reference of the plane path. Where the plane
+// path coded the frame before, its residuals also join the context. Each frame of either file starts with one byte
+// that names its coder, with the high bit set where one model coded it.
 #include "includes/codecs/kcr/kcr_codec.h"
 #include "includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -32,8 +27,6 @@
 #define CODERS 6u
 #define CODER_TOWERS ((1u << CODER_TOWER) | (1u << CODER_TOWER_ONE) | (1u << CODER_TOWER_97M) | (1u << CODER_TOWER_137))
 #define CODER_UNMIXED 0x80u
-#define CODER_DIFFERENCE 0x40u
-#define CODER_NUMBER 0x3Fu
 
 #define BENCH_PLACE platform_place_g_program_owner
 
@@ -597,107 +590,51 @@ static int decode_pgm(const char *in_path, const char *out_path)
     return status;
 }
 
-// What a stream frame carries to the next. It carries its samples and its difference from the frame before. It also
-// carries the residuals of the form that went, where the plane path coded it. A residual joins only the context of the
-// same form: a difference holds two frames' noise, and its residuals are not on a frame's scale
+// The cells of a stream, each taken together and released together. `before` holds the residuals of the frame before,
+// where the plane path coded it, and `reference` the samples of the frame before
 typedef struct
 {
-    int *frame;
-    int *difference;
-    int *residuals;
-    int has_difference;
-    unsigned int residual_form;
-} StreamCarry;
-
-#define FORM_NONE 0u
-#define FORM_FRAME 1u
-#define FORM_DIFFERENCE 2u
-
-static void carry_close(StreamCarry *carry)
-{
-    bench_release(carry->frame);
-    bench_release(carry->difference);
-    bench_release(carry->residuals);
-}
-
-// 1, or 0 where the pool cannot meet a cell
-static int carry_open(StreamCarry *carry, unsigned long long pixels)
-{
-    carry->frame = (int *)bench_cell_cleared(pixels * sizeof(int));
-    carry->difference = (int *)bench_cell_cleared(pixels * sizeof(int));
-    carry->residuals = (int *)bench_cell_cleared(pixels * sizeof(int));
-    carry->has_difference = 0;
-    carry->residual_form = FORM_NONE;
-    if ((carry->frame == 0) || (carry->difference == 0) || (carry->residuals == 0))
-    {
-        carry_close(carry);
-        bench_say("kcr: the pool cannot hold the stream's carry\n");
-        return 0;
-    }
-    return 1;
-}
-
-// After a frame. `values` holds its samples less the offset, and `difference` its difference where it has a frame
-// before. `residuals` holds those of the form that went, where the plane path coded it
-static void carry_after(StreamCarry *carry, unsigned long long pixels, const int *values, const int *difference,
-                        unsigned int which, unsigned int form, const int *residuals)
-{
-    if (difference != 0)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = carry->difference, .src = difference, .bytes = pixels * sizeof(int)});
-        carry->has_difference = 1;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = carry->frame, .src = values, .bytes = pixels * sizeof(int)});
-    carry->residual_form = ((which == CODER_WEIGHTED) || (which == CODER_SC)) ? form : FORM_NONE;
-    if (carry->residual_form != FORM_NONE)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = carry->residuals, .src = residuals, .bytes = pixels * sizeof(int)});
-    }
-}
-
-static const int *carry_residuals(const StreamCarry *carry, unsigned int form)
-{
-    return (carry->residual_form == form) ? carry->residuals : 0;
-}
-
-// The cells of a stream encode, each taken together and released together
-typedef struct
-{
-    Coder as_frame;
-    Coder as_difference;
-    StreamCarry carry;
+    Coder coder;
     unsigned char *raw;
     int *values;
-    int *difference;
-    int frame_open;
-    int difference_open;
-    int carry_open;
-} StreamEncode;
+    int *before;
+    int *reference;
+    unsigned char *bytes;
+    int coder_open;
+} StreamWork;
 
-static void stream_encode_close(StreamEncode *work)
+static void stream_close(StreamWork *work)
 {
-    if (work->frame_open)
+    if (work->coder_open)
     {
-        coder_close(&work->as_frame);
-    }
-    if (work->difference_open)
-    {
-        coder_close(&work->as_difference);
-    }
-    if (work->carry_open)
-    {
-        carry_close(&work->carry);
+        coder_close(&work->coder);
     }
     bench_release(work->raw);
     bench_release(work->values);
-    bench_release(work->difference);
+    bench_release(work->before);
+    bench_release(work->reference);
+    bench_release(work->bytes);
 }
 
-// Each frame of the input read, coded in the shorter form and written: 0, or the exit code of the failure
-static int stream_encode_frames(StreamEncode *work, PlatformFile *in, PlatformFile *out, unsigned long long pixels,
+// The plane path's residuals carry to the next frame; a tower's frame carries none. Each frame's samples are the next
+// frame's reference
+static int stream_carry(StreamWork *work, unsigned long long pixels, unsigned int which)
+{
+    const int has_before = (which == CODER_WEIGHTED) || (which == CODER_SC);
+    if (has_before)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = work->before, .src = work->coder.best_residuals, .bytes = pixels * sizeof(int)});
+    }
+    memor.cpy(&(MemoriaCfg){.dst = work->reference, .src = work->values, .bytes = pixels * sizeof(int)});
+    return has_before;
+}
+
+// Each frame of the input read, coded and written: 0, or the exit code of the failure
+static int stream_encode_frames(StreamWork *work, PlatformFile *in, PlatformFile *out, unsigned long long pixels,
                                 unsigned long long frames, unsigned int max_value, unsigned int mix)
 {
     const int offset = (int)((max_value + 1u) / 2u);
+    int has_before = 0;
     for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
     {
         if (!bench_read(in, work->raw, pixels * 2ULL))
@@ -707,56 +644,25 @@ static int stream_encode_frames(StreamEncode *work, PlatformFile *in, PlatformFi
         }
         for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
         {
-            const int sample = work->raw[2ULL * index] | (work->raw[(2ULL * index) + 1ULL] << 8);
-            if (sample > (int)max_value)
-            {
-                bench_say("kcr: a frame holds a sample past maxval\n");
-                return 2;
-            }
-            work->values[index] = sample - offset;
+            work->values[index] = (work->raw[2ULL * index] | (work->raw[(2ULL * index) + 1ULL] << 8)) - offset;
         }
         unsigned long long coded = 0ULL;
         const unsigned char *chosen = 0;
-        unsigned int which = frame_encode(&work->as_frame, work->values, carry_residuals(&work->carry, FORM_FRAME),
-                                          (frame > 0ULL) ? work->carry.frame : 0, &coded, &chosen);
-        unsigned int form = FORM_FRAME;
-        const int *residuals = work->as_frame.best_residuals;
-        if (frame > 0ULL)
-        {
-            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
-            {
-                work->difference[index] = work->values[index] - work->carry.frame[index];
-            }
-            unsigned long long difference_coded = 0ULL;
-            const unsigned char *difference_chosen = 0;
-            const unsigned int difference_which =
-                frame_encode(&work->as_difference, work->difference, carry_residuals(&work->carry, FORM_DIFFERENCE),
-                             work->carry.has_difference ? work->carry.difference : 0, &difference_coded,
-                             &difference_chosen);
-            if ((difference_which != CODERS) && ((which == CODERS) || (difference_coded < coded)))
-            {
-                which = difference_which;
-                coded = difference_coded;
-                chosen = difference_chosen;
-                form = FORM_DIFFERENCE;
-                residuals = work->as_difference.best_residuals;
-            }
-        }
+        const unsigned int which = frame_encode(&work->coder, work->values, has_before ? work->before : 0,
+                                                (frame > 0ULL) ? work->reference : 0, &coded, &chosen);
         if (which == CODERS)
         {
             return 1;
         }
         unsigned char frame_head[5];
-        frame_head[0] = (unsigned char)(which | ((mix == 0u) ? CODER_UNMIXED : 0u) |
-                                        ((form == FORM_DIFFERENCE) ? CODER_DIFFERENCE : 0u));
+        frame_head[0] = (unsigned char)(which | ((mix == 0u) ? CODER_UNMIXED : 0u));
         put32(frame_head + 1, (unsigned int)coded);
         if (!bench_write(out, frame_head, 5ULL) || !bench_write(out, chosen, coded))
         {
             bench_say("kcr: the stream cannot be written\n");
             return 2;
         }
-        carry_after(&work->carry, pixels, work->values, (frame > 0ULL) ? work->difference : 0, which, form,
-                    residuals);
+        has_before = stream_carry(work, pixels, which);
     }
     return 0;
 }
@@ -783,18 +689,16 @@ static int encode_stream(char **argv)
         bench_say("kcr: the input does not hold the frames named\n");
         return 2;
     }
-    // one frame at a time: the memory holds one frame of the input, whatever the count of frames. Each form keeps its
-    // own shortest output. Thus the encoder weighs the two before it writes either
-    StreamEncode work;
+    // one frame at a time: the memory holds one frame of the input, whatever the count of frames
+    StreamWork work;
     memor.set(&(MemoriaCfg){.dst = &work, .bytes = sizeof(work), .val = 0u});
-    work.frame_open = coder_open(&work.as_frame, width, height, allowed, mix, 1, 1);
-    work.difference_open = work.frame_open && coder_open(&work.as_difference, width, height, allowed, mix, 1, 1);
-    work.carry_open = work.difference_open && carry_open(&work.carry, pixels);
+    work.coder_open = coder_open(&work.coder, width, height, allowed, mix, 1, 1);
     work.raw = (unsigned char *)bench_cell(pixels * 2ULL);
     work.values = (int *)bench_cell(pixels * sizeof(int));
-    work.difference = (int *)bench_cell(pixels * sizeof(int));
+    work.before = (int *)bench_cell_cleared(pixels * sizeof(int));
+    work.reference = (int *)bench_cell_cleared(pixels * sizeof(int));
     int status = 2;
-    if (work.carry_open && (work.raw != 0) && (work.values != 0) && (work.difference != 0))
+    if (work.coder_open && (work.raw != 0) && (work.values != 0) && (work.before != 0) && (work.reference != 0))
     {
         PlatformFile *in = platform_file_open(argv[2], "rb");
         PlatformFile *out = platform_file_open(argv[3], "wb");
@@ -802,7 +706,7 @@ static int encode_stream(char **argv)
         head[0] = 'K';
         head[1] = 'C';
         head[2] = 'S';
-        head[3] = '3';
+        head[3] = '2';
         put32(head + 4, (unsigned int)width);
         put32(head + 8, (unsigned int)height);
         put32(head + 12, (unsigned int)frames);
@@ -822,46 +726,20 @@ static int encode_stream(char **argv)
             status = 2;
         }
     }
-    stream_encode_close(&work);
+    else
+    {
+        bench_say("kcr: the pool cannot hold the stream\n");
+    }
+    stream_close(&work);
     return status;
 }
 
-// The cells of a stream decode, each taken together and released together
-typedef struct
-{
-    Coder coder;
-    StreamCarry carry;
-    int *values;
-    int *difference;
-    unsigned char *bytes;
-    unsigned char *samples;
-    int coder_open;
-    int carry_open;
-} StreamDecode;
-
-static void stream_decode_close(StreamDecode *work)
-{
-    if (work->coder_open)
-    {
-        coder_close(&work->coder);
-    }
-    if (work->carry_open)
-    {
-        carry_close(&work->carry);
-    }
-    bench_release(work->values);
-    bench_release(work->difference);
-    bench_release(work->bytes);
-    bench_release(work->samples);
-}
-
 // Each frame of the stream read, decoded and written: 0, or the exit code of the failure
-static int stream_decode_frames(StreamDecode *work, PlatformFile *in, PlatformFile *out, unsigned long long pixels,
+static int stream_decode_frames(StreamWork *work, PlatformFile *in, PlatformFile *out, unsigned long long pixels,
                                 unsigned long long frames, unsigned int max_value)
 {
     const int offset = (int)((max_value + 1u) / 2u);
-    Coder *coder = &work->coder;
-    StreamCarry *carry = &work->carry;
+    int has_before = 0;
     for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
     {
         unsigned char frame_head[5];
@@ -870,54 +748,28 @@ static int stream_decode_frames(StreamDecode *work, PlatformFile *in, PlatformFi
             bench_say("kcr: the stream ends inside a frame\n");
             return 1;
         }
-        const unsigned int which = frame_head[0] & CODER_NUMBER;
-        const unsigned int form = ((frame_head[0] & CODER_DIFFERENCE) != 0u) ? FORM_DIFFERENCE : FORM_FRAME;
-        coder->mix = ((frame_head[0] & CODER_UNMIXED) != 0u) ? 0u : 1u;
+        const unsigned int which = frame_head[0] & ~CODER_UNMIXED;
+        work->coder.mix = ((frame_head[0] & CODER_UNMIXED) != 0u) ? 0u : 1u;
         const unsigned long long coded = get32(frame_head + 1);
-        // the first frame has no frame before, and so no difference
-        const int bad_form = (form == FORM_DIFFERENCE) && (frame == 0ULL);
-        const int *reference = (form == FORM_FRAME) ? ((frame > 0ULL) ? carry->frame : 0)
-                                                    : (carry->has_difference ? carry->difference : 0);
-        int *target = (form == FORM_FRAME) ? work->values : work->difference;
-        if (bad_form || (which >= CODERS) || (coded > coder->capacity) || !bench_read(in, work->bytes, coded) ||
-            (coder_run(coder, which, KCR_ROLE_DECODE, target, carry_residuals(carry, form), reference, work->bytes,
-                       coded) == 0ULL))
+        if ((which >= CODERS) || (coded > work->coder.capacity) || !bench_read(in, work->bytes, coded) ||
+            (coder_run(&work->coder, which, KCR_ROLE_DECODE, work->values, has_before ? work->before : 0,
+                       (frame > 0ULL) ? work->reference : 0, work->bytes, coded) == 0ULL))
         {
             bench_say("kcr: a frame does not decode\n");
             return 1;
         }
-        if (form == FORM_DIFFERENCE)
-        {
-            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
-            {
-                work->values[index] = carry->frame[index] + work->difference[index];
-            }
-        }
-        else if (frame > 0ULL)
-        {
-            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
-            {
-                work->difference[index] = work->values[index] - carry->frame[index];
-            }
-        }
         for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
         {
             const int value = work->values[index] + offset;
-            if ((value < 0) || (value > (int)max_value))
-            {
-                bench_say("kcr: a frame decodes a sample outside 0 to maxval\n");
-                return 1;
-            }
-            work->samples[2ULL * index] = (unsigned char)(value & 0xFF);
-            work->samples[(2ULL * index) + 1ULL] = (unsigned char)((value >> 8) & 0xFF);
+            work->raw[2ULL * index] = (unsigned char)(value & 0xFF);
+            work->raw[(2ULL * index) + 1ULL] = (unsigned char)((value >> 8) & 0xFF);
         }
-        if (!bench_write(out, work->samples, pixels * 2ULL))
+        if (!bench_write(out, work->raw, pixels * 2ULL))
         {
             bench_say("kcr: the frames cannot be written\n");
             return 2;
         }
-        carry_after(carry, pixels, work->values, (frame > 0ULL) ? work->difference : 0, which, form,
-                    coder->best_residuals);
+        has_before = stream_carry(work, pixels, which);
     }
     return 0;
 }
@@ -926,7 +778,7 @@ static int decode_stream(char **argv)
 {
     PlatformFile *in = platform_file_open(argv[2], "rb");
     unsigned char head[20];
-    if ((in == 0) || !bench_read(in, head, 20ULL) || !bench_magic(head, "KCS3"))
+    if ((in == 0) || !bench_read(in, head, 20ULL) || !bench_magic(head, "KCS2"))
     {
         (void)platform_file_close(in);
         bench_say("kcr: the file is no kcr stream\n");
@@ -937,18 +789,18 @@ static int decode_stream(char **argv)
     const unsigned long long frames = get32(head + 12);
     const unsigned int max_value = get32(head + 16);
     const unsigned long long pixels = width * height;
-    StreamDecode work;
+    StreamWork work;
     memor.set(&(MemoriaCfg){.dst = &work, .bytes = sizeof(work), .val = 0u});
     work.coder_open = coder_open(&work.coder, width, height, 0u, 1u, 0, 1);
-    work.carry_open = work.coder_open && carry_open(&work.carry, pixels);
+    work.raw = (unsigned char *)bench_cell(pixels * 2ULL);
     work.values = (int *)bench_cell(pixels * sizeof(int));
-    work.difference = (int *)bench_cell(pixels * sizeof(int));
+    work.before = (int *)bench_cell_cleared(pixels * sizeof(int));
+    work.reference = (int *)bench_cell_cleared(pixels * sizeof(int));
     // one frame's bytes at a time; a frame larger than an encode's room for it is no frame of this coder
     work.bytes = work.coder_open ? (unsigned char *)bench_cell(work.coder.capacity) : 0;
-    work.samples = (unsigned char *)bench_cell(pixels * 2ULL);
     int status = 2;
-    if (work.carry_open && (work.values != 0) && (work.difference != 0) && (work.bytes != 0) &&
-        (work.samples != 0))
+    if (work.coder_open && (work.raw != 0) && (work.values != 0) && (work.before != 0) && (work.reference != 0) &&
+        (work.bytes != 0))
     {
         PlatformFile *out = platform_file_open(argv[3], "wb");
         if (out == 0)
@@ -965,8 +817,12 @@ static int decode_stream(char **argv)
             status = 2;
         }
     }
+    else
+    {
+        bench_say("kcr: the pool cannot hold the stream\n");
+    }
     (void)platform_file_close(in);
-    stream_decode_close(&work);
+    stream_close(&work);
     return status;
 }
 

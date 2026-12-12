@@ -472,7 +472,7 @@ gray photographs, 16 bits, linear & 9.1002 &  & 9.1190 & effort 7: 9.2610 \\
 
 {\footnotesize
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2189\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2016\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3061\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2734\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2251\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1650\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3264\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2835\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles \\
 \midrule
@@ -480,260 +480,39 @@ what & samples & result & settles \\
 kcr with the four-tap wavelets, each frame alone & the eight sets & under JPEG XL on each but the nature film: 2.1\% on the drama, 2.2\% on HeLa's differences, 2.6\% on HeLa's frames, 1.0\% to 1.7\% on the photographs; the nature film stays 0.30\% over effort 9 & measured: the 8-bit photographs, 0.06\% over JPEG XL before, are now 1.0\% under \\
 the cost of four coders with four taps & the same & the encode falls to 1.6 MB/s on the drama and 0.8 to 1.0 MB/s on the photographs, against JPEG XL effort 7's 1.4 to 1.9 MB/s there; with one token model 2.5 and 1.4 to 1.7 MB/s & measured: on photographs kcr now encodes slower than JPEG XL effort 7 \\
 the frame before as the plane path's reference, in the stream & the animation & 0.5634 bits a pixel against 0.5613 with the residuals alone & refuted on this set: the weighted predictor with the reference takes the frames there and codes them 0.4\% longer \\
-the weighted predictor with the reference and without it, frame by frame & the animation's 32 differences, the stream & with the reference, longer on each of the 32 frames, 31,998 bytes against 31,874 on frame 1; without it, the stream is 517,307 bytes against 519,268 & measured: the reference never pays on this set, and the stream does not try the plane path without it; the 0.4\% is that \\
-\bottomrule
-\end{longtable}
-}
-
-\section{\texorpdfstring{Choosing the coder from a band of rows}{Choosing the coder from a band of rows}}
-
-Each coder codes a band of rows from the middle of a frame, and the shortest of them names the coder for the whole frame. The regret is that coder's size on the whole frame over the shortest coder's, less 1. The candidates are select's four: the tower with 9/7-M and with 13/7, kcr's weighted predictor and JPEG XL's predictor. The tool is scratch (\texttt{band\_\allowbreak{}select.\allowbreak{}c}), and it codes each sample as \texttt{kcr enc} does.
-
-{\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.0798\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1699\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1373\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1103\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0982\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1746\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1139\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1160\linewidth-2\tabcolsep\relax}}
-\toprule
-band of rows & HeLa, frames and differences & animation & nature film & drama & photographs, 8 bits & 16 bits & 16 bits, linear \\
-\midrule
-\endhead
-32 & 32 of 32 each, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 12 of 15, +2.18\% & 10 of 15, +0.22\% & 7 of 12, +0.33\% \\
-64 & 32 of 32 each, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 13 of 15, +0.06\% & 11 of 15, +0.16\% & 8 of 12, +0.32\% \\
-128 & 32 of 32 each, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 32 of 32, 0\% & 13 of 15, +0.06\% & 10 of 15, +0.18\% & 8 of 12, +0.10\% \\
-\bottomrule
-\end{longtable}
-}
-
-Each cell: the frames where the band names the whole frame's coder, and the regret over the set.
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2070\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2812\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2496\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2622\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-a band of rows names the coder, on frame differences and a sensor's frames & HeLa, the animation, the nature film and the drama, 160 frames & the whole frame's coder on each frame at 32, 64 and 128 rows; the band's four coders take 3\% to 5\% of the time of four on the whole frame at 32 rows on 1080p and HeLa, 10\% on the animation & measured: on these frames 32 rows choose as well as the whole frame \\
-the same, on photographs & the three gray sets & 2 to 5 photographs of each set take another coder; the regret is 0.06\% to 2.18\% & refuted for photographs: one band from the middle does not show the whole photograph; a wider band is no better at 128 rows than at 64 on the 16-bit set \\
-the count of the linear set & imagecompression.info's gray16bit\_\allowbreak{}linear.zip & 12 photographs and readme.txt & the table's 13 was the archive's file count; the bits a pixel of the set are of the 12 \\
-\bottomrule
-\end{longtable}
-}
-
-\section{\texorpdfstring{Where the tower path's bits go}{Where the tower path's bits go}}
-
-The coder counts the bits of each decision by its part of a value. The parts are the token, the two mantissa bits that take models, the mantissa bits at even odds, and the sign. The tower path lifts by 9/7-M, and each frame codes alone. HeLa's totals are those of the wavelet table above, to the last digit.
-
-{\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2488\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1347\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1751\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1718\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1347\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1347\linewidth-2\tabcolsep\relax}}
-\toprule
-bits a pixel & token & mantissa, modeled & mantissa, even & sign & total \\
-\midrule
-\endhead
-HeLa, the frames & 2.2862 & 1.4167 & 0.4696 & 0.8957 & 5.0682 \\
-HeLa, the differences & 2.3532 & 1.5625 & 0.7308 & 0.9126 & 5.5591 \\
-the drama, the differences & 2.0001 & 1.0392 & 0.4427 & 0.7195 & 4.2015 \\
-the animation, the differences & 0.3489 & 0.1405 & 0.1103 & 0.1050 & 0.7048 \\
-\bottomrule
-\end{longtable}
-}
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2387\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1843\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3020\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2750\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-bits a decision & HeLa's frames, the drama and the animation & a token decision 0.26 to 0.60 bits; a modeled mantissa bit 0.96 to 0.98; a sign 0.91 to 0.97 & measured: the mantissa and the sign are near a coin; the token holds about half the bits and most of what a model can take \\
-the mantissa models by 8 groups of the bucket & the same & 0.05\% fewer bits on HeLa, 0.16\% fewer on the drama, 0.11\% more on the animation & refuted: the gain is not worth the tables \\
-a third mantissa bit by a model, as a tree of 7 nodes & the same & 0.00\% on HeLa, 0.02\% and 0.17\% more bits on the drama and the animation; with the bucket's groups, longer than two bits with them on each & refuted: the third bit is as near a coin as the bits under it \\
-the tower's sign by the parent's sign, and by the parent's and the first sibling's together & the same & 0.006\% to 0.11\% more bits by the parent's, 0.016\% to 0.21\% more by the two & refuted: on these sets neither sign tells the sign coded, and the contexts they add learn slower \\
-\bottomrule
-\end{longtable}
-}
-
-\section{\texorpdfstring{The rates of the probabilities and the mixer, and the sibling subbands}{The rates of the probabilities and the mixer, and the sibling subbands}}
-
-The tower path alone, measured as in the table above. Each change codes against the coder of commit 38a4a9373: fast rate 4 and slow rate 7, as shifts, and a mixer that learns at shift 14. A sibling is a subband of the same floor coded before this one. Its coefficient at the same place joins the bucket's sum at the weight named.
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3210\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2185\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2476\linewidth-2\tabcolsep\relax}}
-\toprule
-tower path, against the coder before & HeLa, the frames & the drama & the animation \\
-\midrule
-\endhead
-fast 3 & +0.45\% & +0.28\% & +0.21\% \\
-fast 5 & −0.25\% & −0.12\% & −0.03\% \\
-slow 6 & +0.23\% & +0.24\% & +0.23\% \\
-slow 8 & −0.13\% & −0.13\% & −0.07\% \\
-fast 5, slow 8 & −0.36\% & −0.24\% & −0.09\% \\
-fast 6, slow 9 & −0.53\% & −0.33\% & −0.01\% \\
-fast 6, slow 10 & −0.56\% & −0.36\% & +0.09\% \\
-fast 7, slow 10 & −0.61\% & −0.36\% & +0.17\% \\
-mixer at shift 13 & −0.02\% & −0.01\% & −0.11\% \\
-mixer at shift 15 & +0.06\% & +0.09\% & +0.18\% \\
-siblings at weight 1, 2, 4, 8 & −0.01\% to −0.02\% & −0.12\% to −0.21\% & −0.40\% to −0.95\% \\
-fast 6, slow 9, siblings at 4, mixer at 13 & −0.56\% & −0.58\% & −0.99\% \\
-\bottomrule
-\end{longtable}
-}
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2532\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1591\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3229\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2648\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-slower rates & the three sets & shorter on each to fast 6 and slow 9; past them the animation begins to lose & measured: every rate the coder had was too fast for these sets \\
-the sibling subbands in the bucket & the same & 0.21\% fewer bits on the drama and 0.77\% on the animation's tower at weight 4, HeLa unchanged & measured: the gain is on the decoded video; HeLa's shot noise takes none \\
-the three together, through select, each frame or photograph alone, each read back byte for byte & the eight sets & 0.22\% to 0.58\% fewer bits on each set; on the nature film 2.2467 bits a pixel, under JPEG XL effort 9's 2.2524 & measured: the build of the next date takes all three \\
 \bottomrule
 \end{longtable}
 }
 
 \section{\texorpdfstring{2026-12-12}{2026-12-12}}
 
-\section{\texorpdfstring{The build of commit cbaa21f3a}{The build of commit cbaa21f3a}}
-
-kcr takes fast rate 6, slow rate 9, a mixer at shift 13 and the sibling subbands in the tower's bucket at weight 4. The harness, the inputs and the other codecs' rows are those of the first table of 2026-12-11.
-
-On the five sets that the harness coded, the build's sizes match the scratch build's of the date before byte for byte. HeLa's frames and the two 16-bit photograph sets take the scratch build's sizes. Each output reads back byte for byte. Other jobs ran on the machine during the encode and decode times. Thus the ledger does not enter them.
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2827\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1672\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1472\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1743\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2285\linewidth-2\tabcolsep\relax}}
-\toprule
-bits a pixel & kcr, each frame alone & kcr, the stream & the build before, each frame alone & JPEG XL, the reference row \\
-\midrule
-\endhead
-the nature film, differences & 2.2467 & 2.2271 & 2.2591 & effort 9: 2.2524 \\
-the drama, differences & 4.1772 & 4.1772 & 4.2016 & effort 9: 4.2913 \\
-the animation, differences & 0.5618 & 0.5621 & 0.5631 & effort 9: 0.5936 \\
-HeLa, differences & 5.5169 & 5.5168 & 5.5476 & effort 9: 5.6747 \\
-HeLa, the frames themselves & 5.0294 &  & 5.0578 & effort 7: 5.1918 \\
-gray photographs, 8 bits & 3.1869 &  & 3.1981 & effort 7: 3.2319 \\
-gray photographs, 16 bits & 10.7034 &  & 10.7446 & effort 7: 10.9086 \\
-gray photographs, 16 bits, linear & 9.0528 &  & 9.1002 & effort 7: 9.2610 \\
-\bottomrule
-\end{longtable}
-}
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2519\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2237\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2733\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2511\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-the build, each frame alone & the eight sets & under JPEG XL on each: 0.25\% under effort 9 on the nature film, 2.7\% on the drama, 2.8\% on HeLa's differences, 3.1\% under effort 7 on HeLa's frames, 1.4\% to 2.3\% on the photographs & measured: the nature film, 0.30\% over effort 9 before, is now under it \\
-the build, the stream & the four sets of differences & 1.1\% under effort 9 on the nature film & measured \\
-each coder's model carried from the last frame that it coded, in the stream & the animation, HeLa's frames and differences, the nature film and the drama & 0.75\%, 0.08\% and 0.12\% more bits on the first three, 0.03\% and 0.06\% fewer on the 1080p sets; each stream read back & refuted: a model that starts each frame fresh codes shorter on the small frames, and the 1080p frames take almost nothing \\
-the bucket of 48 at half octaves, and of 48 or 72 at thirds of an octave & the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, and 3 photographs at 8 bits and at 16 bits, through select, each read back & 48 at half octaves: 0.08\% fewer bits on the 16-bit photographs and the same bytes on every other set; thirds at 72: 0.11\% fewer on the 16-bit photographs, 0.05\% more on the animation, within 0.03\% on the rest & refuted: past 2\textasciicircum{}16 the 32 buckets pool the 16-bit photographs' largest sums, and taking them apart gains 0.1\% on that set alone \\
-a fourth token model in the mix, of the far terms alone: the parent, the siblings and the lattice before & the same & 0.04\% fewer bits on HeLa, 0.17\% more on the animation, within 0.03\% on the rest & refuted: the bucket's sum already carries the far terms \\
-groups of G frames lifted in time as one lattice, G of 1 to 16, the tower with 9/7-M or 13/7 & HeLa's frames 1 to 32, the animation's frames & HeLa: 5.0292 bits a pixel at G 1, 5.0194 at G 2, 5.0578 to 5.0783 at G 4 to 16; the animation's frames: 2.8328 at G 1 and 1.8796 at G 4, against 0.5618 for its differences & refuted: a sensor's shot noise does not repeat from frame to frame, and the decoded video's repeated frames code shorter as differences \\
-a least-squares predictor of 12 neighbors, its weights fitted to each whole frame after the fact, the residual coded by the plane path with no predictor & HeLa's frames 1 to 8, 8 differences of each 1080p film & 5.1480 bits a pixel on HeLa against the tower's 5.0234 on the same frames; 3.5641 and 3.9018 on the films' differences & refuted: one linear predictor for a whole frame is short of the tower on a sensor's frames and far short of it on decoded video \\
-\bottomrule
-\end{longtable}
-}
-
-\section{\texorpdfstring{The frames against their differences}{The frames against their differences}}
-
-Each frame t of 1 to 32 codes two ways by select of the build of commit cbaa21f3a: the frame itself and its difference from frame t − 1. Each file reads back byte for byte. JPEG XL effort 9 codes the same frames as the harness runs it. The stream is bench\_\allowbreak{}kcr's of commit e944c3ea7. It codes each frame as the frame or as its difference, the shorter, and it reads back byte for byte.
-
-{\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1455\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1663\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1176\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1450\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1553\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1109\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1594\linewidth-2\tabcolsep\relax}}
-\toprule
-frames 1 to 32, bits a pixel & the differences, each alone & the frames, each alone & the shorter, frame by frame & the stream of commit e944c3ea7 & JPEG XL effort 9, the frames & JPEG XL effort 9, the differences \\
-\midrule
-\endhead
-the nature film & 2.2467 & 1.9721 & 1.9120, 31 frames & 1.8992, 31 frames & 1.9309 & 2.2524 \\
-the drama & 4.1772 & 3.8236 & 3.8218, 31 frames & 3.8217, 31 frames & 3.9207 & 4.2913 \\
-HeLa & 5.5169 & 5.0294 & 5.0294, 32 frames & 5.0292, 32 frames & 5.1522 & 5.6747 \\
-the animation & 0.5618 & 2.2245 & 0.5618, 0 frames & 0.5540, 6 frames & 2.2627 & 0.5936 \\
-\bottomrule
-\end{longtable}
-}
-
-Each count is of the frames that went as frames. The rest went as differences.
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2615\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2169\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2846\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2371\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-the frames against their differences & the four sets & the frames take 12.2\% fewer bits on the nature film, 8.5\% on the drama and 8.8\% on HeLa; the differences take 75\% fewer on the animation & measured: a difference holds two frames' noise, and only a scene that repeats codes shorter as one; the table's rows of differences measured the wrong form for the films \\
-the stream that chooses the form frame by frame & the same & 14.7\% fewer bits than the stream of differences on the nature film, 8.5\% on the drama, 8.8\% on HeLa and 1.4\% on the animation & measured: bench\_\allowbreak{}kcr's stream takes it \\
-kcr against JPEG XL effort 9, each on the frames & the same & kcr's frames 2.1\% over on the nature film, 2.5\% under on the drama, 2.4\% under on HeLa and 1.7\% under on the animation; kcr's stream 1.6\% under JPEG XL's frames on the nature film & measured: on the nature film's frames alone JPEG XL is ahead \\
-a predictor of 12 neighbors by NLMS, as one more subpredictor of the weighted predictor, steps of 2\textasciicircum{}-3 to 2\textasciicircum{}-5 & the animation, HeLa's frames 1 to 8, 8 differences of each 1080p film, 3 photographs at 8 bits and at 16 bits & 0.16\% to 0.25\% fewer bits on the animation, 0.13\% to 0.15\% more on the 16-bit photographs, within 0.05\% on the rest & refuted \\
-JPEG XL's predictor with its maximum error as the bucket, in place of the residuals around the sample & the nature film's frames 1 to 8, each alone & 4.6\% more bits on frame 1, 0.03\% more on the rest & refuted: JPEG XL's first property alone does not take its lead \\
-the second token model of the plane path by the predictor's maximum error, or by the gradient, with the west residual's sign, in place of the values' bucket and the prediction's sign & the nature film's frames 1 to 8, HeLa's frames 1 to 8, the animation's 32 frames, each alone & 0.05\% fewer bits and 0.12\% more on the nature film, the same bytes on HeLa, 0.09\% more and 0.03\% fewer on the animation & refuted: the mix already weighs the values' bucket down where it says nothing \\
-\bottomrule
-\end{longtable}
-}
-
-\section{\texorpdfstring{Fluo-N2DL-HeLa in full}{Fluo-N2DL-HeLa in full}}
-
-Both sequences of the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, 92 frames each at 1100 × 700, 16 bits a sample, the largest sample 36863. The stream is bench\_\allowbreak{}kcr's of commit e944c3ea7 by select, and it reads back byte for byte. JPEG XL effort 9 codes frames 1 to 91 of each, one file a frame, as the harness runs it, and each reads back. Each count is in bytes. kcr's count for frames 1 to 91 holds each frame's head of 5 bytes.
-
-{\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1386\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1795\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1702\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1792\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1640\linewidth-2\tabcolsep\relax}}
-\toprule
-bytes & raw, frames 1 to 91 & kcr, the whole stream & kcr, frames 1 to 91 & JPEG XL effort 9, frames 1 to 91 & kcr less JPEG XL \\
-\midrule
-\endhead
-sequence 01 & 140,140,000 & 44,991,142 & 44,516,752 & 45,706,717 & −1,189,965 \\
-sequence 02 & 140,140,000 & 49,315,803 & 48,821,006 & 49,452,820 & −631,814 \\
-\bottomrule
-\end{longtable}
-}
-
-{\footnotesize
-\setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2770\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1753\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3673\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1804\linewidth-2\tabcolsep\relax}}
-\toprule
-what & samples & result & settles \\
-\midrule
-\endhead
-kcr against JPEG XL effort 9 on both sequences in full & 182 frames & 1,189,965 and 631,814 bytes fewer; the stream takes each of the 182 frames as a frame and none as a difference & measured \\
-\bottomrule
-\end{longtable}
-}
-
 \section{\texorpdfstring{The exact counts of HeLa, C0}{The exact counts of HeLa, C0}}
 
-The program is the engine's exact\_\allowbreak{}counts of commit a4a3c099c. It takes each bound as the bit length of n! / prod c\_\allowbreak{}v! less 1, in exact integers. Each frame of 1 to 91 of each sequence is its own group for F1. Each subband of its tower, lifted by 9/7-M, is its own group for F2. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest.
+The program is the engine's exact\_\allowbreak{}counts of commit a4a3c099c. It takes each bound as the bit length of n! / prod c\_\allowbreak{}v! less 1, in exact integers.
 
-The count for kcr is its stream of commit e944c3ea7 on the same frames, each frame's head of 5 bytes in. Each count is in bits.
+Each frame of 1 to 91 of each sequence is its own group for F1. Each subband of its tower, lifted by 9/7-M, is its own group for F2. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest. Each count is in bits.
 
-{\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1626\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1707\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1557\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1833\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1557\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1719\linewidth-2\tabcolsep\relax}}
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1980\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2048\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1884\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2205\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1884\linewidth-2\tabcolsep\relax}}
 \toprule
-bits, frames 1 to 91 & F1 & F1 counts & F2 by subband & F2 counts & kcr \\
+bits, frames 1 to 91 & F1 & F1 counts & F2 by subband & F2 counts \\
 \midrule
 \endhead
-sequence 01 & 459,345,216 & 2,827,422 & 363,298,620 & 8,453,236 & 356,134,016 \\
-sequence 02 & 550,060,404 & 3,163,018 & 405,036,101 & 9,625,962 & 390,568,048 \\
+sequence 01 & 459,345,216 & 2,827,422 & 363,298,620 & 8,453,236 \\
+sequence 02 & 550,060,404 & 3,163,018 & 405,036,101 & 9,625,962 \\
 \bottomrule
 \end{longtable}
 }
 
 {\footnotesize
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1869\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2211\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2930\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2990\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1939\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2435\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2552\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3074\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles \\
 \midrule
 \endhead
 F1 and F2 in exact integers & the 182 frames, 70,070,000 pixels a sequence & F2 is 96,046,596 and 145,024,303 bits under F1 & measured: the first exact counts of C0; the tower takes that much as a coder that sees each subband with no order \\
-kcr against F2 & the same & 7,164,604 and 14,468,053 bits under F2; 15,617,840 and 24,094,015 under F2 with its counts & measured: kcr's contexts take more than any coder of F2's class can \\
 \bottomrule
 \end{longtable}
 }
