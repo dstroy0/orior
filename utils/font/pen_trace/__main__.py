@@ -8,13 +8,16 @@
 #
 # The tracks step makes a seed from the tracks of the strokes of each glyph and the printed centerline.
 #
+# The pen step holds each glyph to its print as the pen draws it, with no outline. It moves the points of each piece
+# and changes its widths and its tip. With --seeds, it also fits each glyph from its seed, and the better fit stays.
+#
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
 # their print. The medians step holds the base order to a file of stroke medians. The cut, the trim, the swap, the
 # replace and the edit repair a font in place. The view draws glyphs with their pieces and strokes numbered for a
 # review. Its grid gives the points of the frame of each glyph for an edit.
 #
-# The steps are `capture`, `seed`, `tracks`, `fit`, `trace`, `check`, `run`, `merge`, `audit`, `medians`, `cut`,
-# `trim`, `swap`, `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and
+# The steps are `capture`, `seed`, `tracks`, `fit`, `trace`, `check`, `run`, `pen`, `merge`, `audit`, `medians`,
+# `cut`, `trim`, `swap`, `replace`, `edit` and `view`. The call is `python -I utils/font/pen_trace <step> ...`, and
 # `--help` after a step gives its arguments.
 #
 # Each line of the file of an edit is `piece <glyph> <number> <kind> <points>`, `add <glyph> <kind> <points> w <a>
@@ -34,6 +37,7 @@ import fit
 import font_file
 import medians
 import outline
+import pen_fit
 import repair
 import tracks
 import view
@@ -75,6 +79,12 @@ def main():
     one.add_argument("--rounds", type=int, default=3)
     one.add_argument("--placed", action="store_true", help="the seed lies on its strokes: narrow stages only")
     one.add_argument("--grids", action="store_true")
+    one = steps.add_parser("pen")
+    one.add_argument("font")
+    one.add_argument("crops")
+    one.add_argument("fitted")
+    one.add_argument("glyphs", nargs="*", help="the glyphs to fit, or none for each glyph with a crop")
+    one.add_argument("--seeds", help="a file of seeds, each fitted beside its glyph of the font")
     one = steps.add_parser("merge")
     one.add_argument("font")
     one.add_argument("traced")
@@ -131,6 +141,9 @@ def main():
         outline.trace(os.path.join(args.work, "fitted.pen"), crops, os.path.join(args.work, "traced.pen"), args.procs)
         print("\n".join(check.check(os.path.join(args.work, "traced.pen"), crops, os.path.join(args.work, "check.png"),
                                     args.procs)))
+    elif args.step == "pen":
+        print("\n".join(pen_fit.pen_fit(args.font, args.crops, args.fitted, args.procs, set(args.glyphs) or None,
+                                        args.seeds)))
     elif args.step == "merge":
         counts = font_file.merge(args.font, args.traced, args.layer)
         print(" ".join("%d %s" % (n, kind) for kind, n in counts.items()))

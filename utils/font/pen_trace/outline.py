@@ -11,7 +11,8 @@
 # The outline splits at its corners. Each part between two corners is a line, or cubics within TOLERANCE of the
 # outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp. A
 # piece with more than EDGES edges takes a wider tolerance. A wider tolerance does not remove a corner, so the
-# tolerance stops at WIDEST. At WIDEST, each part between two corners is one line.
+# tolerance stops at WIDEST. At WIDEST, each part between two corners is one line. A piece that still has more than
+# EDGES edges then keeps fewer corners, the sharpest first, until its edges fit in EDGES.
 from math import comb
 from multiprocessing import Pool
 
@@ -203,11 +204,14 @@ def corners_of(points):
     return sorted(picked), angles
 
 
-def loop_edges(points, tolerance):
-    # The edges of one closed outline, its corners sharp
+def loop_edges(points, tolerance, keep=None):
+    # The edges of one closed outline, its corners sharp. Where keep is a number, the outline keeps that many of its
+    # sharpest corners at most.
     if len(points) > 1 and np.allclose(points[0], points[-1]):
         points = points[:-1]
     corners, angles = corners_of(points)
+    if keep is not None and len(corners) > keep:
+        corners = sorted(sorted(corners, key=lambda c: angles[c])[-keep:])
     if not corners:
         corners = [int(np.argmax(angles))]
     n = len(points)
@@ -249,8 +253,15 @@ def outline(layer, tolerance):
         for points in loops:
             edges += loop_edges(points, tolerance)
         if len(edges) <= EDGES or tolerance > WIDEST:
-            return edges
+            break
         tolerance *= 1.4
+    keep = EDGES
+    while len(edges) > EDGES and keep > 1:
+        keep -= 1
+        edges = []
+        for points in loops:
+            edges += loop_edges(points, tolerance, keep)
+    return edges
 
 
 def edge_words(edge):
