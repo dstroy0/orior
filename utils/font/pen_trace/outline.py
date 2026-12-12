@@ -10,7 +10,8 @@
 #
 # The outline splits at its corners. Each part between two corners is a line, or cubics within TOLERANCE of the
 # outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp. A
-# piece with more than EDGES edges takes a wider tolerance.
+# piece with more than EDGES edges takes a wider tolerance. A wider tolerance does not remove a corner, so the
+# tolerance stops at WIDEST. At WIDEST, each part between two corners is one line.
 from math import comb
 from multiprocessing import Pool
 
@@ -28,6 +29,7 @@ SIDE = int((HIGH - LOW) / UNIT)
 MARGIN = 6.0
 TOLERANCE = 2.0
 EDGES = 32
+WIDEST = 2.0 * (HIGH - LOW)
 CORNER = 38.0
 REACH = 7.0
 INK = 0.04
@@ -246,7 +248,7 @@ def outline(layer, tolerance):
         edges = []
         for points in loops:
             edges += loop_edges(points, tolerance)
-        if len(edges) <= EDGES:
+        if len(edges) <= EDGES or tolerance > WIDEST:
             return edges
         tolerance *= 1.4
 
