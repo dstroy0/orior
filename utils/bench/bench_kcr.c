@@ -4,15 +4,20 @@
 //
 // `kcr enc <in.pgm> <out.kcr> <coders>` codes one frame alone, and `kcr dec <in.kcr> <out.pgm>` decodes it.
 // `kcr senc <in.u16le> <out.kcs> <width> <height> <frames> <maxval> <coders>` codes a stream of frames, and
-// `kcr sdec <in.kcs> <out.u16le>` decodes it.
+// `kcr sdec <in.kcs> <out.u16le>` decodes it. The stream's input is the frames themselves, each sample at most maxval.
 //
 // <coders> is tower, tower1 (one floor), tower97 (9/7-M), tower137 (13/7), weighted, sc, or select: the shortest of
 // tower97, tower137, weighted and sc, frame by frame. A coder
 // with -fast after it codes each token decision by one model. kcr codes each sample as itself less (maxval + 1) / 2.
 //
-// The stream gives each frame the samples of the frame before, as the reference of the plane path. Where the plane
-// path coded the frame before, its residuals also join the context. Each frame of either file starts with one byte
-// that names its coder, with the high bit set where one model coded it.
+// Each frame of the stream after the first goes as the frame or as its difference from the frame before, the shorter.
+// A sensor's noise is independent from frame to frame, and a difference holds two frames' noise. Thus a moving scene
+// codes shorter as frames, and a scene that repeats codes shorter as differences. The plane path's reference is the
+// frame before, or the difference before where the frame goes as a difference. Where the plane path coded the frame
+// before, its residuals also join the context.
+//
+// Each frame of either file starts with one byte that names its coder. The encoder sets its high bit where one model
+// coded the frame. In the stream, the encoder sets the next bit where the frame went as a difference.
 #include "includes/codecs/kcr/kcr_codec.h"
 
 #include <stdio.h>
@@ -28,6 +33,8 @@
 #define CODERS 6u
 #define CODER_TOWERS ((1u << CODER_TOWER) | (1u << CODER_TOWER_ONE) | (1u << CODER_TOWER_97M) | (1u << CODER_TOWER_137))
 #define CODER_UNMIXED 0x80u
+#define CODER_DIFFERENCE 0x40u
+#define CODER_NUMBER 0x3Fu
 
 typedef struct
 {
@@ -386,6 +393,54 @@ static int decode_pgm(const char *in_path, const char *out_path)
     return 0;
 }
 
+// What a stream frame carries to the next. It carries its samples and its difference from the frame before. It also
+// carries the residuals of the form that went, where the plane path coded it. A residual joins only the context of the
+// same form: a difference holds two frames' noise, and its residuals are not on a frame's scale
+typedef struct
+{
+    int *frame;
+    int *difference;
+    int *residuals;
+    int has_difference;
+    unsigned int residual_form;
+} StreamCarry;
+
+#define FORM_NONE 0u
+#define FORM_FRAME 1u
+#define FORM_DIFFERENCE 2u
+
+static void carry_open(StreamCarry *carry, unsigned long long pixels)
+{
+    carry->frame = must(calloc(pixels, sizeof(int)));
+    carry->difference = must(calloc(pixels, sizeof(int)));
+    carry->residuals = must(calloc(pixels, sizeof(int)));
+    carry->has_difference = 0;
+    carry->residual_form = FORM_NONE;
+}
+
+// After a frame. `values` holds its samples less the offset, and `difference` its difference where it has a frame
+// before. `residuals` holds those of the form that went, where the plane path coded it
+static void carry_after(StreamCarry *carry, unsigned long long pixels, const int *values, const int *difference,
+                        unsigned int which, unsigned int form, const int *residuals)
+{
+    if (difference != NULL)
+    {
+        memcpy(carry->difference, difference, pixels * sizeof(int));
+        carry->has_difference = 1;
+    }
+    memcpy(carry->frame, values, pixels * sizeof(int));
+    carry->residual_form = ((which == CODER_WEIGHTED) || (which == CODER_SC)) ? form : FORM_NONE;
+    if (carry->residual_form != FORM_NONE)
+    {
+        memcpy(carry->residuals, residuals, pixels * sizeof(int));
+    }
+}
+
+static const int *carry_residuals(const StreamCarry *carry, unsigned int form)
+{
+    return (carry->residual_form == form) ? carry->residuals : NULL;
+}
+
 static int encode_stream(char **argv)
 {
     unsigned int allowed = 0u;
@@ -417,12 +472,15 @@ static int encode_stream(char **argv)
     }
     unsigned char *raw = must(malloc(pixels * 2ULL));
     const int offset = (int)((max_value + 1u) / 2u);
-    Coder coder;
-    coder_open(&coder, width, height, allowed, mix, 1, 1);
+    // each form keeps its own shortest output. Thus the encoder weighs the two before it writes either
+    Coder as_frame;
+    Coder as_difference;
+    coder_open(&as_frame, width, height, allowed, mix, 1, 1);
+    coder_open(&as_difference, width, height, allowed, mix, 1, 1);
     int *values = must(malloc(pixels * sizeof(int)));
-    int *before = must(calloc(pixels, sizeof(int)));
-    int *reference = must(calloc(pixels, sizeof(int)));
-    int has_before = 0;
+    int *difference = must(malloc(pixels * sizeof(int)));
+    StreamCarry carry;
+    carry_open(&carry, pixels);
     FILE *out = fopen(argv[3], "wb");
     if (out == NULL)
     {
@@ -430,7 +488,7 @@ static int encode_stream(char **argv)
         return 2;
     }
     unsigned char head[20];
-    memcpy(head, "KCS2", 4u);
+    memcpy(head, "KCS3", 4u);
     put32(head + 4, (unsigned int)width);
     put32(head + 8, (unsigned int)height);
     put32(head + 12, (unsigned int)frames);
@@ -445,25 +503,47 @@ static int encode_stream(char **argv)
         }
         for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
         {
-            values[index] = (raw[2ULL * index] | (raw[(2ULL * index) + 1ULL] << 8)) - offset;
+            const int sample = raw[2ULL * index] | (raw[(2ULL * index) + 1ULL] << 8);
+            if (sample > (int)max_value)
+            {
+                fprintf(stderr, "kcr: frame %llu holds a sample past %u\n", frame, max_value);
+                return 2;
+            }
+            values[index] = sample - offset;
         }
         unsigned long long coded = 0ULL;
         const unsigned char *chosen = NULL;
-        const unsigned int which = frame_encode(&coder, values, has_before ? before : NULL,
-                                                (frame > 0ULL) ? reference : NULL, &coded, &chosen);
+        unsigned int which = frame_encode(&as_frame, values, carry_residuals(&carry, FORM_FRAME),
+                                          (frame > 0ULL) ? carry.frame : NULL, &coded, &chosen);
+        unsigned int form = FORM_FRAME;
+        const int *residuals = as_frame.best_residuals;
+        if (frame > 0ULL)
+        {
+            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
+            {
+                difference[index] = values[index] - carry.frame[index];
+            }
+            unsigned long long difference_coded = 0ULL;
+            const unsigned char *difference_chosen = NULL;
+            const unsigned int difference_which =
+                frame_encode(&as_difference, difference, carry_residuals(&carry, FORM_DIFFERENCE),
+                             carry.has_difference ? carry.difference : NULL, &difference_coded, &difference_chosen);
+            if (difference_coded < coded)
+            {
+                which = difference_which;
+                coded = difference_coded;
+                chosen = difference_chosen;
+                form = FORM_DIFFERENCE;
+                residuals = as_difference.best_residuals;
+            }
+        }
         unsigned char frame_head[5];
-        frame_head[0] = (unsigned char)(which | ((mix == 0u) ? CODER_UNMIXED : 0u));
+        frame_head[0] = (unsigned char)(which | ((mix == 0u) ? CODER_UNMIXED : 0u) |
+                                        ((form == FORM_DIFFERENCE) ? CODER_DIFFERENCE : 0u));
         put32(frame_head + 1, (unsigned int)coded);
         fwrite(frame_head, 1u, 5u, out);
         fwrite(chosen, 1u, (size_t)coded, out);
-        // the plane path's residuals carry to the next frame; a tower's frame carries none. Each frame's samples are
-        // the next frame's reference
-        has_before = (which == CODER_WEIGHTED) || (which == CODER_SC);
-        if (has_before)
-        {
-            memcpy(before, coder.best_residuals, pixels * sizeof(int));
-        }
-        memcpy(reference, values, pixels * sizeof(int));
+        carry_after(&carry, pixels, values, (frame > 0ULL) ? difference : NULL, which, form, residuals);
     }
     fclose(in);
     fclose(out);
@@ -474,7 +554,7 @@ static int decode_stream(char **argv)
 {
     FILE *in = fopen(argv[2], "rb");
     unsigned char head[20];
-    if ((in == NULL) || (fread(head, 1u, 20u, in) != 20u) || (memcmp(head, "KCS2", 4u) != 0))
+    if ((in == NULL) || (fread(head, 1u, 20u, in) != 20u) || (memcmp(head, "KCS3", 4u) != 0))
     {
         fprintf(stderr, "kcr: %s is no kcr stream\n", argv[2]);
         return 2;
@@ -488,9 +568,9 @@ static int decode_stream(char **argv)
     Coder coder;
     coder_open(&coder, width, height, 0u, 1u, 0, 1);
     int *values = must(malloc(pixels * sizeof(int)));
-    int *before = must(calloc(pixels, sizeof(int)));
-    int *reference = must(calloc(pixels, sizeof(int)));
-    int has_before = 0;
+    int *difference = must(malloc(pixels * sizeof(int)));
+    StreamCarry carry;
+    carry_open(&carry, pixels);
     FILE *out = fopen(argv[3], "wb");
     if (out == NULL)
     {
@@ -507,28 +587,49 @@ static int decode_stream(char **argv)
             fprintf(stderr, "kcr: the stream ends inside frame %llu\n", frame);
             return 1;
         }
-        const unsigned int which = frame_head[0] & ~CODER_UNMIXED;
+        const unsigned int which = frame_head[0] & CODER_NUMBER;
+        const unsigned int form = ((frame_head[0] & CODER_DIFFERENCE) != 0u) ? FORM_DIFFERENCE : FORM_FRAME;
         coder.mix = ((frame_head[0] & CODER_UNMIXED) != 0u) ? 0u : 1u;
         const unsigned long long coded = get32(frame_head + 1);
-        if ((which >= CODERS) || (coded > coder.capacity) || (fread(bytes, 1u, (size_t)coded, in) != (size_t)coded) ||
-            (coder_run(&coder, which, KCR_ROLE_DECODE, values, has_before ? before : NULL,
-                       (frame > 0ULL) ? reference : NULL, bytes, coded) == 0ULL))
+        // the first frame has no frame before, and so no difference
+        const int bad_form = (form == FORM_DIFFERENCE) && (frame == 0ULL);
+        const int *reference = (form == FORM_FRAME) ? ((frame > 0ULL) ? carry.frame : NULL)
+                                                    : (carry.has_difference ? carry.difference : NULL);
+        int *target = (form == FORM_FRAME) ? values : difference;
+        if (bad_form || (which >= CODERS) || (coded > coder.capacity) ||
+            (fread(bytes, 1u, (size_t)coded, in) != (size_t)coded) ||
+            (coder_run(&coder, which, KCR_ROLE_DECODE, target, carry_residuals(&carry, form), reference, bytes,
+                       coded) == 0ULL))
         {
             fprintf(stderr, "kcr: frame %llu does not decode\n", frame);
             return 1;
         }
+        if (form == FORM_DIFFERENCE)
+        {
+            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
+            {
+                values[index] = carry.frame[index] + difference[index];
+            }
+        }
+        else if (frame > 0ULL)
+        {
+            for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
+            {
+                difference[index] = values[index] - carry.frame[index];
+            }
+        }
         for (unsigned long long index = 0ULL; index < pixels; index += 1ULL)
         {
             const int value = values[index] + offset;
+            if ((value < 0) || (value > (int)max_value))
+            {
+                fprintf(stderr, "kcr: frame %llu decodes a sample outside 0 to %u\n", frame, max_value);
+                return 1;
+            }
             fputc(value & 0xFF, out);
             fputc((value >> 8) & 0xFF, out);
         }
-        has_before = (which == CODER_WEIGHTED) || (which == CODER_SC);
-        if (has_before)
-        {
-            memcpy(before, coder.best_residuals, pixels * sizeof(int));
-        }
-        memcpy(reference, values, pixels * sizeof(int));
+        carry_after(&carry, pixels, values, (frame > 0ULL) ? difference : NULL, which, form, coder.best_residuals);
     }
     fclose(in);
     fclose(out);
