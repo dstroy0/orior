@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts_frames.c: the program of exact_counts on frames of 16-bit samples, little endian, one after another.
-// For each frame it prints F1, the count of its values as one group. It also prints F2, the counts of the subbands of
-// its tower lifted by 9/7-M. Each comes with the bits that state its counts. The total of each column follows. Each is
-// an integer of bits, exact.
+// For each frame it prints F1, the count of its values as one group. It also prints F2, the counts of the decomposition
+// levels of the engine's lifting transform, the 5/3 of tower.cu. Each comes with the bits that state its counts. The
+// total of each column follows. Each is an integer of bits, exact.
 //
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
 #include "../../../../../includes/codecs/kcr/kcr_codec.h"
@@ -63,11 +63,11 @@ static int exact_frames_read(const char *text, unsigned long long *out)
     return 1;
 }
 
-// the indexes of one subband in raster order, as the context code reads it: their count
+// the indexes of one subband in raster order, after the `n` that `index` holds already: the count of both
 static unsigned long long exact_frames_subband(const KcrTower *tower, const unsigned long long origin[4],
-                                               const unsigned long long size[4], unsigned long long *index)
+                                               const unsigned long long size[4], unsigned long long *index,
+                                               unsigned long long n)
 {
-    unsigned long long n = 0ULL;
     for (unsigned long long t = 0ULL; t < size[0]; t += 1ULL)
     {
         for (unsigned long long z = 0ULL; z < size[1]; z += 1ULL)
@@ -86,7 +86,8 @@ static unsigned long long exact_frames_subband(const KcrTower *tower, const unsi
     return n;
 }
 
-// F2: the root, then each floor's subbands from the coarsest, each subband one group
+// F2 by decomposition level, as C0 takes it: the root, then each floor from the coarsest, the subbands of a floor one
+// group
 static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, const int *values,
                               unsigned long long *index, ExactCountsBound *bound)
 {
@@ -97,7 +98,7 @@ static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, con
         size[axis] =
             (tower->count == 0u) ? tower->extent[axis] : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
-    if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index), bound))
+    if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index, 0ULL), bound))
     {
         return 0;
     }
@@ -105,17 +106,18 @@ static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, con
     {
         const unsigned long long *extent = tower->floor[level - 1u].extent;
         const unsigned int split = kcr_tower_split(extent);
+        unsigned long long n = 0ULL;
         for (unsigned int high = 1u; high < 16u; high += 1u)
         {
-            if ((high & ~split) != 0u)
+            if ((high & ~split) == 0u)
             {
-                continue;
+                kcr_tower_subband(extent, split, high, origin, size);
+                n = exact_frames_subband(tower, origin, size, index, n);
             }
-            kcr_tower_subband(extent, split, high, origin, size);
-            if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index), bound))
-            {
-                return 0;
-            }
+        }
+        if (!exact_counts_group(counts, values, index, n, bound))
+        {
+            return 0;
         }
     }
     return 1;
@@ -171,7 +173,7 @@ static int exact_frames_bounds(int argc, char **argv)
     }
     ExactCountsBound f1_total = {0ULL, 0ULL};
     ExactCountsBound f2_total = {0ULL, 0ULL};
-    exact_frames_say("frame\tpixels\tF1\tF1 counts\tF2 by subband\tF2 counts\n");
+    exact_frames_say("frame\tpixels\tF1\tF1 counts\tF2 by level\tF2 counts\n");
     for (unsigned long long frame = first; frame < (first + frames); frame += 1ULL)
     {
         unsigned long long got = 0ULL;
@@ -195,10 +197,9 @@ static int exact_frames_bounds(int argc, char **argv)
         const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
         KcrTower tower;
         kcr_tower_plan(extent, &tower);
-        kcr_tower_ruleset(&tower, KCR_RULESET_97M);
         if (!kcr_tower_lift(&tower, values, line) || !exact_frames_tower(counts, &tower, values, index, &f2))
         {
-            exact_frames_say("exact_counts: a count of the subbands does not fit\n");
+            exact_frames_say("exact_counts: a count of the levels does not fit\n");
             return 2;
         }
         exact_frames_row(frame, pixels, &f1, &f2);

@@ -294,18 +294,18 @@ bench_kcr's select now takes the shortest of four coders a frame: the tower with
 
 ## The exact counts of HeLa, C0
 
-The program is the engine's exact_counts of commit a4a3c099c. It takes each bound as the bit length of n! / prod c_v! less 1, in exact integers.
+The program is the engine's exact_counts, with F2 by level on the 5/3. It takes each bound as the bit length of n! / prod c_v! less 1, in exact integers.
 
-Each frame of 1 to 91 of each sequence is its own group for F1. Each subband of its tower, lifted by 9/7-M, is its own group for F2. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest. Each count is in bits.
+Each frame of 1 to 91 of each sequence is its own group for F1. Each decomposition level of the engine's lifting transform, the 5/3, is its own group for F2, the root among them. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest. Each count is in bits.
 
-| bits, frames 1 to 91 | F1 | F1 counts | F2 by subband | F2 counts |
+| bits, frames 1 to 91 | F1 | F1 counts | F2 by level | F2 counts |
 |---|---|---|---|---|
-| sequence 01 | 459,345,216 | 2,827,422 | 363,298,620 | 8,453,236 |
-| sequence 02 | 550,060,404 | 3,163,018 | 405,036,101 | 9,625,962 |
+| sequence 01 | 459,345,216 | 2,827,422 | 374,892,321 | 5,413,938 |
+| sequence 02 | 550,060,404 | 3,163,018 | 420,140,782 | 6,105,668 |
 
 | what | samples | result | settles |
 |---|---|---|---|
-| F1 and F2 in exact integers | the 182 frames, 70,070,000 pixels a sequence | F2 is 96,046,596 and 145,024,303 bits under F1 | measured: the first exact counts of C0; the tower takes that much as a coder that sees each subband with no order |
+| F1 and F2 in exact integers | the 182 frames, 70,070,000 pixels a sequence | F2 is 84,452,895 and 129,919,622 bits under F1 | measured: the first exact counts of C0; the lifting transform takes that much as a coder that sees each level with no order |
 
 ## The photon transfer curve of HeLa as exact sums
 
