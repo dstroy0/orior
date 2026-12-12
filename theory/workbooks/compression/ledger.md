@@ -322,3 +322,17 @@ The program is exact_counts transfer of commit 17349515f, on frames 0 to 91 of e
 |---|---|---|---|
 | the photon transfer curve as exact sums, a level each | 91 pairs of frames a sequence | 6,623 and 7,694 exact levels in time, 12,288 and 15,150 for the neighbors, with no level shared and no fraction | measured: step 2 of the order of work, the input of each category's functional |
 | the neighbor's squares against the time's | the same | 10 times the sum of the squares of e is under the sum of the squares of d in each sequence, where noise alone gives e twice the squares of d | measured: most of what the frame differences hold is common to a pixel and its neighbor; the neighbor's difference removes it (C5) |
+
+## F5 of HeLa, C0 by signal level
+
+The program is exact_counts fifth, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. F5 is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
+
+| bits, frames 1 to 91 | levels | F5 | F5 counts | model | model counts | F2 by level, the same frames |
+|---|---|---|---|---|---|---|
+| sequence 01 | 44,402 | 392,135,909 | 63,168,222 | 9,940,424 | 636,540 | 374,892,321 |
+| sequence 02 | 66,020 | 456,526,478 | 146,661,134 | 11,467,681 | 561,636 | 420,140,782 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| F5 with each pixel's level as the sum of its samples | the 182 frames | 17,243,588 and 36,385,696 bits over F2 by level, before F5's counts and the model | measured: a level of one pixel over time holds the fixed pattern and the shot level, and none of the structure of the cells that move; the lifting transform takes that structure, and F5 by this level does not |
+| F5's counts against F2's | the same | 63,168,222 and 146,661,134 bits over 44,402 and 66,020 levels, against 5,413,938 and 6,105,668 over F2's levels | measured: each level states its own counts, and a group of few pixels pays for its span |
