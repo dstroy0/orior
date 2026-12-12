@@ -169,7 +169,9 @@ def trimmed(words, start, end):
         points = split(points, start / end)[1]
     out = [words[0]] + [str(int(round(v))) for point in points for v in point]
     if first is not None:
-        out += ["w"] + [str(int(round(first + (second - first) * at))) for at in (start, end)]
+        # A piece with the same width at its two ends gives the width once
+        widths = [str(int(round(first + (second - first) * at))) for at in (start, end)]
+        out += ["w"] + (widths[:1] if widths[0] == widths[1] else widths)
     return out + rest
 
 

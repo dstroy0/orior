@@ -12,6 +12,10 @@
 #
 # The pieces of a component stay where they are, and they draw as a part of the glyph. A move of a piece onto the
 # ink of another piece lowers no cost, because that ink is already under the pen. Thus a piece stays on its stroke.
+#
+# The shared fit holds a font whose glyphs use their parts. The place fit moves and scales each use of a glyph whole.
+# The component fit moves the pieces of a component, and a move stays where it lowers the sum of the costs of its
+# users. Thus one component fits each glyph that uses it.
 from multiprocessing import Pool
 
 import numpy as np
@@ -150,8 +154,9 @@ def own_pieces(words_of):
 
 def words_of(piece):
     words = [piece["kind"]] + ["%d" % round(v) for v in piece["coords"]]
+    # A piece with the same width at its two ends gives the width once
     words += ["w", "%d" % round(2.0 * piece["h0"])]
-    if piece["kind"] != "dot":
+    if piece["kind"] != "dot" and round(2.0 * piece["h1"]) != round(2.0 * piece["h0"]):
         words.append("%d" % round(2.0 * piece["h1"]))
     words += piece["rest"]
     if piece["tip"] != "stop":
@@ -252,6 +257,212 @@ def fit_block(name, lines, target):
     for piece in pieces:
         words[piece["at"]] = words_of(piece)
     return words, before, after, np.count_nonzero((count > 0) ^ target)
+
+
+def gain_many(count, target, olds, news):
+    # The fall in the cost where the drawn pieces `news` take the place of `olds`, counted in the box of all of them
+    boxes = [(top, left, top + mask.shape[0], left + mask.shape[1]) for mask, (top, left) in olds + news
+             if mask.size]
+    if not boxes:
+        return 0
+    top, left = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    bottom, right = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    here = count[top:bottom, left:right].copy()
+    aim = target[top:bottom, left:right]
+    before = np.count_nonzero((here > 0) ^ aim)
+    for sign, drawn_pieces in ((-1, olds), (1, news)):
+        for mask, (mask_top, mask_left) in drawn_pieces:
+            here[mask_top - top:mask_top - top + mask.shape[0], mask_left - left:mask_left - left + mask.shape[1]] += \
+                sign * mask
+    return before - np.count_nonzero((here > 0) ^ aim)
+
+
+def at_place(piece, place):
+    # A piece of a component as the glyph draws it at the place of a use
+    dx, dy, sx, sy = place
+    scale = (sx * sy) ** 0.5
+    coords = [dx + sx * v if i % 2 == 0 else dy + sy * v for i, v in enumerate(piece["coords"])]
+    return {"kind": piece["kind"], "coords": coords, "h0": piece["h0"] * scale, "h1": piece["h1"] * scale,
+            "tip": piece["tip"]}
+
+
+def drawn_of(piece):
+    return {"kind": piece["kind"], "coords": piece["coords"], "h0": piece["half"][0], "h1": piece["half"][1],
+            "tip": piece["tip"]}
+
+
+# The steps of a move of a use in design units, each with the step of its scales in percent
+PLACE_STEPS = ((96.0, 12.0), (64.0, 8.0), (32.0, 4.0), (16.0, 2.0), (8.0, 1.0), (4.0, 1.0), (2.0, 1.0))
+# The most moves of each use at one step
+PLACE_MOVES = 24
+# The most users of a component that its fit holds it to, taken evenly from each user with a print
+MOST_USERS = 48
+
+
+def place_glyph(job):
+    # The places of the uses of the glyph that best hold it to its print. Each use moves and scales whole, with the
+    # pieces of the other uses and of the glyph's own in their places.
+    folder, name = job
+    target = print_of(folder, name)
+    lines = LINES
+    uses = [(at, words) for at, words in enumerate(lines[name]) if words and words[0] == "use"]
+    count = np.zeros((SIDE, SIDE), dtype=np.int16)
+    for piece in pen.pieces_of(name, lines):
+        put(count, drawn(drawn_of(piece)), 1)
+    before = shares(count, target)
+    places = {at: pen.place_of(words) for at, words in uses}
+
+    def masks_of(component, place):
+        return [drawn(drawn_of(piece)) for piece in pen.pieces_of(component, lines, place)]
+
+    masks = {at: masks_of(words[1], places[at]) for at, words in uses}
+    for step, scale_step in PLACE_STEPS:
+        for _ in range(PLACE_MOVES):
+            better = False
+            for at, words in uses:
+                dx, dy, sx, sy = places[at]
+                cent = scale_step / 100.0
+                trials = [(dx + wx * step, dy + wy * step, sx, sy) for wx, wy in WAYS]
+                trials += [(dx, dy, sx + a * cent, sy + b * cent) for a, b in WAYS]
+                for trial in trials:
+                    if min(trial[2], trial[3]) < 0.1:
+                        continue
+                    new = masks_of(words[1], trial)
+                    if gain_many(count, target, masks[at], new) > 0:
+                        for mask in masks[at]:
+                            put(count, mask, -1)
+                        for mask in new:
+                            put(count, mask, 1)
+                        places[at], masks[at] = trial, new
+                        better = True
+                        break
+            if not better:
+                break
+    words_out = [list(w) for w in lines[name]]
+    for at, words in uses:
+        dx, dy, sx, sy = places[at]
+        words_out[at] = ["use", words[1], "%d" % round(dx), "%d" % round(dy), "%d" % round(100.0 * sx),
+                         "%d" % round(100.0 * sy)]
+    return name, words_out, before, shares(count, target)
+
+
+def fit_component(job):
+    # The pieces of the component that best hold each of its users to its print at once. A move of a piece stays
+    # where it lowers the sum of the costs of the users.
+    component, users = job
+    lines = LINES
+    pieces = own_pieces(lines[component])
+    holders = []
+    for folder, user in users:
+        target = print_of(folder, user)
+        count = np.zeros((SIDE, SIDE), dtype=np.int16)
+        places = {}
+        for piece in pen.pieces_of(user, lines):
+            put(count, drawn(drawn_of(piece)), 1)
+            if piece["owner"] == component:
+                places[piece["place"]] = True
+        places = list(places)
+        masks = [[drawn(at_place(piece, place)) for piece in pieces] for place in places]
+        holders.append({"target": target, "count": count, "places": places, "masks": masks})
+    before = sum(np.count_nonzero((h["count"] > 0) ^ h["target"]) for h in holders)
+    for step, wstep in STEPS[3:]:
+        for _ in range(ROUNDS):
+            better = False
+            for index in range(len(pieces)):
+                for trial in moves(pieces[index], step, wstep):
+                    if not lawful(trial):
+                        continue
+                    news = [[drawn(at_place(trial, place)) for place in h["places"]] for h in holders]
+                    total = sum(gain_many(h["count"], h["target"], [m[index] for m in h["masks"]], new)
+                                for h, new in zip(holders, news))
+                    if total > 0:
+                        for h, new in zip(holders, news):
+                            for m, mask in zip(h["masks"], new):
+                                put(h["count"], m[index], -1)
+                                put(h["count"], mask, 1)
+                                m[index] = mask
+                        pieces[index] = trial
+                        better = True
+            if not better:
+                break
+    after = sum(np.count_nonzero((h["count"] > 0) ^ h["target"]) for h in holders)
+    words = [list(w) for w in lines[component]]
+    for piece in pieces:
+        words[piece["at"]] = words_of(piece)
+    return component, words, before, after
+
+
+def score_glyph(job):
+    # The shares of the glyph as the font draws it
+    folder, name = job
+    count = np.zeros((SIDE, SIDE), dtype=np.int16)
+    for piece in pen.pieces_of(name, LINES):
+        put(count, drawn(drawn_of(piece)), 1)
+    return name, shares(count, print_of(folder, name))
+
+
+def users_of(lines, folder):
+    # The users with a print of each component, at any depth
+    out = {}
+    for name in lines:
+        if not capture.has_crop(folder, name):
+            continue
+        for component in pen.used_by(name, lines):
+            out.setdefault(component, []).append(name)
+    return out
+
+
+def written(font, target, fitted):
+    # The font with the fitted lines in each fitted glyph. Each item stays in its place, its layers and its inputs
+    # with it.
+    items = font_file.items_of(font)
+    for item in items:
+        if item["kind"] == "glyph" and item["name"] in fitted:
+            item["lines"] = item["lines"][:1] + [" ".join(words) for words in fitted[item["name"]] if words]
+    open(target, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
+
+
+def shared_fit(font, folder, target, procs, rounds):
+    # The fit of a font whose glyphs use their parts. Each round fits the places of the uses of each glyph, then the
+    # pieces of each component against its users, then the pieces of each glyph's own. The report gives the shares
+    # of each glyph before and after.
+    _, blocks = pen.read(font)
+    lines = {block["name"]: block["lines"] for block in blocks}
+    chosen = [b["name"] for b in blocks if not b["component"] and capture.has_crop(folder, b["name"])]
+    start = {}
+    report = []
+    for turn in range(rounds):
+        with Pool(procs, initializer=keep, initargs=(lines, {})) as pool:
+            placing = [n for n in chosen if any(w and w[0] == "use" for w in lines[n])]
+            for name, words, before, after in pool.imap_unordered(place_glyph, [(folder, n) for n in placing]):
+                lines[name] = words
+                start.setdefault(name, before)
+        users = users_of(lines, folder)
+        jobs = []
+        for component, names in users.items():
+            if not any(w and w[0] in pen.COUNT for w in lines[component]):
+                continue
+            pick = names if len(names) <= MOST_USERS else [names[i * len(names) // MOST_USERS]
+                                                            for i in range(MOST_USERS)]
+            jobs.append((component, [(folder, n) for n in pick]))
+        jobs.sort(key=lambda job: -len(job[1]))
+        fall = 0
+        with Pool(procs, initializer=keep, initargs=(lines, {})) as pool:
+            for component, words, before, after in pool.imap_unordered(fit_component, jobs):
+                lines[component] = words
+                fall += before - after
+        with Pool(procs, initializer=keep, initargs=(lines, {})) as pool:
+            for name, words, before, after, _ in pool.imap_unordered(fit_glyph, [(folder, n) for n in chosen]):
+                lines[name] = words
+                start.setdefault(name, before)
+        print("round %d: %d uses placed, %d components, %d cells of components" % (turn + 1, len(placing),
+                                                                                    len(jobs), fall), flush=True)
+    with Pool(procs, initializer=keep, initargs=(lines, {})) as pool:
+        for name, after in pool.imap_unordered(score_glyph, [(folder, n) for n in chosen]):
+            report.append("%s under %.3f on %.3f to under %.3f on %.3f" % (name, start[name][0], start[name][1],
+                                                                            after[0], after[1]))
+    written(font, target, {name: words for name, words in lines.items()})
+    return sorted(report)
 
 
 def pen_fit(font, folder, target, procs, names=None, seeds=None):
