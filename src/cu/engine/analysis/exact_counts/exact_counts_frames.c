@@ -12,8 +12,9 @@
 
 #define EXACT_FRAMES_PLACE platform_place_g_program_owner
 
-// the sieve, the tree's 48 integers of 2 MB, the histogram and a frame's samples, coefficients and indexes
-const unsigned long long g_program_pool_bytes = 1ULL << 30;
+// The code of F5 holds every frame of a sequence and a coder of the largest group at once, near 1 GB for HeLa's 92
+// frames. The pool takes its pages as the program touches them
+const unsigned long long g_program_pool_bytes = 1ULL << 31;
 
 static void exact_frames_say(const char *text)
 {
@@ -964,9 +965,9 @@ static unsigned long long exact_frames_gcd(unsigned long long left, unsigned lon
 }
 
 // The readings of the frames from `first`. Each bit plane counts the pixels whose bit is the same in every frame. These
-// are the anchor bits of C10, set in every frame or clear in every frame. Then come the values' least, greatest and count of
-// distinct values, and their step: the greatest common divisor of each value less the least. 0, or the exit code of
-// the failure
+// are the anchor bits of C10, set in every frame or clear in every frame. Then come the values' least, greatest and
+// count of distinct values, and their step: the greatest common divisor of each value less the least. 0, or the exit
+// code of the failure
 static int exact_frames_fixed(char **argv)
 {
     unsigned long long width = 0ULL;
@@ -1070,6 +1071,209 @@ static int exact_frames_fixed(char **argv)
     return status;
 }
 
+// ---- the code of F5: the model's group, then each level's group, through the enumerative code ----
+
+// F5 of the frames from `first`, coded into `out`. The levels of the pixels go as one group. Then the samples of each
+// level go as one group, in the order of the levels. Each group decodes back against what it coded. It prints the bits
+// of each part and the file's bytes. 0, or the exit code of the failure
+static int exact_frames_fifth_code(char **argv)
+{
+    unsigned long long width = 0ULL;
+    unsigned long long height = 0ULL;
+    unsigned long long first = 0ULL;
+    unsigned long long frames = 0ULL;
+    if (!exact_frames_read(argv[3], &width) || !exact_frames_read(argv[4], &height) ||
+        !exact_frames_read(argv[5], &first) || !exact_frames_read(argv[6], &frames) || (width == 0ULL) ||
+        (height == 0ULL) || (frames == 0ULL) || (frames > 32768ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+    {
+        exact_frames_say("exact_counts fifthcode <frames.u16le> <width> <height> <first frame> <frames> <out>\n");
+        return 2;
+    }
+    const unsigned long long pixels = width * height;
+    const unsigned long long samples = pixels * frames;
+    // a group is at max the pixels or a level's samples, and its stars and bars add its span
+    const unsigned long long longest =
+        (((pixels > EXACT_COUNTS_TOTAL_MAX) ? pixels : EXACT_COUNTS_TOTAL_MAX)) + EXACT_COUNTS_SPAN_MAX;
+    ExactFramesCode work;
+    work.pixels = longest;
+    work.header_bits = 0ULL;
+    work.count_bits = 0ULL;
+    work.rank_bits = 0ULL;
+    work.counts = exact_counts_open(EXACT_COUNTS_TOTAL_MAX);
+    work.code = exact_code_open(longest, EXACT_COUNTS_SPAN_MAX);
+    work.symbols = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned int), EXACT_FRAMES_PLACE, 0);
+    work.decoded = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    work.rank = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+                                                               EXACT_FRAMES_PLACE, 0);
+    unsigned char *raw = (unsigned char *)platform_cell_taken(samples * 2ULL, EXACT_FRAMES_PLACE, 0);
+    unsigned long long *level =
+        (unsigned long long *)platform_cell_cleared(pixels, sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    unsigned long long *order =
+        (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    unsigned long long *spare =
+        (unsigned long long *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    int *group = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    int *back = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    ExactBits stream = {0, (samples * 3ULL) + (pixels * 8ULL) + 4096ULL, 0ULL};
+    stream.bytes = (unsigned char *)platform_cell_cleared(stream.capacity, 1ULL, EXACT_FRAMES_PLACE, 0);
+    int status = 2;
+    unsigned long long got = 0ULL;
+    if ((work.counts == 0) || (work.code == 0) || (work.symbols == 0) || (work.decoded == 0) || (work.rank == 0) ||
+        (work.histogram == 0) || (raw == 0) || (level == 0) || (order == 0) || (spare == 0) || (group == 0) ||
+        (back == 0) || (stream.bytes == 0))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the work\n");
+    }
+    else if (!platform_file_read_at(argv[2], first * pixels * 2ULL, raw, samples * 2ULL, &got) ||
+             (got != (samples * 2ULL)))
+    {
+        exact_frames_say("exact_counts: the file ends before the frames\n");
+    }
+    else
+    {
+        status = 0;
+    }
+    // the identity order of a group: the code reads a group's values in the order they sit
+    for (unsigned long long at = 0ULL; (status == 0) && (at < longest); at += 1ULL)
+    {
+        spare[at] = at;
+    }
+    unsigned long long model_bits = 0ULL;
+    if (status == 0)
+    {
+        for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
+        {
+            const unsigned char *bytes = &raw[frame * pixels * 2ULL];
+            for (unsigned long long p = 0ULL; p < pixels; p += 1ULL)
+            {
+                level[p] += (unsigned long long)bytes[2ULL * p] | ((unsigned long long)bytes[(2ULL * p) + 1ULL] << 8);
+            }
+        }
+        for (unsigned long long p = 0ULL; p < pixels; p += 1ULL)
+        {
+            order[p] = p;
+            // a level is at max 32768 frames times 65535, under 2^31
+            group[p] = (int)level[p];
+        }
+        const unsigned long long before = stream.at;
+        if (!exact_frames_code_group(&work, group, spare, pixels, &stream))
+        {
+            exact_frames_say("exact_counts: the levels' group does not code\n");
+            status = 2;
+        }
+        model_bits = stream.at - before;
+        // the levels in order, a stable merge sort through `back` as its spare
+        exact_frames_sort(order, (unsigned long long *)back, level, pixels);
+    }
+    // each level's samples as one group, pixel by pixel in order and frame by frame
+    unsigned long long start = 0ULL;
+    unsigned long long levels = 0ULL;
+    while ((status == 0) && (start < pixels))
+    {
+        unsigned long long end = start + 1ULL;
+        while ((end < pixels) && (level[order[end]] == level[order[start]]))
+        {
+            end += 1ULL;
+        }
+        unsigned long long n = 0ULL;
+        for (unsigned long long at = start; at < end; at += 1ULL)
+        {
+            for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
+            {
+                const unsigned char *bytes = &raw[(frame * pixels * 2ULL) + (2ULL * order[at])];
+                group[n] = (int)bytes[0] | ((int)bytes[1] << 8);
+                n += 1ULL;
+            }
+        }
+        if ((n > EXACT_COUNTS_TOTAL_MAX) || !exact_frames_code_group(&work, group, spare, n, &stream))
+        {
+            exact_frames_say("exact_counts: a level's group does not code\n");
+            status = 2;
+        }
+        levels += 1ULL;
+        start = end;
+    }
+    // the decode reads the model's group and then each level's group from the bytes alone
+    const unsigned long long file_bytes = (stream.at + 7ULL) / 8ULL;
+    ExactBits reread = {stream.bytes, file_bytes, 0ULL};
+    if ((status == 0) && (!exact_frames_decode_group(&work, back, spare, pixels, &reread)))
+    {
+        exact_frames_say("exact_counts: the levels' group does not decode\n");
+        status = 1;
+    }
+    for (unsigned long long p = 0ULL; (status == 0) && (p < pixels); p += 1ULL)
+    {
+        if ((unsigned long long)back[p] != level[p])
+        {
+            exact_frames_say("exact_counts: a level does not read back\n");
+            status = 1;
+        }
+    }
+    start = 0ULL;
+    while ((status == 0) && (start < pixels))
+    {
+        unsigned long long end = start + 1ULL;
+        while ((end < pixels) && (level[order[end]] == level[order[start]]))
+        {
+            end += 1ULL;
+        }
+        const unsigned long long n = (end - start) * frames;
+        if (!exact_frames_decode_group(&work, back, spare, n, &reread))
+        {
+            exact_frames_say("exact_counts: a level's group does not decode\n");
+            status = 1;
+            break;
+        }
+        unsigned long long at_sample = 0ULL;
+        for (unsigned long long at = start; (status == 0) && (at < end); at += 1ULL)
+        {
+            for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
+            {
+                const unsigned char *bytes = &raw[(frame * pixels * 2ULL) + (2ULL * order[at])];
+                if (back[at_sample] != ((int)bytes[0] | ((int)bytes[1] << 8)))
+                {
+                    exact_frames_say("exact_counts: a sample does not read back\n");
+                    status = 1;
+                    break;
+                }
+                at_sample += 1ULL;
+            }
+        }
+        start = end;
+    }
+    if ((status == 0) && !platform_file_written(argv[7], stream.bytes, file_bytes))
+    {
+        exact_frames_say("exact_counts: the code's file cannot be written\n");
+        status = 2;
+    }
+    if (status == 0)
+    {
+        exact_frames_say("levels\t");
+        exact_frames_number(levels);
+        exact_frames_say("\nmodel bits, the levels' group whole\t");
+        exact_frames_number(model_bits);
+        exact_frames_say("\nheader bits\t");
+        exact_frames_number(work.header_bits);
+        exact_frames_say("\ncount bits\t");
+        exact_frames_number(work.count_bits);
+        exact_frames_say("\nrank bits\t");
+        exact_frames_number(work.rank_bits);
+        exact_frames_say("\nfile bytes\t");
+        exact_frames_number(file_bytes);
+        exact_frames_say("\nevery sample and level read back\n");
+    }
+    platform_cell_released(stream.bytes, EXACT_FRAMES_PLACE);
+    platform_cell_released(back, EXACT_FRAMES_PLACE);
+    platform_cell_released(group, EXACT_FRAMES_PLACE);
+    platform_cell_released(spare, EXACT_FRAMES_PLACE);
+    platform_cell_released(order, EXACT_FRAMES_PLACE);
+    platform_cell_released(level, EXACT_FRAMES_PLACE);
+    platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    exact_frames_code_close(&work);
+    return status;
+}
+
 static int exact_frames_same(const char *left, const char *right)
 {
     while ((*left != '\0') && (*left == *right))
@@ -1097,6 +1301,10 @@ int program_main(int argc, char **argv)
     if ((argc == 7) && exact_frames_same(argv[1], "fixed"))
     {
         return exact_frames_fixed(argv);
+    }
+    if ((argc == 8) && exact_frames_same(argv[1], "fifthcode"))
+    {
+        return exact_frames_fifth_code(argv);
     }
     return exact_frames_bounds(argc, argv);
 }
