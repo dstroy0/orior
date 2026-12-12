@@ -51,4 +51,39 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
 int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,
                        ExactCountsBound *bound);
 
+// ---- the photon transfer curve as exact sums (C3, C5 and C7 in the compression workbook) ----
+
+// The level of a pixel across two frames is the sum of its two samples, a and b, and its difference d = b - a. A pixel
+// and its x neighbor have the sum of their four samples as their level. Their difference is e = d - d_x. Each level
+// keys its own sums. Thus no two levels share a sum, and the sums keep no fraction
+#define EXACT_TRANSFER_LEVELS (2ULL * 65536ULL)
+#define EXACT_TRANSFER_NEIGHBOR_LEVELS (4ULL * 65536ULL)
+
+// The sums of one level: the pairs, the sum of the differences and the sum of their squares. A difference of 16-bit
+// samples is under 2^16 and e under 2^17. Thus a square is under 2^34, and 2^29 pairs of a level stay inside 64 bits
+typedef struct
+{
+    unsigned long long pairs;
+    long long sum;
+    unsigned long long squares;
+} ExactTransferSums;
+
+typedef struct ExactTransferCtx ExactTransferCtx;
+
+// The tables, every sum 0. NULL where the pool cannot hold them
+ExactTransferCtx *exact_transfer_open(void);
+
+void exact_transfer_close(ExactTransferCtx *transfer);
+
+// Adds the pixels of one pair of frames, `before` then `after`, each `width` by `height` samples of 16 bits. 1, or 0
+// where a level's pairs would pass 2^29
+int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before, const unsigned short *after,
+                       unsigned long long width, unsigned long long height);
+
+// the sums of the time level `level`, below EXACT_TRANSFER_LEVELS [BORROWS]
+const ExactTransferSums *exact_transfer_time(const ExactTransferCtx *transfer, unsigned long long level);
+
+// the sums of the neighbor level `level`, below EXACT_TRANSFER_NEIGHBOR_LEVELS [BORROWS]
+const ExactTransferSums *exact_transfer_neighbor(const ExactTransferCtx *transfer, unsigned long long level);
+
 #endif

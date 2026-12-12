@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // exact_counts_test.c: the counts of exact_counts against multinomials worked apart from it, each the bit length of
 // M - 1 for M = total! / prod parts!. Exact integers outside the tree's code gave the large cases.
-#include "../../../../../../../src/cu/engine/analysis/exact_counts/exact_counts.h"
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../../../../src/cu/engine/analysis/exact_counts/exact_counts.h"
 
 const unsigned long long g_program_pool_bytes = 1ULL << 30;
 
@@ -112,6 +112,41 @@ int program_main(int argc, char **argv)
         test_say("  FAIL the group 1, 1, 2, 3\n");
     }
     exact_counts_close(counts);
+    // Two frames of 3 x 1, 10 12 15 then 13 12 11. Each pixel's level is its two samples' sum: 23, 24 and 26, with
+    // differences 3, 0 and -4. Each neighbor pair's level is its four samples' sum: 47 and 50, with e = 3 - 0 and
+    // 0 - (-4). A second pass of the same frames doubles each sum
+    ExactTransferCtx *transfer = exact_transfer_open();
+    const unsigned short before[3] = {10u, 12u, 15u};
+    const unsigned short after[3] = {13u, 12u, 11u};
+    s_checks += 1u;
+    if ((transfer == 0) || !exact_transfer_add(transfer, before, after, 3ULL, 1ULL) ||
+        !exact_transfer_add(transfer, before, after, 3ULL, 1ULL))
+    {
+        s_failed += 1u;
+        test_say("  FAIL the transfer sums did not open or add\n");
+    }
+    else
+    {
+        const unsigned long long time_levels[3] = {23ULL, 24ULL, 26ULL};
+        const long long time_sums[3] = {6LL, 0LL, -8LL};
+        const unsigned long long time_squares[3] = {18ULL, 0ULL, 32ULL};
+        int good = (exact_transfer_time(transfer, 25ULL)->pairs == 0ULL);
+        for (unsigned int at = 0u; at < 3u; at += 1u)
+        {
+            const ExactTransferSums *sums = exact_transfer_time(transfer, time_levels[at]);
+            good = good && (sums->pairs == 2ULL) && (sums->sum == time_sums[at]) && (sums->squares == time_squares[at]);
+        }
+        const ExactTransferSums *first = exact_transfer_neighbor(transfer, 47ULL);
+        const ExactTransferSums *second = exact_transfer_neighbor(transfer, 50ULL);
+        good = good && (first->pairs == 2ULL) && (first->sum == 6LL) && (first->squares == 18ULL) &&
+               (second->pairs == 2ULL) && (second->sum == 8LL) && (second->squares == 32ULL);
+        if (!good)
+        {
+            s_failed += 1u;
+            test_say("  FAIL the transfer sums of 10 12 15 then 13 12 11\n");
+        }
+    }
+    exact_transfer_close(transfer);
     test_say("  exact_counts: ");
     test_number(s_checks);
     test_say(" checks, ");

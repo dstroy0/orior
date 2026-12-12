@@ -5,6 +5,7 @@
 # runs it with the words given. It links apart from the engine library, and it links no C library.
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh <frames.u16le> <width> <height> <first frame> <frames>
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh transfer <frames.u16le> <width> <height> <first frame> <frames>
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +15,7 @@ OUT="$TOP/build/exact_counts"
 mkdir -p "$OUT"
 BINARY="$OUT/exact_counts"
 KCR="$TOP/includes/codecs/kcr"
-SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$KCR"/kcr_*.c "${EXACT_TYPES_INTEGERS[@]}"
+SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c" "$KCR"/kcr_*.c "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"

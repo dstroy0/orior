@@ -138,7 +138,8 @@ static void exact_frames_row(unsigned long long first, unsigned long long pixels
     exact_frames_say("\n");
 }
 
-int program_main(int argc, char **argv)
+// The bounds of each frame and their totals: 0, or the exit code of the failure
+static int exact_frames_bounds(int argc, char **argv)
 {
     unsigned long long width = 0ULL;
     unsigned long long height = 0ULL;
@@ -223,4 +224,130 @@ int program_main(int argc, char **argv)
     platform_cell_released(raw, EXACT_FRAMES_PLACE);
     exact_counts_close(counts);
     return 0;
+}
+
+static void exact_frames_signed(long long number)
+{
+    if (number < 0LL)
+    {
+        exact_frames_say("-");
+        // the magnitude of a sum here is under 2^63, and its negation fits
+        exact_frames_number((unsigned long long)(-number));
+    }
+    else
+    {
+        exact_frames_number((unsigned long long)number);
+    }
+}
+
+static void exact_frames_sums_row(const char *table, unsigned long long level, const ExactTransferSums *sums)
+{
+    exact_frames_say(table);
+    exact_frames_say("\t");
+    exact_frames_number(level);
+    exact_frames_say("\t");
+    exact_frames_number(sums->pairs);
+    exact_frames_say("\t");
+    exact_frames_signed(sums->sum);
+    exact_frames_say("\t");
+    exact_frames_number(sums->squares);
+    exact_frames_say("\n");
+}
+
+// The photon transfer sums of the frames from `first`, each frame with the one before it. It prints one row for each
+// level that holds a pair. 0, or the exit code of the failure
+static int exact_frames_transfer(char **argv)
+{
+    unsigned long long width = 0ULL;
+    unsigned long long height = 0ULL;
+    unsigned long long first = 0ULL;
+    unsigned long long frames = 0ULL;
+    if (!exact_frames_read(argv[3], &width) || !exact_frames_read(argv[4], &height) ||
+        !exact_frames_read(argv[5], &first) || !exact_frames_read(argv[6], &frames) || (width == 0ULL) ||
+        (height == 0ULL) || (frames < 2ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+    {
+        exact_frames_say("exact_counts transfer <frames.u16le> <width> <height> <first frame> <frames>\n");
+        return 2;
+    }
+    const unsigned long long pixels = width * height;
+    ExactTransferCtx *transfer = exact_transfer_open();
+    unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
+    unsigned short *before =
+        (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    unsigned short *after =
+        (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    int status = 2;
+    if ((transfer == 0) || (raw == 0) || (before == 0) || (after == 0))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the work\n");
+    }
+    else
+    {
+        status = 0;
+        for (unsigned long long frame = first; (status == 0) && (frame < (first + frames)); frame += 1ULL)
+        {
+            unsigned long long got = 0ULL;
+            if (!platform_file_read_at(argv[2], frame * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
+                (got != (pixels * 2ULL)))
+            {
+                exact_frames_say("exact_counts: the file ends before the frame\n");
+                status = 2;
+                break;
+            }
+            unsigned short *const swap = before;
+            before = after;
+            after = swap;
+            for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+            {
+                after[i] = (unsigned short)((unsigned int)raw[2ULL * i] | ((unsigned int)raw[(2ULL * i) + 1ULL] << 8));
+            }
+            if ((frame > first) && !exact_transfer_add(transfer, before, after, width, height))
+            {
+                exact_frames_say("exact_counts: a level passes 2^29 pairs\n");
+                status = 2;
+            }
+        }
+    }
+    if (status == 0)
+    {
+        exact_frames_say("table\tlevel\tpairs\tsum\tsquares\n");
+        for (unsigned long long level = 0ULL; level < EXACT_TRANSFER_LEVELS; level += 1ULL)
+        {
+            if (exact_transfer_time(transfer, level)->pairs != 0ULL)
+            {
+                exact_frames_sums_row("time", level, exact_transfer_time(transfer, level));
+            }
+        }
+        for (unsigned long long level = 0ULL; level < EXACT_TRANSFER_NEIGHBOR_LEVELS; level += 1ULL)
+        {
+            if (exact_transfer_neighbor(transfer, level)->pairs != 0ULL)
+            {
+                exact_frames_sums_row("neighbor", level, exact_transfer_neighbor(transfer, level));
+            }
+        }
+    }
+    platform_cell_released(after, EXACT_FRAMES_PLACE);
+    platform_cell_released(before, EXACT_FRAMES_PLACE);
+    platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    exact_transfer_close(transfer);
+    return status;
+}
+
+static int exact_frames_same(const char *left, const char *right)
+{
+    while ((*left != '\0') && (*left == *right))
+    {
+        left += 1;
+        right += 1;
+    }
+    return *left == *right;
+}
+
+int program_main(int argc, char **argv)
+{
+    if ((argc == 7) && exact_frames_same(argv[1], "transfer"))
+    {
+        return exact_frames_transfer(argv);
+    }
+    return exact_frames_bounds(argc, argv);
 }
