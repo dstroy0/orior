@@ -2,7 +2,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds and runs the ladder test at three widths: the default 128 limbs, 4096 limbs on the stack, and 4194304 bits,
-# past any stack, from the heap. Extra arguments are passed to nvcc as defines (for example -DORIOR_EXACT_TRANSFORM_LIMBS=512u).
+# past any stack, from the heap. The script passes extra arguments to nvcc as defines of the library and of the test
+# (for example -DORIOR_EXACT_TRANSFORM_LIMBS=512u).
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,8 +44,10 @@ for WIDTH in ${EXACT_TEST_WIDTHS:-"-DORIOR_EXACT_LIMBS=128u" "-DORIOR_EXACT_LIMB
     exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" > "$OUT/build_$NAME.log" 2>&1 &&
         INTEGER_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}") &&
         exact_types_device_platform_link >> "$OUT/build_$NAME.log" 2>&1 &&
-        EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}")
-        exact_types_split_link "$BINARY" "$WIDTH" "$@" "$TEST/exact_transform_test.cu" "${INTEGER_OBJECTS[@]}" "${PLATFORM_LINK[@]}" >> "$OUT/build_$NAME.log" 2>&1
+        # the test's .cu compiles at the library's width. exact_types_split_link gives the link each word that is no
+        # .cu. A test of one width over a library of another writes the library's integers past the test's cells
+        EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}" "$WIDTH" "$@")
+        exact_types_split_link "$BINARY" "$TEST/exact_transform_test.cu" "${INTEGER_OBJECTS[@]}" "${PLATFORM_LINK[@]}" >> "$OUT/build_$NAME.log" 2>&1
     [ -f "$BINARY" ] || { echo "  build failed at $WIDTH:"; cat "$OUT/build_$NAME.log"; exit 1; }
     "$BINARY"
     RESULT=$?
