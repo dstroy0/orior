@@ -6,7 +6,8 @@
 // `kcr senc <in.u16le> <out.kcs> <width> <height> <frames> <maxval> <coders>` codes a stream of frames, and
 // `kcr sdec <in.kcs> <out.u16le>` decodes it.
 //
-// <coders> is tower, tower1 (one floor), weighted, sc or select, the shortest of the four frame by frame. A coder
+// <coders> is tower, tower1 (one floor), tower97 (9/7-M), tower137 (13/7), weighted, sc, or select: the shortest of
+// tower97, tower137, weighted and sc, frame by frame. A coder
 // with -fast after it codes each token decision by one model. kcr codes each sample as itself less (maxval + 1) / 2.
 //
 // The stream gives each frame the samples of the frame before, as the reference of the plane path. Where the plane
@@ -22,7 +23,10 @@
 #define CODER_WEIGHTED 1u
 #define CODER_SC 2u
 #define CODER_TOWER_ONE 3u
-#define CODERS 4u
+#define CODER_TOWER_97M 4u
+#define CODER_TOWER_137 5u
+#define CODERS 6u
+#define CODER_TOWERS ((1u << CODER_TOWER) | (1u << CODER_TOWER_ONE) | (1u << CODER_TOWER_97M) | (1u << CODER_TOWER_137))
 #define CODER_UNMIXED 0x80u
 
 typedef struct
@@ -101,6 +105,14 @@ static int coders_named(const char *name, unsigned int *allowed, unsigned int *m
     {
         *allowed = 1u << CODER_TOWER;
     }
+    else if (strcmp(base, "tower97") == 0)
+    {
+        *allowed = 1u << CODER_TOWER_97M;
+    }
+    else if (strcmp(base, "tower137") == 0)
+    {
+        *allowed = 1u << CODER_TOWER_137;
+    }
     else if (strcmp(base, "tower1") == 0)
     {
         *allowed = 1u << CODER_TOWER_ONE;
@@ -115,7 +127,7 @@ static int coders_named(const char *name, unsigned int *allowed, unsigned int *m
     }
     else if (strcmp(base, "select") == 0)
     {
-        *allowed = (1u << CODER_TOWER) | (1u << CODER_WEIGHTED) | (1u << CODER_SC) | (1u << CODER_TOWER_ONE);
+        *allowed = (1u << CODER_TOWER_97M) | (1u << CODER_TOWER_137) | (1u << CODER_WEIGHTED) | (1u << CODER_SC);
     }
     else
     {
@@ -133,7 +145,7 @@ static void coder_open(Coder *coder, unsigned long long width, unsigned long lon
     coder->height = height;
     coder->allowed = allowed;
     coder->mix = mix;
-    const unsigned int towers = (1u << CODER_TOWER) | (1u << CODER_TOWER_ONE);
+    const unsigned int towers = CODER_TOWERS;
     coder->work = (encoding && ((allowed & towers) != 0u)) ? must(malloc(pixels * sizeof(int))) : NULL;
     coder->line = must(malloc(2ULL * ((width > height) ? width : height) * sizeof(int)));
     coder->scratch = must(malloc(KCR_PLANE_SCRATCH(width) * sizeof(int)));
@@ -163,7 +175,7 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
     {
         kcr_range_start(&range, KCR_ROLE_DECODE, (unsigned char *)in, in_bytes);
     }
-    if ((which == CODER_TOWER) || (which == CODER_TOWER_ONE))
+    if (((1u << which) & CODER_TOWERS) != 0u)
     {
         const unsigned long long extent[4] = {1ULL, 1ULL, coder->height, coder->width};
         KcrTower tower;
@@ -172,6 +184,9 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
         {
             kcr_tower_limit(&tower, 1u);
         }
+        kcr_tower_ruleset(&tower, (which == CODER_TOWER_97M)   ? KCR_RULESET_97M
+                                  : (which == CODER_TOWER_137) ? KCR_RULESET_137
+                                                               : KCR_RULESET_53);
         KcrContextSource source = {NULL};
         if (role == KCR_ROLE_ENCODE)
         {
@@ -275,7 +290,7 @@ static int encode_pgm(const char *in_path, const char *out_path, const char *cod
     unsigned int mix = 1u;
     if (!coders_named(coders, &allowed, &mix))
     {
-        fprintf(stderr, "kcr: the coders are tower, tower1, weighted, sc or select, -fast or not\n");
+        fprintf(stderr, "kcr: the coders are tower, tower1, tower97, tower137, weighted, sc or select, -fast or not\n");
         return 2;
     }
     unsigned long long length = 0ULL;
@@ -377,7 +392,7 @@ static int encode_stream(char **argv)
     unsigned int mix = 1u;
     if (!coders_named(argv[8], &allowed, &mix))
     {
-        fprintf(stderr, "kcr: the coders are tower, tower1, weighted, sc or select, -fast or not\n");
+        fprintf(stderr, "kcr: the coders are tower, tower1, tower97, tower137, weighted, sc or select, -fast or not\n");
         return 2;
     }
     const unsigned long long width = strtoull(argv[4], NULL, 10);
