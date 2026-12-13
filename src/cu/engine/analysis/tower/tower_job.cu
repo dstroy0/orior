@@ -234,8 +234,6 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
     int ok = tower_lift_stage_crossed(request, &cells, &stage);
     const void *job_cell = stage.job;
-    // Explicit cast gives the address of the record of the stage as the one argument of the kernel
-    void *args[1] = {(void *)&job_cell};
     ok = ok &&
          TOWER_CHECK(platform_device_job_ran(TOWER_THREADS,
                                              [&](unsigned int blocks) {

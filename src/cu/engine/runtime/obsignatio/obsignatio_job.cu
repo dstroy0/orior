@@ -179,7 +179,6 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
     job.refused = (unsigned int *)cell;
     void *job_cell = NULL;
     ok = ok && tessera_job_cells_in(&cells, &job, sizeof(job), &job_cell);
-    void *args[1] = {&job_cell};
     unsigned int refused = 1u;
     ok = OBSIGNATIO_JOB_CHECK((ok != 0) && platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
                                                                    [&](unsigned int blocks) {
