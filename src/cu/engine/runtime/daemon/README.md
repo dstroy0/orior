@@ -169,7 +169,7 @@ TesseraJobAsk ask = {0};
 memcpy(ask.device, properties.uuid.bytes, TESSERA_DEVICE_BYTES);   // cudaGetDeviceProperties
 memcpy(&ask.luid, properties.luid, sizeof(ask.luid));             // Windows; 0 elsewhere
 ask.signum = request_signum;          // the BLAKE3 root of the job's request: same request, same signum
-ask.declared = bytes_needed;          // what the job needs on top of what its process holds; must not be 0
+ask.declared = bytes_needed;          // what the job needs on top of what its process holds; 0 asks for nothing
 ask.grace_microseconds = 2000000;   // how long it may wait withheld over budget before it is lost
 ask.sweep_microseconds = 20000;       // how often its process is measured while it runs; must not be 0
 ask.override_budget = 0;              // 1 admits it on its declaration even over its signum's peak
@@ -186,7 +186,7 @@ if (tessera_job_submit(&ask, &client, &ticket) == TESSERA_ERROR) { /* the error 
 | the ticket | what happened | what to do |
 |---|---|---|
 | `asked == 0`, `lost == 0` | **admitted.** `granted` is the bytes reserved for it, and `located` the bytes its process occupied as it asked, which `granted` includes | run the job, then release it |
-| `asked == 1` | **withheld.** It declared more than its signum's last peak (`last_peak`) | override it, or wait |
+| `asked == 1` | **withheld.** Its located and its declaration together pass its signum's last peak (`last_peak`). A job that declares 0 is never withheld | override it, or wait |
 | `lost == 1` | **lost.** It was reserved past its grace time | retain its precalc in `lost_path`, then say so |
 
 A job that doesn't fit the headroom yet waits inside the submit until it fits, with no ticket until then. An ask

@@ -278,9 +278,11 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     }
     const TesseraHistory *const previous = tessera_core_history(ledger, &request->owner, &request->signum);
     // The recorded peak is the whole use of the job's process. The budget therefore weighs the whole need of the job,
-    // what its process holds and its declaration, as tessera_core_wants does
+    // what its process holds and its declaration, as tessera_core_wants does. A job that declares 0 asks the ledger
+    // for nothing, and its process already holds its bytes. That job is never over its budget
     const unsigned long long whole = tessera_core_sum(request->located, request->declared);
-    const int over = (previous != NULL) && (whole > previous->peak) && (request->override_budget == 0u);
+    const int over = (previous != NULL) && (request->declared != 0ULL) && (whole > previous->peak) &&
+                     (request->override_budget == 0u);
     TesseraJob *const job = &ledger->jobs[ledger->job_count];
     job->identity = ledger->next_identity;
     job->request = *request;

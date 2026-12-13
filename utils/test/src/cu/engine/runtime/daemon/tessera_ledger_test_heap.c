@@ -218,6 +218,21 @@ void test_budget(TestResults *results)
                             (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, holder)) == 300ULL));
     tessera_ledger_close(&ledger);
 
+    // A job that declares 0 asks the ledger for nothing, and it is never over budget. Its process holds more than the
+    // recorded peak of its signum, and the job waits for its sweep as any job in budget does
+    TesseraLedger holding;
+    tessera_ledger_open(&holding);
+    tessera_ledger_device(&holding, 0u, 1000ULL, 0ULL);
+    const TesseraHistory held_before = {.signum = held.signum, .owner = held.owner, .peak = 250ULL, .duration = 90ULL};
+    test_check(results, tessera_ledger_remember(&holding, &held_before));
+    unsigned long long grown = 0ULL;
+    test_check(results, tessera_ledger_submit(&holding, &held, 6500ULL, &grown, &event) &&
+                            (event.type == TESSERA_EVENT_NONE) &&
+                            (tessera_ledger_job(&holding, grown)->state == TESSERA_JOB_WAITING));
+    test_check(results, (tessera_ledger_admit(&holding, 6500ULL, events, TEST_EVENTS) == 1ULL) &&
+                            (events[0].type == TESSERA_EVENT_ADMITTED));
+    tessera_ledger_close(&holding);
+
     // A job that declares less than its recorded peak gets the peak as its reservation. With room for its declaration
     // but not for its peak, it waits. Once the peak fits, the ledger admits it and reserves the peak
     TesseraLedger saved;
