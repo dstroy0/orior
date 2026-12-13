@@ -56,7 +56,8 @@ void test_tower_host_lift_gives_the_5_3_of_a_line_worked_by_hand(void)
 {
     const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, 4ULL};
     int values[4] = {10, 20, 30, 50};
-    int scratch[4];
+    // two lines of the longest extent, as the lift reads its scratch
+    int scratch[8];
     unsigned int floors = 0u;
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, values, scratch, &floors));
     TEST_ASSERT_EQUAL_UINT(2u, floors);
@@ -94,7 +95,7 @@ void test_tower_host_lift_refuses_a_coefficient_past_the_limit(void)
 {
     const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, 3ULL};
     int values[3] = {-((1 << 30) - 1), (1 << 30) - 1, -((1 << 30) - 1)};
-    int scratch[3];
+    int scratch[6];
     unsigned int floors = 0u;
     TEST_ASSERT_EQUAL_INT64(TOWER_ERROR, tower_host_lift(extent, values, scratch, &floors));
 }
