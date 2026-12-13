@@ -46,7 +46,7 @@ for WIDTH in ${EXACT_TEST_WIDTHS:-"-DORIOR_EXACT_LIMBS=128u" "-DORIOR_EXACT_LIMB
         exact_types_device_platform_link >> "$OUT/build_$NAME.log" 2>&1 &&
         # the test's .cu compiles at the library's width. exact_types_split_link gives the link each word that is no
         # .cu. A test of one width over a library of another writes the library's integers past the test's cells
-        EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}" "$WIDTH" "$@")
+        EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}" "$WIDTH" "$@") &&
         exact_types_split_link "$BINARY" "$TEST/exact_transform_test.cu" "${INTEGER_OBJECTS[@]}" "${PLATFORM_LINK[@]}" >> "$OUT/build_$NAME.log" 2>&1
     [ -f "$BINARY" ] || { echo "  build failed at $WIDTH:"; cat "$OUT/build_$NAME.log"; exit 1; }
     "$BINARY"

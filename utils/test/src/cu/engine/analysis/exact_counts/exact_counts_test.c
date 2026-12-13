@@ -259,8 +259,8 @@ int program_main(int argc, char **argv)
             s_failed += 1u;
             test_say("  FAIL the transfer sums of 10 12 15 then 13 12 11\n");
         }
-        // C18 on d = 3 0 -4, added twice: squares 2 (9 + 0 + 16), the one row's sum -1 squared twice, each column one
-        // pixel, and the plane's sum -1 squared twice
+        // C18 on d = 3 0 -4, added twice. The squares are 2 x (9 + 0 + 16) = 50, and so are the columns, one pixel
+        // each. The one row's sum, -1, squared twice is 2, and so is the plane's
         const unsigned long long lines[EXACT_TRANSFER_LINE_SUMS] = {50ULL, 2ULL, 50ULL, 2ULL};
         s_checks += 1u;
         int lines_good = (exact_transfer_frame_pairs(transfer) == 2ULL);

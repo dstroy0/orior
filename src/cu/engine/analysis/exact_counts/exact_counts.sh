@@ -5,7 +5,19 @@
 # runs it with the words given. It links apart from the engine library, and it links no C library.
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh <frames.u16le> <width> <height> <first frame> <frames>
+#
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh transfer <frames.u16le> <width> <height> <first frame> <frames>
+#
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh code <frames.u16le> <width> <height> <first frame> <frames> <out>
+#
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh fifth <frames.u16le> <width> <height> <first frame> <frames>
+#
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh fixed <frames.u16le> <width> <height> <first frame> <frames>
+#
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh fifthcode <frames.u16le> <width> <height> <first frame> <frames>
+#         <out>
+#
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh dicom <archive.zip> <series list>
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
