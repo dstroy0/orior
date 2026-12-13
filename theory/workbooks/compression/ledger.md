@@ -325,7 +325,7 @@ The program is exact_counts transfer of commit 17349515f, on frames 0 to 91 of e
 
 ## C0 of HeLa by pixel level
 
-The program is exact_counts fifth, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. C0 by pixel level is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
+The program is exact_counts fifth, now named bylevel, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. C0 by pixel level is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
 
 This is not F5. F5 is the code length under the category functionals, and the tree holds no functional (the table's order of work, step 3). The grouping by pixel level takes no functional.
 

@@ -10,14 +10,12 @@
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh code <frames.u16le> <width> <height> <first frame> <frames> <out>
 #
-#     src/cu/engine/analysis/exact_counts/exact_counts.sh fifth <frames.u16le> <width> <height> <first frame> <frames>
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh bylevel <frames.u16le> <width> <height> <first frame> <frames>
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh fixed <frames.u16le> <width> <height> <first frame> <frames>
 #
-#     src/cu/engine/analysis/exact_counts/exact_counts.sh fifthcode <frames.u16le> <width> <height> <first frame> <frames>
-#         <out>
-#
-#     src/cu/engine/analysis/exact_counts/exact_counts.sh dicom <archive.zip> <series list>
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh bylevelcode <frames.u16le> <width> <height> <first frame>
+#         <frames> <out>
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,11 +25,8 @@ OUT="$TOP/build/exact_counts"
 mkdir -p "$OUT"
 BINARY="$OUT/exact_counts"
 KCR="$TOP/includes/codecs/kcr"
-# the DICOM series of a zip go through the tree's own zip, inflate and DICOM modules
-INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/zip"/zip_*.c
-    "$TOP/includes/codecs/inflate"/inflate_*.c)
 SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$KCR"/kcr_*.c "${INGEST[@]}" "${EXACT_TYPES_INTEGERS[@]}"
+    "$HERE/exact_counts_code.c" "$KCR"/kcr_*.c "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"
