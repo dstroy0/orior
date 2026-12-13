@@ -158,15 +158,15 @@ PORTABLE_OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJEC
 shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 
-# Every run of the driver is a job on the device's tessera daemon. The client goes into the driver. The script builds
-# the daemon and publishes it beside the driver, which starts it when none answers. The sources come as the two
-# clients, then the three that the clients and the daemon both link, then the daemon's own
+# Every run of the driver is a job on the system's tessera daemon, which its service starts. The client goes into the
+# driver. The script builds the daemon and publishes it beside the driver for an install of the service. The sources
+# come as the two clients, then the three that the clients and the daemon both link, then the daemon's own
 shared_objects_built DAEMON_WORDS "$ENGINE/runtime/daemon"/tessera_client_{socket,jobs}.c \
     "$ENGINE/runtime/daemon"/tessera_{paths,frame,self,ledger,measure}.c \
     "$ENGINE/runtime/daemon"/tessera_daemon_{state,admission,peers,main}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
-# the client starts the system's daemon through the programs of the platform, which the driver links
+# the engine's record compiler starts the C compiler through the programs of the platform (cycle_compile.cu)
 shared_objects_built DAEMON_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 DAEMON="$OUT/tessera_daemon$SUFFIX"

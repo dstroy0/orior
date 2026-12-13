@@ -160,8 +160,9 @@ engine_ingest_print(&ingest, stdout);
 For each sample, in the order named, `engine_ingest_set`:
 
 1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
-2. lifts the lanes on the device through the tower (`tower_lift`) and codes the coefficients (`compression_encode`)
-   into the stored stream;
+2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
+   (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
+   stream;
 3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
    and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
    root of the sample over all of them;
@@ -410,7 +411,7 @@ never touch the device, and they submit nothing.
 | `runtime/obsignatio/obsignatio.h`, `runtime/obsignatio/obsignatio_*.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |
 | `includes/codecs/crc/crc.h`, `codecs/crc/crc_key.h` | 2, 3: the CRC-64 checks the seal is replacing (stage B) |
 | `includes/file_defs/krep/krep.h`, `includes/file_defs/krep/krep_*.cu` | 2, 3: frames the crystal, its seal and the other engine files |
-| `analysis/compression/compression.{cu,h}`, `analysis/tower/tower.h`, `analysis/tower/tower_*.cu` | 3: the tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are slices of one device pool. Compression's chunk bits, chunk offsets and scan scratch are slices of a second pool, and its stream, sized by the values once they are measured, is a pool of its own. `tower_reserve_bytes` and `compression_reserve_bytes` give a lattice's pool bytes before any device work, which the driver declares |
+| `analysis/compression/compression.h`, `analysis/compression/compression_context.c`, `analysis/compression/kcr_*.c`, `analysis/tower/tower.h`, `analysis/tower/tower_host.c`, `analysis/tower/tower_*.cu` | 3: the crystal's code is the context coder, plain C on the host, and the tower lifts on the device or in `tower_host.c`, one step shared by both (`tower_lifting.h`). A part with no device compresses and rebuilds a lattice with no CUDA. The tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are slices of one device pool. `tower_reserve_bytes` gives a lattice's pool bytes before any device work, which the driver declares. The context code takes no device memory |
 | `runtime/device_pool/device_pool.{cu,h}` | 1–6: a job's device buffers as slices of one allocation. A plan positions each slice at the running sum rounded up to 256 bytes, and the pool is that sum rounded up to the 2 MiB page once. The bytes a job declares are then known before any device work. Takes run in the plan's order, a take past the pool errors, and a return gives every slice back |
 | `analysis/residual/residual.{cu,h}`, `analysis/residual_survey/residual_survey.{cu,h}`, `analysis/unit_sweep/unit_sweep.{cu,h}` | 4 |
 | `analysis/entropy_history/entropy_history.{cu,h}` | 4 |
