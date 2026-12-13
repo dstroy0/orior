@@ -1680,7 +1680,8 @@ static long long exact_dicom_raw(const EngineBytesRequest *request)
     return (long long)request->in_bytes;
 }
 
-// The sums of the series that passed: F1, F2 by level with its counts, the heads, the code and the raw bytes
+// The sums of the series that passed: F1, F2 by level with its counts, the heads, the code, kcr's bytes and the raw
+// bytes
 typedef struct
 {
     ExactCountsBound f1;
@@ -1688,6 +1689,7 @@ typedef struct
     unsigned long long heads;
     unsigned long long code_bits;
     unsigned long long code_bytes;
+    unsigned long long kcr_bytes;
     unsigned long long raw;
 } ExactDicomTotals;
 
@@ -1703,7 +1705,52 @@ typedef struct
     unsigned long long *index;
     unsigned char *bytes;
     unsigned long long bytes_capacity;
+    KcrModel *model;
 } ExactDicomWork;
+
+// One slice through kcr's context coder on the same 5/3 coefficients, its model mixed as bench_kcr runs it, then
+// decoded and lowered against its samples. The bytes, or 0 where the coder refuses the slice or it does not read back
+static unsigned long long exact_dicom_kcr(ExactDicomWork *work, unsigned long long rows, unsigned long long columns)
+{
+    const unsigned long long pixels = rows * columns;
+    const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
+    KcrTower tower;
+    kcr_tower_plan(frame, &tower);
+    for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+    {
+        work->values[i] = work->original[i];
+    }
+    if (!kcr_tower_lift(&tower, work->values, work->line))
+    {
+        return 0ULL;
+    }
+    const KcrContextSource source = {0};
+    KcrRange range;
+    kcr_model_reset(work->model, 1u);
+    kcr_range_start(&range, KCR_ROLE_ENCODE, work->bytes, work->bytes_capacity);
+    kcr_context_code(&tower, work->values, &source, work->model, &range);
+    const unsigned long long length = kcr_range_finish(&range);
+    if (range.overflow != 0)
+    {
+        return 0ULL;
+    }
+    for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+    {
+        work->values[i] = 0;
+    }
+    kcr_model_reset(work->model, 1u);
+    kcr_range_start(&range, KCR_ROLE_DECODE, work->bytes, length);
+    kcr_context_code(&tower, work->values, &source, work->model, &range);
+    kcr_tower_lower(&tower, work->values, work->line);
+    for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+    {
+        if (work->values[i] != work->original[i])
+        {
+            return 0ULL;
+        }
+    }
+    return length;
+}
 
 // One series' row: its slices, rows and columns and its raw bytes. Each slice is a frame of its own. The row sums F1,
 // F2 by level and the arithmetic code over the slices, and each slice reads back sample for sample. A series is its folder in the zip, the series' UID. 0, or the exit code of the failure
@@ -1751,7 +1798,7 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         return 2;
     }
     const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
-    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, bytes};
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, bytes};
     for (unsigned long long slice = 0ULL; slice < slices; slice += 1ULL)
     {
         const unsigned char *at = &work->volume[slice * pixels * 2ULL];
@@ -1789,6 +1836,15 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         series.heads += one.heads;
         series.code_bits += one.bits;
         series.code_bytes += (one.bits + 7ULL) / 8ULL;
+        const unsigned long long kcr = exact_dicom_kcr(work, rows, columns);
+        if (kcr == 0ULL)
+        {
+            exact_frames_say("exact_counts: kcr refuses a slice or it does not read back: ");
+            exact_frames_say(member);
+            exact_frames_say("\n");
+            return 1;
+        }
+        series.kcr_bytes += kcr;
     }
     exact_frames_say(member);
     exact_frames_say("\t");
@@ -1799,10 +1855,10 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
     exact_frames_number(columns);
     exact_frames_say(is_signed ? "\tsigned\t" : "\tunsigned\t");
     exact_frames_number(bytes);
-    const unsigned long long columns_out[7] = {series.f1.bits,  series.f1.count_bits, series.f2.bits,
+    const unsigned long long columns_out[8] = {series.f1.bits,  series.f1.count_bits, series.f2.bits,
                                                series.f2.count_bits, series.heads,   series.code_bits,
-                                               series.code_bytes};
-    for (unsigned int part = 0u; part < 7u; part += 1u)
+                                               series.code_bytes,    series.kcr_bytes};
+    for (unsigned int part = 0u; part < 8u; part += 1u)
     {
         exact_frames_say("\t");
         exact_frames_number(columns_out[part]);
@@ -1815,6 +1871,7 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
     totals->heads += series.heads;
     totals->code_bits += series.code_bits;
     totals->code_bytes += series.code_bytes;
+    totals->kcr_bytes += series.kcr_bytes;
     totals->raw += bytes;
     return 0;
 }
@@ -1848,11 +1905,12 @@ static int exact_frames_dicom(char **argv)
         EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
     work.arith.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
                                                                    EXACT_FRAMES_PLACE, 0);
+    work.model = (KcrModel *)platform_cell_taken(sizeof(KcrModel), EXACT_FRAMES_PLACE, 0);
     unsigned long long got = 0ULL;
     int status = 0;
     if ((list == 0) || (work.volume == 0) || (work.values == 0) || (work.original == 0) || (work.line == 0) ||
         (work.index == 0) || (work.bytes == 0) || (work.arith.counts == 0) || (work.arith.arith == 0) ||
-        (work.arith.symbols == 0) || (work.arith.histogram == 0) || (work.arith.decoded == 0) ||
+        (work.arith.symbols == 0) || (work.arith.histogram == 0) || (work.arith.decoded == 0) || (work.model == 0) ||
         !platform_file_read(argv[3], list, list_bytes, &got) || (got != list_bytes))
     {
         exact_frames_say("exact_counts: the list or the work does not fit\n");
@@ -1868,14 +1926,14 @@ static int exact_frames_dicom(char **argv)
     tools.read = exact_dicom_read;
     tools.size = exact_dicom_size;
     tools.each = 0;
-    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL};
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long series = 0ULL;
     unsigned long long failed = 0ULL;
     if (status == 0)
     {
         list[list_bytes] = '\0';
         exact_frames_say("series\tslices\trows\tcolumns\tsign\traw bytes\tF1\tF1 counts\tF2 by level\tF2 counts"
-                         "\theads\tcode bits\tcode bytes\n");
+                         "\theads\tcode bits\tcode bytes\tkcr bytes\n");
     }
     // a series that fails names its error and counts, and the rest still run: the totals hold the series that passed
     for (unsigned long long at = 0ULL; (status == 0) && (at < list_bytes);)
@@ -1908,10 +1966,10 @@ static int exact_frames_dicom(char **argv)
         exact_frames_number(series);
         exact_frames_say("\t\t\t\t");
         exact_frames_number(totals.raw);
-        const unsigned long long columns_out[7] = {totals.f1.bits,  totals.f1.count_bits, totals.f2.bits,
+        const unsigned long long columns_out[8] = {totals.f1.bits,  totals.f1.count_bits, totals.f2.bits,
                                                    totals.f2.count_bits, totals.heads,   totals.code_bits,
-                                                   totals.code_bytes};
-        for (unsigned int part = 0u; part < 7u; part += 1u)
+                                                   totals.code_bytes,    totals.kcr_bytes};
+        for (unsigned int part = 0u; part < 8u; part += 1u)
         {
             exact_frames_say("\t");
             exact_frames_number(columns_out[part]);
@@ -1920,6 +1978,7 @@ static int exact_frames_dicom(char **argv)
     }
     exact_counts_close(work.arith.counts);
     exact_arith_close(work.arith.arith);
+    platform_cell_released(work.model, EXACT_FRAMES_PLACE);
     platform_cell_released(work.arith.decoded, EXACT_FRAMES_PLACE);
     platform_cell_released(work.arith.histogram, EXACT_FRAMES_PLACE);
     platform_cell_released(work.arith.symbols, EXACT_FRAMES_PLACE);
