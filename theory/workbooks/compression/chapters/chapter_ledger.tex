@@ -549,15 +549,17 @@ the neighbor's squares against the time's & the same & 10 times the sum of the s
 \end{longtable}
 }
 
-\section{\texorpdfstring{F5 of HeLa, C0 by signal level}{F5 of HeLa, C0 by signal level}}
+\section{\texorpdfstring{C0 of HeLa by pixel level}{C0 of HeLa by pixel level}}
 
-The program is exact\_\allowbreak{}counts fifth, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. F5 is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
+The program is exact\_\allowbreak{}counts fifth, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. C0 by pixel level is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
+
+This is not F5. F5 is the code length under the category functionals, and the tree holds no functional (the table's order of work, step 3). The grouping by pixel level takes no functional.
 
 {\scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1411\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1033\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1553\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1602\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1460\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1198\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1743\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1390\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1021\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1649\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1593\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1445\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1182\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1720\linewidth-2\tabcolsep\relax}}
 \toprule
-bits, frames 1 to 91 & levels & F5 & F5 counts & model & model counts & F2 by level, the same frames \\
+bits, frames 1 to 91 & levels & C0 by pixel level & its counts & model & model counts & F2 by level, the same frames \\
 \midrule
 \endhead
 sequence 01 & 44,402 & 392,135,909 & 63,168,222 & 9,940,424 & 636,540 & 374,892,321 \\
@@ -568,13 +570,13 @@ sequence 02 & 66,020 & 456,526,478 & 146,661,134 & 11,467,681 & 561,636 & 420,14
 
 {\footnotesize
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1963\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1529\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3070\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3438\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1958\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1531\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3068\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3442\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles \\
 \midrule
 \endhead
-F5 with each pixel's level as the sum of its samples & the 182 frames & 17,243,588 and 36,385,696 bits over F2 by level, before F5's counts and the model & measured: a level of one pixel over time holds the fixed pattern and the shot level, and none of the structure of the cells that move; the lifting transform takes that structure, and F5 by this level does not \\
-F5's counts against F2's & the same & 63,168,222 and 146,661,134 bits over 44,402 and 66,020 levels, against 5,413,938 and 6,105,668 over F2's levels & measured: each level states its own counts, and a group of few pixels pays for its span \\
+C0 with each pixel's level as the sum of its samples & the 182 frames & 17,243,588 and 36,385,696 bits over F2 by level, before its counts and the model & measured: a level of one pixel over time holds the fixed pattern and the shot level, and none of the structure of the cells that move; the lifting transform takes that structure, and C0 by this level does not \\
+its counts against F2's & the same & 63,168,222 and 146,661,134 bits over 44,402 and 66,020 levels, against 5,413,938 and 6,105,668 over F2's levels & measured: each level states its own counts, and a group of few pixels pays for its span \\
 \bottomrule
 \end{longtable}
 }
@@ -690,13 +692,13 @@ the series of 24 × 640 × 640 & 24 & 640 × 640 & signed & 19,660,800 & 110,588
 
 {\footnotesize
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1974\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1557\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3305\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3164\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1994\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1569\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3340\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3097\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles \\
 \midrule
 \endhead
 the raw bytes against the table & the 15 test series & 599,191,552, the table's row; the two single series are the table's 62,668,800 and 19,660,800 & measured: the zip and DICOM modules read the set the table measured \\
-F2 by level with its counts against the stored set & the same & 1,382,981,939 bits, 172,872,743 bytes, 19,147,529 bytes under the 192,020,272 that the table gives the stored set & measured: a coder of F2's class, coding each slice alone, takes 19,147,529 bytes fewer than the stored files; those also hold their hash trees, 5.4\% of a knee file by the table \\
+F2 by level with its counts against the stored set & the same & 1,382,981,939 bits, 172,872,743 bytes, 19,147,529 bytes under the 192,020,272 that the table gives the stored set & measured: F2 by level is a count, and no coder has run on the set. The count is 19,147,529 bytes under the stored files, which also hold their hash trees \\
 \bottomrule
 \end{longtable}
 }
