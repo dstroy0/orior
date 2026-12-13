@@ -123,7 +123,7 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built PORTABLE_WORDS "${PORTABLE_SOURCES[@]}" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 # every load, draw and read is a job on the device's tessera daemon, built beside the binary
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

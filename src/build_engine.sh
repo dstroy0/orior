@@ -146,7 +146,7 @@ C_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RU
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 # The library gives the process that loads it the call that declares the bytes of the pool of the device

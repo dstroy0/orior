@@ -103,7 +103,7 @@ for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ..
         [ -f "$source" ] && PORTABLE+=("$source")
     done
 done
-for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}; do
+for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
     PORTABLE+=("$EXACT_ROOT/$name.c")
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through

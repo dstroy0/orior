@@ -77,7 +77,7 @@ set(ORIOR_EXACT_PORTABLE_SOURCES ${ORIOR_ROOT}/includes/exact_types/integers/exa
     ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_limbs.c ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_multiply.c
     ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_divide.c ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_gcd.c
     ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_decimal.c ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_hash.c
-    ${ORIOR_ROOT}/includes/exact_types/integers/arm.c)
+    ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_line.c ${ORIOR_ROOT}/includes/exact_types/integers/arm.c)
 add_library(orior_exact_portable STATIC ${ORIOR_EXACT_PORTABLE_SOURCES})
 target_include_directories(orior_exact_portable PUBLIC ${ORIOR_ROOT}/includes/exact_types/integers)
 target_link_libraries(orior_exact_portable PUBLIC orior_platform_library)

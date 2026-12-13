@@ -194,7 +194,7 @@ for source in "$TOP/includes/codecs/inflate"/*.c; do
 done
 SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/codecs/zip/zip_crc.c")
 # the exact integers that the palette places its colors with
-for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c; do
+for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
     SOURCES+=("$source")
 done
 

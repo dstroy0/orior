@@ -312,12 +312,7 @@ typedef struct
     NoiseWide s2_squared;
 } NoiseMomentCell;
 
-extern "C" void noise_line_sums_zero(NoiseLineSums *sums);
-
 int noise_exact_add_product(OriorExactInteger *sum, const OriorExactInteger *left, const OriorExactInteger *right);
-
-extern "C" long noise_line_fit(const NoiseLineSums *sums, unsigned long long level_scale,
-                               unsigned long long measurement_scale, NoiseLine *line, EngineError *error);
 
 // A signed sum 128 bits wide, stored as its raised and lowered parts
 typedef struct

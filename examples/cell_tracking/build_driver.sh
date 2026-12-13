@@ -153,7 +153,7 @@ shared_objects_built PORTABLE_WORDS "${EXACT_TYPES_PLATFORM[@]}" || exit 1
 PLATFORM_OBJECTS=("${SHARED_OBJECTS[@]}")
 shared_objects_built PORTABLE_WORDS "${PORTABLE_SOURCES[@]}" || exit 1
 PORTABLE_OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 
 # Every run of the driver is a job on the device's tessera daemon. The client goes into the driver. The script builds

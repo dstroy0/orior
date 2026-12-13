@@ -184,41 +184,8 @@ extern "C"
     long noise_moments_volume(const unsigned short *volume, const unsigned long long extent[4],
                               long long cumulants[NOISE_MOMENT_CUMULANTS], EngineError *error);
 
-    // The line over the level (build plan item 38): the least-squares line through points, each weighted by a count.
-    // The struct stores it as three exact integers over one denominator. `count` points sit at an integer place, and
-    // their measurements sum to `total`. A level is a place over level_scale, and a measurement is the share of a total
-    // over measurement_scale. The sums are `N = sum of counts`, `A = sum of count place` and
-    // `B = sum of count place^2`. Also `T = sum of totals` and `C = sum of place total`.
-    //
-    // With these sums, the line is
-    //   `slope = level_scale (N C - A T) / D`, `intercept = (T B - A C) / D`, `D = measurement_scale (N B - A^2)`
-    // in measurements per level and in measurements at level 0.
-    typedef struct
-    {
-        OriorExactInteger samples;
-        OriorExactInteger along;
-        OriorExactInteger along_square;
-        OriorExactInteger measured;
-        OriorExactInteger cross;
-    } NoiseLineSums;
-
-    typedef struct
-    {
-        OriorExactInteger slope;
-        OriorExactInteger intercept;
-        OriorExactInteger denominator;
-    } NoiseLine;
-
-    void noise_line_sums_zero(NoiseLineSums *sums);
-
-    // `count` points at `place` whose measurements sum to `total`. An error leaves the sums as they are
-    long noise_line_sums_add(NoiseLineSums *sums, unsigned long long count, unsigned long long place,
-                             const OriorExactInteger *total, EngineError *error);
-
-    // errors where the places do not span two levels (D would be 0) or where a scale is 0. It also errors where a
-    // product passes the width of the exact integer. An error leaves the line as it is
-    long noise_line_fit(const NoiseLineSums *sums, unsigned long long level_scale, unsigned long long measurement_scale,
-                        NoiseLine *line, EngineError *error);
+// The line over the level (build plan item 38) is exact_types' least-squares line, OriorExactLine of
+// orior_exact_line_fit. It runs through points that each carry a count, as three exact integers over one denominator.
 
 // C15, the cumulant ladder, and C19, the single-electron tail (build plan item 38). The quiet static blocks of the
 // moment pass give k-statistics for each block. The call reads them against the level of the voxel over the frames of
@@ -229,7 +196,7 @@ extern "C"
     typedef struct
     {
         // the lines of k2, k3 and k4 against the level
-        NoiseLine cumulant[NOISE_LADDER_ORDERS];
+        OriorExactLine cumulant[NOISE_LADDER_ORDERS];
         unsigned long long blocks;
         unsigned long long left_out;
         // s3 >= s2^2 and s2 s4 >= s3^2, each cross-multiplied over the slopes' positive denominators

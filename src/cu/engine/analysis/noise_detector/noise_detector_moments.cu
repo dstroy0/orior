@@ -384,92 +384,12 @@ extern "C" long noise_moments_volume(const unsigned short *volume, const unsigne
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 
-extern "C" void noise_line_sums_zero(NoiseLineSums *sums)
-{
-    orior_exact_zero(&sums->samples);
-    orior_exact_zero(&sums->along);
-    orior_exact_zero(&sums->along_square);
-    orior_exact_zero(&sums->measured);
-    orior_exact_zero(&sums->cross);
-}
-
 // sum gains left times right, exactly
 int noise_exact_add_product(OriorExactInteger *sum, const OriorExactInteger *left, const OriorExactInteger *right)
 {
     OriorExactInteger product;
     return (orior_exact_multiply(left, right, &product) == ORIOR_EXACT_OK) &&
            (orior_exact_add(sum, &product, sum) == ORIOR_EXACT_OK);
-}
-
-extern "C" long noise_line_sums_add(NoiseLineSums *sums, unsigned long long count, unsigned long long place,
-                                    const OriorExactInteger *total, EngineError *error)
-{
-    if (error == NULL)
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    if (!NOISE_DETECTOR_CHECK((sums != NULL) && (total != NULL), sums, error, ENGINE_ERROR_REQUEST))
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    NoiseLineSums gained = *sums;
-    OriorExactInteger number;
-    OriorExactInteger level;
-    OriorExactInteger weighted;
-    noise_exact_word(&number, count);
-    noise_exact_word(&level, place);
-    const int ok = (orior_exact_add(&gained.samples, &number, &gained.samples) == ORIOR_EXACT_OK) &&
-                   (orior_exact_multiply(&number, &level, &weighted) == ORIOR_EXACT_OK) &&
-                   (orior_exact_add(&gained.along, &weighted, &gained.along) == ORIOR_EXACT_OK) &&
-                   noise_exact_add_product(&gained.along_square, &weighted, &level) &&
-                   (orior_exact_add(&gained.measured, total, &gained.measured) == ORIOR_EXACT_OK) &&
-                   noise_exact_add_product(&gained.cross, &level, total);
-    if (!NOISE_DETECTOR_CHECK(ok, sums, error, ENGINE_ERROR_RESOURCE))
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    *sums = gained;
-    return 0L;
-}
-
-extern "C" long noise_line_fit(const NoiseLineSums *sums, unsigned long long level_scale,
-                               unsigned long long measurement_scale, NoiseLine *line, EngineError *error)
-{
-    if (error == NULL)
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    if (!NOISE_DETECTOR_CHECK((sums != NULL) && (line != NULL) && (level_scale != 0ULL) && (measurement_scale != 0ULL),
-                              sums, error, ENGINE_ERROR_REQUEST))
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    OriorExactInteger left;
-    OriorExactInteger right;
-    OriorExactInteger scale;
-    NoiseLine fitted;
-    // N B - A^2 is positive exactly where the places span two levels, by Cauchy-Schwarz over the counts
-    const int formed = (orior_exact_multiply(&sums->samples, &sums->along_square, &left) == ORIOR_EXACT_OK) &&
-                       (orior_exact_multiply(&sums->along, &sums->along, &right) == ORIOR_EXACT_OK) &&
-                       (orior_exact_subtract(&left, &right, &fitted.denominator) == ORIOR_EXACT_OK);
-    const int spanned = (formed == 0) || (fitted.denominator.sign > 0);
-    noise_exact_word(&scale, level_scale);
-    int ok = formed && spanned && (orior_exact_multiply(&sums->samples, &sums->cross, &left) == ORIOR_EXACT_OK) &&
-             (orior_exact_multiply(&sums->along, &sums->measured, &right) == ORIOR_EXACT_OK) &&
-             (orior_exact_subtract(&left, &right, &fitted.slope) == ORIOR_EXACT_OK) &&
-             (orior_exact_multiply(&fitted.slope, &scale, &fitted.slope) == ORIOR_EXACT_OK) &&
-             (orior_exact_multiply(&sums->measured, &sums->along_square, &left) == ORIOR_EXACT_OK) &&
-             (orior_exact_multiply(&sums->along, &sums->cross, &right) == ORIOR_EXACT_OK) &&
-             (orior_exact_subtract(&left, &right, &fitted.intercept) == ORIOR_EXACT_OK);
-    noise_exact_word(&scale, measurement_scale);
-    ok = ok && (orior_exact_multiply(&fitted.denominator, &scale, &fitted.denominator) == ORIOR_EXACT_OK);
-    if (!NOISE_DETECTOR_CHECK(spanned, sums, error, ENGINE_ERROR_REQUEST) ||
-        !NOISE_DETECTOR_CHECK(ok, sums, error, ENGINE_ERROR_RESOURCE))
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
-    *line = fitted;
-    return 0L;
 }
 
 // sum gains left times right: the 64 by 64 bit product as four 32 by 32 bit parts, each below 2^64
