@@ -52,8 +52,10 @@ done < "$OBJECTS_LIST"
 source "$TOP/includes/exact_types/exact_types.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }
-# the process stage of the platform: main, which calls program_main. The engine holds the rest of the platform
-exact_types_compile "$PLATFORM_TOP/platform_process.c" || exit 1
+# the process stage of the platform: main, which calls program_main. A program of Linux with no C library also takes
+# its own start and the memory calls that a compiler emits (PLATFORM_LINUX_PROGRAM). The engine holds the rest
+exact_types_compile "$PLATFORM_TOP/platform_process.c" \
+    "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
 PROCESS_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
