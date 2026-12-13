@@ -99,13 +99,13 @@ extern "C" long long stack_file_read(const EngineFileRange *range)
     int ok =
         (file != INVALID_HANDLE_VALUE) && (buffer != NULL) && (SetFilePointerEx(file, seek, NULL, FILE_BEGIN) != 0);
 #else
-    int descriptor = kernel_open(range->path, KERNEL_O_RDONLY | O_DIRECT, 0u);
+    int descriptor = kernel_open(range->path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u);
     if (descriptor < 0)
     {
         descriptor = kernel_open(range->path, KERNEL_O_RDONLY, 0u);
         if (descriptor >= 0)
         {
-            (void)posix_fadvise(descriptor, 0, 0, POSIX_FADV_DONTNEED);
+            (void)kernel_fadvise(descriptor, 0, 0, KERNEL_FADV_DONTNEED);
         }
     }
     // pages of the system, as VirtualAlloc gives them on Windows: a page start meets the alignment of a direct read
@@ -173,13 +173,13 @@ extern "C" int stack_read_uncached(const char *path, unsigned long long lanes, u
     int ok = (file != INVALID_HANDLE_VALUE) && (buffer != NULL) && (GetFileSizeEx(file, &size) != 0) &&
              ((unsigned long long)size.QuadPart == last);
 #else
-    int descriptor = kernel_open(path, KERNEL_O_RDONLY | O_DIRECT, 0u);
+    int descriptor = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u);
     if (descriptor < 0)
     {
         descriptor = kernel_open(path, KERNEL_O_RDONLY, 0u);
         if (descriptor >= 0)
         {
-            (void)posix_fadvise(descriptor, 0, 0, POSIX_FADV_DONTNEED);
+            (void)kernel_fadvise(descriptor, 0, 0, KERNEL_FADV_DONTNEED);
         }
     }
     KernelFacts status;

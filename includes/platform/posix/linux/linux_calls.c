@@ -204,6 +204,13 @@ int kernel_flock(int descriptor, int operation)
     return linux_answered_int(linux_call2(LINUX_CALL_FLOCK, (long)descriptor, (long)operation));
 }
 
+int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice)
+{
+    // Explicit casts carry the words of the call as the words of the instruction
+    return linux_answered_int(
+        linux_call4(LINUX_CALL_FADVISE64, (long)descriptor, (long)at, (long)length, (long)advice));
+}
+
 // the facts of a file as statx lays them, for the fields that the platform reads
 typedef struct
 {

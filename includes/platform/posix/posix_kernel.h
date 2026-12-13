@@ -146,9 +146,11 @@ void kernel_error_set(int number);
 #define KERNEL_O_PATH 010000000
 #if defined(__aarch64__)
 #define KERNEL_O_DIRECTORY 040000
+#define KERNEL_O_DIRECT 0200000
 #define KERNEL_O_NOFOLLOW 0100000
 #else
 #define KERNEL_O_DIRECTORY 0200000
+#define KERNEL_O_DIRECT 040000
 #define KERNEL_O_NOFOLLOW 0400000
 #endif
 #define KERNEL_F_DUPFD_CLOEXEC 1030
@@ -158,6 +160,8 @@ void kernel_error_set(int number);
 #define KERNEL_AT_SYMLINK_NOFOLLOW 0x100
 #define KERNEL_AT_REMOVEDIR 0x200
 #define KERNEL_AT_EMPTY_PATH 0x1000
+// the advice of fadvise that the pages of a range are no longer needed, as include/uapi/linux/fadvise.h numbers it
+#define KERNEL_FADV_DONTNEED 4
 #elif defined(__APPLE__)
 #define KERNEL_O_RDONLY 0
 #define KERNEL_O_WRONLY 1
@@ -171,6 +175,9 @@ void kernel_error_set(int number);
 #define KERNEL_O_DIRECTORY 0x100000
 #define KERNEL_O_NOFOLLOW 0x100
 #define KERNEL_O_CLOEXEC 0x1000000
+// macOS has no direct read by a flag of open, and kernel_fadvise takes no advice there
+#define KERNEL_O_DIRECT 0
+#define KERNEL_FADV_DONTNEED 4
 #define KERNEL_F_DUPFD_CLOEXEC 67
 #define KERNEL_AT_FDCWD (-2)
 #define KERNEL_AT_SYMLINK_NOFOLLOW 0x20
@@ -234,6 +241,8 @@ int kernel_dup2(int descriptor, int target);
 int kernel_pipe2(int ends[2], int flags);
 int kernel_ftruncate(int descriptor, kernel_offset length);
 int kernel_flock(int descriptor, int operation);
+// advice on the pages of a range of a file: 0, or the error. The advice is a hint, and a kernel may take none
+int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice);
 int kernel_fstat(int descriptor, KernelFacts *facts);
 int kernel_stat(const char *path, KernelFacts *facts);
 int kernel_lstat(const char *path, KernelFacts *facts);
