@@ -14,7 +14,8 @@
 # The swap puts two strokes of the base order of a glyph in the place of each other.
 #
 # The replace puts each glyph block of a file of blocks in the place of the block of the same name. A block with no
-# match goes in at the end. Then each component goes in before the first block that uses it.
+# match goes in at the end. A component that the old block used and that nothing uses now goes out of the font.
+# Then each component goes in before the first block that uses it.
 #
 # The edit gives pieces new kinds and points in the frame of their glyph, and glyphs new base orders. A component
 # of one use that an edit takes past the frame of the fit then takes a place that holds each of its points.
@@ -443,17 +444,45 @@ def edit(path, edits):
     return report
 
 
+def uses_of(item):
+    return {line.split()[1] for line in item["lines"] if line.split()[:1] == ["use"]}
+
+
+def unused_dropped(items, names):
+    # Take out each of the named components that no glyph, component or form uses. A component that only a dropped
+    # component used is then dropped too.
+    dropped = 0
+    while names:
+        used = set()
+        for item in items:
+            inner = item["items"] if item["kind"] == "layer" else [item]
+            for one in inner:
+                if one["kind"] in ("glyph", "form"):
+                    used |= uses_of(one)
+        gone = [at for at, item in enumerate(items) if item["kind"] == "glyph" and item["name"] in names
+                and item["name"] not in used and len(item["lines"][0].split()) == 2]
+        names = set()
+        for at in reversed(gone):
+            names |= uses_of(items[at])
+            del items[at]
+            dropped += 1
+    return dropped
+
+
 def replace(target, blocks):
     items = font_file.items_of(target)
     new = [item for item in font_file.items_of(blocks) if item["kind"] == "glyph"]
     place = {item["name"]: at for at, item in enumerate(items) if item["kind"] == "glyph"}
     added = 0
+    left = set()
     for block in new:
         if block["name"] in place:
+            left |= uses_of(items[place[block["name"]]])
             items[place[block["name"]]] = block
         else:
             items.append(block)
             added += 1
+    dropped = unused_dropped(items, left)
     font_file.used_first(items)
     open(target, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
-    return len(new) - added, added
+    return len(new) - added, added, dropped
