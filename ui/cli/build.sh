@@ -183,8 +183,9 @@ SOURCES+=("$TOP/includes/codecs/ed25519/ed25519.c" "$TOP/includes/codecs/sha512/
 for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
-# the lattice coder of the engine's host path: the suites of includes/codecs/kcr link it from here
-for source in "$TOP/includes/codecs/kcr"/*.c; do
+# the engine's context coder and its tower on the host: the suites of the engine's compression and tower link them
+# from here
+for source in "$TOP/src/cu/engine/analysis/compression"/kcr_*.c "$TOP/src/cu/engine/analysis/tower/tower_host.c"; do
     SOURCES+=("$source")
 done
 # the read of a PNG image, which a theme shows behind the window's editor. Its data comes through the inflate, and the

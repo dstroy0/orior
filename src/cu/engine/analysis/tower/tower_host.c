@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tower_host.c: the plan of the tower's floors, and its lift and lower on the host. The step is tower_lifting.h's, the
-// one that the device's kernels run, in the order of tower_lift and tower_lower. Thus a host with no device gives the
-// engine's coefficients, and no second transform exists
+// tower_host.c: the plan of the tower's floors, its subbands, and its lift and lower on the host. The 5/3 step is
+// tower_lifting.h's, the one that the device's kernels run, in the order of tower_lift and tower_lower. Thus a host
+// with no device gives the engine's coefficients, and no second transform exists. The host also lifts by a ruleset of
+// TowerLiftingStep, which the device does not
 #include "tower.h"
 #include "tower_lifting.h"
 
@@ -34,12 +35,174 @@ void tower_floors(const unsigned long long *extent, TowerFloors *floors)
     }
 }
 
-long tower_host_lift(const unsigned long long extent[4], int *values, int *scratch, unsigned int *floors)
+unsigned int tower_split(const unsigned long long extent[4])
+{
+    unsigned int mask = 0u;
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        if (extent[axis] >= 2ULL)
+        {
+            mask |= 1u << axis;
+        }
+    }
+    return mask;
+}
+
+void tower_subband(const unsigned long long extent[4], unsigned int split, unsigned int high,
+                   unsigned long long origin[4], unsigned long long size[4])
+{
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        const unsigned int bit = 1u << axis;
+        if ((split & bit) == 0u)
+        {
+            origin[axis] = 0ULL;
+            size[axis] = extent[axis];
+        }
+        else if ((high & bit) != 0u)
+        {
+            origin[axis] = (extent[axis] + 1ULL) / 2ULL;
+            size[axis] = extent[axis] / 2ULL;
+        }
+        else
+        {
+            origin[axis] = 0ULL;
+            size[axis] = (extent[axis] + 1ULL) / 2ULL;
+        }
+    }
+}
+
+const TowerLiftingStep TOWER_RULESET_97M[2] = {
+    {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
+    {TOWER_BAND_LOW, 1, 2u, {-1, 0, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, 2u, 2u}};
+
+const TowerLiftingStep TOWER_RULESET_137[2] = {
+    {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
+    {TOWER_BAND_LOW, 1, 4u, {-2, -1, 0, 1, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 16u, 5u}};
+
+// One line by `rules`. Forward, the evens go to the lows and the odds to the highs in `out`, and each step runs in
+// order. Inverse, the bands in `in` take each step back, the last first, and interleave into `out`. An index past
+// either end of the other band reads that end. 1, or 0 where a forward step takes a coefficient to the limit
+static unsigned int tower_host_line(const TowerLiftingStep *rules, unsigned int rule_count, int *in, int *out,
+                                    unsigned long long length, int forward)
+{
+    const unsigned long long lows = (length + 1ULL) / 2ULL;
+    const unsigned long long highs = length / 2ULL;
+    int *low = (forward != 0) ? out : in;
+    int *high = low + lows;
+    unsigned int inside = 1u;
+    if (forward != 0)
+    {
+        for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
+        {
+            low[i] = in[2ULL * i];
+        }
+        for (unsigned long long j = 0ULL; j < highs; j += 1ULL)
+        {
+            high[j] = in[(2ULL * j) + 1ULL];
+        }
+    }
+    for (unsigned int listed = 0u; listed < rule_count; listed += 1u)
+    {
+        const unsigned int index = (forward != 0) ? listed : (rule_count - 1u - listed);
+        const TowerLiftingStep *rule = &rules[index];
+        int *target = (rule->target == TOWER_BAND_LOW) ? low : high;
+        const int *other = (rule->target == TOWER_BAND_LOW) ? high : low;
+        const long long target_count = (long long)((rule->target == TOWER_BAND_LOW) ? lows : highs);
+        const long long other_count = (long long)((rule->target == TOWER_BAND_LOW) ? highs : lows);
+        const long long sign = (forward != 0) ? (long long)rule->sign : -(long long)rule->sign;
+        for (long long at = 0LL; (other_count > 0LL) && (at < target_count); at += 1LL)
+        {
+            long long sum = (long long)rule->rounding;
+            for (unsigned int tap = 0u; tap < rule->taps; tap += 1u)
+            {
+                long long read = at + rule->offset[tap];
+                read = (read < 0LL) ? 0LL : ((read >= other_count) ? (other_count - 1LL) : read);
+                sum += (long long)rule->weight[tap] * (long long)other[read];
+            }
+            const long long moved = (long long)target[at] + (sign * tower_floor_shift(sum, rule->shift));
+            inside &= ((moved < ENGINE_COEFFICIENT_LIMIT) && (moved > -ENGINE_COEFFICIENT_LIMIT)) ? 1u : 0u;
+            target[at] = (int)moved;
+        }
+    }
+    if (forward == 0)
+    {
+        for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
+        {
+            out[2ULL * i] = low[i];
+        }
+        for (unsigned long long j = 0ULL; j < highs; j += 1ULL)
+        {
+            out[(2ULL * j) + 1ULL] = high[j];
+        }
+    }
+    return inside;
+}
+
+// Every line of the step's region along its axis by `rules`, gathered into `line`, stepped into the room after it,
+// and scattered back. 1, or 0 where a forward step reached the limit on any line
+static unsigned int tower_host_axis(const TowerLiftingStep *rules, unsigned int rule_count, const TowerStep *step,
+                                    int *values, int *line, int forward)
+{
+    unsigned int inside = 1u;
+    const unsigned long long length = step->extent[step->axis];
+    const unsigned long long stride = step->stride[step->axis];
+    int *stepped = line + length;
+    unsigned long long span[4];
+    for (unsigned int other = 0u; other < 4u; other += 1u)
+    {
+        span[other] = (other == step->axis) ? 1ULL : step->extent[other];
+    }
+    for (unsigned long long t = 0ULL; t < span[0]; t += 1ULL)
+    {
+        for (unsigned long long z = 0ULL; z < span[1]; z += 1ULL)
+        {
+            for (unsigned long long y = 0ULL; y < span[2]; y += 1ULL)
+            {
+                for (unsigned long long x = 0ULL; x < span[3]; x += 1ULL)
+                {
+                    const unsigned long long base = (t * step->stride[0]) + (z * step->stride[1]) +
+                                                    (y * step->stride[2]) + (x * step->stride[3]);
+                    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+                    {
+                        line[at] = values[base + (at * stride)];
+                    }
+                    if (rules != 0)
+                    {
+                        inside &= tower_host_line(rules, rule_count, line, stepped, length, forward);
+                    }
+                    else
+                    {
+                        // the 5/3 of the device's kernels, value by value along the gathered line
+                        for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+                        {
+                            const long long value = (forward != 0) ? tower_forward_at(line, 0ULL, 1ULL, length, at)
+                                                                   : tower_inverse_at(line, 0ULL, 1ULL, length, at);
+                            inside &= ((value < ENGINE_COEFFICIENT_LIMIT) && (value > -ENGINE_COEFFICIENT_LIMIT))
+                                          ? 1u
+                                          : 0u;
+                            stepped[at] = (int)value;
+                        }
+                    }
+                    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+                    {
+                        values[base + (at * stride)] = stepped[at];
+                    }
+                }
+            }
+        }
+    }
+    return inside;
+}
+
+long tower_host_lift_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
+                        unsigned int floors_max, int *values, int *scratch, unsigned int *floors)
 {
     TowerFloors plan;
     tower_floors(extent, &plan);
+    plan.count = (floors_max < plan.count) ? floors_max : plan.count;
     unsigned int overflow = 0u;
-    for (unsigned int level = 0u; level < plan.count; level += 1u)
+    for (unsigned int level = 0u; (level < plan.count) && (overflow == 0u); level += 1u)
     {
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
@@ -49,18 +212,19 @@ long tower_host_lift(const unsigned long long extent[4], int *values, int *scrat
                 continue;
             }
             step.axis = axis;
-            tower_forward_span(values, scratch, step, &overflow, 0ULL, 1ULL);
-            tower_copy_span(scratch, values, step, 0ULL, 1ULL);
+            overflow |= (tower_host_axis(rules, rule_count, &step, values, scratch, 1) == 0u) ? 1u : 0u;
         }
     }
     *floors = plan.count;
     return (overflow == 0u) ? 0L : TOWER_ERROR;
 }
 
-long tower_host_lower(const unsigned long long extent[4], int *values, int *scratch)
+long tower_host_lower_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
+                         unsigned int floors_max, int *values, int *scratch)
 {
     TowerFloors plan;
     tower_floors(extent, &plan);
+    plan.count = (floors_max < plan.count) ? floors_max : plan.count;
     for (unsigned int level = plan.count; level > 0u; level -= 1u)
     {
         for (unsigned int axis = 4u; axis > 0u; axis -= 1u)
@@ -71,9 +235,18 @@ long tower_host_lower(const unsigned long long extent[4], int *values, int *scra
                 continue;
             }
             step.axis = axis - 1u;
-            tower_inverse_span(values, scratch, step, 0ULL, 1ULL);
-            tower_copy_span(scratch, values, step, 0ULL, 1ULL);
+            (void)tower_host_axis(rules, rule_count, &step, values, scratch, 0);
         }
     }
     return 0L;
+}
+
+long tower_host_lift(const unsigned long long extent[4], int *values, int *scratch, unsigned int *floors)
+{
+    return tower_host_lift_by(extent, 0, 0u, TOWER_FLOORS_MAX, values, scratch, floors);
+}
+
+long tower_host_lower(const unsigned long long extent[4], int *values, int *scratch)
+{
+    return tower_host_lower_by(extent, 0, 0u, TOWER_FLOORS_MAX, values, scratch);
 }

@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_kcr_context.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/codecs/kcr/kcr_context.c
-#include "includes/codecs/kcr/kcr_internal.h"
+// src/cu/engine/analysis/compression/kcr_context.c
+#include "src/cu/engine/analysis/compression/kcr_internal.h"
 #include "unity.h"
 
 #define CONTEXT_TEST_VALUES 4096u
-#define CONTEXT_TEST_LINE 256u
 #define CONTEXT_TEST_BYTES (CONTEXT_TEST_VALUES * 8u)
 
 static KcrModel s_encoder;
@@ -16,19 +15,20 @@ static int s_original[CONTEXT_TEST_VALUES];
 static int s_lifted[CONTEXT_TEST_VALUES];
 static int s_previous[CONTEXT_TEST_VALUES];
 static int s_decoded[CONTEXT_TEST_VALUES];
-static int s_line[CONTEXT_TEST_LINE];
+// the scratch of the tower, as many ints as the largest lattice
+static int s_scratch[CONTEXT_TEST_VALUES];
 static unsigned char s_bytes[CONTEXT_TEST_BYTES];
 static unsigned long long s_state;
 // the floors that context_round_trip caps its tower at; setUp leaves every floor
 static unsigned int s_floors;
 // the wavelet that context_round_trip lifts by; setUp gives the 5/3
-static unsigned int s_ruleset;
+static const TowerLiftingStep *s_rules;
 
 void setUp(void)
 {
     s_state = 0xD1B54A32D192ED03ULL;
     s_floors = 99u;
-    s_ruleset = KCR_RULESET_53;
+    s_rules = 0;
     kcr_model_reset(&s_encoder, 1u);
     kcr_model_reset(&s_decoder, 1u);
 }
@@ -66,26 +66,23 @@ static void context_lattice(const unsigned long long extent[4])
 static unsigned long long context_round_trip(const unsigned long long extent[4], const int *previous)
 {
     const unsigned int count = context_count(extent);
-    KcrTower tower;
-    kcr_tower_plan(extent, &tower);
-    kcr_tower_limit(&tower, s_floors);
-    kcr_tower_ruleset(&tower, s_ruleset);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         s_lifted[at] = s_original[at];
         s_decoded[at] = 0;
     }
-    TEST_ASSERT_EQUAL_INT(1, kcr_tower_lift(&tower, s_lifted, s_line));
+    unsigned int floors = 0u;
+    TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, s_rules, 2u, s_floors, s_lifted, s_scratch, &floors));
     const KcrContextSource source = {previous};
     KcrRange range;
     kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, CONTEXT_TEST_BYTES);
-    kcr_context_code(&tower, s_lifted, &source, &s_encoder, &range);
+    kcr_context_code(extent, floors, s_lifted, &source, &s_encoder, &range);
     const unsigned long long length = kcr_range_finish(&range);
     TEST_ASSERT_EQUAL_INT(0, range.overflow);
     kcr_range_start(&range, KCR_ROLE_DECODE, s_bytes, length);
-    kcr_context_code(&tower, s_decoded, &source, &s_decoder, &range);
+    kcr_context_code(extent, floors, s_decoded, &source, &s_decoder, &range);
     TEST_ASSERT_EQUAL_INT_ARRAY(s_lifted, s_decoded, count);
-    kcr_tower_lower(&tower, s_decoded, s_line);
+    TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower_by(extent, s_rules, 2u, s_floors, s_decoded, s_scratch));
     TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_decoded, count);
     return length;
 }
@@ -196,8 +193,6 @@ void test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds
     }
     context_lattice(extent);
     (void)context_round_trip(extent, s_previous);
-    KcrTower tower;
-    kcr_tower_plan(extent, &tower);
     const KcrContextSource source = {s_previous};
     s_walk.visits = 0u;
     s_walk.placing = 0;
@@ -206,7 +201,7 @@ void test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds
     {
         s_walk.seen[at] = 0u;
     }
-    kcr_context_walk(&tower, s_lifted, &source, context_walk_visit, &s_walk);
+    kcr_context_walk(extent, TOWER_FLOORS_MAX, s_lifted, &source, context_walk_visit, &s_walk);
     TEST_ASSERT_EQUAL_UINT(count, s_walk.visits);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -216,7 +211,7 @@ void test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds
     }
     s_walk.visits = 0u;
     s_walk.placing = 1;
-    kcr_context_walk(&tower, s_decoded, &source, context_walk_visit, &s_walk);
+    kcr_context_walk(extent, TOWER_FLOORS_MAX, s_decoded, &source, context_walk_visit, &s_walk);
     TEST_ASSERT_EQUAL_UINT(0u, s_walk.mismatches);
     TEST_ASSERT_EQUAL_INT_ARRAY(s_lifted, s_decoded, count);
 }
@@ -225,9 +220,10 @@ void test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds
 void test_kcr_context_code_reads_back_a_frame_of_each_ruleset(void)
 {
     const unsigned long long extent[4] = {1ULL, 1ULL, 37ULL, 53ULL};
-    for (unsigned int which = KCR_RULESET_97M; which < KCR_RULESETS; which += 1u)
+    const TowerLiftingStep *rulesets[2] = {TOWER_RULESET_97M, TOWER_RULESET_137};
+    for (unsigned int which = 0u; which < 2u; which += 1u)
     {
-        s_ruleset = which;
+        s_rules = rulesets[which];
         context_lattice(extent);
         TEST_ASSERT_GREATER_THAN_UINT64(0ULL, context_round_trip(extent, 0));
     }

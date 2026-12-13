@@ -24,10 +24,9 @@ static unsigned int kcr_orient(unsigned int high)
     return t | y | x;
 }
 
-static void kcr_band_walk(const KcrTower *tower, const KcrBand *band, int *values, const KcrContextSource *source,
-                          KcrContextVisit visit, void *user)
+static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *band, int *values,
+                          const KcrContextSource *source, KcrContextVisit visit, void *user)
 {
-    const unsigned long long *stride = tower->stride;
     for (unsigned long long t = 0ULL; t < band->size[0]; t += 1ULL)
     {
         for (unsigned long long z = 0ULL; z < band->size[1]; z += 1ULL)
@@ -86,27 +85,32 @@ static void kcr_band_walk(const KcrTower *tower, const KcrBand *band, int *value
     }
 }
 
+
 // The walk of both entry points. The coder's entry passes its visit as a constant, and the compiler can then call
-// it directly in a copy of its own
-static void kcr_tower_walk(const KcrTower *tower, int *values, const KcrContextSource *source, KcrContextVisit visit,
-                           void *user)
+// it directly in a copy of its own. The floors are the engine's tower_floors, capped at the floors lifted
+static void kcr_tower_walk(const unsigned long long extent[4], unsigned int floors, int *values,
+                           const KcrContextSource *source, KcrContextVisit visit, void *user)
 {
+    TowerFloors plan;
+    tower_floors(extent, &plan);
+    plan.count = (floors < plan.count) ? floors : plan.count;
+    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
     // the root: what the last floor leaves, one value where every extent reaches 1
     KcrBand root;
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
         root.origin[axis] = 0ULL;
-        root.size[axis] = (tower->count == 0u) ? tower->extent[axis]
-                                               : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
+        root.size[axis] =
+            (plan.count == 0u) ? extent[axis] : ((plan.step[plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     root.parent_ok = 0;
     root.class_at = ((KCR_LEVEL_CLASSES - 1u) * KCR_ORIENTS);
-    kcr_band_walk(tower, &root, values, source, visit, user);
-    for (unsigned int level = tower->count; level > 0u; level -= 1u)
+    kcr_band_walk(stride, &root, values, source, visit, user);
+    for (unsigned int level = plan.count; level > 0u; level -= 1u)
     {
-        const unsigned long long *extent = tower->floor[level - 1u].extent;
-        const unsigned int split = kcr_tower_split(extent);
-        const unsigned int coarser_split = (level < tower->count) ? kcr_tower_split(tower->floor[level].extent) : 0u;
+        const unsigned long long *floor_extent = plan.step[level - 1u].extent;
+        const unsigned int split = tower_split(floor_extent);
+        const unsigned int coarser_split = (level < plan.count) ? tower_split(plan.step[level].extent) : 0u;
         const unsigned int level_class =
             ((level - 1u) < (KCR_LEVEL_CLASSES - 1u)) ? (level - 1u) : (KCR_LEVEL_CLASSES - 1u);
         for (unsigned int high = 1u; high < 16u; high += 1u)
@@ -117,15 +121,14 @@ static void kcr_tower_walk(const KcrTower *tower, int *values, const KcrContextS
                 continue;
             }
             KcrBand band;
-            kcr_tower_subband(extent, split, high, band.origin, band.size);
-            band.parent_ok = ((level < tower->count) && ((high & ~coarser_split) == 0u)) ? 1 : 0;
+            tower_subband(floor_extent, split, high, band.origin, band.size);
+            band.parent_ok = ((level < plan.count) && ((high & ~coarser_split) == 0u)) ? 1 : 0;
             if (band.parent_ok != 0)
             {
-                kcr_tower_subband(tower->floor[level].extent, coarser_split, high, band.parent_origin,
-                                  band.parent_size);
+                tower_subband(plan.step[level].extent, coarser_split, high, band.parent_origin, band.parent_size);
             }
             band.class_at = (level_class * KCR_ORIENTS) + kcr_orient(high);
-            kcr_band_walk(tower, &band, values, source, visit, user);
+            kcr_band_walk(stride, &band, values, source, visit, user);
         }
     }
 }
@@ -143,15 +146,15 @@ static void kcr_code_visit(void *user, int *values, unsigned long long at, const
     kcr_value_code(code->range, code->model, contexts, &values[at]);
 }
 
-void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource *source, KcrModel *model,
-                      KcrRange *range)
+void kcr_context_code(const unsigned long long extent[4], unsigned int floors, int *values,
+                      const KcrContextSource *source, KcrModel *model, KcrRange *range)
 {
     KcrCodeVisit code = {model, range};
-    kcr_tower_walk(tower, values, source, kcr_code_visit, &code);
+    kcr_tower_walk(extent, floors, values, source, kcr_code_visit, &code);
 }
 
-void kcr_context_walk(const KcrTower *tower, int *values, const KcrContextSource *source, KcrContextVisit visit,
-                      void *user)
+void kcr_context_walk(const unsigned long long extent[4], unsigned int floors, int *values,
+                      const KcrContextSource *source, KcrContextVisit visit, void *user)
 {
-    kcr_tower_walk(tower, values, source, visit, user);
+    kcr_tower_walk(extent, floors, values, source, visit, user);
 }

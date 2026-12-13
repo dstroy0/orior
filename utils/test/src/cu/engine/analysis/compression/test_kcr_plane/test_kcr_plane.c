@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_kcr_plane.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/codecs/kcr/kcr_plane.c
-#include "includes/codecs/kcr/kcr_internal.h"
+// src/cu/engine/analysis/compression/kcr_plane.c
+#include "src/cu/engine/analysis/compression/kcr_internal.h"
 #include "unity.h"
 
 #define PLANE_TEST_WIDTH 64u

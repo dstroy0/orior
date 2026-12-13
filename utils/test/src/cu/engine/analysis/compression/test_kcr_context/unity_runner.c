@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/kcr/kcr_internal.h"
+#include "src/cu/engine/analysis/compression/kcr_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -81,7 +81,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/codecs/kcr/test_kcr_context/test_kcr_context.");
+      UnityPrint("utils/test/src/cu/engine/analysis/compression/test_kcr_context/test_kcr_context.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_context_code_reads_back_a_lifted_frame");
       UNITY_PRINT_EOL();
@@ -102,14 +102,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/codecs/kcr/test_kcr_context/test_kcr_context.c");
-  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 93);
-  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 101);
-  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 116);
-  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 126);
-  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 137);
-  run_test(test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds, "test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds", 187);
-  run_test(test_kcr_context_code_reads_back_a_frame_of_each_ruleset, "test_kcr_context_code_reads_back_a_frame_of_each_ruleset", 225);
+  UnityBegin("utils/test/src/cu/engine/analysis/compression/test_kcr_context/test_kcr_context.c");
+  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 90);
+  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 98);
+  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 113);
+  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 123);
+  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 134);
+  run_test(test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds, "test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds", 184);
+  run_test(test_kcr_context_code_reads_back_a_frame_of_each_ruleset, "test_kcr_context_code_reads_back_a_frame_of_each_ruleset", 220);
 
   return UNITY_END();
 }

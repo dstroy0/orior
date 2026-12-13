@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/kcr/kcr_internal.h"
+#include "src/cu/engine/analysis/compression/kcr_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -81,7 +81,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/codecs/kcr/test_kcr_range/test_kcr_range.");
+      UnityPrint("utils/test/src/cu/engine/analysis/compression/test_kcr_range/test_kcr_range.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_value_code_reads_back_each_value_mixed_and_unmixed");
       UNITY_PRINT_EOL();
@@ -102,7 +102,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/codecs/kcr/test_kcr_range/test_kcr_range.c");
+  UnityBegin("utils/test/src/cu/engine/analysis/compression/test_kcr_range/test_kcr_range.c");
   run_test(test_kcr_value_code_reads_back_each_value_mixed_and_unmixed, "test_kcr_value_code_reads_back_each_value_mixed_and_unmixed", 92);
   run_test(test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it, "test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it", 99);
   run_test(test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it, "test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it", 124);

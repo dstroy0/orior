@@ -8,7 +8,8 @@
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
 #include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/codecs/kcr/kcr_codec.h"
+#include "../compression/kcr_codec.h"
+#include "../tower/tower_lifting.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../noise_detector/noise_detector_static.h"
@@ -68,8 +69,41 @@ static int exact_frames_read(const char *text, unsigned long long *out)
     return 1;
 }
 
+// A lattice's extent, its strides and the engine's floors of it, which the counts, the lift and the coder read
+typedef struct
+{
+    unsigned long long extent[4];
+    unsigned long long stride[4];
+    TowerFloors plan;
+} ExactTower;
+
+static void exact_tower_plan(const unsigned long long extent[4], ExactTower *tower)
+{
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        tower->extent[axis] = extent[axis];
+    }
+    tower->stride[3] = 1ULL;
+    tower->stride[2] = extent[3];
+    tower->stride[1] = extent[2] * extent[3];
+    tower->stride[0] = extent[1] * extent[2] * extent[3];
+    tower_floors(extent, &tower->plan);
+}
+
+// The engine's 5/3 on the host, `line` two lines of the longest extent: 1, or 0 where a coefficient passes the limit
+static int exact_tower_lift(const ExactTower *tower, int *values, int *line)
+{
+    unsigned int floors = 0u;
+    return tower_host_lift(tower->extent, values, line, &floors) == 0L;
+}
+
+static void exact_tower_lower(const ExactTower *tower, int *values, int *line)
+{
+    (void)tower_host_lower(tower->extent, values, line);
+}
+
 // the indexes of one subband in raster order, after the `n` that `index` holds already: the count of both
-static unsigned long long exact_frames_subband(const KcrTower *tower, const unsigned long long origin[4],
+static unsigned long long exact_frames_subband(const ExactTower *tower, const unsigned long long origin[4],
                                                const unsigned long long size[4], unsigned long long *index,
                                                unsigned long long n)
 {
@@ -93,7 +127,7 @@ static unsigned long long exact_frames_subband(const KcrTower *tower, const unsi
 
 // F2 by decomposition level, as C0 takes it: the root, then each floor from the coarsest, the subbands of a floor one
 // group
-static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, const int *values,
+static int exact_frames_tower(ExactCountsCtx *counts, const ExactTower *tower, const int *values,
                               unsigned long long *index, ExactCountsBound *bound)
 {
     unsigned long long origin[4] = {0ULL, 0ULL, 0ULL, 0ULL};
@@ -101,22 +135,23 @@ static int exact_frames_tower(ExactCountsCtx *counts, const KcrTower *tower, con
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
         size[axis] =
-            (tower->count == 0u) ? tower->extent[axis] : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
+            (tower->plan.count == 0u) ? tower->extent[axis]
+                                      : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index, 0ULL), bound))
     {
         return 0;
     }
-    for (unsigned int level = tower->count; level > 0u; level -= 1u)
+    for (unsigned int level = tower->plan.count; level > 0u; level -= 1u)
     {
-        const unsigned long long *extent = tower->floor[level - 1u].extent;
-        const unsigned int split = kcr_tower_split(extent);
+        const unsigned long long *extent = tower->plan.step[level - 1u].extent;
+        const unsigned int split = tower_split(extent);
         unsigned long long n = 0ULL;
         for (unsigned int high = 1u; high < 16u; high += 1u)
         {
             if ((high & ~split) == 0u)
             {
-                kcr_tower_subband(extent, split, high, origin, size);
+                tower_subband(extent, split, high, origin, size);
                 n = exact_frames_subband(tower, origin, size, index, n);
             }
         }
@@ -200,9 +235,9 @@ static int exact_frames_bounds(int argc, char **argv)
             return 2;
         }
         const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
-        KcrTower tower;
-        kcr_tower_plan(extent, &tower);
-        if (!kcr_tower_lift(&tower, values, line) || !exact_frames_tower(counts, &tower, values, index, &f2))
+        ExactTower tower;
+        exact_tower_plan(extent, &tower);
+        if (!exact_tower_lift(&tower, values, line) || !exact_frames_tower(counts, &tower, values, index, &f2))
         {
             exact_frames_say("exact_counts: a count of the levels does not fit\n");
             return 2;
@@ -565,29 +600,30 @@ static unsigned int exact_bits_get_word(ExactBits *stream)
 
 // The groups of a lifted frame, as F2 takes them: the root, then each floor's subbands from the coarsest. `index`
 // gets their indexes in order and `starts` the first of each, with the end after them. The count of groups
-static unsigned int exact_frames_groups(const KcrTower *tower, unsigned long long *index, unsigned long long *starts)
+static unsigned int exact_frames_groups(const ExactTower *tower, unsigned long long *index, unsigned long long *starts)
 {
     unsigned long long origin[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long size[4];
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
         size[axis] =
-            (tower->count == 0u) ? tower->extent[axis] : ((tower->floor[tower->count - 1u].extent[axis] + 1ULL) / 2ULL);
+            (tower->plan.count == 0u) ? tower->extent[axis]
+                                      : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     unsigned int groups = 0u;
     starts[0] = 0ULL;
     unsigned long long n = exact_frames_subband(tower, origin, size, index, 0ULL);
     groups += 1u;
     starts[groups] = n;
-    for (unsigned int level = tower->count; level > 0u; level -= 1u)
+    for (unsigned int level = tower->plan.count; level > 0u; level -= 1u)
     {
-        const unsigned long long *extent = tower->floor[level - 1u].extent;
-        const unsigned int split = kcr_tower_split(extent);
+        const unsigned long long *extent = tower->plan.step[level - 1u].extent;
+        const unsigned int split = tower_split(extent);
         for (unsigned int high = 1u; high < 16u; high += 1u)
         {
             if ((high & ~split) == 0u)
             {
-                kcr_tower_subband(extent, split, high, origin, size);
+                tower_subband(extent, split, high, origin, size);
                 n = exact_frames_subband(tower, origin, size, index, n);
             }
         }
@@ -787,7 +823,7 @@ static int exact_frames_code(char **argv)
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     ExactBits stream = {0, (pixels * 3ULL) + 4096ULL, 0ULL};
     stream.bytes = (unsigned char *)platform_cell_taken(stream.capacity, EXACT_FRAMES_PLACE, 0);
-    unsigned long long starts[KCR_FLOORS_MAX + 2u];
+    unsigned long long starts[TOWER_FLOORS_MAX + 2u];
     unsigned long long file_bytes = 0ULL;
     int status = 2;
     if ((work.counts == 0) || (work.code == 0) || (work.symbols == 0) || (work.decoded == 0) || (work.rank == 0) ||
@@ -820,14 +856,14 @@ static int exact_frames_code(char **argv)
             values[i] = original[i];
         }
         const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
-        KcrTower tower;
-        kcr_tower_plan(extent, &tower);
+        ExactTower tower;
+        exact_tower_plan(extent, &tower);
         for (unsigned long long at = 0ULL; at < stream.capacity; at += 1ULL)
         {
             stream.bytes[at] = 0u;
         }
         stream.at = 0ULL;
-        if (!kcr_tower_lift(&tower, values, line))
+        if (!exact_tower_lift(&tower, values, line))
         {
             exact_frames_say("exact_counts: the tower refuses the frame\n");
             status = 2;
@@ -857,7 +893,7 @@ static int exact_frames_code(char **argv)
         }
         if (status == 0)
         {
-            kcr_tower_lower(&tower, values, line);
+            exact_tower_lower(&tower, values, line);
             for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
             {
                 if (values[i] != original[i])
@@ -986,10 +1022,10 @@ typedef struct
 // A lifted frame `values` through one arithmetic stream, each level one group. The decode reads it back from its bits
 // alone, then lowers it against `original`. The code is at max its C0 bits by level, its counts' and its heads', plus
 // 1 and the loss. 0, 1 where the code does not read back or passes its bound, or 2 where a step does not fit
-static int exact_frames_arith_frame(ExactFramesArith *work, const KcrTower *tower, int *values, const int *original,
+static int exact_frames_arith_frame(ExactFramesArith *work, const ExactTower *tower, int *values, const int *original,
                                     ExactFramesArithFrame *frame)
 {
-    unsigned long long starts[KCR_FLOORS_MAX + 2u];
+    unsigned long long starts[TOWER_FLOORS_MAX + 2u];
     const unsigned int groups = exact_frames_groups(tower, frame->index, starts);
     frame->heads = 64ULL * groups;
     exact_arith_encode_start(work->arith, frame->bytes, frame->capacity);
@@ -1024,7 +1060,7 @@ static int exact_frames_arith_frame(ExactFramesArith *work, const KcrTower *towe
         }
     }
     const unsigned long long pixels = tower->extent[0] * tower->extent[1] * tower->extent[2] * tower->extent[3];
-    kcr_tower_lower(tower, values, frame->line);
+    exact_tower_lower(tower, values, frame->line);
     for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
     {
         if (values[i] != original[i])
@@ -1106,9 +1142,9 @@ static int exact_frames_arith(char **argv)
             values[i] = original[i];
         }
         const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
-        KcrTower tower;
-        kcr_tower_plan(extent, &tower);
-        if (!kcr_tower_lift(&tower, values, line))
+        ExactTower tower;
+        exact_tower_plan(extent, &tower);
+        if (!exact_tower_lift(&tower, values, line))
         {
             exact_frames_say("exact_counts: the tower refuses the frame\n");
             status = 2;
@@ -1740,13 +1776,13 @@ static unsigned long long exact_dicom_kcr(ExactDicomWork *work, unsigned long lo
 {
     const unsigned long long pixels = rows * columns;
     const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
-    KcrTower tower;
-    kcr_tower_plan(frame, &tower);
+    ExactTower tower;
+    exact_tower_plan(frame, &tower);
     for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
     {
         work->values[i] = work->original[i];
     }
-    if (!kcr_tower_lift(&tower, work->values, work->line))
+    if (!exact_tower_lift(&tower, work->values, work->line))
     {
         return 0ULL;
     }
@@ -1754,7 +1790,7 @@ static unsigned long long exact_dicom_kcr(ExactDicomWork *work, unsigned long lo
     KcrRange range;
     kcr_model_reset(work->model, 1u);
     kcr_range_start(&range, KCR_ROLE_ENCODE, work->bytes, work->bytes_capacity);
-    kcr_context_code(&tower, work->values, &source, work->model, &range);
+    kcr_context_code(tower.extent, tower.plan.count, work->values, &source, work->model, &range);
     const unsigned long long length = kcr_range_finish(&range);
     if (range.overflow != 0)
     {
@@ -1766,8 +1802,8 @@ static unsigned long long exact_dicom_kcr(ExactDicomWork *work, unsigned long lo
     }
     kcr_model_reset(work->model, 1u);
     kcr_range_start(&range, KCR_ROLE_DECODE, work->bytes, length);
-    kcr_context_code(&tower, work->values, &source, work->model, &range);
-    kcr_tower_lower(&tower, work->values, work->line);
+    kcr_context_code(tower.extent, tower.plan.count, work->values, &source, work->model, &range);
+    exact_tower_lower(&tower, work->values, work->line);
     for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
     {
         if (work->values[i] != work->original[i])
@@ -1822,13 +1858,13 @@ static int exact_dicom_f3(ExactDicomWork *work, unsigned long long rows, unsigne
     ExactDicomContexts *walk = work->contexts;
     const unsigned long long pixels = rows * columns;
     const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
-    KcrTower tower;
-    kcr_tower_plan(frame, &tower);
+    ExactTower tower;
+    exact_tower_plan(frame, &tower);
     for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
     {
         work->values[i] = work->original[i];
     }
-    if (!kcr_tower_lift(&tower, work->values, work->line))
+    if (!exact_tower_lift(&tower, work->values, work->line))
     {
         return 2;
     }
@@ -1836,7 +1872,7 @@ static int exact_dicom_f3(ExactDicomWork *work, unsigned long long rows, unsigne
     walk->turns = 0ULL;
     walk->placing = 0;
     walk->wrong = 0;
-    kcr_context_walk(&tower, work->values, &source, exact_dicom_visit, walk);
+    kcr_context_walk(tower.extent, tower.plan.count, work->values, &source, exact_dicom_visit, walk);
     if (walk->turns != pixels)
     {
         return 2;
@@ -1917,8 +1953,8 @@ static int exact_dicom_f3(ExactDicomWork *work, unsigned long long rows, unsigne
         work->values[i] = 0;
     }
     walk->placing = 1;
-    kcr_context_walk(&tower, work->values, &source, exact_dicom_visit, walk);
-    kcr_tower_lower(&tower, work->values, work->line);
+    kcr_context_walk(tower.extent, tower.plan.count, work->values, &source, exact_dicom_visit, walk);
+    exact_tower_lower(&tower, work->values, work->line);
     if (walk->wrong != 0)
     {
         return 1;
@@ -2017,9 +2053,9 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
             return 2;
         }
         const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
-        KcrTower tower;
-        kcr_tower_plan(frame, &tower);
-        if (!kcr_tower_lift(&tower, work->values, work->line))
+        ExactTower tower;
+        exact_tower_plan(frame, &tower);
+        if (!exact_tower_lift(&tower, work->values, work->line))
         {
             exact_frames_say("exact_counts: the tower refuses a slice\n");
             return 2;

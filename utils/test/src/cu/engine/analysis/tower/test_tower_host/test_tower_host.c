@@ -3,10 +3,8 @@
 // test_tower_host.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // src/cu/engine/analysis/tower/tower_host.c
-//
-// The suite takes the source in whole. The source is plain C, and the engine's library holds it, which the CLI's
-// library does not
-#include "src/cu/engine/analysis/tower/tower_host.c"
+#include "src/cu/engine/analysis/tower/tower.h"
+#include "src/cu/engine/analysis/tower/tower_lifting.h"
 #include "unity.h"
 
 #define TOWER_HOST_TEST_LANES 168000u
@@ -99,4 +97,118 @@ void test_tower_host_lift_refuses_a_coefficient_past_the_limit(void)
     int scratch[3];
     unsigned int floors = 0u;
     TEST_ASSERT_EQUAL_INT64(TOWER_ERROR, tower_host_lift(extent, values, scratch, &floors));
+}
+
+void test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign(void)
+{
+    TEST_ASSERT_EQUAL_INT64(2LL, tower_floor_shift(5LL, 1u));
+    TEST_ASSERT_EQUAL_INT64(-3LL, tower_floor_shift(-5LL, 1u));
+    TEST_ASSERT_EQUAL_INT64(-1LL, tower_floor_shift(-4LL, 2u));
+    TEST_ASSERT_EQUAL_INT64(-2LL, tower_floor_shift(-3LL, 1u));
+    TEST_ASSERT_EQUAL_INT64(0LL, tower_floor_shift(0LL, 3u));
+    TEST_ASSERT_EQUAL_INT64(-1LL, tower_floor_shift(-1LL, 30u));
+}
+
+// A floor of 5 x 8 splits y and x. Its subband high in x starts at 4 along x, and the one high in y at 3 along y, the
+// longer low half first. An axis of 1 does not split, and every subband holds it whole
+void test_tower_split_and_subband_place_each_subband_of_a_floor(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 5ULL, 8ULL};
+    const unsigned int split = tower_split(extent);
+    TEST_ASSERT_EQUAL_UINT(4u | 8u, split);
+    unsigned long long origin[4];
+    unsigned long long size[4];
+    tower_subband(extent, split, 8u, origin, size);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, origin[2]);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, size[2]);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, origin[3]);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, size[3]);
+    tower_subband(extent, split, 4u, origin, size);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, origin[2]);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, size[2]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, origin[3]);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, size[3]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, origin[0]);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, size[0]);
+    const unsigned long long one[4] = {1ULL, 1ULL, 1ULL, 1ULL};
+    TEST_ASSERT_EQUAL_UINT(0u, tower_split(one));
+}
+
+// A cap lowers the count of floors and never raises it, and a capped tower lowers what it lifted
+void test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 13ULL, 29ULL};
+    const unsigned int count = 13u * 29u;
+    unsigned int floors = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_values[at] = tower_host_draw();
+    }
+    TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, 0, 0u, 99u, s_values, s_scratch, &floors));
+    TEST_ASSERT_EQUAL_UINT(5u, floors);
+    for (unsigned int cap = 1u; cap <= 2u; cap += 1u)
+    {
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            s_original[at] = tower_host_draw();
+            s_values[at] = s_original[at];
+        }
+        TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, 0, 0u, cap, s_values, s_scratch, &floors));
+        TEST_ASSERT_EQUAL_UINT(cap, floors);
+        TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower_by(extent, 0, 0u, cap, s_values, s_scratch));
+        TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
+    }
+}
+
+// The 5/3 written as steps, as tower_record.cu writes it, lifts to the 5/3's coefficients value for value
+void test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3(void)
+{
+    static const TowerLiftingStep steps[2] = {
+        {TOWER_BAND_HIGH, -1, 2u, {0, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, 0u, 1u},
+        {TOWER_BAND_LOW, 1, 2u, {-1, 0, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, 2u, 2u}};
+    const unsigned long long extent[4] = {3ULL, 2ULL, 7ULL, 5ULL};
+    const unsigned int count = 3u * 2u * 7u * 5u;
+    unsigned int floors = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_original[at] = tower_host_draw();
+        s_values[at] = s_original[at];
+    }
+    TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_values, s_scratch, &floors));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_values[count + at] = s_original[at];
+    }
+    TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, steps, 2u, 99u, &s_values[count], s_scratch, &floors));
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_values, &s_values[count], count);
+}
+
+// Each ruleset lowers what it lifted, on a lattice of 4 axes, a line of odd length and a column. It refuses a
+// coefficient past the limit as the 5/3 does
+void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void)
+{
+    const TowerLiftingStep *rulesets[2] = {TOWER_RULESET_97M, TOWER_RULESET_137};
+    const unsigned long long extents[3][4] = {{3ULL, 2ULL, 7ULL, 5ULL}, {1ULL, 1ULL, 1ULL, 37ULL}, {1ULL, 1ULL, 9ULL, 1ULL}};
+    unsigned int floors = 0u;
+    for (unsigned int which = 0u; which < 2u; which += 1u)
+    {
+        for (unsigned int case_at = 0u; case_at < 3u; case_at += 1u)
+        {
+            const unsigned long long *extent = extents[case_at];
+            const unsigned int count = (unsigned int)(extent[0] * extent[1] * extent[2] * extent[3]);
+            for (unsigned int at = 0u; at < count; at += 1u)
+            {
+                s_original[at] = tower_host_draw();
+                s_values[at] = s_original[at];
+            }
+            TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, rulesets[which], 2u, 99u, s_values, s_scratch, &floors));
+            TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower_by(extent, rulesets[which], 2u, 99u, s_values, s_scratch));
+            TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
+        }
+    }
+    const unsigned long long line[4] = {1ULL, 1ULL, 1ULL, 3ULL};
+    const int wide = (1 << 30) - 1;
+    int values[3] = {wide, -wide, wide};
+    int scratch[8];
+    TEST_ASSERT_EQUAL_INT64(TOWER_ERROR, tower_host_lift_by(line, TOWER_RULESET_137, 2u, 99u, values, scratch, &floors));
 }

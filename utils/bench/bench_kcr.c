@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// bench_kcr.c: the lossless coder of includes/codecs/kcr on files, built by bench_kcr.sh into build/bench/kcr. It
-// links no C library: its files, cells and copies are the platform's and MMgr's.
+// bench_kcr.c: the engine's context coder (src/cu/engine/analysis/compression) on files, built by bench_kcr.sh
+// into build/bench/kcr. It links no C library: its files, cells and copies are the platform's and MMgr's.
 //
 // `kcr enc <in.pgm> <out.kcr> <coders>` codes one frame alone, and `kcr dec <in.kcr> <out.pgm>` decodes it.
 // `kcr senc <in.u16le> <out.kcs> <width> <height> <frames> <maxval> <coders>` codes a stream of frames, and
@@ -14,7 +14,8 @@
 // The stream gives each frame the samples of the frame before, as the reference of the plane path. Where the plane
 // path coded the frame before, its residuals also join the context. Each frame of either file starts with one byte
 // that names its coder, with the high bit set where one model coded it.
-#include "includes/codecs/kcr/kcr_codec.h"
+#include "src/cu/engine/analysis/compression/kcr_codec.h"
+#include "src/cu/engine/analysis/tower/tower_lifting.h"
 #include "includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -304,30 +305,29 @@ static unsigned long long coder_run(Coder *coder, unsigned int which, unsigned i
     if (((1u << which) & CODER_TOWERS) != 0u)
     {
         const unsigned long long extent[4] = {1ULL, 1ULL, coder->height, coder->width};
-        KcrTower tower;
-        kcr_tower_plan(extent, &tower);
-        if (which == CODER_TOWER_ONE)
-        {
-            kcr_tower_limit(&tower, 1u);
-        }
-        kcr_tower_ruleset(&tower, (which == CODER_TOWER_97M)   ? KCR_RULESET_97M
-                                  : (which == CODER_TOWER_137) ? KCR_RULESET_137
-                                                               : KCR_RULESET_53);
+        const unsigned int floors_max = (which == CODER_TOWER_ONE) ? 1u : TOWER_FLOORS_MAX;
+        const TowerLiftingStep *rules = (which == CODER_TOWER_97M)   ? TOWER_RULESET_97M
+                                        : (which == CODER_TOWER_137) ? TOWER_RULESET_137
+                                                                     : 0;
+        unsigned int floors = 0u;
+        TowerFloors plan;
+        tower_floors(extent, &plan);
+        floors = (floors_max < plan.count) ? floors_max : plan.count;
         KcrContextSource source = {0};
         if (role == KCR_ROLE_ENCODE)
         {
             memor.cpy(&(MemoriaCfg){.dst = coder->work, .src = values, .bytes = pixels * sizeof(int)});
-            if (!kcr_tower_lift(&tower, coder->work, coder->line))
+            if (tower_host_lift_by(extent, rules, 2u, floors_max, coder->work, coder->line, &floors) != 0L)
             {
                 return 0ULL;
             }
-            kcr_context_code(&tower, coder->work, &source, coder->model, &range);
+            kcr_context_code(extent, floors, coder->work, &source, coder->model, &range);
         }
         else
         {
             memor.set(&(MemoriaCfg){.dst = values, .bytes = pixels * sizeof(int), .val = 0u});
-            kcr_context_code(&tower, values, &source, coder->model, &range);
-            kcr_tower_lower(&tower, values, coder->line);
+            kcr_context_code(extent, floors, values, &source, coder->model, &range);
+            (void)tower_host_lower_by(extent, rules, 2u, floors_max, values, coder->line);
             return 1ULL;
         }
     }

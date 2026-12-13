@@ -74,8 +74,26 @@ EMBED_HOST_DEVICE static inline long long tower_high(const int *from, unsigned l
     return (long long)from[line + ((2ULL * j + 1ULL) * stride)] - tower_floor_shift(left + right, 1u);
 }
 
-// The forward step from `from` into `to` for the indexes from `first` on, `jump` apart: the lows of each line first
-// and its highs after them. A value past ENGINE_COEFFICIENT_LIMIT sets `*overflow`
+// The forward step's value at `along` on the line that starts at `line`: the lows of the line first and its highs
+// after them. The device's walk and the host's lines both read it
+EMBED_HOST_DEVICE static inline long long tower_forward_at(const int *from, unsigned long long line,
+                                                           unsigned long long stride, unsigned long long length,
+                                                           unsigned long long along)
+{
+    const unsigned long long lows = (length + 1ULL) / 2ULL;
+    const unsigned long long highs = length / 2ULL;
+    if (along >= lows)
+    {
+        return tower_high(from, line, stride, length, along - lows);
+    }
+    const long long before = (along > 0ULL) ? tower_high(from, line, stride, length, along - 1ULL)
+                                            : tower_high(from, line, stride, length, 0ULL);
+    const long long after = (along < highs) ? tower_high(from, line, stride, length, along) : before;
+    return (long long)from[line + (2ULL * along * stride)] + tower_floor_shift(before + after + 2LL, 2u);
+}
+
+// The forward step from `from` into `to` for the indexes from `first` on, `jump` apart. A value past
+// ENGINE_COEFFICIENT_LIMIT sets `*overflow`
 EMBED_HOST_DEVICE static inline void tower_forward_span(const int *from, int *to, TowerStep step,
                                                         unsigned int *overflow, unsigned long long first,
                                                         unsigned long long jump)
@@ -85,21 +103,7 @@ EMBED_HOST_DEVICE static inline void tower_forward_span(const int *from, int *to
         unsigned long long along = 0ULL;
         const unsigned long long line = tower_line(&step, index, &along);
         const unsigned long long stride = step.stride[step.axis];
-        const unsigned long long length = step.extent[step.axis];
-        const unsigned long long lows = (length + 1ULL) / 2ULL;
-        const unsigned long long highs = length / 2ULL;
-        long long value = 0LL;
-        if (along < lows)
-        {
-            const long long before = (along > 0ULL) ? tower_high(from, line, stride, length, along - 1ULL)
-                                                    : tower_high(from, line, stride, length, 0ULL);
-            const long long after = (along < highs) ? tower_high(from, line, stride, length, along) : before;
-            value = (long long)from[line + (2ULL * along * stride)] + tower_floor_shift(before + after + 2LL, 2u);
-        }
-        else
-        {
-            value = tower_high(from, line, stride, length, along - lows);
-        }
+        const long long value = tower_forward_at(from, line, stride, step.extent[step.axis], along);
         if ((value >= ENGINE_COEFFICIENT_LIMIT) || (value <= -ENGINE_COEFFICIENT_LIMIT))
         {
 #if defined(__CUDA_ARCH__)
@@ -121,6 +125,23 @@ EMBED_HOST_DEVICE static inline long long tower_even(const int *from, unsigned l
     return (long long)from[line + (i * stride)] - tower_floor_shift(before + after + 2LL, 2u);
 }
 
+// The inverse step's value at `along` on the line that starts at `line`
+EMBED_HOST_DEVICE static inline long long tower_inverse_at(const int *from, unsigned long long line,
+                                                           unsigned long long stride, unsigned long long length,
+                                                           unsigned long long along)
+{
+    const unsigned long long lows = (length + 1ULL) / 2ULL;
+    const unsigned long long highs = length / 2ULL;
+    const unsigned long long j = along / 2ULL;
+    if ((along % 2ULL) == 0ULL)
+    {
+        return tower_even(from, line, stride, lows, highs, j);
+    }
+    const long long left = tower_even(from, line, stride, lows, highs, j);
+    const long long right = ((2ULL * j + 2ULL) < length) ? tower_even(from, line, stride, lows, highs, j + 1ULL) : left;
+    return (long long)from[line + ((lows + j) * stride)] + tower_floor_shift(left + right, 1u);
+}
+
 // The inverse step from `from` into `to` for the indexes from `first` on, `jump` apart
 EMBED_HOST_DEVICE static inline void tower_inverse_span(const int *from, int *to, TowerStep step,
                                                         unsigned long long first, unsigned long long jump)
@@ -130,23 +151,7 @@ EMBED_HOST_DEVICE static inline void tower_inverse_span(const int *from, int *to
         unsigned long long along = 0ULL;
         const unsigned long long line = tower_line(&step, index, &along);
         const unsigned long long stride = step.stride[step.axis];
-        const unsigned long long length = step.extent[step.axis];
-        const unsigned long long lows = (length + 1ULL) / 2ULL;
-        const unsigned long long highs = length / 2ULL;
-        long long value = 0LL;
-        if ((along % 2ULL) == 0ULL)
-        {
-            value = tower_even(from, line, stride, lows, highs, along / 2ULL);
-        }
-        else
-        {
-            const unsigned long long j = along / 2ULL;
-            const long long left = tower_even(from, line, stride, lows, highs, j);
-            const long long right =
-                ((2ULL * j + 2ULL) < length) ? tower_even(from, line, stride, lows, highs, j + 1ULL) : left;
-            value = (long long)from[line + ((lows + j) * stride)] + tower_floor_shift(left + right, 1u);
-        }
-        to[line + (along * stride)] = (int)value;
+        to[line + (along * stride)] = (int)tower_inverse_at(from, line, stride, step.extent[step.axis], along);
     }
 }
 

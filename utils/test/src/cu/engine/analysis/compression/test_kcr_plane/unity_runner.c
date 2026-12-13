@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/kcr/kcr_internal.h"
+#include "src/cu/engine/analysis/compression/kcr_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -85,7 +85,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/codecs/kcr/test_kcr_plane/test_kcr_plane.");
+      UnityPrint("utils/test/src/cu/engine/analysis/compression/test_kcr_plane/test_kcr_plane.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_kcr_plane_code_reads_back_each_predictor_in_each_context");
       UNITY_PRINT_EOL();
@@ -114,7 +114,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/codecs/kcr/test_kcr_plane/test_kcr_plane.c");
+  UnityBegin("utils/test/src/cu/engine/analysis/compression/test_kcr_plane/test_kcr_plane.c");
   run_test(test_kcr_plane_code_reads_back_each_predictor_in_each_context, "test_kcr_plane_code_reads_back_each_predictor_in_each_context", 85);
   run_test(test_kcr_weighted_predictor_of_one_subpredictor_writes_the_stream_of_no_prediction, "test_kcr_weighted_predictor_of_one_subpredictor_writes_the_stream_of_no_prediction", 102);
   run_test(test_kcr_plane_code_packs_a_ramp_into_a_few_bytes_with_the_gradient_predictor, "test_kcr_plane_code_packs_a_ramp_into_a_few_bytes_with_the_gradient_predictor", 115);

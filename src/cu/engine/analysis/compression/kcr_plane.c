@@ -31,7 +31,7 @@ static int kcr_predict(unsigned int predictor, int west, int north, int north_we
     }
     if (predictor == KCR_PREDICT_MEAN)
     {
-        return (int)kcr_floor_shift((long long)west + (long long)north, 1u);
+        return (int)tower_floor_shift((long long)west + (long long)north, 1u);
     }
     if (predictor == KCR_PREDICT_GRADIENT)
     {
@@ -73,7 +73,7 @@ static int kcr_sub_predict(unsigned int sub, int west, int north, int north_west
     }
     if (sub == 6u)
     {
-        return (int)kcr_floor_shift((long long)north + (long long)north_east, 1u);
+        return (int)tower_floor_shift((long long)north + (long long)north_east, 1u);
     }
     return kcr_predict(sub, west, north, north_west);
 }
@@ -132,7 +132,7 @@ static long long kcr_sc_average(const long long *prediction, long long *weight)
     {
         sum += prediction[sub] * weight[sub];
     }
-    return kcr_floor_shift(sum * kcr_sc_divide(sum_weight - 1ULL), 24u);
+    return tower_floor_shift(sum * kcr_sc_divide(sum_weight - 1ULL), 24u);
 }
 
 static long long kcr_sc_max(long long a, long long b)
@@ -185,9 +185,9 @@ static int kcr_sc_predict(KcrSelfCorrect *state, const int *values, unsigned lon
     largest = (kcr_sc_abs(te_ne) > kcr_sc_abs(largest)) ? te_ne : largest;
     state->max_error = largest;
     state->prediction[0] = w + ne - n;
-    state->prediction[1] = n - kcr_floor_shift((sum_wn + te_ne) * 16LL, 5u);
-    state->prediction[2] = w - kcr_floor_shift((sum_wn + te_nw) * 10LL, 5u);
-    state->prediction[3] = n - kcr_floor_shift((te_nw * 7LL) + (te_n * 7LL) + (te_ne * 7LL), 5u);
+    state->prediction[1] = n - tower_floor_shift((sum_wn + te_ne) * 16LL, 5u);
+    state->prediction[2] = w - tower_floor_shift((sum_wn + te_nw) * 10LL, 5u);
+    state->prediction[3] = n - tower_floor_shift((te_nw * 7LL) + (te_n * 7LL) + (te_ne * 7LL), 5u);
     long long predicted = kcr_sc_average(state->prediction, weight);
     // where the three nearest errors share a sign the prediction stands; else it stays between W, N and NE
     if (((te_n ^ te_w) | (te_n ^ te_nw)) <= 0LL)
@@ -198,7 +198,7 @@ static int kcr_sc_predict(KcrSelfCorrect *state, const int *values, unsigned lon
     }
     state->predicted = predicted;
     state->row = y;
-    return (int)kcr_floor_shift(predicted + KCR_SC_ROUND, KCR_SC_EXTRA);
+    return (int)tower_floor_shift(predicted + KCR_SC_ROUND, KCR_SC_EXTRA);
 }
 
 // the errors of the sample just coded, as weighted::State::UpdateErrors keeps them
@@ -210,7 +210,7 @@ static void kcr_sc_update(KcrSelfCorrect *state, int value, unsigned long long x
     state->error[cur + x] = (int)(state->predicted - scaled);
     for (unsigned int sub = 0u; sub < KCR_SC_PREDICTORS; sub += 1u)
     {
-        const int error = (int)kcr_floor_shift(kcr_sc_abs(state->prediction[sub] - scaled) + KCR_SC_ROUND, KCR_SC_EXTRA);
+        const int error = (int)tower_floor_shift(kcr_sc_abs(state->prediction[sub] - scaled) + KCR_SC_ROUND, KCR_SC_EXTRA);
         state->sub_error[sub][cur + x] = error;
         state->sub_error[sub][prev + x + 1ULL] += error;
     }
@@ -301,9 +301,9 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
                 const int same = plane->reference[at];
                 const long long med = (long long)sub_predicted[KCR_PREDICT_MED];
                 sub_predicted[KCR_SUBPREDICTORS] = smooth;
-                sub_predicted[KCR_SUBPREDICTORS + 1u] = (int)kcr_floor_shift((long long)smooth + med, 1u);
+                sub_predicted[KCR_SUBPREDICTORS + 1u] = (int)tower_floor_shift((long long)smooth + med, 1u);
                 sub_predicted[KCR_SUBPREDICTORS + 2u] = same;
-                sub_predicted[KCR_SUBPREDICTORS + 3u] = (int)kcr_floor_shift((long long)same + med, 1u);
+                sub_predicted[KCR_SUBPREDICTORS + 3u] = (int)tower_floor_shift((long long)same + med, 1u);
             }
             else
             {

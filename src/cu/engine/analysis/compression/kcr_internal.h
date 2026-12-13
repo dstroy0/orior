@@ -6,9 +6,8 @@
 #define KCR_INTERNAL_H
 
 #include "kcr_codec.h"
-
-// floor(value / 2^shift) for either sign, as tower_floor_shift computes it. Thus the host rounds as the device does
-long long kcr_floor_shift(long long value, unsigned int shift);
+// the floor of a shift, toward minus infinity, as the tower rounds on the host and the device alike
+#include "../tower/tower_lifting.h"
 
 unsigned int kcr_bit_length(unsigned long long value);
 
