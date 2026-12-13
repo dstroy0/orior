@@ -340,8 +340,8 @@ int program_main(int argc, char **argv)
     const unsigned short before[3] = {10u, 12u, 15u};
     const unsigned short after[3] = {13u, 12u, 11u};
     s_checks += 1u;
-    if ((transfer == 0) || !exact_transfer_add(transfer, before, after, 3ULL, 1ULL) ||
-        !exact_transfer_add(transfer, before, after, 3ULL, 1ULL))
+    if ((transfer == 0) || !exact_transfer_add(transfer, before, after, 3ULL, 1ULL, 0) ||
+        !exact_transfer_add(transfer, before, after, 3ULL, 1ULL, 0))
     {
         s_failed += 1u;
         test_say("  FAIL the transfer sums did not open or add\n");
@@ -387,6 +387,24 @@ int program_main(int argc, char **argv)
         }
     }
     exact_transfer_close(transfer);
+    // The same frames with the third pixel out of the mask. The time table keeps levels 23 and 24 and drops 26. The
+    // neighbor table keeps the pair at 47 and drops the pair at 50, whose second pixel is out
+    const unsigned char mask[3] = {1u, 1u, 0u};
+    ExactTransferCtx *masked = exact_transfer_open();
+    s_checks += 1u;
+    int masked_good = (masked != 0) && exact_transfer_add(masked, before, after, 3ULL, 1ULL, mask);
+    masked_good = masked_good && (exact_transfer_time(masked, 23ULL)->pairs == 1ULL) &&
+                  (exact_transfer_time(masked, 24ULL)->pairs == 1ULL) &&
+                  (exact_transfer_time(masked, 26ULL)->pairs == 0ULL) &&
+                  (exact_transfer_neighbor(masked, 47ULL)->pairs == 1ULL) &&
+                  (exact_transfer_neighbor(masked, 47ULL)->squares == 9ULL) &&
+                  (exact_transfer_neighbor(masked, 50ULL)->pairs == 0ULL);
+    if (!masked_good)
+    {
+        s_failed += 1u;
+        test_say("  FAIL the transfer sums under a mask\n");
+    }
+    exact_transfer_close(masked);
     test_code();
     test_say("  exact_counts: ");
     test_number(s_checks);

@@ -134,7 +134,7 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 # platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal cu/engine/analysis/noise_detector \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$TOP/src/$portable"/*.c; do

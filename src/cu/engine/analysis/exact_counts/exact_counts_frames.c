@@ -11,6 +11,7 @@
 #include "../../../../../includes/codecs/kcr/kcr_codec.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../noise_detector/noise_detector_static.h"
 #include "exact_counts.h"
 
 #define EXACT_FRAMES_PLACE platform_place_g_program_owner
@@ -367,8 +368,10 @@ static int exact_frames_fit(const char *table, const ExactTransferCtx *transfer,
 
 // The photon transfer sums of the frames from `first`, each frame with the one before it. It prints one row for each
 // level that holds a pair. Then it prints the line of each table's squares over its levels. Noise of gain g and read
-// variance R^2 gives the time table the slope g and the intercept 2 R^2. It gives the neighbor table g and 4 R^2. 0,
-// or the exit code of the failure
+// variance R^2 gives the time table the slope g and the intercept 2 R^2.
+//
+// The neighbor table has the slope g and the intercept 4 R^2. Last come the lines of the static pixels alone, the noise detector's mask over the frames. 0, or the exit code of
+// the failure
 static int exact_frames_transfer(char **argv)
 {
     unsigned long long width = 0ULL;
@@ -377,48 +380,65 @@ static int exact_frames_transfer(char **argv)
     unsigned long long frames = 0ULL;
     if (!exact_frames_read(argv[3], &width) || !exact_frames_read(argv[4], &height) ||
         !exact_frames_read(argv[5], &first) || !exact_frames_read(argv[6], &frames) || (width == 0ULL) ||
-        (height == 0ULL) || (frames < 2ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+        (height == 0ULL) || (frames < 2ULL) || (frames > 65536ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
     {
         exact_frames_say("exact_counts transfer <frames.u16le> <width> <height> <first frame> <frames>\n");
         return 2;
     }
     const unsigned long long pixels = width * height;
     ExactTransferCtx *transfer = exact_transfer_open();
+    ExactTransferCtx *still = exact_transfer_open();
+    // every frame at once: the mask reads each pixel over all of them
     unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
-    unsigned short *before =
-        (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
-    unsigned short *after =
-        (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    unsigned short *volume =
+        (unsigned short *)platform_cell_taken(frames * pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE, 0);
+    unsigned char *mask = (unsigned char *)platform_cell_taken(pixels, EXACT_FRAMES_PLACE, 0);
+    unsigned long long ceiling = 0ULL;
+    unsigned long long members = 0ULL;
     int status = 2;
-    if ((transfer == 0) || (raw == 0) || (before == 0) || (after == 0))
+    if ((transfer == 0) || (still == 0) || (raw == 0) || (volume == 0) || (mask == 0))
     {
         exact_frames_say("exact_counts: the pool cannot hold the work\n");
     }
     else
     {
         status = 0;
-        for (unsigned long long frame = first; (status == 0) && (frame < (first + frames)); frame += 1ULL)
+        for (unsigned long long frame = 0ULL; (status == 0) && (frame < frames); frame += 1ULL)
         {
             unsigned long long got = 0ULL;
-            if (!platform_file_read_at(argv[2], frame * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
+            if (!platform_file_read_at(argv[2], (first + frame) * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
                 (got != (pixels * 2ULL)))
             {
                 exact_frames_say("exact_counts: the file ends before the frame\n");
                 status = 2;
                 break;
             }
-            unsigned short *const swap = before;
-            before = after;
-            after = swap;
+            unsigned short *const lanes = &volume[frame * pixels];
             for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
             {
-                after[i] = (unsigned short)((unsigned int)raw[2ULL * i] | ((unsigned int)raw[(2ULL * i) + 1ULL] << 8));
+                lanes[i] = (unsigned short)((unsigned int)raw[2ULL * i] | ((unsigned int)raw[(2ULL * i) + 1ULL] << 8));
             }
-            if ((frame > first) && !exact_transfer_add(transfer, before, after, width, height))
-            {
-                exact_frames_say("exact_counts: a level passes 2^29 pairs\n");
-                status = 2;
-            }
+        }
+    }
+    // the quiet static pixels, as the detector's line and ladder passes take them
+    if ((status == 0) && !noise_static_mask(volume, frames, pixels, 1u, mask, &ceiling))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the static mask\n");
+        status = 2;
+    }
+    for (unsigned long long i = 0ULL; (status == 0) && (i < pixels); i += 1ULL)
+    {
+        members += mask[i];
+    }
+    for (unsigned long long frame = 1ULL; (status == 0) && (frame < frames); frame += 1ULL)
+    {
+        const unsigned short *const before = &volume[(frame - 1ULL) * pixels];
+        const unsigned short *const after = &volume[frame * pixels];
+        if (!exact_transfer_add(transfer, before, after, width, height, 0) ||
+            !exact_transfer_add(still, before, after, width, height, mask))
+        {
+            exact_frames_say("exact_counts: a level passes 2^29 pairs\n");
+            status = 2;
         }
     }
     if (status == 0)
@@ -449,16 +469,24 @@ static int exact_frames_transfer(char **argv)
             exact_frames_wide(exact_transfer_line(transfer, which), EXACT_TRANSFER_LINE_LIMBS);
             exact_frames_say("\n");
         }
+        exact_frames_say("static\tpixels\t");
+        exact_frames_number(members);
+        exact_frames_say("\tmeans up to\t");
+        exact_frames_number(ceiling);
+        exact_frames_say("\n");
         if (!exact_frames_fit("time", transfer, EXACT_TRANSFER_LEVELS, exact_transfer_time) ||
-            !exact_frames_fit("neighbor", transfer, EXACT_TRANSFER_NEIGHBOR_LEVELS, exact_transfer_neighbor))
+            !exact_frames_fit("neighbor", transfer, EXACT_TRANSFER_NEIGHBOR_LEVELS, exact_transfer_neighbor) ||
+            !exact_frames_fit("static time", still, EXACT_TRANSFER_LEVELS, exact_transfer_time) ||
+            !exact_frames_fit("static neighbor", still, EXACT_TRANSFER_NEIGHBOR_LEVELS, exact_transfer_neighbor))
         {
             exact_frames_say("exact_counts: a line does not fit\n");
             status = 2;
         }
     }
-    platform_cell_released(after, EXACT_FRAMES_PLACE);
-    platform_cell_released(before, EXACT_FRAMES_PLACE);
+    platform_cell_released(mask, EXACT_FRAMES_PLACE);
+    platform_cell_released(volume, EXACT_FRAMES_PLACE);
     platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    exact_transfer_close(still);
     exact_transfer_close(transfer);
     return status;
 }

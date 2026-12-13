@@ -123,7 +123,7 @@ unsigned long long exact_transfer_frame_pairs(const ExactTransferCtx *transfer)
 }
 
 int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before, const unsigned short *after,
-                       unsigned long long width, unsigned long long height)
+                       unsigned long long width, unsigned long long height, const unsigned char *mask)
 {
     if (width > EXACT_TRANSFER_COLUMNS_MAX)
     {
@@ -136,14 +136,18 @@ int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before,
         for (unsigned long long x = 0ULL; x < width; x += 1ULL)
         {
             const unsigned long long at = row + x;
+            if ((mask != 0) && (mask[at] == 0u))
+            {
+                continue;
+            }
             const long long difference = (long long)after[at] - (long long)before[at];
             if (!exact_transfer_sum(&transfer->time[(unsigned long long)before[at] + after[at]], difference))
             {
                 return 0;
             }
             // the x neighbor shares the structure where it is smooth, and their two differences hold four draws of
-            // the noise (C5)
-            if ((x + 1ULL) < width)
+            // the noise (C5). A mask keeps the pair where both pixels are in it
+            if (((x + 1ULL) < width) && ((mask == 0) || (mask[at + 1ULL] != 0u)))
             {
                 const unsigned long long next = at + 1ULL;
                 const long long beside = (long long)after[next] - (long long)before[next];

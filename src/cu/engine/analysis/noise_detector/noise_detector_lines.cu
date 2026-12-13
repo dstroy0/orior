@@ -23,10 +23,6 @@ void noise_wide_add_square(NoiseWide *sum, unsigned long long magnitude)
     noise_wide_add(sum, cross << 33u, cross >> 31u);
 }
 
-// the static voxels are the dimmest 1 / NOISE_STATIC_SHARE, by their mean over the frames, of those that change and
-// never touch either end of the lane
-#define NOISE_STATIC_SHARE 4ULL
-
 // One thread a line of one frame pair: its frame, its z plane, and its row (along x) or column (along y). The thread
 // sums the line's frame differences, their squares, and its values, which place it in a level bin. It counts the
 // line's static members, and sums their frame differences, the squares of those, and their values apart.
@@ -174,92 +170,6 @@ static int noise_planes_rows(PlatformText *table, const char *name, const NoiseP
              mmgr_line_decimal(noise_table_line(table), one->static_level, 1u),
              mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
     }
-    return ok;
-}
-
-// A quiet voxel's frame differences have a mean square of at max NOISE_QUIET_SLOPE times its mean plus
-// NOISE_QUIET_FLOOR. A still voxel's is 2 (g L + R^2). The set's transfer curves (compression_table.md) give g at max
-// 1.162 and the read variance near 2.5, at max 0.6 of this bound at every level. A voxel that structure moves through
-// reads far past it.
-#define NOISE_QUIET_SLOPE 4ULL
-
-#define NOISE_QUIET_FLOOR 32ULL
-
-// Marks the static voxels. They are the voxels that change and never touch either end of the lane, and that pass the
-// spread test above where quiet is 1. Of those, the call marks the dimmest 1 / NOISE_STATIC_SHARE by their mean over
-// the frames, rounded down. The ceiling is the highest mean that the call keeps. The pixel maps leave quiet unset: a
-// hot pixel is loud and is what they seek.
-int noise_static_mask(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
-                      unsigned int quiet, unsigned char *mask, unsigned long long *ceiling)
-{
-    unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
-        (size_t)voxels, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const least = (unsigned short *)platform_cell_taken(
-        (size_t)voxels * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned short *const max = (unsigned short *)platform_cell_cleared(
-        (size_t)voxels, sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const counted = (unsigned long long *)platform_cell_cleared(
-        NOISE_VALUES, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *const squares =
-        (quiet != 0u) ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner, 0)
-                      : NULL;
-    // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames
-    const int ok = (totals != NULL) && (least != NULL) && (max != NULL) && (counted != NULL) &&
-                   ((quiet == 0u) || ((squares != NULL) && (frames <= 65536ULL)));
-    *ceiling = 0ULL;
-    if (ok != 0)
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = least, .bytes = (size_t)voxels * sizeof(unsigned short), .val = 0xFF);
-        for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
-        {
-            const unsigned short *const lanes = &volume[frame * voxels];
-            for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
-            {
-                totals[voxel] += lanes[voxel];
-                least[voxel] = (lanes[voxel] < least[voxel]) ? lanes[voxel] : least[voxel];
-                max[voxel] = (lanes[voxel] > max[voxel]) ? lanes[voxel] : max[voxel];
-            }
-            for (unsigned long long voxel = 0ULL; (quiet != 0u) && (frame != 0ULL) && (voxel < voxels); voxel += 1ULL)
-            {
-                // the same voxel one frame earlier sits a volume's voxels before it, inside the volume from frame 1
-                const long long moved = (long long)lanes[voxel] - (long long)volume[((frame - 1ULL) * voxels) + voxel];
-                // a square is never negative. It re-signs to unsigned long long exactly
-                squares[voxel] += (unsigned long long)(moved * moved);
-            }
-        }
-        unsigned long long eligible = 0ULL;
-        for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
-        {
-            const unsigned long long bound = (NOISE_QUIET_SLOPE * totals[voxel]) + (NOISE_QUIET_FLOOR * frames);
-            const int still = (quiet == 0u) || ((squares[voxel] * frames) <= ((frames - 1ULL) * bound));
-            mask[voxel] =
-                ((least[voxel] != 0u) && (max[voxel] != NOISE_LANE_TOP) && (least[voxel] != max[voxel]) && still) ? 1u
-                                                                                                                  : 0u;
-            if (mask[voxel] != 0u)
-            {
-                // a mean of values that are each below 2^16 is below 2^16
-                counted[totals[voxel] / frames] += 1ULL;
-                eligible += 1ULL;
-            }
-        }
-        const unsigned long long wanted = (eligible + NOISE_STATIC_SHARE - 1ULL) / NOISE_STATIC_SHARE;
-        unsigned long long running = 0ULL;
-        for (unsigned long long mean = 0ULL; (mean < NOISE_VALUES) && (running < wanted); mean += 1ULL)
-        {
-            running += counted[mean];
-            *ceiling = mean;
-        }
-        for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
-        {
-            mask[voxel] = ((mask[voxel] != 0u) && ((totals[voxel] / frames) <= *ceiling)) ? 1u : 0u;
-        }
-    }
-    platform_cell_released(totals, platform_place_g_program_owner);
-    platform_cell_released(least, platform_place_g_program_owner);
-    platform_cell_released(max, platform_place_g_program_owner);
-    platform_cell_released(counted, platform_place_g_program_owner);
-    platform_cell_released(squares, platform_place_g_program_owner);
     return ok;
 }
 

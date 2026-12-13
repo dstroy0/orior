@@ -32,14 +32,17 @@ KCR="$TOP/includes/codecs/kcr"
 # the DICOM series of a zip go through the tree's own zip, inflate and DICOM modules
 INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/zip"/zip_*.c
     "$TOP/includes/codecs/inflate"/inflate_*.c)
+# the static voxels are the noise detector's, in C
+STATIC="$HERE/../noise_detector/noise_detector_static"
 SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$KCR"/kcr_*.c "${INGEST[@]}" "${EXACT_TYPES_INTEGERS[@]}"
+    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "${INGEST[@]}"
+    "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"
 stale=0
 [ -f "$built" ] || stale=1
-for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h"; do
+for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then

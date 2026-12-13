@@ -141,10 +141,11 @@ ExactTransferCtx *exact_transfer_open(void);
 
 void exact_transfer_close(ExactTransferCtx *transfer);
 
-// Adds the pixels of one pair of frames, `before` then `after`, each `width` by `height` samples of 16 bits. 1, or 0
-// where a level's pairs would pass 2^29
+// Adds the pixels of one pair of frames, `before` then `after`, each `width` by `height` samples of 16 bits. Where
+// `mask` is not NULL, the time and the neighbor tables take only the pixels whose mask is 1. A neighbor pair needs
+// both. C18's line sums take every pixel. 1, or 0 where a level's pairs would pass 2^29
 int exact_transfer_add(ExactTransferCtx *transfer, const unsigned short *before, const unsigned short *after,
-                       unsigned long long width, unsigned long long height);
+                       unsigned long long width, unsigned long long height, const unsigned char *mask);
 
 // C18's sums over every frame pair added, each an exact integer of EXACT_TRANSFER_LINE_LIMBS limbs of 32 bits, least
 // first. They are the sum of d squared, the sum of the rows' sums of d squared, the columns' and the plane's. A row of W pixels

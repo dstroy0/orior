@@ -7,6 +7,7 @@
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "noise_detector.h"
+#include "noise_detector_static.h"
 
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../runtime/daemon/tessera_job.h"
@@ -36,11 +37,6 @@ static_assert((NOISE_FLICKER_CELLS * sizeof(unsigned long long)) <= 49152u,
 
 // the widest squared difference less its neighbor's: each frame difference lies in [-65535, 65535]
 #define NOISE_WIDEST_SQUARE (131070ULL * 131070ULL)
-
-// the top of the lane. The program clamped a value past it to it
-#define NOISE_LANE_TOP 65535u
-
-#define NOISE_VALUES 65536u
 
 // the summary reads means 40 to 199, the range compression_table.md fits the transfer curve over, bins 5 to 24
 #define NOISE_SUMMARY_FIRST_BIN 5u
@@ -145,9 +141,6 @@ typedef struct
     NoiseWide column_squares;
     NoiseWide plane_squares;
 } NoiseStaticPool;
-
-int noise_static_mask(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
-                      unsigned int quiet, unsigned char *mask, unsigned long long *ceiling);
 
 long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
