@@ -280,6 +280,7 @@ extern "C" void compression_resident_release(void)
     compression_chunks_given(resident);
     platform_array_ended(&resident->host_offsets);
     platform_array_ended(&resident->host_stream);
+    compression_context_release();
 }
 
 // the bytes of the cells of the chunks for `chunks`, in the order of compression_chunk_cells

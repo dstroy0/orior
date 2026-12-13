@@ -101,6 +101,7 @@ PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement cu/engine/nbody/max_tree \
                 cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
                 cu/engine/analysis/noise_detector cu/engine/analysis/tower \
+                cu/engine/analysis/compression \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)

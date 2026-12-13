@@ -3,7 +3,7 @@ head 0	krep_head_write	magic	8 bytes	KREP and four zero bytes
 head 1	krep_head_write	type	4 bytes	the file's type
 head 2	krep_head_write	version	1 limb	KREP_VERSION; a file of another version errors on read
 head 3	krep_crystal_write	extent	4 words	the stream's extent
-head 4	krep_crystal_write	chunks	1 word	the stream's chunks
+head 4	krep_crystal_write	chunks	1 word	the stream's chunks, each COMPRESSION_CONTEXT_CHUNK_BITS of the stream, the last shorter
 head 5	krep_crystal_write	bits	1 word	the stream's bits
 head 6	krep_crystal_write	lane_offset	1 word	the stream's lane offset
 head 7	krep_crystal_write	leaves	1 word	the side section's leaves
@@ -15,7 +15,7 @@ seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums	the seal's roots
 seal 1	krep_seal_write	lane_nodes	lane_nodes signums	the seal's lane nodes
 seal 2	krep_seal_write	chunk_leaves	chunks signums	the seal's chunk leaves
 stream 0	krep_crystal_write	offsets	chunks words	the stream's offsets
-stream 1	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream
+stream 1	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first
 side 0	krep_crystal_write	packed	packed_bytes bytes	where leaves is not 0, the packed section
 side 1	krep_members_write	pixel_at	leaves words	each member's pixel
 side 2	krep_members_write	pixel_retained	leaves words	each member's pixel retained

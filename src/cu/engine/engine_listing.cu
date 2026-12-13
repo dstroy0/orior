@@ -3,15 +3,12 @@
 // engine_listing.cu: the listing, geff arrays, lanes and the iapx codec
 #include "../../../includes/platform/platform.h"
 #include "../../../includes/platform/platform_device.h"
-#include "analysis/compression/compression_job.h"
-#include "analysis/tower/tower_job.h"
+#include "analysis/compression/compression.h"
+#include "analysis/tower/tower.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "engine_internal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
-
-// the threads of each block of a job of the codec
-#define ENTRY_JOB_THREADS 256u
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does
@@ -285,113 +282,129 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
     return lanes;
 }
 
-// The decode, then the lower of the crystal that the decode writes. The lower reads the crystal after the sync at the
-// end of the decode
-PLATFORM_DEVICE_JOB_KERNEL(ENTRY_JOB_THREADS, entry_iapx_decode_job_kernel, const void *decode, const void *lower)
-#if defined(__CUDACC__)
+// 1 where the program reaches a device. A host with none lifts and lowers by the host's tower, which runs the device's
+// step on the host
+static int entry_on_device(void)
 {
-    const PlatformDeviceGrid grid = platform_device_this_grid();
-    (void)compression_decode_staged(decode, grid);
-    (void)tower_lower_staged(lower, grid);
+    int count = 0;
+    return (platform_device_counted(&count) != 0) && (count > 0);
 }
-#endif
 
+// The room of two lines of the longest extent, the scratch of the host's tower
+static int *entry_tower_scratch(const unsigned long long extent[4])
+{
+    unsigned long long longest = 1ULL;
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        longest = (extent[axis] > longest) ? extent[axis] : longest;
+    }
+    return (int *)platform_cell_taken((size_t)(2ULL * longest) * sizeof(int), platform_place_g_program_owner,
+                                      PLATFORM_TIER_TEMPORARY);
+}
+
+// The crystal's stream decoded on the host, then lowered on the device, or on the host where there is none. The
+// rebuilt samples go in `rebuilt`, a room of the lanes of the extent. The count of the samples that differ from
+// `lanes` goes in `*mismatches`, 0 where `lanes` is NULL. 1, or 0 with the error set
 int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                       unsigned long long *mismatches, EngineError *error)
 {
-    TowerLowerJobRequest lower;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
-    lower.lanes = lanes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = stream->extent, .bytes = sizeof(lower.extent));
-    lower.mismatches = mismatches;
-    lower.rebuilt = rebuilt;
-    lower.error = error;
-    CompressionDecodeJobRequest code;
+    const unsigned long long count = entry_lanes(stream->extent);
+    int *const coefficients = (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                                                           platform_place_g_program_owner, 0)
+                                              : NULL;
+    CompressionContextDecodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-    code.offsets = stream->offsets;
-    code.chunks = stream->chunks;
     code.stream = stream->stream;
     code.bits = stream->bits;
-    code.count = entry_lanes(stream->extent);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = sizeof(code.extent));
+    code.coefficients = coefficients;
     code.error = error;
-    TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    TowerStage lower_stage;
-    CompressionStage code_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower_stage, .bytes = sizeof(lower_stage), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code_stage, .bytes = sizeof(code_stage), .val = 0);
-    // the decode writes the values into the room of the crystal of the lower
-    int ok = tower_lower_stage_crossed(&lower, &cells, &lower_stage) &&
-             compression_decode_stage_crossed(&code, lower_stage.coefficients, &cells, &code_stage);
-    const void *decode_job = code_stage.job;
-    const void *lower_job = lower_stage.job;
-    // Explicit casts give the addresses of the records of the stages as the arguments of the kernel
-    void *args[2] = {(void *)&decode_job, (void *)&lower_job};
-    ok = ok &&
-         ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
-                                              [&](unsigned int blocks) {
-                                                  PLATFORM_DEVICE_LAUNCH(entry_iapx_decode_job_kernel, blocks,
-                                                                         ENTRY_JOB_THREADS, 0u, decode_job, lower_job);
-                                              }),
-                      stream, error, ENGINE_ERROR_RESOURCE) &&
-         compression_decode_stage_agreed(&code, &code_stage) && tower_lower_stage_agreed(&lower, &lower_stage);
-    tessera_job_cells_given(&cells);
+    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+             (compression_context_decode(&code) == 0L);
+    if ((ok != 0) && (entry_on_device() != 0))
+    {
+        TowerLowerJobRequest lower;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+        lower.coefficients = coefficients;
+        lower.lanes = lanes;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = stream->extent, .bytes = sizeof(lower.extent));
+        lower.mismatches = mismatches;
+        lower.rebuilt = rebuilt;
+        lower.error = error;
+        ok = tower_lower_job(&lower) == 0L;
+    }
+    else if (ok != 0)
+    {
+        int *const scratch = entry_tower_scratch(stream->extent);
+        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE) &&
+             (tower_host_lower(stream->extent, coefficients, scratch) == 0L);
+        platform_cell_released(scratch, platform_place_g_program_owner);
+        unsigned long long differ = 0ULL;
+        unsigned long long outside = 0ULL;
+        for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
+        {
+            // a rebuilt value outside 16 bits is no sample, as tower_lower errors on it
+            const int value = coefficients[at];
+            outside += ((value < 0) || (value > 65535)) ? 1ULL : 0ULL;
+            rebuilt[at] = (unsigned short)((unsigned int)value & 0xFFFFu);
+            differ += ((lanes != NULL) && (lanes[at] != rebuilt[at])) ? 1ULL : 0ULL;
+        }
+        ok = ok && ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_REQUEST);
+        if ((ok != 0) && (mismatches != NULL))
+        {
+            *mismatches = differ;
+        }
+    }
+    platform_cell_released(coefficients, platform_place_g_program_owner);
     return ok;
 }
 
-// The lift, then the encode of the coefficients that the lift writes. The encode runs where the lift leaves no flag
-PLATFORM_DEVICE_JOB_KERNEL(ENTRY_JOB_THREADS, entry_iapx_encode_job_kernel, const void *lift, const void *encode)
-#if defined(__CUDACC__)
-{
-    const PlatformDeviceGrid grid = platform_device_this_grid();
-    if (tower_lift_staged(lift, grid) != 0)
-    {
-        (void)compression_encode_staged(encode, grid);
-    }
-}
-#endif
-
-// The lattice `lanes` or `values` on the host lifted and encoded in one job, the code of the stream in `stream`. 1, or
-// 0 with the error set
+// The lattice `lanes` or `values` on the host lifted on the device, or on the host where there is none. The
+// coefficients then take the crystal's code on the host, its stream in `stream`. 1, or 0 with the error set
 static int entry_lattice_encoded(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
                                  EngineStream *stream, unsigned int *floors, EngineError *error)
 {
-    TowerLiftJobRequest lift;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
-    lift.lanes = lanes;
-    lift.values = values;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
-    lift.floors = floors;
-    lift.error = error;
-    CompressionEncodeJobRequest code;
+    const unsigned long long count = entry_lanes(extent);
+    int *const coefficients = (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                                                           platform_place_g_program_owner, 0)
+                                              : NULL;
+    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE);
+    if ((ok != 0) && (entry_on_device() != 0))
+    {
+        TowerLiftJobRequest lift;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+        lift.lanes = lanes;
+        lift.values = values;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
+        lift.coefficients = coefficients;
+        lift.floors = floors;
+        lift.error = error;
+        ok = tower_lift_job(&lift) == 0L;
+    }
+    else if (ok != 0)
+    {
+        for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+        {
+            coefficients[at] = (values != NULL) ? values[at] : (int)lanes[at];
+        }
+        int *const scratch = entry_tower_scratch(extent);
+        // a value past ENGINE_COEFFICIENT_LIMIT errors as tower_lift errors on it
+        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE) &&
+             ENGINE_CHECK(tower_host_lift(extent, coefficients, scratch, floors) == 0L, &coefficients, error,
+                          ENGINE_ERROR_REQUEST);
+        platform_cell_released(scratch, platform_place_g_program_owner);
+    }
+    CompressionContextEncodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-    code.count = entry_lanes(extent);
+    code.coefficients = coefficients;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
     code.chunks = &stream->chunks;
     code.bits = &stream->bits;
     code.offsets = &stream->offsets;
     code.stream = &stream->stream;
     code.error = error;
-    TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, platform_place_g_engine_owner);
-    TowerStage lift_stage;
-    CompressionStage code_stage;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift_stage, .bytes = sizeof(lift_stage), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &code_stage, .bytes = sizeof(code_stage), .val = 0);
-    // the encode reads the coefficients in the cell that the lift writes
-    int ok = tower_lift_stage_crossed(&lift, &cells, &lift_stage) &&
-             compression_encode_stage_crossed(&code, lift_stage.coefficients, &cells, &code_stage);
-    const void *lift_job = lift_stage.job;
-    const void *encode_job = code_stage.job;
-    // Explicit casts give the addresses of the records of the stages as the arguments of the kernel
-    ok = ok &&
-         ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
-                                              [&](unsigned int blocks) {
-                                                  PLATFORM_DEVICE_LAUNCH(entry_iapx_encode_job_kernel, blocks,
-                                                                         ENTRY_JOB_THREADS, 0u, lift_job, encode_job);
-                                              }),
-                      stream, error, ENGINE_ERROR_RESOURCE) &&
-         tower_lift_stage_agreed(&lift, &lift_stage) && compression_encode_stage_agreed(&code, &code_stage, &cells);
-    tessera_job_cells_given(&cells);
+    ok = ok && (compression_context_encode(&code) == 0L);
+    platform_cell_released(coefficients, platform_place_g_program_owner);
     return ok;
 }
 

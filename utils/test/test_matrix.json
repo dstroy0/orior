@@ -1193,7 +1193,7 @@
       ]
     },
     "engine_codec": {
-      "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the encode and the seal run as jobs of the device, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of tower_lift and compression_encode.",
+      "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the lift and the seal run as jobs of the device, the code runs on the host, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of the host's tower and the crystal's code.",
       "script": "utils/test/src/cu/engine/engine_codec_test.sh",
       "src": [
         "+<cu/engine/engine_listing.cu>",

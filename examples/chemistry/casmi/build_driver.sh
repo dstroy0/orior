@@ -98,6 +98,7 @@ PORTABLE=()
 for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
               cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
               cu/engine/analysis/noise_detector cu/engine/analysis/tower \
+              cu/engine/analysis/compression \
               ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integerfloats/edouble \
               ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$(build_path "$module")"/*.c; do
