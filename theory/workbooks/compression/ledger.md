@@ -412,3 +412,20 @@ Each count is in bits, but the file's.
 |---|---|---|---|
 | the arithmetic code by level | the 182 frames | 916 and 945 bits under the sum of C0's bits by group, which rounds each group up; the loss bound S / 2^55 is under 1 bit; each frame reads back sample for sample | measured: the code reaches C0's count of F2 by level within the bound, in 47 s and 49 s a sequence on the Pi, where the enumerative code takes about 120 s a frame |
 | the coder against F5 | none | the counts are F2's, and the tree holds no functional | theory: the order of work, step 5, needs step 3's functionals |
+
+## The arithmetic code of the RSNA knee test series
+
+The program is exact_counts dicom of commit bb80b2cfd. It reads the 15 test series of the RSNA knee set from the competition's zip through the tree's own zip, inflate and DICOM modules. Each slice is a frame of its own, coded by level as HeLa's frames are, and each slice reads back sample for sample. The code holds the samples alone, with no DICOM header and no hash tree.
+
+Each count is in bits, but the bytes.
+
+| series | raw bytes | F2 by level, counts and heads | code bits | code bytes | the `.kcr` of the table, bytes |
+|---|---|---|---|---|---|
+| the 15 test series | 599,191,552 | 1,383,371,827 | 1,383,366,367 | 172,921,112 | 192,020,272, with hash trees and headers |
+| the series of 34 × 960 × 960 | 62,668,800 | 189,208,996 | 189,208,745 | 23,651,110 | 25,218,496, sealed |
+| the series of 24 × 640 × 640 | 19,660,800 | 86,785,565 | 86,785,312 | 10,848,176 | 11,319,416, sealed |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the arithmetic code by level | the 557 slices | 5,460 bits under the sum of C0's bits by group; each slice reads back; 428 s on the Pi with the read of the zip | measured: the code reaches F2 by level on the knee set |
+| the code against the stored set | the 15 test series | 172,921,112 bytes against 192,020,272, 19,099,160 under | measured; the stored files also hold their DICOM headers and their hash trees, and the code holds neither |
