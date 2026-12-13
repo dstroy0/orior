@@ -9,6 +9,9 @@
 #
 # The sweeps step ends each piece inside a stroke with a stop in place of a sweep.
 #
+# The gaps step finds each join of two pieces in a stroke where the first piece does not end at the start of the
+# second.
+#
 # The trim cuts each end of a stroke that runs onto another part of the ink of the print back to its own part.
 #
 # The swap puts two strokes of the base order of a glyph in the place of each other.
@@ -66,14 +69,11 @@ def cut(path):
     return len(gone)
 
 
-def sweeps(path):
-    # Each piece with a sweep that a later piece of its stroke follows ends with a stop. The renderer tapers a sweep
-    # to nothing at the end of its piece, so a sweep there makes a gap inside the stroke. The strokes come from the
-    # order of each glyph, each order of a layer for it, and the order of each form. A piece of a component that is
-    # inside a stroke of one user ends with a stop in each user.
-    items = font_file.items_of(path)
-    lines = {item["name"]: [line.split() for line in item["lines"][1:-1]] for item in items if item["kind"] == "glyph"}
-    blocks = dict(lines)
+def strokes_of(items):
+    # The lines of each glyph and form, and its strokes. The strokes come from the order of each glyph, each order of
+    # a layer for it, and the order of each form. A form has the key " form <tag> <name>".
+    blocks = {item["name"]: [line.split() for line in item["lines"][1:-1]] for item in items
+              if item["kind"] == "glyph"}
     groups = {name: pen.order_of(blocks[name]) for name in blocks}
     for layer in (item for item in items if item["kind"] == "layer"):
         for inner in layer["items"]:
@@ -84,6 +84,35 @@ def sweeps(path):
                 key = " form %s %s" % (layer["tag"], inner["name"])
                 blocks[key] = [line.split() for line in inner["lines"][1:-1]]
                 groups[key] = pen.order_of(blocks[key])
+    return blocks, groups
+
+
+def gaps(path):
+    # Each join of two pieces in a stroke where the end of the first piece is not the start of the second. The
+    # renderer draws a stroke as one path, so a gap there bends the stroke. The answer is the report, one join to a
+    # line, with the two points in the frame of the glyph.
+    blocks, groups = strokes_of(font_file.items_of(path))
+    report = set()
+    for name, strokes in groups.items():
+        pieces = pen.pieces_of(name, blocks)
+        for group in strokes:
+            for first, second in zip(group, group[1:]):
+                if not (0 < first <= len(pieces) and 0 < second <= len(pieces)):
+                    continue
+                end = pieces[first - 1]["coords"][-2:]
+                start = pieces[second - 1]["coords"][:2]
+                if max(abs(end[0] - start[0]), abs(end[1] - start[1])) > 0.5:
+                    report.add("%s %d+%d %.0f %.0f to %.0f %.0f" % (name.strip(), first, second, end[0], end[1],
+                                                                   start[0], start[1]))
+    return sorted(report)
+
+
+def sweeps(path):
+    # Each piece with a sweep that a later piece of its stroke follows ends with a stop. The renderer tapers a sweep
+    # to nothing at the end of its piece, so a sweep there makes a gap inside the stroke. A piece of a component that
+    # is inside a stroke of one user ends with a stop in each user.
+    items = font_file.items_of(path)
+    blocks, groups = strokes_of(items)
     stops = set()
     for name, strokes in groups.items():
         pieces = pen.pieces_of(name, blocks)
