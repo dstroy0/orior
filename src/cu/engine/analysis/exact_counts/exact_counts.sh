@@ -10,6 +10,8 @@
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh code <frames.u16le> <width> <height> <first frame> <frames> <out>
 #
+#     src/cu/engine/analysis/exact_counts/exact_counts.sh arith <frames.u16le> <width> <height> <first frame> <frames> <out>
+#
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh bylevel <frames.u16le> <width> <height> <first frame> <frames>
 #
 #     src/cu/engine/analysis/exact_counts/exact_counts.sh fixed <frames.u16le> <width> <height> <first frame> <frames>
@@ -26,7 +28,7 @@ mkdir -p "$OUT"
 BINARY="$OUT/exact_counts"
 KCR="$TOP/includes/codecs/kcr"
 SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$KCR"/kcr_*.c "${EXACT_TYPES_INTEGERS[@]}"
+    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$KCR"/kcr_*.c "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"

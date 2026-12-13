@@ -16,7 +16,8 @@ BINARY="$OUT/exact_counts_test"
 rm -f "$BINARY"
 cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$BINARY" "$TEST/exact_counts_test.c" \
-    "$PART/exact_counts.c" "$PART/exact_counts_transfer.c" "$PART/exact_counts_code.c" "${EXACT_TYPES_INTEGERS[@]}" \
+    "$PART/exact_counts.c" "$PART/exact_counts_transfer.c" "$PART/exact_counts_code.c" "$PART/exact_counts_arith.c" \
+    "${EXACT_TYPES_INTEGERS[@]}" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: exact_counts_test did not compile"; exit 1; }
 

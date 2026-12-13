@@ -787,6 +787,249 @@ static int exact_frames_code(char **argv)
     return status;
 }
 
+// ---- the arithmetic code of frames: each decomposition level one group, through one stream a frame ----
+
+// The cells of the arithmetic code of frames
+typedef struct
+{
+    ExactCountsCtx *counts;
+    ExactArithCtx *arith;
+    unsigned int *symbols;
+    unsigned long long *histogram;
+    unsigned long long *decoded;
+} ExactFramesArith;
+
+// One group into the stream: its least value and its span as two words of 32 bits, its counts, then its symbols. Its
+// C0 bits and those of its counts add to `ideal`. 1, or 0 where a step does not fit
+static int exact_frames_arith_group(ExactFramesArith *work, const int *values, const unsigned long long *index,
+                                    unsigned long long n, unsigned long long *ideal)
+{
+    long long least = 0LL;
+    long long greatest = 0LL;
+    for (unsigned long long i = 0ULL; i < n; i += 1ULL)
+    {
+        const long long value = values[index[i]];
+        least = ((i == 0ULL) || (value < least)) ? value : least;
+        greatest = ((i == 0ULL) || (value > greatest)) ? value : greatest;
+    }
+    const unsigned long long span = (unsigned long long)(greatest - least) + 1ULL;
+    if (span > EXACT_COUNTS_SPAN_MAX)
+    {
+        return 0;
+    }
+    for (unsigned long long value = 0ULL; value < span; value += 1ULL)
+    {
+        work->histogram[value] = 0ULL;
+    }
+    for (unsigned long long i = 0ULL; i < n; i += 1ULL)
+    {
+        work->symbols[i] = (unsigned int)((long long)values[index[i]] - least);
+        work->histogram[work->symbols[i]] += 1ULL;
+    }
+    ExactCountsBound bound = {0ULL, 0ULL};
+    if (!exact_counts_group(work->counts, values, index, n, &bound))
+    {
+        return 0;
+    }
+    *ideal += bound.bits + bound.count_bits + 64ULL;
+    // a word of 32 bits keeps a value of the 5/3 of 16-bit samples, of either sign, and its span
+    return exact_arith_encode_uniform(work->arith, (unsigned long long)(unsigned int)least, 1ULL << 32) &&
+           exact_arith_encode_uniform(work->arith, span, 1ULL << 32) &&
+           exact_arith_encode_counts(work->arith, work->histogram, span, n) &&
+           exact_arith_encode_group(work->arith, work->symbols, n, work->histogram, span);
+}
+
+// One group out of the stream into `values` at its indexes. 1, or 0 where a step does not fit or the stream is wrong
+static int exact_frames_arith_ungroup(ExactFramesArith *work, int *values, const unsigned long long *index,
+                                      unsigned long long n)
+{
+    unsigned long long least = 0ULL;
+    unsigned long long span = 0ULL;
+    if (!exact_arith_decode_uniform(work->arith, 1ULL << 32, &least) ||
+        !exact_arith_decode_uniform(work->arith, 1ULL << 32, &span) || (span == 0ULL) ||
+        (span > EXACT_COUNTS_SPAN_MAX) || !exact_arith_decode_counts(work->arith, span, n, work->decoded) ||
+        !exact_arith_decode_group(work->arith, n, work->decoded, span, work->symbols))
+    {
+        return 0;
+    }
+    // the least value's word read back with its sign
+    const long long base = (long long)(int)(unsigned int)least;
+    for (unsigned long long i = 0ULL; i < n; i += 1ULL)
+    {
+        values[index[i]] = (int)((long long)work->symbols[i] + base);
+    }
+    return 1;
+}
+
+// The frames coded by level into `out`, one arithmetic stream a frame, each decoded back and lowered against its
+// samples. Each frame's bits are at max its C0 bits by level, its counts' and its heads', plus 1 and the loss. It
+// prints those sums and the file's bytes. 0, or the exit code of the failure
+static int exact_frames_arith(char **argv)
+{
+    unsigned long long width = 0ULL;
+    unsigned long long height = 0ULL;
+    unsigned long long first = 0ULL;
+    unsigned long long frames = 0ULL;
+    if (!exact_frames_read(argv[3], &width) || !exact_frames_read(argv[4], &height) ||
+        !exact_frames_read(argv[5], &first) || !exact_frames_read(argv[6], &frames) || (width == 0ULL) ||
+        (height == 0ULL) || (width > (EXACT_COUNTS_TOTAL_MAX / height)))
+    {
+        exact_frames_say("exact_counts arith <frames.u16le> <width> <height> <first frame> <frames> <out>\n");
+        return 2;
+    }
+    const unsigned long long pixels = width * height;
+    ExactFramesArith work;
+    work.counts = exact_counts_open(EXACT_COUNTS_TOTAL_MAX);
+    work.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
+    work.symbols = (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE, 0);
+    work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+                                                               EXACT_FRAMES_PLACE, 0);
+    work.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+                                                             EXACT_FRAMES_PLACE, 0);
+    unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
+    int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    int *original = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    int *line =
+        (int *)platform_cell_taken(2ULL * ((width > height) ? width : height) * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    unsigned long long *index =
+        (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
+    const unsigned long long capacity = (pixels * 3ULL) + 4096ULL;
+    unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, 0);
+    unsigned long long starts[KCR_FLOORS_MAX + 2u];
+    unsigned long long ideal = 0ULL;
+    unsigned long long bits = 0ULL;
+    unsigned long long file_bytes = 0ULL;
+    unsigned long long totals = 0ULL;
+    int status = 2;
+    if ((work.counts == 0) || (work.arith == 0) || (work.symbols == 0) || (work.histogram == 0) ||
+        (work.decoded == 0) || (raw == 0) || (values == 0) || (original == 0) || (line == 0) || (index == 0) ||
+        (bytes == 0))
+    {
+        exact_frames_say("exact_counts: the pool cannot hold the work\n");
+    }
+    else if (!platform_file_written(argv[7], raw, 0ULL))
+    {
+        exact_frames_say("exact_counts: the code's file cannot be written\n");
+    }
+    else
+    {
+        status = 0;
+    }
+    for (unsigned long long frame = first; (status == 0) && (frame < (first + frames)); frame += 1ULL)
+    {
+        unsigned long long got = 0ULL;
+        if (!platform_file_read_at(argv[2], frame * pixels * 2ULL, raw, pixels * 2ULL, &got) ||
+            (got != (pixels * 2ULL)))
+        {
+            exact_frames_say("exact_counts: the file ends before the frame\n");
+            status = 2;
+            break;
+        }
+        for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+        {
+            original[i] = (int)raw[2ULL * i] | ((int)raw[(2ULL * i) + 1ULL] << 8);
+            values[i] = original[i];
+        }
+        const unsigned long long extent[4] = {1ULL, 1ULL, height, width};
+        KcrTower tower;
+        kcr_tower_plan(extent, &tower);
+        if (!kcr_tower_lift(&tower, values, line))
+        {
+            exact_frames_say("exact_counts: the tower refuses the frame\n");
+            status = 2;
+            break;
+        }
+        const unsigned int groups = exact_frames_groups(&tower, index, starts);
+        unsigned long long frame_ideal = 0ULL;
+        exact_arith_encode_start(work.arith, bytes, capacity);
+        for (unsigned int group = 0u; (status == 0) && (group < groups); group += 1u)
+        {
+            if (!exact_frames_arith_group(&work, values, &index[starts[group]], starts[group + 1u] - starts[group],
+                                          &frame_ideal))
+            {
+                exact_frames_say("exact_counts: a group does not code\n");
+                status = 2;
+            }
+        }
+        unsigned long long frame_bits = 0ULL;
+        unsigned long long frame_totals = 0ULL;
+        if ((status == 0) && !exact_arith_encode_finish(work.arith, &frame_bits, &frame_totals))
+        {
+            exact_frames_say("exact_counts: the frame's code passes its room\n");
+            status = 2;
+        }
+        // a frame's loss is under 1.443 S / 2^56 bits, and S / 2^55 bounds it from above
+        if ((status == 0) && (frame_bits > (frame_ideal + 1ULL + (frame_totals >> 55) + 1ULL)))
+        {
+            exact_frames_say("exact_counts: a frame's code passes its bound\n");
+            status = 1;
+        }
+        // the decode reads the frame back from its bits alone, then lowers it against the samples
+        if (status == 0)
+        {
+            exact_arith_decode_start(work.arith, bytes, frame_bits);
+        }
+        for (unsigned int group = 0u; (status == 0) && (group < groups); group += 1u)
+        {
+            if (!exact_frames_arith_ungroup(&work, values, &index[starts[group]], starts[group + 1u] - starts[group]))
+            {
+                exact_frames_say("exact_counts: a group does not decode\n");
+                status = 1;
+            }
+        }
+        if (status == 0)
+        {
+            kcr_tower_lower(&tower, values, line);
+            for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+            {
+                if (values[i] != original[i])
+                {
+                    exact_frames_say("exact_counts: a frame does not read back\n");
+                    status = 1;
+                    break;
+                }
+            }
+        }
+        const unsigned long long frame_bytes = (frame_bits + 7ULL) / 8ULL;
+        if ((status == 0) && !platform_file_appended(argv[7], bytes, frame_bytes))
+        {
+            exact_frames_say("exact_counts: the code's file cannot be written\n");
+            status = 2;
+        }
+        ideal += frame_ideal;
+        bits += frame_bits;
+        file_bytes += frame_bytes;
+        totals += frame_totals;
+    }
+    if (status == 0)
+    {
+        exact_frames_say("frames\t");
+        exact_frames_number(frames);
+        exact_frames_say("\nC0 bits by level, with the counts and 64 bits of heads a group\t");
+        exact_frames_number(ideal);
+        exact_frames_say("\ncode bits\t");
+        exact_frames_number(bits);
+        exact_frames_say("\nsum of the steps' totals, the loss under it over 2^55 bits\t");
+        exact_frames_number(totals);
+        exact_frames_say("\nfile bytes\t");
+        exact_frames_number(file_bytes);
+        exact_frames_say("\nevery frame read back sample for sample\n");
+    }
+    platform_cell_released(bytes, EXACT_FRAMES_PLACE);
+    platform_cell_released(index, EXACT_FRAMES_PLACE);
+    platform_cell_released(line, EXACT_FRAMES_PLACE);
+    platform_cell_released(original, EXACT_FRAMES_PLACE);
+    platform_cell_released(values, EXACT_FRAMES_PLACE);
+    platform_cell_released(raw, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.decoded, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.histogram, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.symbols, EXACT_FRAMES_PLACE);
+    exact_arith_close(work.arith);
+    exact_counts_close(work.counts);
+    return status;
+}
+
 // ---- C0 by pixel level, the level of a pixel the exact sum of its samples over the frames. It is not F5: F5 reads
 // the category functionals, and the grouping by pixel level reads none ----
 
@@ -1295,6 +1538,10 @@ int program_main(int argc, char **argv)
     if ((argc == 8) && exact_frames_same(argv[1], "code"))
     {
         return exact_frames_code(argv);
+    }
+    if ((argc == 8) && exact_frames_same(argv[1], "arith"))
+    {
+        return exact_frames_arith(argv);
     }
     if ((argc == 7) && exact_frames_same(argv[1], "bylevel"))
     {

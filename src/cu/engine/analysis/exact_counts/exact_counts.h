@@ -72,6 +72,51 @@ int exact_code_encode(ExactCodeCtx *code, const unsigned int *symbols, unsigned 
 int exact_code_decode(ExactCodeCtx *code, const unsigned int *rank, unsigned long long rank_limbs, unsigned long long n,
                       const unsigned long long *counts, unsigned long long values, unsigned int *symbols);
 
+// ---- the arithmetic code (C13 against C0's counts) ----
+
+// One stream of groups, each symbol drawn without replacement from its group's counts. The code of a group is at max
+// the bit length of C0's number plus its share of the loss. The whole stream ends within 1 bit of the sum of the
+// groups' ideal lengths plus the loss. The loss is under 1.443 S / 2^56 bits, where S sums the totals of the coded
+// steps, and the finish returns S. A total is at max 2^32
+typedef struct ExactArithCtx ExactArithCtx;
+
+// the code of groups over at max `values_max` values. NULL where the pool cannot hold it
+ExactArithCtx *exact_arith_open(unsigned long long values_max);
+void exact_arith_close(ExactArithCtx *arith);
+
+// The encoder writes into `bytes`, at max `capacity` of them
+void exact_arith_encode_start(ExactArithCtx *arith, unsigned char *bytes, unsigned long long capacity);
+
+// `value` below `total`, each with the share 1 / total. 1, or 0 where the value or the total is out of range
+int exact_arith_encode_uniform(ExactArithCtx *arith, unsigned long long value, unsigned long long total);
+
+// The counts of a group of n symbols over `values` values, as their stars and bars. Each of the
+// C(n + values - 1, values - 1) arrangements takes an equal share. 1, or 0 where a count passes the stars left or n + values passes 2^32
+int exact_arith_encode_counts(ExactArithCtx *arith, const unsigned long long *counts, unsigned long long values,
+                              unsigned long long n);
+
+// The n `symbols` of a group whose counts are `counts`, each below `values`. 1, or 0 where a symbol does not match
+// the counts
+int exact_arith_encode_group(ExactArithCtx *arith, const unsigned int *symbols, unsigned long long n,
+                             const unsigned long long *counts, unsigned long long values);
+
+// The stream ends: its length in bits into `bits`, and the sum of its steps' totals into `loss_totals`. 1, or 0 where
+// the bytes passed the capacity
+int exact_arith_encode_finish(ExactArithCtx *arith, unsigned long long *bits, unsigned long long *loss_totals);
+
+// The decoder reads `bits` bits of `bytes`, and 0 past them
+void exact_arith_decode_start(ExactArithCtx *arith, const unsigned char *bytes, unsigned long long bits);
+
+int exact_arith_decode_uniform(ExactArithCtx *arith, unsigned long long total, unsigned long long *value);
+
+// the counts of a group of n symbols over `values` values into `counts`
+int exact_arith_decode_counts(ExactArithCtx *arith, unsigned long long values, unsigned long long n,
+                              unsigned long long *counts);
+
+// the n symbols of a group with `counts` into `symbols`. 1, or 0 where the counts do not sum to n or the stream is wrong
+int exact_arith_decode_group(ExactArithCtx *arith, unsigned long long n, const unsigned long long *counts,
+                             unsigned long long values, unsigned int *symbols);
+
 // ---- the photon transfer curve as exact sums (C3, C5 and C7 in the compression workbook) ----
 
 // The level of a pixel across two frames is the sum of its two samples, a and b, and its difference d = b - a. A pixel

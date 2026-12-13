@@ -115,6 +115,105 @@ static void test_code_group(ExactCodeCtx *code, ExactCountsCtx *counts, const ch
     }
 }
 
+#define TEST_ARITH_GROUPS 6u
+#define TEST_ARITH_BYTES 65536u
+
+static unsigned int s_arith_symbols[TEST_ARITH_GROUPS][TEST_CODE_SYMBOLS];
+static unsigned long long s_arith_counts[TEST_ARITH_GROUPS][TEST_CODE_VALUES];
+static unsigned long long s_arith_n[TEST_ARITH_GROUPS];
+static unsigned long long s_arith_values[TEST_ARITH_GROUPS];
+static unsigned int s_arith_groups;
+static unsigned char s_arith_bytes[TEST_ARITH_BYTES];
+
+// one group kept for the arithmetic code's stream, from s_symbols
+static void test_arith_keep(unsigned long long n, unsigned long long values)
+{
+    const unsigned int group = s_arith_groups;
+    s_arith_groups += 1u;
+    s_arith_n[group] = n;
+    s_arith_values[group] = values;
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+    {
+        s_arith_counts[group][value] = 0ULL;
+    }
+    for (unsigned long long at = 0ULL; at < n; at += 1ULL)
+    {
+        s_arith_symbols[group][at] = s_symbols[at];
+        s_arith_counts[group][s_symbols[at]] += 1ULL;
+    }
+}
+
+// The kept groups in one arithmetic stream, each its counts and then its symbols. The decode gives each back. The
+// stream's bits are at max the sum of C0's bits of the groups' symbols and counts, plus 1. The loss of these few steps
+// is under 2^-20 bits
+static void test_arith(ExactCountsCtx *counts)
+{
+    ExactArithCtx *arith = exact_arith_open(TEST_CODE_VALUES);
+    s_checks += 1u;
+    int good = (arith != 0);
+    unsigned long long ideal = 0ULL;
+    if (good)
+    {
+        exact_arith_encode_start(arith, s_arith_bytes, TEST_ARITH_BYTES);
+    }
+    for (unsigned int group = 0u; good && (group < s_arith_groups); group += 1u)
+    {
+        const unsigned long long n = s_arith_n[group];
+        const unsigned long long values = s_arith_values[group];
+        unsigned long long parts[TEST_CODE_VALUES];
+        unsigned long long parts_count = 0ULL;
+        for (unsigned long long value = 0ULL; value < values; value += 1ULL)
+        {
+            if (s_arith_counts[group][value] != 0ULL)
+            {
+                parts[parts_count] = s_arith_counts[group][value];
+                parts_count += 1ULL;
+            }
+        }
+        const unsigned long long stars_and_bars[2] = {n, values - 1ULL};
+        unsigned long long symbol_bits = 0ULL;
+        unsigned long long count_bits = 0ULL;
+        good = exact_counts_multinomial_bits(counts, n, parts, parts_count, &symbol_bits) &&
+               exact_counts_multinomial_bits(counts, n + values - 1ULL, stars_and_bars, 2ULL, &count_bits) &&
+               exact_arith_encode_counts(arith, s_arith_counts[group], values, n) &&
+               exact_arith_encode_group(arith, s_arith_symbols[group], n, s_arith_counts[group], values);
+        ideal += symbol_bits + count_bits;
+    }
+    unsigned long long bits = 0ULL;
+    unsigned long long totals = 0ULL;
+    good = good && exact_arith_encode_finish(arith, &bits, &totals) && (bits <= (ideal + 1ULL)) &&
+           (totals < (1ULL << 36));
+    if (good)
+    {
+        exact_arith_decode_start(arith, s_arith_bytes, bits);
+    }
+    for (unsigned int group = 0u; good && (group < s_arith_groups); group += 1u)
+    {
+        const unsigned long long values = s_arith_values[group];
+        unsigned long long decoded_counts[TEST_CODE_VALUES];
+        good = exact_arith_decode_counts(arith, values, s_arith_n[group], decoded_counts) &&
+               exact_arith_decode_group(arith, s_arith_n[group], decoded_counts, values, s_decoded);
+        for (unsigned long long value = 0ULL; good && (value < values); value += 1ULL)
+        {
+            good = (decoded_counts[value] == s_arith_counts[group][value]);
+        }
+        for (unsigned long long at = 0ULL; good && (at < s_arith_n[group]); at += 1ULL)
+        {
+            good = (s_decoded[at] == s_arith_symbols[group][at]);
+        }
+    }
+    if (!good)
+    {
+        s_failed += 1u;
+        test_say("  FAIL the arithmetic code: ");
+        test_number(bits);
+        test_say(" bits against C0's ");
+        test_number(ideal);
+        test_say("\n");
+    }
+    exact_arith_close(arith);
+}
+
 // The code of groups of one symbol, of two, of 1 1 2 3, and of 5,000 symbols drawn over 37 values, the first and the
 // last arrangement among them
 static void test_code(void)
@@ -130,16 +229,20 @@ static void test_code(void)
         exact_counts_close(counts);
         return;
     }
+    s_arith_groups = 0u;
     s_symbols[0] = 0u;
     test_code_group(code, counts, "one symbol", 1ULL, 1ULL);
+    test_arith_keep(1ULL, 1ULL);
     s_symbols[0] = 1u;
     s_symbols[1] = 0u;
     test_code_group(code, counts, "1 0", 2ULL, 2ULL);
+    test_arith_keep(2ULL, 2ULL);
     s_symbols[0] = 1u;
     s_symbols[1] = 1u;
     s_symbols[2] = 2u;
     s_symbols[3] = 3u;
     test_code_group(code, counts, "1 1 2 3", 4ULL, 4ULL);
+    test_arith_keep(4ULL, 4ULL);
     unsigned long long state = 0x9E3779B97F4A7C15ULL;
     for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
     {
@@ -151,17 +254,21 @@ static void test_code(void)
         s_symbols[at] = (drawn * drawn) / TEST_CODE_VALUES;
     }
     test_code_group(code, counts, "5,000 drawn symbols", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    test_arith_keep(TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
     // the first arrangement, every value in order, has rank 0; the last, in reverse, has the greatest
     for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
     {
         s_symbols[at] = (unsigned int)((at * TEST_CODE_VALUES) / TEST_CODE_SYMBOLS);
     }
     test_code_group(code, counts, "the first arrangement", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    test_arith_keep(TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
     for (unsigned long long at = 0ULL; at < TEST_CODE_SYMBOLS; at += 1ULL)
     {
         s_symbols[at] = (unsigned int)(TEST_CODE_VALUES - 1ULL - ((at * TEST_CODE_VALUES) / TEST_CODE_SYMBOLS));
     }
     test_code_group(code, counts, "the last arrangement", TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    test_arith_keep(TEST_CODE_SYMBOLS, TEST_CODE_VALUES);
+    test_arith(counts);
     exact_code_close(code);
     exact_counts_close(counts);
 }
