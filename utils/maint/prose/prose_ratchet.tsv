@@ -223,7 +223,6 @@ examples/chemistry/4_measure/a_histogram_cannot_see_structure.py	8
 examples/chemistry/4_measure/a_single_period_cannot_see_a_growing_one.py	31
 examples/chemistry/5_sift/valence_is_a_necessary_condition.py	14
 examples/chemistry/casmi/build_check.sh	1
-examples/chemistry/casmi/build_driver.sh	1
 examples/chemistry/casmi/src/casmi_config.h	3
 examples/chemistry/casmi/src/casmi_driver/casmi_driver.cu	2
 examples/chemistry/casmi/src/check/lane_check.cu	39

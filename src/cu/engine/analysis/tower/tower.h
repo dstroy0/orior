@@ -46,6 +46,14 @@ extern "C"
 
     long tower_lift(const TowerLiftRequest *request);
 
+    // The lift of tower_lift on the host, with no edge, for a host with no device. `values`, the lattice of `extent`,
+    // lifts in place into its coefficients, and `scratch` is a room of as many ints. The floors go to `*floors`. 0, or
+    // TOWER_ERROR where a coefficient passes ENGINE_COEFFICIENT_LIMIT
+    long tower_host_lift(const unsigned long long extent[4], int *values, int *scratch, unsigned int *floors);
+
+    // The lower of tower_lower on the host: the coefficients `values` of `extent` back to their lattice in place
+    long tower_host_lower(const unsigned long long extent[4], int *values, int *scratch);
+
     long tower_capacity(const unsigned long long extent[4], int **coefficients, EngineError *error);
 
     // The device bytes that the tower takes for a lattice of `lanes` values, rounded to the page. That is its one

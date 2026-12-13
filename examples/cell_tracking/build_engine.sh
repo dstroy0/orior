@@ -99,7 +99,8 @@ EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle ../includes/exact_types/integerfloats/double_fields \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/analysis/noise_detector cu/engine/analysis/tower \
+                ../includes/exact_types/integerfloats/double_fields \
                 ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integers/exact_record \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)

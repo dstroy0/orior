@@ -17,8 +17,8 @@ void tearDown(void)
 {
 }
 
-// The program's own file is a regular file, and the kernel takes the advice that the program needs its pages no more. The case
-// reads it after the advice, since the advice drops no byte of the file
+// The program's own file is a regular file, and the kernel takes the advice that the program needs its pages no more.
+// The case reads it after the advice, since the advice drops no byte of the file
 void test_linux_calls_fadvise_takes_the_advice_on_a_regular_file(void)
 {
 #if defined(__linux__)
