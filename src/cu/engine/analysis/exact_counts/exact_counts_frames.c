@@ -6,7 +6,9 @@
 // total of each column follows. Each is an integer of bits, exact.
 //
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
+#include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/codecs/kcr/kcr_codec.h"
+#include "../../../../../includes/formats/dicom/dicom.h"
 #include "../../../../../includes/platform/platform.h"
 #include "exact_counts.h"
 
@@ -800,9 +802,9 @@ typedef struct
 } ExactFramesArith;
 
 // One group into the stream: its least value and its span as two words of 32 bits, its counts, then its symbols. Its
-// C0 bits and those of its counts add to `ideal`. 1, or 0 where a step does not fit
+// C0 bits and those of its counts add to `bound`. 1, or 0 where a step does not fit
 static int exact_frames_arith_group(ExactFramesArith *work, const int *values, const unsigned long long *index,
-                                    unsigned long long n, unsigned long long *ideal)
+                                    unsigned long long n, ExactCountsBound *bound)
 {
     long long least = 0LL;
     long long greatest = 0LL;
@@ -826,12 +828,10 @@ static int exact_frames_arith_group(ExactFramesArith *work, const int *values, c
         work->symbols[i] = (unsigned int)((long long)values[index[i]] - least);
         work->histogram[work->symbols[i]] += 1ULL;
     }
-    ExactCountsBound bound = {0ULL, 0ULL};
-    if (!exact_counts_group(work->counts, values, index, n, &bound))
+    if (!exact_counts_group(work->counts, values, index, n, bound))
     {
         return 0;
     }
-    *ideal += bound.bits + bound.count_bits + 64ULL;
     // a word of 32 bits keeps a value of the 5/3 of 16-bit samples, of either sign, and its span
     return exact_arith_encode_uniform(work->arith, (unsigned long long)(unsigned int)least, 1ULL << 32) &&
            exact_arith_encode_uniform(work->arith, span, 1ULL << 32) &&
@@ -859,6 +859,73 @@ static int exact_frames_arith_ungroup(ExactFramesArith *work, int *values, const
         values[index[i]] = (int)((long long)work->symbols[i] + base);
     }
     return 1;
+}
+
+// The room of one frame's code and its sums: its C0 bound by level, its heads' bits, its code's bits and its steps'
+// totals
+typedef struct
+{
+    unsigned char *bytes;
+    unsigned long long capacity;
+    unsigned long long *index;
+    int *line;
+    ExactCountsBound bound;
+    unsigned long long heads;
+    unsigned long long bits;
+    unsigned long long totals;
+} ExactFramesArithFrame;
+
+// A lifted frame `values` through one arithmetic stream, each level one group. The decode reads it back from its bits
+// alone, then lowers it against `original`. The code is at max its C0 bits by level, its counts' and its heads', plus
+// 1 and the loss. 0, 1 where the code does not read back or passes its bound, or 2 where a step does not fit
+static int exact_frames_arith_frame(ExactFramesArith *work, const KcrTower *tower, int *values, const int *original,
+                                    ExactFramesArithFrame *frame)
+{
+    unsigned long long starts[KCR_FLOORS_MAX + 2u];
+    const unsigned int groups = exact_frames_groups(tower, frame->index, starts);
+    frame->heads = 64ULL * groups;
+    exact_arith_encode_start(work->arith, frame->bytes, frame->capacity);
+    for (unsigned int group = 0u; group < groups; group += 1u)
+    {
+        if (!exact_frames_arith_group(work, values, &frame->index[starts[group]], starts[group + 1u] - starts[group],
+                                      &frame->bound))
+        {
+            exact_frames_say("exact_counts: a group does not code\n");
+            return 2;
+        }
+    }
+    if (!exact_arith_encode_finish(work->arith, &frame->bits, &frame->totals))
+    {
+        exact_frames_say("exact_counts: the frame's code passes its room\n");
+        return 2;
+    }
+    // a frame's loss is under 1.443 S / 2^56 bits, and S / 2^55 bounds it from above
+    const unsigned long long ideal = frame->bound.bits + frame->bound.count_bits + frame->heads;
+    if (frame->bits > (ideal + 1ULL + (frame->totals >> 55) + 1ULL))
+    {
+        exact_frames_say("exact_counts: a frame's code passes its bound\n");
+        return 1;
+    }
+    exact_arith_decode_start(work->arith, frame->bytes, frame->bits);
+    for (unsigned int group = 0u; group < groups; group += 1u)
+    {
+        if (!exact_frames_arith_ungroup(work, values, &frame->index[starts[group]], starts[group + 1u] - starts[group]))
+        {
+            exact_frames_say("exact_counts: a group does not decode\n");
+            return 1;
+        }
+    }
+    const unsigned long long pixels = tower->extent[0] * tower->extent[1] * tower->extent[2] * tower->extent[3];
+    kcr_tower_lower(tower, values, frame->line);
+    for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+    {
+        if (values[i] != original[i])
+        {
+            exact_frames_say("exact_counts: a frame does not read back\n");
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // The frames coded by level into `out`, one arithmetic stream a frame, each decoded back and lowered against its
@@ -896,7 +963,6 @@ static int exact_frames_arith(char **argv)
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     const unsigned long long capacity = (pixels * 3ULL) + 4096ULL;
     unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, 0);
-    unsigned long long starts[KCR_FLOORS_MAX + 2u];
     unsigned long long ideal = 0ULL;
     unsigned long long bits = 0ULL;
     unsigned long long file_bytes = 0ULL;
@@ -940,57 +1006,11 @@ static int exact_frames_arith(char **argv)
             status = 2;
             break;
         }
-        const unsigned int groups = exact_frames_groups(&tower, index, starts);
-        unsigned long long frame_ideal = 0ULL;
-        exact_arith_encode_start(work.arith, bytes, capacity);
-        for (unsigned int group = 0u; (status == 0) && (group < groups); group += 1u)
-        {
-            if (!exact_frames_arith_group(&work, values, &index[starts[group]], starts[group + 1u] - starts[group],
-                                          &frame_ideal))
-            {
-                exact_frames_say("exact_counts: a group does not code\n");
-                status = 2;
-            }
-        }
-        unsigned long long frame_bits = 0ULL;
-        unsigned long long frame_totals = 0ULL;
-        if ((status == 0) && !exact_arith_encode_finish(work.arith, &frame_bits, &frame_totals))
-        {
-            exact_frames_say("exact_counts: the frame's code passes its room\n");
-            status = 2;
-        }
-        // a frame's loss is under 1.443 S / 2^56 bits, and S / 2^55 bounds it from above
-        if ((status == 0) && (frame_bits > (frame_ideal + 1ULL + (frame_totals >> 55) + 1ULL)))
-        {
-            exact_frames_say("exact_counts: a frame's code passes its bound\n");
-            status = 1;
-        }
-        // the decode reads the frame back from its bits alone, then lowers it against the samples
-        if (status == 0)
-        {
-            exact_arith_decode_start(work.arith, bytes, frame_bits);
-        }
-        for (unsigned int group = 0u; (status == 0) && (group < groups); group += 1u)
-        {
-            if (!exact_frames_arith_ungroup(&work, values, &index[starts[group]], starts[group + 1u] - starts[group]))
-            {
-                exact_frames_say("exact_counts: a group does not decode\n");
-                status = 1;
-            }
-        }
-        if (status == 0)
-        {
-            kcr_tower_lower(&tower, values, line);
-            for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
-            {
-                if (values[i] != original[i])
-                {
-                    exact_frames_say("exact_counts: a frame does not read back\n");
-                    status = 1;
-                    break;
-                }
-            }
-        }
+        ExactFramesArithFrame one = {bytes, capacity, index, line, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL};
+        status = exact_frames_arith_frame(&work, &tower, values, original, &one);
+        const unsigned long long frame_ideal = one.bound.bits + one.bound.count_bits + one.heads;
+        const unsigned long long frame_bits = one.bits;
+        const unsigned long long frame_totals = one.totals;
         const unsigned long long frame_bytes = (frame_bits + 7ULL) / 8ULL;
         if ((status == 0) && !platform_file_appended(argv[7], bytes, frame_bytes))
         {
@@ -1519,6 +1539,292 @@ static int exact_frames_by_level_code(char **argv)
     return status;
 }
 
+// ---- DICOM series read from a zip by the tree's own zip and DICOM modules, each slice coded ----
+
+// the platform's file read, as the zip module reads an archive
+static long long exact_dicom_read(const EngineFileRange *range)
+{
+    unsigned long long got = 0ULL;
+    if (!platform_file_read_at(range->path, range->offset, range->out, range->bytes, &got))
+    {
+        return -1LL;
+    }
+    return (long long)got;
+}
+
+static long long exact_dicom_size(const char *path)
+{
+    unsigned long long bytes = 0ULL;
+    return platform_file_size(path, &bytes) ? (long long)bytes : -1LL;
+}
+
+// a stored member's bytes, copied as they are
+static long long exact_dicom_raw(const EngineBytesRequest *request)
+{
+    if ((request == 0) || (request->in_bytes > request->out_capacity))
+    {
+        return ENGINE_BYTES_ERROR;
+    }
+    for (unsigned long long at = 0ULL; at < request->in_bytes; at += 1ULL)
+    {
+        request->out[at] = request->in[at];
+    }
+    return (long long)request->in_bytes;
+}
+
+// The sums of the series that passed: F1, F2 by level with its counts, the heads, the code and the raw bytes
+typedef struct
+{
+    ExactCountsBound f1;
+    ExactCountsBound f2;
+    unsigned long long heads;
+    unsigned long long code_bits;
+    unsigned long long code_bytes;
+    unsigned long long raw;
+} ExactDicomTotals;
+
+// The cells of the series' work
+typedef struct
+{
+    ExactFramesArith arith;
+    unsigned char *volume;
+    unsigned long long capacity;
+    int *values;
+    int *original;
+    int *line;
+    unsigned long long *index;
+    unsigned char *bytes;
+    unsigned long long bytes_capacity;
+} ExactDicomWork;
+
+// One series' row: its slices, rows and columns and its raw bytes. Each slice is a frame of its own. The row sums F1,
+// F2 by level and the arithmetic code over the slices, and each slice reads back sample for sample. A series is its folder in the zip, the series' UID. 0, or the exit code of the failure
+static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, const char *member, ExactDicomWork *work,
+                              ExactDicomTotals *totals)
+{
+    EngineError error;
+    EngineArrayExtent extent;
+    EngineDescribeRequest describe = {zip, member, tools, &extent, &error};
+    error.type = ENGINE_ERROR_NONE;
+    if (dicom_describe(&describe) != 0L)
+    {
+        exact_frames_say("exact_counts: the series does not open: ");
+        exact_frames_say(member);
+        exact_frames_say(", error type ");
+        exact_frames_number((unsigned long long)error.type);
+        exact_frames_say(" of module ");
+        exact_frames_number((unsigned long long)error.module);
+        exact_frames_say(" at line ");
+        exact_frames_number(error.site);
+        exact_frames_say(", status ");
+        exact_frames_number((unsigned long long)(unsigned int)error.status);
+        exact_frames_say("\n");
+        return 2;
+    }
+    const unsigned long long slices = extent.sizes[1];
+    const unsigned long long rows = extent.sizes[2];
+    const unsigned long long columns = extent.sizes[3];
+    const unsigned long long pixels = rows * columns;
+    const unsigned long long bytes = slices * pixels * extent.element_bytes;
+    if ((extent.element_bytes != 2u) || (bytes > work->capacity) || (pixels > EXACT_COUNTS_TOTAL_MAX) ||
+        (((pixels * 3ULL) + 4096ULL) > work->bytes_capacity))
+    {
+        exact_frames_say("exact_counts: the series is not 16-bit samples that fit: ");
+        exact_frames_say(member);
+        exact_frames_say("\n");
+        return 2;
+    }
+    EngineArrayRead read = {zip, member, tools, &extent, 0ULL, extent.sizes[0], work->volume, work->capacity, 0, &error};
+    if (dicom_read(&read) < 0LL)
+    {
+        exact_frames_say("exact_counts: the series does not read: ");
+        exact_frames_say(member);
+        exact_frames_say("\n");
+        return 2;
+    }
+    const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, bytes};
+    for (unsigned long long slice = 0ULL; slice < slices; slice += 1ULL)
+    {
+        const unsigned char *at = &work->volume[slice * pixels * 2ULL];
+        for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+        {
+            const int word = (int)at[2ULL * i] | ((int)at[(2ULL * i) + 1ULL] << 8);
+            work->original[i] = (is_signed && (word >= 32768)) ? (word - 65536) : word;
+            work->values[i] = work->original[i];
+        }
+        if (!exact_counts_group(work->arith.counts, work->values, 0, pixels, &series.f1))
+        {
+            exact_frames_say("exact_counts: a slice's values do not fit\n");
+            return 2;
+        }
+        const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
+        KcrTower tower;
+        kcr_tower_plan(frame, &tower);
+        if (!kcr_tower_lift(&tower, work->values, work->line))
+        {
+            exact_frames_say("exact_counts: the tower refuses a slice\n");
+            return 2;
+        }
+        ExactFramesArithFrame one = {work->bytes,     work->bytes_capacity, work->index, work->line, {0ULL, 0ULL},
+                                     0ULL,            0ULL,                 0ULL};
+        const int status = exact_frames_arith_frame(&work->arith, &tower, work->values, work->original, &one);
+        if (status != 0)
+        {
+            exact_frames_say("exact_counts: a slice of the series fails: ");
+            exact_frames_say(member);
+            exact_frames_say("\n");
+            return status;
+        }
+        series.f2.bits += one.bound.bits;
+        series.f2.count_bits += one.bound.count_bits;
+        series.heads += one.heads;
+        series.code_bits += one.bits;
+        series.code_bytes += (one.bits + 7ULL) / 8ULL;
+    }
+    exact_frames_say(member);
+    exact_frames_say("\t");
+    exact_frames_number(slices);
+    exact_frames_say("\t");
+    exact_frames_number(rows);
+    exact_frames_say("\t");
+    exact_frames_number(columns);
+    exact_frames_say(is_signed ? "\tsigned\t" : "\tunsigned\t");
+    exact_frames_number(bytes);
+    const unsigned long long columns_out[7] = {series.f1.bits,  series.f1.count_bits, series.f2.bits,
+                                               series.f2.count_bits, series.heads,   series.code_bits,
+                                               series.code_bytes};
+    for (unsigned int part = 0u; part < 7u; part += 1u)
+    {
+        exact_frames_say("\t");
+        exact_frames_number(columns_out[part]);
+    }
+    exact_frames_say("\n");
+    totals->f1.bits += series.f1.bits;
+    totals->f1.count_bits += series.f1.count_bits;
+    totals->f2.bits += series.f2.bits;
+    totals->f2.count_bits += series.f2.count_bits;
+    totals->heads += series.heads;
+    totals->code_bits += series.code_bits;
+    totals->code_bytes += series.code_bytes;
+    totals->raw += bytes;
+    return 0;
+}
+
+// Each series that a list file names, one folder of the zip a line, counted and coded. 0, or 1 where any failed
+static int exact_frames_dicom(char **argv)
+{
+    unsigned long long list_bytes = 0ULL;
+    if (!platform_file_size(argv[3], &list_bytes))
+    {
+        exact_frames_say("exact_counts dicom <archive.zip> <series list>\n");
+        return 2;
+    }
+    char *list = (char *)platform_cell_taken(list_bytes + 1ULL, EXACT_FRAMES_PLACE, 0);
+    // the largest series of the knee set is near 318 MB, and a slice at max 960 x 960
+    const unsigned long long pixels_max = 1ULL << 21;
+    ExactDicomWork work;
+    work.capacity = 1ULL << 29;
+    work.bytes_capacity = (pixels_max * 3ULL) + 4096ULL;
+    work.volume = (unsigned char *)platform_cell_taken(work.capacity, EXACT_FRAMES_PLACE, 0);
+    work.values = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    work.original = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    work.line = (int *)platform_cell_taken(2ULL * pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    work.index =
+        (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    work.bytes = (unsigned char *)platform_cell_taken(work.bytes_capacity, EXACT_FRAMES_PLACE, 0);
+    work.arith.counts = exact_counts_open(pixels_max + EXACT_COUNTS_SPAN_MAX);
+    work.arith.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
+    work.arith.symbols = (unsigned int *)platform_cell_taken(pixels_max * sizeof(unsigned int), EXACT_FRAMES_PLACE, 0);
+    work.arith.histogram = (unsigned long long *)platform_cell_taken(
+        EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
+    work.arith.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+                                                                   EXACT_FRAMES_PLACE, 0);
+    unsigned long long got = 0ULL;
+    int status = 0;
+    if ((list == 0) || (work.volume == 0) || (work.values == 0) || (work.original == 0) || (work.line == 0) ||
+        (work.index == 0) || (work.bytes == 0) || (work.arith.counts == 0) || (work.arith.arith == 0) ||
+        (work.arith.symbols == 0) || (work.arith.histogram == 0) || (work.arith.decoded == 0) ||
+        !platform_file_read(argv[3], list, list_bytes, &got) || (got != list_bytes))
+    {
+        exact_frames_say("exact_counts: the list or the work does not fit\n");
+        status = 2;
+    }
+    EngineIngestTools tools;
+    for (unsigned int codec = 0u; codec < ENGINE_CODECS; codec += 1u)
+    {
+        tools.decode[codec] = 0;
+    }
+    tools.decode[ENGINE_CODEC_RAW] = exact_dicom_raw;
+    tools.decode[ENGINE_CODEC_DEFLATE] = inflate_raw_decode;
+    tools.read = exact_dicom_read;
+    tools.size = exact_dicom_size;
+    tools.each = 0;
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long series = 0ULL;
+    unsigned long long failed = 0ULL;
+    if (status == 0)
+    {
+        list[list_bytes] = '\0';
+        exact_frames_say("series\tslices\trows\tcolumns\tsign\traw bytes\tF1\tF1 counts\tF2 by level\tF2 counts"
+                         "\theads\tcode bits\tcode bytes\n");
+    }
+    // a series that fails names its error and counts, and the rest still run: the totals hold the series that passed
+    for (unsigned long long at = 0ULL; (status == 0) && (at < list_bytes);)
+    {
+        unsigned long long end = at;
+        while ((end < list_bytes) && (list[end] != '\n'))
+        {
+            end += 1ULL;
+        }
+        list[end] = '\0';
+        if (end > at)
+        {
+            if (exact_dicom_series(&tools, argv[2], &list[at], &work, &totals) == 0)
+            {
+                series += 1ULL;
+            }
+            else
+            {
+                failed += 1ULL;
+            }
+        }
+        at = end + 1ULL;
+    }
+    if (status == 0)
+    {
+        status = (failed == 0ULL) ? 0 : 1;
+        exact_frames_say("failed\t");
+        exact_frames_number(failed);
+        exact_frames_say("\ntotal\t");
+        exact_frames_number(series);
+        exact_frames_say("\t\t\t\t");
+        exact_frames_number(totals.raw);
+        const unsigned long long columns_out[7] = {totals.f1.bits,  totals.f1.count_bits, totals.f2.bits,
+                                                   totals.f2.count_bits, totals.heads,   totals.code_bits,
+                                                   totals.code_bytes};
+        for (unsigned int part = 0u; part < 7u; part += 1u)
+        {
+            exact_frames_say("\t");
+            exact_frames_number(columns_out[part]);
+        }
+        exact_frames_say("\n");
+    }
+    exact_counts_close(work.arith.counts);
+    exact_arith_close(work.arith.arith);
+    platform_cell_released(work.arith.decoded, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.arith.histogram, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.arith.symbols, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.bytes, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.index, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.line, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.original, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.values, EXACT_FRAMES_PLACE);
+    platform_cell_released(work.volume, EXACT_FRAMES_PLACE);
+    platform_cell_released(list, EXACT_FRAMES_PLACE);
+    return status;
+}
+
 static int exact_frames_same(const char *left, const char *right)
 {
     while ((*left != '\0') && (*left == *right))
@@ -1538,6 +1844,10 @@ int program_main(int argc, char **argv)
     if ((argc == 8) && exact_frames_same(argv[1], "code"))
     {
         return exact_frames_code(argv);
+    }
+    if ((argc == 4) && exact_frames_same(argv[1], "dicom"))
+    {
+        return exact_frames_dicom(argv);
     }
     if ((argc == 8) && exact_frames_same(argv[1], "arith"))
     {
