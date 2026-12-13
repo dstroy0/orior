@@ -112,13 +112,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/src/cu/engine/analysis/tower/test_tower_host/test_tower_host.c");
   run_test(test_tower_floors_halves_each_extent_until_each_is_one, "test_tower_floors_halves_each_extent_until_each_is_one", 35);
   run_test(test_tower_host_lift_gives_the_5_3_of_a_line_worked_by_hand, "test_tower_host_lift_gives_the_5_3_of_a_line_worked_by_hand", 55);
-  run_test(test_tower_host_lower_gives_back_each_lattice_that_the_lift_took, "test_tower_host_lower_gives_back_each_lattice_that_the_lift_took", 71);
-  run_test(test_tower_host_lift_refuses_a_coefficient_past_the_limit, "test_tower_host_lift_refuses_a_coefficient_past_the_limit", 93);
-  run_test(test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign, "test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign", 102);
-  run_test(test_tower_split_and_subband_place_each_subband_of_a_floor, "test_tower_split_and_subband_place_each_subband_of_a_floor", 114);
-  run_test(test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back, "test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back", 138);
-  run_test(test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3, "test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3", 164);
-  run_test(test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted, "test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted", 188);
+  run_test(test_tower_host_lower_gives_back_each_lattice_that_the_lift_took, "test_tower_host_lower_gives_back_each_lattice_that_the_lift_took", 72);
+  run_test(test_tower_host_lift_refuses_a_coefficient_past_the_limit, "test_tower_host_lift_refuses_a_coefficient_past_the_limit", 94);
+  run_test(test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign, "test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign", 103);
+  run_test(test_tower_split_and_subband_place_each_subband_of_a_floor, "test_tower_split_and_subband_place_each_subband_of_a_floor", 115);
+  run_test(test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back, "test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back", 139);
+  run_test(test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3, "test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3", 165);
+  run_test(test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted, "test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted", 189);
 
   return UNITY_END();
 }
