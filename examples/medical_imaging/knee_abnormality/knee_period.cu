@@ -44,6 +44,11 @@
 
 #define KNEE_RANK 3u
 
+// The cells of the process. The archive's central directory takes 233,481,234 bytes by itself. Beside it, one series
+// holds its member span, its lanes, its coefficients and its side bytes, near 1 GiB at the largest. The archive does
+// not open in the 64 MiB of the default
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 32u;
+
 #define KNEE_GRACE_MICROSECONDS 2000000ULL
 #define KNEE_SWEEP_MICROSECONDS 20000ULL
 
@@ -185,8 +190,13 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int device = 0;
+    // A program that reaches no device runs its job on the host's processors: the engine lifts, codes and seals there.
+    // The job names the host by a device of zero bytes, and declares one processor in place of the device's bytes
+    int devices = 0;
+    const int on_host = (platform_device_counted(&devices) == 0) || (devices == 0);
     PlatformDeviceIdentity properties;
-    if (!platform_device_identity_read(&properties))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = sizeof(properties), .val = 0);
+    if (!on_host && !platform_device_identity_read(&properties))
     {
         {
             EngineNote engine_note;
@@ -233,7 +243,7 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
         }
         return 0;
     }
-    submit.declared = declared;
+    submit.declared = on_host ? TESSERA_HOST_PROCESSOR : declared;
     submit.grace_microseconds = KNEE_GRACE_MICROSECONDS;
     submit.sweep_microseconds = KNEE_SWEEP_MICROSECONDS;
     submit.error = &error;
@@ -295,7 +305,7 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
             return 0;
         }
     }
-    job->whole = declared + job->ticket.located;
+    job->whole = submit.declared + job->ticket.located;
     return 1;
 }
 
@@ -3413,7 +3423,10 @@ int program_main(int argc, char **argv)
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
         platform_line_out_every_write();
-        if (!platform_device_storage_taken())
+        // a host with no device ingests on its processors, and makes no context of a device
+        int devices = 0;
+        const int on_device = (platform_device_counted(&devices) != 0) && (devices != 0);
+        if (on_device && !platform_device_storage_taken())
         {
             {
                 EngineNote engine_note;
