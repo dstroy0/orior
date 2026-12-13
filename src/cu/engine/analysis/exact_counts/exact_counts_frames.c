@@ -7,6 +7,7 @@
 //
 //     exact_counts <frames.u16le> <width> <height> <first frame> <frames>
 #include "../../../../../includes/codecs/inflate/inflate.h"
+#include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/codecs/kcr/kcr_codec.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
 #include "../../../../../includes/platform/platform.h"
@@ -293,8 +294,81 @@ static void exact_frames_sums_row(const char *table, unsigned long long level, c
     exact_frames_say("\n");
 }
 
+// An exact integer with its sign, in decimal
+static void exact_frames_exact(const OriorExactInteger *value)
+{
+    if (value->sign < 0)
+    {
+        exact_frames_say("-");
+    }
+    exact_frames_wide(value->limb, EXACT_TRANSFER_LINE_LIMBS);
+}
+
+// 1000 numerator / denominator, rounded toward zero, in decimal
+static int exact_frames_thousandths(const OriorExactInteger *numerator, const OriorExactInteger *denominator)
+{
+    OriorExactInteger scaled;
+    OriorExactInteger thousand;
+    OriorExactInteger quotient;
+    OriorExactInteger remainder;
+    orior_exact_from_i64(1000, &thousand);
+    if ((orior_exact_multiply(numerator, &thousand, &scaled) != ORIOR_EXACT_OK) ||
+        (orior_exact_divide(&scaled, denominator, &quotient, &remainder) != ORIOR_EXACT_OK))
+    {
+        return 0;
+    }
+    exact_frames_exact(&quotient);
+    return 1;
+}
+
+// The least-squares line of a table's squares over its levels, each level its pairs at its place (exact_types'
+// line). It prints the slope and the intercept over their denominator, and each in thousandths. 1, or 0 where a sum
+// does not fit or the levels do not span two
+static int exact_frames_fit(const char *table, const ExactTransferCtx *transfer, unsigned long long levels,
+                            const ExactTransferSums *(*sums_of)(const ExactTransferCtx *, unsigned long long))
+{
+    OriorExactLineSums sums;
+    orior_exact_line_sums_zero(&sums);
+    for (unsigned long long level = 0ULL; level < levels; level += 1ULL)
+    {
+        const ExactTransferSums *const one = sums_of(transfer, level);
+        if (one->pairs == 0ULL)
+        {
+            continue;
+        }
+        // a level's squares are under 2^29 pairs times 2^34, below 2^63
+        OriorExactInteger total;
+        orior_exact_from_i64((embed_i64)one->squares, &total);
+        if (orior_exact_line_sums_add(&sums, one->pairs, level, &total) != ORIOR_EXACT_OK)
+        {
+            return 0;
+        }
+    }
+    OriorExactLine line;
+    if (orior_exact_line_fit(&sums, 1ULL, 1ULL, &line) != ORIOR_EXACT_OK)
+    {
+        return 0;
+    }
+    exact_frames_say("fit\t");
+    exact_frames_say(table);
+    exact_frames_say("\tslope\t");
+    exact_frames_exact(&line.slope);
+    exact_frames_say("\tintercept\t");
+    exact_frames_exact(&line.intercept);
+    exact_frames_say("\tdenominator\t");
+    exact_frames_exact(&line.denominator);
+    exact_frames_say("\tslope in thousandths\t");
+    const int slope = exact_frames_thousandths(&line.slope, &line.denominator);
+    exact_frames_say("\tintercept in thousandths\t");
+    const int intercept = exact_frames_thousandths(&line.intercept, &line.denominator);
+    exact_frames_say("\n");
+    return slope && intercept;
+}
+
 // The photon transfer sums of the frames from `first`, each frame with the one before it. It prints one row for each
-// level that holds a pair. 0, or the exit code of the failure
+// level that holds a pair. Then it prints the line of each table's squares over its levels. Noise of gain g and read
+// variance R^2 gives the time table the slope g and the intercept 2 R^2. It gives the neighbor table g and 4 R^2. 0,
+// or the exit code of the failure
 static int exact_frames_transfer(char **argv)
 {
     unsigned long long width = 0ULL;
@@ -374,6 +448,12 @@ static int exact_frames_transfer(char **argv)
             exact_frames_say("\t");
             exact_frames_wide(exact_transfer_line(transfer, which), EXACT_TRANSFER_LINE_LIMBS);
             exact_frames_say("\n");
+        }
+        if (!exact_frames_fit("time", transfer, EXACT_TRANSFER_LEVELS, exact_transfer_time) ||
+            !exact_frames_fit("neighbor", transfer, EXACT_TRANSFER_NEIGHBOR_LEVELS, exact_transfer_neighbor))
+        {
+            exact_frames_say("exact_counts: a line does not fit\n");
+            status = 2;
         }
     }
     platform_cell_released(after, EXACT_FRAMES_PLACE);
