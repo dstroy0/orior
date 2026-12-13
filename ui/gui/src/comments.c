@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // comments.c: the Review pane's rows as the CLI keeps the tree's comments. The files come in the order of their paths,
-// and each file's comments come after it
+// and each file's comments come after it. The comments of the branch's pull request come after all of them, in the
+// order of their ids (forge_comments.h)
 #include "comments.h"
 
+#include "../../cli/src/code/forge_comments.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/commands.h"
@@ -109,24 +111,35 @@ static int comments_row_at(unsigned int at, CommentsRow *row)
     return 1;
 }
 
+// The comment of the pull request at the row `at` of the pane into `comment`: 1, or 0 where the row is the tree's own
+// or past them. The pull request's rows come after the tree's own
+static int comments_forge_at(unsigned int at, CliForgeComment *comment)
+{
+    comments_rows_follow();
+    return (at >= s_comments_pane.count) &&
+           cli_forge_comments.at(&(CliForgeCommentsCfg){.at = at - s_comments_pane.count, .comment_out = comment});
+}
+
 static const char *comments_title(const GuiPaneCfg *args)
 {
     (void)args;
     return cli_message("tool.review");
 }
 
+// the tree's own rows, then a row for each comment of the pull request. The first count starts the read of them
 static unsigned int comments_rows(const GuiPaneCfg *args)
 {
-    (void)args;
     comments_rows_follow();
-    return s_comments_pane.count;
+    return s_comments_pane.count + cli_forge_comments.count(&(CliForgeCommentsCfg){.root = args->root});
 }
 
-// the head's row, where the tree has no comments
+// the head's row, where the tree and the pull request have no comments
 static int comments_head(const GuiPaneCfg *args)
 {
-    (void)args;
-    return (cli_comments.count(&(CliCommentsCfg){.at = 0u}) == 0u) ? GUI_COMMENTS_HEAD : 0;
+    return ((cli_comments.count(&(CliCommentsCfg){.at = 0u}) == 0u) &&
+            (cli_forge_comments.count(&(CliForgeCommentsCfg){.root = args->root}) == 0u))
+               ? GUI_COMMENTS_HEAD
+               : 0;
 }
 
 // how to leave a comment, quiet in the head's row
@@ -156,14 +169,74 @@ static unsigned int comments_open_of(const char *path)
     return open;
 }
 
+// A comment's row drawn: its guide, the first line of `body`, and `place` at the right, `length` bytes. The body is
+// quieter where `done`
+typedef struct
+{
+    const GuiPaneCfg *pane;
+    const char *body;
+    const char *place;
+    unsigned long long length;
+    int done;
+} CommentsDrawCtx;
+EMBED_INLINE void comments_comment_draw(const CommentsDrawCtx *args)
+{
+    const GuiPaneCfg *const pane = args->pane;
+    const GuiPalette *const palette = pane->palette;
+    const GuiRect rect = pane->rect;
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    // the rows are fewer than an int counts
+    const int pointed = pane->pane_read->pointed == (int)pane->row;
+    const GuiColor text_color = pointed ? palette->text : palette->text_2;
+    const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = pane->raster, .palette = palette,
+                             .frame = pane->frame, .rect = rect, .clip = pane->clip, .depth = 1u);
+    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = GUI_FACE_CODE,
+                                         .size = GUI_COMMENTS_PLACE_SIZE, .text = args->place, .length = args->length);
+    const float place_x = (float)(rect.x + rect.width - pad) - place_width;
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_CODE,
+                     .size = GUI_COMMENTS_PLACE_SIZE, .x_f32 = place_x, .text = args->place, .length = args->length,
+                     .color = palette->text_3, .clip = rect);
+    // the body's first line, as far as its end
+    const unsigned long long body_length = cellul.len(&(CatenaFinitaCfg){.src = args->body, .cap = CLI_COMMENTS_DRAFT});
+    const unsigned long long first_line =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->body, .cap = body_length, .other = "\n");
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_HEAD,
+                     .size = GUI_COMMENTS_TEXT_SIZE, .x_f32 = (float)x, .text = args->body, .length = first_line,
+                     .color = args->done ? palette->text_3 : text_color,
+                     .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                                        .one = (GuiRect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height},
+                                        .other = pane->clip));
+}
+
+// A comment of the pull request drawn, with its file and line at the right
+EMBED_INLINE void comments_forge_draw(const GuiPaneCfg *args, const CliForgeComment *comment)
+{
+    char place_text[CLI_PATH_MAX_LEN + 24u];
+    VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
+    mmgr_line_put_n(&place, comment->path, comment->path_length);
+    if (comment->line != 0ULL)
+    {
+        mmgr_line_ch(&place, ':');
+        mmgr_line_decimal(&place, comment->line, 1u);
+    }
+    const unsigned long long length = mmgr_line_finish(&place);
+    EMBED_CALL(comments_comment_draw, CommentsDrawCtx, .pane = args, .body = comment->text, .place = place_text,
+               .length = length, .done = comment->done);
+}
+
 // A row drawn. A file's row has its name and folder, and its count of open comments in a pill at the right. A
-// comment's row has its guide, its body's first line, and its line's number at the right
+// comment's row has its guide, its body's first line, and its line's number at the right. A row of the pull request
+// has its file and its line at the right
 static void comments_row_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    const GuiFrame *const frame = args->frame;
     const GuiPalette *const palette = args->palette;
     const GuiRect rect = args->rect;
+    static CliForgeComment s_forge;
+    if (comments_forge_at(args->row, &s_forge))
+    {
+        comments_forge_draw(args, &s_forge);
+        return;
+    }
     CommentsRow row;
     CliComment comment;
     if (!comments_row_at(args->row, &row) ||
@@ -196,34 +269,25 @@ static void comments_row_draw(const GuiPaneCfg *args)
                          .clip = text_clip);
         return;
     }
-    const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = raster, .palette = palette, .frame = frame,
-                             .rect = rect, .clip = args->clip, .depth = 1u);
     char place_text[16];
     VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
     mmgr_line_decimal(&place, comment.line + 1ULL, 1u);
-    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
-                                         .size = GUI_COMMENTS_PLACE_SIZE, .text = place_text, .length = place.at);
-    const float place_x = (float)(rect.x + rect.width - pad) - place_width;
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
-                     .size = GUI_COMMENTS_PLACE_SIZE, .x_f32 = place_x, .text = place_text, .length = place.at,
-                     .color = palette->text_3, .clip = rect);
-    // the body's first line, quieter for a resolved comment
-    unsigned long long first_line = 0ULL;
-    while ((comment.body[first_line] != '\0') && (comment.body[first_line] != '\n'))
-    {
-        first_line += 1ULL;
-    }
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
-                     .size = GUI_COMMENTS_TEXT_SIZE, .x_f32 = (float)x, .text = comment.body, .length = first_line,
-                     .color = comment.done ? palette->text_3 : text_color,
-                     .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                        .one = (GuiRect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height},
-                                        .other = args->clip));
+    const unsigned long long length = mmgr_line_finish(&place);
+    EMBED_CALL(comments_comment_draw, CommentsDrawCtx, .pane = args, .body = comment.body, .place = place_text,
+               .length = length, .done = comment.done);
 }
 
 // a comment's row pressed opens its file at the line where it sits, and a file's row opens the file
 static int comments_press(const GuiPaneCfg *args)
 {
+    // the pull request's comment stays in this buffer, which keeps its path past the press
+    static CliForgeComment s_pressed;
+    if (comments_forge_at(args->row, &s_pressed))
+    {
+        *args->open_out =
+            (GuiPaneOpen){s_pressed.path, {(s_pressed.line != 0ULL) ? s_pressed.line - 1ULL : 0ULL, 0ULL}, 1, 0};
+        return 1;
+    }
     CommentsRow row;
     CliComment comment;
     if (!comments_row_at(args->row, &row) ||
@@ -244,16 +308,25 @@ static int comments_press(const GuiPaneCfg *args)
 // A comment's menu: the Review popup of the catalog, each row run with the comment's id. A file's row has none
 static int comments_menu(const GuiPaneCfg *args)
 {
-    // the id, copied into the window thread's own buffer, which stays while the menu does
-    static char s_menu_id[CLI_COMMENT_ID];
+    // the id, copied into the window thread's own buffer, which stays while the menu does. A pull request's id is
+    // the longer of the two
+    static char s_menu_id[CLI_FORGE_COMMENT_ID];
+    static CliForgeComment s_forge;
     CommentsRow row;
     CliComment comment;
-    if (!comments_row_at(args->row, &row) || row.file ||
-        !cli_comments.at(&(CliCommentsCfg){.at = row.comment, .comment_out = &comment}))
+    if (comments_forge_at(args->row, &s_forge))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = s_forge.id, .cap = sizeof(s_menu_id)});
+    }
+    else if (!comments_row_at(args->row, &row) || row.file ||
+             !cli_comments.at(&(CliCommentsCfg){.at = row.comment, .comment_out = &comment}))
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = comment.id, .cap = sizeof(s_menu_id)});
+    else
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = comment.id, .cap = sizeof(s_menu_id)});
+    }
     cli_menus_own_begin();
     return cli_menus_popup(&(CliMenusCfg){.word = "review", .item_args = s_menu_id});
 }
@@ -262,6 +335,12 @@ static int comments_menu(const GuiPaneCfg *args)
 // Return NULL if there is no such row
 static const char *comments_row_text(const GuiPaneCfg *args)
 {
+    static CliForgeComment s_forge;
+    if (comments_forge_at(args->row, &s_forge))
+    {
+        *args->length_out = s_forge.text_length;
+        return s_forge.text;
+    }
     static CliComment s_named;
     CommentsRow row;
     if (!comments_row_at(args->row, &row) ||

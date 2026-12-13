@@ -159,6 +159,8 @@ void gui_window_end(const GuiWindowCfg *args)
     cli_terminal_tabs_end();
     cli_build_snapshots_waited();
     cli_command_job_waited();
+    // the job of the pull request's comments ends before the pool closes
+    EMBED_CALL(cli_forge_comments.waited, CliForgeCommentsCfg, .at = 0u);
     cli_servers_problems_end();
     cli_servers_panels_end();
     cli_folder_watch_stop();
