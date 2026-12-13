@@ -224,30 +224,60 @@ EMBED_INLINE int inverse_part_crossed(const FontInverseCtx *args)
     return (to > from) ? 1 : -1;
 }
 
-// The box of the curve in pixels from its points, and the extremum of its pixel y. The hull of a Bezier curve's points
-// holds the curve. A stroke's box grows by the widest half of its pen
+// The two boxes of the curve in pixels from its points, and the extremum of its pixel y. The hull of a Bezier curve's
+// points holds the curve, and each box holds the hull. The first box lies along the pixel axes. The second box lies
+// along the line from the first point to the last point. A curve whose first and last points are one point takes the
+// pixel x axis for that line. Each box of a stroke grows by the widest half of its pen
 EMBED_INLINE void inverse_prepared(const FontInverseCtx *args)
 {
     FontInverseCurve *const curve = args->curve_out;
     const float *const matrix = args->matrix;
+    float pixel_x[4];
+    float pixel_y[4];
+    for (unsigned int at = 0u; at <= curve->degree; at += 1u)
+    {
+        pixel_x[at] = (matrix[0] * curve->x[at]) + (matrix[2] * curve->y[at]) + matrix[4];
+        pixel_y[at] = (matrix[1] * curve->x[at]) + (matrix[3] * curve->y[at]) + matrix[5];
+    }
+    const float chord_x = pixel_x[curve->degree] - pixel_x[0];
+    const float chord_y = pixel_y[curve->degree] - pixel_y[0];
+    const float chord = arith_hypot_f32(chord_x, chord_y);
+    curve->frame[0] = pixel_x[0];
+    curve->frame[1] = pixel_y[0];
+    curve->frame[2] = (chord > 0.0f) ? (chord_x / chord) : 1.0f;
+    curve->frame[3] = (chord > 0.0f) ? (chord_y / chord) : 0.0f;
     curve->box[0] = ARITH_F32_MAX;
     curve->box[1] = ARITH_F32_MAX;
     curve->box[2] = -ARITH_F32_MAX;
     curve->box[3] = -ARITH_F32_MAX;
+    curve->span[0] = ARITH_F32_MAX;
+    curve->span[1] = -ARITH_F32_MAX;
+    curve->span[2] = ARITH_F32_MAX;
+    curve->span[3] = -ARITH_F32_MAX;
     for (unsigned int at = 0u; at <= curve->degree; at += 1u)
     {
-        const float x = (matrix[0] * curve->x[at]) + (matrix[2] * curve->y[at]) + matrix[4];
-        const float y = (matrix[1] * curve->x[at]) + (matrix[3] * curve->y[at]) + matrix[5];
-        curve->box[0] = arith_min_f32(curve->box[0], x);
-        curve->box[1] = arith_min_f32(curve->box[1], y);
-        curve->box[2] = arith_max_f32(curve->box[2], x);
-        curve->box[3] = arith_max_f32(curve->box[3], y);
+        curve->box[0] = arith_min_f32(curve->box[0], pixel_x[at]);
+        curve->box[1] = arith_min_f32(curve->box[1], pixel_y[at]);
+        curve->box[2] = arith_max_f32(curve->box[2], pixel_x[at]);
+        curve->box[3] = arith_max_f32(curve->box[3], pixel_y[at]);
+        const float from_x = pixel_x[at] - curve->frame[0];
+        const float from_y = pixel_y[at] - curve->frame[1];
+        const float along = (from_x * curve->frame[2]) + (from_y * curve->frame[3]);
+        const float across = (from_y * curve->frame[2]) - (from_x * curve->frame[3]);
+        curve->span[0] = arith_min_f32(curve->span[0], along);
+        curve->span[1] = arith_max_f32(curve->span[1], along);
+        curve->span[2] = arith_min_f32(curve->span[2], across);
+        curve->span[3] = arith_max_f32(curve->span[3], across);
     }
     const float half = arith_max_f32(curve->half_from, curve->half_to) * args->scale;
     curve->box[0] -= half;
     curve->box[1] -= half;
     curve->box[2] += half;
     curve->box[3] += half;
+    curve->span[0] -= half;
+    curve->span[1] += half;
+    curve->span[2] -= half;
+    curve->span[3] += half;
     curve->split = 1.0f;
     if (curve->degree == 2u)
     {
@@ -260,13 +290,28 @@ EMBED_INLINE void inverse_prepared(const FontInverseCtx *args)
     }
 }
 
-// the distance in pixels from the point (x, y) to the curve's box, 0 inside it
-EMBED_INLINE float inverse_box_distance(const FontInverseCtx *args)
+// the square of the distance in pixels from the point (x, y) to the curve's box, 0 inside it
+EMBED_INLINE float inverse_box_square(const FontInverseCtx *args)
 {
     const float *const box = args->curve->box;
     const float dx = arith_max_f32(arith_max_f32(box[0] - args->qx, args->qx - box[2]), 0.0f);
     const float dy = arith_max_f32(arith_max_f32(box[1] - args->qy, args->qy - box[3]), 0.0f);
-    return arith_hypot_f32(dx, dy);
+    return (dx * dx) + (dy * dy);
+}
+
+// the square of the distance in pixels from the point (x, y) to the curve's box along its first and last points, 0
+// inside it
+EMBED_INLINE float inverse_frame_square(const FontInverseCtx *args)
+{
+    const float *const frame = args->curve->frame;
+    const float *const span = args->curve->span;
+    const float from_x = args->qx - frame[0];
+    const float from_y = args->qy - frame[1];
+    const float along = (from_x * frame[2]) + (from_y * frame[3]);
+    const float across = (from_y * frame[2]) - (from_x * frame[3]);
+    const float past_along = arith_max_f32(arith_max_f32(span[0] - along, along - span[1]), 0.0f);
+    const float past_across = arith_max_f32(arith_max_f32(span[2] - across, across - span[3]), 0.0f);
+    return (past_along * past_along) + (past_across * past_across);
 }
 
 // One shape of edges at one pixel: its winding, the value of its nearest edge, and the way to that edge
@@ -309,6 +354,8 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
     const float reach = draw->reach;
     // a half plane covers part of a pixel out to half the pixel's diagonal from its center
     const float near = FONT_INVERSE_HALF_DIAGONAL + reach;
+    // the cull compares squares, and so takes no root for each curve at each pixel
+    const float near_square = near * near;
     float filled = 0.0f;
     int open = 0;
     unsigned int open_place = 0u;
@@ -347,7 +394,11 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
                                               .qx = qx, .qy = qy, .lo = curve->split, .hi = 1.0f)
                                  : 0;
         }
-        if (EMBED_CALL(inverse_box_distance, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) > near)
+        // each box holds the curve with its pen, so a pixel far from either box takes no share from the curve
+        if ((EMBED_CALL(inverse_box_square, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) >
+             near_square) ||
+            (EMBED_CALL(inverse_frame_square, FontInverseCtx, .curve = curve, .qx = args->x, .qy = args->y) >
+             near_square))
         {
             continue;
         }
@@ -359,6 +410,12 @@ EMBED_INLINE float inverse_share(const FontInverseShareCtx *args)
         kept[0] = (value > *kept_best) ? toward[0] : kept[0];
         kept[1] = (value > *kept_best) ? toward[1] : kept[1];
         *kept_best = arith_max_f32(*kept_best, value);
+        // A pixel whose center lies a pixel inside a pen is whole. No share is more than whole, so the curves after
+        // this one cannot change the share
+        if (!edge && ((best + reach) >= 1.0f))
+        {
+            return 1.0f;
+        }
     }
     const float stroked = EMBED_CALL(inverse_box_share, FontInverseCtx, .at = best + reach, .qx = way[0], .qy = way[1]);
     const float last = open ? EMBED_CALL(inverse_shape_share, FontInverseShapeCtx, .shape = &shape, .reach = reach)

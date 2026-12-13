@@ -362,6 +362,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
+    EMBED_CALL(cli_forge_comments.begin, CliForgeCommentsCfg, .woken = args->woken);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
@@ -598,6 +599,8 @@ static void window_step_called(const GuiWindowCfg *args)
     }
     // the Profile pane's reports read as the profile run writes them
     window->pending = EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = now_ms) || window->pending;
+    // the Review pane's pull request comments taken as a read or an act ends
+    EMBED_CALL(window_comments_step, GuiWindowCtx, .window = window);
     // the Containers pane's list taken as a read or an act ends
     window->pending = EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u) || window->pending;
     // the Debug pane's events read as its sessions' adapters report them

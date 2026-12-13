@@ -36,14 +36,14 @@ static const char s_whole[] = "; a remark\n"
                               "glyph i U+0069\n"
                               "use dot-top 0 0\n"
                               "line 250 400 250 800 w 90 60 tip sweep\n"
-                              "order 2 1 source \"a teacher\"\n"
+                              "order 2 1\n"
                               "end\n"
                               "glyph ten U+5341\n"
                               "line 100 450 900 450\n"
                               "line 500 100 500 900 tip hook\n"
                               "end\n"
                               "rule last dot-top\n"
-                              "layer ja-JP source \"the ministry's guide\"\n"
+                              "layer ja-JP\n"
                               "step s w\n"
                               "order ten 2 1\n"
                               "form i\n"
@@ -107,18 +107,16 @@ void test_a_glyph_holds_its_strokes_after_its_components(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_program.use[glyph->use_first].component);
 }
 
-void test_an_order_and_a_layer_keep_their_sources(void)
+void test_an_order_and_a_layer_keep_their_pieces_and_steps(void)
 {
     unsigned int line = 0u;
     TEST_ASSERT_EQUAL_UINT(FONT_READ, read_text(s_whole, &line));
     TEST_ASSERT_EQUAL_UINT(1u, s_program.order[0].glyph);
     TEST_ASSERT_EQUAL_UINT(FONT_BASE, s_program.order[0].layer);
     TEST_ASSERT_EQUAL_UINT8(2u, s_program.order[0].piece[0]);
-    TEST_ASSERT_EQUAL_STRING("a teacher", s_program.order[0].source);
     TEST_ASSERT_EQUAL_STRING("ja-JP", s_program.layer[0].tag);
     TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_S, s_program.layer[0].step);
     TEST_ASSERT_EQUAL_UINT(FONT_DIRECTION_W, s_program.layer[0].line);
-    TEST_ASSERT_EQUAL_STRING("the ministry's guide", s_program.layer[0].source);
     TEST_ASSERT_EQUAL_UINT(2u, s_program.order[1].glyph);
     TEST_ASSERT_EQUAL_UINT(0u, s_program.order[1].layer);
     const FontGlyph *const form = &s_program.glyph[3];

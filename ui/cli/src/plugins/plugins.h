@@ -291,6 +291,19 @@ unsigned int cli_plugins_font_width(const CliPluginsFontCfg *args);
 unsigned int cli_plugins_font_step(const CliPluginsFontCfg *args);
 int cli_plugins_font_west(const CliPluginsFontCfg *args);
 
+// The inputs of the loaded fonts (font_input.h). One input at most is on, and a load turns it off.
+//
+// The first call turns on the input `name` of the first loaded font that holds it. The name "off" turns the input off.
+// 1, or 0 with why given. The second call puts the names of the inputs on `err_msg`, each after a space, and the name
+// of the input that is on, or "off", into `name_out`, sized for FONT_PROGRAM_NAME.
+//
+// The third call gives the key of the kind `kind`, with its byte `byte` for a typed key, to the input that is on. The
+// font sends what changed as the macros of text entry with its key (entry.h): the commit first, then the composition.
+// The answer holds the bits of font_input.h. It is 0 where no input is on, and the key then goes to the view
+int cli_plugins_font_input_choose(const CliPluginsFontCfg *args);
+void cli_plugins_font_inputs(const CliPluginsFontCfg *args);
+unsigned int cli_plugins_font_input_key(const CliPluginsFontCfg *args);
+
 struct CliPluginsFontCfg
 {
     const char *id;
@@ -302,6 +315,10 @@ struct CliPluginsFontCfg
     const FontProgram **programs_out;
     unsigned int *count_out;
     unsigned int code;
+    const char *name;
+    char *name_out;
+    unsigned int kind;
+    char byte;
 };
 // a name as an id into `id`, sized for CLI_NAME_MAX_LEN: its characters and digits in lower case, every run of anything
 // else one dash
@@ -681,14 +698,20 @@ typedef struct
     unsigned int (*width)(const CliPluginsFontCfg *args);
     unsigned int (*step)(const CliPluginsFontCfg *args);
     int (*west)(const CliPluginsFontCfg *args);
+    int (*input_choose)(const CliPluginsFontCfg *args);
+    void (*inputs)(const CliPluginsFontCfg *args);
+    unsigned int (*input_key)(const CliPluginsFontCfg *args);
 } CliPluginsFontNs;
-EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width, step, west);
+EMBED_TABLE_LAYOUT(CliPluginsFontNs, read, load, width, step, west, input_choose, inputs, input_key);
 EMBED_TABLE_STORAGE CliPluginsFontNs cli_plugins_font EMBED_UNUSED = {
     .read = cli_plugins_font_read,
     .load = cli_plugins_fonts_load,
     .width = cli_plugins_font_width,
     .step = cli_plugins_font_step,
     .west = cli_plugins_font_west,
+    .input_choose = cli_plugins_font_input_choose,
+    .inputs = cli_plugins_font_inputs,
+    .input_key = cli_plugins_font_input_key,
 };
 
 #endif

@@ -7,12 +7,15 @@
 // The process owns the programs that pass. Each one takes its cell on the persistent tier. The reason is that the
 // window's glyph cache reads the program at each draw while the process runs. A load gives back the programs of the
 // load before it
+#include "../../../../includes/font/font_input.h"
 #include "../command_line/command_line.h"
 #include "../command_line/pool.h"
 #include "../comms/comms.h"
 #include "../comms/entry.h"
 #include "../messages/messages.h"
 #include "../scripts/scripts.h"
+#include "../text/json_tree.h"
+#include "../text/text.h"
 #include "plugins.h"
 
 // The message of each answer of the font program that refuses it, at the place of its answer
@@ -43,6 +46,15 @@ static const char *const s_font_reasons[FONT_EDGE_ALONE + 1u] = {
 static FontProgram s_fonts[CLI_PLUGINS_FONTS];
 static char s_font_keys[CLI_PLUGINS_FONTS][CLI_COMMS_KEY];
 static unsigned int s_fonts_loaded;
+
+// The input that is on: 1 where one is, the place of its font and its state. The process owns them
+static int s_input_on;
+static unsigned int s_input_font;
+static FontInputState s_input;
+
+// The bytes of the body of a macro of text entry: a text of the input escaped as JSON, at six bytes for each byte at
+// most, and the room of the object about it
+#define PLUGINS_FONT_BODY ((6u * FONT_INPUT_TEXT) + 64u)
 // 1 where a loaded font gives a step with a part west
 static int s_fonts_west;
 
@@ -55,6 +67,10 @@ typedef struct
     unsigned int line;
     unsigned int place;
     VerbaLinea *err_msg;
+    unsigned int input;
+    const char *channel;
+    const VerbaLinea *body;
+    unsigned int answer;
 } PluginsFontCtx;
 
 // The refusal of the font `id` for the answer `reason` put on `err_msg`, with the line `line` where it is not 0
@@ -270,6 +286,7 @@ void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
     }
     s_fonts_loaded = 0u;
     s_fonts_west = 0;
+    s_input_on = 0;
     // the part that takes the fonts' macros of text entry opens before the first font that sends them
     char entry_why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea entry_err = {entry_why, sizeof(entry_why), 0ULL};
@@ -318,4 +335,118 @@ void cli_plugins_fonts_load(const CliPluginsFontCfg *args)
     }
     g_platform_guard->buf_release(ids, g_cli_plugins_owner);
     *args->count_out = s_fonts_loaded;
+}
+
+// The macro `channel` with its `body` sent with the key of the font whose input is on. A refusal posts a notice
+EMBED_INLINE void font_macro_sent(const PluginsFontCtx *args)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long delivered = 0ULL;
+    const int sent = mmgr_line_ok(args->body) &&
+                     EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg,
+                                .key = s_font_keys[s_input_font], .channel = args->channel, .body = args->body->out,
+                                .size = args->body->at, .delivered = &delivered, .err_msg = &err_msg);
+    if (!sent && (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+    }
+}
+
+// The body {"text": ...} of the `length` bytes of `text` sent on `channel`
+EMBED_INLINE void font_text_sent(const char *channel, const char *text, unsigned long long length)
+{
+    char body[PLUGINS_FONT_BODY];
+    VerbaLinea out = {body, sizeof(body), 0ULL};
+    mmgr_line_put(&out, "{\"text\":");
+    cli_json_quote(&(CliJsonTreeTextLengthCfg){.text = text, .length = length, .out = &out});
+    mmgr_line_ch(&out, '}');
+    EMBED_CALL(font_macro_sent, PluginsFontCtx, .channel = channel, .body = &out);
+}
+
+// The changes of the answer `answer` sent as the macros of text entry: the commit first, then the composition, or the
+// cancel. A commit empties the composition of the part, and the keys that wait go again
+EMBED_INLINE void font_input_sent(const PluginsFontCtx *args)
+{
+    const unsigned int answer = args->answer;
+    if ((answer & FONT_INPUT_COMMITTED) != 0u)
+    {
+        font_text_sent("input/commit", s_input.commit, s_input.commit_length);
+    }
+    const int waits = ((answer & FONT_INPUT_COMMITTED) != 0u) && (s_input.compose_length != 0ULL);
+    if (((answer & FONT_INPUT_COMPOSED) != 0u) || waits)
+    {
+        font_text_sent("input/compose", s_input.compose, s_input.compose_length);
+    }
+    if ((answer & FONT_INPUT_CANCELLED) != 0u)
+    {
+        char body[PLUGINS_FONT_BODY];
+        VerbaLinea out = {body, sizeof(body), 0ULL};
+        mmgr_line_put(&out, "{}");
+        EMBED_CALL(font_macro_sent, PluginsFontCtx, .channel = "input/cancel", .body = &out);
+    }
+}
+
+int cli_plugins_font_input_choose(const CliPluginsFontCfg *args)
+{
+    // the composition of the input that was on goes before another input or none
+    if (s_input_on)
+    {
+        EMBED_CALL(font_input_sent, PluginsFontCtx, .answer = FONT_INPUT_CANCELLED);
+    }
+    s_input_on = 0;
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "off", .cap = FONT_PROGRAM_NAME}))
+    {
+        return 1;
+    }
+    // the first font in the order of the load that holds the input gives it
+    for (unsigned int place = 0u; place < s_fonts_loaded; place += 1u)
+    {
+        for (unsigned int at = 0u; at < s_fonts[place].inputs; at += 1u)
+        {
+            if (!cellul.eq(&(CatenaFinitaCfg){
+                    .src = s_fonts[place].input[at].name, .other = args->name, .cap = FONT_PROGRAM_NAME}))
+            {
+                continue;
+            }
+            EMBED_CALL(font_input.begin, FontInputCfg, .state = &s_input, .program = &s_fonts[place], .input = at);
+            s_input_font = place;
+            s_input_on = 1;
+            return 1;
+        }
+    }
+    cli_message_put(&(CliMessageCfg){.id = "plugins-font.no-input",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
+    return 0;
+}
+
+void cli_plugins_font_inputs(const CliPluginsFontCfg *args)
+{
+    for (unsigned int place = 0u; place < s_fonts_loaded; place += 1u)
+    {
+        for (unsigned int at = 0u; at < s_fonts[place].inputs; at += 1u)
+        {
+            mmgr_line_ch(args->err_msg, ' ');
+            mmgr_line_put(args->err_msg, s_fonts[place].input[at].name);
+        }
+    }
+    const char *const on = s_input_on ? s_fonts[s_input_font].input[s_input.input].name : "off";
+    VerbaLinea name = {args->name_out, FONT_PROGRAM_NAME, 0ULL};
+    mmgr_line_put(&name, on);
+    (void)mmgr_line_finish(&name);
+}
+
+unsigned int cli_plugins_font_input_key(const CliPluginsFontCfg *args)
+{
+    if (!s_input_on)
+    {
+        return 0u;
+    }
+    const unsigned int answer =
+        EMBED_CALL(font_input.key, FontInputCfg, .state = &s_input, .kind = args->kind, .byte = args->byte);
+    EMBED_CALL(font_input_sent, PluginsFontCtx, .answer = answer);
+    return answer;
 }

@@ -38,6 +38,7 @@
     owner_(g_cli_envs_owner, "cli_envs")                                 \
     owner_(g_cli_executables_owner, "cli_executables")                   \
     owner_(g_cli_files_views_owner, "cli_files_views")                   \
+    owner_(g_cli_forge_comments_owner, "cli_forge_comments")             \
     owner_(g_cli_git_owner, "cli_git")                                   \
     owner_(g_cli_git_log_owner, "cli_git_log")                           \
     owner_(g_cli_gradle_owner, "cli_gradle")                             \

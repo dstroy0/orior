@@ -10,6 +10,9 @@
 # The print of a glyph is its crop, read at GRID points across and down its em box through the frame of the crop.
 # The cost of a fit is the mean square way between the points of the pen and the printed centerline, in both
 # directions. Each piece weighs the same in the way from the pen.
+#
+# A wide stage moves each stroke whole. A stroke far from its print then comes onto its ink, and no end of a piece
+# leaves its stroke for the ink of another stroke. The narrow stages then move each point and each piece.
 from math import comb
 from multiprocessing import Pool
 
@@ -99,6 +102,15 @@ class Shape:
         # the groups of points that move together: each point alone, then the points of each piece
         self.groups = [[point] for point in range(len(self.points))]
         self.groups += [sorted(set(piece["refs"])) for piece in self.pieces if len(set(piece["refs"])) > 1]
+        # The groups that a wide stage moves: the points of each stroke of the order, where the block uses no
+        # component. A block that uses a component numbers its strokes past its own pieces, and then each piece
+        # moves as a whole.
+        strokes = [] if any(w and w[0] == "use" for w in lines) else pen.order_of(lines)
+        if strokes and all(1 <= number <= len(self.pieces) for group in strokes for number in group):
+            self.rigid = [sorted(set(ref for number in group for ref in self.pieces[number - 1]["refs"]))
+                          for group in strokes]
+        else:
+            self.rigid = [sorted(set(piece["refs"])) for piece in self.pieces]
 
     def samples(self):
         return [piece["basis"] @ self.array[piece["refs"]] for piece in self.pieces]
@@ -130,12 +142,14 @@ def cost(pieces, ref, clip):
 
 def descend(shape, places, total, rounds, stages):
     # Coordinate descent over the stages. Each group of points of the shape moves in eight ways. Then each move
-    # and scale of each place goes up and down. A step stays where it lowers the cost.
+    # and scale of each place goes up and down. A step stays where it lowers the cost. A wide stage moves each
+    # stroke as a whole, and the stroke keeps its shape. A narrow stage also moves each point and each piece.
     for step, scale_step, clip in stages:
         best = total(clip)
+        groups = shape.rigid if clip > NARROW else shape.groups + shape.rigid
         for _ in range(rounds):
             moved = False
-            for group in shape.groups:
+            for group in groups:
                 for mx, my in MOVES:
                     old = shape.array[group].copy()
                     shape.array[group] = np.clip(old + (mx * step, my * step), -100.0, 1100.0)

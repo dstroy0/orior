@@ -12,6 +12,7 @@
 #include "../../cli/src/builds/maven_internal.h"
 #include "../../cli/src/code/crumbs.h"
 #include "../../cli/src/code/diff_view.h"
+#include "../../cli/src/code/forge_comments.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/code/merge_view.h"
 #include "../../cli/src/code/references.h"
@@ -440,6 +441,8 @@ void window_file_open(const GuiWindowCtx *args);
 void window_pane_opened(const GuiWindowCtx *args);
 int window_comments_is(const GuiWindowCtx *args);
 int window_comments_run(const GuiWindowCtx *args);
+// The pull request's comments taken as their job ends. A failure goes to a notice
+void window_comments_step(const GuiWindowCtx *args);
 void window_settings_file_open(const GuiWindowCtx *args);
 void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);

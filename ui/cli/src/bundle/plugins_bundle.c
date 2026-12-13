@@ -12,8 +12,9 @@
 // for each locale's file in the messages' folder, with the table g_cli_messages of their tags.
 //
 // Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>
-// <out.c>`. The program writes the file a piece at a time. Each piece's text goes in a cell of the temporary tier,
-// sized to the bytes it encodes
+// <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed bytes, which
+// puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the temporary
+// tier, sized to the bytes it encodes
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../messages/messages.h"
@@ -57,6 +58,9 @@ typedef struct
 
 // the bytes an array's text takes past its bytes' own and its name's: its head, its tail and its size line
 #define CLI_BUNDLE_ARRAY_MORE 128ULL
+
+// the bytes of the line that a plugin's array goes through on its way to the file
+#define CLI_BUNDLE_STAGE 65536u
 
 typedef struct
 {
@@ -152,23 +156,29 @@ EMBED_INLINE void cli_bytes_write(const PluginsBundleCtx *args)
     mmgr_line_put(args->out, "\n    0x00};\n\n");
 }
 
-// the `size` bytes written as the array `prefix` and `at`, in a cell of their text's size. The code puts them on the
-// end of the file at `written`: 1, or 0 where the cells or the file refuse
+// the flush of an array's line: the `size` bytes of `bytes` put on the end of the file at `context`. 1, or 0 where the
+// file refuses them
+static int cli_array_flushed(void *context, const char *bytes, size_t size)
+{
+    return EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = (const char *)context,
+                      .bytes = bytes, .size = size, .fresh = 0);
+}
+
+// the `size` bytes written as the array `prefix` and `at`, through a line of CLI_BUNDLE_STAGE bytes. The line puts its
+// text on the end of the file at `written` each time it fills, and the last flush puts the rest: 1, or 0 where the
+// file refuses
 EMBED_INLINE int cli_array_appended(const PluginsBundleCtx *args)
 {
-    const unsigned long long bytes =
-        EMBED_CALL(cli_array_text_bytes, PluginsBundleCtx, .size = args->size, .name = args->prefix);
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_bundle_owner);
-    if (text == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea out = {text, bytes, 0ULL};
+    char stage[CLI_BUNDLE_STAGE];
+    // the line keeps the path as its context and only reads it, as the flush does
+    VerbaLinea out = {.out = stage,
+                      .capacity = sizeof(stage),
+                      .at = 0u,
+                      .flush = cli_array_flushed,
+                      .context = (void *)(embed_word)args->written};
     EMBED_CALL(cli_bytes_write, PluginsBundleCtx, .out = &out, .prefix = args->prefix, .at = args->at,
                .bytes = args->bytes, .size = args->size);
-    const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-    g_platform_guard->buf_release(text, g_cli_bundle_owner);
-    return appended;
+    return mmgr_line_flush(&out) ? 1 : 0;
 }
 
 // whether the plugin.json `text`, `size` bytes, is a script plugin's or a font plugin's, the two that carry code

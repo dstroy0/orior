@@ -15,6 +15,9 @@
 # white. The ink is bare where more than BARE of its skeleton lies more than COVER units from every piece. A stroke
 # lies on the ink of other strokes where more than SHARE of it is within TWIN units of them. Its pieces are then off.
 #
+# The bounds check holds each glyph to the bounds of the format. A glyph has PIECES pieces at most, and a piece has
+# EDGES edges at most. A font that passes them does not load.
+#
 # A brush writes a stroke without a lift. Thus the ink of a stroke is one connected part of the print. The parts check
 # finds a stroke whose centerline lies on two parts. The second part holds more than PARTS of its points on ink.
 import math
@@ -42,6 +45,8 @@ TWIN = 14.0
 SHARE = 0.6
 PARTS = 0.08
 SAMPLES = 40
+PIECES = 64
+EDGES = 32
 LINES = {}
 
 
@@ -195,6 +200,28 @@ def directions(lines):
     return found
 
 
+def bounds(lines):
+    # Each glyph of more than PIECES pieces, and each piece of more than EDGES edges after it
+    found = []
+    for name, words_list in lines.items():
+        pieces = 0
+        run = 0
+        for words in words_list:
+            if not words:
+                continue
+            if words[0] == "edge":
+                run += 1
+                if run == EDGES + 1:
+                    found.append((name, "edges", "piece %d" % pieces))
+                continue
+            run = 0
+            if words[0] in pen.COUNT:
+                pieces += 1
+        if pieces > PIECES:
+            found.append((name, "pieces", "%d" % pieces))
+    return found
+
+
 def sampled(piece):
     # SAMPLES points of a piece at equal steps of its parameter
     controls = np.array(piece["coords"]).reshape(-1, 2)
@@ -264,7 +291,7 @@ def audit(path, report, folder=None, classes_path=None, procs=1):
     # `report`, and the answer is the count of findings of each check.
     lines = blocks_of(path)
     found = orders(path, classes_of(classes_path) if classes_path else None)
-    found += spurs(lines) + directions(lines)
+    found += bounds(lines) + spurs(lines) + directions(lines)
     if folder:
         found += ink(lines, folder, procs)
     with open(report, "w", encoding="utf-8", newline="\n") as out:

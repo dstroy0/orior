@@ -22,7 +22,6 @@ character of a range is not past the last.
 | words of a statement | 24 |
 | bytes of a name | 31 |
 | bytes of a locale tag | 15 |
-| bytes of a source | 127 |
 | strokes of one glyph, with its components | 64 |
 | depth of components inside components | 8 |
 | edges of the outline of one stroke | 32 |
@@ -158,11 +157,10 @@ strokes of a component come before the strokes of the glyph that follow its `use
 ## Order arrays
 
 An order array numbers the strokes of the glyph from 1, components first where they come first. It names each
-stroke once. A piece `2+3` joins stroke 2 and stroke 3 into one stroke of the order. `source` and a text in quotes
-after the pieces give where the order comes from.
+stroke once. A piece `2+3` joins stroke 2 and stroke 3 into one stroke of the order.
 
 ```
-order 2 1 source "a teacher"
+order 2 1
 ```
 
 A glyph with no order array takes the order of the file. The strokes of a component that a `rule last` names then
@@ -170,7 +168,7 @@ go after the rest.
 
 ## Locale layers
 
-A layer block begins with `layer`, a BCP 47 tag, and an optional `source` with its text. It ends with `end`. Two
+A layer block begins with `layer` and a BCP 47 tag. It ends with `end`. Two
 layers must not share a tag.
 
 | Statement | Meaning |
@@ -183,7 +181,7 @@ A layer replaces only what the base has. A form or an order that names no glyph 
 holds strokes, components and an order, as a glyph block does.
 
 ```
-layer ja-JP source "the ministry's guide"
+layer ja-JP
 step s w
 order ten 2 1
 form i
@@ -191,6 +189,33 @@ line 250 400 250 800
 end
 end
 ```
+
+## Inputs
+
+An input block begins with `input`, a name and an optional BCP 47 tag. It ends with `end`. An input turns the keys
+of a keyboard into the characters of the font (`font_input.c`).
+
+| Statement | Meaning |
+|---|---|
+| `key <keys> <characters>` | the keys, printable ASCII of 7 bytes at most, give 1 to 4 characters |
+| `pair <first> <second> <joined>` | two signs that join into a third, as two Hangul vowels do |
+| `compose hangul` | the jamo that the keys give compose into Hangul syllables |
+
+Two keys of one input must not be the same, and two pairs of one input must not share their first and second signs.
+
+An input works in one of two ways:
+
+- With `compose hangul`, each key gives a jamo, and the jamo compose into a syllable as they come.
+- Else each key gives its characters. A key that begins a longer key waits for the next key, and the longest key wins.
+
+```
+input kana ja-JP
+key ka U+304B
+key kka U+3063 U+304B
+end
+```
+
+The tool `utils/font/input_tables` writes the inputs of the CJK font.
 
 ## The bake
 
@@ -235,7 +260,13 @@ A font plugin is a folder that holds `plugin.json` of type `font`. Its code is t
 - its sheet at the largest height fits the budget.
 
 A font that fails a check does not load, and a notice gives its reason. The window loads every font that passes, in
-the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that names no channel.
+the order of the plugins, at most 8 of them. Each one is a part of the comms layer, with a key that sends on the
+channels of text entry alone (`ui/cli/src/comms/entry.h`).
+
+The command `input <name>` turns on the input of that name, from the first loaded font that has it, and `input off`
+turns it off. With no word, a notice names the inputs of the loaded fonts. While an input is on, the keys typed into
+the editor go to it first. The font sends the composition and each commit as the macros of text entry. The window
+shows them at the cursor, and a commit goes into the view.
 
 The loaded fonts give the width of each character on the grid, in the CLI's view and in the window. The first font
 whose category holds a character gives the width of that category. A font that draws the character and puts it in no
@@ -255,8 +286,8 @@ width of a range of characters, and the font file sets every width.
 | `FONT_WORDS` | a statement has too many or too few words |
 | `FONT_NUMBER` | a word is not a number or a character |
 | `FONT_RANGE` | a number is past its range, or a step lies on one axis |
-| `FONT_TEXT_LONG` | a line, a name, a tag or a source passes its bound |
-| `FONT_TWICE` | a name, a character, a chain, a fact, a tag, a kern pair or a range comes twice |
+| `FONT_TEXT_LONG` | a line, a name, a tag or a key passes its bound |
+| `FONT_TWICE` | a name, a character, a chain, a fact, a tag, a kern pair, a range, a key or a pair comes twice |
 | `FONT_NAME_UNKNOWN` | a component, a rule or a form names no glyph |
 | `FONT_LATER` | a component comes after the glyph that uses it |
 | `FONT_DEEP` | the components pass their depth |

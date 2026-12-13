@@ -3,7 +3,9 @@
 // test_plugins_font.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/plugins/plugins_font.c
+#include "includes/font/font_input.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/comms/entry.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -175,6 +177,48 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout, glyph.piece, 7u);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s_shout_joined, glyph.joined, 7u);
     EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
+    // In the zh-TW layer the handbook writes the left stroke of then, U+4E43, first, and the base writes it last
+    static const unsigned char s_then[7] = {6u, 7u, 1u, 2u, 3u, 4u, 5u};
+    static const unsigned char s_then_joined[7] = {0u, 1u, 0u, 1u, 1u, 1u, 1u};
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .tag = "zh-TW", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .sheet_out = &sheet));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x4e43u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(7u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_then, glyph.piece, 7u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_then_joined, glyph.joined, 7u);
+    // Inhale, U+5438, takes the form of the layer, with fourteen pieces in seven strokes
+    static const unsigned char s_inhale[14] = {1u, 2u, 3u, 5u, 4u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u};
+    static const unsigned char s_inhale_joined[14] = {0u, 0u, 1u, 1u, 0u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 1u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x5438u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(14u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale, glyph.piece, 14u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_inhale_joined, glyph.joined, 14u);
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
+    // In the zh-HK layer the list writes the left dot of must, U+5FC5, first and its long left stroke last. The
+    // base writes the top dot first
+    static const unsigned char s_must[6] = {4u, 2u, 3u, 1u, 6u, 5u};
+    static const unsigned char s_must_joined[6] = {0u, 0u, 1u, 0u, 0u, 0u};
+    TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
+                                                 .tag = "zh-HK", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .sheet_out = &sheet));
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x5fc5u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(6u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_must, glyph.piece, 6u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_must_joined, glyph.joined, 6u);
+    // Convex, U+51F8, takes the form of the layer. Its top horizontal joins the inner vertical on its right, and its
+    // right vertical is a stroke of its own
+    static const unsigned char s_convex[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    static const unsigned char s_convex_joined[8] = {0u, 0u, 1u, 1u, 0u, 0u, 1u, 0u};
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x51f8u, .glyph = &glyph));
+    TEST_ASSERT_EQUAL_UINT(8u, glyph.pieces);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_convex, glyph.piece, 8u);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(s_convex_joined, glyph.joined, 8u);
+    EMBED_CALL(font_sheet.release, FontSheetCfg, .sheet_out = &sheet);
     EMBED_CALL(font_program.release, FontProgramCfg, .program = &program);
 }
 
@@ -239,4 +283,73 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
     TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "with no font of the reader, the fonts that come with orior load alone");
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u),
                                   "the fonts that come with orior step east");
+}
+
+// each byte of `keys` given as a typed key to the input that is on, the answers joined
+static unsigned int input_typed(const char *keys)
+{
+    unsigned int answers = 0u;
+    for (const char *at = keys; at[0] != '\0'; at += 1)
+    {
+        answers |= EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_TYPED, .byte = at[0]);
+    }
+    return answers;
+}
+
+void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
+{
+    char home[CLI_PATH_MAX_LEN];
+    cli_unity_folder("plugins_font_input_home", home);
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    file_written(home, "plugins/letters/plugin.json",
+                 "{\"id\": \"letters\", \"name\": \"Letters\", \"version\": \"1.0.0\", \"type\": \"font\"}");
+    file_written(home, "plugins/letters/font.pen",
+                 "font letters\nglyph corner U+10FFFD\nline 100 100 400 100\nend\n"
+                 "input letters\nkey ab U+00E5\nend\n");
+    cli_plugins_languages_changed();
+    const FontProgram *programs[CLI_PLUGINS_FONTS];
+    unsigned int count = 0u;
+    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    TEST_ASSERT_EQUAL_UINT(3u, count);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ka"), "a load turns no input on, and the keys go to the view");
+    char names[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea listed = {names, sizeof(names), 0ULL};
+    char on[FONT_PROGRAM_NAME];
+    EMBED_CALL(cli_plugins_font.inputs, CliPluginsFontCfg, .err_msg = &listed, .name_out = on);
+    (void)mmgr_line_finish(&listed);
+    TEST_ASSERT_EQUAL_STRING(" kana zhuyin hangul letters", names);
+    TEST_ASSERT_EQUAL_STRING("off", on);
+    // The kana of the CJK font composes k, and a commits ka, U+304B. No view is on display, and the part refuses the
+    // commit with that reason
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "kana", .err_msg = &err_msg));
+    const unsigned int typed = input_typed("k");
+    TEST_ASSERT_TRUE((typed & FONT_INPUT_TAKEN) != 0u);
+    const CliEntry *const entry = cli_entry_state();
+    TEST_ASSERT_EQUAL_STRING("k", entry->compose);
+    const unsigned int committed = input_typed("a");
+    TEST_ASSERT_TRUE((committed & FONT_INPUT_COMMITTED) != 0u);
+    TEST_ASSERT_EQUAL_STRING("", entry->compose);
+    TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_NO_VIEW, entry->reason);
+    // Hangul composes the jamo of r and k into the syllable ga, U+AC00
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "hangul", .err_msg = &err_msg));
+    (void)input_typed("rk");
+    TEST_ASSERT_EQUAL_STRING("\xea\xb0\x80", entry->compose);
+    // A choice of another input lets the composition go
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "letters", .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING("", entry->compose);
+    // the reader's font gives its own keys, and Escape lets the composition go
+    (void)input_typed("a");
+    TEST_ASSERT_EQUAL_STRING("a", entry->compose);
+    (void)EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_ESCAPE);
+    TEST_ASSERT_EQUAL_STRING("", entry->compose);
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "none", .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING("no font has the input none", why);
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ab"), "a refused choice leaves no input on");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "off", .err_msg = &err_msg));
 }

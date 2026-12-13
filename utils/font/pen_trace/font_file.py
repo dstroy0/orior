@@ -72,17 +72,17 @@ def put(items, item, before):
     items.insert(before, item)
 
 
-def merge(font, traced, tag, source):
+def merge(font, traced, tag):
     # Each component of the traced file goes into the base. Each glyph goes into the base, or into the layer `tag`
     # as a form. A new block goes before the first layer, and a new form goes last in its layer. A block of the same
-    # name takes the place of the old one. A new layer goes last in the font, with `source` where the merge has one.
+    # name takes the place of the old one. A new layer goes last in the font.
     items = items_of(font)
     first_layer = next((at for at, item in enumerate(items) if item["kind"] == "layer"), len(items))
     layer = None
     if tag is not None:
         layer = next((item for item in items if item["kind"] == "layer" and item["tag"] == tag), None)
         if layer is None:
-            head = "layer %s" % tag + (' source "%s"' % source if source else "")
+            head = "layer %s" % tag
             layer = {"kind": "layer", "tag": tag, "head": head, "items": []}
             items.append(layer)
     counts = {"component": 0, "glyph": 0, "form": 0}
