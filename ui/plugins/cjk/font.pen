@@ -833,16 +833,6 @@ line 501 852 864 837 w 60
 line 864 837 874 650 w 39
 order 1 2 3+4+5+6+7
 end
-glyph part_4E5E_right_2
-quad 376 108 475 103 142 460 w 49 37 tip sweep
-line 333 281 890 278 w 25
-line 292 438 667 441 w 25
-line 667 441 351 714 w 59
-quad 351 714 167 888 600 852 w 56
-line 600 852 843 840 w 52
-line 843 840 850 632 w 29
-order 1 2 3+4+5+6+7
-end
 glyph part_4E5E_right_3
 quad 427 105 376 262 127 478 w 70 39 tip sweep
 line 354 278 890 275 w 26
@@ -1027,16 +1017,6 @@ line 409 492 401 1019 w 87
 line 401 1019 99 973 w 44
 order 1+2 3 4+5 6+7
 end
-glyph part_4E88_right_4
-line 166 149 727 149 w 31
-line 727 149 493 334 w 51
-line 287 276 477 366 w 32 69
-line 59 474 848 465 w 31
-line 848 465 679 586 w 44
-line 477 354 453 1025 w 72
-line 453 1025 164 980 w 42
-order 1+2 3 4+5 6+7
-end
 glyph part_4E88_whole
 line 187 140 730 143 w 24
 line 730 143 448 334 w 30
@@ -1161,14 +1141,6 @@ line 88 430 912 430 w 27
 line 479 472 172 812 w 52
 line 172 812 727 760 w 48
 line 605 607 826 823 w 25 72
-order 1 2 3+4 5
-end
-glyph part_4E91_right_3
-line 201 190 838 187 w 34
-line 97 436 921 439 w 34
-line 479 478 160 806 w 48
-line 160 806 742 760 w 37
-line 620 616 811 811 w 34 81
 order 1 2 3+4 5
 end
 glyph part_4E91_right_4
@@ -1849,16 +1821,6 @@ line 767 879 852 849 w 90
 line 852 849 850 686 w 37
 order 1 2 3 4+5+6+7
 end
-glyph part_4ED1_right_3
-quad 488 106 352 328 51 512 w 69 34 tip sweep
-cubic 524 99 522 253 798 431 979 421 w 24 57
-quad 753 512 666 502 340 664 w 59 24 tip sweep
-line 331 450 325 798 w 73
-quad 325 798 298 882 482 879 w 67
-line 482 879 831 870 w 59
-line 831 870 850 686 w 23
-order 1 2 3 4+5+6+7
-end
 glyph part_4ED1_right_4
 quad 482 73 472 247 45 518 w 76 42 tip sweep
 cubic 578 102 345 28 777 500 994 424 w 39 73
@@ -2514,15 +2476,6 @@ line 676 865 428 824 w 43
 line 476 241 440 516 w 70
 quad 440 516 382 780 83 901 w 63 37 tip sweep
 line 280 385 195 570 w 30 71
-order 1+2+3 4+5 6
-end
-glyph part_5203_right_3
-line 120 230 764 225 w 27
-line 764 225 708 858 w 64
-line 708 858 402 842 w 27
-line 451 244 434 445 w 73
-quad 434 445 440 801 -76 931 w 64 29 tip sweep
-line 228 390 204 561 w 26 63
 order 1+2+3 4+5 6
 end
 glyph part_5203_right_4
@@ -4261,12 +4214,6 @@ glyph part_5722_1_3_22
 line 79 401 433 392 w 25
 line 253 82 253 739 w 58
 line 87 823 447 667 w 46 24 tip sweep
-order 1 2 3
-end
-glyph part_5722_1_3_23
-line 82 389 430 383 w 16
-line 250 127 250 751 w 63
-line 90 817 444 688 w 49 17 tip sweep
 order 1 2 3
 end
 glyph part_5722_1_3_24
@@ -6668,14 +6615,6 @@ line 349 16 531 148 w 34 71
 line 671 326 870 501 w 30 76
 order 1 2+3 4 5
 end
-glyph part_5FC3_right_3
-quad 165 396 160 552 57 585 w 32 76
-cubic 347 250 383 844 208 749 701 748 w 61
-line 720 730 715 598 w 26
-line 429 80 595 215 w 26 59
-line 734 364 932 529 w 29 65
-order 1 2+3 4 5
-end
 glyph part_5FC5_left
 line 435 39 580 143 w 27 67
 cubic 426 203 357 924 416 741 787 751 w 63
@@ -8889,12 +8828,6 @@ line 52 387 174 486 w 32 72
 quad 213 1001 108 819 381 300 w 71 20 tip sweep
 order 1 2 3
 end
-glyph part_6C41_1_3_30
-quad 144 144 291 201 287 274 w 33 70
-line 54 362 171 462 w 28 64
-quad 178 959 96 805 432 275 w 65 26 tip sweep
-order 1 2 3
-end
 glyph part_6C41_1_3_31
 quad 132 151 218 171 266 274 w 27 75
 line 58 372 166 490 w 26 73
@@ -9073,12 +9006,6 @@ glyph part_6C41_1_3_63
 quad 90 150 232 224 212 275 w 38 76
 line -5 366 129 471 w 28 73
 quad 151 1031 67 849 370 233 w 75 26 tip sweep
-order 1 2 3
-end
-glyph part_6C41_1_3_64
-quad 147 145 250 230 240 289 w 30 68
-line 76 363 168 503 w 19 64
-quad 182 1070 104 894 364 276 w 50 26 tip sweep
 order 1 2 3
 end
 glyph part_6C41_1_3_65
@@ -9904,14 +9831,6 @@ line 126 621 348 581 w 31
 line 77 830 374 735 w 46 24 tip sweep
 order 1+2 3+4 5
 end
-glyph part_7EA0_1_3_13
-line 250 34 80 349 w 36
-line 80 349 257 331 w 40
-line 363 200 119 598 w 36
-line 119 598 366 545 w 32
-line 81 810 394 712 w 49 24 tip sweep
-order 1+2 3+4 5
-end
 glyph part_7EA0_1_3_14
 line 251 71 81 380 w 31
 line 81 380 245 357 w 39
@@ -10046,14 +9965,6 @@ line 75 389 260 372 w 38
 line 347 229 114 627 w 38
 line 114 627 342 572 w 38
 line 65 812 374 729 w 45 23 tip sweep
-order 1+2 3+4 5
-end
-glyph part_7EA0_1_3_33
-line 251 80 78 374 w 32
-line 78 374 251 354 w 39
-line 347 238 102 621 w 39
-line 102 621 339 575 w 31
-line 65 860 374 708 w 49 23 tip sweep
 order 1+2 3+4 5
 end
 glyph part_8003_1_4
@@ -10574,13 +10485,6 @@ line 195 113 301 216 w 29 56
 line 90 389 266 386 w 24
 line 266 386 248 812 w 55
 line 248 812 442 655 w 40
-order 1 2+3+4
-end
-glyph part_8BA1_1_2_8
-line 183 89 298 210 w 17 57
-line 84 392 263 389 w 22
-line 263 389 254 812 w 52
-line 254 812 415 673 w 37
 order 1 2+3+4
 end
 glyph part_8BA1_1_2_9
@@ -15750,8 +15654,17 @@ use part_5C71_right_2 287 65 66 100
 order 1 2+3+4 5 6+7 8
 end
 glyph uni8BAB U+8BAB
-use part_8BA1_1_2_8 -66 -24 106 109
-use part_4E5E_right_2 205 -39 81 113
+quad 118 75 225 120 245 230 w 22 66
+line 18 404 205 404 w 22
+line 205 404 205 850 w 57
+line 205 850 390 695 w 52 14 tip sweep
+quad 525 75 490 235 318 468 w 60 18 tip sweep
+line 440 280 895 280 w 22
+line 440 459 740 459 w 22
+line 740 459 425 860 w 58
+quad 425 860 418 925 500 925 w 58 56
+line 500 925 885 925 w 56 46
+line 885 925 892 690 w 36 12 tip sweep
 order 1 2+3+4 5 6 7+8+9+10+11
 end
 glyph uni8BAD U+8BAD
@@ -18774,8 +18687,17 @@ use part_4E5F_right_6 339 -19 64 108
 order 1+2 3+4+5+6 7 8+9+10 11 12+13+14+15
 end
 glyph uni7EAB U+7EAB
-use part_7EA0_1_3_13 -14 69 106 94
-use part_5203_right_3 332 -88 70 111
+line 248 88 65 398 w 56 30
+line 65 398 255 382 w 44 20
+line 368 255 105 630 w 60 28
+line 105 630 368 582 w 48 18
+line 62 838 400 740 w 62 16 tip sweep
+line 410 166 855 166 w 22
+line 855 166 832 875 w 64
+line 832 875 625 850 w 46 12 tip sweep
+line 645 185 632 450 w 62
+quad 632 450 630 790 275 950 w 62 18 tip sweep
+quad 488 340 495 480 445 565 w 26 62
 order 1+2 3+4 5 6+7+8 9+10 11
 end
 glyph uni5DE1 U+5DE1
@@ -19104,8 +19026,16 @@ use part_53CD_right_3 290 -28 69 105
 order 1 2+3 4 5 6+7 8+9 10
 end
 glyph u2BB62 U+2BB62
-use part_5722_1_3_23 -26 -14 98 100
-use part_4ED1_right_3 256 -7 73 104
+line 42 379 390 379 w 22
+line 219 105 219 740 w 60
+line 70 825 410 672 w 62 18 tip sweep
+quad 625 88 540 280 300 528 w 62 18 tip sweep
+cubic 632 120 680 260 790 390 940 422 w 26 80
+line 795 522 500 688 w 44 22 tip sweep
+line 495 470 495 860 w 62
+quad 495 860 500 904 560 904 w 62 58
+line 560 904 860 904 w 58
+line 860 904 866 700 w 36 14 tip sweep
 order 1 2 3 4 5 6 7+8+9+10
 end
 glyph uni62A1 U+62A1
@@ -21858,9 +21788,16 @@ line 597 72 596 945 w 61
 order 1 2 3+4 5 6 7+8+9 10
 end
 glyph uni6C84 U+6C84
-use part_6C41_1_3_30 34 -46 76 100
-use part_4E91_right_3 242 -34 77 114
-order 1 2 3 4 5 6+7 8
+quad 160 112 250 145 258 240 w 22 62
+quad 85 340 160 370 168 448 w 20 58
+line 160 930 166 690 w 62 46
+line 166 690 355 235 w 42 16 tip sweep
+line 405 182 870 182 w 24
+line 340 465 930 465 w 24
+quad 605 485 500 720 365 885 w 58 56
+line 365 885 800 835 w 48 22 tip sweep
+quad 712 688 870 780 855 915 w 24 76
+order 1 2 3+4 5 6 7+8 9
 end
 glyph uni6C90 U+6C90
 use part_6C41_1_3_31 9 -30 83 92
@@ -22097,9 +22034,18 @@ line 914 850 921 687 w 40 24
 order 1 2 3 4 5+6 7+8 9+10+11+12+13
 end
 glyph uni6C81 U+6C81
-use part_6C41_1_3_64 -15 -47 103 89
-use part_5FC3_right_3 242 -21 72 122
-order 1 2 3 4 5+6 7 8
+quad 135 75 215 110 238 215 w 22 62
+quad 58 275 140 330 160 420 w 18 60
+line 162 935 165 680 w 58 46
+line 165 680 357 192 w 42 16 tip sweep
+quad 362 445 360 620 285 695 w 20 64
+line 493 280 493 860 w 62
+quad 493 860 495 898 540 898 w 62 56
+line 540 898 757 895 w 56 46
+line 757 895 757 700 w 30 12 tip sweep
+quad 540 72 625 140 668 270 w 22 66
+quad 760 415 860 500 905 635 w 24 70
+order 1 2 3+4 5 6+7+8+9 10 11
 end
 glyph uni6CD0 U+6CD0
 use part_6C41_1_3_65 -23 -66 89 94
@@ -22966,8 +22912,18 @@ use part_4E11_right_5 301 -14 65 112
 order 1+2 3+4 5 6+7+8 9 10 11
 end
 glyph uni7EBE U+7EBE
-use part_7EA0_1_3_33 -28 0 110 98
-use part_4E88_right_4 316 -24 66 92
+line 250 82 58 368 w 56 30
+line 58 368 250 348 w 44 20
+line 352 240 80 610 w 60 28
+line 80 610 345 563 w 48 18
+line 42 845 385 690 w 64 16 tip sweep
+line 420 114 795 114 w 22
+line 795 114 635 285 w 52 18 tip sweep
+quad 500 228 590 260 632 328 w 22 62
+line 350 412 870 412 w 22
+line 870 412 768 515 w 46 14 tip sweep
+line 621 320 618 915 w 57
+line 618 915 470 882 w 46 12 tip sweep
 order 1+2 3+4 5 6+7 8 9+10 11+12
 end
 glyph part_ja_4ECA
@@ -40076,17 +40032,19 @@ line 490 855 855 851 w 24 26
 order 1 2 3 4 5 6 7 8+9 10
 end
 glyph uni600E U+600E
-quad 313 87 337 154 72 485 w 59 50 tip sweep
-line 286 219 894 221 w 20 22
-line 274 94 583 475 w 6 tip sweep
-line 824 167 828 194 w 37 77
-line 748 326 848 511 w 41
-line 173 735 119 885 w 20 78
-cubic 311 703 324 967 230 957 711 919 w 56
-line 683 903 693 745 w 48 12
-line 442 241 442 678 w 63 72 tip sweep
-line 771 716 867 846 w 26 90
-order 1 2 3 4 5 6 7+8 9 10
+quad 315 78 300 200 70 478 w 62 18 tip sweep
+line 290 219 890 219 w 22
+line 442 232 442 615 w 64
+line 475 369 815 369 w 22
+line 475 512 900 512 w 22
+quad 172 698 150 820 95 895 w 22 62
+line 310 705 310 890 w 56
+quad 310 890 312 935 370 935 w 56 52
+line 370 935 690 925 w 52 40
+line 690 925 690 735 w 36 12 tip sweep
+quad 485 695 545 745 552 815 w 22 56
+quad 772 712 860 780 872 895 w 24 70
+order 1 2 3 4 5 6 7+8+9+10 11 12
 end
 glyph uni90DC U+90DC
 quad 182 140 134 312 76 375 w 61 15
@@ -46334,17 +46292,17 @@ line 761 713 885 847 w 31 78
 order 1+2 3 4 5+6 7 8 9+10 11 12
 end
 glyph uni7678 U+7678
-line 190 326 515 124 w 7
-line 523 68 171 523 w 7 43
-line 413 134 347 302 w 78 54
-line 456 139 132 137 w 24 28
-line 722 83 851 225 w 43 33
-quad 494 62 650 498 906 498 w 31 67
-line 195 483 790 472 w 30 24 tip sweep
-line 118 652 831 648 w 20 22
-line 465 500 456 643 w 64 68
-quad 452 635 421 886 72 950 w 72 28 tip sweep
-cubic 428 712 758 857 730 851 764 920 w 24 78
+line 118 137 445 137 w 22
+cubic 445 137 380 230 290 400 62 612 w 66 20 tip sweep
+quad 105 205 200 250 222 360 w 20 58
+line 715 88 598 218 w 54 16 tip sweep
+line 830 195 660 332 w 50 16 tip sweep
+cubic 500 62 550 270 680 440 895 503 w 22 74
+line 252 480 690 480 w 22
+line 114 649 843 649 w 22
+line 462 490 456 640 w 64
+quad 456 640 465 855 82 952 w 64 20 tip sweep
+quad 495 740 720 800 772 952 w 28 82
 order 1+2 3 4 5 6 7 8 9+10 11
 end
 glyph uni86A4 U+86A4
