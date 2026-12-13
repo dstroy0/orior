@@ -473,3 +473,28 @@ The program is exact_counts dicom of commit 6273ec7c8, on the 15 test series. Ea
 |---|---|---|---|
 | kcr against F2 | the 557 slices | 20,600,492 bytes under the code that reaches F2, smaller on each of the 15 series; 563 s on the Pi for both coders and the read of the zip | measured: kcr's contexts take what F2's memoryless levels cannot. F2 bounds no context coder, and F3 is the next bound to count |
 | kcr against the stored set | the 15 test series | 152,320,620 bytes against 192,020,272, 39,699,652 under; against the sealed 25,218,496 and 11,319,416 of the two single series, 21,014,458 and 10,251,321 | measured; the stored files also hold their DICOM headers and their hash trees, and kcr's bytes hold neither |
+
+## F3 in kcr's contexts on the RSNA knee test series
+
+The program is exact_counts dicom of commit c1c766c74, on the 15 test series. A context is the class and the bucket of kcr's first token model, 1,280 of them. The walk of kcr_context_walk gives them, and kcr's own coder codes through the same walk. F3 sums each context's C0 bits and the bits of its counts. The sizes of the contexts and a head of 64 bits for each group add to it.
+
+One arithmetic stream codes each slice to that count. The decode puts each value back by the walk, and each slice reads back sample for sample. A group's C0 plus its stars and bars is the length of Laplace's rule, an adaptive count that starts flat. The two ceilings move it by at max 1 bit. Thus this F3 bounds a coder that codes each value of a context as one symbol and learns its counts.
+
+| series | raw bytes | arithmetic code of F2, bytes | arithmetic code of F3, bytes | kcr, bytes |
+|---|---|---|---|---|
+| the 15 test series | 599,191,552 | 172,921,112 | 160,153,314 | 152,320,620 |
+| the series of 34 × 960 × 960 | 62,668,800 | 23,651,110 | 21,953,118 | 21,014,458 |
+| the series of 24 × 640 × 640 | 19,660,800 | 10,848,176 | 10,761,707 | 10,251,321 |
+| the series of 160 × 640 × 1280 | 262,144,000 | 40,517,901 | 35,042,714 | 33,708,537 |
+
+| bits of the 15 series | F2 by level | F3 in kcr's contexts |
+|---|---|---|
+| the values' C0 | 1,355,020,260 | 1,172,691,566 |
+| the counts, and for F3 the contexts' sizes | 27,961,679 | 96,460,665 |
+| the heads | 389,888 | 12,249,856 |
+| the code | 1,383,366,367 | 1,281,224,039 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| F3 against F2 | the 557 slices | 12,767,798 bytes under the code of F2, smaller on each of the 15 series. C0 falls by 182,328,694 bits, and the counts and the heads rise by 80,358,954 | measured: kcr's contexts take bits that the levels alone do not take |
+| kcr against F3 | the 557 slices | 7,832,694 bytes under the code of F3, smaller on each of the 15 series; 661 s on the Pi for the three codes and the read of the zip | measured: F3 over whole values bounds no coder of kcr's kind. Not measured yet: kcr codes a value as its bit length and its low bits, and near values share counts. It also mixes three models. A bound over kcr's tokens is the next count |
