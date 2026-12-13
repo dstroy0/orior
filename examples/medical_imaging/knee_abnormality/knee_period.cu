@@ -10,11 +10,11 @@
 // Every load, every draw and every read is one job on the device's tessera daemon. The pass writes the draws and
 // readings as they finish. A stopped pass resumes from its files.
 //
-//   `knee_period --daemon <tessera_daemon> --out <dir> <set> [<set> ...]`
-//   `knee_period ingest --daemon <tessera_daemon> --source <zip> --set <dir> --list <file>`  (knee_ingest below)
-//   `knee_period flatten --daemon <tessera_daemon> --readings <periods.tsv> --set <dir> [--list <file>]`
-//   `knee_period spacing --daemon <tessera_daemon> --set <dir> --out <spacing.tsv>`
-//   `knee_period ladder --daemon <tessera_daemon> --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
+//   `knee_period --out <dir> <set> [<set> ...]`
+//   `knee_period ingest --source <zip> --set <dir> --list <file>`  (knee_ingest below)
+//   `knee_period flatten --readings <periods.tsv> --set <dir> [--list <file>]`
+//   `knee_period spacing --set <dir> --out <spacing.tsv>`
+//   `knee_period ladder --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
 //                      `--out <ladder.tsv> [--bodies <dir>] [--list <file>]`
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/engine_note.h"
@@ -46,7 +46,6 @@
 
 #define KNEE_GRACE_MICROSECONDS 2000000ULL
 #define KNEE_SWEEP_MICROSECONDS 20000ULL
-#define KNEE_IDLE_MICROSECONDS 5000000ULL
 
 typedef struct
 {
@@ -80,7 +79,6 @@ typedef struct
     size_t room;
 } KneeText;
 
-static const char *s_daemon = NULL;
 
 // how long a job waits for room on the device before the run gives the device up; 0 waits until it fits
 static unsigned long long s_waiting = 0ULL;
@@ -238,8 +236,6 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
     submit.declared = declared;
     submit.grace_microseconds = KNEE_GRACE_MICROSECONDS;
     submit.sweep_microseconds = KNEE_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = KNEE_IDLE_MICROSECONDS;
-    submit.daemon_path = s_daemon;
     submit.error = &error;
     submit.waiting_microseconds = s_waiting;
     if (tessera_job_submit(&submit, &job->client, &job->ticket) != 0L)
@@ -265,9 +261,7 @@ static int knee_job_submit(const char *type, const unsigned long long *shape, un
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  tessera: ");
             mmgr_line_put(&engine_note.line, type);
-            mmgr_line_put(&engine_note.line, ": the daemon (");
-            mmgr_line_put(&engine_note.line, s_daemon);
-            mmgr_line_put(&engine_note.line, ") did not take the job");
+            mmgr_line_put(&engine_note.line, ": the system's tessera daemon did not take the job");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -766,7 +760,7 @@ typedef struct
 // span of the source for the next one (engine_source_prefetch). A list in the order that the series lie in the source
 // reads the source from start to end
 //
-//   `knee_period ingest --daemon <tessera_daemon> --source <zip> --set <dir> --list <file>`
+//   `knee_period ingest --source <zip> --set <dir> --list <file>`
 static int knee_ingest(int argc, char **argv)
 {
     const char *source = NULL;
@@ -775,10 +769,6 @@ static int knee_ingest(int argc, char **argv)
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
-        s_daemon = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "--daemon", .ci = EMBED_FALSE))
-                       ? value
-                       : s_daemon;
         source = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "--source", .ci = EMBED_FALSE))
                      ? value
@@ -793,14 +783,14 @@ static int knee_ingest(int argc, char **argv)
                    : list;
     }
     PlatformFile *const named = (list != NULL) ? platform_file_open(list, "rb") : NULL;
-    if ((s_daemon == NULL) || (source == NULL) || (set == NULL) || (named == NULL))
+    if ((source == NULL) || (set == NULL) || (named == NULL))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(
                 &engine_note.line,
-                "usage: knee_period ingest --daemon <tessera_daemon> --source <zip> --set <dir> --list <file>");
+                "usage: knee_period ingest --source <zip> --set <dir> --list <file>");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -1149,7 +1139,7 @@ static int knee_orders_valid(const FlattenOrders *orders, EngineError *error)
 // each axis, with P from the periods.tsv of the pass. P = 0 leaves that axis unsmoothed. The flatten reports a
 // series whose orders the residual refuses, and leaves it out. The rest are one job.
 //
-//   `knee_period flatten --daemon <tessera_daemon> --readings <periods.tsv> --set <dir> [--list <file>]`
+//   `knee_period flatten --readings <periods.tsv> --set <dir> [--list <file>]`
 static int knee_flatten(int argc, char **argv)
 {
     const char *readings = NULL;
@@ -1158,10 +1148,6 @@ static int knee_flatten(int argc, char **argv)
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
-        s_daemon = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "--daemon", .ci = EMBED_FALSE))
-                       ? value
-                       : s_daemon;
         readings = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "--readings", .ci = EMBED_FALSE))
                        ? value
@@ -1175,12 +1161,12 @@ static int knee_flatten(int argc, char **argv)
                    ? value
                    : list;
     }
-    if ((s_daemon == NULL) || (readings == NULL) || (set == NULL))
+    if ((readings == NULL) || (set == NULL))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "usage: knee_period flatten --daemon <tessera_daemon> --readings "
+            mmgr_line_put(&engine_note.line, "usage: knee_period flatten --readings "
                                              "<periods.tsv> --set <dir> [--list <file>]");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
@@ -1572,7 +1558,7 @@ static int knee_take_spacing(const char *line, void *context)
 //     contains no position).
 //   - the gaps whose square is not that largest.
 //
-//   `knee_period spacing --daemon <tessera_daemon> --set <dir> --out <spacing.tsv>`
+//   `knee_period spacing --set <dir> --out <spacing.tsv>`
 static int knee_spacing(int argc, char **argv)
 {
     const char *set = NULL;
@@ -1580,10 +1566,6 @@ static int knee_spacing(int argc, char **argv)
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
-        s_daemon = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "--daemon", .ci = EMBED_FALSE))
-                       ? value
-                       : s_daemon;
         set = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "--set", .ci = EMBED_FALSE))
                   ? value
@@ -1593,13 +1575,13 @@ static int knee_spacing(int argc, char **argv)
                   ? value
                   : out;
     }
-    if ((s_daemon == NULL) || (set == NULL) || (out == NULL))
+    if ((set == NULL) || (out == NULL))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line,
-                          "usage: knee_period spacing --daemon <tessera_daemon> --set <dir> --out <spacing.tsv>");
+                          "usage: knee_period spacing --set <dir> --out <spacing.tsv>");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -3132,7 +3114,7 @@ static int knee_take_ladder(const char *line, void *context)
 // where a job finds no room in `--waiting` seconds, or where the daemon takes no job. It keeps what it wrote. The wait
 // is 600 seconds where the command line does not give it, and 0 waits until the job fits
 //
-//   `knee_period ladder --daemon <tessera_daemon> --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
+//   `knee_period ladder --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
 //                      `--out <ladder.tsv> [--bodies <dir>] [--list <file>] [--waiting <seconds>]`
 //                      `[--device-bytes <bytes>]`
 static int knee_ladder(int argc, char **argv)
@@ -3148,10 +3130,6 @@ static int knee_ladder(int argc, char **argv)
     for (int at = 1; (at + 1) < argc; at += 2)
     {
         const char *const value = argv[at + 1];
-        s_daemon = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                               .other = "--daemon", .ci = EMBED_FALSE))
-                       ? value
-                       : s_daemon;
         readings = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "--readings", .ci = EMBED_FALSE))
                        ? value
@@ -3185,13 +3163,13 @@ static int knee_ladder(int argc, char **argv)
                            ? value
                            : device_bytes;
     }
-    if ((s_daemon == NULL) || (readings == NULL) || (spacing_path == NULL) || (set == NULL) || (out == NULL))
+    if ((readings == NULL) || (spacing_path == NULL) || (set == NULL) || (out == NULL))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line,
-                          "usage: knee_period ladder --daemon <tessera_daemon> --readings <periods.tsv> --spacing "
+                          "usage: knee_period ladder --readings <periods.tsv> --spacing "
                           "<spacing.tsv> --set <dir> --out <ladder.tsv> [--bodies <dir>] [--list <file>] [--waiting "
                           "<seconds>] [--device-bytes <bytes>]");
             mmgr_line_ch(&engine_note.line, '\n');
@@ -3513,12 +3491,7 @@ int program_main(int argc, char **argv)
     while ((first_set + 1) < argc)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[first_set], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "--daemon", .ci = EMBED_FALSE))
-        {
-            s_daemon = argv[first_set + 1];
-        }
-        else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = argv[first_set], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                            .other = "--out", .ci = EMBED_FALSE))
+                       .other = "--out", .ci = EMBED_FALSE))
         {
             out = argv[first_set + 1];
         }
@@ -3528,13 +3501,13 @@ int program_main(int argc, char **argv)
         }
         first_set += 2;
     }
-    if ((s_daemon == NULL) || (out == NULL) || (first_set >= argc))
+    if ((out == NULL) || (first_set >= argc))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line,
-                          "usage: knee_period --daemon <tessera_daemon> --out <dir> <set> [<set> ...]");
+                          "usage: knee_period --out <dir> <set> [<set> ...]");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
