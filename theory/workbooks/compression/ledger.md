@@ -429,3 +429,18 @@ Each count is in bits, but the bytes.
 |---|---|---|---|
 | the arithmetic code by level | the 557 slices | 5,460 bits under the sum of C0's bits by group; each slice reads back; 428 s on the Pi with the read of the zip | measured: the code reaches F2 by level on the knee set |
 | the code against the stored set | the 15 test series | 172,921,112 bytes against 192,020,272, 19,099,160 under | measured; the stored files also hold their DICOM headers and their hash trees, and the code holds neither |
+
+## The line of HeLa's transfer sums over every pixel
+
+The program is exact_counts transfer of commit 14bcdd945, on the 91 frame pairs of frames 0 to 91 of each sequence. Each table's squares go through exact_types' least-squares line over their exact levels, each level weighted by its pairs. Noise of gain g and read variance R^2 gives the time table the slope g and the intercept 2 R^2. It gives the neighbor table g and 4 R^2.
+
+Each slope and intercept is in thousandths, rounded toward 0. The exact numerators and denominators are in the program's output.
+
+| thousandths | time slope | time intercept | neighbor slope | neighbor intercept |
+|---|---|---|---|---|
+| sequence 01 | 117,755 | −7,789,917,954 | 4,362 | −577,103,442 |
+| sequence 02 | 116,124 | −7,684,826,104 | 3,356 | −443,697,279 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the transfer line over every pixel | the 182 frame pairs | slopes far past any gain, and intercepts far below 0 | refuted as the camera's line: every pixel is a member, the cells that move set the line, and the levels sit near 2^16 from an offset near 2^15. The camera's line needs the static voxels, which noise_detector takes and exact_counts does not |
