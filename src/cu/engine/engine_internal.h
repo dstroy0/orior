@@ -180,6 +180,26 @@ extern "C" int engine_source_find(const char *source, const char *sample, char *
 
 unsigned long long entry_lanes(const unsigned long long extent[4]);
 
+// The bridge from a crystal to its parent (engine_source.cu), the reverse of engine_source_read. The shape gives the
+// parent's axes in their own order with their sizes. The array `placed` names the parent's axis of each of t z y x,
+// -1 where it has none. 1, or 0 with the error set
+int entry_parent_shape(const EngineStream *stream, unsigned int *rank, unsigned long long sizes[ENGINE_ARRAY_RANK],
+                       char axes[ENGINE_ARRAY_RANK], int placed[4], EngineError *error);
+
+int entry_parent_elements(const unsigned short *lanes, const EngineStream *stream, unsigned char *out,
+                          unsigned long long capacity, EngineError *error);
+
+int entry_parent_bridged(const EngineParent *parent);
+
+// a member of the parent written again, with its name not ended by a zero. 1 goes on to the next member. 0 stops with
+// the error that the callee set
+typedef int (*EntryMemberEach)(void *context, const char *name, unsigned long long name_length,
+                               const unsigned char *bytes, unsigned long long count);
+
+// `count` is the parent's elements, one channel of them
+int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
+                         unsigned long long count, EntryMemberEach each, void *context, EngineError *error);
+
 // Joins the reader of each span that an archive reads ahead, and gives back the spans' bytes
 void entry_spans_released(void);
 

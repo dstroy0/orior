@@ -82,7 +82,8 @@ int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other)
                        .bytes = (size_t)one->name_start[leaves]) == 0);
 }
 
-#define ENTRY_SAMPLE_WORDS 12u
+// the head's words, which the sample's root seals, in the head's order (kcr.h)
+#define ENTRY_SAMPLE_WORDS KREP_CRYSTAL_HEAD_WORDS
 
 #define ENTRY_SAMPLE_ROOTS 4u
 
@@ -235,7 +236,12 @@ static int entry_seal_sample(const EngineStream *stream, const EngineSideSection
                                                           sided ? side->byte_start[side->leaves] : 0ULL,
                                                           sided ? section->packed_bytes : 0ULL,
                                                           sided ? side->name_start[side->leaves] : 0ULL,
-                                                          seal->lane_count};
+                                                          seal->lane_count,
+                                                          stream->parent.format,
+                                                          stream->parent.element,
+                                                          stream->parent.axes,
+                                                          stream->parent.channels,
+                                                          stream->parent.channel};
     unsigned char byte[(8u * ENTRY_SAMPLE_WORDS) + (ENTRY_SAMPLE_ROOTS * ENGINE_SIGNUM_BYTES)];
     entry_words_place(byte, words, ENTRY_SAMPLE_WORDS);
     unsigned char *const roots = &byte[8u * ENTRY_SAMPLE_WORDS];

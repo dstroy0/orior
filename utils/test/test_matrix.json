@@ -57,6 +57,16 @@
         "includes/codecs/pbkdf2"
       ]
     },
+    "dicom_write": {
+      "desc": "The bridge from a crystal to its DICOM parent: each series read with its side bytes and every member written again byte for byte.",
+      "script": "utils/test/includes/formats/dicom/dicom_write_check.sh",
+      "src": [
+        "+<../includes/formats/dicom/*>"
+      ],
+      "tests": [
+        "includes/formats/dicom"
+      ]
+    },
     "ksg": {
       "desc": "A file's seal against what ksg.h specifies.",
       "script": "utils/test/includes/file_defs/ksg/ksg_check.sh",

@@ -192,6 +192,29 @@ int program_main(int argc, char **argv)
         "the load gives back the samples that went in");
     platform_cell_released(volume, place);
 
+    // The view of the crystal gives back the array of the .npy. The four axes keep their order and the element is u2.
+    // Each sample has its little end first, and so the samples are the bytes of the lanes on the host. A .npy parent
+    // has no bridge yet, and its write errors
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineView view;
+    const int viewed = engine_view_open(set, sample_name, &view, &error) == 0L;
+    failed += codec_test_check(
+        viewed && (view.parent.format == KREP_PARENT_NPY) && (view.rank == 4u) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.axes, .other = "tzyx", .bytes = 4u) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.sizes, .other = wanted, .bytes = sizeof(wanted)) == 0) &&
+            (view.element_bytes == 2u) && (view.element_type == ENGINE_ELEMENT_UNSIGNED) &&
+            (view.count == CODEC_TEST_LANES) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.elements, .other = lanes,
+                        .bytes = (size_t)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
+        "the view gives the .npy's array back: its axes, its sizes, its element and its samples");
+    if (viewed)
+    {
+        engine_view_release(&view);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    failed += codec_test_check(engine_parent_write(set, sample_name, source, &error) != 0L,
+                               "the write of a parent whose format has no bridge errors");
+
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     unsigned long long bits = 0ULL;
     unsigned long long bits_host = 1ULL;
@@ -203,7 +226,7 @@ int program_main(int argc, char **argv)
     platform_cell_released(values, place);
     platform_cell_released(lanes, place);
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  engine codec test: 5 checks, ");
+    mmgr_line_put(output_line, "  engine codec test: 7 checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

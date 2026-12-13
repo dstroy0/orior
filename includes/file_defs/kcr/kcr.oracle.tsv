@@ -11,6 +11,11 @@ head 8	krep_crystal_write	side_bytes	1 word	the side section's bytes
 head 9	krep_crystal_write	packed_bytes	1 word	the packed bytes, 0 where there are no leaves
 head 10	krep_crystal_write	names_bytes	1 word	the names' bytes
 head 11	krep_crystal_write	lane_nodes	1 word	the seal's lane nodes
+head 12	krep_crystal_write	parent	1 word	the format of the file that the crystal was made from (KrepParent), 1 to KREP_PARENT_LAST
+head 13	krep_crystal_write	parent_element	1 word	the parent's element: its bytes, 1 or 2, in the low byte and its type above, 0 unsigned and 1 signed
+head 14	krep_crystal_write	parent_axes	1 word	the letter of each of the parent's axes in its own order, the first in the low byte
+head 15	krep_crystal_write	parent_channels	1 word	the size of the parent's c axis, 1 where it has none
+head 16	krep_crystal_write	parent_channel	1 word	the channel that the lanes hold, below parent_channels
 seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums	the seal's roots
 seal 1	krep_seal_write	lane_nodes	lane_nodes signums	the seal's lane nodes
 seal 2	krep_seal_write	chunk_leaves	chunks signums	the seal's chunk leaves

@@ -7,6 +7,9 @@
 
 #include "engine_config_key.h"
 
+// the crystal's names of a parent's format and words, which EngineParent holds
+#include "../../../includes/file_defs/kcr/kcr.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -102,12 +105,25 @@ extern "C"
 
 #define ENGINE_COEFFICIENT_LIMIT (1LL << 30)
 
+    // The file that the lanes came from, in the words of the crystal's head that kcr.h names. They give its format,
+    // its element and its axes in their own order. They also give the size of its c axis and the channel of the lanes.
+    // A bridge undoes the source read with them
+    typedef struct
+    {
+        unsigned long long format;
+        unsigned long long element;
+        unsigned long long axes;
+        unsigned long long channels;
+        unsigned long long channel;
+    } EngineParent;
+
     typedef struct
     {
         unsigned long long extent[4];
         unsigned long long chunks;
         unsigned long long bits;
         unsigned long long lane_offset;
+        EngineParent parent;
         const unsigned long long *offsets;
         const unsigned int *stream;
     } EngineStream;

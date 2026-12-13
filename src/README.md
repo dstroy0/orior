@@ -168,7 +168,9 @@ For each sample, in the order named, `engine_ingest_set`:
    root of the sample over all of them;
 4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
    It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
-5. reads the source again and compares every pixel with the rebuilt lanes.
+5. reads the source again and compares every pixel with the rebuilt lanes;
+6. writes the parent's members again where its format has a bridge (`entry_parent_members`). Each member comes from
+   the rebuilt lanes and the side bytes, and its bytes and CRC-32 must be the source's.
 
 A sample that fails any step has its file removed, and the ingest stops there. The set's root is the keyed signum over
 every sample's root, in the order named, and it exists only when every sample passed. `EngineSampleRecord` says how far
@@ -178,6 +180,17 @@ and the first row, chunks and the first chunk, roots, shape.
 
 The tower can position reversible lookup edges between its floors (`TowerEdge`: a permutation of a coefficient's low bits,
 up to 20 bits), which `tower_lower` undoes in reverse order. The ingest positions none.
+
+**Parent and view.** The head of a crystal names the file that it came from, in the words of `kcr.h`. They give its
+format, its element and its axes in their own order, the size of a c axis and the channel of the lanes. The
+sample root seals these words with the rest of the head. `engine_view_open` gives a crystal back as the array of its
+parent, as a reader of zarr sees an array. The view has the axes, their sizes, the element, and the elements in C
+order with the little end first.
+
+**Bridge.** `engine_parent_write` writes the parent's members again under a folder, byte for byte. It checks each
+member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM has a bridge, and
+`utils/test/includes/formats/dicom/dicom_write_check.sh` holds it to the bytes that went in. The other formats have
+none yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
