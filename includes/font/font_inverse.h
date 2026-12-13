@@ -27,7 +27,10 @@ typedef struct FontInverseCfg FontInverseCfg;
 // is one shape, and each shape fills by the nonzero rule on its own. The cover is the greatest of the shapes and of the
 // strokes.
 //
-// The draw puts the pixel box of the curve in `box` and the extremum of its pixel y in `split`
+// The draw puts the pixel box of the curve in `box` and the extremum of its pixel y in `split`. It puts a second box
+// in `frame` and `span`. That box lies along the line from the curve's first point to its last point. `frame` holds
+// the first point in pixels and the unit way of that line. `span` holds the bounds of the box along the way and
+// across it
 typedef struct
 {
     float x[4];
@@ -41,6 +44,8 @@ typedef struct
     unsigned int outline;
     float split;
     float box[4];
+    float frame[4];
+    float span[4];
 } FontInverseCurve;
 
 // The `count` curves in `curves`, and the `matrices` matrices of `matrix`. Each matrix is [a, b, c, d, e, f].
