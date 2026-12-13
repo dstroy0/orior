@@ -50,7 +50,8 @@ int program_main(int argc, char **argv)
         declared += lanes * sizeof(unsigned short);
         lanes_declared = (lanes > lanes_declared) ? lanes : lanes_declared;
     }
-    declared += tower_reserve_bytes(lanes_declared) + compression_reserve_bytes(lanes_declared);
+    // the tower's pool; the crystal's code runs on the host and takes no room of the device
+    declared += tower_reserve_bytes(lanes_declared);
     int ok = sim_job_submit(&results, "root_universal", 0, NULL, declared);
     unsigned long long lanes_max = 0ULL;
     for (unsigned int shaped = 0u; shaped < ROOT_EXTENTS; shaped += 1u)

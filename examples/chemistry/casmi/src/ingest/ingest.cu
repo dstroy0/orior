@@ -76,7 +76,7 @@ int ingest_run(SimResults *results, int count, char **arguments)
         lanes_total += lanes;
     }
     const unsigned long long declared =
-        (widest * sizeof(unsigned short)) + tower_reserve_bytes(widest) + compression_reserve_bytes(widest);
+        (widest * sizeof(unsigned short)) + tower_reserve_bytes(widest);
     ingest_line_decimal(results, "  members: ", members);
     ingest_line_decimal(results, ", lanes ", lanes_total);
     ingest_line_decimal(results, ", the widest ", widest);

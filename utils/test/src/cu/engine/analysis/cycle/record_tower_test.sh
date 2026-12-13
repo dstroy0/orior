@@ -67,7 +67,7 @@ esac
 exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built SHARED_WORDS "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$CYCLE/cycle.c" || exit 1
+    "$CYCLE/cycle.c" "$TOWER/tower_host.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

@@ -375,7 +375,9 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
     char path[ENGINE_PATH_CAPACITY];
     const unsigned long long file_bytes =
         engine_sample_path(path, sizeof(path), series->set, series->name, ".kcr") ? knee_file_bytes(path) : 0ULL;
-    const unsigned long long chunks = compression_chunks(lanes);
+    // the stream is at max the bits of the file, and each chunk of the seal is COMPRESSION_CONTEXT_CHUNK_BITS of it
+    const unsigned long long chunks =
+        ((file_bytes * 8ULL) + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
     const unsigned long long stream = knee_allocation_bytes(file_bytes + sizeof(unsigned int));
     const unsigned long long seal = knee_allocation_bytes(chunks * sizeof(unsigned long long)) + stream +
                                     knee_allocation_bytes(chunks * sizeof(EngineSignum));
@@ -394,7 +396,7 @@ static unsigned short *knee_load(const KneeSeries *series, EngineSignum *root, E
     }
     KneeJob job;
     if (!knee_job_submit("knee crystal load", shape,
-                         tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes) + stream + seal, &job))
+                         tower_reserve_bytes(lanes) + stream + seal, &job))
     {
         return NULL;
     }
@@ -897,7 +899,7 @@ static int knee_ingest(int argc, char **argv)
         const int read = good;
         good = good && knee_job_submit("knee ingest", shape,
                                        knee_allocation_bytes(lanes * sizeof(unsigned short)) +
-                                           tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes),
+                                           tower_reserve_bytes(lanes),
                                        &job);
         // the device's daemon takes no job from a later series either. The ingest stops, and a rerun resumes from the
         // set
@@ -1284,8 +1286,7 @@ static int knee_flatten(int argc, char **argv)
     const unsigned long long shape[KNEE_RANK] = {largest, 0ULL, 0ULL};
     KneeJob job;
     if (!knee_job_submit("knee flatten", shape,
-                         knee_allocation_bytes(largest * sizeof(unsigned short)) + tower_reserve_bytes(largest) +
-                             compression_reserve_bytes(largest),
+                         knee_allocation_bytes(largest * sizeof(unsigned short)) + tower_reserve_bytes(largest),
                          &job))
     {
         return 1;

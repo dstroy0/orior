@@ -124,7 +124,7 @@ static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int la
     DevicePoolPlan plan = {0ULL, 0ULL, 0};
     device_pool_plan_slice(&plan, (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL);
     const unsigned long long lowered =
-        (tower != 0) ? (tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes)) : 0ULL;
+        (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
     return device_pool_plan_bytes(&plan) + lowered;
 }
 

@@ -169,7 +169,7 @@ extern "C" void engine_resident_release(void)
     unit_sweep_release();
     max_tree_resident_release();
     tower_resident_release();
-    compression_resident_release();
+    compression_context_release();
     cycle_resident_release();
     cycle_record_sum_release();
 }

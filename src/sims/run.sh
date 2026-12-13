@@ -66,7 +66,7 @@ if [ "$SIM" = "period_power" ]; then
     MODULE_SOURCES+=("$PERIOD_CU"/period_{measure,select}.cu "$DEVICE_POOL_CU/device_pool.cu")
 fi
 if [ "$SIM" = "root_universal" ]; then
-    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu" "$COMPRESSION_CU/compression.cu")
+    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
 fi
 if [ "$SIM" = "knf_identity" ]; then
     MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history.cu")
@@ -76,10 +76,9 @@ fi
 if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ]; then
     MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}")
 fi
-# noise_root finds each planted term as a box's root noise, and prices it through the tower and compression's coder
+# noise_root finds each planted term as a box's root noise, and prices it through the tower and the crystal's code
 if [ "$SIM" = "noise_root" ]; then
-    MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu"
-                     "$COMPRESSION_CU/compression.cu")
+    MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
 fi
 if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
@@ -89,6 +88,14 @@ HOST_SOURCES=()
 if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU_2/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$CODEGEN_CU_2/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
     HOST_SOURCES+=("$CYCLE/cycle.c")
+fi
+# The tower's plan of its floors is C (tower_host.c), and so are the crystal's code and its coder. The host compiles
+# them beside the sims that lift or price a lattice
+if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ] || [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
+    HOST_SOURCES+=("$TOWER_CU/tower_host.c")
+fi
+if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ]; then
+    HOST_SOURCES+=("$COMPRESSION_CU/compression_context.c" "$COMPRESSION_CU"/kcr_*.c)
 fi
 # the noise detector's static voxels are C, which the host compiles beside the sim
 if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ] || [ "$SIM" = "noise_root" ]; then

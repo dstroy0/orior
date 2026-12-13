@@ -60,9 +60,9 @@ static const unsigned long long ROOT_HIGH[4] = {ROOT_FRAMES, 14ULL, 48ULL, 48ULL
 // the terms by NOISE_ROOT_*, then none
 static const char *const ROOT_NAMES[NOISE_ROOT_TERMS + 1u] = {"rows", "columns", "planes", "pixels", "stacks", "none"};
 
-// The price that the crystal gives a lattice of ints: lifted through the tower and coded, the bits of the coder. The
-// sim copies each lattice to the device on its own. The pools of the tower and of the coder have the size of those of
-// the box, the largest.
+// The price that the crystal gives a lattice of ints. The tower lifts it on the device, and the crystal's code codes
+// it on the host: the bits of that code. The sim copies each lattice to the device on its own. The pool of the tower
+// has the size of the box's, the largest.
 static long root_cost(const int *values, const unsigned long long extent[4], unsigned long long *bits,
                       EngineError *error)
 {
@@ -71,7 +71,10 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
     const int *coefficients = NULL;
     unsigned int *scratch = NULL;
     unsigned int floors = 0u;
-    int ok = (platform_device_room_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 1,
+    int *const host_coefficients =
+        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 0);
+    int ok = (host_coefficients != NULL) &&
+             (platform_device_room_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 1,
                                          (void **)&device_values)) &&
              (platform_device_crossed_into(device_values, values, (size_t)lanes * sizeof(int)));
     if (ok)
@@ -86,24 +89,25 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         lift.error = error;
         ok = tower_lift(&lift) == 0L;
     }
+    ok = ok && platform_device_crossed_out(host_coefficients, coefficients, (size_t)lanes * sizeof(int));
     if (ok)
     {
         unsigned long long chunks = 0ULL;
         const unsigned long long *offsets = NULL;
         const unsigned int *stream = NULL;
-        CompressionEncodeRequest code;
+        CompressionContextEncodeRequest code;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-        code.device_coefficients = coefficients;
-        code.count = lanes;
-        code.device_scratch = scratch;
+        code.coefficients = host_coefficients;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
         code.chunks = &chunks;
         code.bits = bits;
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = error;
-        ok = compression_encode(&code) == 0L;
+        ok = compression_context_encode(&code) == 0L;
     }
     platform_device_given(device_values, platform_place_g_program_owner);
+    platform_cell_released(host_coefficients, platform_place_g_program_owner);
     return ok ? 0L : -1L;
 }
 
@@ -205,9 +209,9 @@ int program_main(int argc, char **argv)
         box[axis] = ROOT_HIGH[axis] - ROOT_LOW[axis];
     }
     const unsigned long long voxels = box[0] * box[1] * box[2] * box[3];
-    // the scene's lanes, a priced lattice's copy, and the tower's and the coder's pools for the box
-    const unsigned long long declared =
-        lane_bytes + (voxels * sizeof(int)) + tower_reserve_bytes(voxels) + compression_reserve_bytes(voxels);
+    // the scene's lanes, a priced lattice's copy, and the tower's pool for the box. The crystal's code takes no room
+    // of the device
+    const unsigned long long declared = lane_bytes + (voxels * sizeof(int)) + tower_reserve_bytes(voxels);
     int ok = sim_job_submit(&results, "noise_root", 0, NULL, declared);
     unsigned short *const lanes =
         (unsigned short *)platform_cell_taken((size_t)lane_bytes, platform_place_g_program_owner, 0);
