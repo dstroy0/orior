@@ -200,6 +200,9 @@ typedef int (*EntryMemberEach)(void *context, const char *name, unsigned long lo
 int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
                          unsigned long long count, EntryMemberEach each, void *context, EngineError *error);
 
+// 1 where the program reaches a device. A host with none lifts, lowers and seals on the host (engine_listing.cu)
+int entry_on_device(void);
+
 // Joins the reader of each span that an archive reads ahead, and gives back the spans' bytes
 void entry_spans_released(void);
 

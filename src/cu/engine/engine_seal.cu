@@ -118,16 +118,18 @@ static void entry_words_place(unsigned char *out, const unsigned long long *word
     }
 }
 
-// the nodes of the samples `lanes` on the host, sealed in one job of the device into `nodes`
+// the nodes of the samples `lanes` on the host, sealed into `nodes`. One job of the device seals them, or the host
+// where the program reaches no device. Both give the same nodes
 static int entry_seal_lanes(const unsigned short *lanes, const unsigned long long extent[4], EngineSignum *nodes,
                             EngineError *error)
 {
     // Explicit cast writes the nodes as the bytes of their signa
     const ObsignatioLanesJobRequest request = {lanes, extent, (unsigned char *)nodes, error};
-    return obsignatio_lanes_job(&request) == 0L;
+    return ((entry_on_device() != 0) ? obsignatio_lanes_job(&request) : obsignatio_lanes_host(&request)) == 0L;
 }
 
-// the leaves of the chunks of the stream, sealed in one job of the device into `leaves`
+// the leaves of the chunks of the stream, sealed into `leaves`. One job of the device seals them, or the host where
+// the program reaches no device
 static int entry_seal_chunks(const EngineStream *stream, EngineSignum *leaves, EngineError *error)
 {
     if (stream->chunks == 0ULL)
@@ -139,7 +141,8 @@ static int entry_seal_chunks(const EngineStream *stream, EngineSignum *leaves, E
     const ObsignatioBitsJobRequest request = {
         stream->stream,        stream->offsets,         stream->chunks, stream->bits, key,
         OBSIGNATIO_MODE_KEYED, (unsigned char *)leaves, error};
-    return (obsignatio_level_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) && (obsignatio_bits_job(&request) == 0L);
+    return (obsignatio_level_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) &&
+           (((entry_on_device() != 0) ? obsignatio_bits_job(&request) : obsignatio_bits_host(&request)) == 0L);
 }
 
 static int entry_seal_stream(const EngineStream *stream, const EngineSignum *leaves, EngineSignum *root,

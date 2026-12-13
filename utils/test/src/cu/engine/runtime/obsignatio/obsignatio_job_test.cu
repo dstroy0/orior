@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// obsignatio_job_test.cu: the seal of the lanes as one job of the device (obsignatio_lanes_job) held to
-// obsignatio_lanes node for node. The rows go below one chunk and across several chunks. The seal of a stream of bits
-// as one job (obsignatio_bits_job) is held to obsignatio_bits signum for signum. An offset past the stream must error
-// both ways
+// obsignatio_job_test.cu: the test compares the seal of the lanes as one job of the device (obsignatio_lanes_job)
+// with obsignatio_lanes, node for node. The rows go below one chunk and across several chunks. It compares the seal of
+// a stream of bits as one job (obsignatio_bits_job) with obsignatio_bits, signum for signum. It compares the seals of
+// the host (obsignatio_lanes_host, obsignatio_bits_host) with the jobs in the same cases. An offset past the stream must
+// give an error in all three
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
@@ -76,6 +77,27 @@ static long job_test_lanes_job(const unsigned short *lanes, const unsigned long 
     return obsignatio_lanes_job(&request);
 }
 
+// the nodes of the lanes sealed on the host by obsignatio_lanes_host into `nodes`
+static long job_test_lanes_host(const unsigned short *lanes, const unsigned long long extent[4], unsigned char *nodes)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const ObsignatioLanesJobRequest request = {lanes, extent, nodes, &error};
+    return obsignatio_lanes_host(&request);
+}
+
+// One case of the lanes on the host: the nodes of the host and of the job compared byte for byte
+static unsigned int job_test_lanes_host_case(const char *what, const unsigned short *lanes,
+                                             const unsigned long long extent[4], unsigned char *nodes,
+                                             unsigned char *nodes_job)
+{
+    const unsigned long long bytes = obsignatio_lanes_nodes(extent) * OBSIGNATIO_SIGNUM_BYTES;
+    const int agree =
+        (job_test_lanes_host(lanes, extent, nodes) == 0L) && (job_test_lanes_job(lanes, extent, nodes_job) == 0L) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = nodes, .other = nodes_job, .bytes = (size_t)bytes) == 0);
+    return job_test_check(agree, what);
+}
+
 // One case of the lanes: the nodes sealed both ways and compared byte for byte
 static unsigned int job_test_lanes_case(const char *what, const unsigned short *lanes,
                                         const unsigned long long extent[4], unsigned char *nodes,
@@ -141,6 +163,17 @@ static long job_test_bits_job(const unsigned int *limbs, const unsigned long lon
     return obsignatio_bits_job(&request);
 }
 
+// the signa of the stream sealed on the host by obsignatio_bits_host into `signa`
+static long job_test_bits_host(const unsigned int *limbs, const unsigned long long *offsets, unsigned long long bits,
+                               const unsigned char *key, unsigned char *signa)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const ObsignatioBitsJobRequest request = {limbs, offsets, JOB_TEST_MESSAGES, bits, key, OBSIGNATIO_MODE_KEYED,
+                                              signa, &error};
+    return obsignatio_bits_host(&request);
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -200,10 +233,20 @@ int program_main(int argc, char **argv)
                                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signa, .other = signa_job,
                                              .bytes = JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES) == 0),
                              "the messages of a stream seal as obsignatio_bits seals them");
+    failed += job_test_lanes_host_case("rows below one chunk seal on the host as the job seals them", lanes, short_rows,
+                                       nodes, nodes_job);
+    failed += job_test_lanes_host_case("rows of three chunks seal on the host as the job seals them", lanes, long_rows,
+                                       nodes, nodes_job);
+    failed += job_test_check((job_test_bits_host(limbs, offsets, bits, key, signa) == 0L) &&
+                                 (job_test_bits_job(limbs, offsets, bits, key, signa_job) == 0L) &&
+                                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signa, .other = signa_job,
+                                             .bytes = JOB_TEST_MESSAGES * OBSIGNATIO_SIGNUM_BYTES) == 0),
+                             "the messages of a stream seal on the host as the job seals them");
     offsets[20] = bits + 1ULL;
     failed += job_test_check((job_test_bits(limbs, offsets, bits, key, signa) != 0L) &&
-                                 (job_test_bits_job(limbs, offsets, bits, key, signa_job) != 0L),
-                             "an offset past the stream errors both ways");
+                                 (job_test_bits_job(limbs, offsets, bits, key, signa_job) != 0L) &&
+                                 (job_test_bits_host(limbs, offsets, bits, key, signa) != 0L),
+                             "an offset past the stream errors on the device, in the job and on the host");
 
     platform_cell_released(signa_job, place);
     platform_cell_released(signa, place);
@@ -212,7 +255,7 @@ int program_main(int argc, char **argv)
     platform_cell_released(nodes, place);
     platform_cell_released(lanes, place);
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  obsignatio job test: 4 checks, ");
+    mmgr_line_put(output_line, "  obsignatio job test: 7 checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

@@ -144,6 +144,13 @@ extern "C"
 
     long obsignatio_bits_job(const ObsignatioBitsJobRequest *request);
 
+    // The same two seals on the host, for a part with no device. Each message is one digest of the host. Its signum
+    // equals the job's, because the job halves the chaining words pair by pair into the tree of the digest's stack.
+    // Every part has them
+    long obsignatio_lanes_host(const ObsignatioLanesJobRequest *request);
+
+    long obsignatio_bits_host(const ObsignatioBitsJobRequest *request);
+
 #ifdef __cplusplus
 }
 #endif

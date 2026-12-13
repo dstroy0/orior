@@ -284,7 +284,7 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
 
 // 1 where the program reaches a device. A host with none lifts and lowers by the host's tower, which runs the device's
 // step on the host
-static int entry_on_device(void)
+int entry_on_device(void)
 {
     int count = 0;
     return (platform_device_counted(&count) != 0) && (count > 0);
