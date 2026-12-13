@@ -457,3 +457,19 @@ The program is exact_counts transfer of commit 681feab7f, on the same frames. It
 | what | samples | result | settles |
 |---|---|---|---|
 | the transfer line over the static pixels | the 182 frame pairs | slopes past any gain, and intercepts far below 0 | refuted as the camera's line: the values start near 32,995, and the static pixels' means reach only 33,066 and 33,075. One dark level holds them all, and no line through one level has a slope. HeLa holds no static pixels across the levels that a transfer line needs |
+
+## kcr on the RSNA knee test series, against F2
+
+The program is exact_counts dicom of commit 6273ec7c8, on the 15 test series. Each slice goes through the arithmetic code of F2's counts and through kcr's context coder. The context coder takes the same 5/3 coefficients with its model mixed, as bench_kcr runs it. Each slice decodes and reads back sample for sample through each coder. Neither code holds a DICOM header or a hash tree.
+
+| series | raw bytes | arithmetic code of F2, bytes | kcr, bytes |
+|---|---|---|---|
+| the 15 test series | 599,191,552 | 172,921,112 | 152,320,620 |
+| the series of 34 × 960 × 960 | 62,668,800 | 23,651,110 | 21,014,458 |
+| the series of 24 × 640 × 640 | 19,660,800 | 10,848,176 | 10,251,321 |
+| the series of 160 × 640 × 1280 | 262,144,000 | 40,517,901 | 33,708,537 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| kcr against F2 | the 557 slices | 20,600,492 bytes under the code that reaches F2, smaller on each of the 15 series; 563 s on the Pi for both coders and the read of the zip | measured: kcr's contexts take what F2's memoryless levels cannot. F2 bounds no context coder, and F3 is the next bound to count |
+| kcr against the stored set | the 15 test series | 152,320,620 bytes against 192,020,272, 39,699,652 under; against the sealed 25,218,496 and 11,319,416 of the two single series, 21,014,458 and 10,251,321 | measured; the stored files also hold their DICOM headers and their hash trees, and kcr's bytes hold neither |
