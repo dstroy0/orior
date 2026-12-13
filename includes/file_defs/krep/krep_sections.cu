@@ -54,6 +54,10 @@ extern "C" int krep_crystal_read(const KrepCrystalRequest *request)
     int ok = krep_crystal_head_from(request->path, crystal, stream, head, error) &&
              krep_seal_read(crystal, head, seal, error);
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
+    // the head bounds the chunks by the lanes and the bits by 64 lanes, each below 2^47. The offsets and the stream fit
+    // the bytes left before the reader asks the pool for cells of their count
+    ok = ok && KREP_CHECK(((8ULL * stream->chunks) + (4ULL * (unsigned long long)limbs)) <= krep_remaining(crystal),
+                          head, error, ENGINE_ERROR_LOGIC);
     unsigned long long *const offsets =
         ok ? (unsigned long long *)platform_cell_cleared((size_t)stream->chunks + 1u, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, 0)

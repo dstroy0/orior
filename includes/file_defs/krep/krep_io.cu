@@ -253,6 +253,13 @@ static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, EngineEr
 int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
                    EngineError *error)
 {
+    // the head bounds the lane nodes by 3 lanes + 1 and the chunks by the lanes, each below 2^42. Their signa fit the
+    // bytes left before the reader asks the pool for cells of their count
+    const unsigned long long nodes = ENGINE_SEAL_ROOTS + head[KREP_HEAD_LANE_NODES] + head[KREP_HEAD_CHUNKS];
+    if (!KREP_CHECK(nodes <= (krep_remaining(crystal) / ENGINE_SIGNUM_BYTES), head, error, ENGINE_ERROR_LOGIC))
+    {
+        return 0;
+    }
     seal->lane_count = head[KREP_HEAD_LANE_NODES];
     seal->chunk_count = head[KREP_HEAD_CHUNKS];
     seal->lane_nodes = (EngineSignum *)platform_cell_cleared((size_t)seal->lane_count + 1u, sizeof(EngineSignum),
@@ -339,9 +346,34 @@ int krep_crystal_head_from(const char *path, KrepFileRead *crystal, EngineStream
                             head, error, ENGINE_ERROR_LOGIC);
 }
 
+// the bytes of the file that a read has not reached; a read never passes the size
+unsigned long long krep_remaining(const KrepFileRead *crystal)
+{
+    return (crystal->at <= crystal->size) ? (crystal->size - crystal->at) : 0ULL;
+}
+
+// 1 where the members' words and names fit the bytes left. A size from the head bounds a cell only once the file holds
+// it. Thus a broken head errors before it asks the pool for a cell of its size
+static int krep_members_fit(const KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
+{
+    const unsigned long long left = krep_remaining(crystal);
+    const unsigned long long leaves = head[KREP_HEAD_LEAVES];
+    // each leaf takes six words and the two starts take one more each: 8 (6 leaves + 2) bytes
+    if (leaves > ((left / 8ULL) / 6ULL))
+    {
+        return 0;
+    }
+    const unsigned long long words = 8ULL * krep_member_words(leaves);
+    return (words <= left) && (head[KREP_HEAD_NAMES_BYTES] <= (left - words));
+}
+
 static int krep_members_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
                              EngineSideBytes *side, EngineError *error)
 {
+    if (!KREP_CHECK(krep_members_fit(crystal, head) != 0, head, error, ENGINE_ERROR_LOGIC))
+    {
+        return 0;
+    }
     const size_t leaves = (size_t)head[KREP_HEAD_LEAVES];
     side->leaves = head[KREP_HEAD_LEAVES];
     side->pixel_at = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
@@ -383,6 +415,10 @@ int krep_side_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRY
         return 1;
     }
     const unsigned long long packed = head[KREP_HEAD_PACKED_BYTES];
+    if (!KREP_CHECK(packed <= krep_remaining(crystal), head, error, ENGINE_ERROR_LOGIC))
+    {
+        return 0;
+    }
     section->packed_bytes = packed;
     section->packed = (unsigned char *)platform_cell_taken((size_t)packed + 1u, platform_place_g_program_owner, 0);
     return KREP_CHECK(section->packed != NULL, &section->packed, error, ENGINE_ERROR_RESOURCE) &&

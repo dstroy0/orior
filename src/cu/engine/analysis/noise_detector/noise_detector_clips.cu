@@ -337,6 +337,24 @@ void noise_clips_summary(const char *name, const NoiseClips *clips)
     platform_line_flushed();
 }
 
+// The box's six coordinates, each after a tab. A sample with no constant voxel has no box, and each column reads "-"
+// in place of the empty box's least of 2^32 - 1 and max of 0
+static void noise_clips_box_put(VerbaLinea *line, const NoiseClips *clips)
+{
+    for (unsigned int at = 0u; at < NOISE_CLIPS_BOX; at += 1u)
+    {
+        mmgr_line_put(line, "\t");
+        if (clips->counts[NOISE_CLIPS_CONSTANT] != 0ULL)
+        {
+            mmgr_line_decimal(line, clips->box[at], 1u);
+        }
+        else
+        {
+            mmgr_line_put(line, "-");
+        }
+    }
+}
+
 int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *clips)
 {
     unsigned int least = 0u;
@@ -363,18 +381,7 @@ int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *c
          mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_CONSTANT_ZERO], 1u),
          mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
          mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_CONSTANT_TOP], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[0], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[1], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[2], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[3], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[4], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->box[5], 1u),
+         noise_clips_box_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips),
          mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\n"),
          noise_table_written_since(&tables[NOISE_TABLE_CLIPS], formed_mark_1)) > 0;
     for (unsigned int value = 0u; ok && (value < NOISE_VALUES); value += 1u)
