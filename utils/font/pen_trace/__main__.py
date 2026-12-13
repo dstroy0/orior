@@ -193,7 +193,9 @@ def main():
         jobs = [(words[at], int(words[at + 1]), int(words[at + 2])) for at in range(0, len(words), 3)]
         print("\n".join(repair.swap(args.font, jobs)))
     elif args.step == "replace":
-        print("%d replaced %d added %d components dropped" % repair.replace(args.target, args.blocks))
+        replaced, added, dropped, unfit = repair.replace(args.target, args.blocks)
+        print("\n".join(["%d replaced %d added %d components dropped" % (replaced, added, dropped)] +
+                        ["the order does not fit the glyph: " + line for line in unfit]))
     elif args.step == "tracks":
         print(tracks.seed(args.tracks, args.crops, args.seed, args.procs), "glyphs")
     elif args.step == "edit":

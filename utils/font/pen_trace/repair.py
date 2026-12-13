@@ -498,7 +498,26 @@ def unused_dropped(items, names):
     return dropped
 
 
+def unfit_orders(items, names):
+    # Each order of a layer for one of the named glyphs that does not hold each piece of the glyph once, with the tag
+    # of its layer
+    blocks = {item["name"]: [line.split() for line in item["lines"][1:-1]] for item in items
+              if item["kind"] == "glyph"}
+    out = []
+    for layer in (item for item in items if item["kind"] == "layer"):
+        for inner in (inner for inner in layer["items"] if inner["kind"] == "text"):
+            words = inner["lines"][0].split()
+            if len(words) > 2 and words[0] == "order" and words[1] in names and words[1] in blocks:
+                held = sorted(number for group in pen.groups_of(words[2:]) for number in group)
+                if held != list(range(1, len(pen.pieces_of(words[1], blocks)) + 1)):
+                    out.append("%s %s" % (layer["tag"], " ".join(words)))
+    return out
+
+
 def replace(target, blocks):
+    # The answer is the counts of the blocks replaced, the blocks added and the components dropped, then each order
+    # of a layer for a new block that no longer holds each piece of its glyph once. That order needs an edit by hand,
+    # since the new pieces can split or join the strokes of the old ones.
     items = font_file.items_of(target)
     new = [item for item in font_file.items_of(blocks) if item["kind"] == "glyph"]
     place = {item["name"]: at for at, item in enumerate(items) if item["kind"] == "glyph"}
@@ -514,4 +533,4 @@ def replace(target, blocks):
     dropped = unused_dropped(items, left)
     font_file.used_first(items)
     open(target, "w", encoding="utf-8", newline="\n").write(font_file.text_of(items))
-    return len(new) - added, added, dropped
+    return len(new) - added, added, dropped, unfit_orders(items, {block["name"] for block in new})
