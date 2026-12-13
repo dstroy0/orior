@@ -176,6 +176,16 @@ extern "C"
     void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource *source, KcrModel *model,
                           KcrRange *range);
 
+    // One value of the walk: its index in the lattice and its contexts. A decoding visit writes values[at] before it
+    // returns, since the contexts of the values after it read that value
+    typedef void (*KcrContextVisit)(void *user, int *values, unsigned long long at, const KcrContexts *contexts);
+
+    // Visits each value of the lifted lattice `values` of `tower` in the order and the contexts of kcr_context_code,
+    // which codes through this walk. Thus a bound counted over the contexts of the walk is a bound over kcr's own
+    // contexts, and it cannot drift from them
+    void kcr_context_walk(const KcrTower *tower, int *values, const KcrContextSource *source, KcrContextVisit visit,
+                          void *user);
+
 // The plane path's predictors. The weighted predictor weighs the subpredictors, each by the inverse square of its
 // recent error at the coded neighbors
 #define KCR_PREDICT_NONE 0u

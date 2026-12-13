@@ -24,8 +24,8 @@ static unsigned int kcr_orient(unsigned int high)
     return t | y | x;
 }
 
-static void kcr_band_code(const KcrTower *tower, const KcrBand *band, int *values, const KcrContextSource *source,
-                          KcrModel *model, KcrRange *range)
+static void kcr_band_walk(const KcrTower *tower, const KcrBand *band, int *values, const KcrContextSource *source,
+                          KcrContextVisit visit, void *user)
 {
     const unsigned long long *stride = tower->stride;
     for (unsigned long long t = 0ULL; t < band->size[0]; t += 1ULL)
@@ -79,15 +79,17 @@ static void kcr_band_code(const KcrTower *tower, const KcrBand *band, int *value
                     contexts.second = (3u * kcr_bucket(local)) + kcr_sign_of(west);
                     contexts.third = kcr_lengths_context(west, north);
                     contexts.sign = (3u * kcr_sign_of(west)) + kcr_sign_of(north);
-                    kcr_value_code(range, model, &contexts, &values[at]);
+                    visit(user, values, at, &contexts);
                 }
             }
         }
     }
 }
 
-void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource *source, KcrModel *model,
-                      KcrRange *range)
+// The walk of both entry points. The coder's entry passes its visit as a constant, and the compiler can then call
+// it directly in a copy of its own
+static void kcr_tower_walk(const KcrTower *tower, int *values, const KcrContextSource *source, KcrContextVisit visit,
+                           void *user)
 {
     // the root: what the last floor leaves, one value where every extent reaches 1
     KcrBand root;
@@ -99,7 +101,7 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
     }
     root.parent_ok = 0;
     root.class_at = ((KCR_LEVEL_CLASSES - 1u) * KCR_ORIENTS);
-    kcr_band_code(tower, &root, values, source, model, range);
+    kcr_band_walk(tower, &root, values, source, visit, user);
     for (unsigned int level = tower->count; level > 0u; level -= 1u)
     {
         const unsigned long long *extent = tower->floor[level - 1u].extent;
@@ -123,7 +125,33 @@ void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource
                                   band.parent_size);
             }
             band.class_at = (level_class * KCR_ORIENTS) + kcr_orient(high);
-            kcr_band_code(tower, &band, values, source, model, range);
+            kcr_band_walk(tower, &band, values, source, visit, user);
         }
     }
+}
+
+// The coder's visit: the model and the range that code each value of the walk
+typedef struct
+{
+    KcrModel *model;
+    KcrRange *range;
+} KcrCodeVisit;
+
+static void kcr_code_visit(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    const KcrCodeVisit *code = (const KcrCodeVisit *)user;
+    kcr_value_code(code->range, code->model, contexts, &values[at]);
+}
+
+void kcr_context_code(const KcrTower *tower, int *values, const KcrContextSource *source, KcrModel *model,
+                      KcrRange *range)
+{
+    KcrCodeVisit code = {model, range};
+    kcr_tower_walk(tower, values, source, kcr_code_visit, &code);
+}
+
+void kcr_context_walk(const KcrTower *tower, int *values, const KcrContextSource *source, KcrContextVisit visit,
+                      void *user)
+{
+    kcr_tower_walk(tower, values, source, visit, user);
 }

@@ -145,6 +145,82 @@ void test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two(void)
     }
 }
 
+// The walk's record: each visit's index, its value and its first model's context, in the walk's order
+typedef struct
+{
+    unsigned int visits;
+    unsigned int at[CONTEXT_TEST_VALUES];
+    int value[CONTEXT_TEST_VALUES];
+    unsigned int context[CONTEXT_TEST_VALUES];
+    unsigned int seen[CONTEXT_TEST_VALUES];
+    int placing;
+    unsigned int mismatches;
+} ContextWalk;
+
+static ContextWalk s_walk;
+
+// The first walk's visit keeps each value and its context. The second walk's visit writes the value kept at its turn,
+// as a decoder does, and counts each context that differs from the kept one
+static void context_walk_visit(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    ContextWalk *walk = (ContextWalk *)user;
+    const unsigned int turn = walk->visits;
+    const unsigned int context = (contexts->class_at * KCR_BUCKETS) + contexts->bucket;
+    if (walk->placing != 0)
+    {
+        walk->mismatches += ((walk->at[turn] != (unsigned int)at) || (walk->context[turn] != context)) ? 1u : 0u;
+        values[at] = walk->value[turn];
+    }
+    else
+    {
+        walk->at[turn] = (unsigned int)at;
+        walk->value[turn] = values[at];
+        walk->context[turn] = context;
+        walk->seen[at] += 1u;
+    }
+    walk->visits = turn + 1u;
+}
+
+// The walk visits each value of a lifted volume once, with the previous lattice in its context. A second walk starts
+// from zeros and puts each value back at its turn. It meets the same indexes and the same contexts. Thus each context
+// reads only the values put before it, and a decoder can rebuild it
+void test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds(void)
+{
+    const unsigned long long extent[4] = {4ULL, 1ULL, 16ULL, 24ULL};
+    const unsigned int count = context_count(extent);
+    context_lattice(extent);
+    (void)context_round_trip(extent, 0);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_previous[at] = s_lifted[at];
+    }
+    context_lattice(extent);
+    (void)context_round_trip(extent, s_previous);
+    KcrTower tower;
+    kcr_tower_plan(extent, &tower);
+    const KcrContextSource source = {s_previous};
+    s_walk.visits = 0u;
+    s_walk.placing = 0;
+    s_walk.mismatches = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_walk.seen[at] = 0u;
+    }
+    kcr_context_walk(&tower, s_lifted, &source, context_walk_visit, &s_walk);
+    TEST_ASSERT_EQUAL_UINT(count, s_walk.visits);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(1u, s_walk.seen[at]);
+        TEST_ASSERT_LESS_THAN_UINT(KCR_CLASSES * KCR_BUCKETS, s_walk.context[at]);
+        s_decoded[at] = 0;
+    }
+    s_walk.visits = 0u;
+    s_walk.placing = 1;
+    kcr_context_walk(&tower, s_decoded, &source, context_walk_visit, &s_walk);
+    TEST_ASSERT_EQUAL_UINT(0u, s_walk.mismatches);
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_lifted, s_decoded, count);
+}
+
 // A frame lifted by each of 9/7-M and 13/7 codes and reads back, its coefficients and its samples
 void test_kcr_context_code_reads_back_a_frame_of_each_ruleset(void)
 {
