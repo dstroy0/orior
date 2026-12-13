@@ -444,3 +444,16 @@ Each slope and intercept is in thousandths, rounded toward 0. The exact numerato
 | what | samples | result | settles |
 |---|---|---|---|
 | the transfer line over every pixel | the 182 frame pairs | slopes far past any gain, and intercepts far below 0 | refuted as the camera's line: every pixel is a member, the cells that move set the line, and the levels sit near 2^16 from an offset near 2^15. The camera's line needs the static voxels, which noise_detector takes and exact_counts does not |
+
+## The line of HeLa's transfer sums over the static pixels
+
+The program is exact_counts transfer of commit 681feab7f, on the same frames. It takes the noise detector's quiet static mask, now in C (noise_detector_static.c). The mask keeps the dimmest quarter of the pixels that change, never touch either end of the lane, and stay quiet. Their pairs alone go through the same line.
+
+| frames 0 to 91 | static pixels | means up to | time slope, thousandths | neighbor slope, thousandths |
+|---|---|---|---|---|
+| sequence 01 | 194,586 | 33,066 | 50,066 | 3,037 |
+| sequence 02 | 189,297 | 33,075 | 179,110 | 5,946 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the transfer line over the static pixels | the 182 frame pairs | slopes past any gain, and intercepts far below 0 | refuted as the camera's line: the values start near 32,995, and the static pixels' means reach only 33,066 and 33,075. One dark level holds them all, and no line through one level has a slope. HeLa holds no static pixels across the levels that a transfer line needs |

@@ -798,3 +798,32 @@ the transfer line over every pixel & the 182 frame pairs & slopes far past any g
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The line of HeLa's transfer sums over the static pixels}{The line of HeLa's transfer sums over the static pixels}}
+
+The program is exact\_\allowbreak{}counts transfer of commit 681feab7f, on the same frames. It takes the noise detector's quiet static mask, now in C (noise\_\allowbreak{}detector\_\allowbreak{}static.c). The mask keeps the dimmest quarter of the pixels that change, never touch either end of the lane, and stay quiet. Their pairs alone go through the same line.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2004\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1759\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1586\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2318\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2333\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 0 to 91 & static pixels & means up to & time slope, thousandths & neighbor slope, thousandths \\
+\midrule
+\endhead
+sequence 01 & 194,586 & 33,066 & 50,066 & 3,037 \\
+sequence 02 & 189,297 & 33,075 & 179,110 & 5,946 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2046\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1689\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2376\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3889\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the transfer line over the static pixels & the 182 frame pairs & slopes past any gain, and intercepts far below 0 & refuted as the camera's line: the values start near 32,995, and the static pixels' means reach only 33,066 and 33,075. One dark level holds them all, and no line through one level has a slope. HeLa holds no static pixels across the levels that a transfer line needs \\
+\bottomrule
+\end{longtable}
+}
