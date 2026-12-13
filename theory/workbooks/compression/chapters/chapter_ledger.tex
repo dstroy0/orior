@@ -702,3 +702,35 @@ F2 by level with its counts against the stored set & the same & 1,382,981,939 bi
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The arithmetic code of HeLa, by level}{The arithmetic code of HeLa, by level}}
+
+The program is exact\_\allowbreak{}counts arith of commit c9f415719, on frames 1 to 91 of each sequence. Each decomposition level of the 5/3 is one group, as in the enumerative code. A group writes its least value and its span as two words of 32 bits. Then it writes its counts as stars and bars, and its symbols, each drawn without replacement from the counts left (C0, C13). One range coder of 64 bits codes each frame's groups. The shares of a group multiply to its C0 number, and the coder loses under T units of 2\textasciicircum{}56 at a step of total T.
+
+Each count is in bits, but the file's.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1311\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1679\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1523\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2389\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1465\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1633\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 1 to 91 & C0 by level, counts and heads & code & sum S of the steps' totals & file, bytes & enumerative file, bytes \\
+\midrule
+\endhead
+sequence 01 & 380,376,147 & 380,375,231 & 41,843,132,692,291 & 47,546,959 & 47,547,058 \\
+sequence 02 & 426,316,338 & 426,315,393 & 41,853,877,638,005 & 53,289,476 & 53,289,585 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2085\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1501\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3284\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the arithmetic code by level & the 182 frames & 916 and 945 bits under the sum of C0's bits by group, which rounds each group up; the loss bound S / 2\textasciicircum{}55 is under 1 bit; each frame reads back sample for sample & measured: the code reaches C0's count of F2 by level within the bound, in 47 s and 49 s a sequence on the Pi, where the enumerative code takes about 120 s a frame \\
+the coder against F5 & none & the counts are F2's, and the tree holds no functional & theory: the order of work, step 5, needs step 3's functionals \\
+\bottomrule
+\end{longtable}
+}

@@ -396,3 +396,19 @@ The program is exact_counts dicom of commit b511c3776. It reads the 15 test seri
 |---|---|---|---|
 | the raw bytes against the table | the 15 test series | 599,191,552, the table's row; the two single series are the table's 62,668,800 and 19,660,800 | measured: the zip and DICOM modules read the set the table measured |
 | F2 by level with its counts against the stored set | the same | 1,382,981,939 bits, 172,872,743 bytes, 19,147,529 bytes under the 192,020,272 that the table gives the stored set | measured: F2 by level is a count, and no coder has run on the set. The count is 19,147,529 bytes under the stored files, which also hold their hash trees |
+
+## The arithmetic code of HeLa, by level
+
+The program is exact_counts arith of commit c9f415719, on frames 1 to 91 of each sequence. Each decomposition level of the 5/3 is one group, as in the enumerative code. A group writes its least value and its span as two words of 32 bits. Then it writes its counts as stars and bars, and its symbols, each drawn without replacement from the counts left (C0, C13). One range coder of 64 bits codes each frame's groups. The shares of a group multiply to its C0 number, and the coder loses under T units of 2^56 at a step of total T.
+
+Each count is in bits, but the file's.
+
+| frames 1 to 91 | C0 by level, counts and heads | code | sum S of the steps' totals | file, bytes | enumerative file, bytes |
+|---|---|---|---|---|---|
+| sequence 01 | 380,376,147 | 380,375,231 | 41,843,132,692,291 | 47,546,959 | 47,547,058 |
+| sequence 02 | 426,316,338 | 426,315,393 | 41,853,877,638,005 | 53,289,476 | 53,289,585 |
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the arithmetic code by level | the 182 frames | 916 and 945 bits under the sum of C0's bits by group, which rounds each group up; the loss bound S / 2^55 is under 1 bit; each frame reads back sample for sample | measured: the code reaches C0's count of F2 by level within the bound, in 47 s and 49 s a sequence on the Pi, where the enumerative code takes about 120 s a frame |
+| the coder against F5 | none | the counts are F2's, and the tree holds no functional | theory: the order of work, step 5, needs step 3's functionals |
