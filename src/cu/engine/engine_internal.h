@@ -180,6 +180,9 @@ extern "C" int engine_source_find(const char *source, const char *sample, char *
 
 unsigned long long entry_lanes(const unsigned long long extent[4]);
 
+// Joins the reader of each span that an archive reads ahead, and gives back the spans' bytes
+void entry_spans_released(void);
+
 // The stream decoded and lowered in one job of the device. The rebuilt samples cross out into `rebuilt`, a room of the
 // lanes of the extent. The count of the samples that differ from `lanes` goes in `*mismatches`, 0 where `lanes` is
 // NULL. 1, or 0 with the error set

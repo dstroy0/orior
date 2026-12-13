@@ -223,7 +223,8 @@ static long long entry_blosc_decode(const EngineBytesRequest *request)
 //
 // A span that a request names while the other's reader runs waits. It starts the moment the thread that asked for
 // both joins that reader. Every read the tools make comes from that thread, and so the spans need no lock. The
-// process's last act on them joins a reader that still runs
+// engine's release (engine_resident_release) joins a reader that still runs and gives back the spans' bytes. The spans
+// keep no destructor: a static destructor needs the C library's __cxa_atexit, which a program of the platform lacks
 #define ENTRY_SPAN_COUNT 2u
 
 struct EntrySpan
@@ -236,17 +237,14 @@ struct EntrySpan
     long long read;
     unsigned long long requested_order;
     int waiting;
-
-    ~EntrySpan()
-    {
-        platform_worker_joined(&reader);
-        platform_cell_released(bytes, platform_place_g_program_owner);
-    }
 };
 
 static EntrySpan s_spans[ENTRY_SPAN_COUNT];
 
 static unsigned long long s_span_requests;
+
+// 1 once platform_close holds entry_spans_released, which the first reader to start puts there
+static int s_spans_hooked;
 
 static void entry_span_release(EntrySpan *span)
 {
@@ -261,6 +259,14 @@ static void entry_span_release(EntrySpan *span)
     span->waiting = 0;
 }
 
+void entry_spans_released(void)
+{
+    for (unsigned int at = 0u; at < ENTRY_SPAN_COUNT; at += 1u)
+    {
+        entry_span_release(&s_spans[at]);
+    }
+}
+
 // the reader of a span: the span read from its file into its bytes
 static void entry_span_reader(void *supplied)
 {
@@ -273,6 +279,11 @@ static void entry_span_reader(void *supplied)
 // the reader of the span started. Where the system refuses the thread, the span reads on the thread that calls
 static void entry_span_start(EntrySpan *span)
 {
+    // the process's close joins a reader that still runs, as atexit would, and the C library is no part of it
+    if (s_spans_hooked == 0)
+    {
+        s_spans_hooked = platform_at_close(entry_spans_released);
+    }
     span->waiting = 0;
     if (platform_worker_started(&span->reader, entry_span_reader, span) == 0)
     {
