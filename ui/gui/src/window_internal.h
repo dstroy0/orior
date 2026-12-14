@@ -37,6 +37,7 @@
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
 #include "../../cli/src/editor/history.h"
+#include "../../cli/src/editor/bookmarks.h"
 #include "../../cli/src/editor/marks.h"
 #include "../../cli/src/editor/view_edits.h"
 #include "../../cli/src/editor/view_tidy.h"
@@ -354,6 +355,8 @@ int window_containers_is(const GuiWindowCtx *args);
 // a notice
 int window_containers_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
+// Toggle Bookmark and Bookmarks…, the command `name` run (window_runs.c). 1 where `name` is one of them
+int window_bookmarks_run(const GuiWindowCtx *args);
 // The notebook of a tab (window_notebook.c). First whether `name` is one of its commands, and the command run: 1
 // where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
 // notice. Then whether the tab under `key` has changes not saved. Then the model under `key` closed as its tab closes.

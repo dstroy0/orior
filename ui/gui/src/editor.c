@@ -1435,6 +1435,22 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                    .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->place),
                    .radius = (unsigned int)(side / 2), .color = args->palette->error);
     }
+    // A bookmark's ribbon in the gutter's space before the numbers, in the signal's color. It takes the middle half of
+    // that space, and the row's height less a quarter
+    if ((args->editor->path != NULL) &&
+        EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = args->editor->path, .line = (unsigned int)line))
+    {
+        const int before =
+            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+        const int width = (before / 2 > 1) ? (before / 2) : 1;
+        const int height = args->line_height - (args->line_height / 4);
+        const GuiRect ribbon = {args->place.x + ((before - width) / 2),
+                                args->row_rect.y + ((args->line_height - height) / 2), width, height};
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ribbon,
+                                      .other = args->place),
+                   .color = args->palette->signal);
+    }
     if (folded)
     {
         EMBED_CALL(editor_fold_mark, EditorCtx, .raster = raster,

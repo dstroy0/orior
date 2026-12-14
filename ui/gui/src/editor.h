@@ -14,6 +14,7 @@
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/debug/breakpoints.h"
+#include "../../cli/src/editor/bookmarks.h"
 #include "../../cli/src/editor/view.h"
 #include "../../cli/src/servers/servers.h"
 #include "embed_dispatch_layout.h"
@@ -98,7 +99,7 @@ typedef struct
     // its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
     const CliLineHistory *history;
     // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
-    // number
+    // number, and a row of a bookmarked line shows a ribbon at the gutter's left edge
     const char *path;
     // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
     // span between the anchor's and the cursor's units

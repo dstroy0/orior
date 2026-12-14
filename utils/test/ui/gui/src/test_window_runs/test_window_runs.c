@@ -173,6 +173,9 @@ static void sessions_given(const CliDebugOutErrMsgIdStepCfg *args)
 static char s_start_type[32];
 static char s_start_language[CLI_NAME_MAX_LEN];
 static char s_start_parent[32];
+static char s_start_host[64];
+static char s_start_port[32];
+static char s_start_remote[64];
 static int s_starts;
 static const char *s_start_why;
 static const char *s_started;
@@ -201,6 +204,9 @@ static int start_given(const CliDebugRootCfg *args)
     member_text(args->json, args->start, "type", s_start_type, sizeof(s_start_type));
     member_text(args->json, args->start, "language", s_start_language, sizeof(s_start_language));
     member_text(args->json, args->start, "parent", s_start_parent, sizeof(s_start_parent));
+    member_text(args->json, args->start, "host", s_start_host, sizeof(s_start_host));
+    member_text(args->json, args->start, "port", s_start_port, sizeof(s_start_port));
+    member_text(args->json, args->start, "remote", s_start_remote, sizeof(s_start_remote));
     called("start");
     if (!s_starts)
     {
@@ -901,6 +907,11 @@ void setUp(void)
     s_start_type[0] = '\0';
     s_start_language[0] = '\0';
     s_start_parent[0] = '\0';
+    s_start_host[0] = '\0';
+    s_start_port[0] = '\0';
+    s_start_remote[0] = '\0';
+    // no bookmark stays from an earlier case, and a list with no tree saves nothing
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = NULL);
     s_starts = 0;
     s_start_why = "";
     s_started = "";
@@ -1456,6 +1467,88 @@ void test_the_marked_files_list_in_a_menu_and_none_says_so(void)
     TEST_ASSERT_TRUE(marks_ran("marked-files", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
     TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+}
+
+// ---- Attach to Address ----
+
+void test_an_attach_to_an_address_starts_at_its_host_and_port_with_the_folder_of_its_tree(void)
+{
+    const char *const words[2] = {"10.0.0.2:5678", "/srv/app"};
+    (void)debug_ran("attach-address", words, 2u);
+    TEST_ASSERT_EQUAL_STRING("address", s_start_type);
+    TEST_ASSERT_EQUAL_STRING("10.0.0.2", s_start_host);
+    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
+    TEST_ASSERT_EQUAL_STRING("/srv/app", s_start_remote);
+    // the host is the text before the last colon, and no folder is no remote
+    const char *const host_six[1] = {"[::1]:5678"};
+    s_start_remote[0] = '\0';
+    (void)debug_ran("attach-address", host_six, 1u);
+    TEST_ASSERT_EQUAL_STRING("[::1]", s_start_host);
+    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
+    TEST_ASSERT_EQUAL_STRING("", s_start_remote);
+}
+
+void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_asks_for_them(void)
+{
+    static const char *const s_portless[4] = {"host", "host:", "host:56a8", "host:567890"};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        s_start_port[0] = '\0';
+        (void)debug_ran("attach-address", &s_portless[at], 1u);
+        TEST_ASSERT_EQUAL_STRING("", s_start_port);
+    }
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(debug_ran("attach-address", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" ask-attach-address", s_calls);
+}
+
+// ---- the bookmarks ----
+
+// the bookmarks' command `name`: what the call returns
+static int bookmarks_ran(const char *name)
+{
+    return window_bookmarks_run(&(GuiWindowCtx){.window = &s_window, .name = name});
+}
+
+void test_a_line_on_display_turns_bookmarked_and_a_refusal_says_why(void)
+{
+    // no file on display bookmarks nothing
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_bookmarks_count());
+    displayed("y.c", 3ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
+    // a full list refuses, and its notice says why
+    for (unsigned int at = 0u; at < CLI_BOOKMARKS_MAX; at += 1u)
+    {
+        (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = NULL);
+    }
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
+    TEST_ASSERT_FALSE(bookmarks_ran("bookmark-no-such"));
+}
+
+void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says_so(void)
+{
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.none"), s_notice);
+    displayed("x.c", 0ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    displayed("x.c", 41ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
+    TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    // the row's label and its word are the path, a colon and the line from 1, and the row opens the file there
+    CliItem item;
+    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 1u, .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("x.c:42", item.label);
+    TEST_ASSERT_EQUAL_STRING("x.c:42", item.args);
+    TEST_ASSERT_EQUAL_STRING("file-open", item.command);
     cli_menus_close(&(CliMenusCfg){.level = 0u});
 }
 

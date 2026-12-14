@@ -2625,6 +2625,25 @@ static GuiRect tab_box(unsigned int at, int header)
                                .frame = &s_window.frame, .at = at);
 }
 
+// Go, Toggle Bookmark and Bookmarks…. The toggle bookmarks the cursor's line of the displayed file, and Bookmarks…
+// lists it in a menu, a row each. The toggle again lets it go, and Bookmarks… then opens no menu
+static void bookmarks_checked(void)
+{
+    file_written("bookmarked.txt", "one\ntwo\n");
+    cli_check(tab_opened("bookmarked.txt"), "the file to bookmark opens");
+    cli_check(asked("bookmark", NULL) &&
+                  EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
+              "Toggle Bookmark bookmarks the cursor's line");
+    cli_check(asked("bookmarks", NULL) && (cli_menus_levels() != 0u) && (cli_menus_own_count() == 1u),
+              "Bookmarks lists it in a menu of one row");
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    cli_check(asked("bookmark", NULL) &&
+                  !EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
+              "Toggle Bookmark again lets it go");
+    cli_check(asked("bookmarks", NULL) && (cli_menus_levels() == 0u) && !cli_notice_failed(),
+              "Bookmarks with none opens no menu and says so");
+}
+
 // Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
 // names the command and the words that it needs
 static void attach_address_checked(void)
@@ -4706,6 +4725,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"theme_image", theme_image_checked},
                                        {"groups", groups_checked},
                                        {"attach_address", attach_address_checked},
+                                       {"bookmarks", bookmarks_checked},
                                        {"side_tabs", side_tabs_checked},
                                        {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},

@@ -1034,6 +1034,12 @@ int window_command_run(const GuiWindowCtx *args)
         // a marked files' command ran
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_bookmarks_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        // a bookmarks' command ran
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_group_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {

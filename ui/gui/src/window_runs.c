@@ -1285,6 +1285,61 @@ int window_marks_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// Toggle Bookmark turns the bookmark of the displayed file's cursor line. Bookmarks… lists every bookmarked line of
+// the tree in a menu at the editor's top, a row each, which opens its file at the line. 1 where `name` is one of them
+int window_bookmarks_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmark"))
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        // a line of a file is far inside what an unsigned int counts
+        if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path,
+                       .row_out = &row) &&
+            (EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = path, .line = (unsigned int)row,
+                        .err_msg = &err_msg) < 0))
+        {
+            (void)mmgr_line_finish(&err_msg);
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        return 1;
+    }
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmarks"))
+    {
+        return 0;
+    }
+    if (cli_bookmarks_count() == 0u)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("bookmarks.none"), .failed = 0});
+        return 1;
+    }
+    cli_menus_own_begin();
+    unsigned int line = 0u;
+    for (unsigned int at = 0u;
+         EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = at, .path_out = path, .line_out = &line); at += 1u)
+    {
+        // the row's label and its word are the path, a colon and the line from 1, which the open reads as its place
+        char place[CLI_PATH_MAX_LEN + 16u];
+        VerbaLinea placed = {place, sizeof(place), 0ULL};
+        mmgr_line_put(&placed, path);
+        mmgr_line_ch(&placed, ':');
+        mmgr_line_decimal(&placed, (unsigned long long)line + 1ULL, 1u);
+        (void)mmgr_line_finish(&placed);
+        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){place, "file-open", "", place, "", "", 0, 0, 0, 0, 0u}});
+    }
+    cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                      .count = cli_menus_own_count(),
+                                      .place = CLI_MENU_PLACE_POINT,
+                                      .x = window->frame.editor.x,
+                                      .y = window->frame.editor.y});
+    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+    return 1;
+}
+
 // Print and Print Here for the displayed file. Print opens the print's form over the editor, its path the file's own
 // with .pdf after it where the form has none. Print Here prints with the form's settings, and a notice tells where the
 // PDF went or why it failed. 1 where `name` is one of them
