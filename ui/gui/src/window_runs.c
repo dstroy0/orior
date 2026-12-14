@@ -1076,10 +1076,55 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
            EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
 }
 
+// Attach to Address: the words are host:port, then the folder of the tree on that machine. The session attaches to the
+// debugger that listens at the address. The text after the last colon is the port where it is all digits, else the
+// start has no port and the session says so. With no words, the box asks for them. 1, or 0 where the session did not
+// start
+EMBED_INLINE int window_attach_address(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "attach-address");
+    }
+    const char *const address = args->words[0];
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = address, .cap = CLI_PATH_MAX_LEN});
+    const char *const colon = cellul.chr_last(&(CatenaFinitaCfg){.src = address, .cap = length, .byte = ':'});
+    // the host is the text before the last colon, or the whole text where it has no colon
+    const embed_word host_length = (colon != NULL) ? (embed_word)(colon - address) : length;
+    const char *const port = (colon != NULL) ? (colon + 1) : "";
+    const embed_word port_length = length - host_length - ((colon != NULL) ? 1u : 0u);
+    // a port of the protocol has five digits at most
+    const int port_given =
+        (port_length != 0u) && (port_length <= 5u) &&
+        (cellul.span(&(CatenaFinitaCfg){.src = port, .cap = port_length, .other = "0123456789"}) == port_length);
+    char start[64u + (CLI_PATH_MAX_LEN * 2u)];
+    VerbaLinea object = {start, sizeof(start), 0ULL};
+    mmgr_line_put(&object, "{\"type\":\"address\",\"host\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = address,
+               .length = host_length);
+    if (port_given)
+    {
+        mmgr_line_put(&object, ",\"port\":");
+        mmgr_line_put_n(&object, port, port_length);
+    }
+    if (args->count > 1u)
+    {
+        mmgr_line_put(&object, ",\"remote\":");
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object,
+                   .text = args->words[1],
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->words[1], .cap = CLI_PATH_MAX_LEN}));
+    }
+    mmgr_line_ch(&object, '}');
+    return (mmgr_line_finish(&object) != 0ULL) &&
+           EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+}
+
 // whether `name` is one of the Run menu's sessions or the Debug pane's commands that window_debug_run takes
 int window_debug_is(const GuiWindowCtx *args)
 {
-    static const char *const s_sessions[] = {"debug", "record", "debug-mixed", "test-debug", "attach-process"};
+    static const char *const s_sessions[] = {"debug",          "record",        "debug-mixed", "test-debug",
+                                             "attach-process", "attach-address"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_sessions,
                       .count = sizeof(s_sessions) / sizeof(s_sessions[0])) ||
            EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = args->name);
@@ -1123,6 +1168,11 @@ int window_debug_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "attach-process"))
     {
         ran = EMBED_CALL(window_attach_process, GuiWindowCtx, .window = window, .words = args->words,
+                         .count = args->count);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "attach-address"))
+    {
+        ran = EMBED_CALL(window_attach_address, GuiWindowCtx, .window = window, .words = args->words,
                          .count = args->count);
     }
     else if (EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = name))

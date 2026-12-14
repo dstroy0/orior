@@ -2625,6 +2625,22 @@ static GuiRect tab_box(unsigned int at, int header)
                                .frame = &s_window.frame, .at = at);
 }
 
+// Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
+// names the command and the words that it needs
+static void attach_address_checked(void)
+{
+    const int ran = asked("attach-address", NULL);
+    char notice[CLI_PATH_MAX_LEN] = "";
+    const int noticed = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice});
+    cli_check(!ran && noticed && cli_notice_failed(), "attach-address with no words refuses with a notice");
+    cli_check(noticed &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = notice, .cap = CLI_POOL_BYTES, .other = "attach-address", .other_cap = 15u}) &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = notice, .cap = CLI_POOL_BYTES, .other = "host:port", .other_cap = 10u}),
+              "the notice names attach-address and its host:port");
+}
+
 // View, Tabs Down the Side. The switch puts the tabs in a column left of the editor, and the editor takes the row's
 // height. The tabs stack down the column, and a group's header goes before its tabs. A marked file comes first.
 //
@@ -4689,6 +4705,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"themes", themes_checked},
                                        {"theme_image", theme_image_checked},
                                        {"groups", groups_checked},
+                                       {"attach_address", attach_address_checked},
                                        {"side_tabs", side_tabs_checked},
                                        {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},
