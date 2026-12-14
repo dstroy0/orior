@@ -51,7 +51,7 @@ static void exact_counts_release(ExactCountsCtx *counts)
 
 ExactCountsCtx *exact_counts_open(unsigned long long total_max)
 {
-    if ((total_max < 2ULL) || (total_max > EXACT_COUNTS_TOTAL_MAX))
+    if ((total_max < 2ULL) || (total_max > EXACT_COUNTS_SIEVE_MAX))
     {
         return 0;
     }
@@ -262,7 +262,7 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
                 break;
             }
         }
-        // the exponent is at most that of total!, under the total, which EXACT_COUNTS_TOTAL_MAX keeps under 2^32
+        // the exponent is at most that of total!, under the total, which EXACT_COUNTS_SIEVE_MAX keeps under 2^32
         counts->exponent[p] = (unsigned int)exponent;
         while ((top < 32u) && ((exponent >> top) != 0ULL))
         {

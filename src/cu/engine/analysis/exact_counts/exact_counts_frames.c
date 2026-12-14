@@ -1752,6 +1752,16 @@ typedef struct
     unsigned long long sign_bits;
     unsigned long long even_context_bits;
     unsigned long long sign_decisions;
+    // kcr's first model counted over the whole series. First each slice lifts alone, and the counts carry from slice
+    // to slice. Then the series lifts as one volume, as the engine codes it, and kcr's own bytes on that volume follow
+    unsigned long long carried_steps;
+    unsigned long long carried_mantissas;
+    unsigned long long carried_signs;
+    unsigned long long volume_kcr_bytes;
+    unsigned long long volume_steps;
+    unsigned long long volume_mantissas;
+    unsigned long long volume_even_bits;
+    unsigned long long volume_signs;
     unsigned long long candidate_bits[EXACT_CANDIDATES];
     unsigned long long raw;
 } ExactDicomTotals;
@@ -1777,6 +1787,9 @@ typedef struct
     unsigned long long decisions[EXACT_TOKEN_CONTEXTS];
     unsigned long long ones[EXACT_TOKEN_CONTEXTS];
     unsigned long long even;
+    // the slices' decisions and ones summed over the series
+    unsigned long long carried_decisions[EXACT_TOKEN_CONTEXTS];
+    unsigned long long carried_ones[EXACT_TOKEN_CONTEXTS];
     // the candidates' decisions and ones, each candidate's contexts from its first, in cells of their own
     unsigned long long *candidate_decisions;
     unsigned long long *candidate_ones;
@@ -2111,18 +2124,49 @@ static void exact_dicom_token_visit(void *user, int *values, unsigned long long 
     tokens->ones[sign] += (value < 0) ? 1ULL : 0ULL;
 }
 
+// A context of n decisions costs under n + 26 bits. The batch takes contexts while their sum of that stays under this.
+// Thus each batch's product stays under the limbs of the counts. A context past it takes a batch of its own
+#define EXACT_DICOM_BATCH_BITS (1ULL << 25)
+
+// The bits of `count` contexts by Laplace's rule, in batches whose products fit. Each batch rounds up once. Thus the
+// sum stays a code length: the batches' codes put end to end
+static int exact_dicom_laplace(ExactDicomWork *work, const unsigned long long *decisions,
+                               const unsigned long long *ones, unsigned long long count, unsigned long long *bits)
+{
+    unsigned long long start = 0ULL;
+    while (start < count)
+    {
+        unsigned long long end = start;
+        unsigned long long budget = 0ULL;
+        while ((end < count) && ((end == start) || ((budget + decisions[end] + 26ULL) <= EXACT_DICOM_BATCH_BITS)))
+        {
+            budget += decisions[end] + 26ULL;
+            end += 1ULL;
+        }
+        unsigned long long part = 0ULL;
+        if (!exact_counts_laplace_bits(work->arith.counts, &decisions[start], &ones[start], end - start, &part))
+        {
+            return 0;
+        }
+        *bits += part;
+        start = end;
+    }
+    return 1;
+}
+
 // The bits of one part of the token contexts, from `first`, `count` of them
 static int exact_dicom_token_part(ExactDicomWork *work, unsigned int first, unsigned int count,
                                   unsigned long long *bits)
 {
-    unsigned long long part = 0ULL;
-    if (!exact_counts_laplace_bits(work->arith.counts, &work->tokens->decisions[first], &work->tokens->ones[first],
-                                   count, &part))
-    {
-        return 0;
-    }
-    *bits += part;
-    return 1;
+    return exact_dicom_laplace(work, &work->tokens->decisions[first], &work->tokens->ones[first], count, bits);
+}
+
+// The bits of one part of the carried contexts, from `first`, `count` of them
+static int exact_dicom_carried_part(ExactDicomWork *work, unsigned int first, unsigned int count,
+                                    unsigned long long *bits)
+{
+    return exact_dicom_laplace(work, &work->tokens->carried_decisions[first], &work->tokens->carried_ones[first],
+                               count, bits);
 }
 
 // One slice's decisions in kcr's first model, counted by Laplace's rule. The steps, the mantissas and the signs are
@@ -2181,18 +2225,99 @@ static int exact_dicom_tokens(ExactDicomWork *work, unsigned long long rows, uns
     {
         series->sign_decisions += tokens->decisions[EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + sign];
     }
+    for (unsigned int context = 0u; context < EXACT_TOKEN_CONTEXTS; context += 1u)
+    {
+        tokens->carried_decisions[context] += tokens->decisions[context];
+        tokens->carried_ones[context] += tokens->ones[context];
+    }
     return 1;
+}
+
+// The series' sample at `at` from the read volume, as the slices take it
+static int exact_dicom_sample(const unsigned char *volume, unsigned long long at, int is_signed)
+{
+    const int word = (int)volume[2ULL * at] | ((int)volume[(2ULL * at) + 1ULL] << 8);
+    return (is_signed && (word >= 32768)) ? (word - 65536) : word;
+}
+
+// The series lifted as one volume of `slices` x `rows` x `columns`, as the engine's ingest lifts it, and coded once
+// with one model. Laplace's rule counts kcr's first model over it. kcr then codes it, decodes it and lowers it
+// against the series' samples. 1, or 0 where a cell, the lift or a count does not fit or the volume does not read back
+static int exact_dicom_volume(ExactDicomWork *work, unsigned long long slices, unsigned long long rows,
+                              unsigned long long columns, int is_signed, ExactDicomTotals *series)
+{
+    ExactDicomTokens *tokens = work->tokens;
+    const unsigned long long count = slices * rows * columns;
+    const unsigned long long capacity = (count * 3ULL) + 4096ULL;
+    int *values = (int *)platform_cell_taken(count * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, 0);
+    const unsigned long long frame[4] = {1ULL, slices, rows, columns};
+    ExactTower tower;
+    exact_tower_plan(frame, &tower);
+    int good = (values != 0) && (bytes != 0);
+    for (unsigned long long at = 0ULL; good && (at < count); at += 1ULL)
+    {
+        values[at] = exact_dicom_sample(work->volume, at, is_signed);
+    }
+    good = good && exact_tower_lift(&tower, values, work->line);
+    for (unsigned int context = 0u; good && (context < EXACT_TOKEN_CONTEXTS); context += 1u)
+    {
+        tokens->decisions[context] = 0ULL;
+        tokens->ones[context] = 0ULL;
+    }
+    tokens->even = 0ULL;
+    const KcrContextSource source = {0};
+    if (good)
+    {
+        kcr_context_walk(tower.extent, tower.plan.count, values, &source, exact_dicom_token_visit, tokens);
+    }
+    good = good && exact_dicom_token_part(work, 0u, EXACT_TOKEN_STEPS, &series->volume_steps) &&
+           exact_dicom_token_part(work, EXACT_TOKEN_STEPS, EXACT_TOKEN_MANTISSAS, &series->volume_mantissas) &&
+           exact_dicom_token_part(work, EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS, EXACT_TOKEN_SIGNS,
+                                  &series->volume_signs);
+    series->volume_even_bits += good ? tokens->even : 0ULL;
+    KcrRange range;
+    unsigned long long length = 0ULL;
+    if (good)
+    {
+        kcr_model_reset(work->model, 1u);
+        kcr_range_start(&range, KCR_ROLE_ENCODE, bytes, capacity);
+        kcr_context_code(tower.extent, tower.plan.count, values, &source, work->model, &range);
+        length = kcr_range_finish(&range);
+        good = (range.overflow == 0);
+    }
+    if (good)
+    {
+        for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+        {
+            values[at] = 0;
+        }
+        kcr_model_reset(work->model, 1u);
+        kcr_range_start(&range, KCR_ROLE_DECODE, bytes, length);
+        kcr_context_code(tower.extent, tower.plan.count, values, &source, work->model, &range);
+        exact_tower_lower(&tower, values, work->line);
+        for (unsigned long long at = 0ULL; good && (at < count); at += 1ULL)
+        {
+            good = (values[at] == exact_dicom_sample(work->volume, at, is_signed));
+        }
+    }
+    series->volume_kcr_bytes += good ? length : 0ULL;
+    platform_cell_released(bytes, EXACT_FRAMES_PLACE);
+    platform_cell_released(values, EXACT_FRAMES_PLACE);
+    return good;
 }
 
 // The counted columns of a row, after its raw bytes, and the row's end
 static void exact_dicom_columns(const ExactDicomTotals *sums)
 {
-    const unsigned long long columns_out[19] = {
+    const unsigned long long columns_out[27] = {
         sums->f1.bits,       sums->f1.count_bits, sums->f2.bits,       sums->f2.count_bits, sums->heads,
         sums->code_bits,     sums->code_bytes,    sums->kcr_bytes,     sums->f3.bits,       sums->f3.count_bits,
         sums->f3_heads,      sums->f3_bits,       sums->f3_bytes,      sums->token_bits,    sums->mantissa_bits,
-        sums->even_bits,     sums->sign_bits,     sums->even_context_bits, sums->sign_decisions};
-    for (unsigned int part = 0u; part < 19u; part += 1u)
+        sums->even_bits,     sums->sign_bits,     sums->even_context_bits, sums->sign_decisions,
+        sums->carried_steps, sums->carried_mantissas, sums->carried_signs, sums->volume_kcr_bytes,
+        sums->volume_steps,  sums->volume_mantissas,  sums->volume_even_bits, sums->volume_signs};
+    for (unsigned int part = 0u; part < 27u; part += 1u)
     {
         exact_frames_say("\t");
         exact_frames_number(columns_out[part]);
@@ -2253,8 +2378,13 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         return 2;
     }
     const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
-    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
     series.raw = bytes;
+    for (unsigned int context = 0u; context < EXACT_TOKEN_CONTEXTS; context += 1u)
+    {
+        work->tokens->carried_decisions[context] = 0ULL;
+        work->tokens->carried_ones[context] = 0ULL;
+    }
     for (unsigned long long slice = 0ULL; slice < slices; slice += 1ULL)
     {
         const unsigned char *at = &work->volume[slice * pixels * 2ULL];
@@ -2317,6 +2447,23 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
             return 2;
         }
     }
+    if (!exact_dicom_carried_part(work, 0u, EXACT_TOKEN_STEPS, &series.carried_steps) ||
+        !exact_dicom_carried_part(work, EXACT_TOKEN_STEPS, EXACT_TOKEN_MANTISSAS, &series.carried_mantissas) ||
+        !exact_dicom_carried_part(work, EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS, EXACT_TOKEN_SIGNS,
+                                  &series.carried_signs))
+    {
+        exact_frames_say("exact_counts: the series' carried count does not fit: ");
+        exact_frames_say(member);
+        exact_frames_say("\n");
+        return 2;
+    }
+    if (!exact_dicom_volume(work, slices, rows, columns, is_signed, &series))
+    {
+        exact_frames_say("exact_counts: the series as one volume does not fit or does not read back: ");
+        exact_frames_say(member);
+        exact_frames_say("\n");
+        return 1;
+    }
     exact_frames_say(member);
     exact_frames_say("\t");
     exact_frames_number(slices);
@@ -2346,6 +2493,14 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
     totals->sign_bits += series.sign_bits;
     totals->even_context_bits += series.even_context_bits;
     totals->sign_decisions += series.sign_decisions;
+    totals->carried_steps += series.carried_steps;
+    totals->carried_mantissas += series.carried_mantissas;
+    totals->carried_signs += series.carried_signs;
+    totals->volume_kcr_bytes += series.volume_kcr_bytes;
+    totals->volume_steps += series.volume_steps;
+    totals->volume_mantissas += series.volume_mantissas;
+    totals->volume_even_bits += series.volume_even_bits;
+    totals->volume_signs += series.volume_signs;
     for (unsigned int candidate = 0u; candidate < EXACT_CANDIDATES; candidate += 1u)
     {
         totals->candidate_bits[candidate] += series.candidate_bits[candidate];
@@ -2376,7 +2531,8 @@ static int exact_frames_dicom(char **argv)
     work.index =
         (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
     work.bytes = (unsigned char *)platform_cell_taken(work.bytes_capacity, EXACT_FRAMES_PLACE, 0);
-    work.arith.counts = exact_counts_open(pixels_max + EXACT_COUNTS_SPAN_MAX);
+    // a series' decisions in one context run past a slice's, and the sieve then runs to the series' cap
+    work.arith.counts = exact_counts_open(EXACT_COUNTS_SIEVE_MAX);
     work.arith.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
     work.arith.symbols = (unsigned int *)platform_cell_taken(pixels_max * sizeof(unsigned int), EXACT_FRAMES_PLACE, 0);
     work.arith.histogram = (unsigned long long *)platform_cell_taken(
@@ -2443,7 +2599,7 @@ static int exact_frames_dicom(char **argv)
     tools.read = exact_dicom_read;
     tools.size = exact_dicom_size;
     tools.each = 0;
-    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
     unsigned long long series = 0ULL;
     unsigned long long failed = 0ULL;
     if (status == 0)
@@ -2452,7 +2608,9 @@ static int exact_frames_dicom(char **argv)
         exact_frames_say("series\tslices\trows\tcolumns\tsign\traw bytes\tF1\tF1 counts\tF2 by level\tF2 counts"
                          "\theads\tcode bits\tcode bytes\tkcr bytes\tF3 kcr contexts\tF3 counts\tF3 heads"
                          "\tF3 code bits\tF3 code bytes\tkcr steps\tkcr mantissas\tkcr even bits\tkcr signs"
-                         "\tkcr even bits in contexts\tkcr sign decisions\tsteps by bucket and lengths"
+                         "\tkcr even bits in contexts\tkcr sign decisions\tcarried steps\tcarried mantissas"
+                         "\tcarried signs\tvolume kcr bytes\tvolume steps\tvolume mantissas\tvolume even bits"
+                         "\tvolume signs\tsteps by bucket and lengths"
                          "\tsteps by lengths\tsteps by bucket and parent\tsteps by lengths and parent"
                          "\tsteps by second\tmantissas by bucket\tmantissas by lengths\tmantissas by parent\n");
     }
