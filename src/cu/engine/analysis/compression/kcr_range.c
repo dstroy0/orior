@@ -87,7 +87,9 @@ unsigned long long kcr_range_finish(KcrRange *range)
     return range->at;
 }
 
-static unsigned int kcr_prob_zero(const KcrProb *prob)
+// The helpers of one decision, from here to the mixer, go inline. Each value takes several decisions. A call kept the
+// range's state in memory between them, and the first model alone then ran about 7% slower
+EMBED_INLINE unsigned int kcr_prob_zero(const KcrProb *prob)
 {
     const unsigned int mean = (prob->fast + prob->slow) >> 1;
     return (mean < KCR_PROB_MIN) ? KCR_PROB_MIN : ((mean > KCR_PROB_MAX) ? KCR_PROB_MAX : mean);
@@ -95,7 +97,7 @@ static unsigned int kcr_prob_zero(const KcrProb *prob)
 
 // One step of an estimate toward `target`: by 1/(seen + 2) while that is faster than 2^-rate, then by 2^-rate. The
 // division takes exact integers. Thus the decoder steps as the encoder did
-static unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, unsigned int seen, unsigned int rate)
+EMBED_INLINE unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, unsigned int seen, unsigned int rate)
 {
     const long long gap = (long long)target - (long long)estimate;
     if ((seen + 2u) < (1u << rate))
@@ -105,7 +107,7 @@ static unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, un
     return (unsigned int)((long long)estimate + ((gap >= 0LL) ? (gap >> rate) : -((-gap) >> rate)));
 }
 
-static void kcr_prob_update(KcrProb *prob, unsigned int coded)
+EMBED_INLINE void kcr_prob_update(KcrProb *prob, unsigned int coded)
 {
     const unsigned int target = (coded == 0u) ? KCR_PROB_ONE : 0u;
     prob->fast = (unsigned short)kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
@@ -114,7 +116,7 @@ static void kcr_prob_update(KcrProb *prob, unsigned int coded)
 }
 
 // One binary decision at the chance `zero` of a 0, in 1/65536: encoded from `bit`, or decoded and returned
-static unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit)
+EMBED_INLINE unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit)
 {
     const unsigned int bound = (range->range >> 16) * zero;
     unsigned int coded = bit;
@@ -158,7 +160,7 @@ static unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bi
 }
 
 // One binary decision by one probability. Both roles adapt it alike. Thus the decoder's model follows the encoder's
-static unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit)
+EMBED_INLINE unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit)
 {
     const unsigned int coded = kcr_code(range, kcr_prob_zero(prob), bit);
     kcr_prob_update(prob, coded);
@@ -177,7 +179,7 @@ static const int KCR_SQUASH_POINTS[33] = {1,    2,    3,    6,    10,   16,   27
                                           310,  488,  747,  1101, 1546, 2047, 2549, 2994, 3348, 3607, 3785,
                                           3901, 3975, 4022, 4050, 4068, 4079, 4085, 4089, 4092, 4093, 4094};
 
-static int kcr_squash(int x)
+EMBED_INLINE int kcr_squash(int x)
 {
     if (x > 2047)
     {
@@ -213,7 +215,7 @@ static void kcr_stretch_fill(short *stretch)
 }
 
 // A probability's chance of a 1 in 1/4096, kept off both ends
-static int kcr_one_4096(const KcrProb *prob)
+EMBED_INLINE int kcr_one_4096(const KcrProb *prob)
 {
     const int one = (int)((KCR_PROB_ONE - kcr_prob_zero(prob)) >> 4);
     return (one < 1) ? 1 : ((one > 4095) ? 4095 : one);
@@ -229,7 +231,7 @@ static int kcr_one_4096(const KcrProb *prob)
 //
 // The four inputs stay in registers. The compiler stored them as four words and read them back as one vector.
 // The core cannot forward four narrow stores into one wide load. Thus the read stalled at each decision
-static unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit)
+EMBED_INLINE unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit)
 {
     const int first = model->stretch[kcr_one_4096(inputs[0])];
     const int second = model->stretch[kcr_one_4096(inputs[1])];
@@ -338,21 +340,27 @@ void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *context
     const unsigned int class_at = contexts->class_at;
     const unsigned long long magnitude = (range->role == KCR_ROLE_ENCODE) ? kcr_magnitude(*value) : 0ULL;
     const unsigned int length_in = kcr_bit_length(magnitude);
+    // Each model's row of steps for this value, taken once. The loop then indexes each row by the step alone. A full
+    // index of each table at each step took a fifth of the coder's instructions
+    KcrProb *const token_row = model->token[class_at][contexts->bucket];
+    KcrProb *const second_row = model->second[contexts->second];
+    KcrProb *const third_row = model->third[contexts->third];
+    int(*const weight_row)[KCR_MIX_INPUTS] = model->weight[class_at];
+    const unsigned int mixed = model->mix;
     unsigned int length = 0u;
     while (length < 32u)
     {
         const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
         const unsigned int bit = (length_in > length) ? 1u : 0u;
         unsigned int more = 0u;
-        if (model->mix != 0u)
+        if (mixed != 0u)
         {
-            KcrProb *inputs[3] = {&model->token[class_at][contexts->bucket][step],
-                                  &model->second[contexts->second][step], &model->third[contexts->third][step]};
-            more = kcr_bit_mixed(range, model, inputs, model->weight[class_at][step], bit);
+            KcrProb *inputs[3] = {&token_row[step], &second_row[step], &third_row[step]};
+            more = kcr_bit_mixed(range, model, inputs, weight_row[step], bit);
         }
         else
         {
-            more = kcr_bit(range, &model->token[class_at][contexts->bucket][step], bit);
+            more = kcr_bit(range, &token_row[step], bit);
         }
         if (more == 0u)
         {
