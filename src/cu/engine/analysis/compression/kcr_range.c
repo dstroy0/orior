@@ -107,9 +107,21 @@ EMBED_INLINE unsigned int kcr_prob_step(unsigned int estimate, unsigned int targ
     return (unsigned int)((long long)estimate + ((gap >= 0LL) ? (gap >> rate) : -((-gap) >> rate)));
 }
 
+// A count at its cap is past both rates. Both estimates then step by their shifts, and the count stays. One test of
+// the cap takes that path, where the general path tests the count three times
 EMBED_INLINE void kcr_prob_update(KcrProb *prob, unsigned int coded)
 {
     const unsigned int target = (coded == 0u) ? KCR_PROB_ONE : 0u;
+    if (prob->seen == KCR_SEEN_CAP)
+    {
+        const int fast_gap = (int)target - (int)prob->fast;
+        const int slow_gap = (int)target - (int)prob->slow;
+        prob->fast = (unsigned short)((int)prob->fast +
+                                      ((fast_gap >= 0) ? (fast_gap >> KCR_RATE_FAST) : -((-fast_gap) >> KCR_RATE_FAST)));
+        prob->slow = (unsigned short)((int)prob->slow +
+                                      ((slow_gap >= 0) ? (slow_gap >> KCR_RATE_SLOW) : -((-slow_gap) >> KCR_RATE_SLOW)));
+        return;
+    }
     prob->fast = (unsigned short)kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
     prob->slow = (unsigned short)kcr_prob_step(prob->slow, target, prob->seen, KCR_RATE_SLOW);
     prob->seen = (unsigned char)(prob->seen + ((prob->seen < KCR_SEEN_CAP) ? 1u : 0u));
