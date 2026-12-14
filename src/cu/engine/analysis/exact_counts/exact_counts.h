@@ -46,6 +46,13 @@ void exact_counts_close(ExactCountsCtx *counts);
 int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long total, const unsigned long long *parts,
                                   unsigned long long count, unsigned long long *bits);
 
+// ceil(log2(prod over c of (n_c + 1)! / (k_c! (n_c - k_c)!))) into `bits`, for `contexts` binary contexts of n_c
+// `decisions` and k_c `ones`. Each factor is the code of its context's decisions by Laplace's rule, which counts as it
+// goes and so needs no sizes. 1, or 0 where a k passes its n, an n + 1 passes the sieve, or an exact operation does
+// not fit
+int exact_counts_laplace_bits(ExactCountsCtx *counts, const unsigned long long *decisions,
+                              const unsigned long long *ones, unsigned long long contexts, unsigned long long *bits);
+
 // Adds one group's two counts into `bound`. The group is values[index[i]] for i below n, or values[i] where `index` is
 // NULL. 1, or 0 where its span passes EXACT_COUNTS_SPAN_MAX or a count fails
 int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,

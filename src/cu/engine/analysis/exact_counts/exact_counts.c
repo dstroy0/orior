@@ -32,6 +32,8 @@ struct ExactCountsCtx
     // a group's count of each value from its least, and the counts that are not 0
     unsigned int *histogram;
     unsigned long long *parts;
+    // the multiplicity of each integer in a product of Laplace's counts, taken at the first such count
+    long long *multiplicity;
 };
 
 static void exact_counts_release(ExactCountsCtx *counts)
@@ -43,6 +45,7 @@ static void exact_counts_release(ExactCountsCtx *counts)
     platform_cell_released(counts->power, EXACT_COUNTS_PLACE);
     platform_cell_released(counts->histogram, EXACT_COUNTS_PLACE);
     platform_cell_released(counts->parts, EXACT_COUNTS_PLACE);
+    platform_cell_released(counts->multiplicity, EXACT_COUNTS_PLACE);
     platform_cell_released(counts, EXACT_COUNTS_PLACE);
 }
 
@@ -197,8 +200,32 @@ static int exact_counts_power_times(ExactCountsCtx *counts, const embed_u32 *fac
     return 1;
 }
 
-// Each exponent goes in binary, M = prod over bits k of B_k^(2^k), with B_k the product of the primes whose exponent
-// holds bit k. The leaves then hold each prime once a set bit of its exponent, not once a unit of it
+// ceil(log2(M)) for M, the product of each prime p up to `total` raised to exponent[p], whose exponents fit `top`
+// bits. Each exponent goes in binary, M = prod over bits k of B_k^(2^k), with B_k the product of the primes whose
+// exponent holds bit k. The leaves then hold each prime once a set bit of its exponent, not once a unit of it
+static int exact_counts_power_bits(ExactCountsCtx *counts, unsigned long long total, unsigned int top,
+                                   unsigned long long *bits)
+{
+    counts->power[0] = 1u;
+    counts->power_count = 1ULL;
+    for (unsigned int bit = top; bit > 0u; bit -= 1u)
+    {
+        if (!exact_counts_power_times(counts, counts->power, counts->power_count) ||
+            !exact_counts_bit_product(counts, total, bit - 1u) ||
+            !exact_counts_power_times(counts, counts->arena, counts->count[0]))
+        {
+            return 0;
+        }
+    }
+    // ceil(log2(M)) is the bit length of M - 1, and M is 1 or more: a group of one value costs 0 bits
+    const embed_u32 one[1] = {1u};
+    (void)limbs_deduct(counts->power, counts->power_count, one, 1ULL);
+    const unsigned long long used = limbs_used(counts->power, counts->power_count);
+    *bits =
+        (used == 0ULL) ? 0ULL : ((used * 32ULL) - (unsigned long long)limb_leading_zeros(counts->power[used - 1ULL]));
+    return 1;
+}
+
 int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long total, const unsigned long long *parts,
                                   unsigned long long count, unsigned long long *bits)
 {
@@ -242,24 +269,88 @@ int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long tot
             top += 1u;
         }
     }
-    counts->power[0] = 1u;
-    counts->power_count = 1ULL;
-    for (unsigned int bit = top; bit > 0u; bit -= 1u)
+    return exact_counts_power_bits(counts, total, top, bits);
+}
+
+int exact_counts_laplace_bits(ExactCountsCtx *counts, const unsigned long long *decisions,
+                              const unsigned long long *ones, unsigned long long contexts, unsigned long long *bits)
+{
+    // M = prod over i of i^m[i]. m[i] counts the contexts with n + 1 >= i, less those with k >= i or n - k >= i. One
+    // difference array holds the sums of m. Thus a slice of many contexts costs one pass
+    unsigned long long total = 1ULL;
+    for (unsigned long long c = 0ULL; c < contexts; c += 1ULL)
     {
-        if (!exact_counts_power_times(counts, counts->power, counts->power_count) ||
-            !exact_counts_bit_product(counts, total, bit - 1u) ||
-            !exact_counts_power_times(counts, counts->arena, counts->count[0]))
+        if (ones[c] > decisions[c])
+        {
+            return 0;
+        }
+        total = ((decisions[c] + 1ULL) > total) ? (decisions[c] + 1ULL) : total;
+    }
+    if (total > counts->total_max)
+    {
+        return 0;
+    }
+    if (counts->multiplicity == 0)
+    {
+        counts->multiplicity =
+            (long long *)platform_cell_taken((counts->total_max + 2ULL) * sizeof(long long), EXACT_COUNTS_PLACE, 0);
+        if (counts->multiplicity == 0)
         {
             return 0;
         }
     }
-    // ceil(log2(M)) is the bit length of M - 1, and M is 1 or more: a group of one value costs 0 bits
-    const embed_u32 one[1] = {1u};
-    (void)limbs_deduct(counts->power, counts->power_count, one, 1ULL);
-    const unsigned long long used = limbs_used(counts->power, counts->power_count);
-    *bits =
-        (used == 0ULL) ? 0ULL : ((used * 32ULL) - (unsigned long long)limb_leading_zeros(counts->power[used - 1ULL]));
-    return 1;
+    long long *const m = counts->multiplicity;
+    for (unsigned long long i = 0ULL; i <= (total + 1ULL); i += 1ULL)
+    {
+        m[i] = 0LL;
+    }
+    for (unsigned long long c = 0ULL; c < contexts; c += 1ULL)
+    {
+        if (decisions[c] == 0ULL)
+        {
+            continue;
+        }
+        m[decisions[c] + 2ULL] -= 1LL;
+        m[ones[c] + 1ULL] += 1LL;
+        m[decisions[c] - ones[c] + 1ULL] += 1LL;
+        m[1] -= 1LL;
+    }
+    for (unsigned long long i = 1ULL; i <= total; i += 1ULL)
+    {
+        m[i] += m[i - 1ULL];
+    }
+    // The exponent of p sums m over the multiples of each power of p. Each context's factor is a whole number, and so
+    // no exponent of their product is below 0
+    unsigned int top = 0u;
+    for (unsigned long long p = 2ULL; p <= total; p += 1ULL)
+    {
+        if (counts->composite[p] != 0u)
+        {
+            continue;
+        }
+        long long exponent = 0LL;
+        for (unsigned long long power = p;; power *= p)
+        {
+            for (unsigned long long multiple = power; multiple <= total; multiple += power)
+            {
+                exponent += m[multiple];
+            }
+            if (power > (total / p))
+            {
+                break;
+            }
+        }
+        if ((exponent < 0LL) || (exponent > 0xFFFFFFFFLL))
+        {
+            return 0;
+        }
+        counts->exponent[p] = (unsigned int)exponent;
+        while ((top < 32u) && ((exponent >> top) != 0LL))
+        {
+            top += 1u;
+        }
+    }
+    return exact_counts_power_bits(counts, total, top, bits);
 }
 
 int exact_counts_group(ExactCountsCtx *counts, const int *values, const unsigned long long *index, unsigned long long n,

@@ -1730,8 +1730,30 @@ typedef struct
     unsigned long long f3_heads;
     unsigned long long f3_bits;
     unsigned long long f3_bytes;
+    unsigned long long token_bits;
+    unsigned long long mantissa_bits;
+    unsigned long long even_bits;
+    unsigned long long sign_bits;
     unsigned long long raw;
 } ExactDicomTotals;
+
+// kcr's binary decisions in the first model's contexts, as kcr_value_code makes them. The unary steps of a bit length
+// take class, bucket and step. The two mantissa bits under the leading one take class, length and the bit above. The
+// rest go at even odds. The sign takes class and its sign context
+#define EXACT_TOKEN_STEPS (KCR_CLASSES * KCR_BUCKETS * KCR_TOKENS)
+#define EXACT_TOKEN_MANTISSAS (KCR_CLASSES * KCR_TOKENS * 3u)
+#define EXACT_TOKEN_SIGNS (KCR_CLASSES * KCR_SIGN_CONTEXTS)
+#define EXACT_TOKEN_CONTEXTS (EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + EXACT_TOKEN_SIGNS)
+
+// Each binary context's decisions and its ones, and the bits at even odds. A context of n decisions with k ones
+// codes them in ceil(log2((n + 1)! / (k! (n - k)!))) bits by Laplace's rule: the decoder counts as it goes, and so
+// the code needs no sizes. That is C(n, k) and the k of n + 1 counts it spends
+typedef struct
+{
+    unsigned long long decisions[EXACT_TOKEN_CONTEXTS];
+    unsigned long long ones[EXACT_TOKEN_CONTEXTS];
+    unsigned long long even;
+} ExactDicomTokens;
 
 // F3 in kcr's contexts: a context is the first model's class and bucket, as kcr_context_walk gives them
 #define EXACT_DICOM_CONTEXTS (KCR_CLASSES * KCR_BUCKETS)
@@ -1768,6 +1790,7 @@ typedef struct
     unsigned long long bytes_capacity;
     KcrModel *model;
     ExactDicomContexts *contexts;
+    ExactDicomTokens *tokens;
 } ExactDicomWork;
 
 // One slice through kcr's context coder on the same 5/3 coefficients, its model mixed as bench_kcr runs it, then
@@ -1974,14 +1997,118 @@ static int exact_dicom_f3(ExactDicomWork *work, unsigned long long rows, unsigne
     return 0;
 }
 
+// The visit of the token walk: one value's decisions, as kcr_value_code makes them, each counted in its context
+static void exact_dicom_token_visit(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    ExactDicomTokens *tokens = (ExactDicomTokens *)user;
+    const unsigned int class_at = contexts->class_at;
+    const int value = values[at];
+    const unsigned long long magnitude =
+        (value >= 0) ? (unsigned long long)value : (unsigned long long)(-(long long)value);
+    unsigned int length_in = 0u;
+    while ((magnitude >> length_in) != 0ULL)
+    {
+        length_in += 1u;
+    }
+    // the unary steps stop at the first 0, or at 32 with none
+    unsigned int length = 0u;
+    while (length < 32u)
+    {
+        const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
+        const unsigned int context = (((class_at * KCR_BUCKETS) + contexts->bucket) * KCR_TOKENS) + step;
+        const unsigned int bit = (length_in > length) ? 1u : 0u;
+        tokens->decisions[context] += 1ULL;
+        tokens->ones[context] += bit;
+        if (bit == 0u)
+        {
+            break;
+        }
+        length += 1u;
+    }
+    if (length == 0u)
+    {
+        return;
+    }
+    const unsigned int mantissa = EXACT_TOKEN_STEPS + (((class_at * KCR_TOKENS) + length) * 3u);
+    if (length >= 2u)
+    {
+        const unsigned int first = (unsigned int)((magnitude >> (length - 2u)) & 1ULL);
+        tokens->decisions[mantissa] += 1ULL;
+        tokens->ones[mantissa] += first;
+        if (length >= 3u)
+        {
+            const unsigned int context = mantissa + 1u + first;
+            tokens->decisions[context] += 1ULL;
+            tokens->ones[context] += (unsigned int)((magnitude >> (length - 3u)) & 1ULL);
+            tokens->even += (unsigned long long)(length - 3u);
+        }
+    }
+    const unsigned int sign = EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + (class_at * KCR_SIGN_CONTEXTS) + contexts->sign;
+    tokens->decisions[sign] += 1ULL;
+    tokens->ones[sign] += (value < 0) ? 1ULL : 0ULL;
+}
+
+// The bits of one part of the token contexts, from `first`, `count` of them
+static int exact_dicom_token_part(ExactDicomWork *work, unsigned int first, unsigned int count,
+                                  unsigned long long *bits)
+{
+    unsigned long long part = 0ULL;
+    if (!exact_counts_laplace_bits(work->arith.counts, &work->tokens->decisions[first], &work->tokens->ones[first],
+                                   count, &part))
+    {
+        return 0;
+    }
+    *bits += part;
+    return 1;
+}
+
+// One slice's decisions in kcr's first model, counted by Laplace's rule. The steps, the mantissas and the signs are
+// each a product over their contexts. The bits at even odds count as they are. The slice lifts as
+// kcr's does, and the walk is kcr's own. 1, or 0 where the lift or a count does not fit
+static int exact_dicom_tokens(ExactDicomWork *work, unsigned long long rows, unsigned long long columns,
+                              ExactDicomTotals *series)
+{
+    ExactDicomTokens *tokens = work->tokens;
+    const unsigned long long pixels = rows * columns;
+    const unsigned long long frame[4] = {1ULL, 1ULL, rows, columns};
+    ExactTower tower;
+    exact_tower_plan(frame, &tower);
+    for (unsigned long long i = 0ULL; i < pixels; i += 1ULL)
+    {
+        work->values[i] = work->original[i];
+    }
+    if (!exact_tower_lift(&tower, work->values, work->line))
+    {
+        return 0;
+    }
+    for (unsigned int context = 0u; context < EXACT_TOKEN_CONTEXTS; context += 1u)
+    {
+        tokens->decisions[context] = 0ULL;
+        tokens->ones[context] = 0ULL;
+    }
+    tokens->even = 0ULL;
+    const KcrContextSource source = {0};
+    kcr_context_walk(tower.extent, tower.plan.count, work->values, &source, exact_dicom_token_visit, tokens);
+    if (!exact_dicom_token_part(work, 0u, EXACT_TOKEN_STEPS, &series->token_bits) ||
+        !exact_dicom_token_part(work, EXACT_TOKEN_STEPS, EXACT_TOKEN_MANTISSAS, &series->mantissa_bits) ||
+        !exact_dicom_token_part(work, EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS, EXACT_TOKEN_SIGNS,
+                                &series->sign_bits))
+    {
+        return 0;
+    }
+    series->even_bits += tokens->even;
+    return 1;
+}
+
 // The counted columns of a row, after its raw bytes, and the row's end
 static void exact_dicom_columns(const ExactDicomTotals *sums)
 {
-    const unsigned long long columns_out[13] = {
-        sums->f1.bits,       sums->f1.count_bits, sums->f2.bits,   sums->f2.count_bits, sums->heads,
-        sums->code_bits,     sums->code_bytes,    sums->kcr_bytes, sums->f3.bits,       sums->f3.count_bits,
-        sums->f3_heads,      sums->f3_bits,       sums->f3_bytes};
-    for (unsigned int part = 0u; part < 13u; part += 1u)
+    const unsigned long long columns_out[17] = {
+        sums->f1.bits,       sums->f1.count_bits, sums->f2.bits,       sums->f2.count_bits, sums->heads,
+        sums->code_bits,     sums->code_bytes,    sums->kcr_bytes,     sums->f3.bits,       sums->f3.count_bits,
+        sums->f3_heads,      sums->f3_bits,       sums->f3_bytes,      sums->token_bits,    sums->mantissa_bits,
+        sums->even_bits,     sums->sign_bits};
+    for (unsigned int part = 0u; part < 17u; part += 1u)
     {
         exact_frames_say("\t");
         exact_frames_number(columns_out[part]);
@@ -2037,7 +2164,7 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         return 2;
     }
     const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
-    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, bytes};
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, bytes};
     for (unsigned long long slice = 0ULL; slice < slices; slice += 1ULL)
     {
         const unsigned char *at = &work->volume[slice * pixels * 2ULL];
@@ -2092,6 +2219,13 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
             exact_frames_say("\n");
             return f3;
         }
+        if (!exact_dicom_tokens(work, rows, columns, &series))
+        {
+            exact_frames_say("exact_counts: a slice's token count does not fit: ");
+            exact_frames_say(member);
+            exact_frames_say("\n");
+            return 2;
+        }
     }
     exact_frames_say(member);
     exact_frames_say("\t");
@@ -2116,6 +2250,10 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
     totals->f3_heads += series.f3_heads;
     totals->f3_bits += series.f3_bits;
     totals->f3_bytes += series.f3_bytes;
+    totals->token_bits += series.token_bits;
+    totals->mantissa_bits += series.mantissa_bits;
+    totals->even_bits += series.even_bits;
+    totals->sign_bits += series.sign_bits;
     totals->raw += bytes;
     return 0;
 }
@@ -2153,6 +2291,7 @@ static int exact_frames_dicom(char **argv)
     ExactDicomContexts *walk =
         (ExactDicomContexts *)platform_cell_cleared(1ULL, sizeof(ExactDicomContexts), EXACT_FRAMES_PLACE, 0);
     work.contexts = walk;
+    work.tokens = (ExactDicomTokens *)platform_cell_cleared(1ULL, sizeof(ExactDicomTokens), EXACT_FRAMES_PLACE, 0);
     if (walk != 0)
     {
         walk->context =
@@ -2170,7 +2309,7 @@ static int exact_frames_dicom(char **argv)
     if ((list == 0) || (work.volume == 0) || (work.values == 0) || (work.original == 0) || (work.line == 0) ||
         (work.index == 0) || (work.bytes == 0) || (work.arith.counts == 0) || (work.arith.arith == 0) ||
         (work.arith.symbols == 0) || (work.arith.histogram == 0) || (work.arith.decoded == 0) || (work.model == 0) ||
-        (walk == 0) || (walk->context == 0) || (walk->turn_at == 0) || (walk->order == 0) || (walk->identity == 0) ||
+        (walk == 0) || (work.tokens == 0) || (walk->context == 0) || (walk->turn_at == 0) || (walk->order == 0) || (walk->identity == 0) ||
         (walk->pool == 0) || !platform_file_read(argv[3], list, list_bytes, &got) || (got != list_bytes))
     {
         exact_frames_say("exact_counts: the list or the work does not fit\n");
@@ -2191,7 +2330,7 @@ static int exact_frames_dicom(char **argv)
     tools.read = exact_dicom_read;
     tools.size = exact_dicom_size;
     tools.each = 0;
-    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL};
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long series = 0ULL;
     unsigned long long failed = 0ULL;
     if (status == 0)
@@ -2199,7 +2338,7 @@ static int exact_frames_dicom(char **argv)
         list[list_bytes] = '\0';
         exact_frames_say("series\tslices\trows\tcolumns\tsign\traw bytes\tF1\tF1 counts\tF2 by level\tF2 counts"
                          "\theads\tcode bits\tcode bytes\tkcr bytes\tF3 kcr contexts\tF3 counts\tF3 heads"
-                         "\tF3 code bits\tF3 code bytes\n");
+                         "\tF3 code bits\tF3 code bytes\tkcr steps\tkcr mantissas\tkcr even bits\tkcr signs\n");
     }
     // a series that fails names its error and counts, and the rest still run: the totals hold the series that passed
     for (unsigned long long at = 0ULL; (status == 0) && (at < list_bytes);)
@@ -2245,6 +2384,7 @@ static int exact_frames_dicom(char **argv)
         platform_cell_released(walk->context, EXACT_FRAMES_PLACE);
         platform_cell_released(walk, EXACT_FRAMES_PLACE);
     }
+    platform_cell_released(work.tokens, EXACT_FRAMES_PLACE);
     platform_cell_released(work.model, EXACT_FRAMES_PLACE);
     platform_cell_released(work.arith.decoded, EXACT_FRAMES_PLACE);
     platform_cell_released(work.arith.histogram, EXACT_FRAMES_PLACE);
