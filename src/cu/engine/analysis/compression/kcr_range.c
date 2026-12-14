@@ -225,30 +225,28 @@ static int kcr_one_4096(const KcrProb *prob)
 #define KCR_MIX_LEARN_SHIFT 14
 
 // One token decision from three models mixed in the logistic domain: the weighted sum of their stretched
-// probabilities and a bias, squashed. After the decision, each model and the weights learn from it
+// probabilities and a bias, squashed. After the decision, each model and the weights learn from it.
+//
+// The four inputs stay in registers. The compiler stored them as four words and read them back as one vector.
+// The core cannot forward four narrow stores into one wide load. Thus the read stalled at each decision
 static unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit)
 {
-    int stretched[KCR_MIX_INPUTS];
-    long long dot = 0LL;
-    for (unsigned int input = 0u; input < 3u; input += 1u)
-    {
-        stretched[input] = model->stretch[kcr_one_4096(inputs[input])];
-    }
-    stretched[3] = 256;
-    for (unsigned int input = 0u; input < KCR_MIX_INPUTS; input += 1u)
-    {
-        dot += (long long)weights[input] * (long long)stretched[input];
-    }
+    const int first = model->stretch[kcr_one_4096(inputs[0])];
+    const int second = model->stretch[kcr_one_4096(inputs[1])];
+    const int third = model->stretch[kcr_one_4096(inputs[2])];
+    const int bias = 256;
+    const long long dot = ((long long)weights[0] * (long long)first) + ((long long)weights[1] * (long long)second) +
+                          ((long long)weights[2] * (long long)third) + ((long long)weights[3] * (long long)bias);
     const long long scaled = dot >> 16;
     const int one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
     unsigned int zero = (unsigned int)(4096 - one) << 4;
     zero = (zero < KCR_PROB_MIN) ? KCR_PROB_MIN : ((zero > KCR_PROB_MAX) ? KCR_PROB_MAX : zero);
     const unsigned int coded = kcr_code(range, zero, bit);
     const int error = ((int)coded << 12) - one;
-    for (unsigned int input = 0u; input < KCR_MIX_INPUTS; input += 1u)
-    {
-        weights[input] += (stretched[input] * error) >> KCR_MIX_LEARN_SHIFT;
-    }
+    weights[0] += (first * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[1] += (second * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[2] += (third * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[3] += (bias * error) >> KCR_MIX_LEARN_SHIFT;
     for (unsigned int input = 0u; input < 3u; input += 1u)
     {
         kcr_prob_update(inputs[input], coded);
