@@ -570,12 +570,44 @@ static const char *const s_view_commands[] = {
     "lower-case",       "move-line-down", "move-line-up",    "next-occurrence",
     "shrink-selection", "sort-ascending", "sort-descending", "title-case",
     "unfold-all",       "unique-lines",   "upper-case"};
+#define VIEW_COMMANDS (sizeof(s_view_commands) / sizeof(s_view_commands[0]))
 
-int cli_view_command_known(const CliViewAtCfg *args)
+// How each name of s_view_commands runs at the cursors of a view, at the same place: the CLI_VIEW_RUNS bits, or 0 where
+// it runs once for the whole view. The commands that add cursors, fold, or grow and shrink the selection by the steps
+// of the view's own run once
+#define VIEW_RUNS_LINE_EDIT (CLI_VIEW_RUNS_EACH | CLI_VIEW_RUNS_LINES)
+static const unsigned char s_view_command_runs[] = {0u,
+                                                    CLI_VIEW_RUNS_EACH,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    VIEW_RUNS_LINE_EDIT | CLI_VIEW_RUNS_BELOW,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    0u,
+                                                    0u,
+                                                    CLI_VIEW_RUNS_EACH,
+                                                    0u,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    0u,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    CLI_VIEW_RUNS_EACH,
+                                                    VIEW_RUNS_LINE_EDIT | CLI_VIEW_RUNS_BELOW,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    0u,
+                                                    0u,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    CLI_VIEW_RUNS_EACH,
+                                                    0u,
+                                                    VIEW_RUNS_LINE_EDIT,
+                                                    CLI_VIEW_RUNS_EACH};
+_Static_assert(sizeof(s_view_command_runs) == VIEW_COMMANDS,
+               "s_view_command_runs holds one entry for each name of s_view_commands");
+
+// The place of the name `key` in s_view_commands, by a binary search, or VIEW_COMMANDS where it is none of them
+EMBED_INLINE unsigned int view_command_at(const char *key)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_NAME_MAX_LEN});
     unsigned int low = 0u;
-    unsigned int high = (unsigned int)(sizeof(s_view_commands) / sizeof(s_view_commands[0]));
+    unsigned int high = (unsigned int)VIEW_COMMANDS;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
@@ -584,12 +616,12 @@ int cli_view_command_known(const CliViewAtCfg *args)
         // the compare reads the shorter name and its terminator, and stops there
         const unsigned long long bound = ((length < other) ? length : other) + 1ULL;
         const unsigned long long differs =
-            cellul.diff(&(CatenaFinitaCfg){.src = args->key, .cap = bound, .other = name, .other_cap = bound});
+            cellul.diff(&(CatenaFinitaCfg){.src = key, .cap = bound, .other = name, .other_cap = bound});
         if (differs == bound)
         {
-            return 1;
+            return middle;
         }
-        if ((unsigned char)args->key[differs] < (unsigned char)name[differs])
+        if ((unsigned char)key[differs] < (unsigned char)name[differs])
         {
             high = middle;
         }
@@ -598,7 +630,18 @@ int cli_view_command_known(const CliViewAtCfg *args)
             low = middle + 1u;
         }
     }
-    return 0;
+    return (unsigned int)VIEW_COMMANDS;
+}
+
+int cli_view_command_known(const CliViewAtCfg *args)
+{
+    return view_command_at(args->key) < VIEW_COMMANDS;
+}
+
+int cli_view_command_each(const CliViewAtCfg *args)
+{
+    const unsigned int at = view_command_at(args->key);
+    return (at < VIEW_COMMANDS) && (s_view_command_runs[at] != 0u);
 }
 
 // `name` run where it names a line edit of the menus: 1 with whether the view took it into `reserved`, or 0 where it
@@ -1691,27 +1734,71 @@ static int view_input_one(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
-// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it: text
-// typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
-EMBED_INLINE int view_input_each(const ViewCtx *args)
+// How a key with Mod or Alt that edits whole lines runs at the cursors, as the CLI_VIEW_RUNS bits say, or 0 where it
+// runs once. Alt with Up or Down moves or copies lines, and from the last cursor where it goes down. With Mod, L
+// selects a line and Shift and a backslash jumps to a bracket, at each cursor. J joins, a slash comments, Shift and K
+// deletes, a bracket indents, and Enter puts a line, once on each line
+EMBED_INLINE unsigned int view_line_key_runs(const ViewCtx *args)
+{
+    const char *const name = args->name;
+    const int vertical = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Up") ||
+                         EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Down");
+    if (args->alt && !args->mod && vertical)
+    {
+        return VIEW_RUNS_LINE_EDIT |
+               (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Down") ? CLI_VIEW_RUNS_BELOW : 0u);
+    }
+    if (!args->mod || args->alt)
+    {
+        return 0u;
+    }
+    if ((!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "L")) ||
+        (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "\\")))
+    {
+        return CLI_VIEW_RUNS_EACH;
+    }
+    const int lined = (!args->shift && (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "J") ||
+                                        EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "/") ||
+                                        EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "]") ||
+                                        EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "["))) ||
+                      (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "K")) ||
+                      EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Enter");
+    return lined ? VIEW_RUNS_LINE_EDIT : 0u;
+}
+
+// How the input `input` runs at the cursors of the view where it holds more than one, as VS Code runs it: the
+// CLI_VIEW_RUNS bits, or 0 where it runs once. Text typed, a key that moves a cursor or edits at it, and a command of
+// s_view_commands that edits at a cursor run at each. Find's bar takes its keys at the view's own cursor alone
+EMBED_INLINE unsigned int view_input_each(const ViewCtx *args)
 {
     if (args->view_read->find_open && args->view_read->find_focus)
     {
-        return 0;
+        return 0u;
     }
     if (args->input->type == CLI_VIEW_TEXT)
     {
-        return 1;
+        return CLI_VIEW_RUNS_EACH;
     }
     if (args->input->type != CLI_VIEW_KEY)
     {
-        return 0;
+        return 0u;
+    }
+    const unsigned int command = view_command_at(args->input->name);
+    if (command < VIEW_COMMANDS)
+    {
+        return s_view_command_runs[command];
     }
     int mod = 0;
     int shift = 0;
     int alt = 0;
     const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->input->name, .mod_pointer = &mod,
                                         .shift_pointer = &shift, .alt_pointer = &alt);
+    const unsigned int line_runs =
+        EMBED_CALL(view_line_key_runs, ViewCtx, .name = name, .mod = mod, .shift = shift, .alt = alt);
+    if (line_runs != 0u)
+    {
+        return line_runs;
+    }
     const int across = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Left") ||
                        EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Right") ||
                        EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Home") ||
@@ -1724,7 +1811,12 @@ EMBED_INLINE int view_input_each(const ViewCtx *args)
                      EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageDown");
     const int line = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Enter") ||
                      EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Tab");
-    return !alt && (across || (down && !mod) || (line && !mod && !shift));
+    const int outdent = shift && !mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Tab");
+    if (!alt && outdent)
+    {
+        return VIEW_RUNS_LINE_EDIT;
+    }
+    return (!alt && (across || (down && !mod) || (line && !mod && !shift))) ? CLI_VIEW_RUNS_EACH : 0u;
 }
 
 // The input taken by the view `view`, a copy of the record, which the caller writes back. Returns 1 where the view
@@ -1742,21 +1834,30 @@ int view_input_taken(const ViewCtx *args)
     {
         EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
     }
+    // A key designated for one cursor runs at that cursor alone, in the way that it runs at each
     const int several = view->others_count != 0u;
-    const int each = several && EMBED_CALL(view_input_each, ViewCtx, .view_read = view, .input = args->input);
+    const int designated = (args->input->type == CLI_VIEW_KEY) && (args->input->designated != 0u);
+    const unsigned int runs =
+        (several || designated) ? EMBED_CALL(view_input_each, ViewCtx, .view_read = view, .input = args->input) : 0u;
+    const int each = runs != 0u;
     switch (args->input->type)
     {
     case CLI_VIEW_KEY: {
-        if (several && !(view->find_open && view->find_focus) &&
+        if (several && !designated && !(view->find_open && view->find_focus) &&
             EMBED_CALL(view_by_name, ViewCtx, .name = args->input->name, .required = "Escape"))
         {
             EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
             break;
         }
+        if (designated && (!each || (args->input->designated > view->others_count + 1u)))
+        {
+            reserved = 0;
+            break;
+        }
         if (each)
         {
             reserved = EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .input = args->input, .run = view_input_one,
-                                  .err_msg = args->err_msg);
+                                  .runs = runs, .designated = args->input->designated, .err_msg = args->err_msg);
             break;
         }
         if (EMBED_CALL(view_past_key, ViewCtx, .view = view, .name = args->input->name))
@@ -1776,6 +1877,13 @@ int view_input_taken(const ViewCtx *args)
     }
     case CLI_VIEW_POINTER: {
         EMBED_CALL(view_point, ViewCtx, .view = view, .input = args->input);
+        break;
+    }
+    case CLI_VIEW_CURSOR: {
+        // the cursor's number is far inside what an unsigned int counts where it is a cursor's at all
+        reserved = (args->input->row <= (unsigned long long)CLI_VIEW_CURSORS) &&
+                   EMBED_CALL(view_cursor_placed, ViewCtx, .view = view, .at_u32 = (unsigned int)args->input->row,
+                              .anchor = args->input->from, .cursor = args->input->to);
         break;
     }
     case CLI_VIEW_SCROLL: {

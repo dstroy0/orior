@@ -64,6 +64,11 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 #define CLI_VIEW_COLUMN 9u
 // `length` bytes of `text` written over the span from `from` to `to`, in lines and UTF-16 units, as one step
 #define CLI_VIEW_REPLACE 10u
+// The cursor number `row` put with its anchor at `from` and its place at `to`, in lines and UTF-16 units. Cursor 0 is
+// the view's own, and the others follow in the order they came. A number one past the last adds a cursor
+#define CLI_VIEW_CURSOR 11u
+// The cursors a view holds beside its own at max, as many as VS Code's editor.multiCursorLimit gives
+#define CLI_VIEW_CURSORS 10000u
 // The rows a frame holds past the rows the view shows whole. A window that scrolls by pixels shows a part of a row at
 // its top and its foot. Its rows thus run up to two past the whole ones
 #define CLI_VIEW_ROWS_PAST 2u
@@ -82,8 +87,9 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 // the view's top, its column in cells, its count of presses in a row, and Shift. Then a
 // scroll's top line, and the furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last
 // line alone bounds it. Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles
-// the fold at its row. Then a wheel's rows, positive down the text from the top. Last, whether Alt is down with a
-// press, which adds a cursor at it
+// the fold at its row. Then a wheel's rows, positive down the text from the top. Then whether Alt is down with a
+// press, which adds a cursor at it. Last, the cursor that a key runs at alone, its number plus one, or 0 for each
+// cursor
 #define CLI_VIEW_WHEEL_UNBOUND (~0ULL)
 typedef struct
 {
@@ -104,6 +110,7 @@ typedef struct
     CliPosition from;
     CliPosition to;
     int alt;
+    unsigned int designated;
 } CliViewInput;
 
 // A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its
@@ -358,6 +365,8 @@ void cli_view_beside_close(void);
 void cli_view_beside_swap(void);
 // whether the command of the menus that `key` names is one that a view runs by its name
 int cli_view_command_known(const CliViewAtCfg *args);
+// whether the command of the menus that `key` names runs at each cursor of a view, and thus at one cursor alone
+int cli_view_command_each(const CliViewAtCfg *args);
 // whether the frames carry sticky rows, 1 as the views start; and that switched `on` or off for every view
 int cli_view_sticky(void);
 void cli_view_sticky_set(const CliViewAtCfg *args);

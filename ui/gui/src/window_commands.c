@@ -606,6 +606,71 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
+// The number N of the name `cursor.N` into `number_out`, a cursor of the view: 1, or 0 where `name` is no such name or
+// N is past CLI_VIEW_CURSORS
+static int window_cursor_named(const char *name, unsigned int *number_out)
+{
+    const unsigned long long head = sizeof("cursor.") - 1ULL;
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
+    if ((size <= head) || !cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "cursor.", .cap = size}))
+    {
+        return 0;
+    }
+    unsigned long long end = head;
+    const unsigned long long number =
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = name, .at = head, .size = size, .end = &end);
+    if ((end != size) || (number > (unsigned long long)CLI_VIEW_CURSORS))
+    {
+        return 0;
+    }
+    // the number is no more than CLI_VIEW_CURSORS, which an unsigned int counts
+    *number_out = (unsigned int)number;
+    return 1;
+}
+
+// The place `<line>:<col>` of `text` at `at`, each counted from 1 as Go to Line counts them, into `place_out` counted
+// from 0, and the place past it into `end_out`. Returns 1, or 0 where no such place is there
+static int window_place_read(const char *text, unsigned long long size, unsigned long long at, CliPosition *place_out,
+                             unsigned long long *end_out)
+{
+    unsigned long long line_end = at;
+    const unsigned long long line =
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = at, .size = size, .end = &line_end);
+    if ((line_end == at) || (line_end >= size) || (text[line_end] != ':'))
+    {
+        return 0;
+    }
+    unsigned long long col_end = line_end + 1ULL;
+    const unsigned long long col = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+                                              .at = line_end + 1ULL, .size = size, .end = &col_end);
+    if ((col_end == line_end + 1ULL) || (line == 0ULL) || (col == 0ULL))
+    {
+        return 0;
+    }
+    *place_out = (CliPosition){line - 1ULL, col - 1ULL};
+    *end_out = col_end;
+    return 1;
+}
+
+// The word `<line>:<col>` or `<anchor line>:<anchor col>-<line>:<col>` read into the cursor's `anchor_out` and
+// `place_out`. A single place puts both there. Returns 1, or 0 where the word is neither
+static int window_cursor_places(const char *word, CliPosition *anchor_out, CliPosition *place_out)
+{
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    if (!window_place_read(word, size, 0ULL, anchor_out, &end))
+    {
+        return 0;
+    }
+    if (end == size)
+    {
+        *place_out = *anchor_out;
+        return 1;
+    }
+    unsigned long long last = end;
+    return (word[end] == '-') && window_place_read(word, size, end + 1ULL, place_out, &last) && (last == size);
+}
+
 // whether the command `name` goes to the view by its name: the catalog's item says that it needs the editor, and the
 // view says that it runs the name
 EMBED_INLINE int window_view_named(const GuiWindowCtx *args)
@@ -628,6 +693,8 @@ int window_command_run(const GuiWindowCtx *args)
     const char *part = "window";
     // what came of it where a fall below says, else ran or refused as `ran` says
     const char *outcome = NULL;
+    // the number of a cursor that `cursor.N` names, as the name or the word of a command reads
+    unsigned int cursor_number = 0u;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "exit"))
     {
         window->closing = 1;
@@ -1354,6 +1421,37 @@ int window_command_run(const GuiWindowCtx *args)
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
     }
+    else if (window_cursor_named(name, &cursor_number))
+    {
+        // `cursor.N <line>:<col>[-<line>:<col>]` puts the view's cursor N there, its anchor at the first place where
+        // two come. Cursor 0 is the view's own, and a number one past the last adds a cursor
+        part = "view";
+        CliPosition anchor = {0ULL, 0ULL};
+        CliPosition place = {0ULL, 0ULL};
+        ran = (args->count == 1u) && (window->editor.frame != NULL) &&
+              (cursor_number <= window->editor.frame->others + 1u) &&
+              window_cursor_places(args->words[0], &anchor, &place);
+        if (ran)
+        {
+            const CliViewInput put = {.type = CLI_VIEW_CURSOR, .row = cursor_number, .from = anchor, .to = place};
+            EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
+            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &put, .edited = 1);
+        }
+    }
+    else if ((args->count == 1u) && window_cursor_named(args->words[0], &cursor_number) &&
+             EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
+    {
+        // A command of the view with the word `cursor.N` runs at cursor N alone. It is one that runs at each cursor
+        part = "view";
+        ran = cli_view_command_each(&(CliViewAtCfg){.key = name}) && (window->editor.frame != NULL) &&
+              (cursor_number <= window->editor.frame->others);
+        if (ran)
+        {
+            const CliViewInput keyed = {.type = CLI_VIEW_KEY, .name = name, .designated = cursor_number + 1u};
+            EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
+            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &keyed, .edited = 1);
+        }
+    }
     else if (EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
     {
         // A command of the editor with no branch here goes to the view by its name, its keys or not. The catalog's
@@ -1630,7 +1728,10 @@ int window_command_named(const char *command, const char *const *words, unsigned
     const int keyed = cli_menus_named(&(CliMenusCfg){.name = command, .item = &item});
     // a command under a group of its own, as Preferences' rows run it, has its chain joined by dots
     CliItem chained;
-    const int known = keyed || cli_chain_item(&(CliCommandsMenuCfg){.word_text = command, .item = &chained});
+    // `cursor.N`, a cursor of the view by its number, is the window's though the catalog has no such name
+    unsigned int cursor_number = 0u;
+    const int known = keyed || cli_chain_item(&(CliCommandsMenuCfg){.word_text = command, .item = &chained}) ||
+                      window_cursor_named(command, &cursor_number);
     // the window refuses a command of the menus it runs no part for, and the interface answers that it is none of the
     // window's
     if (!known)

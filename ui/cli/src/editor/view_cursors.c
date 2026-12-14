@@ -337,10 +337,34 @@ int view_cursors_each(const ViewCtx *args)
         &(MemoriaCfg){.dst = cursors + count, .src = cursors, .bytes = (unsigned long long)count * sizeof(*cursors)});
     EMBED_CALL(view_cursors_sorted, ViewCtx, .cursors = cursors, .order = order, .work = order + count,
                .count_u32 = count);
+    // Which cursors in the order of the text let the input go, in the sort's work table, which is free after the sort.
+    // A cursor that is not the one designated lets it go. Where the input runs once on each line, a cursor lets it go
+    // where its first line is not past the last line of a cursor before it that ran
+    unsigned int *const passed = order + count;
+    const int lines = (args->runs & CLI_VIEW_RUNS_LINES) != 0u;
+    unsigned long long covered = 0ULL;
+    int any = 0;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const CliViewCursor *const one = &cursors[order[at]];
+        const CliPosition start = view_cursor_start(one);
+        const CliPosition end = view_cursor_end(one);
+        const unsigned long long last = ((end.col == 0ULL) && (end.line > start.line)) ? end.line - 1ULL : end.line;
+        const int met = lines && any && (start.line <= covered) && (args->designated == 0u);
+        passed[at] = met || ((args->designated != 0u) && (order[at] != args->designated - 1u));
+        covered = (!met && (last > covered)) ? last : covered;
+        any = any || !met;
+    }
+    const int below = (args->runs & CLI_VIEW_RUNS_BELOW) != 0u;
     g_view_carried = (ViewCarried){cursors, count, 0u, 0};
     int taken = 1;
-    for (unsigned int at = 0u; taken && (at < count); at += 1u)
+    for (unsigned int step = 0u; taken && (step < count); step += 1u)
     {
+        const unsigned int at = below ? (count - 1u - step) : step;
+        if (passed[at] != 0u)
+        {
+            continue;
+        }
         CliViewCursor *const one = &cursors[order[at]];
         view->cursor = one->cursor;
         view->anchor = one->anchor;
@@ -489,6 +513,37 @@ int view_cursor_pointed(const ViewCtx *args)
     }
     (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
     g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    return 1;
+}
+
+int view_cursor_placed(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned int count = view->others_count + 1u;
+    if (args->at_u32 > count)
+    {
+        return 0;
+    }
+    CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = count + 1ULL);
+    if (cursors == NULL)
+    {
+        return 0;
+    }
+    // Each end goes no further than the text: its line no further than the last, and its unit no further than its
+    // line's end
+    CliPosition ends[2] = {args->anchor, args->cursor};
+    const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = view);
+    for (unsigned int end = 0u; end < 2u; end += 1u)
+    {
+        ends[end].line = (ends[end].line < lines) ? ends[end].line : ((lines != 0ULL) ? lines - 1ULL : 0ULL);
+        const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = ends[end].line);
+        ends[end].col = (ends[end].col < length) ? ends[end].col : length;
+    }
+    cursors[args->at_u32] = (CliViewCursor){ends[1], ends[0], 0ULL, 0};
+    const unsigned int total = (args->at_u32 == count) ? count + 1u : count;
+    (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
+    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    EMBED_CALL(view_cursors_reveal, ViewCtx, .view = view, .place = ends[1]);
     return 1;
 }
 

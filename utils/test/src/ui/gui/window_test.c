@@ -3192,6 +3192,43 @@ static void cursors_checked(void)
               "undo puts the lines and the cursors back");
     (void)asked("close-all", NULL);
 
+    tabs_closed("lines.txt", "l0\nl1\nl2\nl3\n", NULL, NULL);
+    cli_check(tab_opened("lines.txt"), "a file of four lines opens");
+    cursor_put(1ULL, 0ULL);
+    const CliViewFrame *placed = NULL;
+    cli_check(asked_words("cursor.1", (const char *const[]){"3:1"}, 1u) && ((placed = editor_frame()) != NULL) &&
+                  (placed->others == 1u) && (placed->other[0].cursor.line == 2ULL) &&
+                  (placed->other[0].cursor.col == 0ULL),
+              "cursor.1 with a place adds a cursor there, its line and column counted from 1");
+    (void)asked("move-line-down", NULL);
+    (void)asked("save", NULL);
+    cli_check(file_reads("lines.txt", "l0\nl3\nl1\nl2\n"),
+              "Move Line Down at cursors on lines side by side moves each line down one");
+    (void)asked("move-line-up", NULL);
+    (void)asked("save", NULL);
+    cli_check(file_reads("lines.txt", "l0\nl1\nl2\nl3\n"), "Move Line Up moves each line back up one");
+    (void)asked_words("cursor.1", (const char *const[]){"2:2"}, 1u);
+    (void)asked("copy-line-down", NULL);
+    (void)asked("save", NULL);
+    cli_check(file_reads("lines.txt", "l0\nl1\nl1\nl2\nl3\n"),
+              "Copy Line Down at two cursors on one line copies the line once");
+    key_pressed("Mod+Z");
+    cli_check(asked_words("cursor.0", (const char *const[]){"1:1-1:3"}, 1u) &&
+                  asked_words("cursor.1", (const char *const[]){"3:1-3:3"}, 1u) &&
+                  ((placed = editor_frame()) != NULL) && (placed->anchor.col == 0ULL) && (placed->cursor.col == 2ULL) &&
+                  (placed->others == 1u) && (placed->other[0].cursor.col == 2ULL),
+              "cursor.0 and cursor.1 with two places select from the first to the second");
+    cli_check(asked_words("upper-case", (const char *const[]){"cursor.1"}, 1u), "upper-case cursor.1 runs");
+    (void)asked("save", NULL);
+    cli_check(file_reads("lines.txt", "l0\nl1\nL2\nl3\n"), "a command with cursor.1 runs at cursor 1 alone");
+    cli_check(!asked_words("upper-case", (const char *const[]){"cursor.5"}, 1u),
+              "a command with the number of no cursor is refused");
+    cli_check(!asked_words("cursor-below", (const char *const[]){"cursor.1"}, 1u),
+              "a command that runs once for the view is refused at one cursor");
+    cli_check(!asked_words("cursor.3", (const char *const[]){"1:1"}, 1u),
+              "cursor.N past one beyond the last cursor is refused");
+    (void)asked("close-all", NULL);
+
     tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
     cli_check(tab_opened("words.txt"), "a file of words opens");
     cursor_put(0ULL, 1ULL);
