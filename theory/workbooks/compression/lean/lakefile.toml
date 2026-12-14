@@ -1,5 +1,0 @@
-name = "CompressionLedger"
-defaultTargets = ["CompressionLedger"]
-
-[[lean_lib]]
-name = "CompressionLedger"
