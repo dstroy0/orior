@@ -233,7 +233,6 @@
         { "label": "menu.go.symbol-in-workspace", "command": "symbol-in-workspace", "keys": "Ctrl+T", "args": "[name]" },
         { "label": "menu.go.line", "command": "line", "keys": "Ctrl+G", "args": "[line]", "needs": "editor" },
         { "label": "menu.go.bracket", "command": "bracket", "keys": "Ctrl+Shift+\\", "needs": "editor" },
-        { "label": "menu.go.jump", "command": "jump", "keys": "Ctrl+;", "needs": "editor" },
         {
           "label": "menu.go.marked-files",
           "items": [
@@ -258,8 +257,6 @@
         { "label": "menu.go.peek-definition", "command": "peek-definition", "keys": "Alt+F12", "also": "Ctrl+Shift+I", "needs": "editor" },
         { "label": "menu.go.peek-references", "command": "peek-references", "keys": "Ctrl+Alt+F7", "needs": "editor" },
         { "label": "menu.go.peek-call-hierarchy", "command": "peek-call-hierarchy", "needs": "editor" },
-        { "label": "menu.go.gather-lines", "command": "gather-lines", "keys": "Ctrl+Alt+G", "needs": "editor" },
-        { "label": "menu.go.gathered-lines", "command": "gathered-lines", "keys": "Ctrl+Alt+Shift+G" },
         { "label": "menu.go.find-all-references", "command": "find-all-references", "keys": "Shift+F12", "also": "Alt+F7", "needs": "editor" },
         { "label": "menu.go.show-call-hierarchy", "command": "show-call-hierarchy", "keys": "Ctrl+Alt+H", "needs": "editor" },
         "-",
