@@ -46,11 +46,11 @@
 #define QUICK_LISTS 256u
 #define QUICK_RECENT_SCORE 1000.0
 
-// The commands that open the quick open, and what each puts first in the typed text. Then the one that opens Search
-// Everywhere, and Recent Files, which reads files as Go to File does. With no text it lists the files opened last first
+// The commands that open the quick open, and what each puts first in the typed text. Then the one that opens Quick
+// Open, and Quick Open Recent, which reads files as Go to File does. With no text it lists the files opened last first
 #define QUICK_OPENERS 7u
-static const char *const s_openers[QUICK_OPENERS] = {"file",        "palette",           "line",        "symbol",
-                                                     "symbol-tree", "search-everywhere", "recent-files"};
+static const char *const s_openers[QUICK_OPENERS] = {
+    "file", "palette", "line", "symbol", "symbol-in-workspace", "quick-open", "quick-open-recent"};
 static const char *const s_prefixes[QUICK_OPENERS] = {"", ">", ":", "@", "#", "", ""};
 #define QUICK_OPENER_EVERYWHERE 5u
 #define QUICK_OPENER_RECENT 6u
@@ -104,7 +104,7 @@ typedef struct
     unsigned int *hit;
 } QuickBuild;
 
-// The quick open. It holds whether it is open and whether it is Search Everywhere. It holds the tree, the displayed
+// The quick open. It holds whether it is open and whether it is Quick Open. It holds the tree, the displayed
 // view's key and its file's path, empty for none. It holds the typed text, bounded by CLI_QUICK_TEXT_MAX and ended,
 // its bytes and the caret's byte. The rows are in a movable cell, first in it, their marks from `marks_at` and their
 // text from `text_at`, with how many. Then the chosen row, the rows above the top of the box, and the rows the box
@@ -860,7 +860,7 @@ EMBED_INLINE void quick_tree(const QuickCtx *args)
     }
 }
 
-// Search Everywhere's rows for `length` bytes of `text`. The files come first. With something typed, what the tree
+// Quick Open's rows for `length` bytes of `text`. The files come first. With something typed, what the tree
 // declares comes next, and with nothing typed, what the displayed view declares. The commands come last. Each type
 // has CLI_QUICK_EACH rows at max under its heading, and a type with no rows has no heading
 EMBED_INLINE void quick_everywhere(const QuickCtx *args)
@@ -902,7 +902,7 @@ EMBED_INLINE void quick_everywhere(const QuickCtx *args)
     }
 }
 
-// what the quick open reads from its typed text: Search Everywhere's, else by the text's first character
+// what the quick open reads from its typed text: Quick Open's, else by the text's first character
 EMBED_INLINE unsigned int quick_mode(const QuickCtx *args)
 {
     (void)args;

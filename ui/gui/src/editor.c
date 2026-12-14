@@ -113,7 +113,7 @@ EMBED_INLINE unsigned int editor_digits(const EditorCtx *args)
 int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
-    // Line History's column goes before the numbers while it is on
+    // Git Blame's column goes before the numbers while it is on
     const unsigned int history = (args->editor_read->history != NULL) ? GUI_EDITOR_HISTORY_CELLS : 0u;
     const float numbers =
         (float)(EMBED_CALL(editor_digits, EditorCtx,
@@ -1341,9 +1341,9 @@ EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
     }
 }
 
-// Line History's column for the line `line`, at the gutter's left with its baseline at `y`. It shows the author of the
+// Git Blame's column for the line `line`, at the gutter's left with its baseline at `y`. It shows the author of the
 // line's commit, cut to GUI_EDITOR_HISTORY_AUTHOR bytes, and its day as year, month and day. A line that no commit
-// holds shows nothing, and so does every line while Line History is off
+// holds shows nothing, and so does every line while Git Blame is off
 EMBED_INLINE void editor_history_draw(const EditorCtx *args)
 {
     const CliLineHistory *const history = args->editor->history;
@@ -1384,7 +1384,7 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
 }
 
 // The row `row_rect` of `line`, its stored row at `stored_line` and the frame's row `at`. It draws the row's ground and
-// selection, and the find's matches under it. Then its number, which ends at `numbers_right`, and Line History's
+// selection, and the find's matches under it. Then its number, which ends at `numbers_right`, and Git Blame's
 // column. Then its fold's mark, and its text from `text_x` with its baseline at `y`. Last, what a closed fold hides
 // after it, the bracket pair's boxes and the matches boxed over it
 EMBED_INLINE void editor_row_draw(const EditorCtx *args)

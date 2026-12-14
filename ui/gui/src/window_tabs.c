@@ -355,7 +355,7 @@ void window_tabs_close(const GuiWindowCtx *args)
 }
 
 // The view under `key`, the file at the whole path `value`, made ready for its file as the settings ask. It gets a
-// format where Format on Save is on and a formatter formats its language. The blanks at its lines' ends go where the
+// format where Format On Save is on and a formatter formats its language. The blanks at its lines' ends go where the
 // setting for them is on and the file is not Markdown. In Markdown, two spaces at a line's end break the line. A line
 // end goes after its last line where Insert Final Newline is on. A failure goes out as a notice, and the save goes on
 EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
@@ -400,7 +400,7 @@ void window_tab_save(const GuiWindowCtx *args)
     {
         return;
     }
-    // Line History reads the saved file again at the next step
+    // Git Blame reads the saved file again at the next step
     g_window_line_history_key[0] = '\0';
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = full);
@@ -959,8 +959,8 @@ int window_item_disabled(const CliItem *item)
            (needs_language && !EMBED_CALL(window_displayed_language, GuiWindowCtx, .name = needs));
 }
 
-// The menus' answer to the state an item shows. Reduce Motion shows the saved setting or the system's wish, and Focus
-// shows while it stops the notices. Then the terminal's own
+// The menus' answer to the state an item shows. Reduce Motion shows the saved setting or the system's wish, and Do Not
+// Disturb shows while it stops the notices. Then the terminal's own
 int window_item_checked(const CliItem *item)
 {
     const char *const checks = item->checks;
@@ -968,7 +968,7 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && (g_window->motion_saved || g_window->motion_system);
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "focus"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "do-not-disturb"))
     {
         return cli_notices_focused();
     }
@@ -992,7 +992,7 @@ int window_item_checked(const CliItem *item)
     {
         return g_window_column_mode;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "line-history"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "git-blame"))
     {
         return g_window_line_history != NULL;
     }
@@ -1044,7 +1044,7 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && g_window->focus_follows;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "whitespace"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "render-whitespace"))
     {
         return (g_window != NULL) && g_window->editor.whitespace;
     }
@@ -1062,7 +1062,7 @@ int window_item_checked(const CliItem *item)
         return (g_window != NULL) && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = g_window,
                                                 .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "margin-line"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "rulers"))
     {
         return (g_window != NULL) && g_window->editor.margin_line;
     }

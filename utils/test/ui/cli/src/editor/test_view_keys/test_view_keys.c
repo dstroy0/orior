@@ -72,9 +72,10 @@ void tearDown(void)
 void test_the_view_knows_each_command_that_it_runs_by_name_and_no_other(void)
 {
     static const char *const s_known[] = {
-        "bracket",        "comment",         "copy-line-down", "copy-line-up", "expand-selection", "fill-paragraph",
-        "join-lines",     "lower-case",      "move-line-down", "move-line-up", "select-line",      "shrink-selection",
-        "sort-ascending", "sort-descending", "title-case",     "unique-lines", "upper-case"};
+        "bracket",          "comment",          "copy-line-down", "copy-line-up",    "expand-line-selection",
+        "expand-selection", "fill-paragraph",   "join-lines",     "lower-case",      "move-line-down",
+        "move-line-up",     "shrink-selection", "sort-ascending", "sort-descending", "title-case",
+        "unique-lines",     "upper-case"};
     for (unsigned int at = 0u; at < (sizeof(s_known) / sizeof(s_known[0])); at += 1u)
     {
         TEST_ASSERT_TRUE_MESSAGE(cli_view_command_known(&(CliViewAtCfg){.key = s_known[at]}), s_known[at]);

@@ -1595,14 +1595,14 @@ EMBED_INLINE int window_strip_menu(const GuiWindowCtx *args)
 }
 
 // The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,
-// Find Usages, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy and
-// Paste. Then a line, and Select All, Find, Replace and Go to Line. Then a line, and Save and the Command Palette.
-// Returns 1, or 0 where no view is on display
+// Find All References, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy
+// and Paste. Then a line, and Select All, Find, Replace and Go to Line/Column. Then a line, and Save and the Command
+// Palette. Returns 1, or 0 where no view is on display
 int window_editor_menu(const GuiWindowCtx *args)
 {
     static const char *const s_items[] = {"definition",
                                           "peek-definition",
-                                          "usages",
+                                          "find-all-references",
                                           "rename",
                                           "all-occurrences",
                                           "quick-fix",

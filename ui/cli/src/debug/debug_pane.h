@@ -314,7 +314,7 @@ EMBED_TABLE_STORAGE CliDebugPaneInputNs cli_debug_pane_input EMBED_UNUSED = {
 };
 
 // The pane's own commands (debug_pane_commands.c). Whether `name` is one, and the least words that it takes. Then the
-// command `name` run with `count` words for the tree at `root`. With no session, Show Bytecode or Instructions reads
+// command `name` run with `count` words for the tree at `root`. With no session, Open Disassembly View reads
 // the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not NULL. It writes what it
 // did to the console: 1, or 0 where it refused, with the reason on the console
 int cli_debug_pane_command_is(const CliDebugPaneCommandCfg *args);

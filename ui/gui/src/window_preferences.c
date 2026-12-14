@@ -259,8 +259,8 @@ EMBED_INLINE unsigned int window_preference_button_section(const GuiWindowCtx *a
     {
         return GUI_PREFERENCES_THEME;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "settings-own") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "settings-tree"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "open-user-settings-json") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "open-workspace-settings-json"))
     {
         return GUI_PREFERENCES_MODIFIED;
     }

@@ -976,8 +976,8 @@ void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void)
 
 void test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting(void)
 {
-    static const char *const s_switches[9] = {"sticky-scroll", "smooth-scroll", "whitespace",
-                                              "margin-line",   "bracket-pairs", "past-ends",
+    static const char *const s_switches[9] = {"sticky-scroll", "smooth-scroll", "render-whitespace",
+                                              "rulers",        "bracket-pairs", "past-ends",
                                               "flick-scroll",  "focus-follows", "auto-collapse"};
     const char *const on[1] = {"on"};
     const char *const off[1] = {"off"};
@@ -1080,10 +1080,10 @@ void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_l
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", edit, 5u));
     TEST_ASSERT_EQUAL_UINT(2u, cli_breakpoints_count());
     const char *const message[3] = {"b.c", "9", "seen"};
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-message", message, 3u));
+    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", message, 3u));
     const char *const bare[2] = {"b.c", "11"};
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", bare, 2u));
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-message", bare, 2u));
+    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", bare, 2u));
     TEST_ASSERT_EQUAL_UINT(4u, cli_breakpoints_count());
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 2u));
     TEST_ASSERT_EQUAL_UINT(3u, cli_breakpoints_count());
@@ -1259,9 +1259,9 @@ void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_f
     TEST_ASSERT_FALSE(window_debug_is(&(GuiWindowCtx){.name = "nowhere"}));
     TEST_ASSERT_EQUAL_INT(0, debug_ran("nowhere", NULL, 0u));
     // too few words: asked for, and a question that does not open
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("show-memory", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, debug_ran("view-binary-data", NULL, 0u));
     s_asked = 0;
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("show-memory", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(2, debug_ran("view-binary-data", NULL, 0u));
     // a command with its words, with no file on display and at one
     s_calls[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, debug_ran("stepping", NULL, 0u));
@@ -1269,7 +1269,7 @@ void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_f
     displayed("main.c", 3ULL);
     s_command_runs = 0;
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("machine-code", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(2, debug_ran("open-disassembly-view", NULL, 0u));
     TEST_ASSERT_TRUE(holds(s_calls, " command-at-file"));
 }
 
@@ -1604,7 +1604,7 @@ void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
 
 // ---- the line history and the margin ----
 
-// Line History turned `on` or off: what the call returns
+// Git Blame turned `on` or off: what the call returns
 static int history_set(int on)
 {
     return window_line_history_set(&(GuiWindowCtx){.window = &s_window, .on = on});
@@ -1627,7 +1627,7 @@ void test_line_history_takes_its_cell_once_and_gives_it_back_when_off(void)
     TEST_ASSERT_NULL(g_window_line_history);
 }
 
-// a step of Line History
+// a step of Git Blame
 static void history_stepped(void)
 {
     window_line_history_step(&(GuiWindowCtx){.window = &s_window});

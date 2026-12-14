@@ -63,6 +63,6 @@ void test_with_no_tree_a_project_with_no_folder_named_a_template_saved_and_a_tru
     TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
     TEST_ASSERT_FALSE(file_ran("retain-template", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
-    TEST_ASSERT_FALSE(file_ran("trust-tree", NULL, 0u));
+    TEST_ASSERT_FALSE(file_ran("manage-workspace-trust", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
 }

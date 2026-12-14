@@ -105,7 +105,7 @@
 #define GUI_WINDOW_FUZZY_KEY "fuzzy-files"
 #define GUI_WINDOW_COLUMN_KEY "column-mode"
 #define GUI_WINDOW_SMOOTH_KEY "smooth-scroll"
-#define GUI_WINDOW_WHITESPACE_KEY "whitespace"
+#define GUI_WINDOW_WHITESPACE_KEY "render-whitespace"
 #define GUI_WINDOW_MARGIN_KEY "margin"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
 // the View menu's switches of the keys that follow the pointer and of the wheel's flick, as settings
@@ -131,8 +131,8 @@
 #define GUI_WINDOW_TOOL_DOCK_KEY "tool-dock."
 // The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
 // the setting that names the theme of each scheme
-#define GUI_WINDOW_SCHEME_KEY "scheme"
-#define GUI_WINDOW_SCHEME_SYSTEM_KEY "scheme-system"
+#define GUI_WINDOW_SCHEME_KEY "toggle-light-dark-themes"
+#define GUI_WINDOW_SCHEME_SYSTEM_KEY "auto-detect-color-scheme"
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
@@ -141,7 +141,7 @@
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting
-#define GUI_WINDOW_AUTOSAVE_AFTER_KEY "auto-save-after"
+#define GUI_WINDOW_AUTOSAVE_AFTER_KEY "auto-save-delay"
 #define GUI_WINDOW_FORMAT_ON_SAVE_KEY "format-on-save"
 #define GUI_WINDOW_TRIM_KEY "trim"
 #define GUI_WINDOW_FINAL_NEWLINE_KEY "final-newline"

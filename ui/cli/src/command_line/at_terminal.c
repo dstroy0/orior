@@ -299,12 +299,26 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
 
 // The commands of the terminal that act in the tree: its git, its snapshots and its tests. The settings' sync acts in
 // orior's own folder
-static const char *const s_at_terminal_of_tree[20] = {
-    "push",          "pull",         "branches",      "new-branch",
-    "branch-switch", "branch-merge", "branch-rebase", "branch-rename",
-    "branch-delete", "stash",        "stashes",       "stash-apply",
-    "stash-pop",     "stash-drop",   "cherry-pick",   "update-snapshots",
-    "run-tests",     "cover-tests",  "test-run",      "test-cover"};
+static const char *const s_at_terminal_of_tree[20] = {"push",
+                                                      "pull",
+                                                      "branches",
+                                                      "new-branch",
+                                                      "branch-checkout",
+                                                      "branch-merge",
+                                                      "branch-rebase",
+                                                      "branch-rename",
+                                                      "branch-delete",
+                                                      "stash",
+                                                      "view-stash",
+                                                      "stash-apply",
+                                                      "stash-pop",
+                                                      "stash-drop",
+                                                      "cherry-pick",
+                                                      "update-snapshots",
+                                                      "run-tests",
+                                                      "cover-tests",
+                                                      "test-run",
+                                                      "test-cover"};
 
 // 1 where `command` is one of s_at_terminal_of_tree
 EMBED_INLINE int at_terminal_of_tree(const AtTerminalCtx *args)
@@ -356,8 +370,10 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         EMBED_CALL(at_terminal_branches, AtTerminalCtx, .root = root, .out = out);
         return 1;
     }
-    static const char *const s_acts[4][2] = {
-        {"new-branch", "create"}, {"branch-switch", "switch"}, {"branch-merge", "merge"}, {"branch-rebase", "rebase"}};
+    static const char *const s_acts[4][2] = {{"new-branch", "create"},
+                                             {"branch-checkout", "switch"},
+                                             {"branch-merge", "merge"},
+                                             {"branch-rebase", "rebase"}};
     for (unsigned int act = 0u; act < 4u; act += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_acts[act][0], .cap = CLI_POOL_BYTES}))
@@ -394,7 +410,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         return EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg, .root = root, .act = "push",
                           .name_read = "", .message = s_words, .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "stashes", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "view-stash", .cap = CLI_POOL_BYTES}))
     {
         EMBED_CALL(at_terminal_stashes, AtTerminalCtx, .root = root, .out = out);
         return 1;

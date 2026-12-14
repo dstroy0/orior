@@ -308,10 +308,10 @@ void window_rename_accepted(const GuiWindowCtx *args)
     }
 }
 
-// Go to Definition, Find Usages and Rename Symbol, each on the name at the cursor of the view displayed. The first
-// opens the file at the declaration the hover shows first. The second finds the references and shows the References
-// pane. The third renames the name to the word given, or opens the rename box over the name where the words give none.
-// Returns 1, or 0 with why in a notice
+// Go to Definition, Find All References and Rename Symbol, each on the name at the cursor of the view displayed. The
+// first opens the file at the declaration the hover shows first. The second finds the references and shows the
+// References pane. The third renames the name to the word given, or opens the rename box over the name where the words
+// give none. Returns 1, or 0 with why in a notice
 EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -360,8 +360,8 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     }
     // The references of the name at the cursor, or the callers of the function on the cursor's line, in the
     // References pane
-    const int callers = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-callers");
-    if (callers || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "usages"))
+    const int callers = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-call-hierarchy");
+    if (callers || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references"))
     {
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -405,19 +405,19 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The Run menu's test commands, as the Testing pane's buttons run them. A run saves every view first. Run Failed Tests
-// runs again the tests whose last outcome failed, and Stop Tests stops the run. Run Tests in Parallel turns the spread
-// over the cores on or off, from its word or from where it is. 1 where `name` is one of them, else 0
+// The Run menu's test commands, as the Testing pane's buttons run them. A run saves every view first. Rerun Failed
+// Tests runs again the tests whose last outcome failed, and Cancel Test Run stops the run. Run Tests in Parallel turns
+// the spread over the cores on or off, from its word or from where it is. 1 where `name` is one of them, else 0
 EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-failed-tests"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rerun-failed-tests"))
     {
         EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
         (void)EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = cli_command_line_root(), .failed = 1);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "stop-tests"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cancel-test-run"))
     {
         EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
     }
@@ -439,8 +439,9 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
 // an open split that way. The view beside is the view on display before, else the view on display. A tab's Split
 // Right and Split Down put that tab's view beside.
 //
-// Open in Next Split opens its file in the other half, else the view on display before. Move to Next Split gives the
-// keys to the other half, and Unsplit shuts the split. Returns 1, or 0 where `name` is no command of the split
+// Open to the Side opens its file in the other half, else the view on display before. Move Editor into Next Group gives
+// the keys to the other half, and Join All Editor Groups shuts the split. Returns 1, or 0 where `name` is no command of
+// the split
 EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -474,7 +475,7 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-in-split"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-to-the-side"))
     {
         // The file opens on display in the editor's half, and the view on display before goes beside it. Then the
         // halves turn, and the file is in the other half with the keys. A file of the other half trades places as
@@ -502,12 +503,12 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "move-to-split"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "move-editor-into-next-group"))
     {
         EMBED_CALL(window_split_move, GuiWindowCtx, .window = window);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "unsplit"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "join-all-editor-groups"))
     {
         cli_view_beside_close();
         EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
@@ -630,11 +631,11 @@ int window_command_run(const GuiWindowCtx *args)
             cli_state_entries_release(&(CliStateEntriesCfg){.entries = &fresh});
         }
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "settings-own") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "settings-tree"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-user-settings-json") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace-settings-json"))
     {
         EMBED_CALL(window_settings_file_open, GuiWindowCtx, .window = window,
-                   .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "settings-tree"));
+                   .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace-settings-json"));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_SYNC_PLACE_KEY))
     {
@@ -749,13 +750,13 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
                          .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "quick-doc"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-or-focus-hover"))
     {
         // the hover of the word at the cursor
         cli_servers_panels_caret_hover();
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "parameter-info"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trigger-parameter-hints"))
     {
         // the signature of the call the cursor is in
         cli_servers_panels_signature_show();
@@ -936,7 +937,7 @@ int window_command_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_zoom_stepped, GuiWindowCtx, .window = window, .name = name);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "whats-new"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-release-notes"))
     {
         // the notes of this release, written from the program to orior's folder and opened in the editor
         char path[CLI_PATH_MAX_LEN];
@@ -971,7 +972,7 @@ int window_command_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_tabs_close, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "last-editor"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-used-editor"))
     {
         // the view displayed before is among the views
         const int last = cli_view_last();
@@ -993,7 +994,7 @@ int window_command_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "focus"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "do-not-disturb"))
     {
         cli_notices_focus(&(CliNoticesCfg){.on = !cli_notices_focused()});
         window->pending = 1;
@@ -1091,7 +1092,7 @@ int window_command_run(const GuiWindowCtx *args)
                          .now_ms = cli_clock_milliseconds());
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "line-history"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "git-blame"))
     {
         const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
                                   .on = g_window_line_history != NULL);
@@ -1138,8 +1139,8 @@ int window_command_run(const GuiWindowCtx *args)
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "usages") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-callers") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-call-hierarchy") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rename"))
     {
         ran = EMBED_CALL(window_symbol_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -1259,7 +1260,7 @@ int window_command_run(const GuiWindowCtx *args)
         // the definitions' column shown or taken away, as the bar's m does
         EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "reader-menus"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "menus-and-toolbar"))
     {
         // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as the
         // reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the front
@@ -1275,12 +1276,12 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone"))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview-to-the-side") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview"))
     {
         // the mode its word reads, else the command's own turned on or off; the step positions the frame for it
         EMBED_CALL(cli_preview.mode_set, CliPreviewCfg,
-                   .mode = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone")
+                   .mode = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview")
                                ? CLI_PREVIEW_ALONE
                                : CLI_PREVIEW_BESIDE,
                    .mode_word = (args->count != 0u) ? args->words[0] : NULL);

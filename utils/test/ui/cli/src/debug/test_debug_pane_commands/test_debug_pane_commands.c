@@ -303,33 +303,33 @@ void test_the_commands_are_known_with_the_words_that_each_needs(void)
         1, EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = "variable-history"));
     TEST_ASSERT_EQUAL_INT(0,
                           EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = "step-over"));
-    TEST_ASSERT_EQUAL_UINT(1u,
-                           EMBED_CALL(cli_debug_pane_commands.least, CliDebugPaneCommandCfg, .name = "show-memory"));
+    TEST_ASSERT_EQUAL_UINT(
+        1u, EMBED_CALL(cli_debug_pane_commands.least, CliDebugPaneCommandCfg, .name = "view-binary-data"));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_debug_pane_commands.least, CliDebugPaneCommandCfg, .name = "stepping"));
 }
 
 void test_a_command_with_no_session_says_so_and_refuses(void)
 {
     const char *const words[1] = {"0x1000"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("show-memory", words, 1u));
-    CLI_TEST_ASSERT_TEXT("> show-memory 0x1000", console_back(1u)->text, console_back(1u)->text_length);
+    TEST_ASSERT_EQUAL_INT(0, command_run("view-binary-data", words, 1u));
+    CLI_TEST_ASSERT_TEXT("> view-binary-data 0x1000", console_back(1u)->text, console_back(1u)->text_length);
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_LINE_STDERR, console_back(0u)->line_type);
     CLI_TEST_ASSERT_TEXT("Nothing is being debugged.", console_back(0u)->text, console_back(0u)->text_length);
     TEST_ASSERT_EQUAL_INT(0, command_run("step-back", NULL, 0u));
-    CLI_TEST_ASSERT_TEXT("Step Back and Run Backward act on a recorded run that waits at a stop.",
-                         console_back(0u)->text, console_back(0u)->text_length);
+    CLI_TEST_ASSERT_TEXT("Step Back and Reverse act on a recorded run that waits at a stop.", console_back(0u)->text,
+                         console_back(0u)->text_length);
 }
 
 void test_show_memory_writes_the_bytes_a_row_of_sixteen(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     const char *const words[1] = {"0x1000"};
-    TEST_ASSERT_EQUAL_INT(1, command_run("show-memory", words, 1u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("view-binary-data", words, 1u));
     CLI_TEST_ASSERT_TEXT("0x0000000000001000  00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f", console_back(1u)->text,
                          console_back(1u)->text_length);
     CLI_TEST_ASSERT_TEXT("0x0000000000001010  10 11", console_back(0u)->text, console_back(0u)->text_length);
     const char *const elsewhere[1] = {"0x2000"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("show-memory", elsewhere, 1u));
+    TEST_ASSERT_EQUAL_INT(0, command_run("view-binary-data", elsewhere, 1u));
     CLI_TEST_ASSERT_TEXT("no memory there", console_back(0u)->text, console_back(0u)->text_length);
 }
 
@@ -337,7 +337,7 @@ void test_the_exceptions_go_to_the_session_and_into_the_next_start(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     const char *const on[1] = {"raised"};
-    TEST_ASSERT_EQUAL_INT(1, command_run("debug-exception", on, 1u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("toggle-exception-breakpoints", on, 1u));
     TEST_ASSERT_EQUAL_STRING("[\"raised\"]", s_sent);
     CLI_TEST_ASSERT_TEXT("The session stops on raised.", console_back(0u)->text, console_back(0u)->text_length);
     char text[256];
@@ -346,7 +346,7 @@ void test_the_exceptions_go_to_the_session_and_into_the_next_start(void)
     (void)mmgr_line_finish(&options);
     TEST_ASSERT_EQUAL_STRING(",\"exceptions\":[\"raised\"],\"stepping\":{\"mine_only\":true,\"skip\":[]}", text);
     const char *const off[2] = {"raised", "off"};
-    TEST_ASSERT_EQUAL_INT(1, command_run("debug-exception", off, 2u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("toggle-exception-breakpoints", off, 2u));
     TEST_ASSERT_EQUAL_STRING("[]", s_sent);
 }
 
@@ -384,13 +384,13 @@ void test_a_variable_watched_goes_by_the_scope_that_holds_it(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     const char *const words[1] = {"count"};
-    TEST_ASSERT_EQUAL_INT(1, command_run("variable-watch", words, 1u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("break-on-value-change", words, 1u));
     TEST_ASSERT_EQUAL_STRING("count", s_watched);
     TEST_ASSERT_EQUAL_INT64(10LL, s_watched_reference);
     const char *const missing[1] = {"nothing"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("variable-watch", missing, 1u));
+    TEST_ASSERT_EQUAL_INT(0, command_run("break-on-value-change", missing, 1u));
     const char *const bytes[2] = {"0x1000", "4"};
-    TEST_ASSERT_EQUAL_INT(1, command_run("watch-memory", bytes, 2u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("add-data-breakpoint-at-address", bytes, 2u));
     TEST_ASSERT_EQUAL_STRING("0x1000", s_watched);
     TEST_ASSERT_EQUAL_UINT64(4ULL, s_watched_bytes);
 }
@@ -398,7 +398,7 @@ void test_a_variable_watched_goes_by_the_scope_that_holds_it(void)
 void test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_INT(1, command_run("machine-code", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("open-disassembly-view", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("src/prog.py", s_bytecode_path);
     TEST_ASSERT_EQUAL_UINT(10u, s_bytecode_line);
     CLI_TEST_ASSERT_TEXT("0  LOAD_FAST count", console_back(0u)->text, console_back(0u)->text_length);

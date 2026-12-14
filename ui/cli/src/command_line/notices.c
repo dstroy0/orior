@@ -3,7 +3,7 @@
 // notices.c: the notices, as the status bar shows them. A notice that answers what the reader did, a press or a key
 // that gives a command within CLI_NOTICES_ANSWERS_MS, shows at once. Any other needs nothing done, and waits for a
 // break in the work. A break is a save, or the keys at rest for CLI_NOTICES_REST_MS. Then every notice that waits but
-// the last goes to the list, and the last shows. Focus stops every notice until it ends.
+// the last goes to the list, and the last shows. Do Not Disturb stops every notice until it ends.
 //
 // A notice's type is its first line, with each run of digits read as any count. A type put away shows no more, and the
 // list still takes it. Every notice that showed or went aside is in the list that the bell opens, the newest last,
@@ -36,8 +36,8 @@ typedef struct
 // that wait for a break, a ring, NULL until the first.
 //
 // Then the notice on show: its cell in the list, NULL for none, and its first line and its type copied out. Also
-// whether it is a failure's. Also when it goes, whether Focus is on, and how many wait on it. Then when the reader last
-// gave a command, and last gave any input.
+// whether it is a failure's. Also when it goes, whether Do Not Disturb is on, and how many wait on it. Then when the
+// reader last gave a command, and last gave any input.
 //
 // Last, the types put away, a line each. They are in a movable cell of the notices' own with its bytes where
 // `away_owned` is 1. Else the call reads them in place, where it read orior's folder. NULL for none
@@ -329,7 +329,7 @@ EMBED_INLINE void notices_away_set(const CliNoticesCtx *args)
 }
 
 // the notices that wait for a break, taken: every one but the last goes into the list, and the last shows. None while
-// Focus is on
+// Do Not Disturb is on
 EMBED_INLINE void notices_break(const CliNoticesCtx *args)
 {
     (void)args;

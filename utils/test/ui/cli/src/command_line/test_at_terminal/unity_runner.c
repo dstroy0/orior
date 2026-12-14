@@ -14,7 +14,7 @@ extern void test_gits_tests_and_transferred_settings_commands_run_at_the_termina
 extern void test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build(void);
 extern void test_the_windows_own_commands_do_not_run_at_the_terminal(void);
 extern void test_word_wrap_reports_it_runs_in_a_window(void);
-extern void test_branch_switch_reports_it_needs_a_branch(void);
+extern void test_branch_checkout_reports_it_needs_a_branch(void);
 extern void test_a_new_branch_is_the_one_the_tree_is_on(void);
 extern void test_a_branch_is_renamed(void);
 extern void test_a_branch_is_deleted(void);
@@ -105,7 +105,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_word_wrap_reports_it_runs_in_a_window");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_branch_switch_reports_it_needs_a_branch");
+      UnityPrint("  test_branch_checkout_reports_it_needs_a_branch");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_new_branch_is_the_one_the_tree_is_on");
       UNITY_PRINT_EOL();
@@ -143,7 +143,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build, "test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build", 139);
   run_test(test_the_windows_own_commands_do_not_run_at_the_terminal, "test_the_windows_own_commands_do_not_run_at_the_terminal", 148);
   run_test(test_word_wrap_reports_it_runs_in_a_window, "test_word_wrap_reports_it_runs_in_a_window", 155);
-  run_test(test_branch_switch_reports_it_needs_a_branch, "test_branch_switch_reports_it_needs_a_branch", 162);
+  run_test(test_branch_checkout_reports_it_needs_a_branch, "test_branch_checkout_reports_it_needs_a_branch", 162);
   run_test(test_a_new_branch_is_the_one_the_tree_is_on, "test_a_new_branch_is_the_one_the_tree_is_on", 169);
   run_test(test_a_branch_is_renamed, "test_a_branch_is_renamed", 177);
   run_test(test_a_branch_is_deleted, "test_a_branch_is_deleted", 189);

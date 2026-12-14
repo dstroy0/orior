@@ -215,7 +215,7 @@ int program_main(int word_count, char **words)
     why.at = 0ULL;
     cli_check(cli_view_file_open(s_root, "calls.http", 40u, 120u, NULL, &why) >= 0, "a view opens on the file");
     static const char *const s_names[8] = {"send-request",  "copy-as-curl",       "private-environment",
-                                           "network",       "network-off",        "report",
+                                           "network",       "network-off",        "report-issue",
                                            "remote-rejoin", "remote-copy-address"};
     int every = 1;
     char clipboard_text[4096];

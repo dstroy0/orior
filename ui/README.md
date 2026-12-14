@@ -174,7 +174,7 @@ run programs or name the reader's own.
 ```json
 {
   "takes": "../shared/settings.json",
-  "whitespace": "true",
+  "render-whitespace": "true",
   "windows": { "zoom": 1.25 },
   "[markdown]": { "theme.dark": "Light" },
   "fonts": { "--code": "${env:CODE_FONT}" }

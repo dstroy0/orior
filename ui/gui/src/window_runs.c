@@ -60,9 +60,9 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "flick-scroll",
                                                   "past-ends",
                                                   GUI_WINDOW_HIDE_COMMENTS_KEY,
-                                                  "whitespace",
+                                                  "render-whitespace",
                                                   "auto-collapse",
-                                                  "margin-line",
+                                                  "rulers",
                                                   "focus-follows",
                                                   "profile-view",
                                                   "containers-view",
@@ -316,7 +316,7 @@ int window_view_run(const GuiWindowCtx *args)
                    .value = window->scroll_smooth ? "true" : "false");
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "whitespace"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "render-whitespace"))
     {
         window->editor.whitespace = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
                                                .count = args->count, .on = window->editor.whitespace);
@@ -324,7 +324,7 @@ int window_view_run(const GuiWindowCtx *args)
                    .value = window->editor.whitespace ? "true" : "false");
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "margin-line"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rulers"))
     {
         window->editor.margin_line = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
                                                 .count = args->count, .on = window->editor.margin_line);
@@ -653,7 +653,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
 }
 
 // The breakpoint commands with their `words`, `count` of them. Toggle Breakpoint turns one at the cursor's line. Edit
-// Breakpoint and Add Message Breakpoint set one at a file's line, counted from 1, with its condition, hit count and
+// Breakpoint and Add Logpoint set one at a file's line, counted from 1, with its condition, hit count and
 // message. Remove Breakpoint takes one out. Export and Import Breakpoints write and read their JSON at a file of the
 // tree, breakpoints.json at its top where the words name none. 1 where `name` is one of them
 int window_breakpoint_run(const GuiWindowCtx *args)
@@ -678,7 +678,7 @@ int window_breakpoint_run(const GuiWindowCtx *args)
                           .err_msg = &err_msg) >= 0;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-edit") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
     {
         const char *stop = NULL;
@@ -693,7 +693,7 @@ int window_breakpoint_run(const GuiWindowCtx *args)
         }
         // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
         const unsigned int at = (unsigned int)(line - 1ULL);
-        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message");
+        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint");
         if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
         {
             // a line with no breakpoint has none to take out, and that is no failure
@@ -1182,7 +1182,7 @@ int window_debug_run(const GuiWindowCtx *args)
             window->pending = 1;
             return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
         }
-        // Show Bytecode or Instructions with no session reads the cursor's line of the file on display
+        // Open Disassembly View with no session reads the cursor's line of the file on display
         char path[CLI_PATH_MAX_LEN];
         unsigned long long row = 0ULL;
         const int placed =
@@ -1386,19 +1386,19 @@ int window_print_run(const GuiWindowCtx *args)
 // whether `name` is a command that the quick open reads, each with the box it opens
 int window_quick_is(const GuiWindowCtx *args)
 {
-    static const char *const s_quick_commands[] = {"palette",           "file",        "symbol", "line", "symbol-tree",
-                                                   "search-everywhere", "recent-files"};
+    static const char *const s_quick_commands[] = {
+        "palette", "file", "symbol", "line", "symbol-in-workspace", "quick-open", "quick-open-recent"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_quick_commands,
                       .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
-// Line History's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
+// Git Blame's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
 // tier, unzeroed, because it lives across frames while the switch is on, and no caller holds it. Then the key of the
 // view the history is for, empty where the next step reads it again
 CliLineHistory *g_window_line_history;
 char g_window_line_history_key[CLI_NAME_MAX_LEN];
 
-// Line History turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
+// Git Blame turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
 // fills it. 1, or 0 where the cellblock cannot meet the cell
 int window_line_history_set(const GuiWindowCtx *args)
 {
@@ -1435,7 +1435,7 @@ typedef struct
     int read;
 } WindowLineHistoryRead;
 
-// The view's whole text, as the editor holds it, read by git into Line History's history. A file that git cannot read
+// The view's whole text, as the editor holds it, read by git into Git Blame's history. A file that git cannot read
 // has none, and a notice tells why
 static void window_line_history_text(const CliEachTextLengthCfg *args)
 {
@@ -1485,7 +1485,7 @@ void window_margin_step(const GuiWindowCtx *args)
     args->window->pending = 1;
 }
 
-// Line History's history read again where the displayed view is not the one it is for
+// Git Blame's history read again where the displayed view is not the one it is for
 void window_line_history_step(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1521,13 +1521,14 @@ void window_line_history_step(const GuiWindowCtx *args)
 // page of a zip's names
 int window_file_is(const GuiWindowCtx *args)
 {
-    static const char *const s_file_commands[] = {
-        "create-file", "create-folder",      "create-repository", "open-file",
-        "open-folder", "open-folder-window", "create-project",    "retain-template",
-        "trust-tree",  "auto-save",          "auto-save-after",   "format-on-save",
-        "trim",        "final-newline",      "reload-plugins",    "environment",
-        "open-remote", "open-repository",    "add-file",          "add-folder",
-        "file-remove", "open-workspace",     "file-names"};
+    static const char *const s_file_commands[] = {"create-file",    "create-folder",   "create-repository",
+                                                  "open-file",      "open-folder",     "open-folder-window",
+                                                  "create-project", "retain-template", "manage-workspace-trust",
+                                                  "auto-save",      "auto-save-delay", "format-on-save",
+                                                  "trim",           "final-newline",   "reload-plugins",
+                                                  "environment",    "open-remote",     "open-repository",
+                                                  "add-file",       "add-folder",      "file-remove",
+                                                  "open-workspace", "file-names"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
                       .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
 }

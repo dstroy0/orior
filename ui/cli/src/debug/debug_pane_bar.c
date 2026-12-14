@@ -47,7 +47,7 @@ static const BarStep s_steps[CLI_DEBUG_STEPS] = {
     {"step-into", "Step Into", "F11, F7", BAR_PAUSED, "stepIn"},
     {"step-out", "Step Out", "Shift+F11", BAR_PAUSED, "stepOut"},
     {"step-back", "Step Back", "", BAR_BACK, "stepBack"},
-    {"reverse-continue", "Run Backward", "", BAR_BACK, "reverseContinue"},
+    {"reverse-continue", "Reverse", "", BAR_BACK, "reverseContinue"},
     {"restart-debug", "Restart", "Ctrl+Shift+F5", BAR_LAST, NULL},
     {"stop-debug", "Stop", "Shift+F5, Ctrl+F2", BAR_SESSION, NULL},
 };

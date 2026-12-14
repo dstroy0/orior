@@ -19,8 +19,8 @@
 
 // what a pixel of the main window is on, as the window sets it out. A key sent on the name's pane names the wordmark,
 // and no view takes it. In the terminal: its pane, a tab, a tab's ×, New Terminal, Split, and the panel on none of
-// these. On the status bar: the notice it shows, the Silence beside it, and Focus. In the side's pane: a row, and an
-// action of the pane's head
+// these. On the status bar: the notice it shows, the Silence beside it, and Do Not Disturb. In the side's pane: a row,
+// and an action of the pane's head
 #define CLI_HIT_NONE 0u
 #define CLI_HIT_MENU_TITLE 1u
 #define CLI_HIT_MENU_ROW 2u

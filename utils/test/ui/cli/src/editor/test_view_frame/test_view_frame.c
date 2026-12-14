@@ -1301,7 +1301,7 @@ void test_mod_l_selects_the_line_again_the_next_the_last_to_its_end(void)
     assert_at(1ULL, 0ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+L");
     assert_at(2ULL, 0ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "select-line");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-line-selection");
     assert_at(2ULL, 1ULL, 0ULL, 0ULL);
 }
 

@@ -2998,23 +2998,24 @@ static void solo_checked(void)
 static void scheme_checked(void)
 {
     const GuiColor dark_ground = s_window.palette->background_fill;
-    cli_check(asked("scheme", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
+    cli_check(asked("toggle-light-dark-themes", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
                   (s_window.palette->background_fill == gui_palette_light(dark_ground)),
               "Scheme Light shows the dark ground turned light");
-    cli_check(asked("scheme", "dark") && (s_window.palette->background_fill == dark_ground),
+    cli_check(asked("toggle-light-dark-themes", "dark") && (s_window.palette->background_fill == dark_ground),
               "and Scheme Dark turns it back");
-    cli_check(!asked("scheme", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+    cli_check(!asked("toggle-light-dark-themes", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
               "a word that names no scheme is refused, and the scheme stays");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
     cli_check(s_window.palette_own.scheme == GUI_SCHEME_DARK, "the system's light scheme waits while it is off");
-    cli_check(asked("scheme-system", "on") && s_window.scheme_follows &&
-                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Follow System Theme"),
+    cli_check(asked("auto-detect-color-scheme", "on") && s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Auto Detect Color Scheme"),
               "System Scheme follows the system's light scheme, with its check mark");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
     cli_check((s_window.palette_own.scheme == GUI_SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
               "and a change of the system's scheme shows at once");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
-    cli_check(asked("scheme", "dark") && !s_window.scheme_follows && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+    cli_check(asked("toggle-light-dark-themes", "dark") && !s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_DARK),
               "a chosen scheme turns System Scheme off");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
 }
@@ -3261,9 +3262,10 @@ static void system_title_checked(void)
 // tool view opens and closes the side_menu's tool.
 static void view_checked(void)
 {
-    cli_check(asked("whitespace", "on") && s_window.editor.whitespace && view_checked_on("Show Whitespace"),
+    cli_check(asked("render-whitespace", "on") && s_window.editor.whitespace && view_checked_on("Render Whitespace"),
               "whitespace on marks spaces and tabs and shows checked");
-    cli_check(asked("whitespace", NULL) && !s_window.editor.whitespace, "whitespace without a word turns it off");
+    cli_check(asked("render-whitespace", NULL) && !s_window.editor.whitespace,
+              "render-whitespace without a word turns it off");
     cli_check(asked("smooth-scroll", "off") && !s_window.scroll_smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");
     cli_check(asked("smooth-scroll", "on") && s_window.scroll_smooth, "and on starts it again");
@@ -3286,7 +3288,7 @@ static void view_checked(void)
         cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
     char retained_text[CLI_NAME_MAX_LEN];
     const char *const retained = cli_state_entry_value(&(CliStateEntryCfg){
-        .entries = &entries, .key = "whitespace", .out = retained_text, .capacity = sizeof(retained_text)});
+        .entries = &entries, .key = "render-whitespace", .out = retained_text, .capacity = sizeof(retained_text)});
     cli_check((retained != NULL) && same(retained, "false"), "a switch is saved as its setting");
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
     int comms = -1;
@@ -3338,9 +3340,9 @@ static void tests_menu_checked(void)
               "and on spreads them over the cores");
     cli_check(asked("parallel-tests", NULL) && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
               "and without a word turns it from where it is");
-    cli_check(asked("stop-tests", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
+    cli_check(asked("cancel-test-run", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
               "stop-tests runs with no run going on");
-    cli_check(asked("run-failed-tests", NULL), "run-failed-tests runs");
+    cli_check(asked("rerun-failed-tests", NULL), "rerun-failed-tests runs");
     EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
     (void)asked("parallel-tests", began ? "on" : "off");
     // The update of the snapshots runs on a job of the window itself. The tree has no build, and the job's notice
@@ -3771,7 +3773,7 @@ static void commands_run_checked(void)
     CliQuickView quick;
     cli_quick_view(&(CliQuickCfg){.view_out = &quick});
     cli_check(quick.open && (quick.mode == CLI_QUICK_FILES) && (quick.length == 0ULL),
-              "Ctrl+E opens Recent Files, the file box with no text, which lists the files opened last first");
+              "Ctrl+E opens Quick Open Recent, the file box with no text, which lists the files opened last first");
     key_pressed("Escape");
     cli_check(asked("servers-stop-idle", NULL), "servers-stop-idle runs");
     // A command that impero runs in its console runs on a job of the window itself. It prints on a tab of its own,
@@ -3842,7 +3844,7 @@ static void commands_run_checked(void)
                    &(CatenaFinitaCfg){.src = notice, .cap = CLI_POOL_BYTES, .other = "cannot clone", .other_cap = 12u});
     }
     cli_check(started && said, "open-repository of a folder that is no repository fails on its thread with why");
-    const int notes_asked = asked("whats-new", NULL);
+    const int notes_asked = asked("show-release-notes", NULL);
     const int notes_at = cli_view_displayed();
     char notes_path[CLI_PATH_MAX_LEN];
     cli_check(notes_asked && (notes_at >= 0) &&
@@ -4006,15 +4008,15 @@ static void file_checked(void)
     (void)row_chosen("File", "Auto Save", &item);
     cli_check(asked("auto-save", "on") && s_window.autosave && cli_menus_checked(&(CliMenusCfg){.rows = &item}),
               "auto-save on shows checked");
-    cli_check(!asked("auto-save-after", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
-              "auto-save-after without the seconds is refused and the rest is");
-    cli_check(same(s_ask.answer.text, "the window refused auto-save-after"),
+    cli_check(!asked("auto-save-delay", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
+              "auto-save-delay without the seconds is refused and the rest is");
+    cli_check(same(s_ask.answer.text, "the window refused auto-save-delay"),
               "a command of the window's that refuses its words is answered as refused");
     cli_check(!asked("no-such-command", NULL) &&
                   same(s_ask.answer.text, "no-such-command is not a command of the window's"),
               "a command the window has none of is answered as none of its");
-    cli_check(asked("auto-save-after", "3") && (s_window.autosave_ms == 3000ULL),
-              "auto-save-after sets the rest in seconds");
+    cli_check(asked("auto-save-delay", "3") && (s_window.autosave_ms == 3000ULL),
+              "auto-save-delay sets the rest in seconds");
     cli_check(asked("trim", "on") && s_window.trim, "trim on is retained");
     tabs_closed("retained.txt", "alpha  \n", NULL, NULL);
     cli_check(tab_opened("retained.txt"), "a file opens");
@@ -4079,12 +4081,12 @@ static void file_checked(void)
               "Save takes the blanks off the lines' ends and puts a line end after the last line");
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
-    (void)row_chosen("File", "Format on Save", &item);
+    (void)row_chosen("File", "Format On Save", &item);
     cli_check(asked("format-on-save", "on") && s_window.format_on_save &&
                   cli_menus_checked(&(CliMenusCfg){.rows = &item}),
               "format-on-save on shows checked");
     cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
-              "a save with Format on Save on writes a file whose language no formatter formats, tidied");
+              "a save with Format On Save on writes a file whose language no formatter formats, tidied");
     cli_check(asked("format-on-save", "off") && !s_window.format_on_save, "format-on-save off");
     cli_check(asked("trim", "off") && !s_window.trim, "trim off");
     cli_check(asked("final-newline", "off") && !s_window.final_newline, "final-newline off");
@@ -4098,7 +4100,7 @@ static void file_checked(void)
     int trusted = 0;
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
-    cli_check(asked("trust-tree", NULL) && s_window.dialog.displayed && s_window.trust_asked &&
+    cli_check(asked("manage-workspace-trust", NULL) && s_window.dialog.displayed && s_window.trust_asked &&
                   same(s_window.dialog.label[0], "Trust"),
               "trust-tree asks in the dialog");
     s_window.dialog_answer = (GuiDialogChange){GUI_DIALOG_ANSWERED, 0u};
@@ -4424,7 +4426,7 @@ static void view_thread_checked(void)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 
-// Go to Definition opens the declaration's file at its line. Find Usages lists the references by file in the
+// Go to Definition opens the declaration's file at its line. Find All References lists the references by file in the
 // References pane. Rename Symbol opens its box over the name, and Enter renames the name in every file.
 static void symbols_checked(void)
 {
@@ -4435,9 +4437,9 @@ static void symbols_checked(void)
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again");
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
-    cli_check(asked("usages", NULL) && (cli_references_rows() == 7u) &&
+    cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
                   (s_window.side_menu.displayed == (int)tool_at("references")),
-              "Find Usages lists the references by file in the References pane");
+              "Find All References lists the references by file in the References pane");
     cursor_put(3ULL, 12ULL);
     cli_check(asked("rename", NULL) && s_window.rename.open && s_window.rename.selected,
               "Rename Symbol opens its box over the name with the name selected");
@@ -4588,12 +4590,12 @@ static void hover_checked(void)
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = GUI_MOVED_INPUT(x + word.width, y));
     cli_check(!s_window.pending, "a pointer moved within the hover's word owes no frame");
-    // Quick Documentation asks the same hover at the cursor, with the pointer away from the text
+    // Show or Focus Hover asks the same hover at the cursor, with the pointer away from the text
     key_pressed("Escape");
     moved(0, 0);
     stepped();
     cursor_put(3ULL, 12ULL);
-    const int asked_doc = asked("quick-doc", NULL);
+    const int asked_doc = asked("show-or-focus-hover", NULL);
     waits = 0u;
     while ((s_window.hover.panel == NULL) && (waits < 200u))
     {
@@ -4601,16 +4603,16 @@ static void hover_checked(void)
         waits += 1u;
     }
     cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
-              "Quick Documentation brings the hover of the word at the cursor");
+              "Show or Focus Hover brings the hover of the word at the cursor");
     key_pressed("Escape");
-    // Parameter Info asks the signature of the call the cursor is in, inside its brackets. The symbols check before it
-    // can rename area to extent, and the bracket then stands two columns on
+    // Trigger Parameter Hints asks the signature of the call the cursor is in, inside its brackets. The symbols check
+    // before it can rename area to extent, and the bracket then stands two columns on
     const int renamed =
         file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n"
                                 "    return w + extent(1);\n}\n");
     cursor_put(3ULL, renamed ? 19ULL : 17ULL);
-    cli_check(asked("parameter-info", NULL) && (cli_servers_panels_signature() != NULL),
-              "Parameter Info shows the signature of the call at the cursor");
+    cli_check(asked("trigger-parameter-hints", NULL) && (cli_servers_panels_signature() != NULL),
+              "Trigger Parameter Hints shows the signature of the call at the cursor");
     key_pressed("Escape");
 }
 
@@ -4760,7 +4762,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"tool_dock", tool_dock_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
-                                       {"scheme", scheme_checked},
+                                       {"toggle-light-dark-themes", scheme_checked},
                                        {"hide_comments", hide_comments_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
