@@ -226,35 +226,51 @@ EMBED_INLINE int kcr_one_4096(const KcrProb *prob)
 #define KCR_MIX_START 22000
 #define KCR_MIX_LEARN_SHIFT 14
 
-// One token decision from three models mixed in the logistic domain: the weighted sum of their stretched
-// probabilities and a bias, squashed. After the decision, each model and the weights learn from it.
+// One token decision's mix: the three models' stretched probabilities, the squashed sum and the chance of a 0
+typedef struct
+{
+    int first;
+    int second;
+    int third;
+    int one;
+    unsigned int zero;
+} KcrMix;
+
+#define KCR_MIX_BIAS 256
+
+// The mix of three models in the logistic domain: the weighted sum of their stretched probabilities and a bias,
+// squashed. It reads the models and changes none of them.
 //
 // The four inputs stay in registers. The compiler stored them as four words and read them back as one vector.
 // The core cannot forward four narrow stores into one wide load. Thus the read stalled at each decision
-EMBED_INLINE unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit,
-                                       unsigned int role)
+EMBED_INLINE void kcr_mix_predict(const KcrModel *model, const KcrProb *token, const KcrProb *second,
+                                  const KcrProb *third, const int *weights, KcrMix *mix)
 {
-    const int first = model->stretch[kcr_one_4096(inputs[0])];
-    const int second = model->stretch[kcr_one_4096(inputs[1])];
-    const int third = model->stretch[kcr_one_4096(inputs[2])];
-    const int bias = 256;
-    const long long dot = ((long long)weights[0] * (long long)first) + ((long long)weights[1] * (long long)second) +
-                          ((long long)weights[2] * (long long)third) + ((long long)weights[3] * (long long)bias);
+    mix->first = model->stretch[kcr_one_4096(token)];
+    mix->second = model->stretch[kcr_one_4096(second)];
+    mix->third = model->stretch[kcr_one_4096(third)];
+    const long long dot = ((long long)weights[0] * (long long)mix->first) +
+                          ((long long)weights[1] * (long long)mix->second) +
+                          ((long long)weights[2] * (long long)mix->third) +
+                          ((long long)weights[3] * (long long)KCR_MIX_BIAS);
     const long long scaled = dot >> 16;
-    const int one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
-    unsigned int zero = (unsigned int)(4096 - one) << 4;
-    zero = (zero < KCR_PROB_MIN) ? KCR_PROB_MIN : ((zero > KCR_PROB_MAX) ? KCR_PROB_MAX : zero);
-    const unsigned int coded = kcr_code(range, zero, bit, role);
-    const int error = ((int)coded << 12) - one;
-    weights[0] += (first * error) >> KCR_MIX_LEARN_SHIFT;
-    weights[1] += (second * error) >> KCR_MIX_LEARN_SHIFT;
-    weights[2] += (third * error) >> KCR_MIX_LEARN_SHIFT;
-    weights[3] += (bias * error) >> KCR_MIX_LEARN_SHIFT;
-    for (unsigned int input = 0u; input < 3u; input += 1u)
-    {
-        kcr_prob_update(inputs[input], coded);
-    }
-    return coded;
+    mix->one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
+    const unsigned int zero = (unsigned int)(4096 - mix->one) << 4;
+    mix->zero = (zero < KCR_PROB_MIN) ? KCR_PROB_MIN : ((zero > KCR_PROB_MAX) ? KCR_PROB_MAX : zero);
+}
+
+// After the decision, each model and the weights learn from it
+EMBED_INLINE void kcr_mix_learn(const KcrMix *mix, KcrProb *token, KcrProb *second, KcrProb *third, int *weights,
+                                unsigned int coded)
+{
+    const int error = ((int)coded << 12) - mix->one;
+    weights[0] += (mix->first * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[1] += (mix->second * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[2] += (mix->third * error) >> KCR_MIX_LEARN_SHIFT;
+    weights[3] += (KCR_MIX_BIAS * error) >> KCR_MIX_LEARN_SHIFT;
+    kcr_prob_update(token, coded);
+    kcr_prob_update(second, coded);
+    kcr_prob_update(third, coded);
 }
 
 static void kcr_prob_reset(KcrProb *probs, unsigned long long count)
@@ -348,27 +364,45 @@ EMBED_INLINE void kcr_value_code_as(KcrRange *range, KcrModel *model, const KcrC
     KcrProb *const second_row = model->second[contexts->second];
     KcrProb *const third_row = model->third[contexts->third];
     int(*const weight_row)[KCR_MIX_INPUTS] = model->weight[class_at];
-    const unsigned int mixed = model->mix;
     unsigned int length = 0u;
-    while (length < 32u)
+    if (model->mix != 0u)
     {
-        const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
-        const unsigned int bit = (length_in > length) ? 1u : 0u;
-        unsigned int more = 0u;
-        if (mixed != 0u)
+        // The mix of step k + 1 goes before the decision of step k. It reads its own rows and weights, and the
+        // update of step k leaves them alone. Thus it is the mix that step k + 1 would take after it. A missed
+        // prediction of the decision then waits on the range alone, where it waited on the whole mix again
+        KcrMix next;
+        kcr_mix_predict(model, &token_row[0], &second_row[0], &third_row[0], weight_row[0], &next);
+        while (length < 32u)
         {
-            KcrProb *inputs[3] = {&token_row[step], &second_row[step], &third_row[step]};
-            more = kcr_bit_mixed(range, model, inputs, weight_row[step], bit, role);
+            const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
+            const unsigned int bit = (length_in > length) ? 1u : 0u;
+            const KcrMix current = next;
+            if ((step + 1u) < 32u)
+            {
+                kcr_mix_predict(model, &token_row[step + 1u], &second_row[step + 1u], &third_row[step + 1u],
+                                weight_row[step + 1u], &next);
+            }
+            const unsigned int more = kcr_code(range, current.zero, bit, role);
+            kcr_mix_learn(&current, &token_row[step], &second_row[step], &third_row[step], weight_row[step], more);
+            if (more == 0u)
+            {
+                break;
+            }
+            length += 1u;
         }
-        else
+    }
+    else
+    {
+        while (length < 32u)
         {
-            more = kcr_bit(range, &token_row[step], bit, role);
+            const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
+            const unsigned int bit = (length_in > length) ? 1u : 0u;
+            if (kcr_bit(range, &token_row[step], bit, role) == 0u)
+            {
+                break;
+            }
+            length += 1u;
         }
-        if (more == 0u)
-        {
-            break;
-        }
-        length += 1u;
     }
     if (length == 0u)
     {
