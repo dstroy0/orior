@@ -1734,6 +1734,8 @@ typedef struct
     unsigned long long mantissa_bits;
     unsigned long long even_bits;
     unsigned long long sign_bits;
+    unsigned long long even_context_bits;
+    unsigned long long sign_decisions;
     unsigned long long raw;
 } ExactDicomTotals;
 
@@ -1743,7 +1745,12 @@ typedef struct
 #define EXACT_TOKEN_STEPS (KCR_CLASSES * KCR_BUCKETS * KCR_TOKENS)
 #define EXACT_TOKEN_MANTISSAS (KCR_CLASSES * KCR_TOKENS * 3u)
 #define EXACT_TOKEN_SIGNS (KCR_CLASSES * KCR_SIGN_CONTEXTS)
-#define EXACT_TOKEN_CONTEXTS (EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + EXACT_TOKEN_SIGNS)
+// The bits that kcr codes at even odds, counted again in contexts of class, length and bit position. A count near
+// the bits themselves says they are the noise's own draw. A count under them says a model has room there
+#define EXACT_TOKEN_BIT_POSITIONS 32u
+#define EXACT_TOKEN_EVENS (KCR_CLASSES * KCR_TOKENS * EXACT_TOKEN_BIT_POSITIONS)
+#define EXACT_TOKEN_EVEN_FIRST (EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + EXACT_TOKEN_SIGNS)
+#define EXACT_TOKEN_CONTEXTS (EXACT_TOKEN_EVEN_FIRST + EXACT_TOKEN_EVENS)
 
 // Each binary context's decisions and its ones, and the bits at even odds. A context of n decisions with k ones
 // codes them in ceil(log2((n + 1)! / (k! (n - k)!))) bits by Laplace's rule: the decoder counts as it goes, and so
@@ -2041,6 +2048,13 @@ static void exact_dicom_token_visit(void *user, int *values, unsigned long long 
             tokens->decisions[context] += 1ULL;
             tokens->ones[context] += (unsigned int)((magnitude >> (length - 3u)) & 1ULL);
             tokens->even += (unsigned long long)(length - 3u);
+            const unsigned int evens =
+                EXACT_TOKEN_EVEN_FIRST + (((class_at * KCR_TOKENS) + length) * EXACT_TOKEN_BIT_POSITIONS);
+            for (unsigned int position = 0u; (position + 3u) < length; position += 1u)
+            {
+                tokens->decisions[evens + position] += 1ULL;
+                tokens->ones[evens + position] += (magnitude >> position) & 1ULL;
+            }
         }
     }
     const unsigned int sign = EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + (class_at * KCR_SIGN_CONTEXTS) + contexts->sign;
@@ -2092,23 +2106,28 @@ static int exact_dicom_tokens(ExactDicomWork *work, unsigned long long rows, uns
     if (!exact_dicom_token_part(work, 0u, EXACT_TOKEN_STEPS, &series->token_bits) ||
         !exact_dicom_token_part(work, EXACT_TOKEN_STEPS, EXACT_TOKEN_MANTISSAS, &series->mantissa_bits) ||
         !exact_dicom_token_part(work, EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS, EXACT_TOKEN_SIGNS,
-                                &series->sign_bits))
+                                &series->sign_bits) ||
+        !exact_dicom_token_part(work, EXACT_TOKEN_EVEN_FIRST, EXACT_TOKEN_EVENS, &series->even_context_bits))
     {
         return 0;
     }
     series->even_bits += tokens->even;
+    for (unsigned int sign = 0u; sign < EXACT_TOKEN_SIGNS; sign += 1u)
+    {
+        series->sign_decisions += tokens->decisions[EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + sign];
+    }
     return 1;
 }
 
 // The counted columns of a row, after its raw bytes, and the row's end
 static void exact_dicom_columns(const ExactDicomTotals *sums)
 {
-    const unsigned long long columns_out[17] = {
+    const unsigned long long columns_out[19] = {
         sums->f1.bits,       sums->f1.count_bits, sums->f2.bits,       sums->f2.count_bits, sums->heads,
         sums->code_bits,     sums->code_bytes,    sums->kcr_bytes,     sums->f3.bits,       sums->f3.count_bits,
         sums->f3_heads,      sums->f3_bits,       sums->f3_bytes,      sums->token_bits,    sums->mantissa_bits,
-        sums->even_bits,     sums->sign_bits};
-    for (unsigned int part = 0u; part < 17u; part += 1u)
+        sums->even_bits,     sums->sign_bits,     sums->even_context_bits, sums->sign_decisions};
+    for (unsigned int part = 0u; part < 19u; part += 1u)
     {
         exact_frames_say("\t");
         exact_frames_number(columns_out[part]);
@@ -2164,7 +2183,7 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         return 2;
     }
     const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
-    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, bytes};
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, bytes};
     for (unsigned long long slice = 0ULL; slice < slices; slice += 1ULL)
     {
         const unsigned char *at = &work->volume[slice * pixels * 2ULL];
@@ -2254,6 +2273,8 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
     totals->mantissa_bits += series.mantissa_bits;
     totals->even_bits += series.even_bits;
     totals->sign_bits += series.sign_bits;
+    totals->even_context_bits += series.even_context_bits;
+    totals->sign_decisions += series.sign_decisions;
     totals->raw += bytes;
     return 0;
 }
@@ -2330,7 +2351,7 @@ static int exact_frames_dicom(char **argv)
     tools.read = exact_dicom_read;
     tools.size = exact_dicom_size;
     tools.each = 0;
-    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long series = 0ULL;
     unsigned long long failed = 0ULL;
     if (status == 0)
@@ -2338,7 +2359,8 @@ static int exact_frames_dicom(char **argv)
         list[list_bytes] = '\0';
         exact_frames_say("series\tslices\trows\tcolumns\tsign\traw bytes\tF1\tF1 counts\tF2 by level\tF2 counts"
                          "\theads\tcode bits\tcode bytes\tkcr bytes\tF3 kcr contexts\tF3 counts\tF3 heads"
-                         "\tF3 code bits\tF3 code bytes\tkcr steps\tkcr mantissas\tkcr even bits\tkcr signs\n");
+                         "\tF3 code bits\tF3 code bytes\tkcr steps\tkcr mantissas\tkcr even bits\tkcr signs"
+                         "\tkcr even bits in contexts\tkcr sign decisions\n");
     }
     // a series that fails names its error and counts, and the rest still run: the totals hold the series that passed
     for (unsigned long long at = 0ULL; (status == 0) && (at < list_bytes);)
