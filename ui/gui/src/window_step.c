@@ -844,6 +844,10 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                     .glyphs = &args->window->glyphs, .palette = palette, .frame = frame,
                     .buttons = &args->window->tab_buttons, .time_ms = cli_clock_milliseconds()) != 0u) ||
         args->window->pending;
+    // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
+    // view's own caret takes it last
+    args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
+    args->window->editor.caret_color = args->window->caret_color;
     // The view over the editor drawn in its place, else the editor. The displayed file's diagnostics get a line under
     // them on the rows drawn, and the map goes beside it
     if (EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work))
@@ -1220,8 +1224,6 @@ static void window_draw_called(const GuiWindowCfg *args)
                .bounds = (GuiRect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
     // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
     // and its blink's flips draw it again alone. No caret shows while the view does not draw
-    args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
-    args->window->editor.caret_color = args->window->caret_color;
     const GuiRect caret =
         EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &args->window->editor,
                    .glyphs = &args->window->glyphs, .place = frame->editor, .scale = frame->scale);

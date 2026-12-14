@@ -1803,9 +1803,12 @@ static void window_tick_called(const GuiWindowCfg *args)
                     .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
                                        .one = args->window->busy.under_rect, .other = args->window->editor.caret_rect));
     const int alone = !args->window->pending && !moving && !crossed;
-    args->window->caret_alone = caret_changed && alone;
+    // the carets of the other cursors blink with the view's own, and the frame draws them whole
+    const int others = (args->window->editor.frame != NULL) && (args->window->editor.frame->others != 0u);
+    args->window->caret_alone = caret_changed && alone && !others;
     args->window->busy_alone = busy_stepped && alone;
-    args->window->pending = args->window->pending || ((caret_changed || busy_stepped) && !alone);
+    args->window->pending =
+        args->window->pending || ((caret_changed || busy_stepped) && !alone) || (caret_changed && others);
 }
 
 void gui_window_tick(const GuiWindowCfg *args)

@@ -3121,6 +3121,15 @@ static void cursors_checked(void)
     cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
                   (editor_frame()->others == 2u),
               "Add Cursor Below twice gives two cursors beside the view's own");
+    // the second half of a blink after the input rest, where the caret hides
+    stepped();
+    s_window.pending = 0;
+    g_test_clock_ms =
+        s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
+    EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
+    g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+    cli_check(s_window.pending && !s_window.caret_alone,
+              "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
     typed("X");
     (void)asked("save", NULL);
     cli_check(file_reads("cursors.txt", "aXbc\naXbd\naXbe\n"), "text typed goes in at each cursor");

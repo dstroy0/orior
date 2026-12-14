@@ -1802,7 +1802,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
     }
-    // the caret of each cursor of the view beside its own, as the caret of its own, under the sticky rows
+    // the caret of each cursor of the view beside its own, at the ink of the blink of its own, under the sticky rows
+    const GuiColor others_ink =
+        EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette, .text_color = args->editor->caret_color);
     for (unsigned int each = 0u; each < args->editor->frame->others; each += 1u)
     {
         GuiRect at;
@@ -1817,7 +1819,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
             EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
                        .rect =
                            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bar, .other = text_clip),
-                       .color = args->palette->caret);
+                       .color = others_ink);
         }
     }
     // The sticky rows pinned over the rows at the editor's top. Each is on the widget's ground with its number and its
