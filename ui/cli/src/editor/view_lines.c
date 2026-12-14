@@ -744,6 +744,71 @@ unsigned long long view_col_at(const ViewCtx *args)
     return length;
 }
 
+int view_wrapping(const ViewCtx *args)
+{
+    return g_view_word_wrap && (args->view_read->columns != 0u) && !args->view_read->paged;
+}
+
+// The cells a wrapped row holds: the view's columns less one, which leaves a cell for the cursor at a row's end
+EMBED_INLINE unsigned long long view_wrap_width(const ViewCtx *args)
+{
+    return (args->view_read->columns > 1u) ? args->view_read->columns - 1ULL : 1ULL;
+}
+
+unsigned int view_wrap(const ViewCtx *args)
+{
+    ViewWrapRow *const rows = args->wrap_out;
+    const unsigned long long length = view_length(args);
+    rows[0] = (ViewWrapRow){0ULL, 0ULL, length};
+    if (!EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view))
+    {
+        return 1u;
+    }
+    const unsigned long long width = EMBED_CALL(view_wrap_width, ViewCtx, .view_read = args->view);
+    const unsigned int tab = EMBED_CALL(view_tab, ViewCtx, .view_read = args->view);
+    ViewCellPosition position = {0ULL, 0ULL, 0u, 0};
+    unsigned int count = 1u;
+    // the column after the last blank of the row, and the cells before it, 0 where the row holds no blank yet
+    unsigned long long blank = 0ULL;
+    unsigned long long blank_skip = 0ULL;
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+    {
+        const unsigned long long before = position.cell;
+        const unsigned int unit = EMBED_CALL(view_unit, ViewCtx, .view = args->view, .line = args->line, .col = at);
+        EMBED_CALL(view_cell_position_increment, ViewCtx, .view_read = args->view, .view = args->view,
+                   .line = args->line, .col = at, .position = &position, .tab = tab, .unit = unit);
+        // A unit past the row's cells ends the row after its last blank, else before the unit. A word wider than a
+        // row ends a second time before the unit
+        while ((position.cell - rows[count - 1u].skip > width) && (at > rows[count - 1u].from) &&
+               (count < CLI_VIEW_WRAP_ROWS))
+        {
+            const int after_blank = (blank > rows[count - 1u].from) && (blank <= at);
+            const ViewWrapRow next =
+                after_blank ? (ViewWrapRow){blank, blank_skip, length} : (ViewWrapRow){at, before, length};
+            rows[count - 1u].to = next.from;
+            rows[count] = next;
+            count += 1u;
+            blank = 0ULL;
+        }
+        if ((unit == ' ') || (unit == '\t'))
+        {
+            blank = at + 1ULL;
+            blank_skip = position.cell;
+        }
+    }
+    return count;
+}
+
+unsigned int view_wrap_row_of(const ViewCtx *args)
+{
+    unsigned int row = 0u;
+    while ((row + 1u < args->count_u32) && (args->wrap_out[row + 1u].from <= args->col))
+    {
+        row += 1u;
+    }
+    return row;
+}
+
 // The column widths measured over the line `line`. Each column's measured width becomes the max of its value and the
 // width of every field in that column. The column count becomes the max of its value and the line's field count
 EMBED_INLINE void view_column_line_measure(const ViewCtx *args)
@@ -1044,6 +1109,11 @@ int view_select(const ViewCtx *args)
 EMBED_INLINE void view_follow_across(const ViewCtx *args)
 {
     CliView *const view = args->view;
+    if (EMBED_CALL(view_wrapping, ViewCtx, .view_read = view))
+    {
+        view->left = 0ULL;
+        return;
+    }
     if (view->columns == 0u)
     {
         return;
@@ -1060,6 +1130,42 @@ EMBED_INLINE void view_follow_across(const ViewCtx *args)
     }
 }
 
+// The top moved down a line at a time, while the row of the cursor is past the rows the view shows. The rows count each
+// row that a line wraps to
+EMBED_INLINE void view_follow_wrapped(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned long long rows = (view->rows != 0u) ? view->rows : 1u;
+    ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
+    // the rows from the top's first row to the cursor's row, as far as the rows the view shows and one past them
+    unsigned long long before = 0ULL;
+    for (unsigned long long at = view->top; (at < view->cursor.line) && (before <= rows);)
+    {
+        before += EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = at, .wrap_out = wrapped);
+        const unsigned long long next = EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = at, .count = 1ULL);
+        if (next <= at)
+        {
+            break;
+        }
+        at = next;
+    }
+    const unsigned int count =
+        EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = view->cursor.line, .wrap_out = wrapped);
+    unsigned long long row = before + EMBED_CALL(view_wrap_row_of, ViewCtx, .wrap_out = wrapped, .count_u32 = count,
+                                                 .col = view->cursor.col);
+    while ((row >= rows) && (view->top < view->cursor.line))
+    {
+        row -= EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = view->top, .wrap_out = wrapped);
+        const unsigned long long next =
+            EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
+        if (next <= view->top)
+        {
+            break;
+        }
+        view->top = next;
+    }
+}
+
 void view_follow(const ViewCtx *args)
 {
     EMBED_CALL(view_follow_across, ViewCtx, .view = args->view);
@@ -1069,6 +1175,10 @@ void view_follow(const ViewCtx *args)
     {
         args->view->top =
             EMBED_CALL(view_displayed_up, ViewCtx, .view_read = args->view, .line = args->view->cursor.line);
+    }
+    else if (EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view))
+    {
+        EMBED_CALL(view_follow_wrapped, ViewCtx, .view = args->view);
     }
     else if (EMBED_CALL(view_rows_to, ViewCtx, .view_read = args->view, .top = args->view->top,
                         .line = args->view->cursor.line, .max = rows) >= rows)
@@ -1096,9 +1206,82 @@ void view_move(const ViewCtx *args)
     view_follow(args);
 }
 
+// The place a row up, or where `forward` a row down, from `place` where the view wraps its lines. The place is at the
+// cells into its row that the view saves as its goal. A row that its line goes on past ends before its last unit. At
+// the text's first or last row, the row stays
+EMBED_INLINE CliPosition view_wrapped_step(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
+    unsigned long long line = args->place.line;
+    unsigned int count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+    unsigned int row =
+        EMBED_CALL(view_wrap_row_of, ViewCtx, .wrap_out = wrapped, .count_u32 = count, .col = args->place.col);
+    if (!args->forward && (row > 0u))
+    {
+        row -= 1u;
+    }
+    else if (args->forward && (row + 1u < count))
+    {
+        row += 1u;
+    }
+    else
+    {
+        const unsigned long long next =
+            args->forward ? EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = line, .count = 1ULL)
+                          : EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = line, .count = 1ULL);
+        if (next != line)
+        {
+            line = next;
+            count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+            row = args->forward ? 0u : count - 1u;
+        }
+    }
+    const ViewWrapRow *const one = &wrapped[row];
+    unsigned long long col =
+        EMBED_CALL(view_col_at, ViewCtx, .view = view, .line = line, .cell = one->skip + view->goal);
+    col = (col < one->from) ? one->from : col;
+    if ((row + 1u < count) && (col >= one->to))
+    {
+        col = (one->to > one->from) ? one->to - 1ULL : one->from;
+    }
+    return (CliPosition){line, col};
+}
+
+// the cursor moved `by` rows up or down where the view wraps its lines, at the cells into its row that it saves
+EMBED_INLINE void view_wrapped_vertical(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    if (!view->goal_saved)
+    {
+        ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
+        const unsigned int count =
+            EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = view->cursor.line, .wrap_out = wrapped);
+        const unsigned int row =
+            EMBED_CALL(view_wrap_row_of, ViewCtx, .wrap_out = wrapped, .count_u32 = count, .col = view->cursor.col);
+        view->goal =
+            EMBED_CALL(view_cell_get, ViewCtx, .view = view, .line = view->cursor.line, .col = view->cursor.col) -
+            wrapped[row].skip;
+        view->goal_saved = 1;
+    }
+    // a move's count is not negative either way
+    const unsigned long long steps = (args->by < 0LL) ? (unsigned long long)(-args->by) : (unsigned long long)args->by;
+    CliPosition place = view->cursor;
+    for (unsigned long long step = 0ULL; step < steps; step += 1ULL)
+    {
+        place = EMBED_CALL(view_wrapped_step, ViewCtx, .view = view, .place = place, .forward = args->by > 0LL);
+    }
+    EMBED_CALL(view_move, ViewCtx, .view = view, .place = place, .extend = args->extend, .saved = 1);
+}
+
 // the cursor moved `by` lines displayed up or down, in the column it saves
 void view_vertical(const ViewCtx *args)
 {
+    if (EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view))
+    {
+        EMBED_CALL(view_wrapped_vertical, ViewCtx, .view = args->view, .by = args->by, .extend = args->extend);
+        return;
+    }
     if (!args->view->goal_saved)
     {
         // a cursor past its line's end keeps that cell as its goal

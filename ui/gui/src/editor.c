@@ -452,10 +452,13 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     }
     if (*row < (unsigned long long)(frame->count - start))
     {
+        // a wrapped row's cells count from its line's start, past the cells of the rows before it
         const CliViewFrameRow *const stored = &frame->row[start + *row];
         EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor_read, .line_line_pointer = stored,
                    .steps_out = &s_place_steps);
-        *column = EMBED_CALL(font_line.hit, FontLineCfg, .line = &s_place_steps, .shown = shown, .right = right);
+        // the cells before a row are far inside what a long long represents
+        *column = EMBED_CALL(font_line.hit, FontLineCfg, .line = &s_place_steps,
+                             .shown = shown + (long long)stored->skip, .right = right);
         *column = EMBED_CALL(editor_hint_column, EditorCtx, .editor = args->editor_read, .line_line_pointer = stored,
                              .col = *column);
     }
@@ -626,6 +629,12 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
     }
     for (unsigned int at = start; at < frame->count; at += 1u)
     {
+        // Where the view wraps its lines, the place is on the last row of its line that starts at or before it
+        while ((frame->row[at].number == args->line) && (at + 1u < frame->count) &&
+               (frame->row[at + 1u].number == args->line) && (frame->row[at + 1u].from <= args->col))
+        {
+            at += 1u;
+        }
         if (frame->row[at].number == args->line)
         {
             // The row's count is far inside what an int represents. The frame's first row is `scroll_y` pixels
@@ -646,7 +655,9 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
                 .cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor_read,
                                    .line_line_pointer = &frame->row[at], .col = args->col) +
                         args->past);
-            const int found = (int)arith_round_f32(text_x + ((float)edge * args->cell));
+            // a wrapped row is drawn moved left by the cells of its line before it
+            const int found =
+                (int)arith_round_f32(text_x + ((float)(edge - (long long)frame->row[at].skip) * args->cell));
             // A place the view has slid past, left of the text's edge or past the editor's right edge, is out of
             // view. A clamped place is at the edge it is past
             const int right = args->place.x + args->place.width;
@@ -1409,6 +1420,9 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                    .raster = raster, .palette = args->palette, .row_rect = args->row_rect, .text_x = args->text_x,
                    .cell = args->cell, .boxed = 0, .scale = args->scale, .clip = args->clip, .steps = steps);
     }
+    // The number, Git Blame's column and the gutter's marks go on a line's first row alone. The rows that a wrapped
+    // line goes on to have none
+    const int first = stored_line->from == 0ULL;
     char digits[24];
     VerbaLinea number = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&number, line + 1ULL, 1u);
@@ -1417,12 +1431,16 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                    .size = args->size, .text = digits, .length = number.at);
     EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
                .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)args->numbers_right - number_width,
-               .y = args->y, .text = digits, .length = number.at, .color = args->palette->number, .clip = args->place);
-    EMBED_CALL(editor_history_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = args->glyphs,
-               .palette = args->palette, .line = line, .size = args->size, .cell = args->cell, .y = args->y,
-               .scale = args->scale, .place = args->place);
+               .y = args->y, .text = digits, .length = first ? number.at : 0ULL, .color = args->palette->number,
+               .clip = args->place);
+    if (first)
+    {
+        EMBED_CALL(editor_history_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = args->glyphs,
+                   .palette = args->palette, .line = line, .size = args->size, .cell = args->cell, .y = args->y,
+                   .scale = args->scale, .place = args->place);
+    }
     // a breakpoint's dot before the number, in the error's color
-    if ((args->editor->path != NULL) &&
+    if (first && (args->editor->path != NULL) &&
         EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = args->editor->path, .line = (unsigned int)line))
     {
         const int side = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT,
@@ -1437,7 +1455,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     }
     // A bookmark's ribbon in the gutter's space before the numbers, in the signal's color. It takes the middle half of
     // that space, and the row's height less a quarter
-    if ((args->editor->path != NULL) &&
+    if (first && (args->editor->path != NULL) &&
         EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = args->editor->path, .line = (unsigned int)line))
     {
         const int before =
@@ -1451,7 +1469,7 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                                       .other = args->place),
                    .color = args->palette->signal);
     }
-    if (folded)
+    if (folded && first)
     {
         EMBED_CALL(editor_fold_mark, EditorCtx, .raster = raster,
                    .x_i32 = args->numbers_right +
@@ -1726,10 +1744,11 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .y = args->place.y + (row * line_height) - scroll_y + baseline,
                    .row_rect = (GuiRect){text_clip.x, args->place.y + (row * line_height) - scroll_y, text_clip.width,
                                          line_height},
-                   .text_x = text_x, .cell = cell, .size = size, .scale = scale, .clip = text_clip,
-                   .numbers_right = numbers_right, .line_height = line_height, .selected = selected,
-                   .selected_from = selected_from, .selected_to = selected_to, .marks = marks, .marks_from = marks_from,
-                   .marks_count = marks_count, .plugin_marks = plugin_marks, .plugin_marked = plugin_marked);
+                   .text_x = text_x - ((float)args->editor->frame->row[at].skip * cell), .cell = cell, .size = size,
+                   .scale = scale, .clip = text_clip, .numbers_right = numbers_right, .line_height = line_height,
+                   .selected = selected, .selected_from = selected_from, .selected_to = selected_to, .marks = marks,
+                   .marks_from = marks_from, .marks_count = marks_count, .plugin_marks = plugin_marks,
+                   .plugin_marked = plugin_marked);
     }
     g_platform_guard->buf_release(plugin_marks, g_cli_views_owner);
     g_platform_guard->buf_release(marks, g_cli_views_owner);

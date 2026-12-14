@@ -209,13 +209,28 @@ typedef struct
     char group[CLI_VIEW_GROUP];
     int folded;
 } CliView;
-// The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how many
+// The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
+// many. Where the view wraps its lines, each row's unit column of its line that it starts at, the cells before that,
+// and the unit column that it ends before. Those three are NULL where it does not
 typedef struct
 {
     unsigned long long *number;
     const char **text;
     unsigned long long count;
+    unsigned long long *from;
+    unsigned long long *skip;
+    unsigned long long *to;
 } CliViewRows;
+// One row of a line that the view wraps: the unit column it starts at, the cells of the line before it, and the unit
+// column it ends before
+typedef struct
+{
+    unsigned long long from;
+    unsigned long long skip;
+    unsigned long long to;
+} ViewWrapRow;
+// the rows that one line wraps to at max. The last of them holds the rest of a line that needs more
+#define CLI_VIEW_WRAP_ROWS 256u
 // A fold of the text that opens on one of a frame's rows: its first line, and the last it hides. Last, whether it
 // shows the line it closes on
 typedef struct
@@ -394,6 +409,7 @@ typedef struct
     unsigned int states;
     unsigned long long reach;
     unsigned long long *capacity_pointer;
+    ViewWrapRow *wrap_out;
 } ViewCtx;
 // The matches as a search finds them, in a temporary cell of the max. Each is a line, a from and a to column, and then
 // how many
@@ -414,6 +430,7 @@ extern const CarcerMovableEntry *g_views;
 extern int g_view_sticky;
 extern int g_view_past_ends;
 extern int g_view_comments_hidden;
+extern int g_view_word_wrap;
 extern const CliViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
 
@@ -442,6 +459,13 @@ unsigned int view_tab(const ViewCtx *args);
 unsigned long long view_column_width(const ViewCtx *args);
 unsigned long long view_cell_get(const ViewCtx *args);
 unsigned long long view_col_at(const ViewCtx *args);
+// Whether the view `view` wraps its lines: Word Wrap is on, the view knows its columns, and its text is not paged.
+// Then the rows that the line `line` wraps to, into `wrap_out`, CLI_VIEW_WRAP_ROWS of them at max. A row ends after the
+// last blank that fits it, else before the first unit that does not fit. Where the view does not wrap, the one row is
+// the whole line. Returns how many, 1 at the least. Then the place among them of the row that holds the column `col`
+int view_wrapping(const ViewCtx *args);
+unsigned int view_wrap(const ViewCtx *args);
+unsigned int view_wrap_row_of(const ViewCtx *args);
 void view_column_width_update(const ViewCtx *args);
 void view_column_measure_all(const ViewCtx *args);
 const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args);

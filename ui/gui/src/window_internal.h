@@ -116,6 +116,8 @@
 #define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
 // the View menu's switch of the lines of a comment alone, as a setting
 #define GUI_WINDOW_HIDE_COMMENTS_KEY "hide-comments"
+// the View menu's switch of the rows that a line wider than the editor takes, as a setting
+#define GUI_WINDOW_WORD_WRAP_KEY "word-wrap"
 // the View menu's switch of the colors of bracket pairs by their depth, as a setting
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the View menu's switch of the bar's tools, as a setting

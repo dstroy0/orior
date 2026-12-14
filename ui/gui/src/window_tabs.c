@@ -1028,6 +1028,10 @@ int window_item_checked(const CliItem *item)
     {
         return cli_view_comments_hidden();
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_WORD_WRAP_KEY))
+    {
+        return cli_view_word_wrap();
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
     {
         return cli_view_beside() >= 0;

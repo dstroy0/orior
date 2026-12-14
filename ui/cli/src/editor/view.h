@@ -104,13 +104,16 @@ typedef struct
     CliPosition to;
 } CliViewInput;
 
-// A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Last, its
-// length, cut at the view's columns
+// A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its
+// length, cut at the view's columns. Last, where the view wraps its lines, the unit column of the line that the row
+// starts at and the cells of the line before it. Both are 0 for the first row of a line
 typedef struct
 {
     unsigned long long number;
     unsigned long long text;
     unsigned long long length;
+    unsigned long long from;
+    unsigned long long skip;
 } CliViewFrameRow;
 
 // A fold that opens on a row: that line, the last it hides, and whether it shows the line it closes on. Then whether
@@ -152,6 +155,10 @@ typedef struct
 // column. Each row holds its line from its start through the view's last column. Thus every column stays the file's
 // own, and the window draws the row moved left by `left` cells. `widest` is the max cells of any line the view showed,
 // the grid's width as the view knows it.
+//
+// Where the view wraps its lines, `left` is 0 and a line takes a row for each part of it that fits the view's columns.
+// Each of those rows holds its line from its start through the row's last unit. The window draws it moved left by the
+// row's `skip` cells.
 //
 // After the `count` rows on display come `stickies` sticky rows, the head lines of the regions the first line under
 // them is inside, outermost first. Each has its text and runs as the rows on display have theirs. The window pins them
@@ -348,6 +355,10 @@ void cli_view_past_ends_set(const CliViewAtCfg *args);
 // line of a comment and blanks alone leaves the view, as the lines of a closed fold do. The cursor's line stays
 int cli_view_comments_hidden(void);
 void cli_view_comments_hidden_set(const CliViewAtCfg *args);
+// Whether Word Wrap is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a line
+// wider than the view's columns takes more than one row, and the view does not slide across. A paged text does not wrap
+int cli_view_word_wrap(void);
+void cli_view_word_wrap_set(const CliViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
 unsigned long long cli_view_fill(void);
 void cli_view_fill_set(const CliViewAtCfg *args);

@@ -60,6 +60,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "flick-scroll",
                                                   "past-ends",
                                                   GUI_WINDOW_HIDE_COMMENTS_KEY,
+                                                  GUI_WINDOW_WORD_WRAP_KEY,
                                                   "render-whitespace",
                                                   "auto-collapse",
                                                   "rulers",
@@ -455,6 +456,16 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_HIDE_COMMENTS_KEY,
                    .value = on ? "true" : "false");
         // the lines on display change, and the views build their frames again
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_WORD_WRAP_KEY))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_view_word_wrap());
+        cli_view_word_wrap_set(&(CliViewAtCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_WORD_WRAP_KEY, .value = on ? "true" : "false");
+        // the rows on display change, and the views build their frames again
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }

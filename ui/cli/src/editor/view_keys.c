@@ -929,8 +929,12 @@ EMBED_INLINE void view_key_page(const ViewCtx *args)
     const unsigned long long by = rows - 1u;
     EMBED_CALL(view_vertical, ViewCtx, .view = view, .by = args->forward ? (long long)by : -(long long)by,
                .extend = args->shift);
-    view->top = args->forward ? EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = by)
-                              : EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = by);
+    // a view that wraps its lines counts rows that are not lines, and the follow places its top
+    if (!EMBED_CALL(view_wrapping, ViewCtx, .view_read = view))
+    {
+        view->top = args->forward ? EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = by)
+                                  : EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = by);
+    }
     EMBED_CALL(view_follow, ViewCtx, .view = view);
 }
 
@@ -1205,12 +1209,48 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
 // The pointer taken. A press puts the cursor at its cell, a second press takes the word, and a third the line. A drag
 // grows the selection. A press in the gutter opens the fold closed on its row's line, or closes the one the text folds
 // there
+// The place under the row `row` and the cell `column` of the input, where the view wraps its lines. The rows count from
+// the top's first row, a row for each part of a line. A press past a row's end that its line goes on past is at the
+// row's last unit
+EMBED_INLINE CliPosition view_point_wrapped(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
+    unsigned long long line = view->top;
+    unsigned long long row = args->input->row;
+    unsigned int count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+    while (row >= count)
+    {
+        const unsigned long long next = EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = line, .count = 1ULL);
+        if (next <= line)
+        {
+            row = count - 1u;
+            break;
+        }
+        row -= count;
+        line = next;
+        count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+    }
+    // the row is below the count of the line's rows here
+    const ViewWrapRow *const one = &wrapped[row];
+    unsigned long long col = EMBED_CALL(view_col_at, ViewCtx, .view = view, .line = line, .cell = args->input->column);
+    col = (col < one->from) ? one->from : col;
+    if ((row + 1ULL < count) && (col >= one->to))
+    {
+        col = (one->to > one->from) ? one->to - 1ULL : one->from;
+    }
+    return (CliPosition){line, col};
+}
+
 EMBED_INLINE void view_point(const ViewCtx *args)
 {
-    const unsigned long long line =
+    const unsigned long long down =
         EMBED_CALL(view_down, ViewCtx, .view_read = args->view, .line = args->view->top, .count = args->input->row);
-    const CliPosition place = {
-        line, EMBED_CALL(view_col_at, ViewCtx, .view = args->view, .line = line, .cell = args->input->column)};
+    const CliPosition place = EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view)
+                                  ? EMBED_CALL(view_point_wrapped, ViewCtx, .view = args->view, .input = args->input)
+                                  : (CliPosition){down, EMBED_CALL(view_col_at, ViewCtx, .view = args->view,
+                                                                   .line = down, .cell = args->input->column)};
+    const unsigned long long line = place.line;
     if (args->input->pointer == CLI_VIEW_POINTER_UP)
     {
         return;
@@ -1417,8 +1457,12 @@ int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_SLIDE: {
-        // the first cell column goes no further than the widest line's last columns fill the view
-        const unsigned long long max = (view->widest > view->columns) ? view->widest - view->columns : 0ULL;
+        // The first cell column goes no further than the widest line's last columns fill the view. A view that wraps
+        // its lines does not slide
+        const unsigned long long max =
+            ((view->widest > view->columns) && !EMBED_CALL(view_wrapping, ViewCtx, .view_read = view))
+                ? view->widest - view->columns
+                : 0ULL;
         view->left = (args->input->column < max) ? args->input->column : max;
         break;
     }

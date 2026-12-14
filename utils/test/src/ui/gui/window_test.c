@@ -3065,6 +3065,41 @@ static void hide_comments_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// `word-wrap` puts a line wider than the editor on more than one row. Each row after the first starts after a blank,
+// and Down moves the cursor to the next row of the same line. Off puts each line on one row again, and the setting
+// goes into the state
+static void word_wrap_checked(void)
+{
+    char text[512];
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    for (unsigned int word = 0u; word < 80u; word += 1u)
+    {
+        mmgr_line_put(&line, "word ");
+    }
+    mmgr_line_put(&line, "\nend\n");
+    (void)mmgr_line_finish(&line);
+    tabs_closed("wrapped.txt", text, NULL, NULL);
+    cli_check(tab_opened("wrapped.txt"), "a file with a line of 400 characters opens");
+    cursor_put(0ULL, 0ULL);
+    cli_check(asked("word-wrap", "on") && checks_on("word-wrap"), "word-wrap on turns it on");
+    stepped_for(300ULL);
+    const CliViewFrame *frame = editor_frame();
+    const int wrapped = (frame != NULL) && (frame->count > 2u) && (frame->row[0].number == 0ULL) &&
+                        (frame->row[1].number == 0ULL) && (frame->row[1].from != 0ULL) &&
+                        ((frame->row[1].from % 5ULL) == 0ULL) && (frame->row[1].skip == frame->row[1].from) &&
+                        (frame->left == 0ULL);
+    cli_check(wrapped, "the long line takes more than one row, and its second row starts after a blank");
+    const unsigned long long second = wrapped ? frame->row[1].from : 0ULL;
+    key_pressed("Down");
+    frame = editor_frame();
+    cli_check((frame != NULL) && (frame->cursor.line == 0ULL) && (frame->cursor.col == second),
+              "Down moves the cursor to the start of the line's next row");
+    cli_check(asked("word-wrap", NULL) && !checks_on("word-wrap") && rows_are(" 0 1 2"),
+              "word-wrap with no word turns it off, and each line takes one row again");
+    cli_check(state_saved("word-wrap", "false"), "the switch is saved as its setting");
+    (void)asked("close-all", NULL);
+}
+
 // whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
 static int hints_came(unsigned int count)
 {
@@ -4792,6 +4827,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"slow_plugin", slow_plugin_checked},
                                        {"toggle-light-dark-themes", scheme_checked},
                                        {"hide_comments", hide_comments_checked},
+                                       {"word_wrap", word_wrap_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
