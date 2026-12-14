@@ -116,11 +116,11 @@ EMBED_INLINE void kcr_prob_update(KcrProb *prob, unsigned int coded)
 }
 
 // One binary decision at the chance `zero` of a 0, in 1/65536: encoded from `bit`, or decoded and returned
-EMBED_INLINE unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit)
+EMBED_INLINE unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit, unsigned int role)
 {
     const unsigned int bound = (range->range >> 16) * zero;
     unsigned int coded = bit;
-    if (range->role == KCR_ROLE_ENCODE)
+    if (role == KCR_ROLE_ENCODE)
     {
         if (bit == 0u)
         {
@@ -160,17 +160,17 @@ EMBED_INLINE unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned 
 }
 
 // One binary decision by one probability. Both roles adapt it alike. Thus the decoder's model follows the encoder's
-EMBED_INLINE unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit)
+EMBED_INLINE unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit, unsigned int role)
 {
-    const unsigned int coded = kcr_code(range, kcr_prob_zero(prob), bit);
+    const unsigned int coded = kcr_code(range, kcr_prob_zero(prob), bit, role);
     kcr_prob_update(prob, coded);
     return coded;
 }
 
 // A bit at even odds: no model learns a low mantissa bit, which carries the noise's own draw
-static unsigned int kcr_bit_even(KcrRange *range, unsigned int bit)
+EMBED_INLINE unsigned int kcr_bit_even(KcrRange *range, unsigned int bit, unsigned int role)
 {
-    return kcr_code(range, KCR_PROB_HALF, bit);
+    return kcr_code(range, KCR_PROB_HALF, bit, role);
 }
 
 // The logistic squash, 1 / (1 + e^-x), with x in 1/256 and the answer in 1/4096: 33 points 128 apart, read between
@@ -231,7 +231,8 @@ EMBED_INLINE int kcr_one_4096(const KcrProb *prob)
 //
 // The four inputs stay in registers. The compiler stored them as four words and read them back as one vector.
 // The core cannot forward four narrow stores into one wide load. Thus the read stalled at each decision
-EMBED_INLINE unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit)
+EMBED_INLINE unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit,
+                                       unsigned int role)
 {
     const int first = model->stretch[kcr_one_4096(inputs[0])];
     const int second = model->stretch[kcr_one_4096(inputs[1])];
@@ -243,7 +244,7 @@ EMBED_INLINE unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrPro
     const int one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
     unsigned int zero = (unsigned int)(4096 - one) << 4;
     zero = (zero < KCR_PROB_MIN) ? KCR_PROB_MIN : ((zero > KCR_PROB_MAX) ? KCR_PROB_MAX : zero);
-    const unsigned int coded = kcr_code(range, zero, bit);
+    const unsigned int coded = kcr_code(range, zero, bit, role);
     const int error = ((int)coded << 12) - one;
     weights[0] += (first * error) >> KCR_MIX_LEARN_SHIFT;
     weights[1] += (second * error) >> KCR_MIX_LEARN_SHIFT;
@@ -333,12 +334,13 @@ unsigned int kcr_lengths_context(int west, int north)
     return (((west_length < cap) ? west_length : cap) * KCR_LENGTH_CAP) + ((north_length < cap) ? north_length : cap);
 }
 
-// One value. Its bit length goes in unary, each step a decision of its own. The two mantissa bits under the leading
-// one take models, and the rest go at even odds. The sign goes last
-void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *contexts, int *value)
+// One value in one role. Its bit length goes in unary, each step a decision of its own. The two mantissa bits under
+// the leading one take models, and the rest go at even odds. The sign goes last
+EMBED_INLINE void kcr_value_code_as(KcrRange *range, KcrModel *model, const KcrContexts *contexts, int *value,
+                                    unsigned int role)
 {
     const unsigned int class_at = contexts->class_at;
-    const unsigned long long magnitude = (range->role == KCR_ROLE_ENCODE) ? kcr_magnitude(*value) : 0ULL;
+    const unsigned long long magnitude = (role == KCR_ROLE_ENCODE) ? kcr_magnitude(*value) : 0ULL;
     const unsigned int length_in = kcr_bit_length(magnitude);
     // Each model's row of steps for this value, taken once. The loop then indexes each row by the step alone. A full
     // index of each table at each step took a fifth of the coder's instructions
@@ -356,11 +358,11 @@ void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *context
         if (mixed != 0u)
         {
             KcrProb *inputs[3] = {&token_row[step], &second_row[step], &third_row[step]};
-            more = kcr_bit_mixed(range, model, inputs, weight_row[step], bit);
+            more = kcr_bit_mixed(range, model, inputs, weight_row[step], bit, role);
         }
         else
         {
-            more = kcr_bit(range, &token_row[step], bit);
+            more = kcr_bit(range, &token_row[step], bit, role);
         }
         if (more == 0u)
         {
@@ -380,20 +382,34 @@ void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *context
         unsigned int bit = 0u;
         if (position == (length - 1u))
         {
-            bit = kcr_bit(range, &model->mantissa[class_at][length][0], bit_in);
+            bit = kcr_bit(range, &model->mantissa[class_at][length][0], bit_in, role);
         }
         else if (position == (length - 2u))
         {
-            bit = kcr_bit(range, &model->mantissa[class_at][length][1u + (unsigned int)(decoded & 1ULL)], bit_in);
+            bit = kcr_bit(range, &model->mantissa[class_at][length][1u + (unsigned int)(decoded & 1ULL)], bit_in, role);
         }
         else
         {
-            bit = kcr_bit_even(range, bit_in);
+            bit = kcr_bit_even(range, bit_in, role);
         }
         decoded = (decoded << 1) | bit;
     }
     const unsigned int negative = kcr_bit(range, &model->sign[class_at][contexts->sign],
-                                          (range->role == KCR_ROLE_ENCODE) ? ((*value < 0) ? 1u : 0u) : 0u);
+                                          (role == KCR_ROLE_ENCODE) ? ((*value < 0) ? 1u : 0u) : 0u, role);
     // the sign goes on in 64 bits: INT_MIN's magnitude, 2^31, is no int, and C defines no negation of it as an int
     *value = (int)((negative != 0u) ? -(long long)decoded : (long long)decoded);
+}
+
+// The role is a constant in each copy of the value's code. Thus the encoder and the decoder each compile without the
+// other's branches, where a test of the role at each decision cost both
+void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *contexts, int *value)
+{
+    if (range->role == KCR_ROLE_ENCODE)
+    {
+        kcr_value_code_as(range, model, contexts, value, KCR_ROLE_ENCODE);
+    }
+    else
+    {
+        kcr_value_code_as(range, model, contexts, value, KCR_ROLE_DECODE);
+    }
 }
