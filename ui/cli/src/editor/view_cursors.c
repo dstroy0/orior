@@ -414,6 +414,7 @@ void view_cursors_none(const ViewCtx *args)
 {
     args->view->others_count = 0u;
     args->view->occurrences_word = 0;
+    EMBED_CALL(view_cursors_grown_dropped, ViewCtx, .view = args->view);
 }
 
 void view_cursors_step_put(const ViewCtx *args)
@@ -514,6 +515,139 @@ int view_cursor_pointed(const ViewCtx *args)
     (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
     g_platform_guard->buf_release(cursors, g_cli_views_owner);
     return 1;
+}
+
+// whether the `count` cursors of `cursors` and of `others` have the same places and anchors, one by one
+EMBED_INLINE int view_cursors_same(const CliViewCursor *cursors, const CliViewCursor *others, unsigned int count)
+{
+    int same = 1;
+    for (unsigned int at = 0u; same && (at < count); at += 1u)
+    {
+        same = (cursors[at].cursor.line == others[at].cursor.line) &&
+               (cursors[at].cursor.col == others[at].cursor.col) &&
+               (cursors[at].anchor.line == others[at].anchor.line) && (cursors[at].anchor.col == others[at].anchor.col);
+    }
+    return same;
+}
+
+void view_cursors_grown_dropped(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    for (unsigned int at = 0u; at < view->grown_sets_count; at += 1u)
+    {
+        (void)g_platform_guard->movable_buf_release(view->grown_sets[at], g_cli_views_owner);
+        view->grown_sets[at] = NULL;
+    }
+    view->grown_sets_count = 0u;
+}
+
+// Whether the view's cursors are those that the last step of Expand Selection made, read into `cursors`, which holds
+// as many as the view has
+EMBED_INLINE int view_cursors_grown_still(const ViewCtx *args)
+{
+    const CliView *const view = args->view;
+    const unsigned int count = view->others_count + 1u;
+    const unsigned int top = view->grown_sets_count - 1u;
+    if ((view->grown_sets_count == 0u) || (view->grown_sets_after[top] != count))
+    {
+        return 0;
+    }
+    CliViewCursor *const after =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliViewCursor), g_cli_views_owner);
+    if (after == NULL)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = view->grown_sets[top],
+                            .offset = (unsigned long long)view->grown_sets_before[top] * sizeof(CliViewCursor),
+                            .dst = after,
+                            .bytes = (unsigned long long)count * sizeof(CliViewCursor)});
+    const int still = view_cursors_same(after, args->cursors, count);
+    g_platform_guard->buf_release(after, g_cli_views_owner);
+    return still;
+}
+
+int view_cursors_grown(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned int before = view->others_count + 1u;
+    CliViewCursor *const kept = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 0ULL);
+    if (kept == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    // a step on top of steps that made other cursors starts the steps again
+    if (!EMBED_CALL(view_cursors_grown_still, ViewCtx, .view = view, .cursors = kept))
+    {
+        EMBED_CALL(view_cursors_grown_dropped, ViewCtx, .view = view);
+    }
+    const int taken = EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .run = args->run, .runs = CLI_VIEW_RUNS_EACH,
+                                 .err_msg = args->err_msg);
+    const unsigned int after = view->others_count + 1u;
+    CliViewCursor *const made = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 0ULL);
+    const int moved = (made != NULL) && ((after != before) || !view_cursors_same(kept, made, before));
+    const unsigned long long bytes = (unsigned long long)(before + after) * sizeof(CliViewCursor);
+    const CarcerMovableEntry *const cell = moved ? g_platform_guard->movable_buf_alloc(bytes, g_cli_views_owner) : NULL;
+    if (cell != NULL)
+    {
+        // the oldest step goes where the steps are full
+        if (view->grown_sets_count == CLI_VIEW_GROWN)
+        {
+            (void)g_platform_guard->movable_buf_release(view->grown_sets[0], g_cli_views_owner);
+            for (unsigned int at = 1u; at < CLI_VIEW_GROWN; at += 1u)
+            {
+                view->grown_sets[at - 1u] = view->grown_sets[at];
+                view->grown_sets_before[at - 1u] = view->grown_sets_before[at];
+                view->grown_sets_after[at - 1u] = view->grown_sets_after[at];
+            }
+            view->grown_sets_count -= 1u;
+        }
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = cell, .src = kept, .bytes = (unsigned long long)before * sizeof(CliViewCursor)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = (unsigned long long)before * sizeof(CliViewCursor),
+                                .src = made,
+                                .bytes = (unsigned long long)after * sizeof(CliViewCursor)});
+        view->grown_sets[view->grown_sets_count] = cell;
+        view->grown_sets_before[view->grown_sets_count] = before;
+        view->grown_sets_after[view->grown_sets_count] = after;
+        view->grown_sets_count += 1u;
+    }
+    g_platform_guard->buf_release(made, g_cli_views_owner);
+    g_platform_guard->buf_release(kept, g_cli_views_owner);
+    return taken;
+}
+
+void view_cursors_shrunk(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    CliViewCursor *const current = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 0ULL);
+    const int still =
+        (current != NULL) && EMBED_CALL(view_cursors_grown_still, ViewCtx, .view = view, .cursors = current);
+    g_platform_guard->buf_release(current, g_cli_views_owner);
+    if (!still)
+    {
+        EMBED_CALL(view_cursors_grown_dropped, ViewCtx, .view = view);
+        return;
+    }
+    const unsigned int top = view->grown_sets_count - 1u;
+    const unsigned int before = view->grown_sets_before[top];
+    CliViewCursor *const put =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)before * sizeof(CliViewCursor), g_cli_views_owner);
+    if (put != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = view->grown_sets[top], .dst = put, .bytes = (unsigned long long)before * sizeof(CliViewCursor)});
+        (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = put, .count_u32 = before);
+        view_follow(args);
+    }
+    g_platform_guard->buf_release(put, g_cli_views_owner);
+    (void)g_platform_guard->movable_buf_release(view->grown_sets[top], g_cli_views_owner);
+    view->grown_sets[top] = NULL;
+    view->grown_sets_count = top;
 }
 
 int view_cursor_placed(const ViewCtx *args)

@@ -505,12 +505,14 @@ EMBED_INLINE int view_still_grow(const ViewCtx *args)
            (args->view_read->anchor.col == args->view_read->grown_anchor.col);
 }
 
-// The selection grown to the least span the tree reads off the text that holds it and is more than it. The selection
-// it grew from stays for Shrink Selection. A paged text is not in memory whole, and has no spans to grow through
-static int view_selection_grow(const ViewCtx *args)
+// The selection grown to the least span the tree reads off the text that holds it and is more than it, with whether it
+// grew into `any`. A paged text is not in memory whole, and has no spans to grow through. Returns 1, or 0 with why
+// given
+static int view_selection_spread(const ViewCtx *args)
 {
     ViewGrowRead grow = {args->view, {0ULL, 0ULL}, {0ULL, 0ULL}, {0}, args->err_msg, 1};
     grow.span.found = 0;
+    *args->any = 0;
     EMBED_CALL(view_selection, ViewCtx, .view_read = args->view, .from_pointer = &grow.from, .to_pointer = &grow.to);
     if (args->view->paged || !EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->view->key,
                                          .each = view_grow_spans, .context = &grow))
@@ -524,8 +526,39 @@ static int view_selection_grow(const ViewCtx *args)
     const CliViewSpan span = grow.span;
     if (span.found)
     {
-        args->view->grown_count =
-            EMBED_CALL(view_still_grow, ViewCtx, .view_read = args->view) ? args->view->grown_count : 0u;
+        *args->any = 1;
+        args->view->anchor = (CliPosition){span.from.line, span.from.col};
+        EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = (CliPosition){span.to.line, span.to.col},
+                   .extend = 1, .saved = 0);
+    }
+    return 1;
+}
+
+// Expand Selection at one cursor of a view that holds more than one
+static int view_selection_spread_one(const ViewCtx *args)
+{
+    int grew = 0;
+    return EMBED_CALL(view_selection_spread, ViewCtx, .view = args->view, .any = &grew, .err_msg = args->err_msg);
+}
+
+// The selection grown by view_selection_spread. The selection it grew from stays for Shrink Selection. A view that
+// holds more than one cursor grows the selection of each, and keeps the cursors of each step
+static int view_selection_grow(const ViewCtx *args)
+{
+    if (args->view->others_count != 0u)
+    {
+        return EMBED_CALL(view_cursors_grown, ViewCtx, .view = args->view, .run = view_selection_spread_one,
+                          .err_msg = args->err_msg);
+    }
+    const int still = EMBED_CALL(view_still_grow, ViewCtx, .view_read = args->view);
+    const CliPosition cursor = args->view->cursor;
+    const CliPosition anchor = args->view->anchor;
+    int grew = 0;
+    const int taken =
+        EMBED_CALL(view_selection_spread, ViewCtx, .view = args->view, .any = &grew, .err_msg = args->err_msg);
+    if (grew)
+    {
+        args->view->grown_count = still ? args->view->grown_count : 0u;
         if (args->view->grown_count == CLI_VIEW_GROWN)
         {
             for (unsigned int at = 1u; at < CLI_VIEW_GROWN; at += 1u)
@@ -535,22 +568,24 @@ static int view_selection_grow(const ViewCtx *args)
             }
             args->view->grown_count -= 1u;
         }
-        args->view->grown[args->view->grown_count][0] = args->view->cursor;
-        args->view->grown[args->view->grown_count][1] = args->view->anchor;
+        args->view->grown[args->view->grown_count][0] = cursor;
+        args->view->grown[args->view->grown_count][1] = anchor;
         args->view->grown_count += 1u;
-        args->view->anchor = (CliPosition){span.from.line, span.from.col};
-        EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = (CliPosition){span.to.line, span.to.col},
-                   .extend = 1, .saved = 0);
         args->view->grown_cursor = args->view->cursor;
         args->view->grown_anchor = args->view->anchor;
     }
-    return 1;
+    return taken;
 }
 
-// the last step Expand Selection took taken back, where the selection is still the one it made
+// The last step Expand Selection took taken back, where the selection is still the one it made. A view that holds more
+// than one cursor puts back the cursors before its last step
 EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 {
-    if (EMBED_CALL(view_still_grow, ViewCtx, .view_read = args->view))
+    if (args->view->others_count != 0u)
+    {
+        EMBED_CALL(view_cursors_shrunk, ViewCtx, .view = args->view);
+    }
+    else if (EMBED_CALL(view_still_grow, ViewCtx, .view_read = args->view))
     {
         args->view->grown_count -= 1u;
         args->view->anchor = args->view->grown[args->view->grown_count][1];
@@ -573,8 +608,8 @@ static const char *const s_view_commands[] = {
 #define VIEW_COMMANDS (sizeof(s_view_commands) / sizeof(s_view_commands[0]))
 
 // How each name of s_view_commands runs at the cursors of a view, at the same place: the CLI_VIEW_RUNS bits, or 0 where
-// it runs once for the whole view. The commands that add cursors, fold, or grow and shrink the selection by the steps
-// of the view's own run once
+// it runs once for the whole view. The commands that add cursors or fold run once. Expand and Shrink Selection run
+// once, and they grow or shrink the selection at each cursor with the steps of all the cursors
 #define VIEW_RUNS_LINE_EDIT (CLI_VIEW_RUNS_EACH | CLI_VIEW_RUNS_LINES)
 static const unsigned char s_view_command_runs[] = {0u,
                                                     CLI_VIEW_RUNS_EACH,

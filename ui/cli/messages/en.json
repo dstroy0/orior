@@ -1362,6 +1362,7 @@
     "menu.selection.column-mode": "Column Selection Mode",
     "menu.selection.copy-line-down": "Copy Line Down",
     "menu.selection.copy-line-up": "Copy Line Up",
+    "menu.selection.cursor": "cursor.N",
     "menu.selection.cursor-above": "Add Cursor Above",
     "menu.selection.cursor-below": "Add Cursor Below",
     "menu.selection.expand-line-selection": "Expand Line Selection",

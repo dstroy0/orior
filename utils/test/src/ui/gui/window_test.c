@@ -3229,6 +3229,27 @@ static void cursors_checked(void)
               "cursor.N past one beyond the last cursor is refused");
     (void)asked("close-all", NULL);
 
+    tabs_closed("grow.c", "int a = (1 + 2);\nint b = (3 + 4);\n", NULL, NULL);
+    cli_check(tab_opened("grow.c") && (row_runs_waited(2u, 3000ULL) > 0u), "a C file of two lines opens, colored");
+    cursor_put(0ULL, 9ULL);
+    cli_check(asked_words("cursor", (const char *const[]){"1", "2:10"}, 2u) && ((placed = editor_frame()) != NULL) &&
+                  (placed->others == 1u) && (placed->other[0].cursor.line == 1ULL) &&
+                  (placed->other[0].cursor.col == 9ULL),
+              "cursor with a number and a place, as the palette runs it, puts that cursor");
+    cli_check(asked("expand-selection", NULL) && ((placed = editor_frame()) != NULL) && (placed->others == 1u) &&
+                  ((placed->anchor.col != placed->cursor.col) || (placed->anchor.line != placed->cursor.line)) &&
+                  ((placed->other[0].anchor.col != placed->other[0].cursor.col) ||
+                   (placed->other[0].anchor.line != placed->other[0].cursor.line)),
+              "Expand Selection grows the selection at each cursor");
+    (void)asked("expand-selection", NULL);
+    (void)asked("shrink-selection", NULL);
+    cli_check(asked("shrink-selection", NULL) && ((placed = editor_frame()) != NULL) && (placed->others == 1u) &&
+                  (placed->cursor.line == 0ULL) && (placed->cursor.col == 9ULL) && (placed->anchor.col == 9ULL) &&
+                  (placed->other[0].cursor.line == 1ULL) && (placed->other[0].cursor.col == 9ULL) &&
+                  (placed->other[0].anchor.col == 9ULL),
+              "Shrink Selection takes each step back at each cursor, to the cursors before the first");
+    (void)asked("close-all", NULL);
+
     tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
     cli_check(tab_opened("words.txt"), "a file of words opens");
     cursor_put(0ULL, 1ULL);

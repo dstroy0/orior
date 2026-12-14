@@ -210,6 +210,12 @@ typedef struct
     unsigned int grown_count;
     CliPosition grown_cursor;
     CliPosition grown_anchor;
+    // Expand Selection's steps at more than one cursor, the last on top. Each is a movable cell of the cursors before
+    // the step and then those after it, the view's own first in each, with the count of each
+    const CarcerMovableEntry *grown_sets[CLI_VIEW_GROWN];
+    unsigned int grown_sets_before[CLI_VIEW_GROWN];
+    unsigned int grown_sets_after[CLI_VIEW_GROWN];
+    unsigned int grown_sets_count;
     CliIndent indent;
     unsigned int table;
     unsigned int table_quote;
@@ -596,6 +602,12 @@ int view_occurrence_next(const ViewCtx *args);
 int view_occurrences_all(const ViewCtx *args);
 int view_cursor_pointed(const ViewCtx *args);
 int view_cursor_placed(const ViewCtx *args);
+// Expand Selection at each cursor, each selection grown by `run`, and the cursors before and after kept as a step:
+// 1, or 0 with why given. Then Shrink Selection at each cursor: the cursors before the last step put back, where the
+// cursors are still those that it made. Last, the steps let go
+int view_cursors_grown(const ViewCtx *args);
+void view_cursors_shrunk(const ViewCtx *args);
+void view_cursors_grown_dropped(const ViewCtx *args);
 // The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
 // of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
 // cell is there. The caller gives it back

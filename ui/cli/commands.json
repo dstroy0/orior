@@ -149,6 +149,7 @@
         { "label": "menu.selection.cursor-below", "command": "cursor-below", "keys": "Ctrl+Alt+Down", "needs": "editor" },
         { "label": "menu.selection.next-occurrence", "command": "next-occurrence", "keys": "Ctrl+D", "needs": "editor" },
         { "label": "menu.selection.all-occurrences", "command": "all-occurrences", "keys": "Ctrl+Shift+L", "needs": "editor" },
+        { "label": "menu.selection.cursor", "command": "cursor", "args": "<number> <line>:<col>[-<line>:<col>]", "needs": "editor" },
         { "label": "menu.selection.expand-selection", "command": "expand-selection", "keys": "Shift+Alt+Right", "needs": "editor" },
         { "label": "menu.selection.shrink-selection", "command": "shrink-selection", "keys": "Shift+Alt+Left", "needs": "editor" },
         { "label": "menu.selection.column-mode", "command": "column-mode", "args": "[on|off]", "checks": "column-mode" }

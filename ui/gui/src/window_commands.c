@@ -606,13 +606,12 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
-// The number N of the name `cursor.N` into `number_out`, a cursor of the view: 1, or 0 where `name` is no such name or
-// N is past CLI_VIEW_CURSORS
-static int window_cursor_named(const char *name, unsigned int *number_out)
+// The number of a cursor of the view from the text `name` past its first `head` bytes, into `number_out`: 1, or 0
+// where the rest of the text is no number or the number is past CLI_VIEW_CURSORS
+static int window_cursor_number(const char *name, unsigned long long head, unsigned int *number_out)
 {
-    const unsigned long long head = sizeof("cursor.") - 1ULL;
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
-    if ((size <= head) || !cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "cursor.", .cap = size}))
+    if (size <= head)
     {
         return 0;
     }
@@ -626,6 +625,14 @@ static int window_cursor_named(const char *name, unsigned int *number_out)
     // the number is no more than CLI_VIEW_CURSORS, which an unsigned int counts
     *number_out = (unsigned int)number;
     return 1;
+}
+
+// The number N of the name `cursor.N` into `number_out`, a cursor of the view: 1, or 0 where `name` is no such name or
+// N is past CLI_VIEW_CURSORS
+static int window_cursor_named(const char *name, unsigned int *number_out)
+{
+    return cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "cursor.", .cap = CLI_NAME_MAX_LEN}) &&
+           window_cursor_number(name, sizeof("cursor.") - 1ULL, number_out);
 }
 
 // The place `<line>:<col>` of `text` at `at`, each counted from 1 as Go to Line counts them, into `place_out` counted
@@ -1421,16 +1428,20 @@ int window_command_run(const GuiWindowCtx *args)
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
     }
-    else if (window_cursor_named(name, &cursor_number))
+    else if (window_cursor_named(name, &cursor_number) ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
     {
-        // `cursor.N <line>:<col>[-<line>:<col>]` puts the view's cursor N there, its anchor at the first place where
-        // two come. Cursor 0 is the view's own, and a number one past the last adds a cursor
+        // `cursor.N <line>:<col>[-<line>:<col>]`, or `cursor N` and the place, puts the view's cursor N there, its
+        // anchor at the first place where two come. Cursor 0 is the view's own, and a number one past the last adds a
+        // cursor
         part = "view";
+        const int named = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor");
+        const unsigned int words = named ? 2u : 1u;
         CliPosition anchor = {0ULL, 0ULL};
         CliPosition place = {0ULL, 0ULL};
-        ran = (args->count == 1u) && (window->editor.frame != NULL) &&
-              (cursor_number <= window->editor.frame->others + 1u) &&
-              window_cursor_places(args->words[0], &anchor, &place);
+        ran = (args->count == words) && (!named || window_cursor_number(args->words[0], 0ULL, &cursor_number)) &&
+              (window->editor.frame != NULL) && (cursor_number <= window->editor.frame->others + 1u) &&
+              window_cursor_places(args->words[words - 1u], &anchor, &place);
         if (ran)
         {
             const CliViewInput put = {.type = CLI_VIEW_CURSOR, .row = cursor_number, .from = anchor, .to = place};

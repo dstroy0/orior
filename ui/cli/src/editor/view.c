@@ -209,6 +209,7 @@ static void view_cells_released(const ViewCtx *args)
     (void)g_platform_guard->movable_buf_release(args->view->others, g_cli_views_owner);
     args->view->others = NULL;
     args->view->others_count = 0u;
+    EMBED_CALL(view_cursors_grown_dropped, ViewCtx, .view = args->view);
     args->view->frame = NULL;
     args->view->frame_bytes = 0ULL;
     args->view->frame_capacity = 0ULL;
