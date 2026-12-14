@@ -1482,40 +1482,47 @@ void view_search(const ViewCtx *args)
     (void)mmgr_line_finish(&line);
     g_platform_guard->buf_release(units, g_cli_views_owner);
     const CliDocNeedle needle = {query, args->view->find_regex, args->view->find_case, args->view->find_word};
-    char error_text[256];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    // The matches written as text, a paged text's through the pages and a text in the store by the store. They read
-    // back into a temporary cell of the max, then go into the view's matches cell, taken once at max
-    const unsigned long long capacity = CLI_VIEW_MATCHES * 24ULL;
-    char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_cli_views_owner);
+    // The matches read into a temporary cell of the max, then put into the view's matches cell, taken once at max
     ViewMatchesFound found = {NULL, 0ULL};
-    found.match = (cell != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_VIEW_MATCHES * sizeof(*found.match),
-                                                                         g_cli_views_owner)
-                                 : NULL;
-    if (found.match != NULL)
+    found.match = g_platform_guard->temporary_buf_alloc(CLI_VIEW_MATCHES * sizeof(*found.match), g_cli_views_owner);
+    if ((found.match != NULL) &&
+        EMBED_CALL(view_matches_find, ViewCtx, .view_read = args->view, .needle = &needle, .found = &found) &&
+        (found.count != 0ULL) && view_cell_taken(&args->view->match, CLI_VIEW_MATCHES * sizeof(*found.match)))
     {
-        VerbaLinea out = {cell, capacity, 0ULL};
-        const int written =
-            args->view->paged
-                ? EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = args->view->key,
-                             .needle = &needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why)
-                : EMBED_CALL(cli_document_out_needle.find, CliDocumentOutNeedleCfg, .key = args->view->key,
-                             .needle = &needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why);
-        if (written && mmgr_line_ok(&out))
-        {
-            EMBED_CALL(view_matches_read, ViewCtx, .found = &found, .text = cell, .size = out.at);
-        }
-        if ((found.count != 0ULL) && view_cell_taken(&args->view->match, CLI_VIEW_MATCHES * sizeof(*found.match)))
-        {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = args->view->match, .src = found.match, .bytes = found.count * sizeof(*found.match)});
-            args->view->matches = found.count;
-        }
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = args->view->match, .src = found.match, .bytes = found.count * sizeof(*found.match)});
+        args->view->matches = found.count;
     }
     g_platform_guard->buf_release(found.match, g_cli_views_owner);
-    g_platform_guard->buf_release(cell, g_cli_views_owner);
     g_platform_guard->buf_release(query, g_cli_views_owner);
     view_current_settle(args);
+}
+
+int view_matches_find(const ViewCtx *args)
+{
+    // The matches written as text, a paged text's through the pages and a text in the store by the store. They read
+    // back into `found`
+    const unsigned long long capacity = CLI_VIEW_MATCHES * 24ULL;
+    char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_cli_views_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    char error_text[256];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea out = {cell, capacity, 0ULL};
+    const int written =
+        args->view_read->paged
+            ? EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = args->view_read->key,
+                         .needle = args->needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why)
+            : EMBED_CALL(cli_document_out_needle.find, CliDocumentOutNeedleCfg, .key = args->view_read->key,
+                         .needle = args->needle, .max = CLI_VIEW_MATCHES, .out = &out, .err_msg = &why);
+    if (written && mmgr_line_ok(&out))
+    {
+        EMBED_CALL(view_matches_read, ViewCtx, .found = args->found, .text = cell, .size = out.at);
+    }
+    g_platform_guard->buf_release(cell, g_cli_views_owner);
+    return 1;
 }
 
 // The match a step from the selection, selected as the current one. A step forward takes the first that starts after

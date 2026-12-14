@@ -129,6 +129,13 @@ typedef struct
     unsigned long long closer_length;
 } CliViewFrameFold;
 
+// A cursor of the view beside its own, as a frame shows it: its place and its anchor
+typedef struct
+{
+    CliPosition cursor;
+    CliPosition anchor;
+} CliViewFrameCursor;
+
 // Find as a frame shows it: whether its bar is open and the keys are its own. Then its query, `query_length` bytes,
 // and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole words. Last, how many
 // matches there are and the current one, -1 for none
@@ -173,7 +180,10 @@ typedef struct
 // A column's width is the max width of its fields, or the width a CLI_VIEW_COLUMN input set. A file that is not a
 // table has `table` 0 and a column count of 0. `colors_serial` is the text's colors serial, read before the rows'
 // runs. A frame with the same serial as an earlier one has the same colors. `cursor_past` is the cells that the cursor
-// stands past its line's end, 0 where it stands in the text
+// stands past its line's end, 0 where it stands in the text.
+//
+// `others` is how many cursors of the view beside its own have a selection or a place on the frame's rows, and
+// `other` lists them
 typedef struct
 {
     unsigned int colors_serial;
@@ -199,6 +209,8 @@ typedef struct
     unsigned int table;
     unsigned int table_quote;
     unsigned int column_count;
+    unsigned int others;
+    CliViewFrameCursor *other;
     CliViewFrameRow *row;
     CliViewFrameFold *fold;
     unsigned long long (*match)[3];

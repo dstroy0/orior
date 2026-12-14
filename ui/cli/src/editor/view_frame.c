@@ -690,7 +690,8 @@ EMBED_INLINE int view_frame_cell_written(const ViewCtx *args)
                           (unsigned long long)((const unsigned char *)(const void *)frame->match - base),
                           (unsigned long long)((const unsigned char *)(const void *)frame->column_offset - base),
                           (unsigned long long)((const unsigned char *)(const void *)frame->find.query - base),
-                          (unsigned long long)((const unsigned char *)(const void *)frame->bytes - base)};
+                          (unsigned long long)((const unsigned char *)(const void *)frame->bytes - base),
+                          (unsigned long long)((const unsigned char *)(const void *)frame->other - base)};
     return 1;
 }
 
@@ -772,12 +773,15 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // the column widths updated from the rows before the view computes any cell index; one column offset per column
     EMBED_CALL(view_column_width_update, ViewCtx, .view = view, .displayed = &displayed);
     const unsigned long long column_count = (view->table != 0u) ? view->column_count + 1ULL : 0ULL;
+    // the cursors beside the view's own that have a place or a selection on the rows' lines
+    const unsigned int others =
+        EMBED_CALL(view_cursors_frame, ViewCtx, .view_read = view, .first = from, .last = to, .frame = NULL);
     // The view builds the frame in a cell of this call, and then keeps it in its movable cell. It reuses that cell
     // where the frame fits, and takes a larger one where it does not
     const unsigned long long frame_bytes =
         sizeof(CliViewFrame) + ((displayed.count + stickies) * sizeof(CliViewFrameRow)) +
         (folds.count * sizeof(CliViewFrameFold)) + (matches_max * 3ULL * sizeof(unsigned long long)) +
-        (column_count * sizeof(unsigned long long)) + query_bytes + text_bytes;
+        (column_count * sizeof(unsigned long long)) + (others * sizeof(CliViewFrameCursor)) + query_bytes + text_bytes;
     CliViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_cli_views_owner);
     if (frame == NULL)
     {
@@ -789,7 +793,10 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     frame->fold = (CliViewFrameFold *)(void *)(frame->row + displayed.count + stickies);
     frame->match = (unsigned long long (*)[3])(void *)(frame->fold + folds.count);
     frame->column_offset = (unsigned long long *)(void *)(frame->match + matches_max);
-    frame->find.query = (char *)(void *)(frame->column_offset + column_count);
+    frame->other = (CliViewFrameCursor *)(void *)(frame->column_offset + column_count);
+    frame->others =
+        EMBED_CALL(view_cursors_frame, ViewCtx, .view_read = view, .first = from, .last = to, .frame = frame);
+    frame->find.query = (char *)(void *)(frame->other + others);
     frame->bytes = frame->find.query + query_bytes;
     // The table's characters and column offsets. The field at column index `k` begins at the cell offset
     // `column_offset[k]`. That is the sum of the previous offset, the previous column's width and one cell for the
@@ -990,6 +997,7 @@ static const CliViewFrame *cli_view_frame_read_run(const CliViewAtCfg *args)
     frame->column_offset = (unsigned long long *)(void *)(base + layout->column_offset);
     frame->find.query = (char *)(base + layout->query);
     frame->bytes = (char *)(base + layout->bytes);
+    frame->other = (CliViewFrameCursor *)(void *)(base + layout->other);
     return frame;
 }
 

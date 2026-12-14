@@ -563,10 +563,12 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 // The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
 // its branch there, and each branch there has its name here
 static const char *const s_view_commands[] = {
-    "bracket",          "comment",        "copy-line-down",   "copy-line-up",   "expand-line-selection",
-    "expand-selection", "fill-paragraph", "fold-all",         "join-lines",     "lower-case",
-    "move-line-down",   "move-line-up",   "shrink-selection", "sort-ascending", "sort-descending",
-    "title-case",       "unfold-all",     "unique-lines",     "upper-case"};
+    "all-occurrences",  "bracket",        "comment",         "copy-line-down",
+    "copy-line-up",     "cursor-above",   "cursor-below",    "expand-line-selection",
+    "expand-selection", "fill-paragraph", "fold-all",        "join-lines",
+    "lower-case",       "move-line-down", "move-line-up",    "next-occurrence",
+    "shrink-selection", "sort-ascending", "sort-descending", "title-case",
+    "unfold-all",       "unique-lines",   "upper-case"};
 
 int cli_view_command_known(const CliViewAtCfg *args)
 {
@@ -688,6 +690,22 @@ static int view_command_run(const ViewCtx *args)
     {
         view_folds_none(args);
     }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-above") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-below"))
+    {
+        *reserved =
+            EMBED_CALL(view_cursors_add, ViewCtx, .view = args->view,
+                       .forward = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-below"),
+                       .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "next-occurrence"))
+    {
+        *reserved = EMBED_CALL(view_occurrence_next, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "all-occurrences"))
+    {
+        *reserved = EMBED_CALL(view_occurrences_all, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
     else
     {
         return 0;
@@ -696,8 +714,8 @@ static int view_command_run(const ViewCtx *args)
 }
 
 // An Up or Down arrow with Mod or Alt down, taken. With Mod alone, the view scrolls a line, and the cursor stays. With
-// Alt alone, the selection's lines move a line, or with Shift they copy. With both, nothing happens, as they add a
-// cursor, which the view does not have
+// Alt alone, the selection's lines move a line, or with Shift they copy. With both, a cursor comes a line up or down
+// from each cursor
 EMBED_INLINE void view_vertical_key(const ViewCtx *args)
 {
     CliView *const view = args->view;
@@ -706,6 +724,10 @@ EMBED_INLINE void view_vertical_key(const ViewCtx *args)
     {
         view->top = up ? EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL)
                        : EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
+    }
+    else if (args->mod && args->alt && !args->shift)
+    {
+        *args->reserved = EMBED_CALL(view_cursors_add, ViewCtx, .view = view, .forward = !up, .err_msg = args->err_msg);
     }
     else if (args->alt && !args->mod)
     {
@@ -773,6 +795,16 @@ EMBED_INLINE int view_mod_line_key(const ViewCtx *args)
     if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "J"))
     {
         *reserved = view_lines_join(args);
+        return 1;
+    }
+    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "D"))
+    {
+        *reserved = EMBED_CALL(view_occurrence_next, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+        return 1;
+    }
+    if (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "L"))
+    {
+        *reserved = EMBED_CALL(view_occurrences_all, ViewCtx, .view = args->view, .err_msg = args->err_msg);
         return 1;
     }
     if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "/"))
@@ -1426,6 +1458,53 @@ EMBED_INLINE int view_past_key(const ViewCtx *args)
     return 1;
 }
 
+// The key or the text of the input `input` taken at the view's cursor, as one cursor of a view that holds more
+static int view_input_one(const ViewCtx *args)
+{
+    if (args->input->type == CLI_VIEW_TEXT)
+    {
+        return EMBED_CALL(view_input_text, ViewCtx, .view = args->view, .input = args->input, .err_msg = args->err_msg);
+    }
+    return EMBED_CALL(view_on_key, ViewCtx, .view = args->view, .supplied = args->input->name,
+                      .err_msg = args->err_msg);
+}
+
+// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it: text
+// typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
+EMBED_INLINE int view_input_each(const ViewCtx *args)
+{
+    if (args->view_read->find_open && args->view_read->find_focus)
+    {
+        return 0;
+    }
+    if (args->input->type == CLI_VIEW_TEXT)
+    {
+        return 1;
+    }
+    if (args->input->type != CLI_VIEW_KEY)
+    {
+        return 0;
+    }
+    int mod = 0;
+    int shift = 0;
+    int alt = 0;
+    const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->input->name, .mod_pointer = &mod,
+                                        .shift_pointer = &shift, .alt_pointer = &alt);
+    const int across = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Left") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Right") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Home") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "End") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Delete");
+    const int down = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Up") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Down") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageUp") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageDown");
+    const int line = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Enter") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Tab");
+    return !alt && (across || (down && !mod) || (line && !mod && !shift));
+}
+
 // The input taken by the view `view`, a copy of the record, which the caller writes back. Returns 1 where the view
 // keeps the input for itself, 0 where it does not or an edit failed with why into `err_msg`
 int view_input_taken(const ViewCtx *args)
@@ -1433,9 +1512,31 @@ int view_input_taken(const ViewCtx *args)
     CliView *const view = args->view;
     int reserved = 1;
     EMBED_CALL(view_folds_refresh, ViewCtx, .view = view);
+    // A press in the text, or a place put, leaves the view's own cursor alone. Escape lets the cursors beside it go,
+    // and does no more. Text and the keys of one cursor run at each cursor
+    const int pressed = (args->input->type == CLI_VIEW_POINTER) && (args->input->pointer == CLI_VIEW_POINTER_DOWN) &&
+                        !args->input->gutter;
+    if (pressed || (args->input->type == CLI_VIEW_POSITION))
+    {
+        EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
+    }
+    const int several = view->others_count != 0u;
+    const int each = several && EMBED_CALL(view_input_each, ViewCtx, .view_read = view, .input = args->input);
     switch (args->input->type)
     {
     case CLI_VIEW_KEY: {
+        if (several && !(view->find_open && view->find_focus) &&
+            EMBED_CALL(view_by_name, ViewCtx, .name = args->input->name, .required = "Escape"))
+        {
+            EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
+            break;
+        }
+        if (each)
+        {
+            reserved = EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .input = args->input, .run = view_input_one,
+                                  .err_msg = args->err_msg);
+            break;
+        }
         if (EMBED_CALL(view_past_key, ViewCtx, .view = view, .name = args->input->name))
         {
             break;
@@ -1445,7 +1546,10 @@ int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_TEXT: {
-        reserved = EMBED_CALL(view_input_text, ViewCtx, .view = view, .input = args->input, .err_msg = args->err_msg);
+        reserved =
+            each ? EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .input = args->input, .run = view_input_one,
+                              .err_msg = args->err_msg)
+                 : EMBED_CALL(view_input_text, ViewCtx, .view = view, .input = args->input, .err_msg = args->err_msg);
         break;
     }
     case CLI_VIEW_POINTER: {
@@ -1543,6 +1647,11 @@ int view_input_taken(const ViewCtx *args)
     if (!view->goal_saved)
     {
         view->past = 0ULL;
+    }
+    // the view's own cursor, moved at it alone, made one with the cursors beside it that it now overlaps
+    if (several && !each)
+    {
+        EMBED_CALL(view_cursors_merged, ViewCtx, .view = view);
     }
     // a paged text's pages learn where the view is, and cache the lines about it
     if (view->paged)

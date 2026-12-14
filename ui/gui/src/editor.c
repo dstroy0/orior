@@ -1331,6 +1331,40 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
                .color = args->palette->selection, .from = start_cell, .to = end_cell);
 }
 
+// The selection of each cursor of the view beside its own, the span of it that `line` holds, on the ground of the
+// selection. The row `row_rect` of `line` has its stored row at `stored_line`, its text from `text_x` with cells
+// `cell` wide, inside `clip`
+EMBED_INLINE void editor_others_draw(const EditorCtx *args)
+{
+    const CliViewFrame *const frame = args->editor->frame;
+    const unsigned long long line = args->line;
+    for (unsigned int each = 0u; each < frame->others; each += 1u)
+    {
+        const CliViewFrameCursor *const one = &frame->other[each];
+        const int anchored = (one->anchor.line < one->cursor.line) ||
+                             ((one->anchor.line == one->cursor.line) && (one->anchor.col < one->cursor.col));
+        const CliPosition from = anchored ? one->anchor : one->cursor;
+        const CliPosition to = anchored ? one->cursor : one->anchor;
+        if (((from.line == to.line) && (from.col == to.col)) || (line < from.line) || (line > to.line))
+        {
+            continue;
+        }
+        const unsigned long long start_cell = (line == from.line)
+                                                  ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                               .line_line_pointer = args->stored_line, .col = from.col)
+                                                  : 0ULL;
+        const unsigned long long end_cell = (line == to.line)
+                                                ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                             .line_line_pointer = args->stored_line, .col = to.col)
+                                                : EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                             .line_line_pointer = args->stored_line, .col = ~0ULL) +
+                                                      1ULL;
+        EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = args->raster,
+                   .row_rect = args->row_rect, .text_x = args->text_x, .cell = args->cell, .clip = args->clip,
+                   .boxed = 0, .color = args->palette->selection, .from = start_cell, .to = end_cell);
+    }
+}
+
 // A box drawn about each bracket of the pair at the cursor that is on `line`, its stored row at `stored_line`. The box
 // is in the row `row_rect`, whose text starts at `text_x` with cells `cell` wide, inside `clip`
 EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
@@ -1414,6 +1448,13 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                .text_x = args->text_x, .cell = args->cell, .line_height = args->line_height, .clip = args->clip,
                .selected = args->selected, .selected_from = args->selected_from, .selected_to = args->selected_to,
                .steps = steps, .scale = args->scale);
+    // the sticky rows after the rows on display show no selection
+    if (args->at < args->editor->frame->count)
+    {
+        EMBED_CALL(editor_others_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
+                   .line = line, .stored_line = stored_line, .row_rect = args->row_rect, .text_x = args->text_x,
+                   .cell = args->cell, .clip = args->clip, .steps = steps);
+    }
     if (find_open)
     {
         EMBED_CALL(editor_matches_draw, EditorCtx, .editor = args->editor, .stored_line = stored_line, .line = line,
@@ -1760,6 +1801,24 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                                                .other = (GuiRect){margin_x, args->place.y, 1, args->place.height});
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
+    }
+    // the caret of each cursor of the view beside its own, as the caret of its own, under the sticky rows
+    for (unsigned int each = 0u; each < args->editor->frame->others; each += 1u)
+    {
+        GuiRect at;
+        if (EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
+                       .place = args->place, .cell = cell, .scale = scale,
+                       .line = args->editor->frame->other[each].cursor.line,
+                       .col = args->editor->frame->other[each].cursor.col, .past = 0ULL, .rect = &at))
+        {
+            const GuiRect bar = {at.x, at.y,
+                                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale),
+                                 at.height};
+            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+                       .rect =
+                           EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bar, .other = text_clip),
+                       .color = args->palette->caret);
+        }
     }
     // The sticky rows pinned over the rows at the editor's top. Each is on the widget's ground with its number and its
     // runs as a row displayed, and a line goes along their foot. They are whole for each part of a row that the view

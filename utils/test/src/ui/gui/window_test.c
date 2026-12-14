@@ -3100,6 +3100,65 @@ static void word_wrap_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// Add Cursor Below puts a cursor on each next line at the same column, and text typed goes in at each of them as one
+// step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone. Add Next
+// Occurrence selects the word, then adds its next place. Select All Occurrences selects every place of it, and typing
+// writes over each of them
+static void cursors_checked(void)
+{
+    tabs_closed("cursors.txt", "abc\nabd\nabe\n", NULL, NULL);
+    cli_check(tab_opened("cursors.txt"), "a file of three lines opens");
+    cursor_put(0ULL, 1ULL);
+    cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u),
+              "Add Cursor Below twice gives two cursors beside the view's own");
+    typed("X");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "aXbc\naXbd\naXbe\n"), "text typed goes in at each cursor");
+    key_pressed("Right");
+    typed("Y");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"), "a move and more text go at each cursor");
+    // the typing joins one step, as typing within CLI_VIEW_JOINED milliseconds does at one cursor
+    key_pressed("Mod+Z");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u) && (editor_frame()->cursor.col == 1ULL),
+              "undo takes out the text of the step at each cursor and puts the cursors back");
+    key_pressed("Backspace");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "bc\nbd\nbe\n"), "Backspace takes out the character before each cursor");
+    key_pressed("Mod+Z");
+    key_pressed("Escape");
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u) && (editor_frame()->cursor.line == 0ULL),
+              "Escape leaves the view's own cursor alone");
+    cli_check(asked("cursor-above", NULL) && (editor_frame() != NULL) && (editor_frame()->others == 0u),
+              "Add Cursor Above on the first line adds none");
+    (void)asked("close-all", NULL);
+
+    tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
+    cli_check(tab_opened("words.txt"), "a file of words opens");
+    cursor_put(0ULL, 1ULL);
+    const CliViewFrame *frame = NULL;
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 0u) &&
+                  (frame->anchor.col == 0ULL) && (frame->cursor.col == 3ULL),
+              "Add Next Occurrence on an empty selection selects the word at the cursor");
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 1u) &&
+                  (frame->other[0].anchor.col == 8ULL) && (frame->other[0].cursor.col == 11ULL),
+              "Add Next Occurrence again selects the next place of the word");
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u) &&
+                  (frame->other[1].anchor.col == 23ULL),
+              "it seeks whole words, and passes the word inside another");
+    key_pressed("Escape");
+    key_pressed("Escape");
+    cli_check(asked("all-occurrences", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u),
+              "Select All Occurrences selects every place of the word");
+    typed("q");
+    (void)asked("save", NULL);
+    cli_check(file_reads("words.txt", "q bar q baz foobar q\n"), "typing writes over each selection");
+    (void)asked("close-all", NULL);
+}
+
 // whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
 static int hints_came(unsigned int count)
 {
@@ -4828,6 +4887,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"toggle-light-dark-themes", scheme_checked},
                                        {"hide_comments", hide_comments_checked},
                                        {"word_wrap", word_wrap_checked},
+                                       {"cursors", cursors_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},

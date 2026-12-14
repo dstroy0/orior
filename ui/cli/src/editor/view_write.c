@@ -219,6 +219,8 @@ int view_edit_cell_write(const ViewCtx *args)
     }
     args->made->end = EMBED_CALL(view_position_end, ViewCtx, .from = args->made->from, .text = args->made->put,
                                  .bytes = args->made->append_length);
+    // the view's other cursors carried through the edit
+    EMBED_CALL(view_cursors_carry, ViewCtx, .view = args->view, .made_read = args->made);
     // the step the edit joins or begins
     const unsigned long long now = cli_clock_milliseconds();
     EMBED_CALL(view_steps_cut, ViewCtx, .view = args->view, .from_u32 = args->view->done);
@@ -232,8 +234,12 @@ int view_edit_cell_write(const ViewCtx *args)
                                 .dst = &step,
                                 .bytes = sizeof(step)});
     }
-    const int joined = (args->view->steps != 0u) && (type != CLI_VIEW_TYPE_NONE) && (step.type == type) &&
-                       (now - step.at_ms <= CLI_VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS);
+    // An edit after the first of one input run at each cursor joins the step of that input, whatever its type
+    const int joined =
+        (args->view->steps != 0u) &&
+        ((g_view_carried.edits != 0u) || ((type != CLI_VIEW_TYPE_NONE) && (step.type == type) &&
+                                          (now - step.at_ms <= CLI_VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS)));
+    g_view_carried.begun = g_view_carried.begun || ((g_view_carried.cursor != NULL) && !joined);
     if (!joined && !view_steps_room(args))
     {
         g_platform_guard->buf_release(args->made, g_cli_views_owner);
@@ -269,6 +275,7 @@ int view_edit_cell_write(const ViewCtx *args)
     step.last = retained;
     step.edits += 1u;
     step.at_ms = now;
+    g_view_carried.edits += (g_view_carried.cursor != NULL) ? 1u : 0u;
     args->view->done = args->view->steps;
     EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = args->made->end, .extend = 0, .saved = 0);
     step.cursor_after = args->view->cursor;
@@ -340,6 +347,8 @@ int view_undone(const ViewCtx *args)
     args->view->cursor = step.cursor_before;
     args->view->anchor = step.anchor_before;
     args->view->goal_saved = 0;
+    EMBED_CALL(view_cursors_step_put, ViewCtx, .view = args->view, .entry = step.cursors,
+               .from_u32 = step.cursors_before, .count_u32 = step.cursors_after, .after = 0);
     view_follow(args);
     return 1;
 }
@@ -383,6 +392,8 @@ int view_redone(const ViewCtx *args)
     args->view->cursor = step.cursor_after;
     args->view->anchor = step.anchor_after;
     args->view->goal_saved = 0;
+    EMBED_CALL(view_cursors_step_put, ViewCtx, .view = args->view, .entry = step.cursors,
+               .from_u32 = step.cursors_before, .count_u32 = step.cursors_after, .after = 1);
     view_follow(args);
     return 1;
 }
