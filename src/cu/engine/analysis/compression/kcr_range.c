@@ -108,9 +108,9 @@ static unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, un
 static void kcr_prob_update(KcrProb *prob, unsigned int coded)
 {
     const unsigned int target = (coded == 0u) ? KCR_PROB_ONE : 0u;
-    prob->fast = kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
-    prob->slow = kcr_prob_step(prob->slow, target, prob->seen, KCR_RATE_SLOW);
-    prob->seen += (prob->seen < KCR_SEEN_CAP) ? 1u : 0u;
+    prob->fast = (unsigned short)kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
+    prob->slow = (unsigned short)kcr_prob_step(prob->slow, target, prob->seen, KCR_RATE_SLOW);
+    prob->seen = (unsigned char)(prob->seen + ((prob->seen < KCR_SEEN_CAP) ? 1u : 0u));
 }
 
 // One binary decision at the chance `zero` of a 0, in 1/65536: encoded from `bit`, or decoded and returned
@@ -260,8 +260,8 @@ static void kcr_prob_reset(KcrProb *probs, unsigned long long count)
 {
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        probs[at].fast = KCR_PROB_HALF;
-        probs[at].slow = KCR_PROB_HALF;
+        probs[at].fast = (unsigned short)KCR_PROB_HALF;
+        probs[at].slow = (unsigned short)KCR_PROB_HALF;
         probs[at].seen = 0u;
     }
 }
