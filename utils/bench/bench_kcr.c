@@ -5,7 +5,8 @@
 //
 // `kcr enc <in.pgm> <out.kcr> <coders>` codes one frame alone, and `kcr dec <in.kcr> <out.pgm>` decodes it.
 // `kcr senc <in.u16le> <out.kcs> <width> <height> <frames> <maxval> <coders>` codes a stream of frames, and
-// `kcr sdec <in.kcs> <out.u16le>` decodes it.
+// `kcr sdec <in.kcs> <out.u16le>` decodes it, and `kcr frames <in.u16le> <in.kcs> <threads>` codes a tower stream
+// again on threads against both files (`kcr frames` below).
 //
 // <coders> is tower, tower1 (one floor), tower97 (9/7-M), tower137 (13/7), weighted, sc, or select: the shortest of
 // tower97, tower137, weighted and sc, frame by frame. A coder
@@ -17,7 +18,10 @@
 #include "src/cu/engine/analysis/compression/kcr_codec.h"
 #include "src/cu/engine/analysis/tower/tower_lifting.h"
 #include "includes/platform/platform.h"
+#include "includes/platform/platform_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "embed_atomic.h"
+#include "embed_ticket_ring.h"
 
 #define CODER_TOWER 0u
 #define CODER_WEIGHTED 1u
@@ -826,8 +830,421 @@ static int decode_stream(char **argv)
     return status;
 }
 
+// `kcr frames`: the tower frames of a stream coded on several threads. A tower frame resets its model and reads no
+// other frame. Thus each frame codes alone, and the threads share only the count of the next frame. Each worker is a
+// job on a ticket ring of embedded_types, as each job of the command line is (threads.c). Its thread pops it, and takes
+// each next frame with one atomic add. The main thread sleeps on a wake until each job releases its place, and nothing
+// waits on a lock
+#define FRAMES_THREADS_MAX 16u
+// the places of the ring as a shift: one lap holds a job for each worker of the largest count
+#define FRAMES_RING_SHIFT 4u
+
+// A wake that the main thread sleeps on: a generation word that each released job moves on
+typedef struct
+{
+    embed_atomic_word generation;
+} FramesWake;
+
+// The ring of the workers' jobs, its turnstiles, the next ticket and the wake. They are static: a worker's thread moves
+// the wake after its release. By then the main thread can be out of the frames
+typedef struct
+{
+    EmbedTicketRingSlot slots[1u << FRAMES_RING_SHIFT];
+    EmbedTicketRing jobs;
+    EmbedTurnstiles turnstiles;
+    embed_atomic_u32 ticket;
+    FramesWake wake;
+} FramesCtx;
+
+static FramesCtx s_frames = {.jobs = {.mask = (1u << FRAMES_RING_SHIFT) - 1u, .slots = s_frames.slots},
+                             .wake = {EMBED_ATOMIC_INIT(0u)}};
+
+// What each worker reads of the run, and the count of the next frame. A worker reads it only inside its job
+typedef struct
+{
+    const char *samples_path;
+    const char *stream_path;
+    unsigned long long pixels;
+    unsigned long long frames;
+    int offset;
+    unsigned int role;
+    const unsigned long long *starts;
+    const unsigned long long *lengths;
+    const unsigned char *heads;
+    embed_atomic_u32 next;
+} FramesShared;
+
+// One worker's own cells. The main thread takes them before any worker starts, and no worker takes a cell of the
+// pool. The record `started` is what the platform starts the thread on. The word `ticket` is the ticket of its job
+typedef struct
+{
+    FramesShared *shared;
+    Coder coder;
+    int *values;
+    unsigned char *raw;
+    unsigned char *stream;
+    unsigned long long mismatched;
+    unsigned long long coded;
+    PlatformThread started;
+    embed_u32 ticket;
+} FramesWorker;
+
+// the epoch a stamp of the ring carries: the clock in steps of about a second, in the stamp's sixteen bits
+static embed_u16 frames_ticket_epoch(void)
+{
+    // Explicit cast retains the low sixteen bits of the clock's steps
+    return (embed_u16)(embed_clock_ns() >> 30u);
+}
+
+// whether the place of the ticket `next` carries that ticket, with its push landed and no pop yet. Its stamp, with the
+// flag bits clear, goes into `stamp_out`
+static int frames_ticket_pushed(const EmbedTicketRing *ring, embed_u32 next, embed_word *stamp_out)
+{
+    const embed_u64 current =
+        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
+                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)next)->stamp);
+    *stamp_out = EMBED_CALL(embed_ticket_fields_of_stamp, EmbedTicketFieldsOfStampCfg, current);
+    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == next) &&
+           ((current & EMBED_TICKET_PUSHED_BIT) != 0u) && ((current & EMBED_TICKET_POPPED_BIT) == 0u);
+}
+
+// Whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release. The
+// place lies in the ring's own memory. Thus a waiter that reads it reads nothing of the job
+static int frames_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
+{
+    const embed_u64 current =
+        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
+                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)ticket)->stamp);
+    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
+           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
+}
+
+// Whether the place of the ticket `next` is ready for its grant. On the first lap of the ring, the place holds a zero
+// word. After it, the place holds the released word of the ticket one lap before
+static int frames_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
+{
+    const embed_u64 current =
+        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
+                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)next)->stamp);
+    // Explicit cast narrows the count of ring places, at max 2^31, to the ticket's width
+    const embed_u32 lap = (embed_u32)(ring->mask + 1u);
+    return ((current == 0u) && (next < lap)) ||
+           (((current & EMBED_TICKET_RELEASED_BIT) != 0u) &&
+            (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == next - lap));
+}
+
+// the generation of the wake, read before a waiter tests its condition
+static embed_atomic_word_value frames_wake_read(void)
+{
+    return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_frames.wake.generation);
+}
+
+// A sleep until the generation moves off `seen`. The word's wait compares the word with `seen` before it sleeps. Thus a
+// wake that lands first ends it at once. A sleep that ends with the word still at `seen` sleeps again
+static void frames_wake_wait_seen(embed_atomic_word_value seen)
+{
+    while (!EMBED_CALL(embed_word_wait, EmbedWordWaitCfg, .word = &s_frames.wake.generation, .old_value = seen,
+                       .nanoseconds = EMBED_WAIT_INFINITE))
+    {
+        // a sleep that ends with the word still at seen sleeps again
+    }
+}
+
+// each thread that sleeps on the wake, woken
+static void frames_wake_all(void)
+{
+    (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &s_frames.wake.generation,
+                     .value = 1u);
+    EMBED_CALL(embed_word_wake, EmbedWordWakeCfg, .word = &s_frames.wake.generation);
+}
+
+// One frame of the role. An encode must equal the stream's frame byte for byte. A decode of the stream's frame must
+// equal the input sample for sample. 1 where they match
+static int frames_one(FramesWorker *work, unsigned long long frame)
+{
+    const FramesShared *shared = work->shared;
+    const unsigned long long length = shared->lengths[frame];
+    unsigned long long got = 0ULL;
+    if (!platform_file_read_at(shared->samples_path, frame * shared->pixels * 2ULL, work->raw, shared->pixels * 2ULL,
+                               &got) ||
+        (got != (shared->pixels * 2ULL)) || (length > work->coder.capacity) ||
+        !platform_file_read_at(shared->stream_path, shared->starts[frame], work->stream, length, &got) ||
+        (got != length))
+    {
+        return 0;
+    }
+    const unsigned int which = shared->heads[frame] & ~CODER_UNMIXED;
+    work->coder.mix = ((shared->heads[frame] & CODER_UNMIXED) != 0u) ? 0u : 1u;
+    if (shared->role == KCR_ROLE_ENCODE)
+    {
+        for (unsigned long long index = 0ULL; index < shared->pixels; index += 1ULL)
+        {
+            work->values[index] = (work->raw[2ULL * index] | (work->raw[(2ULL * index) + 1ULL] << 8)) - shared->offset;
+        }
+        if (coder_run(&work->coder, which, KCR_ROLE_ENCODE, work->values, 0, 0, 0, 0ULL) != length)
+        {
+            return 0;
+        }
+        for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+        {
+            if (work->coder.trial[at] != work->stream[at])
+            {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    if (coder_run(&work->coder, which, KCR_ROLE_DECODE, work->values, 0, 0, work->stream, length) == 0ULL)
+    {
+        return 0;
+    }
+    for (unsigned long long index = 0ULL; index < shared->pixels; index += 1ULL)
+    {
+        const int sample = work->raw[2ULL * index] | (work->raw[(2ULL * index) + 1ULL] << 8);
+        if ((work->values[index] + shared->offset) != sample)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// a worker's loop: one atomic add on the count of the next frame takes each frame
+static void frames_run(FramesWorker *work)
+{
+    for (;;)
+    {
+        const embed_u32 frame = EMBED_ATOMIC_ADD_32(&work->shared->next, 1u);
+        if (frame >= work->shared->frames)
+        {
+            return;
+        }
+        work->mismatched += frames_one(work, frame) ? 0ULL : 1ULL;
+        work->coded += 1ULL;
+    }
+}
+
+// The job of the ticket popped, run where `run` is 1, and its place released. The stamp comes from the place, as the
+// starter pushed it, and not from the clock again. A stamp made later could carry the next epoch. Then its pop and its
+// release would find no match
+static void frames_job_released(embed_u32 ticket, int run)
+{
+    embed_word stamp = 0u;
+    (void)frames_ticket_pushed(&s_frames.jobs, ticket, &stamp);
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_frames.turnstiles, address,
+                     &s_frames.jobs, stamp, &popped, &found);
+    // Explicit cast reads the job of the place as the worker that its starter pushed
+    FramesWorker *const work = (FramesWorker *)popped;
+    if ((work != NULL) && run)
+    {
+        frames_run(work);
+        platform_thread_place_released();
+    }
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_frames.turnstiles,
+                     &s_frames.jobs, stamp, &found);
+    frames_wake_all();
+}
+
+// What the platform's thread of a worker runs. It reads the ticket from the record before the release, and the main
+// thread holds the record until the release
+static void frames_job_entered(void *supplied)
+{
+    // Explicit cast takes the context that the starter gave as the worker that it holds until the job's end
+    const FramesWorker *const work = (const FramesWorker *)supplied;
+    frames_job_released(work->ticket, 1);
+}
+
+// The worker pushed as a job on the ring under the next ticket, and its thread started: 1, or 0 where the system
+// refused the thread. Then this call releases the place, and the caller runs the worker itself
+static int frames_job_started(FramesWorker *work)
+{
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_frames.ticket, 1u);
+    work->ticket = ticket;
+    // the place of the ticket a lap back comes free first, which keeps every live ticket within one lap of the ring
+    for (;;)
+    {
+        const embed_atomic_word_value seen = frames_wake_read();
+        if (frames_ticket_room(&s_frames.jobs, ticket))
+        {
+            break;
+        }
+        frames_wake_wait_seen(seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, frames_ticket_epoch(), ticket);
+    // Explicit cast carries the address of the worker as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)work;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_frames.turnstiles, address,
+                     &s_frames.jobs, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_frames.turnstiles, address,
+                     &s_frames.jobs, stamp, work, &found);
+    work->started = (PlatformThread){frames_job_entered, work};
+    if (platform_thread_let_go(&work->started))
+    {
+        return 1;
+    }
+    frames_job_released(ticket, 0);
+    return 0;
+}
+
+// a sleep on the wake until the job of `ticket` ended
+static void frames_job_waited(embed_u32 ticket)
+{
+    for (;;)
+    {
+        const embed_atomic_word_value seen = frames_wake_read();
+        if (frames_ticket_done(&s_frames.jobs, ticket))
+        {
+            return;
+        }
+        frames_wake_wait_seen(seen);
+    }
+}
+
+// Each worker started on the role, then each job waited for: the milliseconds, and in `mismatched` the frames that did
+// not match. A frame that no worker coded counts there too. A job that ran no worker would leave its frames unchecked
+static unsigned long long frames_phase(FramesShared *shared, FramesWorker *workers, unsigned int threads,
+                                       unsigned int role, unsigned long long *mismatched)
+{
+    shared->role = role;
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &shared->next, .value = 0u);
+    const unsigned long long start = platform_clock_ns();
+    for (unsigned int at = 0u; at < threads; at += 1u)
+    {
+        workers[at].mismatched = 0ULL;
+        workers[at].coded = 0ULL;
+        if (!frames_job_started(&workers[at]))
+        {
+            // a worker the system refused does its share on this thread
+            frames_run(&workers[at]);
+        }
+    }
+    unsigned long long coded = 0ULL;
+    for (unsigned int at = 0u; at < threads; at += 1u)
+    {
+        frames_job_waited(workers[at].ticket);
+        *mismatched += workers[at].mismatched;
+        coded += workers[at].coded;
+    }
+    const unsigned long long elapsed = (platform_clock_ns() - start) / 1000000ULL;
+    *mismatched += shared->frames - coded;
+    return elapsed;
+}
+
+static void frames_say(const char *text, unsigned long long number)
+{
+    char digits[21];
+    const unsigned int count = bench_digits(number, digits);
+    digits[count] = '\0';
+    bench_say(text);
+    bench_say(digits);
+}
+
+// the frame heads of the stream
+static int frames_index(const char *stream_path, unsigned long long frames, unsigned long long *starts,
+                        unsigned long long *lengths, unsigned char *heads)
+{
+    unsigned long long at = 20ULL;
+    for (unsigned long long frame = 0ULL; frame < frames; frame += 1ULL)
+    {
+        unsigned char head[5];
+        unsigned long long got = 0ULL;
+        if (!platform_file_read_at(stream_path, at, head, 5ULL, &got) || (got != 5ULL) ||
+            (((1u << (head[0] & ~CODER_UNMIXED)) & CODER_TOWERS) == 0u))
+        {
+            return 0;
+        }
+        heads[frame] = head[0];
+        starts[frame] = at + 5ULL;
+        lengths[frame] = get32(head + 1);
+        at = starts[frame] + lengths[frame];
+    }
+    return 1;
+}
+
+static int frames_stream(char **argv)
+{
+    unsigned long long threads = 0ULL;
+    unsigned char head[20];
+    unsigned long long got = 0ULL;
+    if (!bench_number(argv[4], &threads) || (threads == 0ULL) || (threads > FRAMES_THREADS_MAX) ||
+        !platform_file_read_at(argv[3], 0ULL, head, 20ULL, &got) || (got != 20ULL) || !bench_magic(head, "KCS2"))
+    {
+        bench_say("kcr: frames takes the input's frames, a stream of the tower that senc wrote, and 1 to 16 threads\n");
+        return 2;
+    }
+    FramesShared shared;
+    memor.set(&(MemoriaCfg){.dst = &shared, .bytes = sizeof(shared), .val = 0u});
+    shared.samples_path = argv[2];
+    shared.stream_path = argv[3];
+    const unsigned long long width = get32(head + 4);
+    const unsigned long long height = get32(head + 8);
+    shared.pixels = width * height;
+    shared.frames = get32(head + 12);
+    shared.offset = (int)((get32(head + 16) + 1u) / 2u);
+    unsigned long long *starts = (unsigned long long *)bench_cell(shared.frames * sizeof(unsigned long long));
+    unsigned long long *lengths = (unsigned long long *)bench_cell(shared.frames * sizeof(unsigned long long));
+    unsigned char *heads = (unsigned char *)bench_cell(shared.frames);
+    FramesWorker *workers = (FramesWorker *)bench_cell_cleared(threads * sizeof(FramesWorker));
+    int status = 2;
+    int open = (starts != 0) && (lengths != 0) && (heads != 0) && (workers != 0);
+    for (unsigned int at = 0u; open && (at < threads); at += 1u)
+    {
+        workers[at].shared = &shared;
+        open = coder_open(&workers[at].coder, width, height, 1u << CODER_TOWER, 1u, 1, 0);
+        workers[at].values = open ? (int *)bench_cell(shared.pixels * sizeof(int)) : 0;
+        workers[at].raw = open ? (unsigned char *)bench_cell(shared.pixels * 2ULL) : 0;
+        workers[at].stream = open ? (unsigned char *)bench_cell(workers[at].coder.capacity) : 0;
+        open = open && (workers[at].values != 0) && (workers[at].raw != 0) && (workers[at].stream != 0);
+    }
+    if (!open || !frames_index(argv[3], shared.frames, starts, lengths, heads))
+    {
+        bench_say("kcr: the pool cannot hold the workers, or the stream holds a frame of no tower\n");
+    }
+    else
+    {
+        shared.starts = starts;
+        shared.lengths = lengths;
+        shared.heads = heads;
+        unsigned long long encode_mismatched = 0ULL;
+        unsigned long long decode_mismatched = 0ULL;
+        const unsigned long long encode_ms =
+            frames_phase(&shared, workers, (unsigned int)threads, KCR_ROLE_ENCODE, &encode_mismatched);
+        const unsigned long long decode_ms =
+            frames_phase(&shared, workers, (unsigned int)threads, KCR_ROLE_DECODE, &decode_mismatched);
+        frames_say("threads ", threads);
+        frames_say(", frames ", shared.frames);
+        frames_say(", encode ms ", encode_ms);
+        frames_say(", frames unlike the stream ", encode_mismatched);
+        frames_say(", decode ms ", decode_ms);
+        frames_say(", frames unlike the input ", decode_mismatched);
+        bench_say("\n");
+        status = ((encode_mismatched == 0ULL) && (decode_mismatched == 0ULL)) ? 0 : 1;
+    }
+    for (unsigned int at = 0u; (workers != 0) && (at < threads); at += 1u)
+    {
+        coder_close(&workers[at].coder);
+        bench_release(workers[at].values);
+        bench_release(workers[at].raw);
+        bench_release(workers[at].stream);
+    }
+    bench_release(workers);
+    bench_release(starts);
+    bench_release(lengths);
+    bench_release(heads);
+    return status;
+}
+
 int program_main(int argc, char **argv)
 {
+    if ((argc == 5) && bench_same(argv[1], "frames"))
+    {
+        return frames_stream(argv);
+    }
     if ((argc == 5) && bench_same(argv[1], "enc"))
     {
         return encode_pgm(argv[2], argv[3], argv[4]);
@@ -845,6 +1262,6 @@ int program_main(int argc, char **argv)
         return decode_stream(argv);
     }
     bench_say("kcr enc <in.pgm> <out> <coders> | dec <in> <out.pgm> | senc <in.u16le> <out> <width> <height> "
-              "<frames> <maxval> <coders> | sdec <in> <out.u16le>\n");
+              "<frames> <maxval> <coders> | sdec <in> <out.u16le> | frames <in.u16le> <in.kcs> <threads>\n");
     return 2;
 }
