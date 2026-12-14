@@ -45,16 +45,19 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                     parent_row = ((band->parent_origin[0] + pt) * stride[0]) + ((band->parent_origin[1] + pz) * stride[1]) +
                                  ((band->parent_origin[2] + py) * stride[2]) + (band->parent_origin[3] * stride[3]);
                 }
-                for (unsigned long long x = 0ULL; x < band->size[3]; x += 1ULL)
+                // The window of neighbors moves along the row. Each value is the west, north-west, north and
+                // north-east of the values after it. The visit writes values[at], and the compiler cannot carry
+                // them across it. A load of each at each value took a part of the walk
+                const unsigned long long width = band->size[3];
+                int west = 0;
+                int west2 = 0;
+                int north_west = 0;
+                int north = ((y > 0ULL) && (width > 0ULL)) ? values[row - stride[2]] : 0;
+                int north_east = ((y > 0ULL) && (width > 1ULL)) ? values[row - stride[2] + 1ULL] : 0;
+                for (unsigned long long x = 0ULL; x < width; x += 1ULL)
                 {
                     const unsigned long long at = row + x;
-                    const int west = (x > 0ULL) ? values[at - 1ULL] : 0;
-                    const int west2 = (x > 1ULL) ? values[at - 2ULL] : 0;
-                    const int north = (y > 0ULL) ? values[at - stride[2]] : 0;
                     const int north2 = (y > 1ULL) ? values[at - (2ULL * stride[2])] : 0;
-                    const int north_west = ((y > 0ULL) && (x > 0ULL)) ? values[at - stride[2] - 1ULL] : 0;
-                    const int north_east =
-                        ((y > 0ULL) && ((x + 1ULL) < band->size[3])) ? values[at - stride[2] + 1ULL] : 0;
                     const int before = (t > 0ULL) ? values[at - stride[0]] : 0;
                     unsigned long long sum = (4ULL * (kcr_magnitude(west) + kcr_magnitude(north))) +
                                              (2ULL * (kcr_magnitude(north_west) + kcr_magnitude(north_east))) +
@@ -84,6 +87,11 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                     contexts.sign = (3u * kcr_sign_of(west)) + kcr_sign_of(north);
                     contexts.parent = parent_length;
                     visit(user, values, at, &contexts);
+                    west2 = west;
+                    west = values[at];
+                    north_west = north;
+                    north = north_east;
+                    north_east = ((y > 0ULL) && ((x + 2ULL) < width)) ? values[at - stride[2] + 2ULL] : 0;
                 }
             }
         }
