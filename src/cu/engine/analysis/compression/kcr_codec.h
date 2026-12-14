@@ -81,8 +81,12 @@ extern "C"
         unsigned int mix;
     } KcrModel;
 
+// the bit lengths of a parent that the walk tells apart. The last one takes every length past it
+#define KCR_PARENT_LENGTHS 16u
+
     // The contexts of one value: the first token model's class and bucket, the second and third models' contexts, and
-    // the sign's
+    // the sign's. `parent` is the bit length of the coefficient's parent on the floor above, capped, and 0 where it has
+    // none. The coder reads no parent. A count over the walk weighs it as a context before a model takes it
     typedef struct
     {
         unsigned int class_at;
@@ -90,6 +94,7 @@ extern "C"
         unsigned int second;
         unsigned int third;
         unsigned int sign;
+        unsigned int parent;
     } KcrContexts;
 
     // Sets each probability and weight to its start. With `mix` 0 the first model alone codes each token decision:

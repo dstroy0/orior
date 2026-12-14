@@ -60,11 +60,15 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                                              (2ULL * (kcr_magnitude(north_west) + kcr_magnitude(north_east))) +
                                              kcr_magnitude(west2) + kcr_magnitude(north2) +
                                              (3ULL * kcr_magnitude(before));
+                    unsigned int parent_length = 0u;
                     if (band->parent_ok != 0)
                     {
                         const unsigned long long px =
                             ((x >> 1) < band->parent_size[3]) ? (x >> 1) : (band->parent_size[3] - 1ULL);
-                        sum += 2ULL * kcr_magnitude(values[parent_row + px]);
+                        const unsigned long long parent = kcr_magnitude(values[parent_row + px]);
+                        sum += 2ULL * parent;
+                        parent_length = kcr_bit_length(parent);
+                        parent_length = (parent_length < KCR_PARENT_LENGTHS) ? parent_length : (KCR_PARENT_LENGTHS - 1u);
                     }
                     if (source->previous != 0)
                     {
@@ -78,6 +82,7 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                     contexts.second = (3u * kcr_bucket(local)) + kcr_sign_of(west);
                     contexts.third = kcr_lengths_context(west, north);
                     contexts.sign = (3u * kcr_sign_of(west)) + kcr_sign_of(north);
+                    contexts.parent = parent_length;
                     visit(user, values, at, &contexts);
                 }
             }

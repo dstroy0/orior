@@ -44,6 +44,7 @@ static KcrContexts range_contexts(unsigned int at)
     contexts.second = at % KCR_SECOND_CONTEXTS;
     contexts.third = at % KCR_THIRD_CONTEXTS;
     contexts.sign = at % KCR_SIGN_CONTEXTS;
+    contexts.parent = at % KCR_PARENT_LENGTHS;
     return contexts;
 }
 
