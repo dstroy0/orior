@@ -106,6 +106,31 @@ EMBED_INLINE void view_cursors_sorted(const ViewCtx *args)
     }
 }
 
+CliViewCursor *view_cursors_ordered(const ViewCtx *args)
+{
+    const unsigned int count = args->view->others_count + 1u;
+    CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = args->view, .count = 2ULL * count);
+    unsigned int *const order =
+        (cursors != NULL)
+            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_cli_views_owner)
+            : NULL;
+    if (order == NULL)
+    {
+        g_platform_guard->buf_release(cursors, g_cli_views_owner);
+        return NULL;
+    }
+    EMBED_CALL(view_cursors_sorted, ViewCtx, .cursors = cursors, .order = order, .work = order + count,
+               .count_u32 = count);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        cursors[count + at] = cursors[order[at]];
+    }
+    memor.cpy(
+        &(MemoriaCfg){.dst = cursors, .src = cursors + count, .bytes = (unsigned long long)count * sizeof(*cursors)});
+    g_platform_guard->buf_release(order, g_cli_views_owner);
+    return cursors;
+}
+
 // The cursors of `cursors` in the order `order` gives, those that overlap made one, as VS Code makes them one. Two
 // overlap where the later starts before the earlier ends, or at its end where either is empty. The one first in
 // `cursors` stays, and its selection covers both, its cursor at the same end of it. The one that goes has its number
@@ -429,6 +454,41 @@ int view_cursors_add(const ViewCtx *args)
     }
     g_platform_guard->buf_release(cursors, g_cli_views_owner);
     EMBED_CALL(view_cursors_reveal, ViewCtx, .view = view, .place = furthest);
+    return 1;
+}
+
+int view_cursor_pointed(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned int count = view->others_count + 1u;
+    CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = count + 1ULL);
+    if (cursors == NULL)
+    {
+        return 0;
+    }
+    // A press on a cursor with no selection takes that cursor out, where it is not the last. The cursor added last
+    // takes the place of the view's own where the press takes out its own. Else a new cursor goes at the press
+    unsigned int on = count;
+    for (unsigned int at = 0u; (on == count) && (at < count); at += 1u)
+    {
+        on = (view_cursor_empty(&cursors[at]) && (cursors[at].cursor.line == args->place.line) &&
+              (cursors[at].cursor.col == args->place.col))
+                 ? at
+                 : count;
+    }
+    unsigned int total = count;
+    if ((on < count) && (count > 1u))
+    {
+        cursors[on] = cursors[count - 1u];
+        total = count - 1u;
+    }
+    else if ((on == count) && (count <= CLI_VIEW_CURSORS))
+    {
+        cursors[count] = (CliViewCursor){args->place, args->place, 0ULL, 0};
+        total = count + 1u;
+    }
+    (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
+    g_platform_guard->buf_release(cursors, g_cli_views_owner);
     return 1;
 }
 

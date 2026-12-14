@@ -570,7 +570,9 @@ int view_word_span(const ViewCtx *args);
 // Then the cursors that overlap made one. Then the cursors beside the view's own let go.
 //
 // Then a cursor added a line up from each cursor, or where `forward` a line down. Then the next place of the
-// selection's text added as a selection, and every place of it selected. Each returns 1, or 0 with why given.
+// selection's text added as a selection, and every place of it selected. Each returns 1, or 0 with why given. Then a
+// press with Alt at `place`: it adds a cursor there, or takes out the cursor there. It returns 1, or 0 where no cell is
+// there.
 //
 // Then the cursors of the step's cell `entry` put back: those before the step, or where `after` those after it. Last,
 // the cursors beside the view's own on the lines from `first` to `last`, written into `frame` where it is not NULL.
@@ -582,6 +584,11 @@ void view_cursors_none(const ViewCtx *args);
 int view_cursors_add(const ViewCtx *args);
 int view_occurrence_next(const ViewCtx *args);
 int view_occurrences_all(const ViewCtx *args);
+int view_cursor_pointed(const ViewCtx *args);
+// The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
+// of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
+// cell is there. The caller gives it back
+CliViewCursor *view_cursors_ordered(const ViewCtx *args);
 void view_cursors_step_put(const ViewCtx *args);
 unsigned int view_cursors_frame(const ViewCtx *args);
 

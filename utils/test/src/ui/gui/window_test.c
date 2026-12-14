@@ -3100,8 +3100,17 @@ static void word_wrap_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
+// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
+static void cursor_shown_at(unsigned long long line, unsigned long long col)
+{
+    cursor_put(line, col - 1ULL);
+    key_pressed("Right");
+}
+
 // Add Cursor Below puts a cursor on each next line at the same column, and text typed goes in at each of them as one
-// step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone. Add Next
+// step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone. A press with Alt
+// adds a cursor, and takes it out again. A copy and a paste at as many cursors as lines put a line at each. Add Next
 // Occurrence selects the word, then adds its next place. Select All Occurrences selects every place of it, and typing
 // writes over each of them
 static void cursors_checked(void)
@@ -3134,6 +3143,44 @@ static void cursors_checked(void)
               "Escape leaves the view's own cursor alone");
     cli_check(asked("cursor-above", NULL) && (editor_frame() != NULL) && (editor_frame()->others == 0u),
               "Add Cursor Above on the first line adds none");
+    cursor_shown_at(2ULL, 2ULL);
+    const GuiRect below = caret_box();
+    cursor_shown_at(0ULL, 1ULL);
+    const int below_x = below.x;
+    const int below_y = below.y + (below.height / 2);
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = GUI_DOWN_INPUT(below_x, below_y, GUI_MOD_ALT));
+    released_with(below_x, below_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) && (editor_frame()->cursor.line == 0ULL) &&
+                  (editor_frame()->other[0].cursor.line == 2ULL),
+              "a press with Alt adds a cursor at the press, and the view's own cursor stays");
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = GUI_DOWN_INPUT(below_x, below_y, GUI_MOD_ALT));
+    released_with(below_x, below_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u),
+              "a press with Alt on a cursor takes that cursor out");
+    (void)asked("close-all", NULL);
+
+    tabs_closed("spread.txt", "a1\nb2\nc3\n", NULL, NULL);
+    cli_check(tab_opened("spread.txt"), "a file of three short lines opens");
+    cursor_put(0ULL, 0ULL);
+    (void)asked("cursor-below", NULL);
+    (void)asked("cursor-below", NULL);
+    key_pressed("Shift+End");
+    key_pressed("Mod+C");
+    key_pressed("End");
+    key_pressed("Mod+V");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n"),
+              "a copy at three cursors and a paste at three cursors put one line at each");
+    key_pressed("Mod+X");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", ""), "a cut at cursors with no selection takes out each line");
+    key_pressed("Mod+Z");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n") && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u),
+              "undo puts the lines and the cursors back");
     (void)asked("close-all", NULL);
 
     tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
@@ -3174,14 +3221,6 @@ static int hints_came(unsigned int count)
         stepped_for(50ULL);
     }
     return 0;
-}
-
-// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
-// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
-static void cursor_shown_at(unsigned long long line, unsigned long long col)
-{
-    cursor_put(line, col - 1ULL);
-    key_pressed("Right");
 }
 
 // View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of each argument.

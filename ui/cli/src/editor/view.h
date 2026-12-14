@@ -82,7 +82,8 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 // the view's top, its column in cells, its count of presses in a row, and Shift. Then a
 // scroll's top line, and the furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last
 // line alone bounds it. Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles
-// the fold at its row. Last, a wheel's rows, positive down the text from the top
+// the fold at its row. Then a wheel's rows, positive down the text from the top. Last, whether Alt is down with a
+// press, which adds a cursor at it
 #define CLI_VIEW_WHEEL_UNBOUND (~0ULL)
 typedef struct
 {
@@ -102,6 +103,7 @@ typedef struct
     long long wheel_rows;
     CliPosition from;
     CliPosition to;
+    int alt;
 } CliViewInput;
 
 // A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its

@@ -356,13 +356,15 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             window->pending = 1;
             break;
         }
+        // Alt down with the press adds a cursor there, where the press comes with its input
         const CliViewInput pointed = {.type = CLI_VIEW_POINTER,
                                       .pointer = CLI_VIEW_POINTER_DOWN,
                                       .row = hit->row,
                                       .column = hit->column,
                                       .clicks = window->clicks,
                                       .shift = args->on,
-                                      .gutter = hit->hit == CLI_HIT_GUTTER};
+                                      .gutter = hit->hit == CLI_HIT_GUTTER,
+                                      .alt = (args->input != NULL) && ((args->input->mods & GUI_MOD_ALT) != 0u)};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
         break;
     }
@@ -1083,7 +1085,7 @@ static void window_press(const GuiInputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_pressed, GuiWindowCtx, .window = window, .hit = &pressed,
-               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input));
+               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input), .input = input);
 }
 
 // The tip for the button the pointer at x, y is on, read from `hit`. A tool's label and keys go over its button, and a
