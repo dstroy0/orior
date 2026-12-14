@@ -1562,6 +1562,70 @@ int view_fold(const ViewCtx *args)
     return 1;
 }
 
+// Fold All's visit: the text's fold put closed after those before it, as the folds come in the order of their first
+// lines. A fold that opens on the line of the one before it takes that one's place. A fold past CLI_VIEW_FOLDS stays
+// open, as view_fold leaves it
+static void view_fold_every(const CliFoldEachCfg *args)
+{
+    CliView *const view = args->context;
+    CliViewFold before = {0ULL, 0ULL};
+    if (view->folds != 0u)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = view->fold,
+                                .offset = (unsigned long long)(view->folds - 1u) * sizeof(before),
+                                .dst = &before,
+                                .bytes = sizeof(before)});
+    }
+    const int same = (view->folds != 0u) && (before.first == args->first);
+    if (!same && (view->folds == CLI_VIEW_FOLDS))
+    {
+        return;
+    }
+    const unsigned int at = same ? (view->folds - 1u) : view->folds;
+    const CliViewFold fold_put = {args->first, args->last};
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = view->fold,
+                                                                  .offset = (unsigned long long)at * sizeof(fold_put),
+                                                                  .src = &fold_put,
+                                                                  .bytes = sizeof(fold_put)});
+    view->folds = at + 1u;
+}
+
+// Fold All: every fold of the text closed, in place of the folds closed before. The cursor goes to the end of the
+// first line of the outermost fold that hides its line. Returns 1, or 0 where no cell is there to take
+int view_folds_all(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    if (!view_cell_taken(&view->fold, (unsigned long long)CLI_VIEW_FOLDS * sizeof(CliViewFold)))
+    {
+        return 0;
+    }
+    view->folds_capacity = CLI_VIEW_FOLDS;
+    view->folds = 0u;
+    (void)EMBED_CALL(cli_document_context.folds_each, CliDocumentContextCfg, .key = view->key,
+                     .each_fold_each = view_fold_every, .context = view);
+    CliViewFold hiding = {0ULL, 0ULL};
+    if (EMBED_CALL(view_hide_timer, ViewCtx, .view_read = view, .line = view->cursor.line, .hide_timer = &hiding))
+    {
+        EMBED_CALL(
+            view_move, ViewCtx, .view = view,
+            .place = (CliPosition){hiding.first, EMBED_CALL(view_length, ViewCtx, .view = view, .line = hiding.first)},
+            .extend = 0, .saved = 0);
+    }
+    else
+    {
+        view_follow(args);
+    }
+    return 1;
+}
+
+// Unfold All: every closed fold opened
+void view_folds_none(const ViewCtx *args)
+{
+    args->view->folds = 0u;
+    view_follow(args);
+}
+
 int view_unfolded(const ViewCtx *args)
 {
     for (unsigned int at = 0u; at < args->view->folds; at += 1u)

@@ -562,10 +562,11 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 
 // The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
 // its branch there, and each branch there has its name here
-static const char *const s_view_commands[] = {
-    "bracket",        "comment",         "copy-line-down", "copy-line-up", "expand-selection", "fill-paragraph",
-    "join-lines",     "lower-case",      "move-line-down", "move-line-up", "select-line",      "shrink-selection",
-    "sort-ascending", "sort-descending", "title-case",     "unique-lines", "upper-case"};
+static const char *const s_view_commands[] = {"bracket",          "comment",        "copy-line-down",  "copy-line-up",
+                                              "expand-selection", "fill-paragraph", "fold-all",        "join-lines",
+                                              "lower-case",       "move-line-down", "move-line-up",    "select-line",
+                                              "shrink-selection", "sort-ascending", "sort-descending", "title-case",
+                                              "unfold-all",       "unique-lines",   "upper-case"};
 
 int cli_view_command_known(const CliViewAtCfg *args)
 {
@@ -678,6 +679,14 @@ static int view_command_run(const ViewCtx *args)
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "shrink-selection"))
     {
         view_selection_shrunk(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "fold-all"))
+    {
+        (void)view_folds_all(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "unfold-all"))
+    {
+        view_folds_none(args);
     }
     else
     {

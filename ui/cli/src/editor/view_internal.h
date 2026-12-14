@@ -468,6 +468,9 @@ void view_search(const ViewCtx *args);
 int view_find_key(const ViewCtx *args);
 int view_fold(const ViewCtx *args);
 int view_unfolded(const ViewCtx *args);
+// Fold All closes every fold of the text, and Unfold All opens every closed fold (view_lines.c)
+int view_folds_all(const ViewCtx *args);
+void view_folds_none(const ViewCtx *args);
 unsigned long long view_span_bytes(const ViewCtx *args);
 CliPosition view_position_end(const ViewCtx *args);
 CliViewEdit *view_edit_cell(const ViewCtx *args);

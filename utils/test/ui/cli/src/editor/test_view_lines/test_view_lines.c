@@ -387,6 +387,48 @@ void test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another
     assert_at(6ULL, 1ULL, 6ULL, 1ULL);
 }
 
+void test_fold_all_closes_every_fold_and_unfold_all_opens_them(void)
+{
+    fresh(s_folded_text);
+    // the cursor inside the inner fold goes to the end of the outer fold's first line
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    key("fold-all");
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
+    // the outer opened, the inner stays closed: Down from line 1 goes past it
+    key("Mod+Shift+]");
+    key("Down");
+    key("Down");
+    key("Down");
+    assert_at(6ULL, 1ULL, 6ULL, 1ULL);
+    // Fold All again from below every fold keeps the cursor, and Unfold All opens them all
+    key("Mod+End");
+    key("fold-all");
+    assert_at(8ULL, 0ULL, 8ULL, 0ULL);
+    key("unfold-all");
+    key("Mod+Home");
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
+}
+
+void test_fold_all_with_no_cell_to_keep_the_folds_closes_none(void)
+{
+    fresh(s_folded_text);
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    movable_filled();
+    key("fold-all");
+    movable_emptied();
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
+}
+
 void test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it(void)
 {
     fresh("int f(void)\n{\n    g();\n}");

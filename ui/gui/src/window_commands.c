@@ -578,6 +578,16 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
+// whether the command `name` goes to the view by its name: the catalog's item says that it needs the editor, and the
+// view says that it runs the name
+EMBED_INLINE int window_view_named(const GuiWindowCtx *args)
+{
+    CliItem item;
+    return cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item}) && (item.needs != NULL) &&
+           EMBED_CALL(window_is, GuiWindowCtx, .name = item.needs, .key = "editor") &&
+           cli_view_command_known(&(CliViewAtCfg){.key = args->name});
+}
+
 // The command `name` run with its `count` `words`, its keys `value`, whoever asked for it. The catalog's `item` comes
 // where a person chose a row or pressed the keys of one, and NULL where the command comes by its name alone
 int window_command_run(const GuiWindowCtx *args)
@@ -1313,6 +1323,14 @@ int window_command_run(const GuiWindowCtx *args)
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
     }
+    else if (EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
+    {
+        // A command of the editor with no branch here goes to the view by its name, its keys or not. The catalog's
+        // item says that it needs the editor, and the view says that it runs the name. Keys of two strokes reach the
+        // view as no key that it knows, and so the name goes in their place
+        part = "view";
+        EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = name, .on = 0, .keyed = 1);
+    }
     else if (args->keyed)
     {
         // the keys brought a command with no branch here, and their own path goes on with them
@@ -1328,18 +1346,9 @@ int window_command_run(const GuiWindowCtx *args)
     }
     else
     {
-        // A command of the editor with no keys and no branch here goes to the view by its name. The catalog's item
-        // says that it needs the editor, and the view says that it runs the name
-        CliItem item;
-        ran = cli_menus_named(&(CliMenusCfg){.name = name, .item = &item}) && (item.needs != NULL) &&
-              EMBED_CALL(window_is, GuiWindowCtx, .name = item.needs, .key = "editor") &&
-              cli_view_command_known(&(CliViewAtCfg){.key = name});
-        part = ran ? "view" : "none";
-        outcome = ran ? "ran" : "none";
-        if (ran)
-        {
-            EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = name, .on = 0, .keyed = 1);
-        }
+        ran = 0;
+        part = "none";
+        outcome = "none";
     }
     // The command's telemetry line to the error stream: `command <chain> <part> <outcome>`. The part is where it got
     // to: a branch of the window, its keys, the view by its name, a terminal tab, or none. The outcome is ran, refused

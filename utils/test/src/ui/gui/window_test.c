@@ -2644,6 +2644,29 @@ static void bookmarks_checked(void)
               "Bookmarks with none opens no menu and says so");
 }
 
+// the folds of the frame of the view on display that it keeps closed
+static unsigned int folds_closed(void)
+{
+    stepped();
+    const CliViewFrame *const frame = editor_frame();
+    unsigned int closed = 0u;
+    for (unsigned int at = 0u; (frame != NULL) && (at < frame->folds); at += 1u)
+    {
+        closed += frame->fold[at].closed ? 1u : 0u;
+    }
+    return closed;
+}
+
+// View, Fold All and Unfold All. The window gives each to the view by its name, past its keys of two strokes. Fold All
+// closes each fold of the file, and Unfold All opens them
+static void fold_all_checked(void)
+{
+    file_written("folded.c", "int f(void)\n{\n    if (1)\n    {\n        g();\n    }\n}\n");
+    cli_check(tab_opened("folded.c"), "the file to fold opens");
+    cli_check(asked("fold-all", NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
+    cli_check(asked("unfold-all", NULL) && (folds_closed() == 0u), "Unfold All opens them");
+}
+
 // Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
 // names the command and the words that it needs
 static void attach_address_checked(void)
@@ -4726,6 +4749,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"groups", groups_checked},
                                        {"attach_address", attach_address_checked},
                                        {"bookmarks", bookmarks_checked},
+                                       {"fold_all", fold_all_checked},
                                        {"side_tabs", side_tabs_checked},
                                        {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},
