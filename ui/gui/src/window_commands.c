@@ -311,7 +311,9 @@ void window_rename_accepted(const GuiWindowCtx *args)
 // Go to Definition, Find All References and Rename Symbol, each on the name at the cursor of the view displayed. The
 // first opens the file at the declaration the hover shows first. The second finds the references and shows the
 // References pane. The third renames the name to the word given, or opens the rename box over the name where the words
-// give none. Returns 1, or 0 with why in a notice
+// give none. Peek Definition and Peek References show the same results in the reference peek. Show Call Hierarchy
+// shows the callers in the References pane, and Peek Call Hierarchy shows them in the peek. Returns 1, or 0 with why
+// in a notice
 EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -325,7 +327,8 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
         return 0;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition"))
+    const int peek_definition = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-definition");
+    if (peek_definition || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition"))
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
@@ -355,13 +358,20 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
             return 0;
         }
         const CliPosition place = {line, col};
+        if (peek_definition)
+        {
+            return EMBED_CALL(gui_reference_peek.open, GuiReferencePeekCfg, .from = GUI_REFERENCE_PEEK_ONE, .key = key,
+                              .line = cursor.line, .path = found, .position = place, .root = cli_command_line_root());
+        }
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = found, .place = &place);
         return 1;
     }
-    // The references of the name at the cursor, or the callers of the function on the cursor's line, in the
-    // References pane
-    const int callers = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-call-hierarchy");
-    if (callers || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references"))
+    // The references of the name at the cursor, or the callers of the function on the cursor's line. They go in the
+    // reference peek under the cursor's line for a peek, else in the References pane
+    const int peek_callers = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-call-hierarchy");
+    const int peek_references = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-references");
+    const int callers = peek_callers || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-call-hierarchy");
+    if (callers || peek_references || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references"))
     {
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -378,6 +388,23 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
                 callers ? cli_message("window-notice.no-function") : cli_message("window-notice.no-symbol");
             cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : none, .failed = 1});
             return 0;
+        }
+        if (peek_callers || peek_references)
+        {
+            // the callers' title names the function that they call
+            char function[CLI_NAME_MAX_LEN];
+            char report[CLI_ERR_MSG_MAX_LEN];
+            unsigned long long reported = 0ULL;
+            (void)cli_references_report(
+                &(CliReferencesLengthCfg){.length_out = &reported, .text_out = report, .name_out = function});
+            if (!EMBED_CALL(gui_reference_peek.open, GuiReferencePeekCfg, .from = GUI_REFERENCE_PEEK_TABLE, .key = key,
+                            .line = cursor.line, .path = path, .name = peek_callers ? function : NULL,
+                            .root = cli_command_line_root()))
+            {
+                cli_notice_post(&(CliNoticesCfg){.text = cli_message("reference-peek.no-results"), .failed = 1});
+                return 0;
+            }
+            return 1;
         }
         // the References pane displayed where it is not, its rows read anew
         const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "references");
@@ -1139,8 +1166,11 @@ int window_command_run(const GuiWindowCtx *args)
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-references") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-call-hierarchy") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-call-hierarchy") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rename"))
     {
         ran = EMBED_CALL(window_symbol_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,

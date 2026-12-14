@@ -44,6 +44,7 @@
 #include "../../../../../ui/cli/src/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
+#include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
@@ -4434,12 +4435,39 @@ static void symbols_checked(void)
     cursor_put(3ULL, 12ULL);
     cli_check(asked("definition", NULL) && displayed_at("sym/area.c", 1ULL),
               "Go to Definition opens the declaration's file at its line");
+    cursor_put(1ULL, 4ULL);
+    cli_check(asked("peek-call-hierarchy", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0),
+              "Peek Call Hierarchy opens the peek with the callers of the function on the line");
+    key_pressed("Escape");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again");
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
     cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
                   (s_window.side_menu.displayed == (int)tool_at("references")),
               "Find All References lists the references by file in the References pane");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-references", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+                  displayed_at("sym/use.c", 3ULL),
+              "Peek References opens the peek over the view and keeps the view where it is");
+    // the peek opens with the reference at the cursor chosen, and the next one is the call on the line after it
+    key_pressed("Down");
+    key_pressed("Enter");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 4ULL),
+              "Down chooses the next reference in the peek, and Enter opens its file at its line");
+    cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the peek");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-references", NULL), "Peek References opens the peek again");
+    key_pressed("Escape");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 3ULL),
+              "Escape closes the peek, and the view stays where it is");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-definition", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+                  displayed_at("sym/use.c", 3ULL),
+              "Peek Definition opens the peek over the view");
+    key_pressed("Enter");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/area.c", 1ULL),
+              "Enter in the definition's peek opens the declaration's file at its line");
+    cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the definition's peek");
     cursor_put(3ULL, 12ULL);
     cli_check(asked("rename", NULL) && s_window.rename.open && s_window.rename.selected,
               "Rename Symbol opens its box over the name with the name selected");

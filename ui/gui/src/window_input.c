@@ -132,6 +132,17 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_CHANGE_PEEK:
         EMBED_CALL(window_change_peek_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         return;
+    case CLI_HIT_REFERENCE_PEEK: {
+        // the chosen result opened in the editor where the press opens it
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        if (EMBED_CALL(gui_reference_peek.press, GuiReferencePeekCfg, .action = hit->level, .row = hit->index,
+                       .open_out = &open) == GUI_REFERENCE_PEEK_OPEN)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
+        }
+        window->pending = 1;
+        return;
+    }
     case CLI_HIT_STATUS_CRUMB:
         // what is beside the crumb opened as a menu at the crumb
         if (EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = hit->index, .root = cli_command_line_root()))

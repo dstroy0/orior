@@ -9,7 +9,7 @@
 // test_references.c: the tree lists the references of a name by file, and the callers of a function, each with its
 // line. A file's row closes and opens its references, and a reference's row names its place. The tree finds the
 // definition in effect. A rename writes the name in every file's view. The rename refuses a new name that is no name.
-// A place on no name gives nothing
+// A place on no name gives nothing. The lines around a place are read for its preview
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
@@ -145,6 +145,26 @@ void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(vo
     TEST_ASSERT_EQUAL_UINT64(1ULL, row.line);
     CLI_TEST_ASSERT_TEXT("int total(int n)", row.text, row.text_length);
     CLI_TEST_ASSERT_TEXT("total", row.text + row.match_at, row.match_length);
+    // the report gives the name that the callers call
+    char name[CLI_NAME_MAX_LEN];
+    (void)cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied, .name_out = name});
+    TEST_ASSERT_EQUAL_STRING("area", name);
+}
+
+void test_the_lines_around_a_place_are_read_for_its_preview(void)
+{
+    views_closed();
+    CliReferencesPreview preview;
+    TEST_ASSERT_EQUAL_INT(1, cli_references_preview(&(CliReferencesPlaceCfg){
+                                 .root = s_tree, .path = "src/use.c", .line = 3u, .preview_out = &preview}));
+    // the place is near the top, so the preview starts at the first line and holds the file's six lines
+    TEST_ASSERT_EQUAL_UINT64(0ULL, preview.first);
+    TEST_ASSERT_EQUAL_UINT(6u, preview.count);
+    CLI_TEST_ASSERT_TEXT("    int w = area(n) + SIDES;", preview.text[3], preview.length[3]);
+    CLI_TEST_ASSERT_TEXT("}", preview.text[5], preview.length[5]);
+    TEST_ASSERT_EQUAL_INT(0, cli_references_preview(&(CliReferencesPlaceCfg){
+                                 .root = s_tree, .path = "src/none.c", .line = 0u, .preview_out = &preview}));
+    TEST_ASSERT_EQUAL_UINT(0u, preview.count);
 }
 
 void test_a_file_row_pressed_closes_and_opens_its_references(void)

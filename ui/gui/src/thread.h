@@ -73,6 +73,8 @@
 #define CLI_HIT_TAB_GROUP 41u
 // a button of the reader's toolbar, `index` its item
 #define CLI_HIT_READER_TOOL 42u
+// the reference peek over the editor, `level` the part of it and `index` the row of its list
+#define CLI_HIT_REFERENCE_PEEK 43u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct

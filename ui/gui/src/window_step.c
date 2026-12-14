@@ -178,6 +178,22 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
+    // the reference peek takes its keys while it is open on the view displayed, ahead of the panes
+    {
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        const int peeked =
+            EMBED_CALL(gui_reference_peek.key, GuiReferencePeekCfg, .name = name,
+                       .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .open_out = &open);
+        if (peeked == GUI_REFERENCE_PEEK_OPEN)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
+        }
+        if (peeked != GUI_REFERENCE_PEEK_NONE)
+        {
+            window->pending = 1;
+            return;
+        }
+    }
     // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the key while it
     // has the keys
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
@@ -978,6 +994,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .cell = EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg,
                                       .glyphs = &args->window->glyphs, .size = peek_size),
                    .scale = frame->scale);
+        // the reference peek over the editor, under the line it opened on
+        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
+                   .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
+                   .place = frame->editor, .bounds = frame->inside,
+                   .cell = EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg,
+                                      .glyphs = &args->window->glyphs, .size = peek_size),
+                   .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
     window_panels_draw(args);
 }
