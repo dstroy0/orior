@@ -28,6 +28,10 @@
 #define REDDO2D_KEYFRAMES 65536u
 #define REDDO2D_SHAPES 16384u
 
+// The nodes of an XML file at most, its elements and its runs of text together, and its attributes at most
+#define REDDO2D_XML_NODES 65536u
+#define REDDO2D_XML_ATTRIBUTES 262144u
+
 // The records of an atlas at most: its pages and its regions
 #define REDDO2D_PAGES 32u
 #define REDDO2D_REGIONS 16384u
@@ -44,7 +48,8 @@
 // - a statement before the head, and a statement, a chain or a word that no table of the grammar holds.
 // - a statement with too many or too few words, a word that is no number, and a number past its range.
 // - a text past its bound, a name that comes twice, and a name that names nothing.
-// - a block left open or an `end` at the top, a result past its budget, and a table past its bound
+// - a block left open or an `end` at the top, a result past its budget, and a table past its bound.
+// - markup that does not close, or an end tag that names another element
 #define REDDO2D_READ 0u
 #define REDDO2D_NO_CELL 1u
 #define REDDO2D_TOO_LARGE 2u
@@ -60,6 +65,7 @@
 #define REDDO2D_BLOCK 12u
 #define REDDO2D_BUDGET 13u
 #define REDDO2D_TABLE_FULL 14u
+#define REDDO2D_MARKUP 15u
 
 // the place that names no record of a table
 #define REDDO2D_NONE 0xffffffffu
