@@ -1544,9 +1544,21 @@ int cli_menus_keys_name(const CliMenusCfg *args)
     return job.out;
 }
 
-// the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
-// has the keys `name` or its second keys are `name`, and the reader can choose it. Where `by_command` is 1, the item's
-// command is `name`. Returns 1, or 0 where none is
+// Whether the reader can choose `item` by its second keys: it is on, and what the second keys need on top is there
+EMBED_INLINE int commands_also_on(const CommandsCtx *args)
+{
+    if ((s_menus_open.disabled == NULL) || (args->item->also_needs == NULL) || (args->item->also_needs[0] == '\0'))
+    {
+        return 1;
+    }
+    CliItem needed = *args->item;
+    needed.needs = args->item->also_needs;
+    return !s_menus_open.disabled(&needed);
+}
+
+// The item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
+// has the keys `name`, or its second keys are `name` and what they need on top is there. The reader can choose it.
+// Where `by_command` is 1, the item's command is `name`. Returns 1, or 0 where none is
 static int commands_flat_keyed(const CommandsCtx *args)
 {
     unsigned int at = args->list + 1u;
@@ -1565,8 +1577,9 @@ static int commands_flat_keyed(const CommandsCtx *args)
                         : (((args->item->keys[0] != '\0') &&
                             cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name})) ||
                            ((args->item->also[0] != '\0') &&
-                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->also, .name = args->name}))) &&
-                          ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
+                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->also, .name = args->name}) &&
+                            EMBED_CALL(commands_also_on, CommandsCtx, .item = args->item))) &&
+                              ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
                 if (matched)
                 {
                     return 1;

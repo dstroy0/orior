@@ -960,10 +960,10 @@ void window_reader_bar_follow(const GuiWindowCtx *args)
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
 // none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. It is off where
 // it needs a file's view on display and none is. It is off where it needs changes, the view on display has none, and
-// no diff view or merge view is over the editor. Play and
-// Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar has it off. Start of the
-// Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it is off where the reader
-// can never choose it
+// no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or merge view is
+// over the editor. Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar
+// has it off. Start of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it
+// is off where the reader can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
@@ -1003,12 +1003,14 @@ int window_item_disabled(const CliItem *item)
         needs_live && !EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = cli_command_line_root());
     const int needs_file = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "text");
     const int needs_changes = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changes");
+    const int needs_compares = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "compares");
     const int needs_macro = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "macro");
     const int macro_off = needs_macro && ((g_window == NULL) || (g_window->macro_length == 0ULL));
     return never || step_off || job_off || live_off || macro_off || (needs_editor && (count == 0u)) ||
            (needs_file && !EMBED_CALL(window_displayed_file, GuiWindowCtx, .at = 0u)) ||
            (needs_changes && !EMBED_CALL(window_displayed_changes, GuiWindowCtx, .at = 0u) &&
             !EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u)) ||
+           (needs_compares && !EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u)) ||
            (needs_tabs && (count == 0u)) || (needs_others && (count < 2u)) ||
            (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||
            (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed) ||

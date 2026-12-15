@@ -13,6 +13,7 @@ extern void test_a_row_with_items_opens_them_beside_it(void);
 extern void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(void);
 extern void test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys(void);
 extern void test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own(void);
+extern void test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there(void);
 extern void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void);
 extern void test_a_parts_own_rows_take_a_popup_and_a_row_relabeled(void);
 
@@ -96,6 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_parts_own_rows_take_a_popup_and_a_row_relabeled");
@@ -112,8 +115,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own, "test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own", 126);
   run_test(test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys, "test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys", 158);
   run_test(test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own, "test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own", 168);
-  run_test(test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item, "test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item", 183);
-  run_test(test_a_parts_own_rows_take_a_popup_and_a_row_relabeled, "test_a_parts_own_rows_take_a_popup_and_a_row_relabeled", 199);
+  run_test(test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there, "test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there", 192);
+  run_test(test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item, "test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item", 208);
+  run_test(test_a_parts_own_rows_take_a_popup_and_a_row_relabeled, "test_a_parts_own_rows_take_a_popup_and_a_row_relabeled", 224);
 
   return UNITY_END();
 }

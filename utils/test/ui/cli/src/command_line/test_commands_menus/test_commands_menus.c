@@ -180,6 +180,31 @@ void test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_o
     cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "F2"});
 }
 
+// whether a diff view or a merge view is over the editor, as the check sets it
+static int s_compares;
+
+// the window's answer to whether an item is off, of the need of a compare alone: off where no compare is open
+static int compare_disabled(const CliItem *item)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = item->needs, .other = "compares", .cap = 16ULL}) && !s_compares;
+}
+
+void test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there(void)
+{
+    CliItem item;
+    cli_menus_answers(&(CliMenusOpenCfg){.disabled = compare_disabled});
+    s_compares = 0;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("step-into", item.command);
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Alt+F5", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("next-change", item.command);
+    s_compares = 1;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("next-change", item.command);
+    TEST_ASSERT_EQUAL_STRING("compares", item.also_needs);
+    cli_menus_answers(&(CliMenusOpenCfg){.disabled = NULL});
+}
+
 void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void)
 {
     CliItem item;

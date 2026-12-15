@@ -61,12 +61,14 @@ typedef struct
     unsigned int list;
     // The label of the words that the command asks for, and an example of them. Each is empty where it asks for none,
     // and NULL in a row that a part builds. Then the kind of code action that the command asks the language server
-    // for, as the protocol names it, empty where it asks for none. Last, the second keys that run it in the window. They
-    // are empty where it has none or the reader sets keys of their own, and NULL in a row that a part builds
+    // for, as the protocol names it, empty where it asks for none. Then the second keys that run it in the window. They
+    // are empty where it has none or the reader sets keys of their own, and NULL in a row that a part builds. Last,
+    // what the second keys need on top of `needs`, as `needs` names it, empty where they need no more
     const char *input;
     const char *hint;
     const char *action;
     const char *also;
+    const char *also_needs;
 } CliItem;
 
 // the menus open at once at max, and a pointer's rest on a row before its items open or a sibling's close. Also the

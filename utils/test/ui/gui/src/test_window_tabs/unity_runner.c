@@ -16,6 +16,7 @@ extern void test_an_item_that_needs_a_language_is_off_where_no_file_or_no_window
 extern void test_an_item_that_needs_a_file_is_on_where_a_file_shows(void);
 extern void test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes(void);
 extern void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor(void);
+extern void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor(void);
 extern void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void);
 extern void test_an_item_that_needs_nothing_stays_on_whatever_file_shows(void);
 
@@ -99,6 +100,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded");
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_item_that_needs_nothing_stays_on_whatever_file_shows");
@@ -115,8 +118,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_item_that_needs_a_file_is_on_where_a_file_shows, "test_an_item_that_needs_a_file_is_on_where_a_file_shows", 159);
   run_test(test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes, "test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes", 169);
   run_test(test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor, "test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor", 179);
-  run_test(test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded, "test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded", 191);
-  run_test(test_an_item_that_needs_nothing_stays_on_whatever_file_shows, "test_an_item_that_needs_nothing_stays_on_whatever_file_shows", 201);
+  run_test(test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor, "test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor", 191);
+  run_test(test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded, "test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded", 203);
+  run_test(test_an_item_that_needs_nothing_stays_on_whatever_file_shows, "test_an_item_that_needs_nothing_stays_on_whatever_file_shows", 213);
 
   return UNITY_END();
 }
