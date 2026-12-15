@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ljpeg.c: lossless JPEG (ITU-T T.81 Annex H, process 14, Huffman coding), the decoder
+// ljpeg.c: lossless JPEG (ITU-T T.81 Annex H, process 14, Huffman coding). The decoder is here. The record and replay
+// here give a stream back byte for byte from its samples
 #include "ljpeg.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -43,6 +44,12 @@ typedef struct
     unsigned int first_value[LJPEG_CODE_LENGTHS + 1u];
     unsigned char values[LJPEG_VALUES];
     unsigned int defined;
+    // the encoder's form (C.2, Figure C.3) for the recipe and its replay: each value's code and length. For each
+    // category, `canonical` is the place of the first value that holds it plus 1, or 0 where no value holds it
+    unsigned short code[LJPEG_VALUES];
+    unsigned char length[LJPEG_VALUES];
+    unsigned short canonical[LJPEG_CATEGORY_LAST + 1u];
+    unsigned int count;
 } LjpegTable;
 
 typedef struct
@@ -83,6 +90,12 @@ typedef struct
     LjpegTable table[LJPEG_TABLES];
     unsigned int category_16_bits;
     const char *reason;
+    // the record and the replay: the decoder's samples, and the recipe that the record writes
+    const unsigned char *samples;
+    unsigned char *recipe;
+    unsigned long long recipe_capacity;
+    unsigned long long recipe_at;
+    unsigned long long verbatim_from;
 } LjpegWalk;
 
 static int ljpeg_fail(LjpegWalk *walk, const char *reason)
@@ -378,6 +391,11 @@ static int ljpeg_tables(LjpegWalk *walk, unsigned long long length)
                     return ljpeg_fail(walk, "a Huffman table with more codes of a length than the length holds");
                 }
                 table->max_code[code_length] = code - 1L;
+                for (unsigned int each = 0u; each < count; each += 1u)
+                {
+                    table->code[value_at + each] = (unsigned short)(code - (long)count + (long)each);
+                    table->length[value_at + each] = (unsigned char)code_length;
+                }
                 value_at += count;
             }
             code <<= 1u;
@@ -386,6 +404,19 @@ static int ljpeg_tables(LjpegWalk *walk, unsigned long long length)
         {
             table->values[value] = walk->in[at + 1ULL + LJPEG_CODE_LENGTHS + value];
         }
+        // the walk from the last value down leaves each category at its first value
+        for (unsigned int category = 0u; category <= LJPEG_CATEGORY_LAST; category += 1u)
+        {
+            table->canonical[category] = 0u;
+        }
+        for (unsigned int value = total; value > 0u; value -= 1u)
+        {
+            if (table->values[value - 1u] <= LJPEG_CATEGORY_LAST)
+            {
+                table->canonical[table->values[value - 1u]] = (unsigned short)value;
+            }
+        }
+        table->count = total;
         ljpeg_lookahead(walk, table);
         table->defined = 1u;
         at += 1ULL + LJPEG_CODE_LENGTHS + total;
@@ -535,13 +566,9 @@ static int ljpeg_padding(LjpegWalk *walk, LjpegBits *bits)
     return 1;
 }
 
-// past the fill of an interval's end to the RST marker that must follow, fill bytes allowed (B.1.1.2)
-static int ljpeg_restart(LjpegWalk *walk, LjpegBits *bits, unsigned int expected)
+// from the end of an interval's segment past the RST marker that must follow, fill bytes allowed (B.1.1.2)
+static int ljpeg_restart_marker(LjpegWalk *walk, LjpegBits *bits, unsigned int expected)
 {
-    if (!ljpeg_padding(walk, bits))
-    {
-        return 0;
-    }
     while (((bits->at + 1ULL) < bits->in_bytes) && (bits->in[bits->at] == LJPEG_MARKER) &&
            (bits->in[bits->at + 1ULL] == LJPEG_MARKER))
     {
@@ -554,6 +581,11 @@ static int ljpeg_restart(LjpegWalk *walk, LjpegBits *bits, unsigned int expected
     }
     bits->at += 2ULL;
     return 1;
+}
+
+static int ljpeg_restart(LjpegWalk *walk, LjpegBits *bits, unsigned int expected)
+{
+    return ljpeg_padding(walk, bits) && ljpeg_restart_marker(walk, bits, expected);
 }
 
 // the scan's MCUs (A.2): one sample of each scan component, left to right and top to bottom. The prediction follows
@@ -651,6 +683,307 @@ static int ljpeg_scan(LjpegWalk *walk, const LjpegScan *scan)
     return 1;
 }
 
+// The recipe of a stream holds what its samples do not fix. Its first byte is the rule of category 16. Then come the
+// stream's bytes outside its entropy-coded segments, as they are, with each segment cut out. A cut holds the
+// segment's exceptions, a 0 that closes them, and the segment's bytes. Every number is LEB128: seven bits to a byte,
+// low first, the top bit set on each byte but the last.
+//
+// An exception is a code that differs from the code that a T.81 encoder writes. It holds the count of differences
+// since the last exception plus 1, the value's place in its table and the extra bits
+
+// what the record and the replay of a scan share: the decoder's samples after its point transform, and the scan's
+// prediction (H.1.2.1) on them. The scan coded each sample shifted down by its point transform
+typedef struct
+{
+    const unsigned char *samples;
+    unsigned int sample_bytes;
+    unsigned int shift;
+    unsigned int predictor;
+    long first_prediction;
+    unsigned long long left;
+    unsigned long long up;
+} LjpegCoder;
+
+static void ljpeg_coder(const LjpegWalk *walk, const LjpegScan *scan, LjpegCoder *coder)
+{
+    coder->samples = walk->samples;
+    coder->sample_bytes = walk->sample_bytes;
+    coder->shift = scan->point_transform;
+    coder->predictor = scan->predictor;
+    coder->first_prediction = 1L << (walk->precision - scan->point_transform - 1u);
+    coder->left = walk->components;
+    coder->up = walk->width * walk->components;
+}
+
+static long ljpeg_coder_at(const LjpegCoder *coder, unsigned long long index)
+{
+    return ljpeg_sample_at(coder->samples, coder->sample_bytes, index) >> coder->shift;
+}
+
+// the difference modulo 2^16 that the scan coded for `sample`, by the prediction of ljpeg_scan
+static unsigned long ljpeg_residue(const LjpegCoder *coder, unsigned long long sample, unsigned long long column,
+                                   int first_line)
+{
+    long predicted = coder->first_prediction;
+    if (column == 0ULL)
+    {
+        predicted = first_line ? coder->first_prediction : ljpeg_coder_at(coder, sample - coder->up);
+    }
+    else if (first_line)
+    {
+        predicted = ljpeg_coder_at(coder, sample - coder->left);
+    }
+    else
+    {
+        predicted = ljpeg_predict(coder->predictor, ljpeg_coder_at(coder, sample - coder->left),
+                                  ljpeg_coder_at(coder, sample - coder->up),
+                                  ljpeg_coder_at(coder, sample - coder->up - coder->left));
+    }
+    return (unsigned long)((ljpeg_coder_at(coder, sample) - predicted) & (long)LJPEG_WORD_MASK);
+}
+
+// the bits of a magnitude under 2^16
+static unsigned int ljpeg_bit_length(unsigned long magnitude)
+{
+    unsigned int length = 0u;
+    if ((magnitude >> 8u) != 0UL)
+    {
+        length += 8u;
+        magnitude >>= 8u;
+    }
+    if ((magnitude >> 4u) != 0UL)
+    {
+        length += 4u;
+        magnitude >>= 4u;
+    }
+    if ((magnitude >> 2u) != 0UL)
+    {
+        length += 2u;
+        magnitude >>= 2u;
+    }
+    if ((magnitude >> 1u) != 0UL)
+    {
+        length += 1u;
+        magnitude >>= 1u;
+    }
+    return length + (unsigned int)magnitude;
+}
+
+static unsigned int ljpeg_extra_bits(unsigned int category, unsigned int category_16_bits)
+{
+    return (category == LJPEG_CATEGORY_LAST) ? category_16_bits : category;
+}
+
+// the category and extra bits that a T.81 encoder writes for a difference modulo 2^16 (F.1.2.1, Table H.2). They are
+// those of the one difference from -32767 to 32768 that the residue names. Under the older DNG rule, 32768 writes the
+// 16 bits of -32768, as the YI 4K camera's DNG 1.0 writer does. A writer of the other bits leaves an exception in the
+// recipe
+static unsigned int ljpeg_category(unsigned long residue, unsigned int category_16_bits, unsigned long long *extra)
+{
+    if (residue == 32768UL)
+    {
+        *extra = (category_16_bits != 0u) ? 0x7FFFULL : 0ULL;
+        return LJPEG_CATEGORY_LAST;
+    }
+    const long difference = (residue < 32768UL) ? (long)residue : ((long)residue - 65536L);
+    const unsigned int category = ljpeg_bit_length((unsigned long)((difference < 0L) ? -difference : difference));
+    *extra = (unsigned long long)((difference >= 0L) ? difference : (difference + ((1L << category) - 1L)));
+    return category;
+}
+
+// EXTEND (Figure F.12) modulo 2^16, as ljpeg_difference takes a category and its bits
+static unsigned long ljpeg_extended(unsigned int category, unsigned int extra_bits, unsigned long long extra)
+{
+    if (extra_bits == 0u)
+    {
+        return (category == 0u) ? 0UL : 32768UL;
+    }
+    long value = (long)extra;
+    if (value < (1L << (category - 1u)))
+    {
+        value -= (1L << category) - 1L;
+    }
+    return (unsigned long)(value & (long)LJPEG_WORD_MASK);
+}
+
+static int ljpeg_recipe_byte(LjpegWalk *walk, unsigned int byte)
+{
+    if (walk->recipe_at >= walk->recipe_capacity)
+    {
+        return ljpeg_fail(walk, "a recipe larger than the space given for it");
+    }
+    walk->recipe[walk->recipe_at] = (unsigned char)byte;
+    walk->recipe_at += 1ULL;
+    return 1;
+}
+
+static int ljpeg_recipe_number(LjpegWalk *walk, unsigned long long value)
+{
+    while (value >= 0x80ULL)
+    {
+        if (!ljpeg_recipe_byte(walk, (unsigned int)(value & 0x7FULL) | 0x80u))
+        {
+            return 0;
+        }
+        value >>= 7u;
+    }
+    return ljpeg_recipe_byte(walk, (unsigned int)value);
+}
+
+// the stream's bytes from the end of the last cut to `end`, as they are
+static int ljpeg_recipe_verbatim(LjpegWalk *walk, unsigned long long end)
+{
+    const unsigned long long length = end - walk->verbatim_from;
+    if (!ljpeg_recipe_number(walk, length))
+    {
+        return 0;
+    }
+    if (length > (walk->recipe_capacity - walk->recipe_at))
+    {
+        return ljpeg_fail(walk, "a recipe larger than the space given for it");
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->recipe + walk->recipe_at, .src = walk->in + walk->verbatim_from,
+               .bytes = (size_t)length);
+    walk->recipe_at += length;
+    walk->verbatim_from = end;
+    return 1;
+}
+
+// the close of a cut: the 0 after its exceptions, then the bytes of its segment from `start` to `end`
+static int ljpeg_recipe_cut(LjpegWalk *walk, unsigned long long start, unsigned long long end)
+{
+    walk->verbatim_from = end;
+    return ljpeg_recipe_number(walk, 0ULL) && ljpeg_recipe_number(walk, end - start);
+}
+
+// DECODE (Figure F.16) a bit at a time, to the code's place in its table, then RECEIVE its extra bits whole
+static int ljpeg_code_parse(LjpegWalk *walk, LjpegBits *bits, const LjpegTable *table, unsigned int *value_index,
+                            unsigned int *category, unsigned long long *extra)
+{
+    if (bits->buffered < LJPEG_REFILL_BELOW)
+    {
+        ljpeg_fill(bits);
+    }
+    unsigned int length = 1u;
+    long code = (long)(bits->buffer >> 63u);
+    while ((length <= LJPEG_CODE_LENGTHS) && (code > table->max_code[length]))
+    {
+        length += 1u;
+        code = (long)(bits->buffer >> (64u - length));
+    }
+    if (length > LJPEG_CODE_LENGTHS)
+    {
+        return (bits->buffered < LJPEG_CODE_LENGTHS) ? ljpeg_lacking(walk, bits->stopped)
+                                                     : ljpeg_fail(walk, "a Huffman code that the table does not hold");
+    }
+    if (length > bits->buffered)
+    {
+        return ljpeg_lacking(walk, bits->stopped);
+    }
+    ljpeg_take(bits, length);
+    *value_index = table->first_value[length] + (unsigned int)(code - table->min_code[length]);
+    *category = table->values[*value_index];
+    if (*category > LJPEG_CATEGORY_LAST)
+    {
+        return ljpeg_fail(walk, "a difference category above 16");
+    }
+    const unsigned int count = ljpeg_extra_bits(*category, walk->category_16_bits);
+    if (count > bits->buffered)
+    {
+        return ljpeg_lacking(walk, bits->stopped);
+    }
+    *extra = (count == 0u) ? 0ULL : (unsigned long long)(bits->buffer >> (64u - count));
+    ljpeg_take(bits, count);
+    return 1;
+}
+
+// the scan's segments set against the samples that the decoder made of them. The record cuts each segment out of the
+// recipe and keeps its bytes. It keeps as an exception each code that differs from the code of ljpeg_category. A code
+// differs where a table holds one category twice. Under the older DNG rule, it also differs where category 16 names a
+// difference that a smaller category holds
+static int ljpeg_scan_record(LjpegWalk *walk, const LjpegScan *scan)
+{
+    const unsigned long long interval = walk->restart_interval;
+    if ((interval != 0ULL) && ((interval % walk->width) != 0ULL))
+    {
+        return ljpeg_fail(walk, "a restart interval that is not a whole number of lines (H.1.1)");
+    }
+    const unsigned long long width = walk->width;
+    const unsigned long long height = walk->height;
+    const unsigned long long interval_lines = (interval == 0ULL) ? height : (interval / width);
+    const unsigned int rule = walk->category_16_bits;
+    LjpegCoder coder;
+    ljpeg_coder(walk, scan, &coder);
+    LjpegBits bits = {walk->in, walk->in_bytes, walk->at, 0ULL, 0u, 0u};
+    unsigned long long start = walk->at;
+    unsigned long long coded = 0ULL;
+    unsigned long long free_from = 0ULL;
+    unsigned int restarts = 0u;
+    if (!ljpeg_recipe_verbatim(walk, start))
+    {
+        return 0;
+    }
+    for (unsigned long long line = 0ULL; line < height; line += 1ULL)
+    {
+        const int first_line = (line % interval_lines) == 0ULL;
+        if (first_line && (line != 0ULL))
+        {
+            if (!ljpeg_padding(walk, &bits) || !ljpeg_recipe_cut(walk, start, bits.at) ||
+                !ljpeg_restart_marker(walk, &bits, restarts & 7u) || !ljpeg_recipe_verbatim(walk, bits.at))
+            {
+                return 0;
+            }
+            start = bits.at;
+            coded = 0ULL;
+            free_from = 0ULL;
+            restarts += 1u;
+        }
+        for (unsigned long long column = 0ULL; column < width; column += 1ULL)
+        {
+            for (unsigned int index = 0u; index < scan->count; index += 1u)
+            {
+                const LjpegTable *const table = &walk->table[scan->table[index]];
+                const unsigned long long sample = (((line * width) + column) * coder.left) + scan->index[index];
+                unsigned int value_index = 0u;
+                unsigned int category = 0u;
+                unsigned long long extra = 0ULL;
+                if (!ljpeg_code_parse(walk, &bits, table, &value_index, &category, &extra))
+                {
+                    return 0;
+                }
+                const unsigned long residue = ljpeg_residue(&coder, sample, column, first_line);
+                if (ljpeg_extended(category, ljpeg_extra_bits(category, rule), extra) != residue)
+                {
+                    return ljpeg_fail(walk, "samples that the stream does not hold");
+                }
+                unsigned long long canonical_extra = 0ULL;
+                const unsigned int canonical = table->canonical[ljpeg_category(residue, rule, &canonical_extra)];
+                if ((canonical != (value_index + 1u)) || (canonical_extra != extra))
+                {
+                    if (!ljpeg_recipe_number(walk, (coded - free_from) + 1ULL) ||
+                        !ljpeg_recipe_number(walk, value_index) || !ljpeg_recipe_number(walk, extra))
+                    {
+                        return 0;
+                    }
+                    free_from = coded + 1ULL;
+                }
+                coded += 1ULL;
+            }
+        }
+    }
+    if (!ljpeg_padding(walk, &bits) || !ljpeg_recipe_cut(walk, start, bits.at))
+    {
+        return 0;
+    }
+    walk->at = bits.at;
+    for (unsigned int index = 0u; index < scan->count; index += 1u)
+    {
+        walk->component[scan->index[index]].decoded = 1u;
+        walk->component[scan->index[index]].point_transform = scan->point_transform;
+    }
+    return 1;
+}
+
 // H.2.2: a decoder multiplies its output by 2 to the point transform. Each component has its own scan, and thus its
 // own point transform
 static void ljpeg_point_transform(LjpegWalk *walk)
@@ -736,7 +1069,7 @@ static int ljpeg_walk(LjpegWalk *walk)
             done = ljpeg_scan_header(walk, length, &scan);
             walk->at += length;
             length = 0ULL;
-            done = done && ljpeg_scan(walk, &scan);
+            done = done && ((walk->recipe != NULL) ? ljpeg_scan_record(walk, &scan) : ljpeg_scan(walk, &scan));
         }
         else if (((marker & 0xF0u) == 0xC0u) && (marker != LJPEG_DAC))
         {
@@ -789,4 +1122,343 @@ long long ljpeg_decode(const EngineBytesRequest *request)
     const LjpegRules rules = {0u};
     const char *reason = NULL;
     return ljpeg_decode_rules(request, &rules, &reason);
+}
+
+long long ljpeg_record(const EngineBytesRequest *request, const unsigned char *samples,
+                       unsigned long long samples_bytes, const LjpegRules *rules, const char **reason)
+{
+    LjpegWalk walk;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    if ((rules->category_16_bits != 0u) && (rules->category_16_bits != LJPEG_CATEGORY_LAST))
+    {
+        *reason = "a rule of extra bits after category 16 other than 0 or 16";
+        return ENGINE_BYTES_ERROR;
+    }
+    walk.category_16_bits = rules->category_16_bits;
+    walk.in = request->in;
+    walk.in_bytes = request->in_bytes;
+    walk.out_capacity = samples_bytes;
+    walk.samples = samples;
+    walk.recipe = request->out;
+    walk.recipe_capacity = request->out_capacity;
+    // the bytes after EOI belong to the stream as its container holds it, and thus to the last verbatim run
+    const int done = ljpeg_recipe_byte(&walk, walk.category_16_bits) && ljpeg_walk(&walk) &&
+                     (((walk.width * walk.height * walk.components * walk.sample_bytes) == samples_bytes) ||
+                      ljpeg_fail(&walk, "samples of another size than the frame's")) &&
+                     ljpeg_recipe_verbatim(&walk, walk.in_bytes);
+    *reason = done ? NULL : walk.reason;
+    return done ? (long long)walk.recipe_at : ENGINE_BYTES_ERROR;
+}
+
+typedef struct
+{
+    const unsigned char *in;
+    unsigned long long bytes;
+    unsigned long long at;
+} LjpegRecipe;
+
+// the bits of the rebuilt stream, the next at the bottom of `pending`
+typedef struct
+{
+    unsigned char *out;
+    unsigned long long capacity;
+    unsigned long long at;
+    unsigned long long pending;
+    unsigned int pending_bits;
+    unsigned int overflow;
+} LjpegPut;
+
+typedef struct
+{
+    unsigned long long next;
+    unsigned long long value_index;
+    unsigned long long extra;
+} LjpegException;
+
+static int ljpeg_recipe_read(LjpegWalk *walk, LjpegRecipe *recipe, unsigned long long *value)
+{
+    *value = 0ULL;
+    for (unsigned int shift = 0u; shift < 64u; shift += 7u)
+    {
+        if (recipe->at >= recipe->bytes)
+        {
+            return ljpeg_fail(walk, "a recipe cut short");
+        }
+        const unsigned int byte = recipe->in[recipe->at];
+        recipe->at += 1ULL;
+        *value |= (unsigned long long)(byte & 0x7Fu) << shift;
+        if ((byte & 0x80u) == 0u)
+        {
+            return 1;
+        }
+    }
+    return ljpeg_fail(walk, "a recipe number longer than 64 bits");
+}
+
+// the segment's next exception at or past the difference `free_from`; `next` is all 1-bits where the segment has no
+// more
+static int ljpeg_exception_next(LjpegWalk *walk, LjpegRecipe *recipe, unsigned long long free_from,
+                                LjpegException *exception)
+{
+    unsigned long long gap = 0ULL;
+    if (!ljpeg_recipe_read(walk, recipe, &gap))
+    {
+        return 0;
+    }
+    exception->next = (gap == 0ULL) ? ~0ULL : (free_from + gap - 1ULL);
+    return (gap == 0ULL) || (ljpeg_recipe_read(walk, recipe, &exception->value_index) &&
+                             ljpeg_recipe_read(walk, recipe, &exception->extra));
+}
+
+static void ljpeg_put_byte(LjpegPut *put, unsigned int byte)
+{
+    if (put->at >= put->capacity)
+    {
+        put->overflow = 1u;
+        return;
+    }
+    put->out[put->at] = (unsigned char)byte;
+    put->at += 1ULL;
+}
+
+// F.1.2.3: a 0xFF of entropy-coded data takes a stuffed zero after it. A call holds at most 32 bits
+static void ljpeg_put_bits(LjpegPut *put, unsigned long long value, unsigned int count)
+{
+    put->pending = (put->pending << count) | (value & ((1ULL << count) - 1ULL));
+    put->pending_bits += count;
+    while (put->pending_bits >= 8u)
+    {
+        put->pending_bits -= 8u;
+        const unsigned int byte = (unsigned int)(put->pending >> put->pending_bits) & 0xFFu;
+        ljpeg_put_byte(put, byte);
+        if (byte == LJPEG_MARKER)
+        {
+            ljpeg_put_byte(put, 0u);
+        }
+    }
+}
+
+// one interval of a scan coded again: each difference by ljpeg_category, or by its exception. Then 1-bits fill the
+// last byte (B.1.1.5), and whole fill bytes bring the segment to the bytes the recipe gives it
+static int ljpeg_replay_segment(LjpegWalk *walk, LjpegRecipe *recipe, const LjpegScan *scan, unsigned long long first,
+                                unsigned long long lines, LjpegPut *put)
+{
+    LjpegCoder coder;
+    ljpeg_coder(walk, scan, &coder);
+    const unsigned int rule = walk->category_16_bits;
+    const unsigned long long width = walk->width;
+    const unsigned long long start = put->at;
+    LjpegException exception;
+    if (!ljpeg_exception_next(walk, recipe, 0ULL, &exception))
+    {
+        return 0;
+    }
+    unsigned long long coded = 0ULL;
+    for (unsigned long long line = first; line < (first + lines); line += 1ULL)
+    {
+        const int first_line = (line == first);
+        for (unsigned long long column = 0ULL; column < width; column += 1ULL)
+        {
+            for (unsigned int index = 0u; index < scan->count; index += 1u)
+            {
+                const LjpegTable *const table = &walk->table[scan->table[index]];
+                unsigned int value_index = 0u;
+                unsigned long long extra = 0ULL;
+                if (coded == exception.next)
+                {
+                    if (exception.value_index >= table->count)
+                    {
+                        return ljpeg_fail(walk, "a recipe exception outside its table");
+                    }
+                    value_index = (unsigned int)exception.value_index;
+                    extra = exception.extra;
+                    if (!ljpeg_exception_next(walk, recipe, coded + 1ULL, &exception))
+                    {
+                        return 0;
+                    }
+                }
+                else
+                {
+                    const unsigned long long sample = (((line * width) + column) * coder.left) + scan->index[index];
+                    const unsigned int canonical = table->canonical[ljpeg_category(
+                        ljpeg_residue(&coder, sample, column, first_line), rule, &extra)];
+                    if (canonical == 0u)
+                    {
+                        return ljpeg_fail(walk, "a difference whose category the table does not hold");
+                    }
+                    value_index = canonical - 1u;
+                }
+                const unsigned int category = table->values[value_index];
+                if (category > LJPEG_CATEGORY_LAST)
+                {
+                    return ljpeg_fail(walk, "a difference category above 16");
+                }
+                const unsigned int extra_bits = ljpeg_extra_bits(category, rule);
+                ljpeg_put_bits(put, ((unsigned long long)table->code[value_index] << extra_bits) | extra,
+                               table->length[value_index] + extra_bits);
+                coded += 1ULL;
+            }
+        }
+    }
+    if (exception.next != ~0ULL)
+    {
+        return ljpeg_fail(walk, "a recipe exception past the end of its segment");
+    }
+    if (put->pending_bits != 0u)
+    {
+        ljpeg_put_bits(put, 0xFFULL, 8u - put->pending_bits);
+    }
+    unsigned long long length = 0ULL;
+    if (!ljpeg_recipe_read(walk, recipe, &length))
+    {
+        return 0;
+    }
+    while (((put->at - start) < length) && (put->overflow == 0u))
+    {
+        ljpeg_put_byte(put, LJPEG_MARKER);
+        ljpeg_put_byte(put, 0u);
+    }
+    if (put->overflow != 0u)
+    {
+        return ljpeg_fail(walk, "a stream larger than the space given for it");
+    }
+    return ((put->at - start) == length) ? 1 : ljpeg_fail(walk, "a recipe segment shorter than its codes");
+}
+
+// the marker segments of a verbatim run, read as ljpeg_walk reads them. They give the frame, the tables, the restart
+// interval and the scan header of the next cut. The bytes after EOI are the stream's end as its container holds it
+static int ljpeg_replay_markers(LjpegWalk *walk, LjpegScan *scan, int *scanning, unsigned long long *line, int *ended)
+{
+    while ((*ended == 0) && (walk->at < walk->in_bytes))
+    {
+        unsigned int marker = 0u;
+        if (!ljpeg_marker(walk, &marker))
+        {
+            return 0;
+        }
+        if (marker == LJPEG_EOI)
+        {
+            *ended = 1;
+            walk->at = walk->in_bytes;
+            return 1;
+        }
+        if ((marker == LJPEG_SOI) || ((marker >= LJPEG_RST0) && (marker <= LJPEG_RST7)))
+        {
+            continue;
+        }
+        unsigned long long length = 0ULL;
+        if (!ljpeg_segment(walk, &length))
+        {
+            return 0;
+        }
+        int done = 1;
+        if (marker == LJPEG_SOF3)
+        {
+            done = ljpeg_frame(walk, length);
+        }
+        else if (marker == LJPEG_DHT)
+        {
+            done = ljpeg_tables(walk, length);
+        }
+        else if (marker == LJPEG_DRI)
+        {
+            done = (length == 4ULL) ? 1 : ljpeg_fail(walk, "a DRI segment whose length is not 4");
+            walk->restart_interval = done ? ljpeg_big_16(&walk->in[walk->at + 2ULL]) : 0ULL;
+        }
+        else if (marker == LJPEG_SOS)
+        {
+            done = ljpeg_scan_header(walk, length, scan) &&
+                   ((walk->restart_interval == 0ULL) || ((walk->restart_interval % walk->width) == 0ULL) ||
+                    ljpeg_fail(walk, "a restart interval that is not a whole number of lines (H.1.1)"));
+            *scanning = done;
+            *line = 0ULL;
+        }
+        if (!done)
+        {
+            return 0;
+        }
+        walk->at += length;
+    }
+    return 1;
+}
+
+// each verbatim run copied into the stream and its markers read, then the cut after it coded again from the samples
+static int ljpeg_replay_walk(LjpegWalk *walk, LjpegRecipe *recipe, LjpegPut *put)
+{
+    if ((recipe->bytes == 0ULL) || ((recipe->in[0u] != 0u) && (recipe->in[0u] != LJPEG_CATEGORY_LAST)))
+    {
+        return ljpeg_fail(walk, "a recipe whose rule of category 16 is not 0 or 16");
+    }
+    walk->category_16_bits = recipe->in[0u];
+    recipe->at = 1ULL;
+    LjpegScan scan;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scan, .bytes = sizeof(scan), .val = 0);
+    unsigned long long line = 0ULL;
+    int scanning = 0;
+    int ended = 0;
+    for (;;)
+    {
+        unsigned long long length = 0ULL;
+        if (!ljpeg_recipe_read(walk, recipe, &length))
+        {
+            return 0;
+        }
+        if (length > (recipe->bytes - recipe->at))
+        {
+            return ljpeg_fail(walk, "a recipe cut short");
+        }
+        if (length > (put->capacity - put->at))
+        {
+            return ljpeg_fail(walk, "a stream larger than the space given for it");
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = put->out + put->at, .src = recipe->in + recipe->at,
+                   .bytes = (size_t)length);
+        put->at += length;
+        recipe->at += length;
+        walk->in_bytes = put->at;
+        if (!ljpeg_replay_markers(walk, &scan, &scanning, &line, &ended))
+        {
+            return 0;
+        }
+        if (recipe->at == recipe->bytes)
+        {
+            break;
+        }
+        if (!scanning)
+        {
+            return ljpeg_fail(walk, "a recipe cut outside a scan");
+        }
+        const unsigned long long interval_lines =
+            (walk->restart_interval == 0ULL) ? walk->height : (walk->restart_interval / walk->width);
+        const unsigned long long lines =
+            (interval_lines < (walk->height - line)) ? interval_lines : (walk->height - line);
+        if (!ljpeg_replay_segment(walk, recipe, &scan, line, lines, put))
+        {
+            return 0;
+        }
+        line += lines;
+        scanning = line < walk->height;
+        walk->at = put->at;
+    }
+    if (!ended || !walk->framed ||
+        ((walk->width * walk->height * walk->components * walk->sample_bytes) != walk->out_capacity))
+    {
+        return ljpeg_fail(walk, "a recipe whose stream does not reach EOI with a frame of the samples' size");
+    }
+    return 1;
+}
+
+long long ljpeg_replay(const EngineBytesRequest *request, const unsigned char *samples,
+                       unsigned long long samples_bytes, const char **reason)
+{
+    LjpegWalk walk;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
+    LjpegRecipe recipe = {request->in, request->in_bytes, 0ULL};
+    LjpegPut put = {request->out, request->out_capacity, 0ULL, 0ULL, 0u, 0u};
+    walk.in = request->out;
+    walk.samples = samples;
+    walk.out_capacity = samples_bytes;
+    const int done = ljpeg_replay_walk(&walk, &recipe, &put);
+    *reason = done ? NULL : walk.reason;
+    return done ? (long long)put.at : ENGINE_BYTES_ERROR;
 }

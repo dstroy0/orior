@@ -19,6 +19,9 @@ static unsigned int s_failed;
 static unsigned short s_samples[CHECK_SAMPLES_MAX];
 static unsigned char s_stream[CHECK_STREAM_MAX];
 static unsigned char s_out[CHECK_SAMPLES_MAX * 2u];
+static unsigned char s_recipe[CHECK_STREAM_MAX * 2u];
+static unsigned char s_again[CHECK_STREAM_MAX];
+static unsigned int s_second_code;
 
 static void check_line(const char *name, const char *what, int passed)
 {
@@ -46,6 +49,11 @@ typedef struct
     unsigned int category_16_bits;
     // a byte of eight 1-bits after the last MCU, which a writer may leave
     unsigned int extra_fill;
+    // codes that differ from a T.81 encoder's. Every other category 0 takes a second code that the table holds for it.
+    // Under the DNG rule, the difference 1 takes category 16 with 16 0-bits
+    unsigned int unusual;
+    // a fill byte 0xFF before each marker after a segment (B.1.1.2), and bytes after EOI
+    unsigned int marker_fill;
 } CheckImage;
 
 typedef struct
@@ -159,6 +167,12 @@ static void put_difference(CheckBits *bits, const CheckImage *image, long differ
     {
         difference -= 65536L;
     }
+    if (image->unusual && (image->category_16_bits == 16u) && (difference == 1L))
+    {
+        put_bits(bits, 16u, 5u);
+        put_bits(bits, 0u, 16u);
+        return;
+    }
     if (difference == -32768L)
     {
         put_bits(bits, 16u, 5u);
@@ -174,7 +188,8 @@ static void put_difference(CheckBits *bits, const CheckImage *image, long differ
     {
         category += 1u;
     }
-    put_bits(bits, category, 5u);
+    s_second_code ^= (category == 0u) ? 1u : 0u;
+    put_bits(bits, (image->unusual && (category == 0u) && s_second_code) ? 17u : category, 5u);
     if (category != 0u)
     {
         const long written = (difference < 0L) ? (difference + (1L << category) - 1L) : difference;
@@ -188,13 +203,15 @@ static unsigned long long encode(const CheckImage *image)
     CheckBits bits = {0ULL, 0u, 0u};
     put_byte(&bits, 0xFFu);
     put_byte(&bits, 0xD8u);
-    unsigned char table[1u + 16u + 17u] = {0u};
-    table[5u] = 17u;
+    unsigned char table[1u + 16u + 18u] = {0u};
+    table[5u] = image->unusual ? 18u : 17u;
     for (unsigned int category = 0u; category <= 16u; category += 1u)
     {
         table[17u + category] = (unsigned char)category;
     }
-    put_segment(&bits, 0xC4u, table, sizeof(table));
+    table[17u + 17u] = 0u;
+    s_second_code = 0u;
+    put_segment(&bits, 0xC4u, table, image->unusual ? sizeof(table) : (sizeof(table) - 1u));
     const unsigned int interval = image->restart_rows * image->width;
     if (interval != 0u)
     {
@@ -227,6 +244,10 @@ static unsigned long long encode(const CheckImage *image)
         if (interval_start && (row != 0u))
         {
             put_fill(&bits);
+            if (image->marker_fill)
+            {
+                put_byte(&bits, 0xFFu);
+            }
             put_byte(&bits, 0xFFu);
             put_byte(&bits, 0xD0u + (restarts & 7u));
             restarts += 1u;
@@ -247,8 +268,18 @@ static unsigned long long encode(const CheckImage *image)
         put_byte(&bits, 0xFFu);
         put_byte(&bits, 0u);
     }
+    if (image->marker_fill)
+    {
+        put_byte(&bits, 0xFFu);
+    }
     put_byte(&bits, 0xFFu);
     put_byte(&bits, 0xD9u);
+    if (image->marker_fill)
+    {
+        put_byte(&bits, 0u);
+        put_byte(&bits, 0x2Au);
+        put_byte(&bits, 0xFFu);
+    }
     return bits.at;
 }
 
@@ -300,13 +331,37 @@ static long long decode(unsigned long long bytes, unsigned int category_16_bits,
     return ljpeg_decode_rules(&request, &rules, reason);
 }
 
-static void check_image(const char *name, const CheckImage *image, unsigned int seed)
+// the recipe of the stream, and the replay of it from the decoded samples, give the stream again byte for byte
+static int replayed(unsigned long long bytes, unsigned int category_16_bits, long long produced, const char **reason)
 {
-    fill_samples(image, seed);
-    const unsigned long long bytes = encode(image);
+    const EngineBytesRequest record = {s_stream, bytes, s_recipe, sizeof(s_recipe)};
+    const LjpegRules rules = {category_16_bits};
+    const long long recipe = ljpeg_record(&record, s_out, (unsigned long long)produced, &rules, reason);
+    if (recipe == ENGINE_BYTES_ERROR)
+    {
+        return 0;
+    }
+    const EngineBytesRequest replay = {s_recipe, (unsigned long long)recipe, s_again, sizeof(s_again)};
+    const long long again = ljpeg_replay(&replay, s_out, (unsigned long long)produced, reason);
+    return (again == (long long)bytes) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again, .other = s_stream, .bytes = (size_t)bytes) == 0);
+}
+
+// the decode against the samples written, then the stream replayed from its recipe
+static void check_stream(const char *name, const CheckImage *image, unsigned long long bytes)
+{
     const char *reason = NULL;
     const long long produced = decode(bytes, image->category_16_bits, &reason);
     check_line(name, (reason != NULL) ? reason : "every sample as written", same_samples(image, produced));
+    reason = NULL;
+    const int again = (produced > 0LL) && replayed(bytes, image->category_16_bits, produced, &reason);
+    check_line(name, (reason != NULL) ? reason : "the stream again from its recipe, byte for byte", again);
+}
+
+static void check_image(const char *name, const CheckImage *image, unsigned int seed)
+{
+    fill_samples(image, seed);
+    check_stream(name, image, encode(image));
 }
 
 static void check_predictors(void)
@@ -329,49 +384,51 @@ static void check_predictors(void)
                                          "predictor 7, 12 bits, 2 components"};
     for (unsigned int predictor = 1u; predictor <= 7u; predictor += 1u)
     {
-        const CheckImage narrow = {7u, 5u, 1u, 8u, predictor, 0u, 0u, 0u, 0u};
+        const CheckImage narrow = {7u, 5u, 1u, 8u, predictor, 0u, 0u, 0u, 0u, 0u, 0u};
         check_image(names[predictor], &narrow, predictor);
-        const CheckImage two = {6u, 4u, 2u, 12u, predictor, 0u, 0u, 0u, 0u};
+        const CheckImage two = {6u, 4u, 2u, 12u, predictor, 0u, 0u, 0u, 0u, 0u, 0u};
         check_image(wide[predictor], &two, 100u + predictor);
     }
-    const CheckImage sixteen = {9u, 6u, 1u, 16u, 4u, 0u, 0u, 0u, 0u};
+    const CheckImage sixteen = {9u, 6u, 1u, 16u, 4u, 0u, 0u, 0u, 0u, 0u, 0u};
     check_image("predictor 4, 16 bits", &sixteen, 7u);
-    const CheckImage two_bits = {5u, 5u, 1u, 2u, 7u, 0u, 0u, 0u, 0u};
+    const CheckImage two_bits = {5u, 5u, 1u, 2u, 7u, 0u, 0u, 0u, 0u, 0u, 0u};
     check_image("predictor 7, 2 bits", &two_bits, 9u);
-    const CheckImage shifted = {8u, 5u, 1u, 12u, 5u, 3u, 0u, 0u, 0u};
+    const CheckImage shifted = {8u, 5u, 1u, 12u, 5u, 3u, 0u, 0u, 0u, 0u, 0u};
     check_image("predictor 5, 12 bits, point transform 3", &shifted, 11u);
-    const CheckImage restart = {5u, 6u, 3u, 8u, 6u, 0u, 1u, 0u, 0u};
+    const CheckImage restart = {5u, 6u, 3u, 8u, 6u, 0u, 1u, 0u, 0u, 0u, 0u};
     check_image("predictor 6, 3 components, a restart every line", &restart, 13u);
-    const CheckImage restart_two = {4u, 9u, 1u, 16u, 2u, 2u, 2u, 0u, 0u};
+    const CheckImage restart_two = {4u, 9u, 1u, 16u, 2u, 2u, 2u, 0u, 0u, 0u, 0u};
     check_image("predictor 2, 16 bits, point transform 2, a restart every 2 lines", &restart_two, 17u);
-    const CheckImage nine = {4u, 18u, 1u, 10u, 1u, 0u, 1u, 0u, 0u};
+    const CheckImage nine = {4u, 18u, 1u, 10u, 1u, 0u, 1u, 0u, 0u, 0u, 0u};
     check_image("a restart every line past RST7, back to RST0", &nine, 19u);
-    const CheckImage fill = {6u, 3u, 1u, 12u, 1u, 0u, 0u, 0u, 1u};
+    const CheckImage fill = {6u, 3u, 1u, 12u, 1u, 0u, 0u, 0u, 1u, 0u, 0u};
     check_image("a whole fill byte after the last MCU", &fill, 23u);
+    const CheckImage unusual = {6u, 5u, 1u, 12u, 4u, 0u, 1u, 0u, 1u, 1u, 1u};
+    check_image("a second code for category 0, fill bytes before each marker, bytes after EOI", &unusual, 37u);
+    // a ramp: each difference after the first in a line is 1
+    const CheckImage ramp = {5u, 4u, 1u, 16u, 1u, 0u, 0u, 16u, 0u, 1u, 0u};
+    for (unsigned int index = 0u; index < (ramp.width * ramp.height); index += 1u)
+    {
+        s_samples[index] = (unsigned short)index;
+    }
+    check_stream("under the DNG rule, the difference 1 written as category 16", &ramp, encode(&ramp));
 }
 
 // a 16-bit image whose differences reach 32768: category 16 under T.81, and under the older DNG rule
 static void check_category_16(void)
 {
-    CheckImage image = {4u, 3u, 1u, 16u, 1u, 0u, 0u, 0u, 0u};
+    CheckImage image = {4u, 3u, 1u, 16u, 1u, 0u, 0u, 0u, 0u, 0u, 0u};
     for (unsigned int index = 0u; index < 12u; index += 1u)
     {
         s_samples[index] = (unsigned short)(((index & 1u) != 0u) ? 0u : 32768u);
     }
-    const char *reason = NULL;
-    unsigned long long bytes = encode(&image);
-    long long produced = decode(bytes, 0u, &reason);
-    check_line("category 16 with no bits after it (T.81)", (reason != NULL) ? reason : "every sample as written",
-               same_samples(&image, produced));
+    check_stream("category 16 with no bits after it (T.81)", &image, encode(&image));
     image.category_16_bits = 16u;
-    bytes = encode(&image);
-    reason = NULL;
-    produced = decode(bytes, 16u, &reason);
-    check_line("category 16 with 16 bits after it, read under the DNG before 1.1.0.0 rule",
-               (reason != NULL) ? reason : "every sample as written", same_samples(&image, produced));
+    const unsigned long long bytes = encode(&image);
+    check_stream("category 16 with 16 bits after it, read under the DNG before 1.1.0.0 rule", &image, bytes);
     // under T.81 the decoder takes those 16 bits as the next codes, and thus the samples cannot come out as written
-    reason = NULL;
-    produced = decode(bytes, 0u, &reason);
+    const char *reason = NULL;
+    long long produced = decode(bytes, 0u, &reason);
     check_line("category 16 with 16 bits after it, read under T.81, does not give the samples written",
                (reason != NULL) ? reason : "other samples", !same_samples(&image, produced));
     reason = NULL;
@@ -407,7 +464,7 @@ static void check_refused(const char *name, unsigned long long bytes, const char
 // each case starts from a good stream and breaks one thing in it
 static void check_refusals(void)
 {
-    const CheckImage image = {6u, 4u, 1u, 12u, 1u, 0u, 0u, 0u, 0u};
+    const CheckImage image = {6u, 4u, 1u, 12u, 1u, 0u, 0u, 0u, 0u, 0u, 0u};
     fill_samples(&image, 29u);
     unsigned long long bytes = encode(&image);
     const unsigned long long frame = find(bytes, 0xC3u);
@@ -469,7 +526,7 @@ static void check_refusals(void)
                   "fill after the last MCU of an entropy-coded segment that is not");
     bytes = encode(&image);
 
-    const CheckImage restart = {6u, 4u, 1u, 12u, 1u, 0u, 1u, 0u, 0u};
+    const CheckImage restart = {6u, 4u, 1u, 12u, 1u, 0u, 1u, 0u, 0u, 0u, 0u};
     fill_samples(&restart, 31u);
     bytes = encode(&restart);
     const unsigned long long interval = find(bytes, 0xDDu);
