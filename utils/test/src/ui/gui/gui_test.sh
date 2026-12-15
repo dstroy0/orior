@@ -15,9 +15,13 @@ fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
+# The folder of the checks, and the folder under build/ that they run in. A caller such as reddo2d_test.sh sets
+# ORIOR_CHECKS and ORIOR_CHECKS_RUN, and the script runs the checks of that folder in place of its own
+CHECKS="${ORIOR_CHECKS:-$HERE}"
+CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
-VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor")
+VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/reddo2d")
 CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
@@ -79,7 +83,7 @@ bash "$TOP/ui/cli/build.sh" "$HOST" || { echo "test exit 1"; exit 1; }
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
 export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
-RUN="$TOP/build/gui_test$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
+RUN="$TOP/build/$CHECKS_RUN$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
 mkdir -p "$RUN"
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
@@ -106,13 +110,13 @@ done < <(find "$WINDOW" "${VIEW[@]}" -name '*.c' | sort)
 # a name is a check, `<name>_test.c`, or a program of its own here, `<name>.c`, as the frame bench is
 TESTS=()
 for named in "$@"; do
-    if [ -f "$HERE/$named.c" ]; then
-        TESTS+=("$HERE/$named.c")
+    if [ -f "$CHECKS/$named.c" ]; then
+        TESTS+=("$CHECKS/$named.c")
     else
-        TESTS+=("$HERE/${named}_test.c")
+        TESTS+=("$CHECKS/${named}_test.c")
     fi
 done
-[ "${#TESTS[@]}" -gt 0 ] || TESTS=("$HERE"/*_test.c)
+[ "${#TESTS[@]}" -gt 0 ] || TESTS=("$CHECKS"/*_test.c)
 
 # A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2. A coverage
 # build keeps them. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
