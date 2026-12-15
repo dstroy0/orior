@@ -636,7 +636,7 @@ The engine reads FITS now (`includes/formats/fits`, FITS Standard 4.0), and its 
 | Keck LR.20051204.41155 | 9,221,760 | 4,909,520 | 3,005 ms | 1,525 ms | byte for byte |
 | SDSS cube | 12,810,240 | 4,182,077 | 2,985 ms | 1,541 ms | byte for byte |
 
-All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passes 74 checks.
+All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passed 74 checks at this point, and 242 after the tile-compressed images and the unit forms below.
 
 ## Lossless JPEG decoded at the speed of libjpeg-turbo (R8)
 
@@ -695,7 +695,7 @@ The HTC 10 DNG gives a crystal of 10,865,392 bytes and a construction set of 48,
 | DICOM | 30 | 28 | 2 | 0 |
 | FITS | 110 | 54 | 56 | 0 |
 
-The FITS refusals are files the reader does not take. They hold 32-bit and 64-bit floats, 32-bit integers, scaled 16-bit images, or tile-compressed tables. The rest are files of tables with no image. arto says "not compressed" for each failed ingest, whatever the cause. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
+The FITS refusals at this point were files the reader did not take. They carried 32-bit and 64-bit floats, 32-bit integers, scaled 16-bit images, or tile-compressed tables. The rest were files of tables with no image. The section on every unit of a FITS file, below, takes them all. arto says "not compressed" for each failed ingest, whatever the cause. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
 
 ## The whole file as one lattice (R8)
 
@@ -711,3 +711,74 @@ The question was what happens when the whole file, container and all, goes throu
 The container bytes do not lift. Headers, tag tables and float words have no neighbor that a 5/3 lift predicts, and the coder spends about a byte on each. The samples lose their lattice, because a file row is not an image row. On the DNG the byte form costs 1.9 times the crystal. The JWST word form beats xz only because 99.9 percent of that file is 16-bit samples on 2,880-byte rows. It still costs 1.6 times the crystal.
 
 Where the crystal loses, as on the NICMOS floats, xz wins with a model of IEEE floats, which the tower lacks. The container goes to the construction set and the samples go to the tower. A float coder is the open work. The driver, on the JWST file, took 679 MB: four bytes a lane for the whole file beside the coder's two.
+
+## Every unit of a FITS file read and written back (R8)
+
+The reader took an image unit alone. With every BITPIX read, the 110 FITS files of the corpus gave 70 the same and 40 refused. The refusals: 9 images in tiles, 19 tables, 3 random groups, 8 units of no data, and 1 file that is not FITS. The work below takes every legal unit. Only the file that is not FITS stays refused.
+
+A tile-compressed image (FITS Standard 4.0, Sect. 10.1) is a binary table, a row a tile, the tile's stream in the heap. Three coders now write the streams as cfitsio writes them: Rice at BYTEPIX 1, 2 and 4 with any BLOCKSIZE, PLIO, and H-compress at scale 0 (`includes/codecs/rice`, `plio`, `hcompress`). The read decodes each tile into the lattice, codes it again, and compares. A tile that comes back byte for byte is a hole in the side bytes, and the bridge codes it again from the lattice. A tile of raw words, NOCOMPRESS or the UNCOMPRESSED_DATA column, is a hole too.
+
+Every other tile stays in the side bytes whole. A gzip tile stays until deflate replays. A quantized H-compress tile stays because its pixels do not give its coefficients back.
+
+Every other unit has a lattice too. Random groups (Sect. 6) read as a row per group, its parameters then its elements. A table, or any other unit of data, reads as its rows of bytes, and its heap stays in the side bytes. A unit of no data reads as its header, rows of 80 bytes.
+
+The reader takes the first image unit, else the first unit of data, else the first header. Bytes after the last unit that form no unit are special records (Sect. 3.5), and the side bytes keep them.
+
+| step | same | differs | refused | time |
+|---|---|---|---|---|
+| every BITPIX, image units alone | 70 | 0 | 40 | 566.88 s |
+| tile-compressed images added | 79 | 0 | 31 | 568.86 s |
+| every unit a lattice | 109 | 0 | 1 | 568.51 s |
+| raw tiles coded again, the final reader | 109 | 0 | 1 | 567.68 s |
+
+The nine tile-compressed files of the corpus, astropy's test data, each come back byte for byte. The table gives the file, the crystal and construction set together, and what the tiles are.
+
+| file | bytes | crystal and set | tiles |
+|---|---|---|---|
+| m13, no tiles | 184,320 | 56,050 | none: BITPIX 16 image |
+| m13_rice | 69,120 | 64,400 | Rice, coded again |
+| m13_hcomp | 69,120 | 62,708 | H-compress, coded again |
+| m13_plio | 178,560 | 64,979 | PLIO, coded again |
+| m13_gzip | 123,840 | 175,875 | gzip, kept whole |
+| comp | 86,400 | 87,184 | Rice, coded again |
+| compressed_image | 8,640 | 9,478 | Rice, coded again |
+| compressed_float_bzero | 8,640 | 9,227 | Rice, coded again |
+| double_ext | 11,520 | 12,216 | Rice, coded again |
+| compressed_with_nan | 11,520 | 14,108 | Rice, coded again |
+
+The m13 image in Rice tiles costs 64,400 bytes against 56,050 for the plain image. The tower codes the same pixels, and the construction set adds the table and headers. The gzip file costs more than itself, since its tiles stay whole in the set and the lattice holds the pixels a second time.
+
+The corpus has few tile files. `utils/test/includes/formats/fits/fits_tiled_made.py` writes 26 more with astropy 7.0.1, which carries cfitsio's own tile code. They cover Rice at every BYTEPIX and at BLOCKSIZE 16, tiles across rows and over a cube, GZIP_1 and GZIP_2, and lossless gzip of floats. They cover PLIO masks, H-compress lossless and quantized with and without smoothing, quantized and dithered floats with and without NaN, and NOCOMPRESS. All 26 come back byte for byte. The construction set against the file less its heap says which tiles the bridge codes again.
+
+| file | bytes | heap | set | crystal | tiles |
+|---|---|---|---|---|---|
+| rice_i16_rows | 17,280 | 10,057 | 7,450 | 12,136 | coded again |
+| rice_i16_tiles, 16 by 32 | 17,280 | 10,638 | 6,808 | 12,136 | coded again |
+| rice_u16, BZERO 32768 | 17,280 | 10,009 | 7,404 | 12,160 | coded again |
+| rice_u8_bytepix1 | 8,640 | 1,537 | 7,333 | 4,012 | coded again |
+| rice_i32 | 34,560 | 25,914 | 8,781 | 57,288 | coded again |
+| rice_block16 | 17,280 | 10,020 | 7,396 | 12,136 | coded again |
+| rice_cube, 3 planes | 34,560 | 28,462 | 6,239 | 32,976 | coded again |
+| rice_f32_quant | 23,040 | 11,980 | 11,288 | 27,876 | coded again |
+| rice_f32_dither | 25,920 | 11,981 | 14,168 | 28,480 | coded again |
+| rice_f32_nan | 25,920 | 13,160 | 12,986 | 28,100 | coded again |
+| rice_f64_quant | 17,280 | 9,998 | 7,418 | 30,220 | coded again |
+| plio_u8 | 11,520 | 3,528 | 8,213 | 4,012 | coded again |
+| plio_i16_mask | 8,640 | 892 | 7,883 | 4,472 | coded again |
+| hcomp_i16_lossless | 17,280 | 10,159 | 7,257 | 12,136 | coded again |
+| hcomp_i16_rows | 17,280 | 10,559 | 6,856 | 12,136 | coded again |
+| hcomp_i32 | 34,560 | 27,035 | 7,655 | 57,288 | coded again |
+| hcomp_u8 | 8,640 | 941 | 7,827 | 4,012 | coded again |
+| hcomp_f32_quant | 20,160 | 11,705 | 8,588 | 27,184 | coded again |
+| hcomp_scaled, scale 3 | 17,280 | 9,350 | 17,413 | 12,120 | kept whole |
+| hcomp_scaled_nosmooth, scale 2 | 17,280 | 9,812 | 17,420 | 12,152 | kept whole |
+| nocompress_i16 | 34,560 | 25,414 | 9,374 | 12,136 | raw words, coded again |
+| gzip1_i16 | 31,680 | 23,642 | 31,903 | 12,136 | kept whole |
+| gzip2_i16 | 20,160 | 14,003 | 20,291 | 12,136 | kept whole |
+| gzip2_i32 | 40,320 | 33,387 | 40,543 | 57,288 | kept whole |
+| gzip1_f32_lossless | 57,600 | 49,613 | 57,832 | 57,980 | kept whole |
+| gzip2_f64_lossless | 97,920 | 89,153 | 98,152 | 117,380 | kept whole |
+
+Every Rice, PLIO, lossless H-compress and raw tile comes back from the lattice, the quantized floats among them. The lattice of a quantized float image holds the quantized integers under a float element type, and the stream codes again from those. The scaled H-compress tiles stay whole, since their pixels are not their coefficients. The gzip tiles wait on the deflate recorder. The 32-bit crystals cost more than the 16-bit ones on the same field. The planes split a 32-bit element into two 16-bit words, and the tower codes both.
+
+`fits_read_check` passes 258 checks. They cover every BITPIX, the units of a file, and Rice, PLIO, H-compress and raw tiles with a short last tile. They cover a tile with a foreign byte, random groups, a table, and headers of no data.

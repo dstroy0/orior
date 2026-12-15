@@ -163,6 +163,9 @@ extern "C"
     int entry_parent_elements(const unsigned short *lanes, const EngineStream *stream, unsigned char *out,
                               unsigned long long capacity, EngineError *error);
 
+    // the planes of 16-bit words that one element of the parent takes in the lanes, by its element word (kcr.h)
+    unsigned int entry_parent_planes(unsigned long long element);
+
     int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side);
 
     // a member of the parent written again, with its name not ended by a zero. 1 goes on to the next member. 0 stops

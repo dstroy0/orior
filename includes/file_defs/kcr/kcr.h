@@ -44,8 +44,9 @@ typedef enum
     KREP_PARENT_LAST = 10
 } KrepParent;
 
-// The parent's element word: its bytes in the low byte and its type above them, 0 unsigned and 1 signed, as the
-// engine's EngineElementType counts them. The lanes widen and offset the elements, and a bridge needs both to undo it
+// The parent's element word: its bytes in the low byte and its type above them, 0 unsigned, 1 signed and 2 float, as
+// the engine's EngineElementType counts them. The lanes widen and offset an element of a byte or two. They spread a
+// wider one over planes of 16-bit words along t, the most significant first. A bridge needs the word to undo it
 #define KREP_PARENT_ELEMENT_BYTES(word) ((unsigned int)((word) & 0xFFULL))
 #define KREP_PARENT_ELEMENT_TYPE(word) ((unsigned int)(((word) >> 8u) & 0xFFULL))
 #define KREP_PARENT_ELEMENT(bytes, type) ((unsigned long long)(bytes) | ((unsigned long long)(type) << 8u))

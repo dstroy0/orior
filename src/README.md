@@ -126,10 +126,26 @@ The set, body, entropy and frame entries also retain the first error they raise 
 `engine_source_find(source, sample, …)` looks for `<source>/<sample>` with each suffix in turn: `.ome.zarr`, `.zarr`,
 `.n5`, `.ome.tiff`, `.ome.tif`, `.tiff`, `.tif`, `.hdf5`, `.h5`, `.ims`, `.npz`, `.npy`, `.nhdr`, `.nrrd`, `.nii.gz`,
 `.nii`, `.hdr`, `.stack`, `.fits`, `.fit`, `.fts`. When `source` is a file, it is an archive, and the sample names a
-member of it. In a FITS file the member is the place of a header and data unit, 0 the primary. Without one, the reader
-takes the first image unit of 8-bit or 16-bit integers. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`,
-`nrrd`, `nifti`, `dicom`, `fits` and `stack`, and the codecs they call are
-`codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`.
+member of it. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom`, `fits` and
+`stack`, and the codecs they call are `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`, `rice`, `plio`,
+`hcompress`.
+
+In a FITS file the member is the place of a header and data unit, 0 the primary. Without one, the reader takes the
+first image unit, else the first unit of data, else the first header. It reads every BITPIX: 8, 16, 32 and 64-bit
+integers and 32 and 64-bit floats. A BZERO of half the range flips the sign, and any other BZERO or BSCALE leaves the
+stored integers as they are. It reads a tile-compressed image too (Sect. 10.1), a binary table of tiles in Rice,
+PLIO, H-compress, gzip or raw words, through `codecs/rice`, `codecs/plio`, `codecs/hcompress` and `codecs/inflate`.
+
+Every unit of a FITS file has a lattice. Random groups are a row per group, its parameters then its elements. A
+table, or any other unit of data, is its rows of bytes, and its heap stays in the side bytes. A unit of no data is
+its header, rows of 80 bytes.
+
+Bytes after the last unit that form no unit are special records (Sect. 3.5), and the side bytes keep them. The
+reader refuses a file whose first unit does not read.
+
+An element wider than two bytes goes into the lattice as planes of 16-bit words along t, the most significant
+word first. A 32-bit element gives two planes and a 64-bit one four. A signed element shifts its top plane alone by
+half the range. The crystal keeps the element's true width and type, and the bridge puts the planes back together.
 
 `codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
 replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it
@@ -207,7 +223,11 @@ have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
 them to the bytes that went in.
 
 The construction set of a FITS file keeps the file less its image as side bytes, its other units whole among them.
-That of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
+For a tile-compressed image it keeps one byte a tile, then the file less every tile the coder writes again from its
+elements. A tile of raw words goes too, since the words are the elements. A tile the coder would not write so, a gzip
+tile or a quantized H-compress tile among them, stays in the side bytes whole. The bridge reads the tiles' descriptors from the rebuilt table and codes each tile again into its place.
+
+The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
 uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
 keeps no side bytes, and nor does one whose chunks share bytes.
@@ -440,8 +460,8 @@ never touch the device, and they submit nothing.
 | `engine_*.cu`, `engine.h`, `engine_config.h` | 1–6: the entries and the shared types |
 | `CMakeLists.txt` | builds the exact integer, the sift, the renderer, their arms and the repository's `utils/bench/`; the CUDA arms join wherever a CUDA compiler is found, and `bench_lattice` wherever the C compiler has C99 `_Complex`, which MSVC's does not |
 | `formats/stack/stack.{cu,h}` | 1 |
-| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
-| `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
+| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/fits/fits_internal.h`, `formats/fits/fits_tiles.c`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
+| `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c`, `codecs/rice/rice.{c,h}`, `codecs/plio/plio.{c,h}`, `codecs/hcompress/hcompress.{c,h}` | 1: the codecs the readers call. Rice, PLIO and H-compress write the FITS tile streams as cfitsio writes them |
 | `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |

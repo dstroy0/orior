@@ -21,7 +21,7 @@ PORTABLE=(cu/engine/analysis/tower cu/engine/analysis/compression ../includes/fi
           ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
-          ../includes/formats/fits)
+          ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
 SOURCES=("$HERE/arto.c" "$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
 for portable in "${PORTABLE[@]}"; do

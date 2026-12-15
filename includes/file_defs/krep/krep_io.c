@@ -311,8 +311,9 @@ int krep_crystal_head_from(const char *path, KrepFileRead *crystal, EngineStream
     // a bridge reads the parent's words to write its file. A head whose parent no bridge knows is thus broken
     const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(stream->parent.element);
     const int parented = (stream->parent.format != 0ULL) && (stream->parent.format <= KREP_PARENT_LAST) &&
-                         ((element_bytes == 1u) || (element_bytes == 2u)) &&
-                         (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) <= 1u) &&
+                         ((element_bytes == 1u) || (element_bytes == 2u) || (element_bytes == 4u) ||
+                          (element_bytes == 8u)) &&
+                         (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) <= 2u) &&
                          (stream->parent.channels != 0ULL) && (stream->parent.channel < stream->parent.channels);
     return ok && KREP_CHECK((lanes != 0ULL) && (stream->chunks <= lanes) && (stream->bits <= (64ULL * lanes)) &&
                                 (head[KREP_HEAD_LANE_NODES] <= ((3ULL * lanes) + 1ULL)) && parented,

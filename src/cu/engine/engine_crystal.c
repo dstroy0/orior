@@ -104,11 +104,12 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     if (ok && entry_parent_bridged(&written.parent, &side))
     {
         const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
+        const unsigned long long count = lanes / entry_parent_planes(written.parent.element);
         unsigned char *const elements = (unsigned char *)platform_cell_taken(
-            (size_t)(lanes * element_bytes) + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (size_t)(count * element_bytes) + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
-             entry_parent_elements(rebuilt, &written, elements, lanes * element_bytes, error) &&
-             entry_parent_members(&written.parent, &side, elements, lanes, NULL, NULL, error);
+             entry_parent_elements(rebuilt, &written, elements, count * element_bytes, error) &&
+             entry_parent_members(&written.parent, &side, elements, count, NULL, NULL, error);
         record->parent_members = ok ? side.leaves : 0ULL;
         platform_cell_released(elements, platform_place_g_program_owner);
     }
@@ -208,7 +209,7 @@ int entry_view_opened(const char *crystal, EngineView *view, EngineSampleRecord 
     view->parent = head.parent;
     view->element_bytes = KREP_PARENT_ELEMENT_BYTES(head.parent.element);
     view->element_type = (EngineElementType)KREP_PARENT_ELEMENT_TYPE(head.parent.element);
-    view->count = ok ? entry_lanes(head.extent) : 0ULL;
+    view->count = ok ? (entry_lanes(head.extent) / entry_parent_planes(head.parent.element)) : 0ULL;
     const unsigned long long bytes = view->count * view->element_bytes;
     view->elements =
         ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;

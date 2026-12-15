@@ -376,8 +376,8 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         return ENGINE_ERROR;
     }
     const int one_channel = (channel_axis < 0) || (array_extent->sizes[channel_axis] == 1ULL);
-    if ((array_extent->element_type == ENGINE_ELEMENT_FLOAT) ||
-        ((array_extent->element_bytes != 1u) && (array_extent->element_bytes != 2u)))
+    if ((array_extent->element_bytes != 1u) && (array_extent->element_bytes != 2u) &&
+        (array_extent->element_bytes != 4u) && (array_extent->element_bytes != 8u))
     {
         {
             EngineNote engine_note;
@@ -392,7 +392,7 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
                               ? "float"
                               : ((array_extent->element_type == ENGINE_ELEMENT_SIGNED) ? "signed" : "unsigned"));
             mmgr_line_put(&engine_note.line,
-                          " elements are not supported; the engine takes 8 and 16 bit integer samples");
+                          " elements are not supported; the engine takes elements of 1, 2, 4 and 8 bytes");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -423,6 +423,11 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         ordered = ordered && ((placed[target] < 0) || (placed[target] > last));
         last = (placed[target] >= 0) ? placed[target] : last;
     }
+    // An element wider than a lane goes in as planes of 16-bit words, the most significant word first. The planes
+    // lie along t, each a whole lattice. A lane holds one word, and the tower correlates along x y z within one
+    // plane
+    const unsigned int planes = entry_parent_planes(KREP_PARENT_ELEMENT(array_extent->element_bytes, 0u));
+    extent[0] *= planes;
     const unsigned long long bytes = elements * array_extent->element_bytes;
     unsigned char *const raw = ok ? (unsigned char *)platform_cell_taken(
                                         (size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
@@ -466,41 +471,51 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         return 0L;
     }
     unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-        (size_t)elements * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)elements * planes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (lanes == NULL)
     {
         platform_cell_released(raw, platform_place_g_program_owner);
         platform_cell_released(source, platform_place_g_program_owner);
         return ENGINE_ERROR;
     }
+    const unsigned int element_bytes = array_extent->element_bytes;
+    const unsigned long long times = extent[0] / planes;
     unsigned long long at = 0ULL;
-    for (unsigned long long time = 0ULL; time < extent[0]; time += 1ULL)
+    for (unsigned int plane = 0u; plane < planes; plane += 1u)
     {
-        for (unsigned long long depth = 0ULL; depth < extent[1]; depth += 1ULL)
+        // the plane's word sits this far into the element's little-endian bytes
+        const unsigned long long word_at = 2ULL * (planes - 1u - plane);
+        // only the most significant word of a signed element carries its sign, and only it shifts by 2^15
+        const int shifted_plane = signed_lanes && (plane == 0u);
+        for (unsigned long long time = 0ULL; time < times; time += 1ULL)
         {
-            for (unsigned long long row = 0ULL; row < extent[2]; row += 1ULL)
+            for (unsigned long long depth = 0ULL; depth < extent[1]; depth += 1ULL)
             {
-                for (unsigned long long column = 0ULL; column < extent[3]; column += 1ULL)
+                for (unsigned long long row = 0ULL; row < extent[2]; row += 1ULL)
                 {
-                    const unsigned long long where[4] = {time, depth, row, column};
-                    unsigned long long from =
-                        (channel_axis >= 0) ? ((unsigned long long)request->channel * stride[channel_axis]) : 0ULL;
-                    for (unsigned int target = 0u; target < 4u; target += 1u)
+                    for (unsigned long long column = 0ULL; column < extent[3]; column += 1ULL)
                     {
-                        from += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
+                        const unsigned long long where[4] = {time, depth, row, column};
+                        unsigned long long from = (channel_axis >= 0)
+                                                      ? ((unsigned long long)request->channel * stride[channel_axis])
+                                                      : 0ULL;
+                        for (unsigned int target = 0u; target < 4u; target += 1u)
+                        {
+                            from += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
+                        }
+                        const unsigned char *const element = raw + (from * element_bytes) + word_at;
+                        const unsigned int word = (element_bytes == 1u)
+                                                      ? (unsigned int)element[0]
+                                                      : ((unsigned int)element[0] | ((unsigned int)element[1] << 8u));
+                        const unsigned int sign_bit = (element_bytes == 1u) ? 0x80u : 0x8000u;
+                        const unsigned int value_span = (element_bytes == 1u) ? 0x100u : 0x10000u;
+                        const unsigned int shifted =
+                            ((word & sign_bit) != 0u) ? ((lane_offset + word) - value_span) : (lane_offset + word);
+                        // an unsigned word, or a signed one plus 2^15, lies in 0 to 65535 and fits in an unsigned
+                        // short
+                        lanes[at] = (unsigned short)(shifted_plane ? shifted : word);
+                        at += 1ULL;
                     }
-                    const unsigned int word =
-                        (array_extent->element_bytes == 1u)
-                            ? (unsigned int)raw[from]
-                            : ((unsigned int)raw[2ULL * from] | ((unsigned int)raw[(2ULL * from) + 1ULL] << 8u));
-                    const unsigned int sign_bit = (array_extent->element_bytes == 1u) ? 0x80u : 0x8000u;
-                    const unsigned int value_span = (array_extent->element_bytes == 1u) ? 0x100u : 0x10000u;
-                    const unsigned int shifted =
-                        ((word & sign_bit) != 0u) ? ((lane_offset + word) - value_span) : (lane_offset + word);
-                    // an unsigned word, or a signed one plus 2^15, lies in 0 to 65535 and fits in an unsigned
-                    // short
-                    lanes[at] = (unsigned short)(signed_lanes ? shifted : word);
-                    at += 1ULL;
                 }
             }
         }
@@ -539,13 +554,28 @@ int entry_parent_shape(const EngineStream *stream, unsigned int *rank, unsigned 
         ok = ok && ((letter == 'c') || (letter == 't') || (letter == 'z') || (letter == 'y') || (letter == 'x'));
         count += 1u;
     }
+    // the lanes' t axis is the parent's t times the planes of its element (engine_source_read)
+    const unsigned long long planes = entry_parent_planes(parent->element);
+    ok = ok && ((stream->extent[0] % planes) == 0ULL);
+    if (ok && (placed[0] >= 0))
+    {
+        sizes[placed[0]] = stream->extent[0] / planes;
+    }
     for (unsigned int target = 0u; target < 4u; target += 1u)
     {
-        ok = ok && ((placed[target] >= 0) || (stream->extent[target] == 1ULL));
+        ok = ok && ((placed[target] >= 0) || (stream->extent[target] == ((target == 0u) ? planes : 1ULL)));
     }
     *rank = count;
     return ENGINE_CHECK(ok && (count != 0u) && (stream->parent.channels == 1ULL), &stream->parent, error,
                         ENGINE_ERROR_REQUEST);
+}
+
+// The planes of 16-bit words that one element of the parent spreads over in the lanes. That is 1 for an element of
+// a byte or two, and the element's words above that
+unsigned int entry_parent_planes(unsigned long long element)
+{
+    const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(element);
+    return (element_bytes <= 2u) ? 1u : (element_bytes / 2u);
 }
 
 // The lanes put back as the parent's elements, each its bytes little end first, in the parent's own order: the
@@ -563,6 +593,7 @@ int entry_parent_elements(const unsigned short *lanes, const EngineStream *strea
     }
     const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(stream->parent.element);
     const int signed_lanes = (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) == ENGINE_ELEMENT_SIGNED);
+    const unsigned int planes = entry_parent_planes(stream->parent.element);
     unsigned long long stride[ENGINE_ARRAY_RANK];
     unsigned long long elements = 1ULL;
     for (unsigned int axis = rank; axis > 0u; axis -= 1u)
@@ -573,39 +604,47 @@ int entry_parent_elements(const unsigned short *lanes, const EngineStream *strea
     const unsigned long long mask = (element_bytes == 1u) ? 0xFFULL : 0xFFFFULL;
     // a signed source's lanes are its words plus 2^15, and an unsigned one's are its words
     const unsigned long long offset = signed_lanes ? 0x8000ULL : 0ULL;
-    if (!ENGINE_CHECK((elements == entry_lanes(stream->extent)) && ((elements * element_bytes) <= capacity) &&
-                          (stream->lane_offset == offset),
+    if (!ENGINE_CHECK(((elements * planes) == entry_lanes(stream->extent)) &&
+                          ((elements * element_bytes) <= capacity) && (stream->lane_offset == offset),
                       stream, error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
+    const unsigned long long times = stream->extent[0] / planes;
     unsigned long long at = 0ULL;
     unsigned long long outside = 0ULL;
-    for (unsigned long long time = 0ULL; time < stream->extent[0]; time += 1ULL)
+    for (unsigned int plane = 0u; plane < planes; plane += 1u)
     {
-        for (unsigned long long depth = 0ULL; depth < stream->extent[1]; depth += 1ULL)
+        const unsigned long long word_at = 2ULL * (planes - 1u - plane);
+        // the read shifted the most significant word of a signed element alone (engine_source_read)
+        const unsigned long long plane_offset = (plane == 0u) ? offset : 0ULL;
+        for (unsigned long long time = 0ULL; time < times; time += 1ULL)
         {
-            for (unsigned long long row = 0ULL; row < stream->extent[2]; row += 1ULL)
+            for (unsigned long long depth = 0ULL; depth < stream->extent[1]; depth += 1ULL)
             {
-                for (unsigned long long column = 0ULL; column < stream->extent[3]; column += 1ULL)
+                for (unsigned long long row = 0ULL; row < stream->extent[2]; row += 1ULL)
                 {
-                    const unsigned long long where[4] = {time, depth, row, column};
-                    unsigned long long to = 0ULL;
-                    for (unsigned int target = 0u; target < 4u; target += 1u)
+                    for (unsigned long long column = 0ULL; column < stream->extent[3]; column += 1ULL)
                     {
-                        to += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
+                        const unsigned long long where[4] = {time, depth, row, column};
+                        unsigned long long to = 0ULL;
+                        for (unsigned int target = 0u; target < 4u; target += 1u)
+                        {
+                            to += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
+                        }
+                        // The lane less the offset, kept to the element's bits, is the two's complement word of a
+                        // signed element. For an unsigned element it is the word, which must fit the element
+                        const unsigned long long lane = (unsigned long long)lanes[at];
+                        const unsigned long long word = (lane - plane_offset) & mask;
+                        outside += ((plane_offset == 0ULL) && (lane > mask)) ? 1ULL : 0ULL;
+                        unsigned char *const element = out + (to * element_bytes) + word_at;
+                        element[0] = (unsigned char)(word & 0xFFULL);
+                        if (element_bytes != 1u)
+                        {
+                            element[1] = (unsigned char)(word >> 8u);
+                        }
+                        at += 1ULL;
                     }
-                    // The lane less the offset, kept to the element's bits, is the two's complement word of a signed
-                    // element. For an unsigned element it is the word, which must fit the element
-                    const unsigned long long lane = (unsigned long long)lanes[at];
-                    const unsigned long long word = (lane - offset) & mask;
-                    outside += (!signed_lanes && (lane > mask)) ? 1ULL : 0ULL;
-                    out[to * element_bytes] = (unsigned char)(word & 0xFFULL);
-                    if (element_bytes == 2u)
-                    {
-                        out[(to * 2ULL) + 1ULL] = (unsigned char)(word >> 8u);
-                    }
-                    at += 1ULL;
                 }
             }
         }
