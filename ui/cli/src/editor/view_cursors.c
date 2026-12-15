@@ -692,6 +692,58 @@ int view_occurrences_all(const ViewCtx *args)
     return cursors != NULL;
 }
 
+int view_matches_replace(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    view_search(args);
+    if (view->matches == 0ULL)
+    {
+        return 1;
+    }
+    const unsigned int count = view->others_count + 1u;
+    // the cursors as the edits carry them, and after them the cursors as they were before the edits
+    CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 2ULL * count);
+    unsigned long long (*const match)[3] =
+        (cursors != NULL) ? EMBED_CALL(view_matches_copy, ViewCtx, .view_read = view) : NULL;
+    if (match == NULL)
+    {
+        g_platform_guard->buf_release(cursors, g_cli_views_owner);
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    memor.cpy(
+        &(MemoriaCfg){.dst = cursors + count, .src = cursors, .bytes = (unsigned long long)count * sizeof(*cursors)});
+    // The last match is the first edit, so that each edit leaves the places of the matches before it as they are
+    g_view_carried = (ViewCarried){cursors, count, 0u, 0};
+    int written = 1;
+    for (unsigned long long at = view->matches; written && (at > 0ULL); at -= 1ULL)
+    {
+        written = EMBED_CALL(view_edit, ViewCtx, .view = view,
+                             .from = (CliPosition){match[at - 1ULL][0], match[at - 1ULL][1]},
+                             .to = (CliPosition){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
+                             .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+    }
+    const ViewCarried carried = g_view_carried;
+    g_view_carried = (ViewCarried){NULL, 0u, 0u, 0};
+    g_platform_guard->buf_release(match, g_cli_views_owner);
+    if (EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = count) == 0u)
+    {
+        view->cursor = cursors[0].cursor;
+        view->anchor = cursors[0].anchor;
+        view->others_count = 0u;
+    }
+    if (carried.edits != 0u)
+    {
+        EMBED_CALL(view_cursors_step_record, ViewCtx, .view = view, .cursors = cursors + count, .count_u32 = count,
+                   .selected = carried.begun);
+    }
+    view->past = 0ULL;
+    view->find_stale = 1;
+    view_follow(args);
+    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    return written;
+}
+
 unsigned int view_cursors_frame(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;

@@ -195,11 +195,11 @@ void tearDown(void)
 
 // ---- the completion ----
 
-void test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cursor(void)
+void test_trigger_suggest_lists_the_files_words_that_start_with_the_word_before_the_cursor(void)
 {
     viewed(s_words, "listed.c");
     TEST_ASSERT_NULL(completion());
-    TEST_ASSERT_TRUE(panels_key("Mod+Space"));
+    cli_servers_panels_completion_show();
     const CliCompletionPanel *const panel = completion();
     TEST_ASSERT_NOT_NULL(panel);
     TEST_ASSERT_EQUAL_UINT(3u, panel->count);
@@ -213,7 +213,7 @@ void test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cu
 void test_the_keys_move_the_choice_around_the_list_and_escape_closes_it(void)
 {
     viewed(s_words, "keys.c");
-    (void)panels_key("Mod+Space");
+    cli_servers_panels_completion_show();
     TEST_ASSERT_TRUE(panels_key("Down"));
     TEST_ASSERT_EQUAL_UINT(1u, shown()->chosen);
     TEST_ASSERT_TRUE(panels_key("Up"));
@@ -225,7 +225,7 @@ void test_the_keys_move_the_choice_around_the_list_and_escape_closes_it(void)
     TEST_ASSERT_EQUAL_UINT(2u, shown()->chosen);
     // the list does not take a key that is not its own
     TEST_ASSERT_FALSE(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "F5"}));
-    (void)panels_key("Mod+Space");
+    cli_servers_panels_completion_show();
     TEST_ASSERT_TRUE(panels_key("Escape"));
     TEST_ASSERT_NULL(completion());
     // with no list, Escape is the view's
@@ -235,7 +235,7 @@ void test_the_keys_move_the_choice_around_the_list_and_escape_closes_it(void)
 void test_enter_writes_the_choice_in_place_of_the_word(void)
 {
     viewed(s_words, "enter.c");
-    (void)panels_key("Mod+Space");
+    cli_servers_panels_completion_show();
     (void)row_label(1u);
     char chosen[256];
     memor.cpy(&(MemoriaCfg){.dst = chosen, .src = s_label, .bytes = sizeof(chosen)});
@@ -248,7 +248,7 @@ void test_enter_writes_the_choice_in_place_of_the_word(void)
     // accept by its row, as the pointer does
     view_key("Enter");
     typed("ap");
-    (void)panels_key("Mod+Space");
+    cli_servers_panels_completion_show();
     cli_servers_panels_accept(&(CliServersPanelsCfg){.at = 0u});
     TEST_ASSERT_NULL(completion());
 }
@@ -256,7 +256,7 @@ void test_enter_writes_the_choice_in_place_of_the_word(void)
 void test_the_wheel_scrolls_a_list_longer_than_its_rows(void)
 {
     viewed(many_text(), "wheel.c");
-    (void)panels_key("Mod+Space");
+    cli_servers_panels_completion_show();
     TEST_ASSERT_EQUAL_UINT(CLI_COMPLETION_ROWS + 5u, shown()->count);
     cli_servers_panels_wheel(&(CliServersPanelsCfg){.rows = 3});
     TEST_ASSERT_EQUAL_UINT(3u, shown()->first);

@@ -192,9 +192,9 @@ void test_a_view_opens_at_its_save_point_and_an_edit_moves_it_away(void)
     TEST_ASSERT_FALSE_MESSAGE(modified_now(), "a view opens at its save point");
     typed("x");
     TEST_ASSERT_TRUE(modified_now());
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_FALSE_MESSAGE(modified_now(), "undo back to the save point");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Y");
+    EMBED_CALL(key, CliNameCfg, .name = "redo");
     TEST_ASSERT_TRUE(modified_now());
 }
 
@@ -206,9 +206,9 @@ void test_a_save_point_put_marks_the_view_where_it_is(void)
     TEST_ASSERT_FALSE(modified_now());
     typed("b");
     TEST_ASSERT_TRUE_MESSAGE(modified_now(), "a character joined to the saved step moves it past the save point");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_TRUE_MESSAGE(modified_now(), "undo takes the whole step back, before the save point");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Y");
+    EMBED_CALL(key, CliNameCfg, .name = "redo");
     TEST_ASSERT_TRUE(modified_now());
 }
 
@@ -219,10 +219,10 @@ void test_a_save_point_on_steps_let_go_is_lost_until_put_again(void)
     typed("a");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     EMBED_CALL(cli_view_table.saved, CliViewCfg, .key = s_key);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     typed("c");
     TEST_ASSERT_TRUE_MESSAGE(modified_now(), "the step saved at was let go");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_TRUE(modified_now());
     EMBED_CALL(cli_view_table.saved, CliViewCfg, .key = s_key);
     TEST_ASSERT_FALSE(modified_now());

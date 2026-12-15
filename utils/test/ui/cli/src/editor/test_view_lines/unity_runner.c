@@ -15,7 +15,7 @@ extern void tearDown(void);
 extern void test_find_seeks_each_match_forward_and_back_around_the_ends(void);
 extern void test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices(void);
 extern void test_the_query_edits_by_its_own_cursor(void);
-extern void test_f3_with_no_query_opens_find_and_escape_closes_it(void);
+extern void test_next_match_with_no_query_opens_find_and_escape_closes_it(void);
 extern void test_a_query_with_no_match_or_no_expression_finds_nothing(void);
 extern void test_a_fold_closes_hides_its_lines_and_opens_again(void);
 extern void test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside(void);
@@ -108,7 +108,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_query_edits_by_its_own_cursor");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_f3_with_no_query_opens_find_and_escape_closes_it");
+      UnityPrint("  test_next_match_with_no_query_opens_find_and_escape_closes_it");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_query_with_no_match_or_no_expression_finds_nothing");
       UNITY_PRINT_EOL();
@@ -153,7 +153,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_find_seeks_each_match_forward_and_back_around_the_ends, "test_find_seeks_each_match_forward_and_back_around_the_ends", 193);
   run_test(test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices, "test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices", 216);
   run_test(test_the_query_edits_by_its_own_cursor, "test_the_query_edits_by_its_own_cursor", 250);
-  run_test(test_f3_with_no_query_opens_find_and_escape_closes_it, "test_f3_with_no_query_opens_find_and_escape_closes_it", 280);
+  run_test(test_next_match_with_no_query_opens_find_and_escape_closes_it, "test_next_match_with_no_query_opens_find_and_escape_closes_it", 280);
   run_test(test_a_query_with_no_match_or_no_expression_finds_nothing, "test_a_query_with_no_match_or_no_expression_finds_nothing", 296);
   run_test(test_a_fold_closes_hides_its_lines_and_opens_again, "test_a_fold_closes_hides_its_lines_and_opens_again", 314);
   run_test(test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside, "test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside", 344);

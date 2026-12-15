@@ -10,8 +10,8 @@
 // halves. The older text's line goes on the left and the newer's on the right, each a number cell and a text cell. A
 // half has a tint by what its row is, and a side with no line is a gap. The CLI's sentence can stand in place of rows.
 //
-// A press on a tool steps or closes, and on a box turns its option. The wheel scrolls the rows, and F7 and Shift+F7
-// step. Escape closes through the host.
+// A press on a tool steps or closes, and on a box turns its option. The wheel scrolls the rows, and the window's
+// `next-change` and `previous-change` come as keys of those names and step. Escape closes through the host.
 //
 // The view can show a file's changes against its last commit. There, a press on a right line's number begins a review
 // comment on that line, in a box under its row. Typed text, Enter and Backspace write it. Ctrl+Enter or Comment keeps

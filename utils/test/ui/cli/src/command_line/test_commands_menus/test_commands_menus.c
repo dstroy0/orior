@@ -165,6 +165,21 @@ void test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its
     TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Ctrl+Shift+Alt+F12", .item = &item}));
 }
 
+void test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own(void)
+{
+    CliItem item;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+Mod+Z", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("redo", item.command);
+    TEST_ASSERT_EQUAL_STRING("Ctrl+Shift+Z", item.also);
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("rename", item.command);
+    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "Ctrl+Alt+R"});
+    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "rename", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("", item.also);
+    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "F2"});
+}
+
 void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void)
 {
     CliItem item;

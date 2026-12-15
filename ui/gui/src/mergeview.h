@@ -9,7 +9,8 @@
 // buttons Yours, Both, Edit and Theirs in the middle. Yours and Theirs have tints of their own. An open result has
 // stripes. While the reader writes a conflict, Done takes the place of the buttons, and a caret follows the text.
 //
-// The wheel, the arrows, the pages, Home and End scroll the rows, and F7 and Shift+F7 step from conflict to conflict.
+// The wheel, the arrows, the pages, Home and End scroll the rows. The window's `next-change` and `previous-change` come
+// as keys of those names and step from conflict to conflict.
 // While the reader writes, the text and Enter and Backspace go to the conflict's text, and Escape or Ctrl+Enter ends
 // it. Mark Resolved writes the result, stages the file and closes the view (mergeview.c)
 #ifndef GUI_WINDOW_MERGEVIEW_H

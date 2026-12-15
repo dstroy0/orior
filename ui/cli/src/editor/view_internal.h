@@ -103,7 +103,7 @@ typedef struct
     unsigned long long last;
 } CliViewFold;
 // The places of a frame's lists from the frame's start: the rows, the folds, the matches and the column offsets. Last,
-// find's query, and the bytes of the rows' text and the closers
+// find's query and replace text, and the bytes of the rows' text and the closers
 typedef struct
 {
     unsigned long long row;
@@ -111,6 +111,7 @@ typedef struct
     unsigned long long match;
     unsigned long long column_offset;
     unsigned long long query;
+    unsigned long long replace;
     unsigned long long bytes;
     unsigned long long other;
 } ViewFrameLayout;
@@ -179,6 +180,12 @@ typedef struct
     int find_case;
     int find_word;
     int find_stale;
+    // the replace field of find's bar: whether it shows, and its text in a movable cell taken once at
+    // CLI_VIEW_FIND_UNITS units. Then its length and where its cursor is, in units
+    int replace_open;
+    const CarcerMovableEntry *replace_text;
+    unsigned long long replace_length;
+    unsigned long long replace_at;
     const CarcerMovableEntry *match;
     unsigned long long matches;
     long long current;
@@ -354,6 +361,7 @@ typedef struct ViewCtx
     unsigned long long from_u64;
     unsigned long long to_u64;
     int forward;
+    int replace;
     int mod;
     int shift;
     int alt;
@@ -525,6 +533,12 @@ void view_search(const ViewCtx *args);
 // The places of the needle `needle` in the text of the view `view_read` into `found`, a paged text's through the
 // pages, CLI_VIEW_MATCHES at max. Returns 1, or 0 where no cell is there for the search
 int view_matches_find(const ViewCtx *args);
+// The find command `name`: find opens the bar, or gives it the keys where it is open. Replace opens the bar with its
+// replace field. Next Match and Previous Match seek the query again, or open the bar where it has no query. Replace One
+// puts the replace text over the current match, where the selection is that match, and seeks the next. Replace All
+// puts it over every match as one step. Each returns 1, or 0 with why in `err_msg` where an edit fails. Then a key that
+// find's open bar takes: 1 where it was find's
+int view_find_run(const ViewCtx *args);
 int view_find_key(const ViewCtx *args);
 int view_fold(const ViewCtx *args);
 int view_unfolded(const ViewCtx *args);
@@ -582,6 +596,9 @@ void view_cursors_none(const ViewCtx *args);
 int view_cursors_add(const ViewCtx *args);
 int view_occurrence_next(const ViewCtx *args);
 int view_occurrences_all(const ViewCtx *args);
+// The `length` bytes of `text` put over each match of find, the last first, as one step. The cursors go with the
+// edits. Returns 1, or 0 with why in `err_msg` where an edit or a cell fails
+int view_matches_replace(const ViewCtx *args);
 int view_cursor_pointed(const ViewCtx *args);
 // The cursor number `at_u32` put with its anchor at `anchor` and its place at `cursor`, each no further than the text.
 // Cursor 0 is the view's own. A number one past the last adds a cursor. Returns 1, or 0 where the number is past that

@@ -195,12 +195,14 @@ void view_step_edits_released(const ViewCtx *args)
     (void)g_platform_guard->movable_buf_release(step.cursors, g_cli_views_owner);
 }
 
-// a view's cells given back as it closes or opens anew: its steps, folds, query and matches, and its line cell
+// a view's cells given back as it closes or opens anew: its steps, folds, query, replace text and matches, and its line
+// cell
 static void view_cells_released(const ViewCtx *args)
 {
     (void)g_platform_guard->movable_buf_release(args->view->step, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->fold, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->find_query, g_cli_views_owner);
+    (void)g_platform_guard->movable_buf_release(args->view->replace_text, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->match, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->line_units, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->column_width, g_cli_views_owner);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_tabs.c: the panels, the views' input, the tabs and their saves, and the places that Back and Forward go
 // to. Also the file that opens, the tools that show, and the menus' items.
+#include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
@@ -882,6 +883,35 @@ EMBED_INLINE int window_displayed_language(const GuiWindowCtx *args)
            cellul.eq(&(CatenaFinitaCfg){.src = language, .other = args->name, .cap = CLI_NAME_MAX_LEN});
 }
 
+// whether the window shows the view of a file, as Go to Symbol in File reads its outline
+EMBED_INLINE int window_displayed_file(const GuiWindowCtx *args)
+{
+    (void)args;
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    return (g_window != NULL) && EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = g_window,
+                                            .value_out = path, .row_out = &row);
+}
+
+// whether the view on display has changes against its file as the last commit has it
+EMBED_INLINE int window_displayed_changes(const GuiWindowCtx *args)
+{
+    (void)args;
+    const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    unsigned int count = 0u;
+    if (displayed != NULL)
+    {
+        (void)EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = displayed, .at = 0u, .count_out = &count);
+    }
+    return count != 0u;
+}
+
+int window_work_compares(const GuiWindowCtx *args)
+{
+    (void)args;
+    return (g_window_work.open == &gui_diffview_table) || (g_window_work.open == &gui_mergeview_table);
+}
+
 // The reader's menus.json read again, as the window starts and as it comes back to the front. Where the reader's menus
 // changed, the bar sets its titles out again. A file that is no JSON says why on the status bar, and orior's menus stay
 void window_reader_menus_read(const GuiWindowCtx *args)
@@ -928,9 +958,12 @@ void window_reader_bar_follow(const GuiWindowCtx *args)
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. A step of the
-// Debug pane's bar is off where the bar has it off. Start of the Run menu is off with no job chosen, and its Stop with
-// no displayed run that goes on. Else it is off where the reader can never choose it
+// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. It is off where
+// it needs a file's view on display and none is. It is off where it needs changes, the view on display has none, and
+// no diff view or merge view is over the editor. Play and
+// Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar has it off. Start of the
+// Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it is off where the reader
+// can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
@@ -968,7 +1001,14 @@ int window_item_disabled(const CliItem *item)
                                                  .root = cli_command_line_root())[0] == '\0');
     const int live_off =
         needs_live && !EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = cli_command_line_root());
-    return never || step_off || job_off || live_off || (needs_editor && (count == 0u)) ||
+    const int needs_file = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "text");
+    const int needs_changes = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changes");
+    const int needs_macro = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "macro");
+    const int macro_off = needs_macro && ((g_window == NULL) || (g_window->macro_length == 0ULL));
+    return never || step_off || job_off || live_off || macro_off || (needs_editor && (count == 0u)) ||
+           (needs_file && !EMBED_CALL(window_displayed_file, GuiWindowCtx, .at = 0u)) ||
+           (needs_changes && !EMBED_CALL(window_displayed_changes, GuiWindowCtx, .at = 0u) &&
+            !EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u)) ||
            (needs_tabs && (count == 0u)) || (needs_others && (count < 2u)) ||
            (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||
            (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed) ||

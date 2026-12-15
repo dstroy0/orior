@@ -8,13 +8,14 @@
 // answers: the rows in view with their runs, and the folds among them. Also the cursor, the anchor, and the bracket
 // pair at the cursor.
 //
-// Keys go by the window's names, `Mod+Shift+Left` and the rest, and move, select and edit as the window's editor does.
-// `Mod+Shift+[` and `Mod+Shift+]` close and open the fold at the cursor's line. The language's pairs and quotes close
-// themselves as typed, and a line breaks a step deeper after an opener, as its plugin names them.
+// Keys go by the window's names, `Mod+Shift+Left` and the rest, and move, select and type as the window's editor does.
+// A command of the catalog comes by its id, as `undo` or `fold`, and never by its keys. The language's pairs and quotes
+// close themselves as typed, and a line breaks a step deeper after an opener, as its plugin names them.
 //
-// Find is the view's too. `Mod+F` opens its bar and takes the keys as its query, and `Enter` and `Shift+Enter` select
-// the next match and the one before. `F3` seeks the query again. `Alt+C`, `Alt+W` and `Alt+R` turn its case, whole
-// words and pattern on and off, and `Escape` closes it. A view shows a text read whole or paged (view.c).
+// Find is the view's too. `find` opens its bar and gives it the keys as its query, and `Enter` and `Shift+Enter` select
+// the next match and the one before. `next-match` and `previous-match` seek the query again. `Alt+C`, `Alt+W` and
+// `Alt+R` turn its case, whole words and pattern on and off, and `Escape` closes it. A view shows a text read whole or
+// paged (view.c).
 #ifndef VIEW_H
 #define VIEW_H
 #include "../command_line/rings.h"
@@ -143,9 +144,15 @@ typedef struct
     CliPosition anchor;
 } CliViewFrameCursor;
 
-// Find as a frame shows it: whether its bar is open and the keys are its own. Then its query, `query_length` bytes,
-// and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole words. Last, how many
-// matches there are and the current one, -1 for none
+// The field of find's bar that has the keys: none, the query, or the replace text
+#define CLI_VIEW_FIND_NONE 0
+#define CLI_VIEW_FIND_QUERY 1
+#define CLI_VIEW_FIND_REPLACE 2
+
+// Find as a frame shows it: whether its bar is open, and the field of the bar that has the keys. Then its query,
+// `query_length` bytes, and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole
+// words. Then how many matches there are and the current one, -1 for none. Last, whether the replace field shows, its
+// text, `replace_length` bytes, and where its cursor is in it, in units
 typedef struct
 {
     int open;
@@ -158,6 +165,10 @@ typedef struct
     unsigned long long count;
     long long current;
     char *query;
+    int replace_open;
+    unsigned long long replace_length;
+    unsigned long long replace_at;
+    char *replace;
 } CliViewFind;
 
 // A view's frame: every count and pointer the window draws from, which stays as it is once read. The rows are the

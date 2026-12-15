@@ -264,6 +264,8 @@ void window_definitions_toggle(const GuiWindowCtx *args);
 int window_table_displayed(const GuiWindowCtx *args);
 float window_on_screen(const GuiWindowCtx *args);
 const char *window_displayed_key(const GuiWindowCtx *args);
+// whether the view over the editor is the diff view or the merge view, which step from change to change
+int window_work_compares(const GuiWindowCtx *args);
 void window_editor_frame_read(const GuiWindowCtx *args);
 const char *window_beside_key(const GuiWindowCtx *args);
 void window_beside_frame_read(const GuiWindowCtx *args);

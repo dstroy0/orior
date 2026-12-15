@@ -67,9 +67,6 @@ int window_words_ask(const GuiWindowCtx *args)
     mmgr_line_put(&command, args->name);
     (void)mmgr_line_finish(&command);
     window->words_given[0] = '\0';
-    VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
-    mmgr_line_put(&keys, named ? item.keys : "");
-    (void)mmgr_line_finish(&keys);
     const int has_input = named && (item.input != NULL) && (item.input[0] != '\0');
     const int has_hint = named && (item.hint != NULL) && (item.hint[0] != '\0');
     EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = NULL,

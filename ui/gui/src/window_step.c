@@ -19,8 +19,8 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
         return 0;
     }
     window->words_asking = 1;
-    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item,
-                               .value = item.keys, .keyed = 1);
+    const int ran =
+        EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item, .keyed = 1);
     window->words_asking = 0;
     return ran != 0;
 }
@@ -70,7 +70,6 @@ void window_key_take(const GuiWindowCtx *args)
             // the words that the command had, then the words typed after a space
             char typed[2u * CLI_NAME_MAX_LEN];
             char command[CLI_LABEL_MAX_LEN];
-            char keys[CLI_LABEL_MAX_LEN];
             VerbaLinea typed_line = {typed, sizeof(typed), 0ULL};
             if (window->words_given[0] != '\0')
             {
@@ -80,7 +79,6 @@ void window_key_take(const GuiWindowCtx *args)
             mmgr_line_put(&typed_line, window->words.text);
             (void)mmgr_line_finish(&typed_line);
             memor.cpy(&(MemoriaCfg){.dst = command, .src = window->words_command, .bytes = sizeof(command)});
-            memor.cpy(&(MemoriaCfg){.dst = keys, .src = window->words_keys, .bytes = sizeof(keys)});
             // the pattern the box opened with, still whole, is no words the reader typed
             const int typed_some = !window->words.selected;
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
@@ -91,8 +89,8 @@ void window_key_take(const GuiWindowCtx *args)
                 const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
                                                       .value_out = copied, .words_out = words, .byte = ' ');
                 window->words_asking = 1;
-                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .value = keys,
-                                 .words = words, .count = count);
+                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .words = words,
+                                 .count = count);
                 window->words_asking = 0;
             }
         }

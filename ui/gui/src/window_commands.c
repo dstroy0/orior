@@ -217,6 +217,14 @@ EMBED_INLINE int window_widgets_run(const GuiWindowCtx *args)
         (void)EMBED_CALL(gui_change_peek.show, GuiChangePeekCfg,
                          .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .line = line);
     }
+    else if ((next || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-change")) &&
+             EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u))
+    {
+        // the diff or merge view over the editor takes the id as a key of that name, as the editor's view does
+        (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
+                         .glyphs = &window->glyphs, .name = name);
+        window->pending = 1;
+    }
     else if (next || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-change"))
     {
         placed = EMBED_CALL(gui_change_peek.step, GuiChangePeekCfg,
@@ -706,8 +714,8 @@ EMBED_INLINE int window_view_named(const GuiWindowCtx *args)
            cli_view_command_known(&(CliViewAtCfg){.key = args->name});
 }
 
-// The command `name` run with its `count` `words`, its keys `value`, whoever asked for it. The catalog's `item` comes
-// where a person chose a row or pressed the keys of one, and NULL where the command comes by its name alone
+// The command `name` run with its `count` `words`, whoever asked for it. The catalog's `item` comes where a person
+// chose a row or pressed the keys of one, and NULL where the command comes by its name alone
 int window_command_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -871,6 +879,12 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // the hover of the word at the cursor
         cli_servers_panels_caret_hover();
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trigger-suggest"))
+    {
+        // the completions at the cursor
+        cli_servers_panels_completion_show();
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trigger-parameter-hints"))
@@ -1489,12 +1503,6 @@ int window_command_run(const GuiWindowCtx *args)
         outcome = "passed";
         ran = 0;
     }
-    else if ((args->value != NULL) && (args->value[0] != '\0'))
-    {
-        // a command with keys and no branch here runs as its keys do
-        part = "keys";
-        EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->value, .on = 0, .keyed = 1);
-    }
     else
     {
         ran = 0;
@@ -1757,8 +1765,8 @@ int window_command_named(const char *command, const char *const *words, unsigned
     {
         return CLI_REACH_NONE;
     }
-    return EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command,
-                      .value = keyed ? item.keys : NULL, .words = words, .count = count);
+    return EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .words = words,
+                      .count = count);
 }
 
 // The bar's tool `at` pressed. Notifications presses the notice the status bar shows, as the page's bell opened the
@@ -1806,7 +1814,7 @@ void window_menu_chosen(const GuiWindowCtx *args)
         // a person chose the row, and a command that needs its words asks for them
         args->window->words_asking = 1;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
-                         .item = args->item, .value = args->item->keys, .words = words, .count = count);
+                         .item = args->item, .words = words, .count = count);
         args->window->words_asking = 0;
     }
 }
@@ -1824,8 +1832,7 @@ void window_quick_chosen(const GuiWindowCtx *args)
     {
         // a person chose the command, and a command that needs its words asks for them
         args->window->words_asking = 1;
-        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = choice->command,
-                         .value = choice->keys);
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = choice->command);
         args->window->words_asking = 0;
     }
 }

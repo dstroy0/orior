@@ -86,6 +86,8 @@ typedef struct
     unsigned long long past;
     const char *text;
     unsigned long long length;
+    int focused;
+    const char *label;
 } EditorCtx;
 
 // The steps of the row that the editor draws, and the steps of the line of a place that a call asks for. Each is a
@@ -1123,9 +1125,66 @@ EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
     }
 }
 
+// A field of find's bar drawn in `rect`, with its baseline at `baseline`. It holds `length` bytes of `text`, or the
+// message `label` dim where the text is empty. Its edge is lit and the caret shows after `col` units where it is
+// `focused`. A character past the basic plane counts two units
+EMBED_INLINE void editor_find_field_draw(const EditorCtx *args)
+{
+    GuiRaster *const raster = args->raster;
+    const GuiRect field = args->rect;
+    const int scale = args->scale;
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place),
+               .color = args->palette->editor_background);
+    EMBED_CALL(editor_box_draw, EditorCtx, .raster = raster, .rect = field,
+               .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+               .color = args->focused ? args->palette->hover : args->palette->line, .clip = args->place);
+    const float text_x =
+        (float)(field.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 7, .scale = scale));
+    const GuiRect field_clip =
+        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place);
+    const char *const label = cli_message(args->label);
+    const int empty = args->length == 0ULL;
+    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
+               .face = GUI_FACE_HEAD, .size = args->size, .x_f32 = text_x, .y = args->baseline,
+               .text = empty ? label : args->text,
+               .length = empty ? cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_LABEL_MAX_LEN}) : args->length,
+               .color = empty ? args->palette->text_3 : args->palette->editor_text, .clip = field_clip);
+    if (!args->focused)
+    {
+        return;
+    }
+    // the caret after as many characters as the cursor's units count
+    unsigned long long bytes = 0ULL;
+    unsigned long long units = 0ULL;
+    while ((bytes < args->length) && (units < args->col))
+    {
+        unsigned long long consumed = 0ULL;
+        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+                                                  .size = args->length, .at = bytes, .length = &consumed);
+        bytes += (consumed != 0ULL) ? consumed : 1ULL;
+        units += (character >= 0x10000u) ? 2ULL : 1ULL;
+    }
+    const float before =
+        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                   .face = GUI_FACE_HEAD, .size = args->size, .text = args->text, .length = bytes);
+    EMBED_CALL(
+        gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+        .rect = EMBED_CALL(
+            gui_raster_one.rect_intersect, GuiRasterOneCfg,
+            .one = (GuiRect){(int)arith_round_f32(text_x + before),
+                             field.y + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 3, .scale = scale),
+                             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+                             field.height -
+                                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 6, .scale = scale)},
+            .other = args->place),
+        .color = args->palette->caret);
+}
+
 // Find's bar drawn at the top right of `place`. Its field holds the query, or "Find" dim where the query is empty, and
-// the caret where the keys are its own. Then the toggles for case, whole words and a pattern, each lit where it is on.
-// Last the count, or "No results" where there is none
+// the caret where the keys are its own. Under it the replace field shows, where Replace opened it, with "Replace" dim
+// where its text is empty. Then the toggles for case, whole words and a pattern, each lit where it is on. Last the
+// count, or "No results" where there is none
 EMBED_INLINE void editor_find_draw(const EditorCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -1143,11 +1202,14 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     const int field_height =
         args->line_height + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale);
     const int pixel_width = pad + field_width + gap + (3 * (toggle_width + gap)) + count_width + pad;
+    // the replace field goes under the query's where it shows
+    const int fields_height =
+        args->editor->frame->find.replace_open ? ((2 * field_height) + gap) : field_height;
     const GuiRect bar = {
         args->place.x + args->place.width -
             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_RIGHT, .scale = scale) -
             pixel_width,
-        args->place.y, pixel_width, field_height + (2 * pad)};
+        args->place.y, pixel_width, fields_height + (2 * pad)};
     const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bar, .other = args->place);
     if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = met))
     {
@@ -1163,61 +1225,19 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     const GuiRect field = {bar.x + pad, bar.y + pad, field_width, field_height};
     const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
                                     .face = GUI_FACE_HEAD, .size = size, .top = field.y, .pixel_height = field_height);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place),
-               .color = args->palette->editor_background);
-    EMBED_CALL(editor_box_draw, EditorCtx, .raster = raster, .rect = field,
-               .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
-               .color = args->editor->frame->find.focus ? args->palette->hover : args->palette->line,
-               .clip = args->place);
-    const float text_x =
-        (float)(field.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 7, .scale = scale));
-    const GuiRect field_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place);
-    if (args->editor->frame->find.query_length == 0ULL)
+    const CliViewFind *const find = &args->editor->frame->find;
+    EMBED_CALL(editor_find_field_draw, EditorCtx, .raster = raster, .glyphs = glyphs, .palette = args->palette,
+               .size = size, .scale = scale, .place = args->place, .rect = field, .baseline = baseline,
+               .text = find->query, .length = find->query_length, .col = find->at,
+               .focused = find->focus == CLI_VIEW_FIND_QUERY, .label = "menu.edit.find");
+    if (find->replace_open)
     {
-        EMBED_CALL(
-            gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-            .face = GUI_FACE_HEAD, .size = size, .x_f32 = text_x, .y = baseline, .text = cli_message("menu.edit.find"),
-            .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("menu.edit.find"), .cap = CLI_LABEL_MAX_LEN}),
-            .color = args->palette->text_3, .clip = field_clip);
-    }
-    else
-    {
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                   .face = GUI_FACE_HEAD, .size = size, .x_f32 = text_x, .y = baseline,
-                   .text = args->editor->frame->find.query, .length = args->editor->frame->find.query_length,
-                   .color = args->palette->editor_text, .clip = field_clip);
-    }
-    if (args->editor->frame->find.focus)
-    {
-        // the caret after as many characters as the cursor's units count, a character past the basic plane two of them
-        unsigned long long bytes = 0ULL;
-        unsigned long long units = 0ULL;
-        while ((bytes < args->editor->frame->find.query_length) && (units < args->editor->frame->find.at))
-        {
-            unsigned long long consumed = 0ULL;
-            const unsigned int character =
-                EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->editor->frame->find.query,
-                           .size = args->editor->frame->find.query_length, .at = bytes, .length = &consumed);
-            bytes += (consumed != 0ULL) ? consumed : 1ULL;
-            units += (character >= 0x10000u) ? 2ULL : 1ULL;
-        }
-        const float before =
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD,
-                       .size = size, .text = args->editor->frame->find.query, .length = bytes);
-        EMBED_CALL(
-            gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-            .rect = EMBED_CALL(
-                gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                .one = (GuiRect){(int)arith_round_f32(text_x + before),
-                                 field.y +
-                                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 3, .scale = scale),
-                                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
-                                 field_height - EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 6,
-                                                           .scale = scale)},
-                .other = args->place),
-            .color = args->palette->caret);
+        const GuiRect replace_field = {field.x, field.y + field_height + gap, field_width, field_height};
+        EMBED_CALL(editor_find_field_draw, EditorCtx, .raster = raster, .glyphs = glyphs, .palette = args->palette,
+                   .size = size, .scale = scale, .place = args->place, .rect = replace_field,
+                   .baseline = baseline + field_height + gap, .text = find->replace, .length = find->replace_length,
+                   .col = find->replace_at, .focused = find->focus == CLI_VIEW_FIND_REPLACE,
+                   .label = "menu.edit.replace");
     }
     static const char *const s_toggle[3] = {"Aa", "ab", ".*"};
     const int on[3] = {args->editor->frame->find.match_case, args->editor->frame->find.word_text,

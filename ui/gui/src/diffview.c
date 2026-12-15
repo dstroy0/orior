@@ -941,10 +941,10 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
     const int displayed = (int)EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
     // the rows are far fewer than an int counts
     const int turns[6] = {-1, 1, -displayed, displayed, -0x3fffffff, 0x3fffffff};
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "F7", .cap = 16ULL}) ||
-        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Shift+F7", .cap = 16ULL}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "next-change", .cap = 16ULL}) ||
+        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "previous-change", .cap = 16ULL}))
     {
-        EMBED_CALL(diffview_stepped, DiffviewCtx, .work = args, .direction = (args->name[0] == 'F') ? 1 : -1);
+        EMBED_CALL(diffview_stepped, DiffviewCtx, .work = args, .direction = (args->name[0] == 'n') ? 1 : -1);
         return GUI_WORK_TAKEN;
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)

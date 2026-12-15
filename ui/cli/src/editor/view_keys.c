@@ -564,12 +564,18 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 // The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
 // its branch there, and each branch there has its name here
 static const char *const s_view_commands[] = {
-    "all-occurrences",  "bracket",        "comment",         "copy-line-down",
-    "copy-line-up",     "cursor-above",   "cursor-below",    "expand-line-selection",
-    "expand-selection", "fill-paragraph", "fold-all",        "join-lines",
-    "lower-case",       "move-line-down", "move-line-up",    "next-occurrence",
-    "shrink-selection", "sort-ascending", "sort-descending", "title-case",
-    "unfold-all",       "unique-lines",   "upper-case"};
+    "all-occurrences",   "bracket",          "comment",          "copy",
+    "copy-line-down",    "copy-line-up",     "cursor-above",     "cursor-below",
+    "cut",               "delete-line",      "delete-word-end",  "delete-word-start",
+    "expand-line-selection", "expand-selection", "fill-paragraph", "find",
+    "fold",              "fold-all",         "indent-line",      "insert-line-above",
+    "insert-line-below", "join-lines",       "lower-case",       "move-line-down",
+    "move-line-up",      "next-match",       "next-occurrence",  "outdent-line",
+    "paste",             "previous-match",   "redo",             "replace",
+    "replace-all",       "replace-one",      "scroll-line-down", "scroll-line-up",
+    "select-all",        "shrink-selection", "sort-ascending",   "sort-descending",
+    "title-case",        "undo",             "unfold",           "unfold-all",
+    "unique-lines",      "upper-case"};
 
 int cli_view_command_known(const CliViewAtCfg *args)
 {
@@ -600,6 +606,16 @@ int cli_view_command_known(const CliViewAtCfg *args)
     }
     return 0;
 }
+
+// The Edit menu's own commands by `name`: Undo, Redo, Select All, Cut, Copy and Paste. Returns 1 with whether the view
+// took it into `reserved`, or 0 where `name` is none of them
+EMBED_INLINE int view_edit_run(const ViewCtx *args);
+
+// The line commands by `name`: Delete Line, Indent Line, Outdent Line, Insert Line Below and Above, Delete to Word
+// Start and End, Scroll Line Up and Down, Fold and Unfold. Delete to Word Start acts as Backspace where text is chosen
+// or the cursor is at the line's start. Delete to Word End acts as Delete where text is chosen or the cursor is at the
+// line's end. Returns 1 with whether the view took it into `reserved`, or 0 where `name` is none of them
+EMBED_INLINE int view_line_run(const ViewCtx *args);
 
 // `name` run where it names a line edit of the menus: 1 with whether the view took it into `reserved`, or 0 where it
 // names none
@@ -707,69 +723,30 @@ static int view_command_run(const ViewCtx *args)
     {
         *reserved = EMBED_CALL(view_occurrences_all, ViewCtx, .view = args->view, .err_msg = args->err_msg);
     }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "find") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "next-match") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "previous-match") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-one") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-all"))
+    {
+        *reserved = view_find_run(args);
+    }
     else
     {
-        return 0;
+        return EMBED_CALL(view_edit_run, ViewCtx, .view = args->view, .name = args->name, .reserved = reserved,
+                          .err_msg = args->err_msg) ||
+               EMBED_CALL(view_line_run, ViewCtx, .view = args->view, .name = args->name, .reserved = reserved,
+                          .err_msg = args->err_msg);
     }
     return 1;
 }
 
-// An Up or Down arrow with Mod or Alt down, taken. With Mod alone, the view scrolls a line, and the cursor stays. With
-// Alt alone, the selection's lines move a line, or with Shift they copy. With both, a cursor comes a line up or down
-// from each cursor
-EMBED_INLINE void view_vertical_key(const ViewCtx *args)
-{
-    CliView *const view = args->view;
-    const int up = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Up");
-    if (args->mod && !args->alt && !args->shift)
-    {
-        view->top = up ? EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL)
-                       : EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
-    }
-    else if (args->mod && args->alt && !args->shift)
-    {
-        *args->reserved = EMBED_CALL(view_cursors_add, ViewCtx, .view = view, .forward = !up, .err_msg = args->err_msg);
-    }
-    else if (args->alt && !args->mod)
-    {
-        *args->reserved = args->shift
-                              ? EMBED_CALL(view_lines_copy, ViewCtx, .view = view, .up = up, .err_msg = args->err_msg)
-                              : EMBED_CALL(view_lines_move, ViewCtx, .view = view, .up = up, .err_msg = args->err_msg);
-    }
-}
-
-// A key with Mod and not Alt down that selects, joins, comments, deletes, indents, jumps or inserts lines, or deletes a
-// word, taken. Returns 1, or 0 where it is none of them
-EMBED_INLINE int view_mod_line_key(const ViewCtx *args);
-
-// A key's name taken where it runs a line edit, by the keys the page's editor binds them to. Returns 1 with whether the
-// view took it into `reserved`, or 0 where the key is none of them
+// Tab or Shift+Tab taken where it indents lines: Shift+Tab, or Tab over a choice of more than one line. Returns 1 with
+// whether the view took it into `reserved`, or 0 where the key is none of them
 EMBED_INLINE int view_line_key(const ViewCtx *args)
 {
     int *reserved = args->reserved;
-    const int vertical = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Up") ||
-                         EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Down");
-    if (vertical && (args->mod || args->alt))
-    {
-        view_vertical_key(args);
-        return 1;
-    }
-    if (args->alt && args->shift && !args->mod &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Right"))
-    {
-        *reserved = view_selection_grow(args);
-        return 1;
-    }
-    if (args->alt && args->shift && !args->mod &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Left"))
-    {
-        view_selection_shrunk(args);
-        return 1;
-    }
-    if (args->mod && !args->alt && view_mod_line_key(args))
-    {
-        return 1;
-    }
     if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Tab"))
     {
         CliPosition from;
@@ -785,71 +762,63 @@ EMBED_INLINE int view_line_key(const ViewCtx *args)
     return 0;
 }
 
-EMBED_INLINE int view_mod_line_key(const ViewCtx *args)
+EMBED_INLINE int view_line_run(const ViewCtx *args)
 {
     int *reserved = args->reserved;
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "L"))
-    {
-        view_line_select(args);
-        return 1;
-    }
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "J"))
-    {
-        *reserved = view_lines_join(args);
-        return 1;
-    }
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "/"))
-    {
-        return EMBED_CALL(view_command_run, ViewCtx, .view = args->view, .name = "comment", .reserved = reserved,
-                          .err_msg = args->err_msg);
-    }
-    if (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "K"))
+    CliView *const view = args->view;
+    const int chosen = EMBED_CALL(view_select, ViewCtx, .view_read = view);
+    const int indent = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "indent-line");
+    const int below = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "insert-line-below");
+    const int scroll_up = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "scroll-line-up");
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-line"))
     {
         *reserved = view_lines_delete(args);
-        return 1;
     }
-    if (!args->shift && (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "]") ||
-                         EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "[")))
+    else if (indent || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "outdent-line"))
     {
-        *reserved = EMBED_CALL(view_lines_indent, ViewCtx, .view = args->view,
-                               .deeper = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "]"),
-                               .err_msg = args->err_msg);
-        return 1;
+        *reserved = EMBED_CALL(view_lines_indent, ViewCtx, .view = view, .deeper = indent, .err_msg = args->err_msg);
     }
-    if (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "\\"))
+    else if (below || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "insert-line-above"))
     {
-        view_bracket_jump(args);
-        return 1;
+        *reserved = EMBED_CALL(view_line_insert, ViewCtx, .view = view, .below = below, .err_msg = args->err_msg);
     }
-    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Enter"))
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-word-start"))
     {
-        *reserved =
-            EMBED_CALL(view_line_insert, ViewCtx, .view = args->view, .below = !args->shift, .err_msg = args->err_msg);
-        return 1;
+        *reserved = (chosen || (view->cursor.col == 0ULL))
+                        ? view_backspace(args)
+                        : EMBED_CALL(view_edit, ViewCtx, .view = view,
+                                     .from = EMBED_CALL(view_word_leave, ViewCtx, .view = view, .place = view->cursor),
+                                     .to = view->cursor, .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE,
+                                     .err_msg = args->err_msg);
     }
-    if (!EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Backspace") &&
-        (args->view->cursor.col != 0ULL))
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-word-end"))
     {
-        *reserved =
-            EMBED_CALL(view_edit, ViewCtx, .view = args->view,
-                       .from = EMBED_CALL(view_word_leave, ViewCtx, .view = args->view, .place = args->view->cursor),
-                       .to = args->view->cursor, .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE,
-                       .err_msg = args->err_msg);
-        return 1;
+        const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = view->cursor.line);
+        *reserved = (chosen || (view->cursor.col >= length))
+                        ? view_delete(args)
+                        : EMBED_CALL(view_edit, ViewCtx, .view = view, .from = view->cursor,
+                                     .to = EMBED_CALL(view_word_right, ViewCtx, .view = view, .place = view->cursor),
+                                     .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE_FORWARD,
+                                     .err_msg = args->err_msg);
     }
-    if (!EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Delete") &&
-        (args->view->cursor.col <
-         EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = args->view->cursor.line)))
+    else if (scroll_up || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "scroll-line-down"))
     {
-        *reserved =
-            EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = args->view->cursor,
-                       .to = EMBED_CALL(view_word_right, ViewCtx, .view = args->view, .place = args->view->cursor),
-                       .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE_FORWARD, .err_msg = args->err_msg);
-        return 1;
+        view->top = scroll_up ? EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL)
+                              : EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
     }
-    return 0;
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "fold"))
+    {
+        (void)EMBED_CALL(view_fold, ViewCtx, .view = view, .line = view->cursor.line, .exact = 0);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "unfold"))
+    {
+        (void)EMBED_CALL(view_unfolded, ViewCtx, .view = view, .line = view->cursor.line);
+    }
+    else
+    {
+        return 0;
+    }
+    return 1;
 }
 
 // a key's name parsed: the modifier keys down into `mod`, `shift` and `alt`, and the key's own name
@@ -1320,6 +1289,56 @@ EMBED_INLINE int view_pasted_each(const ViewCtx *args)
     return pasted;
 }
 
+EMBED_INLINE int view_edit_run(const ViewCtx *args)
+{
+    int *reserved = args->reserved;
+    CliPosition from;
+    CliPosition to;
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "undo"))
+    {
+        *reserved = view_undone(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "redo"))
+    {
+        *reserved = view_redone(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "select-all"))
+    {
+        const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = args->view);
+        const unsigned long long last = (lines != 0ULL) ? lines - 1ULL : 0ULL;
+        args->view->anchor = (CliPosition){0ULL, 0ULL};
+        EMBED_CALL(view_move, ViewCtx, .view = args->view,
+                   .place = (CliPosition){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)},
+                   .extend = 1, .saved = 0);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "copy"))
+    {
+        (void)EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cut") &&
+             (args->view->others_count != 0u))
+    {
+        *reserved = EMBED_CALL(view_cut_each, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cut"))
+    {
+        *reserved = !EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to) ||
+                    EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "",
+                               .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "paste"))
+    {
+        *reserved = (args->view->others_count != 0u)
+                        ? EMBED_CALL(view_pasted_each, ViewCtx, .view = args->view, .err_msg = args->err_msg)
+                        : EMBED_CALL(view_pasted, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else
+    {
+        return 0;
+    }
+    return 1;
+}
+
 // A key taken: 1, or 0 with why given where an edit it makes fails. The view takes a key it has no use for, and does
 // nothing with it
 EMBED_INLINE int view_on_key(const ViewCtx *args)
@@ -1351,9 +1370,8 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     int alt = 0;
     const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->supplied, .mod_pointer = &mod,
                                         .shift_pointer = &shift, .alt_pointer = &alt);
-    const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = args->view);
-    const unsigned long long last = (lines != 0ULL) ? lines - 1ULL : 0ULL;
-    if (EMBED_CALL(view_find_key, ViewCtx, .view = args->view, .name = name, .mod = mod, .shift = shift, .alt = alt))
+    if (EMBED_CALL(view_find_key, ViewCtx, .view = args->view, .name = name, .mod = mod, .shift = shift, .alt = alt,
+                   .err_msg = args->err_msg))
     {
         return 1;
     }
@@ -1369,15 +1387,7 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     {
         return 1;
     }
-    if (mod && shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "["))
-    {
-        (void)EMBED_CALL(view_fold, ViewCtx, .view = args->view, .line = args->view->cursor.line, .exact = 0);
-    }
-    else if (mod && shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "]"))
-    {
-        (void)EMBED_CALL(view_unfolded, ViewCtx, .view = args->view, .line = args->view->cursor.line);
-    }
-    else if (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace"))
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace"))
     {
         return view_backspace(args);
     }
@@ -1396,51 +1406,6 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Escape"))
     {
         EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = args->view->cursor, .extend = 0, .saved = 0);
-    }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "A"))
-    {
-        args->view->anchor = (CliPosition){0ULL, 0ULL};
-        EMBED_CALL(view_move, ViewCtx, .view = args->view,
-                   .place = (CliPosition){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)},
-                   .extend = 1, .saved = 0);
-    }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Z"))
-    {
-        return shift ? view_redone(args) : view_undone(args);
-    }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Y"))
-    {
-        return view_redone(args);
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "C"))
-    {
-        CliPosition from;
-        CliPosition to;
-        (void)EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to);
-    }
-    else if (mod && !shift && (args->view->others_count != 0u) &&
-             EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "X"))
-    {
-        return EMBED_CALL(view_cut_each, ViewCtx, .view = args->view, .err_msg = args->err_msg);
-    }
-    else if (mod && !shift && (args->view->others_count != 0u) &&
-             EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "V"))
-    {
-        return EMBED_CALL(view_pasted_each, ViewCtx, .view = args->view, .err_msg = args->err_msg);
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "X"))
-    {
-        CliPosition from;
-        CliPosition to;
-        if (EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to))
-        {
-            return EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "",
-                              .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE, .err_msg = args->err_msg);
-        }
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "V"))
-    {
-        return EMBED_CALL(view_pasted, ViewCtx, .view = args->view, .err_msg = args->err_msg);
     }
     return 1;
 }
@@ -1596,7 +1561,8 @@ EMBED_INLINE int view_input_text(const ViewCtx *args)
         {
             EMBED_CALL(view_query_append, ViewCtx, .view = view, .units_read = units,
                        .count = EMBED_CALL(view_units_get, ViewCtx, .text = input->text, .size = input->length,
-                                           .units = units, .capacity = input->length + 1ULL));
+                                           .units = units, .capacity = input->length + 1ULL),
+                       .replace = view->find_focus == CLI_VIEW_FIND_REPLACE);
             g_platform_guard->buf_release(units, g_cli_views_owner);
         }
         return 1;

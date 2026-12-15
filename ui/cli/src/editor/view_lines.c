@@ -4,6 +4,7 @@
 //
 // A column is in UTF-16 units, as the text's lines are in the store. The call reads the pointer's cell into a
 // column, with tabs set to their stops.
+#include "../messages/messages.h"
 #include "view_internal.h"
 
 // the text's lines: how many, as far as the pages' index read for a paged text
@@ -1318,71 +1319,91 @@ void view_past_set(const ViewCtx *args)
     view->past = (past < CLI_VIEW_PAST_MAX) ? past : CLI_VIEW_PAST_MAX;
 }
 
-// the query's cell, taken once at CLI_VIEW_FIND_UNITS, given `more` units past its length: 1, or 0 where no cell is
+// A field of find's bar: its cell, its length and where its cursor is, in units
+typedef struct
+{
+    const CarcerMovableEntry **cell;
+    unsigned long long *length;
+    unsigned long long *at;
+} ViewFindField;
+
+// the replace field where `replace` is 1, else the query
+EMBED_INLINE ViewFindField view_find_field(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    return args->replace ? (ViewFindField){&view->replace_text, &view->replace_length, &view->replace_at}
+                         : (ViewFindField){&view->find_query, &view->find_length, &view->find_at};
+}
+
+// the field's cell, taken once at CLI_VIEW_FIND_UNITS, given `more` units past its length: 1, or 0 where no cell is
 // there or they do not fit
 EMBED_INLINE int view_query_capacity(const ViewCtx *args)
 {
-    if (!view_cell_taken(&args->view->find_query, CLI_VIEW_FIND_UNITS * sizeof(unsigned short)))
+    const ViewFindField field = view_find_field(args);
+    if (!view_cell_taken(field.cell, CLI_VIEW_FIND_UNITS * sizeof(unsigned short)))
     {
         return 0;
     }
     args->view->find_capacity = CLI_VIEW_FIND_UNITS;
-    return (args->view->find_length + args->more) <= CLI_VIEW_FIND_UNITS;
+    return (*field.length + args->more) <= CLI_VIEW_FIND_UNITS;
 }
 
-// the query's units from `from` to before `to` moved to `at`: those after the cut or the insertion put where they
+// the field's units from `from` to before `to` moved to `at`: those after the cut or the insertion put where they
 // are after it
 EMBED_INLINE void view_query_moved(const ViewCtx *args)
 {
+    const ViewFindField field = view_find_field(args);
     const unsigned long long count = args->to_u64 - args->from_u64;
     unsigned short *const moved =
-        EMBED_CALL(view_cell_copy, ViewCtx, .entry = args->view->find_query, .count = count, .size = sizeof(*moved));
+        EMBED_CALL(view_cell_copy, ViewCtx, .entry = *field.cell, .count = count, .size = sizeof(*moved));
     if (moved == NULL)
     {
         return;
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->view->find_query,
-                                                                  .offset = args->at * sizeof(*moved),
-                                                                  .src = moved,
-                                                                  .bytes = count * sizeof(*moved)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = *field.cell, .offset = args->at * sizeof(*moved), .src = moved, .bytes = count * sizeof(*moved)});
     g_platform_guard->buf_release(moved, g_cli_views_owner);
 }
 
-// `count` units put into the query at its cursor, which moves past them. Then the units from `from` to before `to`
-// taken out of it, the cursor at `from`. Each makes the matches stale
+// `count` units put into the field at its cursor, which moves past them. Then the units from `from` to before `to`
+// taken out of it, the cursor at `from`. A change of the query makes the matches stale
 void view_query_append(const ViewCtx *args)
 {
-    if ((args->count == 0ULL) || !EMBED_CALL(view_query_capacity, ViewCtx, .view = args->view, .more = args->count))
+    if ((args->count == 0ULL) || !EMBED_CALL(view_query_capacity, ViewCtx, .view = args->view, .more = args->count,
+                                             .replace = args->replace))
     {
         return;
     }
-    EMBED_CALL(view_query_moved, ViewCtx, .view = args->view, .from_u64 = args->view->find_at,
-               .to_u64 = args->view->find_length, .at = args->view->find_at + args->count);
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = args->view->find_query,
-                            .offset = args->view->find_at * sizeof(*args->units_read),
-                            .src = args->units_read,
-                            .bytes = args->count * sizeof(*args->units_read)});
-    args->view->find_length += args->count;
-    args->view->find_at += args->count;
-    args->view->find_stale = 1;
+    const ViewFindField field = view_find_field(args);
+    EMBED_CALL(view_query_moved, ViewCtx, .view = args->view, .replace = args->replace, .from_u64 = *field.at,
+               .to_u64 = *field.length, .at = *field.at + args->count);
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = *field.cell,
+                                                                  .offset = *field.at * sizeof(*args->units_read),
+                                                                  .src = args->units_read,
+                                                                  .bytes = args->count * sizeof(*args->units_read)});
+    *field.length += args->count;
+    *field.at += args->count;
+    args->view->find_stale = args->view->find_stale || !args->replace;
 }
 
 EMBED_INLINE void view_query_cut(const ViewCtx *args)
 {
-    EMBED_CALL(view_query_moved, ViewCtx, .view = args->view, .from_u64 = args->to_u64,
-               .to_u64 = args->view->find_length, .at = args->from_u64);
-    args->view->find_length -= args->to_u64 - args->from_u64;
-    args->view->find_at = args->from_u64;
-    args->view->find_stale = 1;
+    const ViewFindField field = view_find_field(args);
+    EMBED_CALL(view_query_moved, ViewCtx, .view = args->view, .replace = args->replace, .from_u64 = args->to_u64,
+               .to_u64 = *field.length, .at = args->from_u64);
+    *field.length -= args->to_u64 - args->from_u64;
+    *field.at = args->from_u64;
+    args->view->find_stale = args->view->find_stale || !args->replace;
 }
 
-// the query's units copied into a temporary cell, NULL where it is empty or no cell is there; the caller gives the
+// the field's units copied into a temporary cell, NULL where it is empty or no cell is there; the caller gives the
 // copy back
 unsigned short *view_query_copy(const ViewCtx *args)
 {
-    return EMBED_CALL(view_cell_copy, ViewCtx, .entry = args->view_read->find_query,
-                      .count = args->view_read->find_length, .size = sizeof(unsigned short));
+    return EMBED_CALL(view_cell_copy, ViewCtx,
+                      .entry = args->replace ? args->view_read->replace_text : args->view_read->find_query,
+                      .count = args->replace ? args->view_read->replace_length : args->view_read->find_length,
+                      .size = sizeof(unsigned short));
 }
 
 // the matches copied into a temporary cell, NULL where there are none or no cell is there; the caller gives the copy
@@ -1573,7 +1594,7 @@ EMBED_INLINE void view_find_step(const ViewCtx *args)
 EMBED_INLINE void view_find_open(const ViewCtx *args)
 {
     args->view->find_open = 1;
-    args->view->find_focus = 1;
+    args->view->find_focus = CLI_VIEW_FIND_QUERY;
     CliPosition from;
     CliPosition to;
     EMBED_CALL(view_selection, ViewCtx, .view_read = args->view, .from_pointer = &from, .to_pointer = &to);
@@ -1598,43 +1619,108 @@ EMBED_INLINE void view_find_open(const ViewCtx *args)
 EMBED_INLINE void view_find_close(const ViewCtx *args)
 {
     args->view->find_open = 0;
-    args->view->find_focus = 0;
+    args->view->find_focus = CLI_VIEW_FIND_NONE;
+    args->view->replace_open = 0;
+}
+
+// The `length` bytes of `text` put over the current match, where the selection is that match, as VS Code's Replace
+// does. Then the next match selected. Returns 1, or 0 with why in `err_msg` where the edit fails
+EMBED_INLINE int view_replace_one(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    view_search(args);
+    int written = 1;
+    unsigned long long (*const match)[3] =
+        (view->current >= 0LL) ? EMBED_CALL(view_matches_copy, ViewCtx, .view_read = view) : NULL;
+    if (match != NULL)
+    {
+        CliPosition from;
+        CliPosition to;
+        EMBED_CALL(view_selection, ViewCtx, .view_read = view, .from_pointer = &from, .to_pointer = &to);
+        // the current match is 0 or more, and fewer than the matches
+        const unsigned long long *const current = match[(unsigned long long)view->current];
+        if ((from.line == current[0]) && (to.line == current[0]) && (from.col == current[1]) && (to.col == current[2]))
+        {
+            written = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = from, .to = to, .text = args->text,
+                                 .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+            view->find_stale = 1;
+        }
+        g_platform_guard->buf_release(match, g_cli_views_owner);
+    }
+    EMBED_CALL(view_find_step, ViewCtx, .view = view, .forward = 1);
+    return written;
+}
+
+// Replace One, or Replace All where `name` is replace-all, with the replace field's text as UTF-8 in a temporary cell
+// of this call. Returns 1, or 0 with why in `err_msg` where no cell is there or an edit fails
+EMBED_INLINE int view_replace_run(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned long long capacity = (view->replace_length * 4ULL) + 1ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_views_owner);
+    if (text == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    VerbaLinea line = {text, capacity, 0ULL};
+    unsigned short *const units = EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1);
+    if (units != NULL)
+    {
+        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &line, .units = units,
+                   .count = view->replace_length);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
+    }
+    const int written = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-all")
+                            ? EMBED_CALL(view_matches_replace, ViewCtx, .view = view, .text = text,
+                                         .length = line.at, .err_msg = args->err_msg)
+                            : EMBED_CALL(view_replace_one, ViewCtx, .view = view, .text = text, .length = line.at,
+                                         .err_msg = args->err_msg);
+    g_platform_guard->buf_release(text, g_cli_views_owner);
+    return written;
 }
 
 EMBED_INLINE int view_find_toggle_key(const ViewCtx *args);
 EMBED_INLINE int view_find_query_key(const ViewCtx *args);
 
-// A key taken by find where its bar is open or the key opens it. Mod+F opens it or gives it the keys, F3 seeks the
-// query again, and Escape closes it. With the keys its own, Enter seeks the next match and Shift+Enter the one before.
-// Left, Right, Home, End, Backspace and Delete edit the query. Alt+C, Alt+W and Alt+R turn its case, whole words and
-// pattern on and off. Returns 1 where the key was find's
+int view_find_run(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const int replace = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace");
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-one") ||
+        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-all"))
+    {
+        return view_replace_run(args);
+    }
+    if (replace || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "find"))
+    {
+        // the bar opened, or its keys given back to it. Find shows the query alone, and Replace shows the replace
+        // field too, with the keys there where the query holds text
+        if (!view->find_open)
+        {
+            view_find_open(args);
+        }
+        view->replace_open = replace;
+        view->find_focus = (replace && (view->find_length != 0ULL)) ? CLI_VIEW_FIND_REPLACE : CLI_VIEW_FIND_QUERY;
+        view->find_at = view->find_length;
+        view->replace_at = view->replace_length;
+    }
+    else if (view->find_length != 0ULL)
+    {
+        EMBED_CALL(view_find_step, ViewCtx, .view = view,
+                   .forward = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "next-match"));
+    }
+    else
+    {
+        view_find_open(args);
+    }
+    return 1;
+}
+
+// A key taken by find where its bar is open. Escape closes it. With the keys in a field of the bar, the field takes
+// them. Alt+C, Alt+W and Alt+R turn its case, whole words and pattern on and off. Returns 1 where the key was find's
 int view_find_key(const ViewCtx *args)
 {
-    if (args->mod && !args->alt && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "F"))
-    {
-        if (args->view->find_open)
-        {
-            args->view->find_focus = 1;
-            args->view->find_at = args->view->find_length;
-        }
-        else
-        {
-            view_find_open(args);
-        }
-        return 1;
-    }
-    if (!args->mod && !args->alt && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "F3"))
-    {
-        if (args->view->find_length != 0ULL)
-        {
-            EMBED_CALL(view_find_step, ViewCtx, .view = args->view, .forward = !args->shift);
-        }
-        else
-        {
-            view_find_open(args);
-        }
-        return 1;
-    }
     if (!args->view->find_open)
     {
         return 0;
@@ -1652,7 +1738,8 @@ int view_find_key(const ViewCtx *args)
     {
         return 0;
     }
-    return EMBED_CALL(view_find_query_key, ViewCtx, .view = args->view, .name = args->name, .shift = args->shift);
+    return EMBED_CALL(view_find_query_key, ViewCtx, .view = args->view, .name = args->name, .shift = args->shift,
+                      .replace = args->view->find_focus == CLI_VIEW_FIND_REPLACE, .err_msg = args->err_msg);
 }
 
 // A key with Alt down while find's bar is open. C, W and R turn its case, whole words and pattern on and off, and the
@@ -1674,44 +1761,56 @@ EMBED_INLINE int view_find_toggle_key(const ViewCtx *args)
     return 1;
 }
 
-// A key while find's query has the keys. Enter seeks the next match, and Shift+Enter the one before. Left, Right, Home,
-// End, Backspace and Delete edit the query. Returns 1 where the key was one of them
+// A key while a field of find's bar has the keys, the replace field where `replace` is 1, else the query. In the query,
+// Enter seeks the next match, and Shift+Enter the one before. In the replace field, Enter replaces the current match,
+// as Replace One does. Tab and Shift+Tab move the keys to the other field where the replace field shows. Left, Right,
+// Home, End, Backspace and Delete edit the field. Returns 1 where the key was one of them
 EMBED_INLINE int view_find_query_key(const ViewCtx *args)
 {
-    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Enter"))
+    const ViewFindField field = view_find_field(args);
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Enter") && args->replace)
+    {
+        (void)EMBED_CALL(view_replace_run, ViewCtx, .view = args->view, .name = "replace-one",
+                         .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Enter"))
     {
         EMBED_CALL(view_find_step, ViewCtx, .view = args->view, .forward = !args->shift);
     }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Tab") && args->view->replace_open)
+    {
+        args->view->find_focus = args->replace ? CLI_VIEW_FIND_QUERY : CLI_VIEW_FIND_REPLACE;
+    }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Left"))
     {
-        args->view->find_at -= (args->view->find_at > 0ULL) ? 1ULL : 0ULL;
+        *field.at -= (*field.at > 0ULL) ? 1ULL : 0ULL;
     }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Right"))
     {
-        args->view->find_at += (args->view->find_at < args->view->find_length) ? 1ULL : 0ULL;
+        *field.at += (*field.at < *field.length) ? 1ULL : 0ULL;
     }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Home"))
     {
-        args->view->find_at = 0ULL;
+        *field.at = 0ULL;
     }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "End"))
     {
-        args->view->find_at = args->view->find_length;
+        *field.at = *field.length;
     }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Backspace"))
     {
-        if (args->view->find_at > 0ULL)
+        if (*field.at > 0ULL)
         {
-            EMBED_CALL(view_query_cut, ViewCtx, .view = args->view, .from_u64 = args->view->find_at - 1ULL,
-                       .to_u64 = args->view->find_at);
+            EMBED_CALL(view_query_cut, ViewCtx, .view = args->view, .replace = args->replace,
+                       .from_u64 = *field.at - 1ULL, .to_u64 = *field.at);
         }
     }
     else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Delete"))
     {
-        if (args->view->find_at < args->view->find_length)
+        if (*field.at < *field.length)
         {
-            EMBED_CALL(view_query_cut, ViewCtx, .view = args->view, .from_u64 = args->view->find_at,
-                       .to_u64 = args->view->find_at + 1ULL);
+            EMBED_CALL(view_query_cut, ViewCtx, .view = args->view, .replace = args->replace, .from_u64 = *field.at,
+                       .to_u64 = *field.at + 1ULL);
         }
     }
     else

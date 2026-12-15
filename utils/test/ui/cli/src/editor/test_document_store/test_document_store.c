@@ -521,7 +521,7 @@ void test_undo_removes_the_break(void)
     key_times("Down", 2u);
     EMBED_CALL(key, CliNameCfg, .name = "Home");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
 }
 

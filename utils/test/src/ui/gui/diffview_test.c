@@ -345,10 +345,14 @@ int program_main(int word_count, char **words)
     cli_check(where_is("change 1 of 2") && (work.scroll == 0u), "the next tool wraps to the first change");
     (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = previous);
     cli_check(where_is("change 2 of 2") && (work.scroll == max), "the previous tool wraps to the last change");
-    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "F7");
-    cli_check(where_is("change 1 of 2"), "F7 steps to the next change");
-    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Shift+F7");
-    cli_check(where_is("change 2 of 2"), "Shift+F7 steps to the change before");
+    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+                     .name = "next-change");
+    cli_check(where_is("change 1 of 2"), "next-change steps to the next change");
+    (void)EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+                     .name = "previous-change");
+    cli_check(where_is("change 2 of 2"), "previous-change steps to the change before");
+    cli_check(!EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "F7"),
+              "F7 passes to the catalog, which gives the view the id");
     cli_check(
         EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Backspace") &&
             EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),

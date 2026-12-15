@@ -1545,8 +1545,8 @@ int cli_menus_keys_name(const CliMenusCfg *args)
 }
 
 // the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
-// has the keys `name`, and the reader can choose it. Where `by_command` is 1, the item's command is `name`. Returns 1,
-// or 0 where none is
+// has the keys `name` or its second keys are `name`, and the reader can choose it. Where `by_command` is 1, the item's
+// command is `name`. Returns 1, or 0 where none is
 static int commands_flat_keyed(const CommandsCtx *args)
 {
     unsigned int at = args->list + 1u;
@@ -1562,9 +1562,11 @@ static int commands_flat_keyed(const CommandsCtx *args)
                 const int matched =
                     args->by_command
                         ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL})
-                        : ((args->item->keys[0] != '\0') &&
-                           cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name}) &&
-                           ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item)));
+                        : (((args->item->keys[0] != '\0') &&
+                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name})) ||
+                           ((args->item->also[0] != '\0') &&
+                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->also, .name = args->name}))) &&
+                          ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
                 if (matched)
                 {
                     return 1;

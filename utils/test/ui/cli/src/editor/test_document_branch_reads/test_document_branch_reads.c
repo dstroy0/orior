@@ -608,8 +608,8 @@ static void fold_recorded(const CliFoldEachCfg *args)
 void test_redo_restores_the_typing(void)
 {
     main_typed();
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Y");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
+    EMBED_CALL(key, CliNameCfg, .name = "redo");
     assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
@@ -617,7 +617,7 @@ void test_undo_parts_the_joined_lines(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
     assert_reads(0ULL, 1ULL, "int main(void)");
 }
@@ -625,11 +625,11 @@ void test_undo_parts_the_joined_lines(void)
 void test_delete_removes_the_selection_and_undo_restores_it(void)
 {
     main_typed();
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
     TEST_ASSERT_EQUAL_UINT64(1ULL, lines_now());
     assert_reads(0ULL, 1ULL, "");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
     assert_reads(0ULL, 1ULL, "int main(void)");
 }
@@ -680,7 +680,7 @@ void test_undo_removes_the_wrap(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     key_times("Shift+Left", 6u);
     typed("[");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
@@ -695,7 +695,7 @@ void test_a_replace_writes_its_text_over_the_span_as_one_step(void)
     input.length = 5ULL;
     input_sent(&input);
     assert_reads(0ULL, 1ULL, "int start");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_reads(0ULL, 1ULL, "int main");
 }
 
@@ -807,9 +807,9 @@ void test_two_edits_are_written_with_the_cursor_at_the_first(void)
 void test_one_undo_takes_both_back_and_one_redo_brings_both_again(void)
 {
     two_written();
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(view_edits_s_text);
-    keyed("Mod+Shift+Z");
+    keyed("redo");
     text_is("ALPHA\nbeta\nG\n");
 }
 
@@ -821,9 +821,9 @@ void test_an_edit_after_them_is_a_step_of_its_own(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = view_edits_s_key, .edit = &edit,
                                 .count = 1u, .err_msg = &err_msg));
     text_is("ALPHA\nB\nG\n");
-    keyed("Mod+Z");
+    keyed("undo");
     text_is("ALPHA\nbeta\nG\n");
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(view_edits_s_text);
 }
 
@@ -831,7 +831,7 @@ void test_a_tidy_with_nothing_to_change_leaves_the_text_and_its_steps(void)
 {
     tidied(1, 1);
     text_is(view_edits_s_text);
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(view_edits_s_text);
 }
 
@@ -846,7 +846,7 @@ void test_a_replace_with_the_same_text_changes_nothing(void)
 {
     replaced(view_edits_s_text, sizeof(view_edits_s_text) - 1u);
     text_is(view_edits_s_text);
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(view_edits_s_text);
 }
 
