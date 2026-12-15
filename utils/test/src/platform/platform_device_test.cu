@@ -10,7 +10,11 @@
 // with it.
 //
 // Then the host crosses a pattern of three rounds in, fills a span, copies a span on the device, and crosses
-// it out
+// it out.
+//
+// At the close, a hook of the test reads the primary context of the device from the driver. The device's own hook ran
+// before it, and the pool of the host is still there. The context must be inactive. The device then holds no page of
+// the host pool mapped when the pool gives its pages back to the system
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
 #include "../../../../includes/platform/platform_places.h"
@@ -198,10 +202,55 @@ static unsigned int device_test_crossing(unsigned int *crossed)
     return agree;
 }
 
+// The entry points of the driver that the hook of the close reads: the device of an ordinal, and the state of its
+// primary context. A status of 0 is success
+typedef int (*DeviceTestDeviceGet)(int *, int);
+typedef int (*DeviceTestContextState)(int, unsigned int *, int *);
+
+// The state of the primary context of device 0, read from the driver. 1 where a reference holds it, 0 where none
+// holds it, and -1 where the driver does not answer
+static int device_test_context_active(void)
+{
+#if defined(_WIN32)
+    void *const library = platform_library_opened("nvcuda.dll");
+#else
+    void *const library = platform_library_opened("libcuda.so.1");
+#endif
+    if (library == NULL)
+    {
+        return -1;
+    }
+    DeviceTestDeviceGet device_get = NULL;
+    DeviceTestContextState state_get = NULL;
+    // the address of each entry point is the function that the driver exports under that name
+    *(void **)&device_get = platform_library_symbol(library, "cuDeviceGet");
+    *(void **)&state_get = platform_library_symbol(library, "cuDevicePrimaryCtxGetState");
+    int device = 0;
+    unsigned int flags = 0u;
+    int active = -1;
+    const int read = (device_get != NULL) && (state_get != NULL) && (device_get(&device, 0) == 0) &&
+                     (state_get(device, &flags, &active) == 0);
+    platform_library_closed(library);
+    return read ? active : -1;
+}
+
+// The hook of the test at the close. The hooks run last one first, and the device placed its hook after this one. The
+// device thus let go of its context first. A context that is still active ends the process with 1
+static void device_test_closed(void)
+{
+    if (device_test_check((unsigned int)(device_test_context_active() == 0),
+                          "the close lets the primary context go before the host pool gives its pages back") != 0u)
+    {
+        platform_process_ended(1);
+    }
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
+    // the hook of the test goes in before the device opens, so that the hook of the device runs before it
+    const int hooked = platform_at_close(device_test_closed);
     // The process declares three times the default, past the twice of g_device_pool_bytes. The memory of the pool then
     // comes from the system before the first kernel opens the pool, and a later declaration changes nothing
     const int declared = platform_device_pool_declared(3ULL * PLATFORM_DEVICE_POOL_BYTES);
@@ -227,7 +276,8 @@ int program_main(int argc, char **argv)
     const unsigned int past_refused =
         (unsigned int)((platform_device_room_taken(1ULL << 40u, DEVICE_TEST_PLACE, 1, &past) == 0) && (past == NULL));
     platform_device_given(record_cell, DEVICE_TEST_PLACE);
-    unsigned int failed = device_test_check((unsigned int)stored, "the memory of the pool comes from the system");
+    unsigned int failed = device_test_check((unsigned int)hooked, "the hook of the test is in place for the close");
+    failed += device_test_check((unsigned int)stored, "the memory of the pool comes from the system");
     failed += device_test_check((unsigned int)(declared && (record.before > 2ULL * PLATFORM_DEVICE_POOL_BYTES)),
                                 "the pool holds the bytes that the process declares, past g_device_pool_bytes");
     failed += device_test_check((unsigned int)(declared_late == 0), "a declaration after the take is refused");
@@ -246,7 +296,7 @@ int program_main(int argc, char **argv)
     failed += device_test_check(crossing_agrees, "every byte that crosses out is the byte that the host predicts");
     failed += device_test_check(past_refused, "a take from the host past the bytes of the pool is refused");
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  platform device test: 17 checks, ");
+    mmgr_line_put(output_line, "  platform device test: 18 checks before the close, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();
