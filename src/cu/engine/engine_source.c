@@ -424,8 +424,9 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         last = (placed[target] >= 0) ? placed[target] : last;
     }
     const unsigned long long bytes = elements * array_extent->element_bytes;
-    unsigned char *const raw =
-        ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    unsigned char *const raw = ok ? (unsigned char *)platform_cell_taken(
+                                        (size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
     ok = ok && (raw != NULL) && (entry_source_bytes(source, raw, bytes, request->side, error) == (long long)bytes);
     if (ok == 0)
     {
@@ -464,8 +465,8 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         platform_cell_released(source, platform_place_g_program_owner);
         return 0L;
     }
-    unsigned short *const lanes = (unsigned short *)platform_cell_taken((size_t)elements * sizeof(unsigned short),
-                                                                        platform_place_g_program_owner, 0);
+    unsigned short *const lanes = (unsigned short *)platform_cell_taken(
+        (size_t)elements * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (lanes == NULL)
     {
         platform_cell_released(raw, platform_place_g_program_owner);
@@ -642,8 +643,8 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     {
         largest = (side->member_bytes[leaf] > largest) ? side->member_bytes[leaf] : largest;
     }
-    unsigned char *const member =
-        (unsigned char *)platform_cell_taken((size_t)largest + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const member = (unsigned char *)platform_cell_taken(
+        (size_t)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
     {
@@ -706,7 +707,8 @@ long engine_source_lanes(const char *source, const char *sample, unsigned long l
                       (void)mmgr_line_finish(&formed_line_8), (int)formed_line_8.at) > 0)
                   : engine_source_find(source, sample, path, sizeof(path)));
     EntrySource *const described =
-        placed ? (EntrySource *)platform_cell_cleared(1u, sizeof(EntrySource), platform_place_g_program_owner, 0)
+        placed ? (EntrySource *)platform_cell_cleared(1u, sizeof(EntrySource), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY)
                : NULL;
     int ok = ENGINE_CHECK(placed != 0, sample, error, ENGINE_ERROR_REQUEST) &&
              ENGINE_CHECK(described != NULL, &described, error, ENGINE_ERROR_RESOURCE) &&

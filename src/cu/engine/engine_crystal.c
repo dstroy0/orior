@@ -67,9 +67,10 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     EngineSeal back_seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &back_seal, .bytes = sizeof(back_seal), .val = 0);
     unsigned long long pixels_differ = 0ULL;
-    unsigned short *const rebuilt = ok ? (unsigned short *)platform_cell_cleared(lanes, sizeof(unsigned short),
-                                                                                 platform_place_g_program_owner, 0)
-                                       : NULL;
+    unsigned short *const rebuilt =
+        ok ? (unsigned short *)platform_cell_cleared(lanes, sizeof(unsigned short), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK(rebuilt != NULL, &rebuilt, error, ENGINE_ERROR_RESOURCE);
     const KrepCrystalRequest read = {ingest->crystal, &file, &back_seal, error};
     ok = ok && krep_crystal_read(&read) &&
@@ -104,15 +105,17 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     {
         const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
         unsigned char *const elements = (unsigned char *)platform_cell_taken(
-            (size_t)(lanes * element_bytes) + 1u, platform_place_g_program_owner, 0);
+            (size_t)(lanes * element_bytes) + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
              entry_parent_elements(rebuilt, &written, elements, lanes * element_bytes, error) &&
              entry_parent_members(&written.parent, &side, elements, lanes, NULL, NULL, error);
         record->parent_members = ok ? side.leaves : 0ULL;
         platform_cell_released(elements, platform_place_g_program_owner);
     }
-    platform_cell_released(host_lanes, platform_place_g_program_owner);
+    // the rebuilt lanes go back first: they lie above the source lanes on the temporary tier, and a release at
+    // the top trims the tier
     platform_cell_released(rebuilt, platform_place_g_program_owner);
+    platform_cell_released(host_lanes, platform_place_g_program_owner);
     record->floors = floors;
     record->crystal_bytes = krep_crystal_bytes(&written, &seal);
     record->construction_bytes = krep_construction_bytes(&side);

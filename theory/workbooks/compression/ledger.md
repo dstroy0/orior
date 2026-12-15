@@ -695,7 +695,7 @@ The HTC 10 DNG gives a crystal of 10,865,392 bytes and a construction set of 48,
 | DICOM | 30 | 28 | 2 | 0 |
 | FITS | 110 | 54 | 56 | 0 |
 
-The FITS refusals are files whose crystal is not smaller than the source: floats and compressed tables. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
+The FITS refusals are files the reader does not take. They hold 32-bit and 64-bit floats, 32-bit integers, scaled 16-bit images, or tile-compressed tables. The rest are files of tables with no image. arto says "not compressed" for each failed ingest, whatever the cause. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
 
 ## The whole file as one lattice (R8)
 

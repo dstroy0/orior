@@ -300,9 +300,10 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
                       unsigned long long *mismatches, EngineError *error)
 {
     const unsigned long long count = entry_lanes(stream->extent);
-    int *const coefficients = (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int),
-                                                                           platform_place_g_program_owner, 0)
-                                              : NULL;
+    int *const coefficients = (count != 0ULL)
+                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
     CompressionContextDecodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
     code.stream = stream->stream;
@@ -356,9 +357,10 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
                                  EngineStream *stream, unsigned int *floors, EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
-    int *const coefficients = (count != 0ULL) ? (int *)platform_cell_taken((size_t)count * sizeof(int),
-                                                                           platform_place_g_program_owner, 0)
-                                              : NULL;
+    int *const coefficients = (count != 0ULL)
+                                  ? (int *)platform_cell_taken((size_t)count * sizeof(int),
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
     int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE);
     if ((ok != 0) && (entry_on_device() != 0))
     {

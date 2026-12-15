@@ -133,8 +133,8 @@ static int entry_seal_members(const EngineSideBytes *side, EngineSignum *root, E
     const unsigned long long words = (leaves != 0ULL) ? ((6ULL * leaves) + 2ULL) : 0ULL;
     const unsigned long long names = (leaves != 0ULL) ? side->name_start[leaves] : 0ULL;
     const unsigned long long bytes = (8ULL * words) + names;
-    unsigned char *const buffer =
-        (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const buffer = (unsigned char *)platform_cell_taken(
+        (size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (ENGINE_CHECK(buffer != NULL, &buffer, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return 0;
