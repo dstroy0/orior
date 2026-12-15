@@ -85,26 +85,31 @@ static unsigned int requests_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// A choice taken. Send and Copy as curl run their commands through the window, which runs every command. Send sends
-// the request that the shown view's cursor is in, and Copy as curl puts its curl line on the clipboard. Also an
-// environment, chosen
+// A choice taken. Each runs its command through the window, which runs every command. Send sends the request that the
+// shown view's cursor is in, and Copy as curl puts its curl line on the clipboard. An environment's choice switches to
+// that environment by its number, 0 for none
 static void requests_action(const GuiPaneCfg *args)
 {
-    if (args->which == 0u)
+    if ((args->which == 0u) || (args->command_run == NULL))
     {
         return;
     }
     const unsigned int choice = args->which - 1u;
     if ((choice == CLI_REQUESTS_CHOICE_SEND) || (choice == CLI_REQUESTS_CHOICE_CURL))
     {
-        if (args->command_run != NULL)
-        {
-            (void)args->command_run(args->context,
-                                    (choice == CLI_REQUESTS_CHOICE_SEND) ? "send-request" : "copy-as-curl", NULL, 0u);
-        }
+        (void)args->command_run(args->context, (choice == CLI_REQUESTS_CHOICE_SEND) ? "send-request" : "copy-as-curl",
+                                NULL, 0u);
         return;
     }
-    EMBED_CALL(cli_requests_pane.env, CliRequestsPaneCfg, .at = choice);
+    char number_text[16];
+    VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+    mmgr_line_decimal(&number, (unsigned long long)(choice - CLI_REQUESTS_CHOICE_ENV), 1u);
+    if (mmgr_line_finish(&number) == 0ULL)
+    {
+        return;
+    }
+    const char *const words[1] = {number_text};
+    (void)args->command_run(args->context, "switch-environment", words, 1u);
 }
 
 // the color of a row's `tone`

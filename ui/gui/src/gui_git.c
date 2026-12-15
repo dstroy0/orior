@@ -107,7 +107,21 @@ static unsigned int git_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// an action taken: the field takes the keys; the choice moves on to the next repository
+// the catalog's ID of the command that the choice of repository runs
+#define GIT_REPOSITORY_COMMAND "repository-picker"
+
+int gui_git_command_run(const GuiPaneCfg *args)
+{
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = GIT_REPOSITORY_COMMAND, .cap = CLI_NAME_MAX_LEN}))
+    {
+        return 0;
+    }
+    EMBED_CALL(cli_git_log.option, CliGitLogCfg, .which = CLI_GIT_LOG_REPO, .root = args->root,
+               .now_ms = cli_clock_milliseconds());
+    return 1;
+}
+
+// An action taken: the field takes the keys. The choice runs its command through the window, which runs every command
 static void git_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_GIT_LOG_FIELD)
@@ -118,8 +132,10 @@ static void git_action(const GuiPaneCfg *args)
         }
         return;
     }
-    EMBED_CALL(cli_git_log.option, CliGitLogCfg, .which = args->which, .root = args->root,
-               .now_ms = cli_clock_milliseconds());
+    if ((args->which == CLI_GIT_LOG_REPO) && (args->command_run != NULL))
+    {
+        (void)args->command_run(args->context, GIT_REPOSITORY_COMMAND, NULL, 0u);
+    }
 }
 
 // text typed goes into the query

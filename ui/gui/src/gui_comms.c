@@ -149,18 +149,29 @@ static unsigned int comms_head_hit(const GuiPaneCfg *args)
     return on_again ? CLI_COMMS_READ : 0u;
 }
 
-// an action taken: a view chosen, the layer listed again, or the Requests view's own action
+// the catalog's ID of the command that each view's tab runs, in the order of the views
+static const char *const s_comms_view_commands[CLI_COMMS_VIEWS] = {"comms-channels", "comms-requests", "network",
+                                                                   "report-issue"};
+
+// An action taken: a tab chooses its view, or the layer is listed again. Each runs its command through the window,
+// which runs every command. Else the Requests view takes its own action
 static void comms_action(const GuiPaneCfg *args)
 {
+    const char *command = NULL;
     if ((args->which >= CLI_COMMS_CHOOSE) && (args->which < CLI_COMMS_CHOOSE + CLI_COMMS_VIEWS))
     {
-        EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = args->which - CLI_COMMS_CHOOSE);
-        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = args->root, .displayed = 1, .force = 1);
-        return;
+        command = s_comms_view_commands[args->which - CLI_COMMS_CHOOSE];
     }
-    if (args->which == CLI_COMMS_READ)
+    else if (args->which == CLI_COMMS_READ)
     {
-        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = args->root, .displayed = 1, .force = 1);
+        command = "comms-refresh";
+    }
+    if (command != NULL)
+    {
+        if (args->command_run != NULL)
+        {
+            (void)args->command_run(args->context, command, NULL, 0u);
+        }
         return;
     }
     if ((args->which > CLI_COMMS_FORWARD) &&

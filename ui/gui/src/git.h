@@ -42,6 +42,19 @@
 #define GUI_GIT_MERGE_DOT_F32 3.0f
 #define GUI_GIT_CURVE_STEPS 6u
 
+// The command of the Git pane that the catalog names `name`: the choice moves on to the next repository of the tree
+// at `root`. Returns 1, or 0 where `name` is no command of the pane
+int gui_git_command_run(const GuiPaneCfg *args);
+
+typedef struct
+{
+    int (*run)(const GuiPaneCfg *args);
+} GuiGitCommandNs;
+EMBED_TABLE_LAYOUT(GuiGitCommandNs, run);
+EMBED_TABLE_STORAGE GuiGitCommandNs gui_git_command_table EMBED_UNUSED = {
+    .run = gui_git_command_run,
+};
+
 // the Git tool's pane table
 extern const GuiPaneTable gui_git_table;
 

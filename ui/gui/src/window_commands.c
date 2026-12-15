@@ -474,10 +474,11 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The commands of the Changes and Problems panes, which their tools run too. A Changes command runs in the pane's
-// own code: a commit saves every view first, and a roll back reads the open views of its files again. Check the
-// Project starts the check of the tree, or stops the check that runs. The Sessions menu's Pull is a console row, and
-// it runs as that row. 1 where `name` is one of them, else 0
+// The commands of the Changes, Problems, Search and Git panes, which their tools run too. A Changes command runs in
+// the pane's own code: a commit saves every view first, and a roll back reads the open views of its files again. Check
+// the Project starts the check of the tree, or stops the check that runs. A Search choice turns, and the Git choice of
+// repository moves on. The Sessions menu's Pull is a console row, and it runs as that row. 1 where `name` is one of
+// them, else 0
 EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -492,7 +493,9 @@ EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
         return 0;
     }
     if (!EMBED_CALL(gui_changes_command_table.run, GuiPaneCfg, .name = args->name, .root = cli_command_line_root(),
-                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window))
+                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window) &&
+        !EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = args->name) &&
+        !EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = args->name, .root = cli_command_line_root()))
     {
         return 0;
     }

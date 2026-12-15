@@ -510,7 +510,15 @@
         { "label": "menu.panels.refresh-changes", "command": "refresh-changes" },
         { "label": "menu.panels.rollback", "command": "rollback" },
         { "label": "menu.panels.take-all", "command": "take-all" },
-        { "label": "problems.check-project", "command": "check-project" }
+        { "label": "problems.check-project", "command": "check-project" },
+        { "label": "menu.panels.toggle-match-case", "command": "toggle-match-case" },
+        { "label": "menu.panels.toggle-match-whole-word", "command": "toggle-match-whole-word" },
+        { "label": "menu.panels.toggle-use-regular-expression", "command": "toggle-use-regular-expression" },
+        { "label": "menu.panels.repository-picker", "command": "repository-picker" },
+        { "label": "comms.channels", "command": "comms-channels" },
+        { "label": "comms.requests", "command": "comms-requests" },
+        { "label": "comms.refresh", "command": "comms-refresh" },
+        { "label": "menu.panels.switch-environment", "command": "switch-environment", "args": "<number>", "input": "menu.panels.switch-environment.input", "hint": "menu.panels.switch-environment.hint" }
       ]
     },
     {

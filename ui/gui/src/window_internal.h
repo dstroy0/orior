@@ -81,6 +81,7 @@
 #include "reviewview.h"
 #include "run.h"
 #include "runs.h"
+#include "search.h"
 #include "structure.h"
 #include "window.h"
 
