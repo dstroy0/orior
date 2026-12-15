@@ -65,6 +65,9 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "auto-collapse",
                                                   "rulers",
                                                   "focus-follows",
+                                                  "edit-view",
+                                                  "run-view",
+                                                  "debug-view",
                                                   "profile-view",
                                                   "containers-view",
                                                   "database-view",
@@ -571,12 +574,13 @@ int window_view_run(const GuiWindowCtx *args)
         }
         return 1;
     }
-    // a tool view: the tool's name is before `-view`
-    char tool[32];
-    VerbaLinea line = {tool, sizeof(tool), 0ULL};
-    mmgr_line_put_n(&line, name, cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 32ULL}) - sizeof("-view") + 1ULL);
-    (void)mmgr_line_finish(&line);
-    const unsigned int at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = tool);
+    // a tool view: the tool whose command is `name`
+    unsigned int at = 0u;
+    while ((at < g_gui_tools_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].command, .other = name, .cap = CLI_LABEL_MAX_LEN}))
+    {
+        at += 1u;
+    }
     if (at == g_gui_tools_count)
     {
         return 0;
@@ -770,7 +774,8 @@ EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
 // The session that the JSON object `value` starts. The session stops at the tree's breakpoints and the Debug pane's
 // exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows. The session's
 // number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session did not start.
-// The request's JSON is in a cell of the temporary tier for this call alone
+// The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for Restart, except
+// where `on` says that the session attaches below one that the reader began
 int window_debug_begin(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -833,6 +838,11 @@ int window_debug_begin(const GuiWindowCtx *args)
     {
         started[(out.at < sizeof(started)) ? out.at : (sizeof(started) - 1u)] = '\0';
         *args->row_out = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
+    }
+    if (!args->on)
+    {
+        EMBED_CALL(cli_debug_pane_bar.started, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                   .start = args->value);
     }
     EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_FRAMES);
     return 1;
@@ -974,7 +984,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
     // the 160 bytes hold the object's 60 and two numbers of 20 digits at most
     if (mmgr_line_finish(&object) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL);
+        (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL,
+                         .on = 1);
     }
 }
 
@@ -1138,6 +1149,7 @@ int window_debug_is(const GuiWindowCtx *args)
                                              "attach-process", "attach-address"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_sessions,
                       .count = sizeof(s_sessions) / sizeof(s_sessions[0])) ||
+           (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = args->name) < CLI_DEBUG_STEPS) ||
            EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = args->name);
 }
 
@@ -1185,6 +1197,42 @@ int window_debug_run(const GuiWindowCtx *args)
     {
         ran = EMBED_CALL(window_attach_address, GuiWindowCtx, .window = window, .words = args->words,
                          .count = args->count);
+    }
+    else if (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = name) == CLI_DEBUG_STEP_RESTART)
+    {
+        // Restart stops the session followed, then begins the start that the pane keeps again. With no start kept,
+        // the step gives the reason to the console
+        CliDebugBarItem item;
+        const int enabled =
+            EMBED_CALL(cli_debug_pane_bar.item, CliDebugPaneBarCfg, .at = CLI_DEBUG_STEP_RESTART, .item = &item) &&
+            item.enabled;
+        if (!enabled)
+        {
+            ran = EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                             .name = name);
+            EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_CONSOLE);
+        }
+        else
+        {
+            char start[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea kept = {start, sizeof(start), 0ULL};
+            mmgr_line_put(&kept, EMBED_CALL(cli_debug_pane_bar.start, CliDebugPaneBarCfg, .root = NULL));
+            (void)mmgr_line_finish(&kept);
+            // Stop acts only on a session that the pane follows
+            (void)EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                             .at = CLI_DEBUG_STEP_STOP);
+            ran = EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+        }
+    }
+    else if (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = name) < CLI_DEBUG_STEPS)
+    {
+        // a step of the Debug pane's bar, or the reason that it cannot act now in the pane's console
+        ran =
+            EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = cli_command_line_root(), .name = name);
+        if (!ran)
+        {
+            EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_CONSOLE);
+        }
     }
     else if (EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = name))
     {
@@ -2128,12 +2176,15 @@ void window_plugin_opened(const GuiWindowCtx *args)
 // the Run pane's row commands run here: whether `name` is one
 int window_jobs_is(const GuiWindowCtx *args)
 {
-    static const char *const s_jobs_commands[] = {"job-start",   "job-stop",        "job-edit",         "job-copy-path",
-                                                  "output-copy", "output-copy-all", "output-select-all"};
+    static const char *const s_jobs_commands[] = {
+        "stop",          "job-start",   "job-stop",        "job-edit",
+        "job-copy-path", "output-copy", "output-copy-all", "output-select-all"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_jobs_commands,
                       .count = sizeof(s_jobs_commands) / sizeof(s_jobs_commands[0]));
 }
 
+// The Run menu's Stop stops the displayed run where it goes on.
+//
 // A job's commands with its id as the first of `words`, `count` of them. Start chooses the job, saves the tabs and
 // starts it. Stop chooses it and stops its run. Edit opens the job's file, and Copy path copies the file's path.
 //
@@ -2144,6 +2195,10 @@ int window_jobs_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "stop"))
+    {
+        return EMBED_CALL(cli_job_runs_run.stop, CliJobRunsRunCfg, .root = cli_command_line_root());
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-select-all"))
     {
         cli_job_runs_select_all();
@@ -2207,8 +2262,13 @@ int window_jobs_run(const GuiWindowCtx *args)
     const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
     char path[CLI_PATH_MAX_LEN];
     path[0] = '\0';
+    // the job already chosen keeps its form, the values typed in it among them
+    const int chosen_already =
+        cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_job_runs_run.chosen, CliJobRunsRunCfg, .root = NULL),
+                                     .other = first,
+                                     .cap = CLI_PATH_MAX_LEN});
     if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path,
-                    .chosen_stays = copy_path))
+                    .chosen_stays = copy_path || chosen_already))
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("jobs.unknown-id"), .failed = 1});
         return 0;

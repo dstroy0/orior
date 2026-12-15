@@ -432,17 +432,21 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The Run menu's test commands, as the Testing pane's buttons run them. A run saves every view first. Rerun Failed
-// Tests runs again the tests whose last outcome failed, and Cancel Test Run stops the run. Run Tests in Parallel turns
-// the spread over the cores on or off, from its word or from where it is. 1 where `name` is one of them, else 0
+// The Run menu's test commands, which the Testing pane's buttons run too. A run saves every view first. Run Tests runs
+// the tree's tests, and Run Tests with Coverage runs them with coverage. Rerun Failed Tests runs again the tests whose
+// last outcome failed, and Cancel Test Run stops the run. Run Tests in Parallel turns the spread over the cores on or
+// off, from its word or from where it is. 1 where `name` is one of them, else 0
 EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rerun-failed-tests"))
+    const int failed = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rerun-failed-tests");
+    const int cover = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cover-tests");
+    if (failed || cover || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-tests"))
     {
         EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
-        (void)EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = cli_command_line_root(), .failed = 1);
+        (void)EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = cli_command_line_root(), .failed = failed,
+                         .cover = cover);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cancel-test-run"))
     {
@@ -455,6 +459,32 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
                                     .on = EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u)));
     }
     else
+    {
+        return 0;
+    }
+    window->pending = 1;
+    return 1;
+}
+
+// The commands of the Changes and Problems panes, which their tools run too. A Changes command runs in the pane's
+// own code: a commit saves every view first, and a roll back reads the open views of its files again. Check the
+// Project starts the check of the tree, or stops the check that runs. The Sessions menu's Pull is a console row, and
+// it runs as that row. 1 where `name` is one of them, else 0
+EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "check-project"))
+    {
+        cli_servers_problems_check(&(CliServersProblemsCfg){.root = cli_command_line_root()});
+        window->pending = 1;
+        return 1;
+    }
+    if ((args->item != NULL) && args->item->console)
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(gui_changes_command_table.run, GuiPaneCfg, .name = args->name, .root = cli_command_line_root(),
+                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window))
     {
         return 0;
     }
@@ -606,33 +636,21 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }
 
-// The number of a cursor of the view from the text `name` past its first `head` bytes, into `number_out`: 1, or 0
-// where the rest of the text is no number or the number is past CLI_VIEW_CURSORS
-static int window_cursor_number(const char *name, unsigned long long head, unsigned int *number_out)
+// The number of a cursor of the view in the word `word` into `number_out`: 1, or 0 where the word is no number or the
+// number is past CLI_VIEW_CURSORS
+static int window_cursor_number(const char *word, unsigned int *number_out)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
-    if (size <= head)
-    {
-        return 0;
-    }
-    unsigned long long end = head;
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
     const unsigned long long number =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = name, .at = head, .size = size, .end = &end);
-    if ((end != size) || (number > (unsigned long long)CLI_VIEW_CURSORS))
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+    if ((size == 0ULL) || (end != size) || (number > (unsigned long long)CLI_VIEW_CURSORS))
     {
         return 0;
     }
     // the number is no more than CLI_VIEW_CURSORS, which an unsigned int counts
     *number_out = (unsigned int)number;
     return 1;
-}
-
-// The number N of the name `cursor.N` into `number_out`, a cursor of the view: 1, or 0 where `name` is no such name or
-// N is past CLI_VIEW_CURSORS
-static int window_cursor_named(const char *name, unsigned int *number_out)
-{
-    return cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "cursor.", .cap = CLI_NAME_MAX_LEN}) &&
-           window_cursor_number(name, sizeof("cursor.") - 1ULL, number_out);
 }
 
 // The place `<line>:<col>` of `text` at `at`, each counted from 1 as Go to Line counts them, into `place_out` counted
@@ -700,8 +718,6 @@ int window_command_run(const GuiWindowCtx *args)
     const char *part = "window";
     // what came of it where a fall below says, else ran or refused as `ran` says
     const char *outcome = NULL;
-    // the number of a cursor that `cursor.N` names, as the name or the word of a command reads
-    unsigned int cursor_number = 0u;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "exit"))
     {
         window->closing = 1;
@@ -1132,7 +1148,8 @@ int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
                         .count = args->count, .root = cli_command_line_root()))
     {
-        // the Database pane's own commands: db-choose, db-copy-name, db-first-rows and db-read-again
+        // the Database pane's own commands: db-choose, db-copy-name, db-first-rows, db-read-again and its head's
+        // actions
         window->pending = 1;
     }
     else if (EMBED_CALL(window_breakpoint_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -1410,6 +1427,10 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // a test command of the Run menu ran
     }
+    else if (EMBED_CALL(window_panes_run, GuiWindowCtx, .window = window, .name = name, .item = args->item))
+    {
+        // a command of the Changes or the Problems pane ran
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "update-snapshots"))
     {
         // the update runs on a bounded job of this process, and its notice tells how it ended
@@ -1422,46 +1443,36 @@ int window_command_run(const GuiWindowCtx *args)
             cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
         }
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
+    {
+        // `cursor <number> <line>:<col>[-<line>:<col>]` puts the view's cursor of that number there, its anchor at the
+        // first place where two come. Cursor 0 is the view's own, and a number one past the last adds a cursor
+        part = "view";
+        unsigned int cursor_number = 0u;
+        CliPosition anchor = {0ULL, 0ULL};
+        CliPosition place = {0ULL, 0ULL};
+        if (args->count == 0u)
+        {
+            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        else
+        {
+            ran = (args->count == 2u) && window_cursor_number(args->words[0], &cursor_number) &&
+                  (window->editor.frame != NULL) && (cursor_number <= window->editor.frame->others + 1u) &&
+                  window_cursor_places(args->words[1], &anchor, &place);
+            if (ran)
+            {
+                const CliViewInput put = {.type = CLI_VIEW_CURSOR, .row = cursor_number, .from = anchor, .to = place};
+                EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
+                EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &put, .edited = 1);
+            }
+        }
+    }
     else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .item = args->item,
                         .words = args->words, .count = args->count))
     {
         // a command of the command line runs in a terminal tab of its own
         part = "terminal";
-    }
-    else if (window_cursor_named(name, &cursor_number) ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
-    {
-        // `cursor.N <line>:<col>[-<line>:<col>]`, or `cursor N` and the place, puts the view's cursor N there, its
-        // anchor at the first place where two come. Cursor 0 is the view's own, and a number one past the last adds a
-        // cursor
-        part = "view";
-        const int named = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor");
-        const unsigned int words = named ? 2u : 1u;
-        CliPosition anchor = {0ULL, 0ULL};
-        CliPosition place = {0ULL, 0ULL};
-        ran = (args->count == words) && (!named || window_cursor_number(args->words[0], 0ULL, &cursor_number)) &&
-              (window->editor.frame != NULL) && (cursor_number <= window->editor.frame->others + 1u) &&
-              window_cursor_places(args->words[words - 1u], &anchor, &place);
-        if (ran)
-        {
-            const CliViewInput put = {.type = CLI_VIEW_CURSOR, .row = cursor_number, .from = anchor, .to = place};
-            EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
-            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &put, .edited = 1);
-        }
-    }
-    else if ((args->count == 1u) && window_cursor_named(args->words[0], &cursor_number) &&
-             EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
-    {
-        // A command of the view with the word `cursor.N` runs at cursor N alone. It is one that runs at each cursor
-        part = "view";
-        ran = cli_view_command_each(&(CliViewAtCfg){.key = name}) && (window->editor.frame != NULL) &&
-              (cursor_number <= window->editor.frame->others);
-        if (ran)
-        {
-            const CliViewInput keyed = {.type = CLI_VIEW_KEY, .name = name, .designated = cursor_number + 1u};
-            EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
-            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &keyed, .edited = 1);
-        }
     }
     else if (EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
     {
@@ -1739,10 +1750,7 @@ int window_command_named(const char *command, const char *const *words, unsigned
     const int keyed = cli_menus_named(&(CliMenusCfg){.name = command, .item = &item});
     // a command under a group of its own, as Preferences' rows run it, has its chain joined by dots
     CliItem chained;
-    // `cursor.N`, a cursor of the view by its number, is the window's though the catalog has no such name
-    unsigned int cursor_number = 0u;
-    const int known = keyed || cli_chain_item(&(CliCommandsMenuCfg){.word_text = command, .item = &chained}) ||
-                      window_cursor_named(command, &cursor_number);
+    const int known = keyed || cli_chain_item(&(CliCommandsMenuCfg){.word_text = command, .item = &chained});
     // the window refuses a command of the menus it runs no part for, and the interface answers that it is none of the
     // window's
     if (!known)
@@ -1771,19 +1779,12 @@ void window_bar_tool_pressed(const GuiWindowCtx *args)
     (void)window_command_named(g_gui_top_menu_tools[args->at].name, NULL, 0u);
 }
 
-// the tool whose keys are the key `name`, -1 for none
-int window_tool_key(const GuiWindowCtx *args)
+// the keys of the catalog row of the command `name`, empty where no row is or the row has no keys
+const char *window_command_keys(const GuiWindowCtx *args)
 {
-    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
-    {
-        const char *const keys = g_gui_tools[at].keys;
-        if ((keys[0] != '\0') && cli_menus_keys_name(&(CliMenusCfg){.keys = keys, .name = args->name}))
-        {
-            // the tools are fewer than an int counts
-            return (int)at;
-        }
-    }
-    return -1;
+    CliItem item;
+    return ((args->name[0] != '\0') && cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item})) ? item.keys
+                                                                                                           : "";
 }
 
 // a menu's choice: the menus laid out again and, `on` where the reader chose an item, the `item`'s command run with

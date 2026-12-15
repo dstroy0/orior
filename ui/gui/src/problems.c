@@ -124,9 +124,13 @@ static unsigned int problems_head_hit(const GuiPaneCfg *args)
     return GUI_PROBLEMS_CHECK;
 }
 
+// the head pressed: Check the project runs through the window, which runs every command
 static void problems_action(const GuiPaneCfg *args)
 {
-    cli_servers_problems_check(&(CliServersProblemsCfg){.root = args->root});
+    if (args->command_run != NULL)
+    {
+        (void)args->command_run(args->context, "check-project", NULL, 0u);
+    }
 }
 
 // a file's row: the arrow, the name, the folder after it in a quieter color, and the count at the right. A diagnostic's

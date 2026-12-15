@@ -8,6 +8,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/code/symbols.h"
+#include "../../cli/src/command_line/commands.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/comms/entry.h"
 #include "../../cli/src/editor/document_changes.h"
@@ -1175,9 +1176,11 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place);
     if (args->editor->frame->find.query_length == 0ULL)
     {
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                   .face = GUI_FACE_HEAD, .size = size, .x_f32 = text_x, .y = baseline, .text = "Find", .length = 4ULL,
-                   .color = args->palette->text_3, .clip = field_clip);
+        EMBED_CALL(
+            gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+            .face = GUI_FACE_HEAD, .size = size, .x_f32 = text_x, .y = baseline, .text = cli_message("menu.edit.find"),
+            .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("menu.edit.find"), .cap = CLI_LABEL_MAX_LEN}),
+            .color = args->palette->text_3, .clip = field_clip);
     }
     else
     {

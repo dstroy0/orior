@@ -1107,14 +1107,14 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     {
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
         label = cli_message(g_gui_tools[hit->index].label);
-        keys = g_gui_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_tools[hit->index].command);
         anchor = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = frame, .at = hit->index);
         beside = 1;
     }
     else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < GUI_TOP_MENU_TOOLS))
     {
         label = cli_message(g_gui_top_menu_tools[hit->index].label);
-        keys = g_gui_top_menu_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_top_menu_tools[hit->index].name);
         anchor = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = hit->index);
     }
     else if (hit->hit == CLI_HIT_READER_TOOL)
@@ -1141,14 +1141,17 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         anchor = EMBED_CALL(gui_wordmark_frame.logo_square, GuiWordmarkFrameCfg, .frame = frame,
                             .now_ms = cli_clock_milliseconds());
     }
-    else if (hit->hit == CLI_HIT_TERMINAL_NEW)
+    else if ((hit->hit == CLI_HIT_TERMINAL_NEW) || (hit->hit == CLI_HIT_TERMINAL_SPLIT))
     {
-        label = "New Terminal";
-        keys = "Ctrl+Shift+`";
-    }
-    else if (hit->hit == CLI_HIT_TERMINAL_SPLIT)
-    {
-        label = "Split Terminal";
+        // the label and keys of the catalog row of the button's command
+        CliItem item;
+        if (cli_menus_named(&(CliMenusCfg){.name = (hit->hit == CLI_HIT_TERMINAL_NEW) ? CLI_TERMINAL_NEW_COMMAND
+                                                                                      : CLI_TERMINAL_SPLIT_COMMAND,
+                                           .item = &item}))
+        {
+            label = cli_message(item.label);
+            keys = item.keys;
+        }
     }
     else if (hit->hit == CLI_HIT_TERMINAL_TAB_CLOSE)
     {

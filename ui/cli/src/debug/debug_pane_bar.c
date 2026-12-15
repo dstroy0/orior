@@ -10,6 +10,7 @@
 //
 // Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
 // watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
+#include "../command_line/commands.h"
 #include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
@@ -24,32 +25,30 @@
 // the bytes of a scratch that an evaluation's answer goes into, and the sentence of an evaluation with no session.
 // Last, the placeholders of the fields
 #define BAR_ANSWER (1ULL << 20u)
-#define BAR_NONE "Nothing is being debugged.\n"
-#define BAR_WATCH "Add a watch: an expression, then Enter"
-#define BAR_EVALUATE "Evaluate in the chosen frame, then Enter"
+#define BAR_NONE cli_message("debug-pane-commands.nothing-debugged")
+#define BAR_WATCH cli_message("debug-pane-bar.watch")
+#define BAR_EVALUATE cli_message("debug-pane-bar.evaluate")
 #define BAR_ENDED cli_message("debug-pane.ended")
 
-// A step: its command as the catalog lists it, its label, its keys, and what it needs to act. Also the request it
-// sends, NULL for Restart and Stop
+// A step: its command as the catalog lists it, and what it needs to act. Also the request it sends, NULL for Restart
+// and Stop. The step's label and keys are its catalog row's
 typedef struct
 {
     const char *command;
-    const char *label;
-    const char *keys;
     unsigned int need;
     const char *how;
 } BarStep;
 
 static const BarStep s_steps[CLI_DEBUG_STEPS] = {
-    {"continue", "Continue", "F5", BAR_PAUSED, "continue"},
-    {"pause", "Pause", "F6", BAR_RUNNING, "pause"},
-    {"step-over", "Step Over", "F10", BAR_PAUSED, "next"},
-    {"step-into", "Step Into", "F11, F7", BAR_PAUSED, "stepIn"},
-    {"step-out", "Step Out", "Shift+F11", BAR_PAUSED, "stepOut"},
-    {"step-back", "Step Back", "", BAR_BACK, "stepBack"},
-    {"reverse-continue", "Reverse", "", BAR_BACK, "reverseContinue"},
-    {"restart-debug", "Restart", "Ctrl+Shift+F5", BAR_LAST, NULL},
-    {"stop-debug", "Stop", "Shift+F5, Ctrl+F2", BAR_SESSION, NULL},
+    {"continue", BAR_PAUSED, "continue"},
+    {"pause", BAR_RUNNING, "pause"},
+    {"step-over", BAR_PAUSED, "next"},
+    {"step-into", BAR_PAUSED, "stepIn"},
+    {"step-out", BAR_PAUSED, "stepOut"},
+    {"step-back", BAR_BACK, "stepBack"},
+    {"reverse-continue", BAR_BACK, "reverseContinue"},
+    {"restart-debug", BAR_LAST, NULL},
+    {"stop-debug", BAR_SESSION, NULL},
 };
 
 typedef struct
@@ -82,6 +81,9 @@ void cli_debug_pane_bar_settle(const CliDebugPaneCtx *args)
         case BAR_SESSION:
             enabled = session;
             break;
+        case BAR_LAST:
+            enabled = g_cli_debug_pane.start[0] != '\0';
+            break;
         default:
             enabled = 0;
             break;
@@ -100,11 +102,15 @@ int cli_debug_pane_item(const CliDebugPaneBarCfg *args)
         return 0;
     }
     const BarStep *const step = &s_steps[args->at];
+    // the label and the keys of the step's row in the catalog, which every way to the command shares
+    CliItem row;
+    const int listed = cli_menus_named(&(CliMenusCfg){.name = step->command, .item = &row});
+    const char *const label = (listed && (row.label != NULL)) ? cli_message(row.label) : step->command;
     *args->item = (CliDebugBarItem){step->command,
-                                    step->label,
-                                    cellul.len(&(CatenaFinitaCfg){.src = step->label, .cap = 32ULL}),
+                                    label,
+                                    cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_LABEL_MAX_LEN}),
                                     step->command,
-                                    step->keys,
+                                    (listed && (row.keys != NULL)) ? row.keys : "",
                                     g_cli_debug_pane.enabled[args->at],
                                     g_cli_debug_pane.displayed[args->at]};
     return 1;
@@ -215,6 +221,55 @@ int cli_debug_pane_run(const CliDebugPaneBarCfg *args)
     return 1;
 }
 
+unsigned int cli_debug_pane_named(const CliDebugPaneBarCfg *args)
+{
+    unsigned int at = 0u;
+    while ((at < CLI_DEBUG_STEPS) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = s_steps[at].command, .other = args->name, .cap = CLI_LABEL_MAX_LEN}))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+int cli_debug_pane_step_run(const CliDebugPaneBarCfg *args)
+{
+    const unsigned int at = EMBED_CALL(cli_debug_pane_named, CliDebugPaneBarCfg, .name = args->name);
+    if ((at < CLI_DEBUG_STEPS) && g_cli_debug_pane.enabled[at])
+    {
+        return EMBED_CALL(cli_debug_pane_run, CliDebugPaneBarCfg, .root = args->root, .at = at);
+    }
+    // Why the step cannot act now. With no session followed nothing is debugged, and Restart has no start. A step
+    // backward needs a recorded run that waits at a stop, and a step forward needs a stop. Pause, on a session that
+    // waits at a stop, gives the status line that tells where it stopped
+    const int session = g_cli_debug_pane.has_session;
+    const unsigned int need = (at < CLI_DEBUG_STEPS) ? s_steps[at].need : BAR_SESSION;
+    const char *const why =
+        (!session || (need == BAR_LAST))
+            ? BAR_NONE
+            : ((need == BAR_BACK) ? cli_message("debug-pane-commands.step-back-run-backward")
+                                  : ((need == BAR_PAUSED) ? cli_message("debug-pane-commands.program-runs")
+                                                          : g_cli_debug_pane.status));
+    EMBED_CALL(bar_refused, DebugPaneBarCtx, .text = why,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = CLI_ERR_MSG_MAX_LEN}));
+    return 0;
+}
+
+void cli_debug_pane_started(const CliDebugPaneBarCfg *args)
+{
+    VerbaLinea start = {g_cli_debug_pane.start, sizeof(g_cli_debug_pane.start), 0ULL};
+    mmgr_line_put(&start, args->start);
+    // a start longer than the pane keeps is no start for Restart
+    g_cli_debug_pane.start[(mmgr_line_finish(&start) != 0ULL) ? start.at : 0ULL] = '\0';
+    EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
+}
+
+const char *cli_debug_pane_start(const CliDebugPaneBarCfg *args)
+{
+    (void)args;
+    return g_cli_debug_pane.start;
+}
+
 void cli_debug_pane_status(const CliDebugPaneBarCfg *args)
 {
     *args->status_out =
@@ -280,7 +335,10 @@ EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
     if (!g_cli_debug_pane.has_session)
     {
         EMBED_CALL(cli_debug_pane_internal.line_write, CliDebugPaneCtx, .text = BAR_NONE,
-                   .length = sizeof(BAR_NONE) - 1ULL, .type = CLI_DEBUG_LINE_STDERR);
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = BAR_NONE, .cap = CLI_ERR_MSG_MAX_LEN}),
+                   .type = CLI_DEBUG_LINE_STDERR);
+        EMBED_CALL(cli_debug_pane_internal.line_write, CliDebugPaneCtx, .text = "\n", .length = 1ULL,
+                   .type = CLI_DEBUG_LINE_STDERR);
         return;
     }
     const CliDebugPaneStore *const frames = &g_cli_debug_pane.frames;

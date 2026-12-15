@@ -56,6 +56,8 @@ int cli_notebook_cell_menu(const CliNotebookEditMenuCfg *args);
 // the command `word` of a row run on the cell `cell`, or on the cell that the menu was for where `cell` is
 // CLI_NOTEBOOK_NONE. The command notebook-show-all shows the output `output` whole: 1 where the word was the notebook's
 int cli_notebook_cell_command(const CliNotebookEditMenuCfg *args);
+// whether `menu_word` is a command of a cell, one that cli_notebook_cell_command runs
+int cli_notebook_cell_named(const CliNotebookEditMenuCfg *args);
 
 struct CliNotebookEditFocusCfg
 {
@@ -132,11 +134,13 @@ typedef struct
 {
     int (*menu)(const CliNotebookEditMenuCfg *args);
     int (*command)(const CliNotebookEditMenuCfg *args);
+    int (*named)(const CliNotebookEditMenuCfg *args);
 } CliNotebookEditMenuNs;
-EMBED_TABLE_LAYOUT(CliNotebookEditMenuNs, menu, command);
+EMBED_TABLE_LAYOUT(CliNotebookEditMenuNs, menu, command, named);
 EMBED_TABLE_STORAGE CliNotebookEditMenuNs cli_notebook_edit_menu EMBED_UNUSED = {
     .menu = cli_notebook_cell_menu,
     .command = cli_notebook_cell_command,
+    .named = cli_notebook_cell_named,
 };
 
 #endif

@@ -197,7 +197,8 @@ int cli_plugins_list(void)
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].id, .width = pixel_width[0]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line,
-                   .text = replaced ? "bundled, replaced" : listing->row[at].source, .width = pixel_width[1]);
+                   .text = replaced ? cli_message("command-line-tools.bundled-replaced") : listing->row[at].source,
+                   .width = pixel_width[1]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].name,
                    .width = pixel_width[2]);

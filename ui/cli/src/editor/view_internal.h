@@ -78,13 +78,6 @@ typedef struct
     unsigned int cursors_before;
     unsigned int cursors_after;
 } CliViewStep;
-// How an input runs at the cursors of a view. EACH runs it at each cursor. LINES lets a cursor go where the lines of
-// its selection meet those of a cursor before it in the text, so that a command of whole lines runs once on each line.
-// A selection that ends at the start of a line does not hold that line. BELOW runs from the last cursor in the text to
-// the first, so that a move down does not pass over the next cursor's lines
-#define CLI_VIEW_RUNS_EACH 1u
-#define CLI_VIEW_RUNS_LINES 2u
-#define CLI_VIEW_RUNS_BELOW 4u
 // One cursor of a view: its place and its anchor, then the cells it keeps as it moves up and down, and whether it keeps
 // them
 typedef struct
@@ -210,12 +203,6 @@ typedef struct
     unsigned int grown_count;
     CliPosition grown_cursor;
     CliPosition grown_anchor;
-    // Expand Selection's steps at more than one cursor, the last on top. Each is a movable cell of the cursors before
-    // the step and then those after it, the view's own first in each, with the count of each
-    const CarcerMovableEntry *grown_sets[CLI_VIEW_GROWN];
-    unsigned int grown_sets_before[CLI_VIEW_GROWN];
-    unsigned int grown_sets_after[CLI_VIEW_GROWN];
-    unsigned int grown_sets_count;
     CliIndent indent;
     unsigned int table;
     unsigned int table_quote;
@@ -455,8 +442,6 @@ typedef struct ViewCtx
     int (*run)(const struct ViewCtx *args);
     CliViewCursor *cursors;
     const CliDocNeedle *needle;
-    unsigned int runs;
-    unsigned int designated;
 } ViewCtx;
 // The matches as a search finds them, in a temporary cell of the max. Each is a line, a from and a to column, and then
 // how many
@@ -580,15 +565,12 @@ void view_pair_answers_taken(void);
 int view_word_span(const ViewCtx *args);
 // The cursors of a view (view_cursors.c). First, the cursors of the run, or those beside the view's own, moved through
 // the edit `made_read`. Then the input `input` run by `run` at each cursor: 1, or 0 with why given where it fails.
-// The bits of `runs` choose the cursors and their order, as the CLI_VIEW_RUNS bits say. Where `designated` is not 0,
-// the cursor of that number less one runs alone. Then the cursors that overlap made one. Then the cursors beside the
-// view's own let go.
+// Then the cursors that overlap made one. Then the cursors beside the view's own let go.
 //
 // Then a cursor added a line up from each cursor, or where `forward` a line down. Then the next place of the
 // selection's text added as a selection, and every place of it selected. Each returns 1, or 0 with why given. Then a
 // press with Alt at `place`: it adds a cursor there, or takes out the cursor there. It returns 1, or 0 where no cell is
-// there. Then the cursor number `at_u32` put with its anchor at `anchor` and its place at `cursor`. A number one past
-// the last adds a cursor. It returns 1, or 0 where the number is past that or no cell is there.
+// there.
 //
 // Then the cursors of the step's cell `entry` put back: those before the step, or where `after` those after it. Last,
 // the cursors beside the view's own on the lines from `first` to `last`, written into `frame` where it is not NULL.
@@ -601,13 +583,9 @@ int view_cursors_add(const ViewCtx *args);
 int view_occurrence_next(const ViewCtx *args);
 int view_occurrences_all(const ViewCtx *args);
 int view_cursor_pointed(const ViewCtx *args);
+// The cursor number `at_u32` put with its anchor at `anchor` and its place at `cursor`, each no further than the text.
+// Cursor 0 is the view's own. A number one past the last adds a cursor. Returns 1, or 0 where the number is past that
 int view_cursor_placed(const ViewCtx *args);
-// Expand Selection at each cursor, each selection grown by `run`, and the cursors before and after kept as a step:
-// 1, or 0 with why given. Then Shrink Selection at each cursor: the cursors before the last step put back, where the
-// cursors are still those that it made. Last, the steps let go
-int view_cursors_grown(const ViewCtx *args);
-void view_cursors_shrunk(const ViewCtx *args);
-void view_cursors_grown_dropped(const ViewCtx *args);
 // The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
 // of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
 // cell is there. The caller gives it back

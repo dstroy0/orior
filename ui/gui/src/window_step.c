@@ -141,8 +141,18 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    if ((cli_menus_levels() == 0u) && !args->on && cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name}))
+    // the panel gives a key that the catalog binds to its menu's command back as that command's ID, and the window runs
+    // it as it runs any command
+    const char *terminal_command = NULL;
+    if ((cli_menus_levels() == 0u) && !args->on &&
+        cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name, .command_out = &terminal_command}))
     {
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
+        return;
+    }
+    if (terminal_command != NULL)
+    {
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = terminal_command);
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
     }
@@ -228,13 +238,6 @@ void window_key_take(const GuiWindowCtx *args)
         const char *const words[1] = {macro};
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = "macro-play", .words = words,
                          .count = 1u);
-        return;
-    }
-    const int tool = EMBED_CALL(window_tool_key, GuiWindowCtx, .name = name);
-    if (tool >= 0)
-    {
-        // the tool is among the tools
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = (unsigned int)tool);
         return;
     }
     // the change peek takes Escape while it is, ahead of the panels

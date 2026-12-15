@@ -22,17 +22,12 @@
 #include "view.h"
 
 // the sentences of the rows that go nowhere, the details, and the field's sentences while the text is empty
-#define QUICK_READING "The window reads the project's files. More results can show."
-#define QUICK_LINE_NONE "Open a file to go to a line in it."
-#define QUICK_LINE_ASKED "Type a line number from 1 to "
-#define QUICK_LINE_ASKED_END " to go to it."
-#define QUICK_LINE_GO "Go to line "
-#define QUICK_LINE_COLUMN ", column "
-#define QUICK_SYMBOLS_NONE "Open a file to go to its symbols."
-#define QUICK_TREE_NONE "Open a project to go to its symbols."
-#define QUICK_OPENED "recently opened"
-#define QUICK_USED "recently used"
-#define QUICK_LINE_AT ", line "
+#define QUICK_READING cli_message("quick.reading")
+#define QUICK_LINE_NONE cli_message("quick.line-none")
+#define QUICK_SYMBOLS_NONE cli_message("quick.symbols-none")
+#define QUICK_TREE_NONE cli_message("quick.tree-none")
+#define QUICK_OPENED cli_message("quick.recently-opened")
+#define QUICK_USED cli_message("quick.recently-used")
 #define QUICK_NO_COMMANDS cli_message("quick.no-matching-commands")
 #define QUICK_NO_RESULTS cli_message("quick.no-matching-results")
 #define QUICK_FILES cli_message("quick.files")
@@ -296,7 +291,8 @@ EMBED_INLINE void quick_file_row(const QuickCtx *args)
                    .hit_count = args->hit_count, .from = 0u, .max = CLI_QUICK_MARKS - row->label_marks);
     if (args->opened)
     {
-        mmgr_line_put(&build->text, (folder != 0ULL) ? "  " QUICK_OPENED : QUICK_OPENED);
+        mmgr_line_put(&build->text, (folder != 0ULL) ? "  " : "");
+        mmgr_line_put(&build->text, QUICK_OPENED);
     }
     row->detail_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->detail);
     // the place is the typed number's, which an unsigned int carries
@@ -683,9 +679,11 @@ EMBED_INLINE void quick_line(const QuickCtx *args)
         QuickRow *const row = EMBED_CALL(quick_row_begun, QuickCtx, .build = build, .type = CLI_QUICK_ROW_TEXT);
         if (row != NULL)
         {
-            mmgr_line_put(&build->text, QUICK_LINE_ASKED);
-            mmgr_line_decimal(&build->text, lines, 1u);
-            mmgr_line_put(&build->text, QUICK_LINE_ASKED_END);
+            cli_message_put(&(CliMessageCfg){.id = "quick.line-asked",
+                                             .out = &build->text,
+                                             .number_names = (const char *const[]){"lines"},
+                                             .numbers = &lines,
+                                             .number_count = 1u});
             row->label_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->label);
         }
         return;
@@ -696,13 +694,12 @@ EMBED_INLINE void quick_line(const QuickCtx *args)
         return;
     }
     const unsigned long long displayed = (numbers[0] < lines) ? numbers[0] : lines;
-    mmgr_line_put(&build->text, QUICK_LINE_GO);
-    mmgr_line_decimal(&build->text, displayed, 1u);
-    if (numbers[1] != 0ULL)
-    {
-        mmgr_line_put(&build->text, QUICK_LINE_COLUMN);
-        mmgr_line_decimal(&build->text, numbers[1], 1u);
-    }
+    const unsigned long long place[2] = {displayed, numbers[1]};
+    cli_message_put(&(CliMessageCfg){.id = (numbers[1] != 0ULL) ? "quick.line-go-column" : "quick.line-go",
+                                     .out = &build->text,
+                                     .number_names = (const char *const[]){"line", "column"},
+                                     .numbers = place,
+                                     .number_count = (numbers[1] != 0ULL) ? 2u : 1u});
     row->label_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->label);
     row->target = (unsigned int)build->text.at;
     mmgr_line_put(&build->text, s_quick.path);
@@ -739,19 +736,16 @@ EMBED_INLINE void quick_symbol_row(const QuickCtx *args)
     row->label_marks = EMBED_CALL(quick_marked, QuickCtx, .build = build, .at = row->label, .length = row->label_length,
                                   .hits = build->hit, .hit_count = hits, .from = 0u, .max = CLI_QUICK_MARKS);
     row->detail = (unsigned int)build->text.at;
-    mmgr_line_put(&build->text, args->type_text);
     const char *const path = args->path;
-    if (args->in_tree)
-    {
-        mmgr_line_put(&build->text, ", ");
-        mmgr_line_put(&build->text, path);
-        mmgr_line_ch(&build->text, ':');
-    }
-    else
-    {
-        mmgr_line_put(&build->text, QUICK_LINE_AT);
-    }
-    mmgr_line_decimal(&build->text, args->at + 1ULL, 1u);
+    const unsigned long long line_number = args->at + 1ULL;
+    cli_message_put(&(CliMessageCfg){.id = args->in_tree ? "quick.symbol-place" : "quick.symbol-line",
+                                     .out = &build->text,
+                                     .names = (const char *const[]){"type", "path"},
+                                     .values = (const char *const[]){args->type_text, path},
+                                     .count = args->in_tree ? 2u : 1u,
+                                     .number_names = (const char *const[]){"line"},
+                                     .numbers = &line_number,
+                                     .number_count = 1u});
     row->detail_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->detail);
     row->target = (unsigned int)build->text.at;
     mmgr_line_put(&build->text, path);

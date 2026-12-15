@@ -262,12 +262,23 @@ int cli_debug_pane_item(const CliDebugPaneBarCfg *args);
 int cli_debug_pane_run(const CliDebugPaneBarCfg *args);
 // the status line into `status_out`
 void cli_debug_pane_status(const CliDebugPaneBarCfg *args);
+// the place among the steps of the step whose command ID is `name`, CLI_DEBUG_STEPS where none is
+unsigned int cli_debug_pane_named(const CliDebugPaneBarCfg *args);
+// The step whose command ID is `name` run for the tree at `root`. Where the step cannot act now, the reason goes to the
+// console as an error line. 1 where it ran
+int cli_debug_pane_step_run(const CliDebugPaneBarCfg *args);
+// the JSON object `start` that a session began with, kept for Restart
+void cli_debug_pane_started(const CliDebugPaneBarCfg *args);
+// the start kept for Restart, empty where none is
+const char *cli_debug_pane_start(const CliDebugPaneBarCfg *args);
 struct CliDebugPaneBarCfg
 {
     const char *root;
     unsigned int at;
     CliDebugBarItem *item;
     CliDebugPaneStatus *status_out;
+    const char *name;
+    const char *start;
 };
 
 typedef struct
@@ -275,12 +286,20 @@ typedef struct
     int (*item)(const CliDebugPaneBarCfg *args);
     int (*run)(const CliDebugPaneBarCfg *args);
     void (*status)(const CliDebugPaneBarCfg *args);
+    unsigned int (*named)(const CliDebugPaneBarCfg *args);
+    int (*step_run)(const CliDebugPaneBarCfg *args);
+    void (*started)(const CliDebugPaneBarCfg *args);
+    const char *(*start)(const CliDebugPaneBarCfg *args);
 } CliDebugPaneBarNs;
-EMBED_TABLE_LAYOUT(CliDebugPaneBarNs, item, run, status);
+EMBED_TABLE_LAYOUT(CliDebugPaneBarNs, item, run, status, named, step_run, started, start);
 EMBED_TABLE_STORAGE CliDebugPaneBarNs cli_debug_pane_bar EMBED_UNUSED = {
     .item = cli_debug_pane_item,
     .run = cli_debug_pane_run,
     .status = cli_debug_pane_status,
+    .named = cli_debug_pane_named,
+    .step_run = cli_debug_pane_step_run,
+    .started = cli_debug_pane_started,
+    .start = cli_debug_pane_start,
 };
 
 // the field of the view on the screen, into `field_out`

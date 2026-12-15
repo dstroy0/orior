@@ -467,7 +467,7 @@ void window_rename_accepted(const GuiWindowCtx *args);
 int window_command_run(const GuiWindowCtx *args);
 int window_command_named(const char *command, const char *const *words, unsigned int count);
 void window_bar_tool_pressed(const GuiWindowCtx *args);
-int window_tool_key(const GuiWindowCtx *args);
+const char *window_command_keys(const GuiWindowCtx *args);
 void window_menu_chosen(const GuiWindowCtx *args);
 void window_quick_chosen(const GuiWindowCtx *args);
 int window_word_number(const GuiWindowCtx *args);

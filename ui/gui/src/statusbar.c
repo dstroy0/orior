@@ -5,16 +5,17 @@
 // left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the
 // bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
+#include "../../cli/src/command_line/commands.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "crumbs.h"
 #include "thread.h"
 
-// the ellipsis a notice cut short ends in, Silence and Do Not Disturb
+// the ellipsis a notice cut short ends in, and the texts of Silence and Do Not Disturb
 static const char s_ellipsis[] = "\xe2\x80\xa6";
-static const char s_silence[] = "Silence";
-static const char s_focus[] = "Do Not Disturb";
+#define STATUSBAR_SILENCE cli_message("statusbar.silence")
+#define STATUSBAR_FOCUS cli_message("menu.view.do-not-disturb")
 
 void gui_status_memory_text(const GuiStatusbarBytesCfg *args)
 {
@@ -311,7 +312,7 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
             return right;
         }
         VerbaLinea focused = {text, sizeof(text), 0ULL};
-        mmgr_line_put(&focused, s_focus);
+        mmgr_line_put(&focused, STATUSBAR_FOCUS);
         if (status->focus_waiting != 0u)
         {
             mmgr_line_put(&focused, ", ");
@@ -425,7 +426,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
         (float)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_NOTICE_GAP, .scale = scale);
     const float silence =
         EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD,
-                   .size = size, .text = s_silence, .length = sizeof(s_silence) - 1u);
+                   .size = size, .text = STATUSBAR_SILENCE,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = CLI_LABEL_MAX_LEN}));
     const float share = ((float)args->frame->width * (float)GUI_STATUS_NOTICE_SHARE) / 100.0f;
     const float space = (float)capacity.x + (float)capacity.width - x - notice_gap - silence;
     const float max = (share < space) ? share : space;
@@ -453,8 +455,9 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     const GuiColor quiet = args->palette->status_quiet;
     const float silence_start = x;
     x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size, .x = x,
-                   .baseline = baseline, .text = s_silence, .length = sizeof(s_silence) - 1u, .color = quiet,
-                   .clip = capacity);
+                   .baseline = baseline, .text = STATUSBAR_SILENCE,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = CLI_LABEL_MAX_LEN}),
+                   .color = quiet, .clip = capacity);
     places->silence = (GuiRect){(int)silence_start, bar.y, (int)(x - silence_start + 0.5f), bar.height};
 }
 

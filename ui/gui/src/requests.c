@@ -85,8 +85,9 @@ static unsigned int requests_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// a choice taken. Send sends the request that the shown view's cursor is in, and Copy as curl puts its curl line on the
-// clipboard. Also an environment, chosen
+// A choice taken. Send and Copy as curl run their commands through the window, which runs every command. Send sends
+// the request that the shown view's cursor is in, and Copy as curl puts its curl line on the clipboard. Also an
+// environment, chosen
 static void requests_action(const GuiPaneCfg *args)
 {
     if (args->which == 0u)
@@ -94,14 +95,13 @@ static void requests_action(const GuiPaneCfg *args)
         return;
     }
     const unsigned int choice = args->which - 1u;
-    if (choice == CLI_REQUESTS_CHOICE_SEND)
+    if ((choice == CLI_REQUESTS_CHOICE_SEND) || (choice == CLI_REQUESTS_CHOICE_CURL))
     {
-        (void)EMBED_CALL(cli_requests_pane.send, CliRequestsPaneCfg, .root = args->root);
-        return;
-    }
-    if (choice == CLI_REQUESTS_CHOICE_CURL)
-    {
-        (void)EMBED_CALL(cli_requests_pane.copy, CliRequestsPaneCfg, .root = args->root);
+        if (args->command_run != NULL)
+        {
+            (void)args->command_run(args->context,
+                                    (choice == CLI_REQUESTS_CHOICE_SEND) ? "send-request" : "copy-as-curl", NULL, 0u);
+        }
         return;
     }
     EMBED_CALL(cli_requests_pane.env, CliRequestsPaneCfg, .at = choice);

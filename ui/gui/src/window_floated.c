@@ -456,9 +456,18 @@ static void window_floated_wheel(const GuiInputHandlerCfg *args)
 static void window_floated_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window) &&
-        cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = args->input->name}))
+    const char *terminal_command = NULL;
+    const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
+    if (terminal &&
+        cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
+        return;
+    }
+    // a key of a command of the panel's menu runs that command as the window runs any command
+    if (terminal_command != NULL)
+    {
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = terminal_command);
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
     }

@@ -316,6 +316,13 @@ void test_a_command_with_no_session_says_so_and_refuses(void)
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_LINE_STDERR, console_back(0u)->line_type);
     CLI_TEST_ASSERT_TEXT("Nothing is being debugged.", console_back(0u)->text, console_back(0u)->text_length);
     TEST_ASSERT_EQUAL_INT(0, command_run("step-back", NULL, 0u));
+    CLI_TEST_ASSERT_TEXT("Nothing is being debugged.", console_back(0u)->text, console_back(0u)->text_length);
+}
+
+void test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, stop_read());
+    TEST_ASSERT_EQUAL_INT(0, command_run("step-back", NULL, 0u));
     CLI_TEST_ASSERT_TEXT("Step Back and Reverse act on a recorded run that waits at a stop.", console_back(0u)->text,
                          console_back(0u)->text_length);
 }

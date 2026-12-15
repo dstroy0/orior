@@ -25,12 +25,10 @@
 #include "embed_atomic.h"
 
 // the key in orior's folder that holds the authors setting, and the branch row's text where the repository is on no
-// branch. Also the notice under a commit that changed no file under the tree, and the words of the commits' count
+// branch. Also the notice under a commit that changed no file under the tree
 #define GIT_LOG_AUTHORS_KEY "git.authors"
-#define GIT_LOG_NO_BRANCH "no branch"
-#define GIT_LOG_NONE "No files changed."
-#define GIT_LOG_COMMITS " commits "
-#define GIT_LOG_FOUND "found"
+#define GIT_LOG_NO_BRANCH cli_message("git-log.no-branch")
+#define GIT_LOG_NONE cli_message("git-log.no-files-changed")
 // the bytes the label `name: branch` and the commits' count as text take at max, each with its end
 #define GIT_LOG_LABEL ((2u * CLI_NAME_MAX_LEN) + 3u)
 #define GIT_LOG_COUNT 64u
@@ -605,9 +603,15 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     }
     log->label_length = mmgr_line_finish(&label) ? label.at : 0ULL;
     VerbaLinea count = {log->count, sizeof(log->count), 0ULL};
-    mmgr_line_decimal(&count, commits, 1u);
-    mmgr_line_put(&count, (commits == 1u) ? " commit " : GIT_LOG_COMMITS);
-    mmgr_line_put(&count, (log->query.length != 0ULL) ? GIT_LOG_FOUND : "displayed");
+    const unsigned long long counted = commits;
+    const int found = log->query.length != 0ULL;
+    cli_message_put(&(CliMessageCfg){.id = (commits == 1u)
+                                               ? (found ? "git-log.commit-found" : "git-log.commit-displayed")
+                                               : (found ? "git-log.commits-found" : "git-log.commits-displayed"),
+                                     .out = &count,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = &counted,
+                                     .number_count = 1u});
     log->count_length = mmgr_line_finish(&count) ? count.at : 0ULL;
     for (unsigned int at = 0u; at < commits; at += 1u)
     {
@@ -1116,7 +1120,7 @@ static int cli_git_log_row_run(const CliGitLogCfg *args)
     {
         row->type = CLI_GIT_LOG_ROW_NONE;
         row->text = GIT_LOG_NONE;
-        row->text_length = sizeof(GIT_LOG_NONE) - 1ULL;
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_NAME_MAX_LEN});
         return 1;
     }
     // the file's record, then its path copied out of the commit's cell into the row's text, its end measured first

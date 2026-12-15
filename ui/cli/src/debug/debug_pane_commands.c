@@ -28,8 +28,8 @@
 #define COMMANDS_RETAINED 16u
 #define COMMANDS_SKIPS 16u
 
-#define COMMANDS_NONE "Nothing is being debugged."
-#define COMMANDS_RUNNING "The program runs. Pause it first."
+#define COMMANDS_NONE cli_message("debug-pane-commands.nothing-debugged")
+#define COMMANDS_RUNNING cli_message("debug-pane-commands.program-runs")
 
 // A value kept: the variable's name and its value as the adapter wrote it
 typedef struct
@@ -882,15 +882,8 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
     switch (at)
     {
     case 0u:
-    case 1u: {
-        const unsigned int step = (at == 0u) ? CLI_DEBUG_STEP_BACK : CLI_DEBUG_STEP_BACKWARD;
-        if (!g_cli_debug_pane.enabled[step])
-        {
-            return EMBED_CALL(commands_refused, CommandsCtx,
-                              .text = cli_message("debug-pane-commands.step-back-run-backward"));
-        }
-        return EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .root = args->root, .at = step);
-    }
+    case 1u:
+        return EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = args->root, .name = name);
     case 2u:
         return EMBED_CALL(commands_exception, CommandsCtx, .name = first,
                           .on = (args->count < 2u) ||

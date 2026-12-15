@@ -46,15 +46,15 @@ _Static_assert((3 * GUI_SIDE_MENU_ICON) <= (2 * GUI_SIDE_MENU_BUTTON),
 #define GUI_TOOL_TOP 0u
 #define GUI_TOOL_FOOTER 1u
 
-// A tool of the side_menu: its name, the name of its icon, the catalog ID of its label, and its keys. The keys are
-// empty where it has none. Then its group, and whether it opens a menu in place of a window of its own. Last, whether
-// its window is the side pane beside the editor
+// A tool of the side_menu: its name, the name of its icon, the catalog ID of its label, and the ID of the command that
+// displays it. That ID is empty where no command displays it, and its catalog row holds its keys. Then its group, and
+// whether it opens a menu in place of a window of its own. Last, whether its window is the side pane beside the editor
 typedef struct
 {
     const char *name;
     const char *glyph;
     const char *label;
-    const char *keys;
+    const char *command;
     unsigned int group;
     int menu;
     int side;

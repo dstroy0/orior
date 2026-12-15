@@ -75,6 +75,24 @@ EMBED_TABLE_STORAGE GuiChangesFileNs gui_changes_file EMBED_UNUSED = {
     .file_draw = gui_changes_file_draw,
 };
 
+// The command of the Changes pane that the catalog names `name`, run in the tree at `root`. A commit saves every view
+// first with `save_all`, and a roll back reads each open view of its files again with `file_reread`. Both take
+// `context`. Returns 1, or 0 where `name` is no command of the pane
+int gui_changes_command_run(const GuiPaneCfg *args);
+// the ID of the command that the pane's tool `which` runs, empty where the tool runs no command
+const char *gui_changes_command(const GuiPaneCfg *args);
+
+typedef struct
+{
+    int (*run)(const GuiPaneCfg *args);
+    const char *(*command)(const GuiPaneCfg *args);
+} GuiChangesCommandNs;
+EMBED_TABLE_LAYOUT(GuiChangesCommandNs, run, command);
+EMBED_TABLE_STORAGE GuiChangesCommandNs gui_changes_command_table EMBED_UNUSED = {
+    .run = gui_changes_command_run,
+    .command = gui_changes_command,
+};
+
 // the Commit tool's pane table
 extern const GuiPaneTable gui_changes_table;
 

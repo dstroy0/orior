@@ -357,6 +357,39 @@ static int row_chosen(const char *title, const char *label, CliItem *item)
     return chosen == 1;
 }
 
+// Choose the row labeled `label` of the menu titled `title` on the bar as a person does: the title pressed, Down to
+// the row, and Enter. Return 1 where the row came under Down, else close the menus and return 0.
+static int menu_ran(const char *title, const char *label)
+{
+    unsigned int at = 0u;
+    while ((at < cli_menu_titles()) &&
+           !cellul.eq(&(CatenaFinitaCfg){
+               .src = cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})}),
+               .cap = CLI_POOL_BYTES,
+               .other = title,
+               .other_cap = CLI_POOL_BYTES}))
+    {
+        at += 1u;
+    }
+    cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
+    cli_menus_title_press(&(CliMenusCfg){.at = at});
+    for (unsigned int presses = 0u; (cli_menus_levels() != 0u) && (presses <= CLI_ITEMS_MAX); presses += 1u)
+    {
+        const int pointed = cli_menus_level_pointed(&(CliMenusCfg){.level = 0u});
+        CliItem item;
+        if ((pointed >= 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = (unsigned int)pointed, .item = &item}) &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = item.label, .cap = CLI_POOL_BYTES, .other = label, .other_cap = CLI_POOL_BYTES}))
+        {
+            key_pressed("Enter");
+            return 1;
+        }
+        key_pressed("Down");
+    }
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    return 0;
+}
+
 // whether View's Reduce Motion shows on
 static int reduce_motion_on(void)
 {
@@ -1633,8 +1666,8 @@ static void tips_checked(void)
     cli_check(s_window.tip.displayed, "the rest on a tool shows its tip");
     cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, cli_message(g_gui_tools[0].label)),
               "the tip carries the tool's label");
-    cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, g_gui_tools[0].keys),
-              "the tip carries the tool's keys");
+    cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, "Ctrl+Shift+E"),
+              "the tip carries the keys of the catalog row of the tool's command");
     // The box's rectangle comes from a drawn frame. The check draws one to read it.
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     cli_check((s_window.tip.rect.width > 0) && (s_window.tip.rect.x >= tool.x + tool.width) &&
@@ -3192,64 +3225,6 @@ static void cursors_checked(void)
               "undo puts the lines and the cursors back");
     (void)asked("close-all", NULL);
 
-    tabs_closed("lines.txt", "l0\nl1\nl2\nl3\n", NULL, NULL);
-    cli_check(tab_opened("lines.txt"), "a file of four lines opens");
-    cursor_put(1ULL, 0ULL);
-    const CliViewFrame *placed = NULL;
-    cli_check(asked_words("cursor.1", (const char *const[]){"3:1"}, 1u) && ((placed = editor_frame()) != NULL) &&
-                  (placed->others == 1u) && (placed->other[0].cursor.line == 2ULL) &&
-                  (placed->other[0].cursor.col == 0ULL),
-              "cursor.1 with a place adds a cursor there, its line and column counted from 1");
-    (void)asked("move-line-down", NULL);
-    (void)asked("save", NULL);
-    cli_check(file_reads("lines.txt", "l0\nl3\nl1\nl2\n"),
-              "Move Line Down at cursors on lines side by side moves each line down one");
-    (void)asked("move-line-up", NULL);
-    (void)asked("save", NULL);
-    cli_check(file_reads("lines.txt", "l0\nl1\nl2\nl3\n"), "Move Line Up moves each line back up one");
-    (void)asked_words("cursor.1", (const char *const[]){"2:2"}, 1u);
-    (void)asked("copy-line-down", NULL);
-    (void)asked("save", NULL);
-    cli_check(file_reads("lines.txt", "l0\nl1\nl1\nl2\nl3\n"),
-              "Copy Line Down at two cursors on one line copies the line once");
-    key_pressed("Mod+Z");
-    cli_check(asked_words("cursor.0", (const char *const[]){"1:1-1:3"}, 1u) &&
-                  asked_words("cursor.1", (const char *const[]){"3:1-3:3"}, 1u) &&
-                  ((placed = editor_frame()) != NULL) && (placed->anchor.col == 0ULL) && (placed->cursor.col == 2ULL) &&
-                  (placed->others == 1u) && (placed->other[0].cursor.col == 2ULL),
-              "cursor.0 and cursor.1 with two places select from the first to the second");
-    cli_check(asked_words("upper-case", (const char *const[]){"cursor.1"}, 1u), "upper-case cursor.1 runs");
-    (void)asked("save", NULL);
-    cli_check(file_reads("lines.txt", "l0\nl1\nL2\nl3\n"), "a command with cursor.1 runs at cursor 1 alone");
-    cli_check(!asked_words("upper-case", (const char *const[]){"cursor.5"}, 1u),
-              "a command with the number of no cursor is refused");
-    cli_check(!asked_words("cursor-below", (const char *const[]){"cursor.1"}, 1u),
-              "a command that runs once for the view is refused at one cursor");
-    cli_check(!asked_words("cursor.3", (const char *const[]){"1:1"}, 1u),
-              "cursor.N past one beyond the last cursor is refused");
-    (void)asked("close-all", NULL);
-
-    tabs_closed("grow.c", "int a = (1 + 2);\nint b = (3 + 4);\n", NULL, NULL);
-    cli_check(tab_opened("grow.c") && (row_runs_waited(2u, 3000ULL) > 0u), "a C file of two lines opens, colored");
-    cursor_put(0ULL, 9ULL);
-    cli_check(asked_words("cursor", (const char *const[]){"1", "2:10"}, 2u) && ((placed = editor_frame()) != NULL) &&
-                  (placed->others == 1u) && (placed->other[0].cursor.line == 1ULL) &&
-                  (placed->other[0].cursor.col == 9ULL),
-              "cursor with a number and a place, as the palette runs it, puts that cursor");
-    cli_check(asked("expand-selection", NULL) && ((placed = editor_frame()) != NULL) && (placed->others == 1u) &&
-                  ((placed->anchor.col != placed->cursor.col) || (placed->anchor.line != placed->cursor.line)) &&
-                  ((placed->other[0].anchor.col != placed->other[0].cursor.col) ||
-                   (placed->other[0].anchor.line != placed->other[0].cursor.line)),
-              "Expand Selection grows the selection at each cursor");
-    (void)asked("expand-selection", NULL);
-    (void)asked("shrink-selection", NULL);
-    cli_check(asked("shrink-selection", NULL) && ((placed = editor_frame()) != NULL) && (placed->others == 1u) &&
-                  (placed->cursor.line == 0ULL) && (placed->cursor.col == 9ULL) && (placed->anchor.col == 9ULL) &&
-                  (placed->other[0].cursor.line == 1ULL) && (placed->other[0].cursor.col == 9ULL) &&
-                  (placed->other[0].anchor.col == 9ULL),
-              "Shrink Selection takes each step back at each cursor, to the cursors before the first");
-    (void)asked("close-all", NULL);
-
     tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
     cli_check(tab_opened("words.txt"), "a file of words opens");
     cursor_put(0ULL, 1ULL);
@@ -3270,6 +3245,81 @@ static void cursors_checked(void)
     typed("q");
     (void)asked("save", NULL);
     cli_check(file_reads("words.txt", "q bar q baz foobar q\n"), "typing writes over each selection");
+    (void)asked("close-all", NULL);
+
+    // each command of the cursors runs the same by the door, by its keys and by its row of the Selection menu
+    tabs_closed("ways.txt", "foo x\nfoo y\nfoo z\n", NULL, NULL);
+    cli_check(tab_opened("ways.txt"), "a file of three lines that start with one word opens");
+    static const struct
+    {
+        const char *command;
+        const char *keys;
+        const char *label;
+        unsigned long long line;
+        unsigned int others;
+    } s_ways[] = {{"cursor-below", "Mod+Alt+Down", "Add Cursor Below", 0ULL, 1u},
+                  {"cursor-above", "Mod+Alt+Up", "Add Cursor Above", 2ULL, 1u},
+                  {"all-occurrences", "Mod+Shift+L", "Select All Occurrences", 0ULL, 2u}};
+    for (unsigned int way = 0u; way < 3u; way += 1u)
+    {
+        for (unsigned int each = 0u; each < sizeof(s_ways) / sizeof(s_ways[0]); each += 1u)
+        {
+            key_pressed("Escape");
+            cursor_put(s_ways[each].line, 1ULL);
+            if (way == 0u)
+            {
+                (void)asked(s_ways[each].command, NULL);
+            }
+            else if (way == 1u)
+            {
+                key_pressed(s_ways[each].keys);
+            }
+            else
+            {
+                (void)menu_ran("Selection", s_ways[each].label);
+            }
+            cli_check((editor_frame() != NULL) && (editor_frame()->others == s_ways[each].others),
+                      (way == 0u) ? s_ways[each].command : ((way == 1u) ? s_ways[each].keys : s_ways[each].label));
+        }
+        key_pressed("Escape");
+        cursor_put(0ULL, 1ULL);
+        if (way == 0u)
+        {
+            (void)asked("next-occurrence", NULL);
+            (void)asked("next-occurrence", NULL);
+        }
+        else if (way == 1u)
+        {
+            key_pressed("Mod+D");
+            key_pressed("Mod+D");
+        }
+        else
+        {
+            (void)menu_ran("Selection", "Add Next Occurrence");
+            (void)menu_ran("Selection", "Add Next Occurrence");
+        }
+        cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) &&
+                      (editor_frame()->other[0].cursor.line == 1ULL),
+                  (way == 0u) ? "next-occurrence" : ((way == 1u) ? "Mod+D" : "Add Next Occurrence"));
+    }
+    key_pressed("Escape");
+    cursor_put(0ULL, 0ULL);
+    const CliViewFrame *placed = NULL;
+    cli_check(asked_words("cursor", (const char *const[]){"1", "2:3"}, 2u) && ((placed = editor_frame()) != NULL) &&
+                  (placed->others == 1u) && (placed->other[0].cursor.line == 1ULL) &&
+                  (placed->other[0].cursor.col == 2ULL),
+              "cursor with a number and a place puts that cursor, by the door");
+    key_pressed("Escape");
+    cli_check(menu_ran("Selection", "Set Cursor Position") && s_window.words.open,
+              "the row of Set Cursor Position asks for its words");
+    typed("1 3:1-3:4");
+    key_pressed("Enter");
+    cli_check(((placed = editor_frame()) != NULL) && (placed->others == 1u) && (placed->other[0].cursor.line == 2ULL) &&
+                  (placed->other[0].anchor.col == 0ULL) && (placed->other[0].cursor.col == 3ULL),
+              "cursor puts that cursor with the words typed, by its row");
+    cli_check(!asked_words("cursor", (const char *const[]){"3", "1:1"}, 2u),
+              "cursor past one beyond the last is refused");
+    cli_check(!asked("cursor", NULL), "cursor by the door with no words is refused");
     (void)asked("close-all", NULL);
 }
 

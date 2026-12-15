@@ -9,6 +9,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_commands_are_known_with_the_words_that_each_needs(void);
 extern void test_a_command_with_no_session_says_so_and_refuses(void);
+extern void test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why(void);
 extern void test_show_memory_writes_the_bytes_a_row_of_sixteen(void);
 extern void test_the_exceptions_go_to_the_session_and_into_the_next_start(void);
 extern void test_stepping_sets_how_a_step_goes_from_the_next_start(void);
@@ -89,6 +90,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_command_with_no_session_says_so_and_refuses");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_show_memory_writes_the_bytes_a_row_of_sixteen");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_exceptions_go_to_the_session_and_into_the_next_start");
@@ -111,13 +114,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_pane_commands/test_debug_pane_commands.c");
   run_test(test_the_commands_are_known_with_the_words_that_each_needs, "test_the_commands_are_known_with_the_words_that_each_needs", 300);
   run_test(test_a_command_with_no_session_says_so_and_refuses, "test_a_command_with_no_session_says_so_and_refuses", 311);
-  run_test(test_show_memory_writes_the_bytes_a_row_of_sixteen, "test_show_memory_writes_the_bytes_a_row_of_sixteen", 323);
-  run_test(test_the_exceptions_go_to_the_session_and_into_the_next_start, "test_the_exceptions_go_to_the_session_and_into_the_next_start", 336);
-  run_test(test_stepping_sets_how_a_step_goes_from_the_next_start, "test_stepping_sets_how_a_step_goes_from_the_next_start", 353);
-  run_test(test_a_value_retained_compares_with_the_value_now, "test_a_value_retained_compares_with_the_value_now", 369);
-  run_test(test_a_variable_watched_goes_by_the_scope_that_holds_it, "test_a_variable_watched_goes_by_the_scope_that_holds_it", 383);
-  run_test(test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions, "test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions", 398);
-  run_test(test_the_values_through_a_run_go_a_line_each, "test_the_values_through_a_run_go_a_line_each", 412);
+  run_test(test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why, "test_a_step_back_on_a_stop_of_a_run_that_does_not_step_back_says_why", 322);
+  run_test(test_show_memory_writes_the_bytes_a_row_of_sixteen, "test_show_memory_writes_the_bytes_a_row_of_sixteen", 330);
+  run_test(test_the_exceptions_go_to_the_session_and_into_the_next_start, "test_the_exceptions_go_to_the_session_and_into_the_next_start", 343);
+  run_test(test_stepping_sets_how_a_step_goes_from_the_next_start, "test_stepping_sets_how_a_step_goes_from_the_next_start", 360);
+  run_test(test_a_value_retained_compares_with_the_value_now, "test_a_value_retained_compares_with_the_value_now", 376);
+  run_test(test_a_variable_watched_goes_by_the_scope_that_holds_it, "test_a_variable_watched_goes_by_the_scope_that_holds_it", 390);
+  run_test(test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions, "test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions", 405);
+  run_test(test_the_values_through_a_run_go_a_line_each, "test_the_values_through_a_run_go_a_line_each", 419);
 
   return UNITY_END();
 }

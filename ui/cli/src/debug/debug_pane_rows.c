@@ -18,6 +18,7 @@
 #include "debug_pane_internal.h"
 
 #include "../command_line/rings.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the bytes of a scratch that a session's answer goes into, and the max bytes of a row's key. Also the first size of
@@ -25,9 +26,9 @@
 #define ROWS_ANSWER (1ULL << 20u)
 #define ROWS_KEY 4096u
 #define ROWS_CONSOLE_TEXT 4096ULL
-#define ROWS_FRAMES_NONE "The call stack shows when the program stops."
-#define ROWS_FRAMES_RUNNING "The program runs."
-#define ROWS_VARIABLES_NONE "Variables show here when the program stops."
+#define ROWS_FRAMES_NONE cli_message("debug-pane-rows.frames-none")
+#define ROWS_FRAMES_RUNNING cli_message("debug-pane-rows.frames-running")
+#define ROWS_VARIABLES_NONE cli_message("debug-pane-rows.variables-none")
 
 typedef struct
 {

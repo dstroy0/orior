@@ -98,6 +98,15 @@ static const CliDebugPaneRequestsNs s_requests = {
     .stop = stopped,
 };
 
+// the command `name` that the pane hands to the window, run as the window runs a step of the bar
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    (void)words;
+    (void)count;
+    return EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = CHECK_ROOT, .name = name);
+}
+
 // the event `event` with `body` of the check's session passed to the pane's sink and read
 static void event_read(const char *event, const char *body)
 {
@@ -241,7 +250,7 @@ int program_main(int word_count, char **words)
               "Escape lets the keys go");
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
-               .which = GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_OVER, .root = CHECK_ROOT);
+               .which = GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_OVER, .root = CHECK_ROOT, .command_run = command_ran);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = s_how, .other = "next", .cap = 32ULL}),
               "Step Over pressed reaches the adapter as next");
 

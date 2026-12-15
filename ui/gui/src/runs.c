@@ -4,6 +4,7 @@
 #include "runs.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/commands.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
 
@@ -126,10 +127,10 @@ static void runs_row_draw(const GuiPaneCfg *args)
         float right_x;
         if (row.live)
         {
-            const char *const label = (row.panicked != 0ULL) ? "panicked" : "live";
+            const char *const label = cli_message((row.panicked != 0ULL) ? "runs.panicked" : "runs.live");
             right_x = EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = GUI_FACE_HEAD,
                                  .size = GUI_RUNS_SMALL_SIZE, .text = label,
-                                 .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 16ULL}),
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_LABEL_MAX_LEN}),
                                  .color = (row.panicked != 0ULL) ? palette->error : palette->signal);
         }
         else
@@ -231,9 +232,11 @@ static void runs_row_draw(const GuiPaneCfg *args)
         break;
     }
     case CLI_RUNS_ROW_LESSONS:
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
-                         .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)detail, .text = "Lessons", .length = 7ULL,
-                         .color = palette->text_3);
+        (void)EMBED_CALL(
+            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_RUNS_SMALL_SIZE,
+            .x_f32 = (float)detail, .text = cli_message("runs.lessons"),
+            .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("runs.lessons"), .cap = CLI_LABEL_MAX_LEN}),
+            .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_LESSON: {
         float x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,

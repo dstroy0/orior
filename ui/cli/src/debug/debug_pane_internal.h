@@ -73,8 +73,9 @@ typedef struct
 // own movable text cell. Then whether it steps back, whether it stopped, its thread and whether the code knows one, and
 // the chosen frame.
 //
-// Also the status line in its own bytes with its end, and whether it reports a failure. Then the bar's flags, set as
-// the state changes, where the wake goes, and the requests' table
+// Also the status line in its own bytes with its end, and whether it reports a failure. Then the start that Restart
+// begins again, empty where none is. Then the bar's flags, set as the state changes, where the wake goes, and the
+// requests' table
 typedef struct
 {
     CliDebugPaneStore frames;
@@ -101,6 +102,7 @@ typedef struct
     char status[CLI_ERR_MSG_MAX_LEN];
     unsigned long long status_length;
     int status_failed;
+    char start[CLI_ERR_MSG_MAX_LEN];
     unsigned char enabled[CLI_DEBUG_STEPS];
     unsigned char displayed[CLI_DEBUG_STEPS];
     void (*woken)(void);

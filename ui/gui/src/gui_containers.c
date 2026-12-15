@@ -84,12 +84,12 @@ static unsigned int containers_head_hit(const GuiPaneCfg *args)
                : 0u;
 }
 
-// an action taken: Read Again reads the list again
+// an action taken: Read Again runs its command through the window, which reads the list again
 static void containers_action(const GuiPaneCfg *args)
 {
-    if (args->which == GUI_CONTAINERS_READ)
+    if ((args->which == GUI_CONTAINERS_READ) && (args->command_run != NULL))
     {
-        (void)EMBED_CALL(cli_containers_pane.read, CliContainersPaneCfg, .kind = 0u);
+        (void)args->command_run(args->context, "containers-read", NULL, 0u);
     }
 }
 

@@ -16,10 +16,10 @@
 #define GUI_TOP_MENU_NAME_WIDTH 256
 
 const GuiTopMenuTool g_gui_top_menu_tools[GUI_TOP_MENU_TOOLS] = {
-    {"preferences", "gear", "tool.preferences", "Ctrl+,"},
-    {"notifications", "bell", "tool.notifications", ""},
-    {"toolchains", "wrench", "tool.toolchains", ""},
-    {"definitions", "m", "tool.definitions", ""},
+    {"preferences", "gear", "tool.preferences"},
+    {"notifications", "bell", "tool.notifications"},
+    {"toolchains", "wrench", "tool.toolchains"},
+    {"definitions", "m", "tool.definitions"},
 };
 
 typedef struct

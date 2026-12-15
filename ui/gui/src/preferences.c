@@ -18,8 +18,10 @@
 static const unsigned int s_zoom_percent[GUI_PREFERENCE_ZOOM_STEPS] = {50u,  67u,  75u,  80u,  90u,  100u, 110u,
                                                                        125u, 150u, 175u, 200u, 250u, 300u};
 static const char *const s_sections[GUI_PREFERENCES_SECTIONS] = {
-    "Settings",      "Keyboard Shortcuts", "Fonts", "Files",  "Modified",
-    "Notifications", "Settings Sync",      "Theme", "Colors", "Plugins"};
+    "preferences.section-settings", "preferences.section-keys",     "preferences.section-fonts",
+    "preferences.section-files",    "preferences.section-modified", "preferences.section-notifications",
+    "preferences.section-sync",     "preferences.section-theme",    "preferences.section-colors",
+    "preferences.section-plugins"};
 
 // the max bytes that a color's value takes while the reader types it, its mark and eight digits
 #define PREFERENCES_ENTERED_MAX 9u
@@ -246,14 +248,14 @@ EMBED_INLINE int preferences_tab_width(const PreferencesCtx *args)
                                .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = scale) +
                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
     // a text's width in pixels is far inside what an int represents
-    return pad +
-           (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                           .face = GUI_FACE_CODE,
-                           // a size in pixels is not negative
-                           .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                            .pixels = (int)GUI_TAB_SIZE, .scale = scale),
-                           .text = s_sections[args->section],
-                           .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = s_sections[args->section]));
+    return pad + (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                                 .face = GUI_FACE_CODE,
+                                 // a size in pixels is not negative
+                                 .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                                  .pixels = (int)GUI_TAB_SIZE, .scale = scale),
+                                 .text = cli_message(s_sections[args->section]),
+                                 .length = EMBED_CALL(preferences_length, PreferencesCtx,
+                                                      .text = cli_message(s_sections[args->section])));
 }
 
 void gui_preferences_want(const GuiPreferencesScaleCfg *args)
@@ -2030,8 +2032,9 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
                          .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)(tab.x + name_room),
                          .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
                                          .face = GUI_FACE_CODE, .size = size, .top = box.y, .pixel_height = box.height),
-                         .text = s_sections[section],
-                         .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = s_sections[section]),
+                         .text = cli_message(s_sections[section]),
+                         .length =
+                             EMBED_CALL(preferences_length, PreferencesCtx, .text = cli_message(s_sections[section])),
                          .color = displayed ? palette->text : palette->text_2, .clip = clip);
     }
     EMBED_CALL(preferences_tabs_beads_draw, PreferencesCtx, .preferences = tabs, .buttons = args->buttons,

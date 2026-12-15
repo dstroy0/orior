@@ -579,6 +579,9 @@ static int s_select_finds;
 static int s_selected;
 static unsigned int s_rows;
 static int s_job_chosen;
+// the id of the job chosen now, and whether the last choose kept the chosen job and its form
+static const char *s_chosen_id;
+static int s_chosen_stays;
 static char s_clipboard[64];
 
 static void select_all_given(void)
@@ -612,6 +615,7 @@ static int line_given(const CliJobRunsRowCfg *args)
 
 static int choose_given(const CliJobRunsRowCfg *args)
 {
+    s_chosen_stays = args->chosen_stays;
     if (s_job_chosen)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = CLI_PATH_MAX_LEN});
@@ -631,6 +635,12 @@ static int job_stop_given(const CliJobRunsRunCfg *args)
     (void)args;
     called("job-stop");
     return 1;
+}
+
+static const char *job_chosen_given(const CliJobRunsRunCfg *args)
+{
+    (void)args;
+    return s_chosen_id;
 }
 
 static int clipboard_write_given(const CliSizeTextCtx *args)
@@ -723,7 +733,8 @@ static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
 static const CliJobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
-static const CliJobRunsRunNs s_test_runs = {.start = job_start_given, .stop = job_stop_given};
+static const CliJobRunsRunNs s_test_runs = {
+    .start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
 static const CliDebugRootNs s_test_debug_root = {.start = start_given};
 static const CliDebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
@@ -883,6 +894,8 @@ void setUp(void)
     s_rows = 0u;
     s_row_lineless = ~0u;
     s_job_chosen = 1;
+    s_chosen_id = "";
+    s_chosen_stays = 0;
     s_clipboard[0] = '\0';
     g_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
@@ -2172,6 +2185,13 @@ void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
     TEST_ASSERT_EQUAL_STRING(" ask-output-copy", s_calls);
 }
 
+void test_stop_of_the_run_menu_stops_the_run_on_display(void)
+{
+    TEST_ASSERT_TRUE(window_jobs_is(&(GuiWindowCtx){.name = "stop"}));
+    TEST_ASSERT_TRUE(jobs_ran("stop", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" job-stop", s_calls);
+}
+
 void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
 {
     const char *const id[1] = {"build"};
@@ -2181,6 +2201,11 @@ void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
     TEST_ASSERT_TRUE(jobs_ran("job-stop", id, 1u));
     TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
     TEST_ASSERT_EQUAL_STRING(" open-jobs/build.json job-stop save-all job-start", s_calls);
+    TEST_ASSERT_FALSE(s_chosen_stays);
+    // the job chosen already keeps its form
+    s_chosen_id = "build";
+    TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
+    TEST_ASSERT_TRUE(s_chosen_stays);
     s_job_chosen = 0;
     TEST_ASSERT_FALSE(jobs_ran("job-start", id, 1u));
     TEST_ASSERT_EQUAL_STRING(cli_message("jobs.unknown-id"), s_notice);

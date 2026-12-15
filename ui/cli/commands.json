@@ -1,12 +1,17 @@
 {
   "line": [
-    { "command": "list" },
-    { "command": "show" },
-    { "command": "bridge" },
-    { "command": "--root" },
-    { "command": "--help" },
-    { "command": "--version" },
-    { "command": "--completions" }
+    { "label": "menu.run.list", "command": "list" },
+    { "label": "menu.run.show", "command": "show" },
+    { "label": "menu.go.bridge", "command": "bridge" },
+    { "label": "command-line-help.deploy", "command": "deploy", "args": "<deployment> <preview|send|roll back> [replace them|retain them] [delete them|retain them]" },
+    { "label": "command-line-help.libraries", "command": "libraries", "args": "<program>" },
+    { "label": "command-line-help.sea", "command": "sea", "args": "<script> <program> [module]" },
+    { "label": "command-line-help.write-raised", "command": "write-raised", "args": "<staged> <file>", "hidden": true },
+    { "label": "command-line-help.tessera-raised", "command": "tessera-raised", "args": "<job> <tree> <account>", "hidden": true },
+    { "label": "command-line-help.root", "command": "--root" },
+    { "label": "command-line-help.help", "command": "--help" },
+    { "label": "command-line-help.version", "command": "--version" },
+    { "label": "command-line-help.completions", "command": "--completions" }
   ],
   "menus": [
     {
@@ -290,9 +295,9 @@
         { "label": "menu.run.disasm-verify", "command": "disasm-verify", "args": "<module> [--function <name>]... [--toolchain llvm|gcc|apple] [--target <triple>]", "needs": "tab", "console": true },
         { "label": "menu.run.update-snapshots", "command": "update-snapshots", "terminal": true },
         { "label": "menu.run.tests", "command": "tests", "args": "[--json]", "console": true },
-        { "label": "menu.run.run-tests", "command": "run-tests", "terminal": true },
+        { "label": "menu.run.run-tests", "command": "run-tests" },
         { "label": "menu.run.rerun-failed-tests", "command": "rerun-failed-tests" },
-        { "label": "menu.run.cover-tests", "command": "cover-tests", "terminal": true },
+        { "label": "menu.run.cover-tests", "command": "cover-tests" },
         { "label": "menu.run.cancel-test-run", "command": "cancel-test-run" },
         { "label": "menu.run.parallel-tests", "command": "parallel-tests", "args": "[on|off]", "checks": "parallel-tests" },
         "-",
@@ -329,8 +334,8 @@
       "items": [
         { "label": "menu.git.commit-view", "command": "commit-view" },
         { "label": "menu.git.review-structure", "command": "review-structure", "args": "[commit]" },
-        { "label": "menu.git.push", "command": "push", "terminal": true },
-        { "label": "menu.git.pull", "command": "pull", "terminal": true },
+        { "label": "menu.git.push", "command": "push" },
+        { "label": "menu.git.pull", "command": "pull" },
         "-",
         { "label": "menu.git.branches", "command": "branches", "terminal": true },
         { "label": "menu.git.new-branch", "command": "new-branch", "args": "[name]", "terminal": true },
@@ -420,7 +425,16 @@
         { "label": "menu.tab.tab-group", "command": "tab-group", "args": "<file> [group]" },
         { "label": "menu.tab.tab-ungroup", "command": "tab-ungroup", "args": "<file>" },
         { "label": "menu.tab.tab-mark", "command": "tab-mark", "args": "<file>" },
-        { "label": "menu.tab.tab-open-as", "command": "tab-open-as", "args": "<file> <text|notebook>" }
+        { "label": "menu.tab.tab-open-as", "command": "tab-open-as", "args": "<file> <text|notebook>" },
+        { "label": "menu.tab.notebook-run", "command": "notebook-run", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-debug", "command": "notebook-debug", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-retype", "command": "notebook-retype", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-show-all", "command": "notebook-show-all", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-up", "command": "notebook-up", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-down", "command": "notebook-down", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-clear", "command": "notebook-clear", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-delete", "command": "notebook-delete", "args": "[file]", "hidden": true },
+        { "label": "menu.tab.notebook-kernel", "command": "notebook-kernel", "args": "<kernel>", "hidden": true }
       ]
     },
     {
@@ -471,12 +485,18 @@
         { "label": "menu.panels.output-copy", "command": "output-copy", "input": "menu.panels.output-copy.input", "hint": "menu.panels.output-copy.hint" },
         { "label": "menu.panels.output-copy-all", "command": "output-copy-all", "args": "[job]" },
         { "label": "menu.panels.output-select-all", "command": "output-select-all" },
-        { "label": "menu.panels.terminal-copy", "command": "terminal-copy" },
-        { "label": "menu.panels.terminal-paste", "command": "terminal-paste", "args": "[text]" },
+        { "label": "menu.panels.terminal-copy", "command": "terminal-copy", "keys": "Ctrl+Shift+C", "needs": "terminal-chosen" },
+        { "label": "menu.panels.terminal-paste", "command": "terminal-paste", "keys": "Ctrl+Shift+V", "args": "[text]" },
         { "label": "menu.panels.terminal-close", "command": "terminal-close" },
         { "label": "menu.panels.status-show", "command": "status-show", "args": "<item> [on|off]" },
         { "label": "menu.panels.status-move", "command": "status-move", "args": "<item> <left|right>" },
-        { "label": "menu.panels.status-reset", "command": "status-reset" }
+        { "label": "menu.panels.status-reset", "command": "status-reset" },
+        { "label": "changes.commit", "command": "commit" },
+        { "label": "changes.commit-and-push", "command": "commit-push" },
+        { "label": "menu.panels.refresh-changes", "command": "refresh-changes" },
+        { "label": "menu.panels.rollback", "command": "rollback" },
+        { "label": "menu.panels.take-all", "command": "take-all" },
+        { "label": "problems.check-project", "command": "check-project" }
       ]
     },
     {
@@ -495,7 +515,14 @@
         { "label": "menu.services.db-first-rows", "command": "db-first-rows", "args": "<schema> <table> [connection]" },
         { "label": "menu.services.db-copy-name", "command": "db-copy-name", "args": "<name>" },
         { "label": "menu.services.db-read-again", "command": "db-read-again", "args": "[schema [type]]" },
-        { "label": "menu.services.db-choose", "command": "db-choose", "args": "<connection>" },
+        { "label": "menu.services.db-choose", "command": "db-choose", "args": "[connection]" },
+        { "label": "db-pane-act.tool-connect", "command": "db-connect" },
+        { "label": "db-pane-act.tool-new", "command": "db-new" },
+        { "label": "db-pane-act.tool-edit", "command": "db-edit" },
+        { "label": "db-pane-act.tool-read-again", "command": "db-read-connections" },
+        { "label": "db-pane-act.tool-stop", "command": "db-stop" },
+        { "label": "db-pane-act.tool-commit", "command": "db-commit" },
+        { "label": "db-pane-act.tool-roll-back", "command": "db-roll-back" },
         { "label": "menu.services.remote-rejoin", "command": "remote-rejoin" },
         { "label": "menu.services.remote-copy-address", "command": "remote-copy-address" }
       ]
@@ -645,60 +672,53 @@
             { "label": "menu.preferences.sync.undo", "command": "undo", "args": "<import>", "terminal": true }
           ]
         },
-        { "command": "machine", "hidden": true, "machine": true },
-        { "command": "toggle-light-dark-themes", "setting": true, "hidden": true },
-        { "command": "auto-detect-color-scheme", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "theme", "hidden": true, "items": [
-            { "command": "dark", "args": "<theme>", "setting": true },
-            { "command": "light", "args": "<theme>", "setting": true }
+        { "label": "menu.preferences.machine", "command": "machine", "hidden": true, "machine": true },
+        { "label": "menu.view.toggle-light-dark-themes", "command": "toggle-light-dark-themes", "setting": true, "hidden": true },
+        { "label": "menu.view.auto-detect-color-scheme", "command": "auto-detect-color-scheme", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.preferences.theme-choose", "command": "theme", "hidden": true, "items": [
+            { "label": "menu.preferences.theme.dark", "command": "dark", "args": "<theme>", "setting": true },
+            { "label": "menu.preferences.theme.light", "command": "light", "args": "<theme>", "setting": true }
           ]
         },
-        { "command": "crumbs", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "column", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "sticky", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "brackets", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "autosave", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "format-on-save", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "panes", "hidden": true, "items": [
-            { "command": "auto", "args": "[on|off]", "setting": true }
+        { "label": "menu.view.breadcrumbs", "command": "breadcrumbs", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.selection.column-mode", "command": "column-mode", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.sticky-scroll", "command": "sticky", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.file.auto-save", "command": "autosave", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.file.format-on-save", "command": "format-on-save", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.preferences.panes", "command": "panes", "hidden": true, "items": [
+            { "label": "menu.preferences.panes.auto", "command": "auto", "args": "[on|off]", "setting": true }
           ]
         },
-        { "command": "plugins", "hidden": true, "items": [
-            { "command": "off", "setting": true },
-            { "command": "allowed", "setting": true, "reader": true },
-            { "command": "catalog", "setting": true }
+        { "label": "menu.edit.macros", "command": "macro", "setting": true, "each": true, "hidden": true },
+        { "label": "menu.view.rulers", "command": "margin", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.render-whitespace", "command": "render-whitespace", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.hide-comments", "command": "hide-comments", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.past-ends", "command": "past-ends", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "diff-view.ignore-whitespace", "command": "diff-space", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "diff-view.compare-structure", "command": "diff-structure", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.memory-budget", "command": "memory-budget", "setting": true, "machine": true, "hidden": true },
+        { "label": "menu.view.smooth-scroll", "command": "smooth-scroll", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.toolbar", "command": "toolbar", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.strip-edge", "command": "strip-edge", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.side-tabs", "command": "side-tabs", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.focus-follows", "command": "focus-follows", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.flick-scroll", "command": "flick-scroll", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.bracket-pairs", "command": "bracket-pairs", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.type-hints", "command": "type-hints", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.parameter-hints", "command": "parameter-hints", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.edit.shape-search", "command": "shape-search", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.view.checkers", "command": "checkers", "setting": true, "reader": true, "hidden": true },
+        { "label": "menu.file.environment", "command": "environment", "setting": true, "each": true, "machine": true, "reader": true, "hidden": true },
+        { "label": "menu.edit.formatting.continuation", "command": "continuation", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.edit.formatting.operator-next-line", "command": "operator-next-line", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.edit.formatting.doc-margin", "command": "doc-margin", "args": "[on|off]", "setting": true, "hidden": true },
+        { "label": "menu.run.tests", "command": "tests", "hidden": true, "items": [
+            { "label": "tests.parallel", "command": "parallel", "args": "[on|off]", "setting": true }
           ]
         },
-        { "command": "macros", "setting": true, "hidden": true },
-        { "command": "margin", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "render-whitespace", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "comments-hidden", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "past-ends", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "diff-space", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "diff-structure", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "memory-budget", "setting": true, "machine": true, "hidden": true },
-        { "command": "smooth-scroll", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "toolbar", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "strip-edge", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "side-tabs", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "focus-follows", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "flick-scroll", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "bracket-pairs", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "type-hints", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "parameter-hints", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "shape-search", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "checkers", "setting": true, "reader": true, "hidden": true },
-        { "command": "environment", "setting": true, "each": true, "machine": true, "reader": true, "hidden": true },
-        { "command": "continuation", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "operator-next-line", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "doc-margin", "args": "[on|off]", "setting": true, "hidden": true },
-        { "command": "tests", "hidden": true, "items": [
-            { "command": "parallel", "args": "[on|off]", "setting": true }
-          ]
-        },
-        { "command": "system-title", "args": "[on|off]", "setting": true, "reader": true, "hidden": true },
-        { "command": "signing", "setting": true, "each": true, "machine": true, "reader": true, "hidden": true },
-        { "command": "network", "setting": true, "reader": true, "hidden": true }
+        { "label": "menu.view.system-title", "command": "system-title", "args": "[on|off]", "setting": true, "reader": true, "hidden": true },
+        { "label": "menu.preferences.signing", "command": "signing", "setting": true, "each": true, "machine": true, "reader": true, "hidden": true },
+        { "label": "menu.help.network", "command": "network", "setting": true, "reader": true, "hidden": true }
       ]
     },
     {
@@ -707,6 +727,7 @@
         { "label": "menu.help.keys", "command": "keys", "console": true },
         { "label": "menu.help.ask", "command": "ask", "args": "[--error] <title> <body> <button> [<button>...]", "hidden": true },
         { "label": "menu.help.pointer", "command": "pointer", "args": "[--as <name>] <x y|press|release|click [left|middle|right]|drag x y [x y ...]|wheel up|down [notches]|off>", "hidden": true },
+        { "label": "menu.help.raw", "command": "raw", "args": "<on|off|lock|free|read>", "hidden": true },
         { "label": "menu.help.telemetry", "command": "telemetry", "args": "on|off", "hidden": true },
         "-",
         { "label": "menu.help.report-issue", "command": "report-issue", "args": "[library|cli|ui|unknown] [title]", "console": true },

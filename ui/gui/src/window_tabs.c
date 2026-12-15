@@ -790,12 +790,14 @@ void window_menus_fill(const char *name)
         {
             if (!g_gui_tools[at].menu)
             {
-                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = cli_message(g_gui_tools[at].label),
-                                                                    .command = "pane-open",
-                                                                    .keys = g_gui_tools[at].keys,
-                                                                    .args = g_gui_tools[at].name,
-                                                                    .needs = "",
-                                                                    .checks = "tool-shown"}});
+                cli_menus_own_row(
+                    &(CliMenusCfg){.item = &(CliItem){.label = cli_message(g_gui_tools[at].label),
+                                                      .command = "pane-open",
+                                                      .keys = EMBED_CALL(window_command_keys, GuiWindowCtx,
+                                                                         .name = g_gui_tools[at].command),
+                                                      .args = g_gui_tools[at].name,
+                                                      .needs = "",
+                                                      .checks = "tool-shown"}});
             }
         }
         return;
@@ -926,8 +928,9 @@ void window_reader_bar_follow(const GuiWindowCtx *args)
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. Else it is off
-// where the reader can never choose it
+// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. A step of the
+// Debug pane's bar is off where the bar has it off. Start of the Run menu is off with no job chosen, and its Stop with
+// no displayed run that goes on. Else it is off where the reader can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
@@ -952,8 +955,21 @@ int window_item_disabled(const CliItem *item)
     const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int displayed_changed =
         (displayed != NULL) && EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = displayed);
-    return never || (needs_editor && (count == 0u)) || (needs_tabs && (count == 0u)) ||
-           (needs_others && (count < 2u)) ||
+    // a step of the Debug pane's bar is off where the bar has it off
+    CliDebugBarItem step;
+    const unsigned int step_at = EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = item->command);
+    const int step_off = (step_at < CLI_DEBUG_STEPS) &&
+                         EMBED_CALL(cli_debug_pane_bar.item, CliDebugPaneBarCfg, .at = step_at, .item = &step) &&
+                         !step.enabled;
+    // the Run menu's Start needs a chosen job, and its Stop a displayed run that goes on
+    const int needs_job = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "job");
+    const int needs_live = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "live");
+    const int job_off = needs_job && (EMBED_CALL(cli_job_runs_run.chosen, CliJobRunsRunCfg,
+                                                 .root = cli_command_line_root())[0] == '\0');
+    const int live_off =
+        needs_live && !EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = cli_command_line_root());
+    return never || step_off || job_off || live_off || (needs_editor && (count == 0u)) ||
+           (needs_tabs && (count == 0u)) || (needs_others && (count < 2u)) ||
            (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||
            (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed) ||
            (needs_language && !EMBED_CALL(window_displayed_language, GuiWindowCtx, .name = needs));

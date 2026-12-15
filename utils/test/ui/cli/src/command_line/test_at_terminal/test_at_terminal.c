@@ -129,11 +129,13 @@ void tearDown(void)
 
 void test_gits_tests_and_transferred_settings_commands_run_at_the_terminal(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "push"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "branch-checkout"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "stash-drop"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "test-run"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "sync.undo"));
+    // the Changes and Testing panes' commands run in the window, in the pane
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "push"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "run-tests"));
 }
 
 void test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build(void)
