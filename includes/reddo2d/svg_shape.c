@@ -1,0 +1,134 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// svg_shape.c: the shapes of an SVG document. A step of the walk at an element that draws reads the numbers of its
+// shape, in the units of the element. Then it puts the shape in the table of shapes. A size of 0 draws nothing, and a
+// size below 0 is a refusal (svg_element.c)
+#include "../arith/arith.h"
+#include "svg_internal.h"
+// The numbers of a rect: x, y, width and height, then the radii of its corners. A radius that the rect does not give
+// takes the other, and each takes half its side at most. `drawn` takes 0 for a side of 0
+static unsigned int element_rect(const SvgStep *step, float *numbers, unsigned int *drawn)
+{
+    const float across = step->top->viewport_width;
+    const float down = step->top->viewport_height;
+    unsigned int rx_found = 0u;
+    unsigned int ry_found = 0u;
+    unsigned int answer = svg_step_length(step, "x", across, &numbers[0], NULL);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "rx", across, &numbers[4], &rx_found) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "ry", down, &numbers[5], &ry_found) : answer;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    numbers[4] = ((rx_found == 0u) && (ry_found == 1u)) ? numbers[5] : numbers[4];
+    numbers[5] = ((ry_found == 0u) && (rx_found == 1u)) ? numbers[4] : numbers[5];
+    numbers[4] = (numbers[4] > (numbers[2] / 2.0f)) ? (numbers[2] / 2.0f) : numbers[4];
+    numbers[5] = (numbers[5] > (numbers[3] / 2.0f)) ? (numbers[3] / 2.0f) : numbers[5];
+    *drawn = ((numbers[2] > 0.0f) && (numbers[3] > 0.0f)) ? 1u : 0u;
+    step->walk->refused_at = step->element->at;
+    return ((numbers[2] < 0.0f) || (numbers[3] < 0.0f) || (numbers[4] < 0.0f) || (numbers[5] < 0.0f)) ? REDDO2D_RANGE
+                                                                                                      : REDDO2D_READ;
+}
+
+// The numbers of a circle, cx, cy and r, or of an ellipse, cx, cy, rx and ry. A radius of an ellipse that it does not
+// give takes the other. The r of a circle is of the diagonal of the viewport. `drawn` takes 0 for a radius of 0
+static unsigned int element_round(const SvgStep *step, unsigned int kind, float *numbers, unsigned int *drawn)
+{
+    const float across = step->top->viewport_width;
+    const float down = step->top->viewport_height;
+    const float diagonal = (float)arith_root((double)((across * across) + (down * down)) / 2.0);
+    const unsigned int circle = kind == REDDO2D_SVG_CIRCLE;
+    unsigned int rx_found = 0u;
+    unsigned int ry_found = 0u;
+    unsigned int answer = svg_step_length(step, "cx", across, &numbers[0], NULL);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "cy", down, &numbers[1], NULL) : answer;
+    answer = ((answer == REDDO2D_READ) && circle) ? svg_step_length(step, "r", diagonal, &numbers[2], NULL) : answer;
+    answer =
+        ((answer == REDDO2D_READ) && !circle) ? svg_step_length(step, "rx", across, &numbers[2], &rx_found) : answer;
+    answer = ((answer == REDDO2D_READ) && !circle) ? svg_step_length(step, "ry", down, &numbers[3], &ry_found) : answer;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    numbers[2] = ((rx_found == 0u) && (ry_found == 1u)) ? numbers[3] : numbers[2];
+    numbers[3] = ((ry_found == 0u) && (rx_found == 1u)) ? numbers[2] : numbers[3];
+    *drawn = ((numbers[2] > 0.0f) && ((circle == 1u) || (numbers[3] > 0.0f))) ? 1u : 0u;
+    step->walk->refused_at = step->element->at;
+    return ((numbers[2] < 0.0f) || (numbers[3] < 0.0f)) ? REDDO2D_RANGE : REDDO2D_READ;
+}
+
+unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
+{
+    SvgWalk *const walk = step->walk;
+    const float across = step->top->viewport_width;
+    const float down = step->top->viewport_height;
+    float numbers[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    unsigned int drawn = 1u;
+    unsigned int answer = REDDO2D_READ;
+    const char *const data_name = (kind == REDDO2D_SVG_PATH)                                          ? "d"
+                                  : ((kind == REDDO2D_SVG_POLYLINE) || (kind == REDDO2D_SVG_POLYGON)) ? "points"
+                                                                                                      : "href";
+    const SvgAttribute plain = svg_attribute(walk->xml, walk->node, data_name);
+    const SvgAttribute data = ((kind == REDDO2D_SVG_IMAGE) && (plain.found == 0u))
+                                  ? svg_attribute(walk->xml, walk->node, "xlink:href")
+                                  : plain;
+    switch (kind)
+    {
+    case REDDO2D_SVG_RECT:
+        answer = element_rect(step, numbers, &drawn);
+        break;
+    case REDDO2D_SVG_CIRCLE:
+    case REDDO2D_SVG_ELLIPSE:
+        answer = element_round(step, kind, numbers, &drawn);
+        break;
+    case REDDO2D_SVG_LINE:
+        answer = svg_step_length(step, "x1", across, &numbers[0], NULL);
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y1", down, &numbers[1], NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "x2", across, &numbers[2], NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y2", down, &numbers[3], NULL) : answer;
+        break;
+    case REDDO2D_SVG_IMAGE:
+        answer = svg_step_length(step, "x", across, &numbers[0], NULL);
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], NULL) : answer;
+        walk->refused_at = (answer == REDDO2D_READ) ? step->element->at : walk->refused_at;
+        answer = ((answer == REDDO2D_READ) && ((numbers[2] < 0.0f) || (numbers[3] < 0.0f))) ? REDDO2D_RANGE : answer;
+        drawn = (svg_trimmed(walk->xml->text, data.value).length != 0u) ? 1u : 0u;
+        break;
+    case REDDO2D_SVG_TEXT:
+        break;
+    default:
+        drawn = (svg_trimmed(walk->xml->text, data.value).length != 0u) ? 1u : 0u;
+        break;
+    }
+    const unsigned int room = (walk->store == 1u) ? walk->document->shapes_room : REDDO2D_SHAPES;
+    if ((answer != REDDO2D_READ) || (drawn == 0u))
+    {
+        return answer;
+    }
+    walk->refused_at = step->element->at;
+    if (walk->shapes_count >= room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    if (walk->store == 1u)
+    {
+        Reddo2dSvgShape *const shape = &walk->document->shapes[walk->shapes_count];
+        shape->kind = kind;
+        shape->node = walk->node;
+        shape->group = step->open->group;
+        shape->transform = step->open->transform;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = sizeof(numbers));
+        shape->data = (kind == REDDO2D_SVG_TEXT) ? (Reddo2dXmlPiece){.at = 0u, .length = 0u}
+                                                 : svg_trimmed(walk->xml->text, data.value);
+        shape->viewport_width = across;
+        shape->viewport_height = down;
+        shape->style = step->open->style;
+    }
+    walk->shapes_count += 1u;
+    return REDDO2D_READ;
+}

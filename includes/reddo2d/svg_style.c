@@ -94,8 +94,7 @@ static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"visibility", STYLE_WORD, 1u, STYLE_FIELD(visible), STYLE_WORDS(s_visible)},
 };
 
-// the first style of each property, as SVG gives it
-static const Reddo2dSvgStyle s_first = {
+const Reddo2dSvgStyle g_svg_style_first = {
     .fill = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
     .stroke = {.kind = REDDO2D_SVG_PAINT_NONE},
     .stop_color = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
@@ -127,13 +126,7 @@ static const StyleProperty *style_property_found(const char *text, Reddo2dXmlPie
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const char *const row = s_properties[middle].name;
-        const unsigned int row_length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row, .cap = 32u);
-        const unsigned int shorter = (row_length < name.length) ? row_length : name.length;
-        // the order of two names is -1, 0 or 1, which an int holds
-        const int bytes = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = row, .other = text + name.at, .bytes = shorter);
-        const int order =
-            (bytes != 0) ? bytes : ((row_length < name.length) ? -1 : ((row_length > name.length) ? 1 : 0));
+        const int order = svg_order(s_properties[middle].name, text, name);
         if (order == 0)
         {
             return &s_properties[middle];
@@ -335,19 +328,18 @@ static unsigned int style_declarations_set(SvgStyleCtx *set, Reddo2dXmlPiece dec
     return REDDO2D_READ;
 }
 
-// The style of the element `node` after the cascade, from the style of its parent. The answer is REDDO2D_READ, or a
-// refusal with `refused_at` at it
-static unsigned int style_element_set(SvgStyleCtx *set, const Reddo2dSvgStyleCfg *args, unsigned int node)
+unsigned int svg_element_styled(SvgStyleCtx *set)
 {
-    const Reddo2dXml *const xml = args->xml_read;
-    const Reddo2dXmlNode *const element = &xml->nodes[node];
+    const Reddo2dXml *const xml = set->xml;
+    const Reddo2dXmlNode *const element = &xml->nodes[set->node];
+    set->refused_at = element->at;
     *set->style = *set->parent;
     for (unsigned int at = 0u; at < STYLE_PROPERTIES; at += 1u)
     {
         if (!s_properties[at].inherits)
         {
             style_field_put(set->style, s_properties[at].offset,
-                            (const unsigned char *)&s_first + s_properties[at].offset, s_properties[at].size);
+                            (const unsigned char *)&g_svg_style_first + s_properties[at].offset, s_properties[at].size);
         }
     }
     unsigned int answer = REDDO2D_READ;
@@ -356,14 +348,14 @@ static unsigned int style_element_set(SvgStyleCtx *set, const Reddo2dSvgStyleCfg
     {
         answer = style_named_set(set, xml->attributes[at].name, xml->attributes[at].value);
     }
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < args->rules_count); at += 1u)
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < set->rules_count); at += 1u)
     {
-        answer = svg_rule_matches(xml, &args->rules_read[at], node)
-                     ? style_declarations_set(set, args->rules_read[at].declarations)
+        answer = svg_rule_matches(xml, &set->rules[at], set->node)
+                     ? style_declarations_set(set, set->rules[at].declarations)
                      : REDDO2D_READ;
     }
     const unsigned int style_attribute =
-        EMBED_CALL(reddo2d_xml_attribute, Reddo2dXmlCfg, .xml_read = xml, .node = node, .name = "style");
+        EMBED_CALL(reddo2d_xml_attribute, Reddo2dXmlCfg, .xml_read = xml, .node = set->node, .name = "style");
     if ((answer == REDDO2D_READ) && (style_attribute != REDDO2D_NONE))
     {
         answer = style_declarations_set(set, xml->attributes[style_attribute].value);
@@ -378,16 +370,18 @@ unsigned int reddo2d_svg_styled(const Reddo2dSvgStyleCfg *args)
     {
         const unsigned int parent = xml->nodes[node].parent;
         SvgStyleCtx set = {.xml = xml,
+                           .rules = args->rules_read,
+                           .rules_count = args->rules_count,
+                           .node = node,
                            .style = &args->styles[node],
-                           .parent = (parent == REDDO2D_NONE) ? &s_first : &args->styles[parent],
-                           .reference = args->reference,
-                           .refused_at = xml->nodes[node].at};
+                           .parent = (parent == REDDO2D_NONE) ? &g_svg_style_first : &args->styles[parent],
+                           .reference = args->reference};
         if (xml->nodes[node].kind == REDDO2D_XML_TEXT)
         {
             *set.style = *set.parent;
             continue;
         }
-        const unsigned int answer = style_element_set(&set, args, node);
+        const unsigned int answer = svg_element_styled(&set);
         if (answer != REDDO2D_READ)
         {
             if (args->line_out != NULL)

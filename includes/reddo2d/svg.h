@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg.h: the art of reddo2d as SVG. The read of the XML gives the elements (xml.h). This header gives the read of the
 // values of their attributes and of their style: colors, paints, transforms, lists of numbers, and lengths. It also
-// gives the cascade of the style of each element.
+// gives the cascade of the style of each element, and the document: the shapes that draw, and their groups by name.
 //
 // A value is a piece of the text of the file, which the caller holds. The byte after a piece must be a byte that no
 // number holds, as a quote, a `;` or a `}` is. A read refuses a number that runs past its piece (svg_color.c,
-// svg_value.c, svg_sheet.c, svg_style.c, svg_property.c)
+// svg_value.c, svg_sheet.c, svg_style.c, svg_property.c, svg_document.c, svg_element.c,
+// svg_shape.c)
 #ifndef REDDO2D_SVG_H
 #define REDDO2D_SVG_H
 #include "../vector/vector.h"
+#include "chain.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
@@ -215,6 +217,145 @@ EMBED_TABLE_STORAGE Reddo2dSvgStyleNs reddo2d_svg_style EMBED_UNUSED = {
     .rules_counted = reddo2d_svg_rules_counted,
     .sheet_read = reddo2d_svg_sheet_read,
     .styled = reddo2d_svg_styled,
+};
+
+// ---- document ----
+
+typedef struct Reddo2dSvgDocumentCfg Reddo2dSvgDocumentCfg;
+
+// The elements inside one another at most in a walk, with the elements of each `use`. Then the `use` elements inside
+// one another at most
+#define REDDO2D_SVG_DEPTH 64u
+#define REDDO2D_SVG_USES 16u
+
+// The size of the top `svg` where it gives no width or height and no viewBox, as CSS gives an object
+#define REDDO2D_SVG_WIDTH 300.0f
+#define REDDO2D_SVG_HEIGHT 150.0f
+
+// the kinds of a shape: the elements that draw
+#define REDDO2D_SVG_PATH 0u
+#define REDDO2D_SVG_RECT 1u
+#define REDDO2D_SVG_CIRCLE 2u
+#define REDDO2D_SVG_ELLIPSE 3u
+#define REDDO2D_SVG_LINE 4u
+#define REDDO2D_SVG_POLYLINE 5u
+#define REDDO2D_SVG_POLYGON 6u
+#define REDDO2D_SVG_TEXT 7u
+#define REDDO2D_SVG_IMAGE 8u
+
+// A shape of the document, in the order that it draws. It holds its kind, its element, and its group, REDDO2D_NONE
+// for none. Its transform takes its units to the pixels of the top `svg`. Its numbers are in units:
+// - a rect: x, y, width, height, rx and ry, each corner radius at half the side at most.
+// - a circle: cx, cy and r. An ellipse: cx, cy, rx and ry. A line: x1, y1, x2 and y2.
+// - an image: x, y, width and height. A text: nothing, as its runs hold their own places.
+//
+// `data` is the `d` of a path, the `points` of a polyline or a polygon, or the href of an image. Last come the size of
+// the viewport round the shape, and its style after the cascade
+typedef struct
+{
+    unsigned int kind;
+    unsigned int node;
+    unsigned int group;
+    VectorTransform transform;
+    float numbers[6];
+    Reddo2dXmlPiece data;
+    float viewport_width;
+    float viewport_height;
+    Reddo2dSvgStyle style;
+} Reddo2dSvgShape;
+
+// A group: an element that draws, with an id. Its name is the chain of the ids of its groups, top first, then its own
+// id. Its shapes are the run of shapes from `first_shape`. Its parent is a group, REDDO2D_NONE for none
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int node;
+    unsigned int parent;
+    unsigned int first_shape;
+    unsigned int shapes;
+} Reddo2dSvgGroup;
+
+// an id of an element of the file: its bytes in the text of the file, its length, and its element
+typedef struct
+{
+    const char *id;
+    unsigned int length;
+    unsigned int node;
+} Reddo2dSvgId;
+
+// A document as the read gives it. It holds the file, and the size in pixels of the top `svg`. Then its shapes and its
+// groups, and the names of its groups in their order. Last come the ids of the file in their order. Each table is the
+// caller's, with its count and its room. The names have the room of the groups
+typedef struct
+{
+    const Reddo2dXml *xml;
+    float width;
+    float height;
+    Reddo2dSvgShape *shapes;
+    unsigned int shapes_count;
+    unsigned int shapes_room;
+    Reddo2dSvgGroup *groups;
+    unsigned int groups_count;
+    unsigned int groups_room;
+    Reddo2dNameKey *names;
+    Reddo2dSvgId *ids;
+    unsigned int ids_count;
+    unsigned int ids_room;
+} Reddo2dSvgDocument;
+
+// The shapes, the groups and the ids that a read of `xml_read` gives, into `shapes_out`, `groups_out` and `ids_out`.
+// The call walks the elements as the read does, with cells from `owner` that it gives back. The answer is the answer
+// that the read gives.
+//
+// The read fills the tables of `document` and puts the names and the ids in their order. The walk goes from the top
+// `svg` in the order of the file, and takes the style of each element through the sheet's `rules_read`. A `use` draws
+// the element that it names, with the `use` as its parent. A `symbol` draws only through a `use`, and a `switch` draws
+// its first child that SVG can draw.
+//
+// Each element that does not draw, as `defs` is, goes by with its children. So does an element with `display: none`.
+// The answer is REDDO2D_READ, or a refusal at the line in `line_out`:
+// - REDDO2D_UNKNOWN for a top element that is not `svg`, or an href that is not of the form #id.
+// - REDDO2D_NAME_UNKNOWN for an href that names no element, and REDDO2D_TWICE for an id or a name that comes twice.
+// - REDDO2D_RANGE past REDDO2D_SVG_DEPTH or REDDO2D_SVG_USES, or for a `use` inside what it names.
+// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, and REDDO2D_TABLE_FULL past a room or REDDO2D_SHAPES.
+// - the refusal of a value, as the style and the values give it, and REDDO2D_NO_CELL where the pool has no cell.
+unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args);
+unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args);
+// The group of `document_read` whose name is `name`, by a binary search, REDDO2D_NONE where none has it. Then the
+// element whose id is the `length` bytes at `id`, REDDO2D_NONE where none has it
+unsigned int reddo2d_svg_document_group(const Reddo2dSvgDocumentCfg *args);
+unsigned int reddo2d_svg_document_id(const Reddo2dSvgDocumentCfg *args);
+
+struct Reddo2dSvgDocumentCfg
+{
+    const Reddo2dXml *xml_read;
+    const Reddo2dSvgRule *rules_read;
+    unsigned int rules_count;
+    Reddo2dSvgDocument *document;
+    const Reddo2dSvgDocument *document_read;
+    unsigned int *shapes_out;
+    unsigned int *groups_out;
+    unsigned int *ids_out;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    const char *name;
+    const char *id;
+    unsigned int length;
+};
+
+typedef struct
+{
+    unsigned int (*counted)(const Reddo2dSvgDocumentCfg *args);
+    unsigned int (*read)(const Reddo2dSvgDocumentCfg *args);
+    unsigned int (*group)(const Reddo2dSvgDocumentCfg *args);
+    unsigned int (*id)(const Reddo2dSvgDocumentCfg *args);
+} Reddo2dSvgDocumentNs;
+EMBED_TABLE_LAYOUT(Reddo2dSvgDocumentNs, counted, read, group, id);
+EMBED_TABLE_STORAGE Reddo2dSvgDocumentNs reddo2d_svg_document EMBED_UNUSED = {
+    .counted = reddo2d_svg_document_counted,
+    .read = reddo2d_svg_document_read,
+    .group = reddo2d_svg_document_group,
+    .id = reddo2d_svg_document_id,
 };
 
 #endif
