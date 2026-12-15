@@ -592,3 +592,48 @@ The same program then takes a fixed image out of every frame before its terms, p
 |---|---|---|---|
 | the static pixels' fixed pattern (DSNU), no terms | HeLa, 92 frames | kcr 45,787,049 bytes on the frames and 88,423 on the image: 45,875,472 against 45,650,810 | refuted: 224,662 bytes over. A static mean over 92 frames still holds a share of the noise |
 | each pixel's mean image, no terms | the same | kcr 45,784,916 bytes on the frames and 238,748 on the image: 46,023,664 | refuted: 372,854 bytes over. The mean holds the cells that move, and each frame takes it out where they are not |
+
+## 2026-12-15
+
+## The camera cut on nine sets beyond microscopy (arto, R6 and R8)
+
+The sets come from public sources with their SHA-256 sums (`compress_bench/corpus/fetch_corpus.sh`). The CCD set is Zenodo 3245296 (CC BY 4.0): bias, dark, flat and light frames of one thermoelectric camera. Raw HST ACS, JWST NIRCam, Keck LRIS and SDSS frames come from AstroCompress (MIT). The CT set is Zenodo 18225140 (CC0), one series of 107 slices. Each set is one stack of 16-bit lanes, the files in turn.
+
+| set | lanes | raw bytes | kcr bytes | encode | decode |
+|---|---|---|---|---|---|
+| ccd_bias | 4109 x 4096 x 10 | 336,609,280 | 110,096,395 | 35.36 s | 35.28 s |
+| ccd_dark | 4109 x 4096 x 10 | 336,609,280 | 113,426,247 | 36.84 s | 36.00 s |
+| ccd_flat | 4109 x 4096 x 10 | 336,609,280 | 206,914,467 | 57.83 s | 58.04 s |
+| ccd_light | 4109 x 4096 x 2 | 67,321,856 | 25,388,274 | 7.82 s | 7.85 s |
+| hst_acs | 4144 x 2068 x 8 | 137,116,672 | 47,152,752 | 14.57 s | 14.65 s |
+| jwst_nircam | 2048 x 2048 x 12 | 100,663,296 | 70,951,554 | 24.84 s | 24.86 s |
+| keck_lris | 2248 x 2048 x 4 | 36,831,232 | 19,183,025 | 5.48 s | 5.50 s |
+| sdss_cube | 800 x 800 x 10 | 12,800,000 | 3,810,967 | 1.24 s | 1.22 s |
+| ct_torso | 512 x 512 x 107 | 56,098,816 | 15,845,001 | 5.43 s | 5.44 s |
+
+Every decode equals its stack. The cut runs as on HeLa, with two changes. A pixel that leaves the lane wraps modulo 65,536, and the program counts the wraps. The program then adds the terms and the image back to the frames that kcr codes, and every pixel must come back. Each run below passes that check.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| plane, row and column terms | the nine sets | Over kcr's baseline by 82,773 (ccd_bias), 70,219 (ccd_dark), 24,807 (ccd_flat), 56,775 (ccd_light), 69,366 (hst_acs), 30,117 (jwst_nircam), 90,854 (keck_lris), 4,877 (sdss_cube) and 250,574 (ct_torso) bytes | refuted on every set |
+| the static pixels' fixed pattern (DSNU) | the same | Over by 3,704,104 (ccd_bias), 3,879,318 (ccd_dark), 55,568, 79,118, 27,257, 479,964, 162,116, 103,189 and 16,805 bytes, in the same order | refuted on every set |
+| each pixel's mean image | the same | Over by 5,871,213 (ccd_bias), 4,181,095 (ccd_dark), 11,444,606 (ccd_flat), 9,674,799 (ccd_light), 20,110,402 (hst_acs), 2,851,566 (keck_lris) and 204,946 (sdss_cube) bytes. Under by 24,233,594 on jwst_nircam (46,717,960 against 70,951,554) and by 857,863 on ct_torso (14,987,138 against 15,845,001) | refuted on seven sets; open on two |
+
+The JWST set is an uncalibrated ramp: 2 integrations of 6 groups each, every group a read of the same pixels. Each pixel keeps its reset level through the ramp. The CT slices keep the outline of one body. In both sets one image holds in every frame, and kcr's frames do not take it. A coder that takes it is shorter. The mean image is thus structure (C6).
+
+The open question is the predictor: a prediction from the frame before may take the same bytes without an image paid once.
+
+## FITS read and written back by the engine (R8)
+
+The engine reads FITS now (`includes/formats/fits`, FITS Standard 4.0), and its bridge writes each file back. The side bytes hold the file less its image, its other units whole. The program arto encodes each file and decodes it. Then `cmp` compares the decode with the file.
+
+| file | bytes | arto bytes | encode | decode | settles |
+|---|---|---|---|---|---|
+| ccd Bias C001 | 33,670,080 | 11,249,942 | 7,779 ms | 3,977 ms | byte for byte |
+| ccd AutoFlat 001 | 33,670,080 | 21,259,108 | 12,655 ms | 6,405 ms | byte for byte |
+| HST j6la01umq, unit 1 | 34,344,000 | 18,176,833 | 10,831 ms | 2,849 ms | byte for byte. The side bytes hold the other units |
+| JWST nrca1 uncal | 100,716,480 | 45,518,352 | 34,854 ms | 17,304 ms | byte for byte |
+| Keck LR.20051204.41155 | 9,221,760 | 4,909,520 | 3,005 ms | 1,525 ms | byte for byte |
+| SDSS cube | 12,810,240 | 4,182,077 | 2,985 ms | 1,541 ms | byte for byte |
+
+All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passes 74 checks.
