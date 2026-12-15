@@ -227,6 +227,17 @@ For a tile-compressed image it keeps one byte a tile, then the file less every t
 elements. A tile of raw words goes too, since the words are the elements. A tile the coder would not write so, a gzip
 tile or a quantized H-compress tile among them, stays in the side bytes whole. The bridge reads the tiles' descriptors from the rebuilt table and codes each tile again into its place.
 
+A FITS file of two or more images goes into a shard (`.ksh`, `ksh.h`), a lattice for each image. A lift across
+images of other scenes costs bytes and gains none. arto writes the shard through `entry_shard_ingest`. The shard
+holds a crystal for each image in the file's order, then one construction set. That set holds the file less every
+image, with a leaf and a tile record for each image. Each crystal's seal holds the set's roots.
+
+A start tag, the part's kind and its bytes, opens each part, and an end tag stops the shard. The ingest puts each
+crystal on the disk once it checks. The bridge (`fits_shard_begun`, `fits_shard_leaf`, `fits_shard_ended`) writes
+the file one span at a time and checks its CRC-32 over the spans. Both hold one image at a time. `entry_shard_filed`
+reads the shard back, checks each crystal against its seal, and streams the file to the disk. A run keeps each of its
+files whole, and so holds no shard yet.
+
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
 uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks

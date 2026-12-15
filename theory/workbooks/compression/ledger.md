@@ -782,3 +782,36 @@ The corpus has few tile files. `utils/test/includes/formats/fits/fits_tiled_made
 Every Rice, PLIO, lossless H-compress and raw tile comes back from the lattice, the quantized floats among them. The lattice of a quantized float image holds the quantized integers under a float element type, and the stream codes again from those. The scaled H-compress tiles stay whole, since their pixels are not their coefficients. The gzip tiles wait on the deflate recorder. The 32-bit crystals cost more than the 16-bit ones on the same field. The planes split a 32-bit element into two 16-bit words, and the tower codes both.
 
 `fits_read_check` passes 258 checks. They cover every BITPIX, the units of a file, and Rice, PLIO, H-compress and raw tiles with a short last tile. They cover a tile with a foreign byte, random groups, a table, and headers of no data.
+
+## Each image a lattice of its own, in a shard (R8)
+
+A FITS file of many images gave one crystal of its first image. The construction set kept every other image raw. A trial stacked the images of one shape along t, and the tower lifted each chip against the next. On j6la01umq_raw that cost 760,468 bytes over a lattice for each image. Encode time doubled and peak memory rose by 51,248 KB. The trial went back out.
+
+A shard (`.ksh`) now holds such a file. It holds a crystal for each image in the file's order, then one construction set, the file less every image. Each crystal's seal holds the roots of that set. A start tag, the part's kind and its bytes, opens each part, and an end tag stops the shard.
+
+The encoder puts each crystal on the disk once it checks, and so holds one image at a time. The bridge writes the file again one span at a time and checks its CRC-32 over the spans. A decode streams the file to the disk and never holds it whole. A member, `-m`, still gives one crystal of one image.
+
+The table gives the 11 files of the corpus that hold two or more images. Bytes are the crystal and set, or the shard. Peak memory is in kilobytes.
+
+| file | bytes | before | shard | encode ms, before | encode ms, shard | peak, before | peak, shard |
+|---|---|---|---|---|---|---|---|
+| j6la01umq_raw | 34,344,000 | 25,365,158 | 16,401,002 | 5,190 | 10,070 | 134,032 | 124,288 |
+| j6lk02wkq_raw | 34,344,000 | 24,891,314 | 15,485,914 | 4,970 | 9,590 | 133,024 | 121,296 |
+| j6mf10a2q_raw | 34,344,000 | 21,317,238 | 8,266,066 | 3,400 | 6,410 | 125,840 | 108,720 |
+| j6mf19qdq_raw | 34,344,000 | 21,312,682 | 8,252,958 | 3,380 | 6,400 | 125,840 | 108,704 |
+| o4sp040b0_raw | 74,880 | 72,477 | 70,113 | 0 | 10 | 512 | 528 |
+| test0 | 57,600 | 56,749 | 54,169 | 0 | 10 | 512 | 528 |
+| test1 | 57,600 | 56,749 | 54,169 | 0 | 10 | 512 | 528 |
+| ie6d07ujq_wcs | 28,800 | 31,749 | 34,725 | 0 | 10 | 528 | 528 |
+| j94f05bgq_flt | 83,520 | 84,189 | 84,845 | 0 | 20 | 528 | 528 |
+| EUVEngc4151imgx | 4,291,200 | 3,802,628 | 577,100 | 110 | 640 | 15,216 | 8,032 |
+| NICMOSn4hk12010_mos | 1,198,080 | 1,219,632 | 827,996 | 170 | 460 | 5,024 | 4,160 |
+| total | 143,167,680 | 98,210,565 | 50,109,057 | 17,220 | 33,630 | | |
+
+Encode and decode time doubles, since the coder now codes every image and not the first alone. Peak memory falls, since the construction set no longer holds the other images raw.
+
+Two files grow. The images of ie6d07ujq are 32-bit floats, and the coder spends about 11,000 bytes on each 8,192. The images of j94f05bgq are one pixel each, and a crystal's head and seal cost 528 bytes. Both wait on the float coder. The 93 files of one image give the crystal and set they gave before, byte for byte.
+
+Over the 92 files that every codec gives back, the shard build takes 591,763,235 bytes against 639,867,719 before. fpack's best form takes 636,338,880, bzip2 -9 642,130,982, xz -9 662,643,656 and zstd -19 718,842,789. File by file, arto is the smallest on 39 files, up from 37. It loses to xz -9 on 29, to zstd -19 on 19 and to bzip2 -9 on 5.
+
+`fits_read_check` passes 282 checks. The shard case holds a tiled image, a plain image, a table and a plain image in one file. The writer gives the file back whole or a span at a time. An element one off in any image fails, and so does a leaf left out. A tiled image of 4,800 bytes behind one block of table and heap holds the bridge to an image larger than the file after its data.

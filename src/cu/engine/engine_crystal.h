@@ -262,6 +262,26 @@ extern "C"
     // The parent's members of an open view written under `folder`, each name kept inside it
     int entry_parent_filed(const EngineView *view, const char *folder, EngineError *error);
 
+#define ENTRY_SHARD_SUFFIX ".ksh"
+
+    // The count of image units at `source`, into `count`. A shard keeps a crystal of each. The count is 0 where no
+    // shard holds the source's format. A source of two or more goes into a shard (ksh.h). 1, or 0 with the error set
+    int entry_shard_images(const char *source, unsigned long long *count, EngineError *error);
+
+    // 1 where the file at `path` is a shard of crystals, by its type and format and not by its name
+    int entry_is_shard(const char *path);
+
+    // One source of many images ingested into the shard at `ingest->crystal`: a crystal for each image, sealed against
+    // the one construction set that follows them. The call reads each crystal back and rebuilds it against its image
+    // before the next. It writes the parent again from them all and checks it, then reads the shard back from its
+    // file. On 0 the call removes the shard
+    int entry_shard_ingest(const EntryCrystalIngest *ingest);
+
+    // The shard at `shard` read, each crystal checked against its seal and rebuilt, and the parent written again and
+    // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. The record's
+    // root is the root of the crystals' roots. 1, or 0 with the error set
+    int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord *record, EngineError *error);
+
 #ifdef __cplusplus
 }
 #endif

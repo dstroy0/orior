@@ -5,7 +5,8 @@
 //
 // `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>` compresses a source.
 // `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
-// `arto -l <in.kcr>...` reads each crystal's head
+// `arto -l <in.kcr>...` reads each crystal's head. A FITS source of two or more images goes into a shard, <out.ksh>, a
+// crystal for each image and the construction set they share. Each call above takes a .ksh where it takes a .kcr
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/engine_crystal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -74,7 +75,8 @@ static void arto_usage(void)
     arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>\n"
                  "     arto -d [-o <folder>] <in.kcr>\n"
                  "     arto -t <in.kcr>...\n"
-                 "     arto -l <in.kcr>...\n");
+                 "     arto -l <in.kcr>...\n"
+                 "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -190,16 +192,26 @@ static int arto_compress(const ArtoArgs *args)
     char crystal[ENTRY_PATH_CAPACITY];
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
-                                          : arto_suffixed(crystal, sizeof(crystal), source, ENTRY_CRYSTAL_SUFFIX);
-    if (named == 0)
-    {
-        arto_failed(source, "the crystal's path is too long", &error);
-        return 0;
-    }
     if (!entry_is_file(source))
     {
         arto_failed(source, "no such file", &error);
+        return 0;
+    }
+    // A parent of many images goes into a shard, a crystal for each image. A member names one image, and so its
+    // crystal stands alone
+    unsigned long long images = 0ULL;
+    if ((args->member == NULL) && (entry_shard_images(source, &images, &error) == 0))
+    {
+        arto_failed(source, "its images were not counted", &error);
+        return 0;
+    }
+    const int sharded = images >= 2ULL;
+    const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
+                                          : arto_suffixed(crystal, sizeof(crystal), source,
+                                                          sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);
+    if (named == 0)
+    {
+        arto_failed(source, "the crystal's path is too long", &error);
         return 0;
     }
     if (entry_exists(crystal) && (args->force == 0))
@@ -216,7 +228,7 @@ static int arto_compress(const ArtoArgs *args)
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
     const EntryCrystalIngest ingest = {source, args->member, args->axes, args->channel, crystal, &record, &error};
-    if (entry_crystal_ingest(&ingest) == 0)
+    if ((sharded ? entry_shard_ingest(&ingest) : entry_crystal_ingest(&ingest)) == 0)
     {
         entry_directories_remove(crystal, 0, made);
         arto_failed(source, "not compressed", &error);
@@ -226,6 +238,11 @@ static int arto_compress(const ArtoArgs *args)
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, crystal);
     mmgr_line_put(&line, ": ");
+    if (sharded)
+    {
+        mmgr_line_decimal(&line, images, 1u);
+        mmgr_line_put(&line, " crystals, one an image, of ");
+    }
     mmgr_line_decimal(&line, record.crystal_bytes, 1u);
     mmgr_line_put(&line, " bytes of ");
     mmgr_line_decimal(&line, record.raw_bytes, 1u);
@@ -264,6 +281,20 @@ static int arto_decompress(const ArtoArgs *args)
     EngineView view;
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    if (entry_is_shard(crystal))
+    {
+        if (entry_shard_filed(crystal, folder, &record, &error) == 0)
+        {
+            arto_failed(crystal, "its parent was not written from its crystals", &error);
+            return 0;
+        }
+        char said[ARTO_LINE_BYTES];
+        VerbaLinea told = mmgr_line_over(said, sizeof(said));
+        mmgr_line_put(&told, folder);
+        mmgr_line_put(&told, ": the parent written again from every crystal, checked against its CRC-32 and size\n");
+        arto_say(0, &told);
+        return 1;
+    }
     int loaded = 0;
     if (entry_view_opened(crystal, &view, &record, &loaded, &error) == 0)
     {
@@ -304,7 +335,18 @@ static int arto_test(const char *crystal)
     // the members ask for the construction set beside the crystal, and so the check covers the pair
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    if (entry_crystal_loaded(crystal, &head, &volume, &root, &side, &record, &error) == 0)
+    // a shard's crystals share one construction set, and so its check writes the parent again in memory too
+    const int sharded = entry_is_shard(crystal);
+    if (sharded)
+    {
+        if (entry_shard_filed(crystal, NULL, &record, &error) == 0)
+        {
+            arto_failed(crystal, "did not verify against its seals and its parent", &error);
+            return 0;
+        }
+        root = record.root;
+    }
+    else if (entry_crystal_loaded(crystal, &head, &volume, &root, &side, &record, &error) == 0)
     {
         arto_failed(crystal, "did not verify against its seal", &error);
         return 0;
@@ -321,8 +363,71 @@ static int arto_test(const char *crystal)
     return 1;
 }
 
+// a line for each part of the shard at `shard`: each crystal's lanes, bytes and root, then the construction set's bytes
+static int arto_shard_list(const char *shard)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    KrepFileRead read;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    unsigned long long count = 0ULL;
+    int ok = (krep_file_taken(&read, shard) != 0) && (krep_shard_counted(&read, &count, &error) != 0);
+    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count + 1u, sizeof(KrepShardPart),
+                                                                             platform_place_g_program_owner, 0)
+                                    : NULL;
+    ok = ok && (parts != NULL) && (krep_shard_parts(&read, parts, count, &error) != 0);
+    for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
+    {
+        char text[ARTO_LINE_BYTES];
+        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_put(&line, shard);
+        mmgr_line_put(&line, " part ");
+        mmgr_line_decimal(&line, part, 1u);
+        mmgr_line_put(&line, ": ");
+        if (parts[part].kind == KSH_PART_CRYSTAL)
+        {
+            EngineStream head;
+            EngineSeal seal;
+            KrepFileRead crystal = {parts[part].bytes, parts[part].count, 0ULL, 0};
+            ok = krep_crystal_parse(&crystal, &head, &seal, &error) != 0;
+            for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
+            {
+                mmgr_line_decimal(&line, head.extent[axis], 1u);
+                mmgr_line_put(&line, (axis < 3u) ? " x " : "");
+            }
+            mmgr_line_put(&line, " lanes, ");
+            mmgr_line_decimal(&line, parts[part].count, 1u);
+            mmgr_line_put(&line, " bytes of ");
+            mmgr_line_decimal(&line, ok ? (entry_lanes(head.extent) * 2ULL) : 0ULL, 1u);
+            mmgr_line_put(&line, ", root ");
+            entry_signum_text(&line, &seal.roots[ENGINE_SEAL_SAMPLE]);
+            krep_crystal_release(&head);
+            krep_seal_release(&seal);
+        }
+        else
+        {
+            mmgr_line_put(&line, "the construction set, ");
+            mmgr_line_decimal(&line, parts[part].count, 1u);
+            mmgr_line_put(&line, " bytes");
+        }
+        mmgr_line_ch(&line, '\n');
+        arto_say(0, &line);
+    }
+    platform_cell_released(parts, platform_place_g_program_owner);
+    krep_file_given(&read);
+    if (ok == 0)
+    {
+        arto_failed(shard, "its parts did not read", &error);
+    }
+    return ok;
+}
+
 static int arto_list(const char *crystal)
 {
+    if (entry_is_shard(crystal))
+    {
+        return arto_shard_list(crystal);
+    }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     EngineStream head;

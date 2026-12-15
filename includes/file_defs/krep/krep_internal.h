@@ -30,7 +30,7 @@ unsigned long long krep_remaining(const KrepFileRead *crystal);
 int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
                    EngineError *error);
 
-int krep_crystal_head_from(const char *path, KrepFileRead *crystal, EngineStream *stream,
+int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, EngineStream *stream,
                            unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error);
 
 #endif

@@ -15,6 +15,10 @@
 // stays in the side bytes whole. A unit of no data reads as its header, a table as its rows of bytes, and random
 // groups as a row per group.
 //
+// A shard holds a file of many images as a lattice each. One file holds a tiled image, a plain one, a binary table
+// and another plain image. Its side bytes take every image out, and the writer gives the file back from the three
+// slices, whole or a span at a time. An element one off and a leaf left out must not pass.
+//
 //     utils/test/includes/formats/fits/fits_read_check.sh
 #include "../../../../../includes/codecs/hcompress/hcompress.h"
 #include "../../../../../includes/codecs/plio/plio.h"
@@ -26,8 +30,8 @@
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_BLOCK 2880u
-#define CHECK_FILE_BYTES (CHECK_BLOCK * 8u)
-#define CHECK_ELEMENTS_MAX 60u
+#define CHECK_FILE_BYTES (CHECK_BLOCK * 12u)
+#define CHECK_ELEMENTS_MAX 4800u
 
 // one image unit: its element, its axes as the file counts them (NAXIS1 first) and the BZERO card it carries
 typedef struct
@@ -45,23 +49,25 @@ typedef struct
     // 1 where the top bit of each element flips between the stored word and the element
     unsigned int flip;
     EngineElementType type;
+    // 1 where the elements run flat in long runs, which a tile coder packs into far fewer bytes than the image holds
+    unsigned int flat;
 } CheckImage;
 
 static const CheckImage s_images[] = {
-    {"unsigned16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED},
-    {"signed16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED},
-    {"unsigned8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, "1.0", 0u, ENGINE_ELEMENT_UNSIGNED},
-    {"signed8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "-128", NULL, 1u, ENGINE_ELEMENT_SIGNED},
-    {"realzero", 16u, 0u, 3u, {5ULL, 3ULL, 4ULL}, "3.276800000000000E+04", "1.0E0", 1u, ENGINE_ELEMENT_UNSIGNED},
-    {"signed32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED},
-    {"unsigned32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "2147483648", "1", 1u, ENGINE_ELEMENT_UNSIGNED},
-    {"signed64", 64u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED},
-    {"real32", 32u, 1u, 3u, {5ULL, 3ULL, 2ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_FLOAT},
-    {"real64", 64u, 1u, 2u, {4ULL, 3ULL, 0ULL}, "1.5", "0.25", 0u, ENGINE_ELEMENT_FLOAT},
+    {"unsigned16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed16", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"unsigned8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, "1.0", 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "-128", NULL, 1u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"realzero", 16u, 0u, 3u, {5ULL, 3ULL, 4ULL}, "3.276800000000000E+04", "1.0E0", 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"unsigned32", 32u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "2147483648", "1", 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"signed64", 64u, 0u, 2u, {4ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    {"real32", 32u, 1u, 3u, {5ULL, 3ULL, 2ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_FLOAT, 0u},
+    {"real64", 64u, 1u, 2u, {4ULL, 3ULL, 0ULL}, "1.5", "0.25", 0u, ENGINE_ELEMENT_FLOAT, 0u},
     // BSCALE 2 scales the physical values. The stored integers are what the file keeps, and they go in as they are
-    {"scaled", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "0", "2.0", 0u, ENGINE_ELEMENT_SIGNED},
+    {"scaled", 16u, 0u, 2u, {5ULL, 3ULL, 0ULL}, "0", "2.0", 0u, ENGINE_ELEMENT_SIGNED, 0u},
     // a BZERO that is not the half range leaves the sign as stored
-    {"offset8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "100", NULL, 0u, ENGINE_ELEMENT_UNSIGNED}};
+    {"offset8", 8u, 0u, 2u, {4ULL, 3ULL, 0ULL}, "100", NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_at;
@@ -151,7 +157,9 @@ static void check_draw(const CheckImage *image)
     const unsigned long long ends[4] = {0ULL, top - 1ULL, top, mask};
     for (unsigned long long at = 0ULL; at < check_count(image); at += 1ULL)
     {
-        s_words[at] = (at < 4ULL) ? ends[at] : (((at * 0x9E3779B97F4A7C15ULL) + 7919ULL) & mask);
+        s_words[at] = (image->flat != 0u) ? ((at / 400ULL) & 7ULL)
+                      : (at < 4ULL)       ? ends[at]
+                                          : (((at * 0x9E3779B97F4A7C15ULL) + 7919ULL) & mask);
     }
 }
 
@@ -464,15 +472,18 @@ typedef struct
 } CheckTiled;
 
 static const CheckImage s_tiled_images[] = {
-    {"rice16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED},
-    {"plio8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED},
-    {"hcomp16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED}};
+    {"rice16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, "32768", NULL, 1u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"plio8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
+    {"hcomp16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
+    // 4,800 bytes of image from a table and heap of one block: the image outgrows the file after its data
+    {"plio_wide", 8u, 0u, 2u, {800ULL, 6ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 1u}};
 
 static const CheckTiled s_tiled[] = {{"tiled_rice", &s_tiled_images[0], "'RICE_1  '", 0u},
                                      {"tiled_plio", &s_tiled_images[1], "'PLIO_1  '", 0u},
                                      {"tiled_hcomp", &s_tiled_images[2], "'HCOMPRESS_1'", 0u},
                                      {"tiled_foreign", &s_tiled_images[0], "'RICE_1  '", 1u},
-                                     {"tiled_raw", &s_tiled_images[2], "'NOCOMPRESS'", 0u}};
+                                     {"tiled_raw", &s_tiled_images[2], "'NOCOMPRESS'", 0u},
+                                     {"tiled_wide", &s_tiled_images[3], "'PLIO_1  '", 0u}};
 
 #define CHECK_TILE_ROWS 2u
 #define CHECK_TILES 3u
@@ -674,7 +685,8 @@ static void check_groups(const char *folder)
 {
     char path[512];
     // 3 groups of 2 parameters and 5 by 3 elements: 17 words a row
-    static const CheckImage groups = {"groups", 16u, 0u, 2u, {17ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED};
+    static const CheckImage groups = {"groups", 16u, 0u, 2u, {17ULL, 3ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED,
+                                      0u};
     s_at = 0ULL;
     put_card("SIMPLE", "T");
     put_number("BITPIX", 16ULL);
@@ -731,6 +743,149 @@ static void check_headers(const char *folder)
     check_refused("headers", "a member past the last unit is refused", path, "2");
 }
 
+// the slices of the shard case's three images, and the file that a writer of spans hands its sink
+static unsigned char s_slices[3][CHECK_FILE_BYTES];
+static unsigned long long s_slice_bytes[3];
+static unsigned char s_streamed[CHECK_FILE_BYTES];
+static unsigned long long s_streamed_at;
+
+static int check_sink(void *context, const unsigned char *bytes, unsigned long long count)
+{
+    (void)context;
+    if ((s_streamed_at + count) > sizeof(s_streamed))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + s_streamed_at, .src = bytes, .bytes = (size_t)count);
+    s_streamed_at += count;
+    return 1;
+}
+
+static void check_side_release(EngineSideBytes *side)
+{
+    platform_cell_released(side->pixel_at, platform_place_g_program_owner);
+    platform_cell_released(side->pixel_stored, platform_place_g_program_owner);
+    platform_cell_released(side->byte_start, platform_place_g_program_owner);
+    platform_cell_released(side->bytes, platform_place_g_program_owner);
+    platform_cell_released(side->name_start, platform_place_g_program_owner);
+    platform_cell_released(side->names, platform_place_g_program_owner);
+    platform_cell_released(side->member_crc, platform_place_g_program_owner);
+    platform_cell_released(side->member_bytes, platform_place_g_program_owner);
+}
+
+// The writer over the shard's side bytes and its slices: whole into s_rebuilt where `out` is not 0, else a span at a
+// time to the sink. `leaves` of the three slices go in. The file's bytes, or -1
+static long long check_shard_written(const EngineSideBytes *side, unsigned int out, unsigned long long leaves)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    FitsShardWriter writer;
+    s_streamed_at = 0ULL;
+    long ok =
+        fits_shard_begun(&writer, side, (out != 0u) ? s_rebuilt : NULL, sizeof(s_rebuilt), check_sink, NULL, &error);
+    for (unsigned long long leaf = 0ULL; (ok == 0L) && (leaf < leaves); leaf += 1ULL)
+    {
+        ok = fits_shard_leaf(&writer, s_slices[leaf], s_slice_bytes[leaf], &error);
+    }
+    return (ok == 0L) ? fits_shard_ended(&writer, &error) : -1LL;
+}
+
+// A file of a tiled image, a plain image, a binary table and another plain image, a lattice each in a shard
+static void check_shard(const char *folder)
+{
+    char path[512];
+    unsigned long long tile_bytes[CHECK_TILES];
+    put_tiled(&s_tiled[0], tile_bytes);
+    put_image(&s_images[0], 1u);
+    put_card("XTENSION", "'BINTABLE'");
+    put_number("BITPIX", 8ULL);
+    put_number("NAXIS", 2ULL);
+    put_number("NAXIS1", 8ULL);
+    put_number("NAXIS2", 3ULL);
+    put_number("PCOUNT", 0ULL);
+    put_number("GCOUNT", 1ULL);
+    put_number("TFIELDS", 1ULL);
+    put_card("TFORM1", "'8B      '");
+    put_end();
+    for (unsigned int at = 0u; at < 24u; at += 1u)
+    {
+        s_file[s_at] = (unsigned char)(at * 7u);
+        s_at += 1ULL;
+    }
+    put_fill(0u);
+    put_image(&s_images[5], 1u);
+    if (!check_written(folder, "shard", s_at, path, sizeof(path)))
+    {
+        check_line("shard", "the file was not written", 0);
+        return;
+    }
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    unsigned long long places[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long count = 0ULL;
+    const FitsImagesRequest images = {path, &s_tools, places, 4ULL, &count, &error};
+    check_line("shard", "the images are the tiled unit and the two plain ones, the table not",
+               (fits_images(&images) == 0L) && (count == 3ULL) && (places[0] == 1ULL) && (places[1] == 2ULL) &&
+                   (places[2] == 4ULL));
+    if (count != 3ULL)
+    {
+        return;
+    }
+    unsigned int read = 1u;
+    for (unsigned int leaf = 0u; leaf < 3u; leaf += 1u)
+    {
+        char member[2] = {(char)('0' + places[leaf]), '\0'};
+        EngineArrayExtent extent;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+        const EngineDescribeRequest describe = {path, member, &s_tools, &extent, &error};
+        const int described = (fits_describe(&describe) == 0L);
+        // the read asks for every plane, which the describe gives
+        const EngineArrayRead slice = {path, member,          &s_tools,       &extent,
+                                       0ULL, extent.sizes[0], s_slices[leaf], sizeof(s_slices[leaf]),
+                                       NULL, &error};
+        const long long got = described ? fits_read(&slice) : -1LL;
+        s_slice_bytes[leaf] = (got > 0LL) ? (unsigned long long)got : 0ULL;
+        read &= (got > 0LL) ? 1u : 0u;
+    }
+    check_line("shard", "each image reads alone", read);
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    const FitsShardRequest shard = {path, &s_tools, places, 3ULL, &side, &error};
+    // the side bytes: the tiles' kinds, then the file less the tiles the coder gives back and the two plain images
+    const unsigned long long holes =
+        tile_bytes[0] + tile_bytes[1] + tile_bytes[2] + s_slice_bytes[1] + s_slice_bytes[2];
+    const int sided = (read != 0u) && (fits_shard_side(&shard) == 0L);
+    check_line("shard", "the side bytes take every image out, a leaf each, the record on the tiled one",
+               sided && (side.leaves == 3ULL) && (side.member_bytes[0] == s_at) &&
+                   (side.byte_start[3] == (CHECK_TILES + s_at - holes)) &&
+                   (side.pixel_stored[0] == (CHECK_TILES + 1ULL)) && (side.pixel_stored[1] == 0ULL) &&
+                   (side.pixel_stored[2] == 0ULL) && (side.member_crc[0] == zip_crc32(s_file, s_at)));
+    if (!sided)
+    {
+        return;
+    }
+    check_line("shard", "the whole writer gives the file back byte for byte",
+               (check_shard_written(&side, 1u, 3ULL) == (long long)s_at) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = (size_t)s_at) == 0));
+    check_line("shard", "the streaming writer hands the sink the file byte for byte, its CRC-32 checked",
+               (check_shard_written(&side, 0u, 3ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0));
+    // the last element of each plain image, and of the tiled one, which lies in a tile the coder gives back
+    unsigned int caught = 1u;
+    for (unsigned int leaf = 0u; leaf < 3u; leaf += 1u)
+    {
+        s_slices[leaf][s_slice_bytes[leaf] - 1ULL] ^= 0x01u;
+        caught &= (check_shard_written(&side, 0u, 3ULL) < 0LL) ? 1u : 0u;
+        s_slices[leaf][s_slice_bytes[leaf] - 1ULL] ^= 0x01u;
+    }
+    check_line("shard", "an element one off in any image fails the streaming writer's CRC-32", caught);
+    check_line("shard", "a leaf left out fails the writer", check_shard_written(&side, 0u, 2ULL) < 0LL);
+    check_line("shard", "the one-leaf bridge refuses a side of three leaves",
+               fits_member_write(&side, 0ULL, s_slices[0], s_slice_bytes[0], s_rebuilt, sizeof(s_rebuilt), &error) <
+                   0LL);
+    check_side_release(&side);
+}
+
 int program_main(int count, char **words)
 {
     if (count != 2)
@@ -748,6 +903,7 @@ int program_main(int count, char **words)
     check_tiled(words[1]);
     check_groups(words[1]);
     check_headers(words[1]);
+    check_shard(words[1]);
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  fits_read_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);

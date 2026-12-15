@@ -191,6 +191,12 @@ unsigned int fits_tiled(const FitsUnit *unit)
     return fits_tiling(unit, &tiling);
 }
 
+unsigned long long fits_tiled_rows(const FitsUnit *unit)
+{
+    FitsTiling tiling;
+    return fits_tiling(unit, &tiling) ? tiling.rows : 0ULL;
+}
+
 unsigned int fits_tiled_extent(const FitsUnit *unit, EngineArrayExtent *extent, unsigned int *flip)
 {
     FitsTiling tiling;
@@ -757,40 +763,9 @@ static unsigned int fits_holes(const FitsTiling *tiling, const FitsCards *cards,
     return 1u;
 }
 
-// the bytes of `from` into `to` less the holes, which are in file order and start at or after `file_at`; the CRC-32
-// runs over every byte. Gives the bytes written
-static unsigned long long fits_less_holes(const unsigned char *from, unsigned long long file_at,
-                                          unsigned long long bytes, const FitsHole *holes, unsigned long long count,
-                                          unsigned long long *hole, unsigned char *to, unsigned long long *crc)
-{
-    *crc = zip_crc32_continue(*crc, from, bytes);
-    unsigned long long written = 0ULL;
-    unsigned long long at = 0ULL;
-    while (at < bytes)
-    {
-        const unsigned long long position = file_at + at;
-        while ((*hole < count) && ((holes[*hole].offset + holes[*hole].bytes) <= position))
-        {
-            *hole += 1ULL;
-        }
-        const unsigned int inside = (*hole < count) && (holes[*hole].offset <= position);
-        const unsigned long long run_end = inside ? (holes[*hole].offset + holes[*hole].bytes)
-                                                  : ((*hole < count) ? holes[*hole].offset : (file_at + bytes));
-        const unsigned long long run =
-            ((run_end - position) < (bytes - at)) ? (run_end - position) : (bytes - at);
-        if (!inside)
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to + written, .src = from + at, .bytes = (size_t)run);
-            written += run;
-        }
-        at += run;
-    }
-    return written;
-}
-
-long long fits_tiled_read(const FitsSource *source, const FitsUnit *unit, const EngineArrayExtent *extent,
-                          unsigned int flip, unsigned char *out, unsigned long long capacity, EngineSideBytes *side,
-                          EngineError *error)
+long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, const EngineArrayExtent *extent,
+                             unsigned int flip, unsigned char *out, unsigned long long capacity, unsigned char *kinds,
+                             FitsRegion *holes, unsigned long long *count, EngineError *error)
 {
     FitsTiling tiling;
     unsigned long long image_bytes = 0ULL;
@@ -805,100 +780,68 @@ long long fits_tiled_read(const FitsSource *source, const FitsUnit *unit, const 
     unsigned char *const data = (unsigned char *)platform_cell_taken(unit->data_bytes + 1ULL,
                                                                      platform_place_g_program_owner,
                                                                      PLATFORM_TIER_TEMPORARY);
-    unsigned char *const kinds = (unsigned char *)platform_cell_taken(tiling.rows + 1ULL,
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY);
+    // the kinds go to the caller's record where it keeps one, else to a cell of this read
+    unsigned char *const own =
+        (kinds == NULL) ? (unsigned char *)platform_cell_taken(tiling.rows + 1ULL, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    unsigned char *const record = (kinds != NULL) ? kinds : own;
     FitsTileScratch scratch;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
-    unsigned int ok = FITS_CHECK((data != NULL) && (kinds != NULL), &data, error, ENGINE_ERROR_RESOURCE) &&
-                      fits_scratch_taken(&tiling, &scratch, error) &&
-                      FITS_CHECK(fits_fetch(source, unit->data_at, unit->data_bytes, data), unit, error,
-                                 ENGINE_ERROR_RESOURCE);
+    unsigned int ok =
+        FITS_CHECK((data != NULL) && (record != NULL), &data, error, ENGINE_ERROR_RESOURCE) &&
+        fits_scratch_taken(&tiling, &scratch, error) &&
+        FITS_CHECK(fits_fetch(source, unit->data_at, unit->data_bytes, data), unit, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long row = 0ULL; ok && (row < tiling.rows); row += 1ULL)
     {
-        ok = FITS_CHECK(fits_tile_decoded(&tiling, cards, data, row, flip, &scratch, out, &kinds[row]), &row, error,
+        ok = FITS_CHECK(fits_tile_decoded(&tiling, cards, data, row, flip, &scratch, out, &record[row]), &row, error,
                         ENGINE_ERROR_REQUEST);
     }
     fits_scratch_release(&scratch);
-    if (ok && (side != NULL))
+    if (ok && (holes != NULL))
     {
-        FitsHole *const holes = (FitsHole *)platform_cell_taken((2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL,
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_TEMPORARY);
-        unsigned long long count = 0ULL;
+        FitsHole *const found = (FitsHole *)platform_cell_taken(
+            (2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned long long total = 0ULL;
-        const unsigned long long file_heap_at = unit->data_at + tiling.heap_at;
-        ok = FITS_CHECK(holes != NULL, &holes, error, ENGINE_ERROR_RESOURCE) &&
-             FITS_CHECK(fits_holes(&tiling, cards, data, kinds, file_heap_at, holes, holes + tiling.rows, &count,
-                                   &total),
-                        unit, error, ENGINE_ERROR_REQUEST) &&
-             fits_side_taken(source, tiling.rows + (source->length - total), side, error);
-        if (ok)
+        ok = FITS_CHECK(found != NULL, &found, error, ENGINE_ERROR_RESOURCE) &&
+             FITS_CHECK(fits_holes(&tiling, cards, data, record, unit->data_at + tiling.heap_at, found,
+                                   found + tiling.rows, count, &total),
+                        unit, error, ENGINE_ERROR_REQUEST);
+        for (unsigned long long hole = 0ULL; ok && (hole < *count); hole += 1ULL)
         {
-            const unsigned long long after_at = unit->data_at + unit->data_bytes;
-            const unsigned long long after = source->length - after_at;
-            unsigned char *const bytes = side->bytes;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds, .bytes = (size_t)tiling.rows);
-            unsigned long long written = tiling.rows;
-            unsigned long long crc = 0ULL;
-            unsigned long long hole = 0ULL;
-            // the bytes before the unit's data and after it come straight from the file: the holes are in the heap
-            ok = FITS_CHECK(fits_fetch(source, 0ULL, unit->data_at, bytes + written), side, error,
-                            ENGINE_ERROR_RESOURCE);
-            crc = zip_crc32_continue(crc, bytes + written, unit->data_at);
-            written += unit->data_at;
-            written += fits_less_holes(data, unit->data_at, unit->data_bytes, holes, count, &hole, bytes + written,
-                                       &crc);
-            ok = ok && FITS_CHECK(fits_fetch(source, after_at, after, bytes + written), side, error,
-                                  ENGINE_ERROR_RESOURCE);
-            crc = zip_crc32_continue(crc, bytes + written, after);
-            written += after;
-            ok = ok && FITS_CHECK(written == side->byte_start[1], side, error, ENGINE_ERROR_LOGIC);
-            side->pixel_at[0] = unit->data_at;
-            // the kind bytes come first, and the count plus one marks the leaf as a tiled one
-            side->pixel_stored[0] = tiling.rows + 1ULL;
-            side->member_crc[0] = crc;
-            if (!ok)
-            {
-                fits_side_release(side);
-            }
+            holes[hole].offset = found[hole].offset;
+            holes[hole].bytes = found[hole].bytes;
         }
-        platform_cell_released(holes, platform_place_g_program_owner);
+        platform_cell_released(found, platform_place_g_program_owner);
     }
-    platform_cell_released(kinds, platform_place_g_program_owner);
+    platform_cell_released(own, platform_place_g_program_owner);
     platform_cell_released(data, platform_place_g_program_owner);
     return ok ? (long long)image_bytes : -1LL;
 }
 
-long long fits_tiled_write(const EngineSideBytes *side, unsigned long long leaf, const FitsUnit *unit,
-                           const EngineArrayExtent *extent, unsigned int flip, const unsigned char *pixels,
-                           unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
-                           EngineError *error)
+unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit, const EngineArrayExtent *extent,
+                                unsigned int flip, const unsigned char *pixels, unsigned long long pixel_bytes,
+                                unsigned char *out, unsigned long long base, unsigned long long end,
+                                const unsigned char *literal, unsigned long long literal_bytes,
+                                unsigned long long *file_at, unsigned long long *literal_at, EngineError *error)
 {
     FitsTiling tiling;
     unsigned long long image_bytes = 0ULL;
-    const unsigned long long whole = side->member_bytes[leaf];
-    const unsigned long long records = side->pixel_stored[leaf] - 1ULL;
-    const unsigned char *const kinds = side->bytes + side->byte_start[leaf];
-    const unsigned char *const literal = kinds + records;
-    const unsigned long long literal_bytes = side->byte_start[leaf + 1ULL] - side->byte_start[leaf] - records;
     if (!FITS_CHECK(fits_tiling(unit, &tiling) && (tiling.element_bytes == extent->element_bytes) &&
                         fits_multiply(tiling.pixels, tiling.element_bytes, &image_bytes) &&
-                        (image_bytes == pixel_bytes) && (records == tiling.rows) && (whole <= capacity) &&
-                        ((unit->data_at + unit->data_bytes) <= whole),
+                        (image_bytes == pixel_bytes) && (*file_at == unit->data_at) && (unit->data_at >= base) &&
+                        ((unit->data_at + unit->data_bytes) <= end) && (*literal_at <= literal_bytes) &&
+                        (tiling.heap_at <= (literal_bytes - *literal_at)),
                     unit, error, ENGINE_ERROR_REQUEST))
     {
-        return -1LL;
+        return 0u;
     }
     const FitsCards *const cards = &unit->cards;
     // the table of descriptors has no holes: it comes whole, and the holes of the heap follow from it
-    const unsigned long long file_heap_at = unit->data_at + tiling.heap_at;
-    if (!FITS_CHECK(file_heap_at <= literal_bytes, side, error, ENGINE_ERROR_LOGIC))
-    {
-        return -1LL;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + unit->data_at, .src = literal + unit->data_at,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + (*file_at - base), .src = literal + *literal_at,
                .bytes = (size_t)tiling.heap_at);
+    *file_at += tiling.heap_at;
+    *literal_at += tiling.heap_at;
     FitsHole *const holes = (FitsHole *)platform_cell_taken((2ULL * tiling.rows * sizeof(FitsHole)) + 1ULL,
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     FitsTileScratch scratch;
@@ -907,18 +850,23 @@ long long fits_tiled_write(const EngineSideBytes *side, unsigned long long leaf,
     unsigned long long total = 0ULL;
     unsigned int ok = FITS_CHECK(holes != NULL, &holes, error, ENGINE_ERROR_RESOURCE) &&
                       fits_scratch_taken(&tiling, &scratch, error) &&
-                      FITS_CHECK(fits_holes(&tiling, cards, out + unit->data_at, kinds, file_heap_at, holes,
-                                            holes + tiling.rows, &count, &total),
-                                 side, error, ENGINE_ERROR_LOGIC) &&
-                      FITS_CHECK((literal_bytes + total) == whole, side, error, ENGINE_ERROR_LOGIC);
-    unsigned long long file_at = file_heap_at;
-    unsigned long long literal_at = file_heap_at;
+                      FITS_CHECK(fits_holes(&tiling, cards, out + (unit->data_at - base), kinds,
+                                            unit->data_at + tiling.heap_at, holes, holes + tiling.rows, &count, &total),
+                                 kinds, error, ENGINE_ERROR_LOGIC);
     for (unsigned long long hole = 0ULL; ok && (hole < count); hole += 1ULL)
     {
-        const unsigned long long gap = holes[hole].offset - file_at;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + file_at, .src = literal + literal_at, .bytes = (size_t)gap);
-        file_at += gap;
-        literal_at += gap;
+        const unsigned long long gap = holes[hole].offset - *file_at;
+        ok = FITS_CHECK((holes[hole].offset >= *file_at) && (gap <= (literal_bytes - *literal_at)) &&
+                            ((holes[hole].offset + holes[hole].bytes) <= end),
+                        &holes[hole], error, ENGINE_ERROR_LOGIC);
+        if (!ok)
+        {
+            break;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + (*file_at - base), .src = literal + *literal_at,
+                   .bytes = (size_t)gap);
+        *file_at += gap;
+        *literal_at += gap;
         unsigned long long start[ENGINE_ARRAY_RANK];
         unsigned long long reach[ENGINE_ARRAY_RANK];
         const unsigned long long pixels_in = fits_tile_placed(&tiling, holes[hole].row, start, reach);
@@ -931,25 +879,16 @@ long long fits_tiled_write(const EngineSideBytes *side, unsigned long long leaf,
         }
         // the coded tile must be as many bytes as the descriptor says, since the read saw the coder give them back
         const long long coded =
-            !ok                    ? -1LL
-            : (holes[hole].raw != 0u) ? fits_tile_raw(&tiling, pixels, scratch.offsets, pixels_in, flip, out + file_at,
-                                                      holes[hole].bytes)
-                                   : fits_tile_coded(&tiling, &scratch, reach, pixels_in, out + file_at,
-                                                     holes[hole].bytes);
+            !ok ? -1LL
+            : (holes[hole].raw != 0u)
+                ? fits_tile_raw(&tiling, pixels, scratch.offsets, pixels_in, flip, out + (*file_at - base),
+                                holes[hole].bytes)
+                : fits_tile_coded(&tiling, &scratch, reach, pixels_in, out + (*file_at - base), holes[hole].bytes);
         ok = ok && FITS_CHECK((coded >= 0LL) && ((unsigned long long)coded == holes[hole].bytes), &holes[hole], error,
                               ENGINE_ERROR_LOGIC);
-        file_at += holes[hole].bytes;
-    }
-    if (ok)
-    {
-        const unsigned long long rest = whole - file_at;
-        ok = FITS_CHECK((literal_at + rest) == literal_bytes, side, error, ENGINE_ERROR_LOGIC);
-        if (ok)
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + file_at, .src = literal + literal_at, .bytes = (size_t)rest);
-        }
+        *file_at += holes[hole].bytes;
     }
     fits_scratch_release(&scratch);
     platform_cell_released(holes, platform_place_g_program_owner);
-    return ok ? (long long)whole : -1LL;
+    return ok;
 }

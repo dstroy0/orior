@@ -40,16 +40,20 @@ int krep_crystal_read(const KrepCrystalRequest *request)
     {
         return 0;
     }
-    EngineStream *const stream = request->stream;
-    EngineSeal *const seal = request->seal;
+    KrepFileRead read;
+    (void)krep_file_taken(&read, request->path);
+    const int ok = krep_crystal_parse(&read, request->stream, request->seal, error);
+    krep_file_given(&read);
+    return ok;
+}
+
+int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *seal, EngineError *error)
+{
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
-    KrepFileRead read;
-    KrepFileRead *const crystal = &read;
-    (void)krep_file_taken(crystal, request->path);
-    int ok = krep_crystal_head_from(request->path, crystal, stream, head, error) &&
-             krep_seal_read(crystal, head, seal, error);
+    int ok =
+        krep_crystal_head_from(crystal, crystal, stream, head, error) && krep_seal_read(crystal, head, seal, error);
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
     // the head bounds the chunks by the lanes and the bits by 64 lanes, each below 2^47. The offsets and the stream fit
     // the bytes left before the reader asks the pool for cells of their count
@@ -67,7 +71,6 @@ int krep_crystal_read(const KrepCrystalRequest *request)
          KREP_IO(krep_words_read(crystal, offsets, (size_t)stream->chunks) != 0, offsets, error) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
          KREP_CHECK(crystal->at == crystal->size, crystal, error, ENGINE_ERROR_LOGIC);
-    krep_file_given(crystal);
     stream->offsets = offsets;
     stream->stream = limb_table;
     if (ok == 0)
