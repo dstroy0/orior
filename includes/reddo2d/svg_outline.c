@@ -116,9 +116,10 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
     switch (shape->kind)
     {
     case REDDO2D_SVG_PATH: {
-        const unsigned int answer =
-            EMBED_CALL(vector_path.read, VectorCfg, .text = args->document->xml->text + shape->data.at,
-                       .length = shape->data.length, .pixels = args->pixels, .outline = outline);
+        const unsigned int answer = EMBED_CALL(
+            vector_path.read, VectorCfg, .text = args->document->xml->text + shape->data.at,
+            .length = shape->data.length, .pixels = args->pixels, .outline = outline, .vertices = args->vertices,
+            .vertices_room = REDDO2D_SVG_POINTS, .vertices_out = args->vertices_out);
         return (answer == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
     }
     case REDDO2D_SVG_TEXT:
@@ -151,6 +152,15 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
     }
     }
     whole = (whole == 1u) ? outline_contour_ended(outline, 0u, closed) : 0u;
+    // each point of a shape that is not a path is a vertex, and the points have the room of the vertices
+    for (unsigned int at = 0u; (args->vertices != NULL) && (at < outline->points_count); at += 1u)
+    {
+        args->vertices[at] = at;
+    }
+    if (args->vertices_out != NULL)
+    {
+        *args->vertices_out = outline->points_count;
+    }
     return (whole == 1u) ? REDDO2D_READ : REDDO2D_TABLE_FULL;
 }
 

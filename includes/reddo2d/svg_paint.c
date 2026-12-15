@@ -218,7 +218,8 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
             g_platform_guard->buf_release(source.pattern.tile, paint->owner);
         }
     }
-    return answer;
+    // the markers paint after the fill and the stroke, and a clip takes none of them
+    return ((answer == REDDO2D_READ) && (clip == 0u)) ? svg_markers_painted(paint, shape, to_pixels) : answer;
 }
 
 unsigned int svg_paint_run(SvgPaint *paint)

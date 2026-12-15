@@ -90,6 +90,30 @@ static int passes(const VectorOutline *outline, float x, float y)
     return 0;
 }
 
+// the vertices of a read: the place of the point at the end of each command
+static void vertices_checked(void)
+{
+    static const char s_path[] = "M9 9 M0 0 L10 0 C10 5 5 10 0 10 Z m4 4 l1 0";
+    unsigned int vertices[8] = {0u};
+    unsigned int count = 0u;
+    VectorOutline outline = outline_of(CHECK_POINTS);
+    const unsigned int answer =
+        EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = sizeof(s_path) - 1u, .pixels = 1.0f,
+                   .outline = &outline, .vertices = vertices, .vertices_room = 8u, .vertices_out = &count);
+    const unsigned int curve_end = (count >= 3u) ? vertices[2] : 0u;
+    cli_check((answer == VECTOR_READ) && (count == 6u) && (vertices[0] == 0u) && (vertices[1] == 1u) &&
+                  (s_points[curve_end].x == 0.0f) && (s_points[curve_end].y == 10.0f) &&
+                  (vertices[3] == (curve_end + 1u)) && (s_points[vertices[3]].x == 0.0f) &&
+                  (s_points[vertices[3]].y == 0.0f) && (s_points[vertices[4]].x == 4.0f) &&
+                  (s_points[vertices[5]].x == 5.0f),
+              "each command puts one vertex at its end, and a lone move gives its vertex to the next move");
+    outline = outline_of(CHECK_POINTS);
+    cli_check(EMBED_CALL(vector_path.read, VectorCfg, .text = s_path, .length = sizeof(s_path) - 1u, .pixels = 1.0f,
+                         .outline = &outline, .vertices = vertices, .vertices_room = 2u,
+                         .vertices_out = &count) == VECTOR_FULL,
+              "vertices past their room are a refusal");
+}
+
 // the reads of paths, and their refusals
 static void paths_checked(void)
 {
@@ -127,6 +151,7 @@ static void paths_checked(void)
     outline = outline_of(3u);
     cli_check((path_of(&outline, "M0 0 L1 0 L1 1 L0 1") == VECTOR_FULL) && (outline.points_count == 3u),
               "an outline past its room is a refusal that keeps the points before it");
+    vertices_checked();
 }
 
 // the fills by each rule, and the transform

@@ -345,6 +345,81 @@ static void patterns_checked(void)
               "a pattern with no children paints nothing");
 }
 
+// the markers of the checks: m is 4 by 4 at its middle with a rect of `color`, and has the attributes of `more`
+#define MARKER(id_, more_, color_)                                                                                     \
+    "<marker id=\"" id_ "\" markerUnits=\"userSpaceOnUse\" markerWidth=\"4\" markerHeight=\"4\" refX=\"2\" "           \
+    "refY=\"2\" " more_ "><rect width=\"4\" height=\"4\" fill=\"" color_ "\"/></marker>"
+
+static void markers_checked(void)
+{
+    cli_check((painted("<svg width=\"20\" height=\"20\">" MARKER("s", "", "red") MARKER("m", "", "lime")
+                           MARKER("e", "", "blue") "<path d=\"M 3 3 L 10 3 L 17 3\" fill=\"none\" "
+                                                   "marker-start=\"url(#s)\" marker-mid=\"url(#m)\" "
+                                                   "marker-end=\"url(#e)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(3u, 3u) == 0xffff0000u) && (pixel(10u, 3u) == 0xff00ff00u) &&
+                  (pixel(17u, 3u) == 0xff0000ffu) && (pixel(6u, 3u) == 0u) && (pixel(3u, 10u) == 0u),
+              "the start, the middle and the end of a path take their markers");
+    cli_check((painted("<svg width=\"20\" height=\"20\">" MARKER("s", "", "red") MARKER("m", "", "lime")
+                           MARKER("e", "", "blue") "<path d=\"M 4 4 L 16 4 L 16 16 Z\" fill=\"none\" "
+                                                   "marker-start=\"url(#s)\" marker-mid=\"url(#m)\" "
+                                                   "marker-end=\"url(#e)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(16u, 4u) == 0xff00ff00u) && (pixel(16u, 16u) == 0xff00ff00u) && (pixel(4u, 4u) == 0xff0000ffu),
+              "a close is the last vertex, and its marker goes over the first");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerUnits=\"userSpaceOnUse\" "
+                       "markerWidth=\"6\" markerHeight=\"2\" refY=\"1\" orient=\"auto\"><rect width=\"6\" "
+                       "height=\"2\" fill=\"red\"/></marker><path d=\"M 10 2 L 10 18\" marker-start=\"url(#a)\"/>"
+                       "</svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(10u, 5u) == 0xffff0000u) && (pixel(13u, 2u) == 0u),
+              "orient auto turns a marker to the way of the path");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerUnits=\"userSpaceOnUse\" "
+                       "markerWidth=\"6\" markerHeight=\"2\" refY=\"1\" orient=\"auto-start-reverse\"><rect "
+                       "width=\"6\" height=\"2\" fill=\"red\"/></marker><path d=\"M 10 8 L 10 18\" "
+                       "marker-start=\"url(#a)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(10u, 4u) == 0xffff0000u) && (pixel(10u, 12u) == 0u),
+              "auto-start-reverse turns the first marker back");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerWidth=\"3\" markerHeight=\"3\">"
+                       "<rect width=\"3\" height=\"3\" fill=\"lime\"/></marker><path d=\"M 5 5 L 15 5\" "
+                       "stroke-width=\"2\" marker-start=\"url(#a)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(9u, 9u) == 0xff00ff00u) && (pixel(12u, 12u) == 0u),
+              "a marker in strokeWidth units scales by the stroke width");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerUnits=\"userSpaceOnUse\" "
+                       "markerWidth=\"2\" markerHeight=\"2\"><rect width=\"6\" height=\"6\" fill=\"red\"/>"
+                       "</marker><path d=\"M 5 5 L 15 15\" marker-start=\"url(#a)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(6u, 6u) == 0xffff0000u) && (pixel(9u, 9u) == 0u),
+              "a marker clips to its viewport");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerUnits=\"userSpaceOnUse\" "
+                       "markerWidth=\"2\" markerHeight=\"2\" overflow=\"visible\"><rect width=\"6\" height=\"6\" "
+                       "fill=\"red\"/></marker><path d=\"M 5 5 L 15 15\" marker-start=\"url(#a)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(9u, 9u) == 0xffff0000u),
+              "a marker with overflow visible draws past its viewport");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><marker id=\"a\" markerUnits=\"userSpaceOnUse\" "
+                       "markerWidth=\"4\" markerHeight=\"4\" viewBox=\"0 0 1 1\" refX=\"0.5\" refY=\"0.5\"><rect "
+                       "width=\"1\" height=\"1\" fill=\"red\"/></marker><path d=\"M 5 5 L 15 15\" "
+                       "marker-start=\"url(#a)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(3u, 3u) == 0xffff0000u) && (pixel(6u, 6u) == 0xffff0000u) && (pixel(8u, 8u) == 0u),
+              "a viewBox maps the children of a marker, with its ref on the vertex");
+    cli_check((painted("<svg width=\"20\" height=\"20\">" MARKER("e", "", "red") "<line x1=\"5\" y1=\"5\" x2=\"15\" "
+                                                                                 "y2=\"5\" opacity=\"0.5\" "
+                                                                                 "marker-end=\"url(#e)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  near(15u, 5u, 0x80ff0000u, 2u) && (pixel(5u, 5u) == 0u),
+              "a line takes its markers at the opacity of the line");
+    cli_check((painted("<svg width=\"20\" height=\"20\">" MARKER("e", "", "red") "<polygon points=\"4 4 16 4 16 16\" "
+                                                                                 "fill=\"none\" "
+                                                                                 "marker-end=\"url(#e)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(4u, 4u) == 0xffff0000u) && (pixel(16u, 16u) == 0u),
+              "the end of a polygon is its first point");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -357,5 +432,6 @@ int program_main(int word_count, char **words)
     clips_checked();
     masks_checked();
     patterns_checked();
+    markers_checked();
     return cli_on_check();
 }

@@ -20,8 +20,14 @@ unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask)
                                   ((clip == 0u) && ((style->mask.length != 0u) || (style->filter.length != 0u))))
                                      ? 1u
                                      : 0u;
+    // a shape draws apart where two of its parts can lie over each other: its fill, its stroke and its markers
+    const unsigned int markers =
+        (style->marker_start.length != 0u) || (style->marker_mid.length != 0u) || (style->marker_end.length != 0u);
     const unsigned int both =
-        ((style->fill.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE)) ? 1u : 0u;
+        (((style->fill.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE)) ||
+         (markers == 1u))
+            ? 1u
+            : 0u;
     const unsigned int faded =
         ((clip == 0u) && (style->opacity < 1.0f) && ((ask->shape == 0u) || (both == 1u))) ? 1u : 0u;
     if ((ask->clips == 0u) && (effects == 0u) && (faded == 0u))

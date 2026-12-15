@@ -291,18 +291,23 @@ EMBED_INLINE SvgAttribute svg_attribute(const Reddo2dXml *xml, unsigned int node
                                        : (SvgAttribute){.value = xml->attributes[attribute].value, .found = 1u};
 }
 
-// The outline of a shape: the document and the shape, the outline that takes it, and the pixels of a unit of the shape
+// The outline of a shape: the document and the shape, the outline that takes it, and the pixels of a unit of the shape.
+// Then the room of its vertices, NULL where the caller asks for none, and their count
 typedef struct
 {
     const Reddo2dSvgDocument *document;
     const Reddo2dSvgShape *shape;
     VectorOutline *outline;
     float pixels;
+    unsigned int *vertices;
+    unsigned int *vertices_out;
 } SvgOutlineCtx;
 
 // The outline of the shape in its own units, onto the emptied outline (svg_outline.c). A path that the path read
-// refuses keeps each part before the refusal, as SVG draws it. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the
-// room of the outline, or the answer of the read of the points
+// refuses keeps each part before the refusal, as SVG draws it. A vertex is the place of the point at the end of a
+// command of a path, or of each point of another shape. The vertices are REDDO2D_SVG_POINTS at most. The answer is
+// REDDO2D_READ,
+// REDDO2D_TABLE_FULL past the room of the outline, or the answer of the read of the points
 unsigned int svg_outline_made(const SvgOutlineCtx *args);
 // the box of the points of `outline`, x, y, width and height into `box`, all 0 for an outline with no point
 void svg_outline_box(const VectorOutline *outline, float *box);
@@ -383,6 +388,7 @@ typedef struct
     unsigned char stroke_closed[REDDO2D_SVG_CONTOURS];
     VectorCrossing crossings[REDDO2D_SVG_STROKE_POINTS];
     VectorCrossing scratch[REDDO2D_SVG_STROKE_POINTS];
+    unsigned int vertices[REDDO2D_SVG_POINTS];
     SvgGradient gradient;
 } SvgPaintWork;
 
@@ -464,6 +470,12 @@ unsigned int svg_paint_layer_opened(SvgPaint *paint, unsigned int layer);
 unsigned int svg_paint_layer_closed(SvgPaint *paint);
 // each pixel of `pixels` outside the box x, y, width and height, through `to_pixels`, cleared, and each at its edge cut
 void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, VectorTransform to_pixels);
+// each row of `pixels` that the paint writes, times `share` of 0 to 255, put over the same row of `under`
+void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *under, embed_u32 share);
+
+// The markers of the shape at its vertices, over the layer at the top of the stack, through `to_pixels` (svg_marker.c).
+// The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a value or of a paint inside
+unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels);
 
 // A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier, NULL
 // where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the paint to

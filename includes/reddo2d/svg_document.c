@@ -202,13 +202,16 @@ static unsigned int document_style_down(SvgWalk *walk, unsigned int node, Reddo2
     for (unsigned int at = count; at > 0u; at -= 1u)
     {
         Reddo2dSvgStyle *const own = (at == 1u) ? style : &styles[at & 1u];
+        // a marker clips to its viewport unless its overflow shows
+        const unsigned int marker = document_resource_kind(xml, chain[at - 1u]) == REDDO2D_SVG_MARKER;
         SvgStyleCtx set = {.xml = xml,
                            .rules = walk->rules,
                            .rules_count = walk->rules_count,
                            .node = chain[at - 1u],
                            .style = own,
                            .parent = parent,
-                           .reference = diagonal};
+                           .reference = diagonal,
+                           .overflow_hidden_first = marker};
         const unsigned int answer = svg_element_styled(&set);
         if (answer != REDDO2D_READ)
         {

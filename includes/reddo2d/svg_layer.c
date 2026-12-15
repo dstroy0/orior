@@ -297,6 +297,22 @@ static unsigned int layer_mask_applied(SvgPaint *paint, const SvgTarget *target,
     return layer_resource_applied(paint, target, resource, content, region, pixels);
 }
 
+void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *under, embed_u32 share)
+{
+    // the part that the paint writes lies inside its pixels: its places are not negative
+    const unsigned int width = (unsigned int)(paint->right - paint->left);
+    for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
+    {
+        const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
+        for (unsigned int x = 0u; (x < width) && (share != 255u); x += 1u)
+        {
+            paint->row[x] = svg_pixel_scaled(pixels[start + x], share);
+        }
+        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = under + start,
+                   .source = (share == 255u) ? (pixels + start) : paint->row, .count = width);
+    }
+}
+
 unsigned int svg_paint_layer_closed(SvgPaint *paint)
 {
     const Reddo2dSvgLayer *const layer = &paint->document->layers[paint->stack_layers[paint->depth]];
@@ -322,20 +338,11 @@ unsigned int svg_paint_layer_closed(SvgPaint *paint)
                    .transform_out = &to_pixels);
         svg_box_clipped(paint, pixels, layer->box, to_pixels);
     }
-    // an opacity from 0 to 1 is a byte from 0 to 255
-    const embed_u32 share = (embed_u32)((arith_min_f32(arith_max_f32(layer->opacity, 0.0f), 1.0f) * 255.0f) + 0.5f);
-    // the part that the paint writes lies inside its pixels: its places are not negative
-    const unsigned int width = (unsigned int)(paint->right - paint->left);
-    for (unsigned int y = (unsigned int)paint->top; (y < (unsigned int)paint->bottom) && (answer == REDDO2D_READ);
-         y += 1u)
+    if (answer == REDDO2D_READ)
     {
-        const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
-        for (unsigned int x = 0u; (x < width) && (share != 255u); x += 1u)
-        {
-            paint->row[x] = svg_pixel_scaled(pixels[start + x], share);
-        }
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = under + start,
-                   .source = (share == 255u) ? (pixels + start) : paint->row, .count = width);
+        // an opacity from 0 to 1 is a byte from 0 to 255
+        svg_layer_over(paint, pixels, under,
+                       (embed_u32)((arith_min_f32(arith_max_f32(layer->opacity, 0.0f), 1.0f) * 255.0f) + 0.5f));
     }
     paint->refused_shape = (answer == REDDO2D_READ) ? paint->refused_shape : layer->first_shape;
     g_platform_guard->buf_release(pixels, paint->owner);

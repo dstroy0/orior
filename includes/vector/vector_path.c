@@ -17,12 +17,15 @@ static const char s_number_first[] = "+-.0123456789";
 // the half turn, in radians
 #define PATH_PI 3.14159265f
 
-// The state of one read. The outline and the pixels of a unit, and the text left. The pen, and the place where its
-// contour began. Whether a contour is open, the control point of the last cubic and of the last quadratic curve, and
-// the answer so far
+// The state of one read. The outline, its vertices with their room and count, the pixels of a unit, and the text left.
+// The pen, and the place where its contour began. Whether a contour is open, the control point of the last cubic and of
+// the last quadratic curve, and the answer so far
 typedef struct
 {
     VectorOutline *outline;
+    unsigned int *vertices;
+    unsigned int vertices_room;
+    unsigned int vertices_count;
     float pixels;
     const char *at;
     const char *end;
@@ -401,11 +404,36 @@ EMBED_INLINE int path_command(const PathCtx *args)
     return 1;
 }
 
+// The last point of the outline kept as a vertex, where the read keeps vertices. `moved` is 1 for a move. A move that
+// takes the place of a lone point takes the place of its vertex. VECTOR_FULL goes into the answer where the vertices
+// have no room
+static void path_vertex(PathRead *read, unsigned int moved, unsigned int before)
+{
+    const unsigned int count = read->outline->points_count;
+    if ((read->vertices == NULL) || (count == 0u) || (read->answer != VECTOR_READ))
+    {
+        return;
+    }
+    // a move that takes the place of a lone point leaves the count of the points as it was
+    const unsigned int replaced = (moved == 1u) && (count == before) && (read->vertices_count != 0u) &&
+                                  (read->vertices[read->vertices_count - 1u] == (count - 1u));
+    if ((replaced == 0u) && (read->vertices_count >= read->vertices_room))
+    {
+        read->answer = VECTOR_FULL;
+        return;
+    }
+    read->vertices_count -= replaced;
+    read->vertices[read->vertices_count] = count - 1u;
+    read->vertices_count += 1u;
+}
+
 unsigned int vector_path_read(const VectorCfg *args)
 {
     PathRead read;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .val = 0, .bytes = sizeof(read));
     read.outline = args->outline;
+    read.vertices = args->vertices;
+    read.vertices_room = args->vertices_room;
     read.pixels = args->pixels;
     read.at = args->text;
     read.end = args->text + args->length;
@@ -418,6 +446,7 @@ unsigned int vector_path_read(const VectorCfg *args)
         {
             break;
         }
+        const unsigned int before = read.outline->points_count;
         // Explicit cast reads the byte as its code point
         if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALPHA, .byte = (embed_u8)next))
         {
@@ -425,7 +454,12 @@ unsigned int vector_path_read(const VectorCfg *args)
             read.at += 1;
             if ((command == 'Z') || (command == 'z'))
             {
+                const int was_open = read.open;
                 EMBED_CALL(path_close, PathCtx, .read = &read);
+                if (was_open)
+                {
+                    path_vertex(&read, 0u, before);
+                }
                 read.has_cubic = 0;
                 read.has_quadratic = 0;
                 command = '\0';
@@ -434,10 +468,16 @@ unsigned int vector_path_read(const VectorCfg *args)
         }
         if ((command == '\0') || !EMBED_CALL(path_command, PathCtx, .read = &read, .command = command))
         {
-            return (read.answer == VECTOR_READ) ? VECTOR_SYNTAX : read.answer;
+            read.answer = (read.answer == VECTOR_READ) ? VECTOR_SYNTAX : read.answer;
+            break;
         }
+        path_vertex(&read, ((command == 'M') || (command == 'm')) ? 1u : 0u, before);
         // the pairs after a move are lines, relative where the move was
         command = (command == 'M') ? 'L' : ((command == 'm') ? 'l' : command);
+    }
+    if (args->vertices_out != NULL)
+    {
+        *args->vertices_out = read.vertices_count;
     }
     return read.answer;
 }
