@@ -81,9 +81,7 @@ extern "C"
         OBSIGNATIO_LEVEL_SET = 9,
         OBSIGNATIO_LEVEL_FILE = 10,
         OBSIGNATIO_LEVEL_UNIVERSAL = 11,
-        OBSIGNATIO_LEVEL_SIDE_STORED = 12,
-        OBSIGNATIO_LEVEL_SIDE_INFLATED = 13,
-        OBSIGNATIO_LEVELS = 14
+        OBSIGNATIO_LEVELS = 12
     } ObsignatioLevel;
 
     const char *obsignatio_level_context(ObsignatioLevel level);

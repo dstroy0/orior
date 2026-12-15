@@ -229,6 +229,12 @@ static int arto_compress(const ArtoArgs *args)
     mmgr_line_decimal(&line, record.crystal_bytes, 1u);
     mmgr_line_put(&line, " bytes of ");
     mmgr_line_decimal(&line, record.raw_bytes, 1u);
+    if (record.construction_bytes != 0ULL)
+    {
+        mmgr_line_put(&line, ", and a construction set of ");
+        mmgr_line_decimal(&line, record.construction_bytes, 1u);
+        mmgr_line_put(&line, " bytes");
+    }
     mmgr_line_put(&line, ", sealed, read back and rebuilt, root ");
     entry_signum_text(&line, &record.root);
     if (record.parent_members != 0ULL)
@@ -295,11 +301,15 @@ static int arto_test(const char *crystal)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
     unsigned short *volume = NULL;
     EngineSignum root;
-    if (entry_crystal_loaded(crystal, &head, &volume, &root, NULL, &record, &error) == 0)
+    // the members ask for the construction set beside the crystal, and so the check covers the pair
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    if (entry_crystal_loaded(crystal, &head, &volume, &root, &side, &record, &error) == 0)
     {
         arto_failed(crystal, "did not verify against its seal", &error);
         return 0;
     }
+    engine_side_release(&side);
     platform_cell_released(volume, platform_place_g_program_owner);
     char text[ARTO_LINE_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));

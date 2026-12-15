@@ -45,9 +45,6 @@ int krep_crystal_read(const KrepCrystalRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
-    EngineSideSection discarded;
-    EngineSideSection *const side_section = (request->section != NULL) ? request->section : &discarded;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side_section, .bytes = sizeof(*side_section), .val = 0);
     KrepFileRead read;
     KrepFileRead *const crystal = &read;
     (void)krep_file_taken(crystal, request->path);
@@ -69,15 +66,10 @@ int krep_crystal_read(const KrepCrystalRequest *request)
          KREP_CHECK(limb_table != NULL, &limb_table, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_words_read(crystal, offsets, (size_t)stream->chunks) != 0, offsets, error) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
-         krep_side_read(crystal, head, side_section, error) &&
          KREP_CHECK(crystal->at == crystal->size, crystal, error, ENGINE_ERROR_LOGIC);
     krep_file_given(crystal);
     stream->offsets = offsets;
     stream->stream = limb_table;
-    if ((ok == 0) || (request->section == NULL))
-    {
-        krep_side_release(side_section);
-    }
     if (ok == 0)
     {
         krep_crystal_release(stream);
@@ -93,9 +85,8 @@ void krep_seal_release(EngineSeal *seal)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
 }
 
-void krep_side_release(EngineSideSection *section)
+void krep_side_release(EngineSideBytes *side)
 {
-    EngineSideBytes *const side = &section->side;
     platform_cell_released(side->pixel_at, platform_place_g_program_owner);
     platform_cell_released(side->pixel_stored, platform_place_g_program_owner);
     platform_cell_released(side->byte_start, platform_place_g_program_owner);
@@ -104,8 +95,7 @@ void krep_side_release(EngineSideSection *section)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
-    platform_cell_released(section->packed, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = section, .bytes = sizeof(*section), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
 }
 
 void krep_crystal_release(EngineStream *stream)
@@ -310,14 +300,14 @@ int krep_forms_write(const char *path, const KrepFormTable *table, EngineError *
     {
         return 0;
     }
-    const unsigned long long counts[3] = {table->forms, table->name_words, table->crc};
-    // the head, the three counts, and the words of the forms and their names
-    const unsigned long long bytes = KREP_HEAD_BYTES + (8ULL * 3ULL) + (8ULL * (table->forms + table->name_words));
+    const unsigned long long counts[4] = {KREP_CONSTRUCTION_FORMS, table->forms, table->name_words, table->crc};
+    // the head, the kind and the three counts, and the words of the forms and their names
+    const unsigned long long bytes = KREP_HEAD_BYTES + (8ULL * 4ULL) + (8ULL * (table->forms + table->name_words));
     KrepFileWrite write;
     VerbaLinea *const out = &write.line;
     const int begun = KREP_CHECK(krep_file_begun(&write, bytes) != 0, &write, error, ENGINE_ERROR_RESOURCE);
     const int ok = begun && KREP_IO(krep_head_write(out, KREP_TYPE_CONSTRUCTION_SET) != 0, out, error) &&
-                   KREP_IO(krep_words_write(out, counts, 3u) != 0, counts, error) &&
+                   KREP_IO(krep_words_write(out, counts, 4u) != 0, counts, error) &&
                    KREP_IO(krep_words_write(out, table->words, (size_t)(table->forms + table->name_words)) != 0,
                            table->words, error);
     return begun && KREP_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
@@ -336,15 +326,16 @@ int krep_forms_read(const char *path, KrepFormTable *table, EngineError *error)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = table, .bytes = sizeof(*table), .val = 0);
     KrepFileRead read;
     KrepFileRead *const back = &read;
-    unsigned long long counts[3] = {0ULL, 0ULL, 0ULL};
-    int ok =
-        KREP_IO(krep_file_taken(back, path) != 0, path, error) &&
-        KREP_IO(krep_head_read(back, KREP_TYPE_CONSTRUCTION_SET) != 0, back, error) &&
-        KREP_IO(krep_words_read(back, counts, 3u) != 0, counts, error) &&
-        KREP_CHECK((counts[0] <= KREP_FORMS_MAX) && (counts[1] <= KREP_FORMS_MAX), counts, error, ENGINE_ERROR_LOGIC);
-    table->forms = ok ? counts[0] : 0ULL;
-    table->name_words = ok ? counts[1] : 0ULL;
-    table->crc = counts[2];
+    unsigned long long counts[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    int ok = KREP_IO(krep_file_taken(back, path) != 0, path, error) &&
+             KREP_IO(krep_head_read(back, KREP_TYPE_CONSTRUCTION_SET) != 0, back, error) &&
+             KREP_IO(krep_words_read(back, counts, 4u) != 0, counts, error) &&
+             KREP_CHECK((counts[0] == KREP_CONSTRUCTION_FORMS) && (counts[1] <= KREP_FORMS_MAX) &&
+                            (counts[2] <= KREP_FORMS_MAX),
+                        counts, error, ENGINE_ERROR_LOGIC);
+    table->forms = ok ? counts[1] : 0ULL;
+    table->name_words = ok ? counts[2] : 0ULL;
+    table->crc = counts[3];
     table->words =
         ok ? (unsigned long long *)platform_cell_cleared((size_t)(table->forms + table->name_words) + 1u,
                                                          sizeof(unsigned long long), platform_place_g_program_owner, 0)

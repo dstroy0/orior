@@ -33,7 +33,4 @@ int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRY
 int krep_crystal_head_from(const char *path, KrepFileRead *crystal, EngineStream *stream,
                            unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error);
 
-int krep_side_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
-                   EngineSideSection *section, EngineError *error);
-
 #endif

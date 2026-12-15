@@ -666,3 +666,24 @@ The TIFF reader keeps the file less its strips and tiles as side bytes, with a p
 Of the 45 DNGs, 3 hold RGB samples and 2 are JPEG files under a DNG name. The 24 TIFFs that read but have no bridge hold LZW (12), Deflate (7), zstd (3) or PackBits (2) chunks. Their crystals keep no side bytes, as before. Each array matches an independent decode: all 40 DNGs agree with LibRaw's `raw_image` once each file's LinearizationTable maps the stored samples (4 files). The 139 TIFFs the reader takes agree with GDAL's decode.
 
 One XIAOYI YI 4K file, a DNG 1.0 of lossless JPEG tiles, gives a crystal of 8,091,507 bytes from a file of 8,035,462. The Google Pixel 4 XL gives 11,001,546 from 11,402,436. Where the file already holds lossless JPEG, the crystal gains little over it.
+
+## The parent's container moved out of the crystal into its construction set (R8)
+
+Until this step the crystal kept the parent's side bytes and the members' tables, after a deflate pass over the side bytes. The side bytes are the file less its samples. The deflate pass came in with the first import, and the TIFF bridge put its container data there too. That placement was wrong. A crystal holds information at its complexity. What rebuilds the parent around it is its construction set, `.kcs` ([gnascor.md](../../../src/cu/transpiler/gnascor.md)).
+
+The deflate pass was the wrong tool as well. The embedded previews are JPEG files and do not shrink. The recipes of lossless JPEG chunks shrink because they are redundant. That asks for a coder of their structure and not for a generic LZ pass.
+
+The side bytes of the 40 DNGs that read, measured before the move. The parts are the chunks' samples outside the image and the bytes their samples do not give.
+
+| chunks | files | bytes of files | side bytes | of which parts | deflated |
+|---|---|---|---|---|---|
+| uncompressed | 30 | 766,788,532 | 13,784,907 | 158,893 | 10,823,735 |
+| lossless JPEG | 10 | 102,229,675 | 11,216,395 | 9,176,449 | 1,827,561 |
+
+For an uncompressed DNG the side bytes are the file's other content: previews, EXIF and maker notes. They run from 459 bytes (FIMI X8SE) to 2,774,614 after deflate (Lumia 950 XL). For a lossless JPEG DNG the parts are most of them. The Panasonic DMC-LX1 has 2,150,642 bytes of recipes in 2,271,114 side bytes, and deflate takes the whole to 119,956.
+
+Now the crystal holds the samples, its seal and the count of the parent's members. The construction set lies beside it, `<name>.kcs` for `<name>.kcr`. It holds the members' tables, their names, and the side bytes as the reader kept them, with no deflate pass. The seal's side root is over those bytes and its members root over the tables, and the sample root seals both roots. A construction set thus verifies against its crystal, and the crystal's samples verify without one. A crystal with no members has no construction set.
+
+The HTC 10 DNG gives a crystal of 10,865,392 bytes and a construction set of 48,334 bytes, and comes back byte for byte. `arto -t` refuses the pair in five states. Its construction set is absent, or one byte short, or another crystal's. One side byte differs, or one word of a member table does. `arto -d` writes nothing in each case. An ingest over an old pair takes the old set away.
+
+`tiff_bridge_check` (128), `tiff_subfile_check` (11), `dicom_write_check` (50), `fits_read_check` (74), `ljpeg_check` (67) and the seal's own test (1,008 cases) pass. Not yet rerun on the pair: the 45 DNGs, the 444 TIFFs, the DICOM and FITS corpora, and the engine's builds, which need nvcc. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.

@@ -38,11 +38,11 @@ extern "C" int engine_ingest_print(const EngineIngestRequest *request, VerbaLine
             mmgr_line_ch(&line, ' ');
             mmgr_line_decimal(&line, record->floors, 1u);
             mmgr_line_put(&line, " floors, rebuilt from the file, voxel for voxel and pixel for pixel: ");
-            mmgr_line_decimal_columns(&line, record->crystal_bytes, 11u);
+            mmgr_line_decimal_columns(&line, record->crystal_bytes + record->construction_bytes, 11u);
             mmgr_line_put(&line, " bytes of ");
             mmgr_line_decimal_columns(&line, record->raw_bytes, 11u);
             mmgr_line_put(&line, ", ");
-            entry_percent(&line, record->crystal_bytes, record->raw_bytes);
+            entry_percent(&line, record->crystal_bytes + record->construction_bytes, record->raw_bytes);
             mmgr_line_put(&line, ", sealed ");
             entry_signum_text(&line, &record->root);
         }
@@ -109,11 +109,11 @@ extern "C" int engine_prove_print(const EngineSetRequest *request, VerbaLinea *o
             mmgr_line_put(&line, " decoded from the file alone, every node of its seal verifies, root ");
             entry_signum_text(&line, &record->root);
             mmgr_line_put(&line, ": ");
-            mmgr_line_decimal_columns(&line, record->crystal_bytes, 11u);
+            mmgr_line_decimal_columns(&line, record->crystal_bytes + record->construction_bytes, 11u);
             mmgr_line_put(&line, " bytes of ");
             mmgr_line_decimal_columns(&line, record->raw_bytes, 11u);
             mmgr_line_put(&line, ", ");
-            entry_percent(&line, record->crystal_bytes, record->raw_bytes);
+            entry_percent(&line, record->crystal_bytes + record->construction_bytes, record->raw_bytes);
         }
         else
         {
@@ -191,7 +191,8 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         sample_roots[report->sealed] = record->root;
         report->sealed += 1ULL;
         report->raw_bytes += record->raw_bytes;
-        report->crystal_bytes += record->crystal_bytes;
+        // the bytes the set stores for the sample: its crystal and its construction set
+        report->crystal_bytes += record->crystal_bytes + record->construction_bytes;
         // two bytes a lane
         report->voxels += record->raw_bytes / 2ULL;
     }
@@ -240,22 +241,28 @@ extern "C" long engine_iapx_prove_set(const EngineSetRequest *request)
         char iapx_path[ENTRY_PATH_CAPACITY];
         EngineStream file;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
-        EngineSideSection section;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
+        EngineSideBytes side;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
         EngineSeal seal;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-        const KrepCrystalRequest read = {iapx_path, &file, &section, &seal, error};
+        char construction[ENTRY_PATH_CAPACITY];
+        const KrepCrystalRequest read = {iapx_path, &file, &seal, error};
         const int ok = ENGINE_CHECK(engine_sample_path(iapx_path, sizeof(iapx_path), request->set,
                                                        request->samples[sample], ENTRY_CRYSTAL_SUFFIX) != 0,
                                     request->samples[sample], error, ENGINE_ERROR_REQUEST) &&
                        krep_crystal_read(&read) &&
-                       entry_crystal_verify(&file, &section, &seal, NULL, NULL, record, error);
+                       ((file.leaves == 0ULL) ||
+                        (ENGINE_CHECK(krep_construction_path(construction, sizeof(construction), iapx_path) != 0,
+                                      iapx_path, error, ENGINE_ERROR_REQUEST) &&
+                         (krep_construction_read(construction, file.leaves, &side, error) != 0))) &&
+                       entry_crystal_verify(&file, &side, &seal, NULL, NULL, record, error);
         const unsigned long long lanes = entry_lanes(file.extent);
         record->placed = 1ULL;
-        record->crystal_bytes = krep_crystal_bytes(&file, &section, &seal);
+        record->crystal_bytes = krep_crystal_bytes(&file, &seal);
+        record->construction_bytes = krep_construction_bytes(&side);
         record->raw_bytes = lanes * 2ULL;
         krep_crystal_release(&file);
-        krep_side_release(&section);
+        krep_side_release(&side);
         krep_seal_release(&seal);
         if (ok == 0)
         {
@@ -265,7 +272,8 @@ extern "C" long engine_iapx_prove_set(const EngineSetRequest *request)
         sample_roots[report->sealed] = record->root;
         report->sealed += 1ULL;
         report->raw_bytes += record->raw_bytes;
-        report->crystal_bytes += record->crystal_bytes;
+        // the bytes the set stores for the sample: its crystal and its construction set
+        report->crystal_bytes += record->crystal_bytes + record->construction_bytes;
         report->voxels += lanes;
     }
     const int sealed = rooted && entry_set_root(sample_roots, report->sealed, &report->set_root, error);

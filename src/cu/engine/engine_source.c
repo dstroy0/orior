@@ -620,10 +620,10 @@ int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side
            ((parent->format == KREP_PARENT_TIFF) && (side->leaves != 0ULL));
 }
 
-// Each member of the parent written again from its elements and the crystal's side bytes. Where `each` is not NULL,
-// the call hands it each member with its name. Every member's bytes and CRC-32 must be those that the source read
-// gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first member that
-// differs
+// Each member of the parent written again from its elements and the side bytes of its construction set. Where `each`
+// is not NULL, the call hands it each member with its name. Every member's bytes and CRC-32 must be those that the
+// source read gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first
+// member that differs
 int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
                          unsigned long long count, EntryMemberEach each, void *context, EngineError *error)
 {

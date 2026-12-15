@@ -9,7 +9,6 @@
 #include "engine.h"
 
 #include "../../../includes/codecs/blosc/blosc.h"
-#include "../../../includes/codecs/deflate/deflate.h"
 #include "../../../includes/codecs/inflate/inflate.h"
 #include "../../../includes/codecs/lz4/lz4.h"
 #include "../../../includes/codecs/snappy/snappy.h"
@@ -193,8 +192,6 @@ extern "C"
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], EngineStream *stream,
                           unsigned int *floors, EngineError *error);
 
-    int entry_side_pack(EngineSideSection *section, EngineError *error);
-
     int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other);
 
     EMBED_STATIC_ASSERT(OBSIGNATIO_SIGNUM_BYTES == ENGINE_SIGNUM_BYTES, "the engine's signum is obsignatio's");
@@ -202,14 +199,15 @@ extern "C"
     int entry_signum_same(const EngineSignum *one, const EngineSignum *other);
 
     // The seal of a crystal. It holds the nodes of the samples `lanes` on the host and the leaves of the chunks of the
-    // stream. It also holds the roots of the stream, the side and the sample
-    int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideSection *section,
+    // stream. It also holds the roots of the stream, of the construction set's side bytes and members in `side`, and
+    // of the sample. `side` holds as many members as the stream's leaves word
+    int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideBytes *side,
                         EngineSeal *seal, EngineError *error);
 
-    // The crystal read back and checked against its seal. The samples `source` on the host, where not NULL, count the
-    // samples that differ. The rebuilt samples go in `rebuilt`, where not NULL, and else in a room that the call takes
-    // and gives back
-    int entry_crystal_verify(const EngineStream *file, EngineSideSection *section, const EngineSeal *seal,
+    // The crystal read back and checked against its seal. The seal's roots of the construction set check `side`,
+    // where not NULL. The samples `source` on the host, where not NULL, count the samples that differ.
+    // The rebuilt samples go in `rebuilt`, where not NULL, and else in a room that the call takes and gives back
+    int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
                              const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
                              EngineError *error);
 
@@ -243,12 +241,13 @@ extern "C"
         EngineError *error;
     } EntryCrystalIngest;
 
-    // 1 where the crystal stays: sealed, read back whole and rebuilt to the source. On 0 the call removes the
-    // crystal's file
+    // 1 where the crystal stays: sealed, read back whole and rebuilt to the source. A parent with members writes its
+    // construction set beside the crystal (kcs.h). On 0 the call removes both files
     int entry_crystal_ingest(const EntryCrystalIngest *ingest);
 
     // The crystal at `crystal` read, checked against its seal and rebuilt to its lanes. `head` takes its head words with
-    // no stream. `side`, where not NULL, takes its side bytes, and the caller gives them back by engine_side_release
+    // no stream. `side`, where not NULL, takes the members and side bytes of the construction set beside the
+    // crystal, which the seal checks too. The caller gives them back by engine_side_release
     int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short **volume, EngineSignum *root,
                              EngineSideBytes *side, EngineSampleRecord *record, EngineError *error);
 

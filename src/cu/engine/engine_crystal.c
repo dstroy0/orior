@@ -12,8 +12,8 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     EngineError *const error = ingest->error;
     EngineSampleRecord *const record = ingest->record;
     record->placed = 1ULL;
-    EngineSideSection section;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
     unsigned long long lane_offset = 0ULL;
     EngineParent parent;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
@@ -22,16 +22,18 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     source.member = ingest->member;
     source.axes = ingest->axes;
     source.channel = ingest->channel;
-    source.side = &section.side;
+    source.side = &side;
     source.lane_offset = &lane_offset;
     source.parent = &parent;
     source.error = error;
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned short *host_lanes = NULL;
+    char construction[ENTRY_PATH_CAPACITY];
     int ok = ENGINE_CHECK(engine_source_read(&source, extent, &host_lanes) == 0L, ingest->source, error,
                           ENGINE_ERROR_REQUEST) &&
-             entry_side_pack(&section, error);
-    section.side.lane_offset = lane_offset;
+             ENGINE_CHECK(krep_construction_path(construction, sizeof(construction), ingest->crystal) != 0,
+                          ingest->crystal, error, ENGINE_ERROR_REQUEST);
+    side.lane_offset = lane_offset;
     source.side = NULL;
     record->source_read = ok ? 1ULL : 0ULL;
     const unsigned long long lanes = ok ? entry_lanes(extent) : 0ULL;
@@ -44,15 +46,23 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
     ok = ok && (entry_iapx_encode(host_lanes, extent, &written, &floors, error) != 0);
     written.lane_offset = lane_offset;
+    written.leaves = side.leaves;
     written.parent = parent;
-    ok = ok && entry_seal_make(host_lanes, &written, &section, &seal, error);
-    const KrepCrystalRequest write = {ingest->crystal, &written, &section, &seal, error};
-    ok = ok && (krep_crystal_write(&write) != 0);
+    ok = ok && entry_seal_make(host_lanes, &written, &side, &seal, error);
+    // A construction set left at the path by an earlier crystal would sit beside this one, and fail against its seal.
+    // The ingest thus takes it away before it writes the pair
+    if (ok)
+    {
+        (void)platform_file_removed(construction);
+    }
+    const KrepCrystalRequest write = {ingest->crystal, &written, &seal, error};
+    ok = ok && (krep_crystal_write(&write) != 0) &&
+         ((side.leaves == 0ULL) || (krep_construction_write(construction, &side, error) != 0));
     record->crystal_written = ok ? 1ULL : 0ULL;
 
     EngineStream file;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
-    EngineSideSection back;
+    EngineSideBytes back;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &back, .bytes = sizeof(back), .val = 0);
     EngineSeal back_seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &back_seal, .bytes = sizeof(back_seal), .val = 0);
@@ -61,18 +71,19 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
                                                                                  platform_place_g_program_owner, 0)
                                        : NULL;
     ok = ok && ENGINE_CHECK(rebuilt != NULL, &rebuilt, error, ENGINE_ERROR_RESOURCE);
-    const KrepCrystalRequest read = {ingest->crystal, &file, &back, &back_seal, error};
+    const KrepCrystalRequest read = {ingest->crystal, &file, &back_seal, error};
     ok = ok && krep_crystal_read(&read) &&
+         ((file.leaves == 0ULL) || (krep_construction_read(construction, file.leaves, &back, error) != 0)) &&
          ENGINE_CHECK((EMBED_CALL(memor.cmp, MemoriaCfg, .src = file.extent, .other = extent,
                                   .bytes = sizeof(extent)) == 0) &&
                           (file.chunks == written.chunks) && (file.bits == written.bits) &&
-                          (file.lane_offset == written.lane_offset) &&
+                          (file.lane_offset == written.lane_offset) && (file.leaves == written.leaves) &&
                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &file.parent, .other = &written.parent,
                                       .bytes = sizeof(file.parent)) == 0) &&
                           entry_signum_same(&back_seal.roots[ENGINE_SEAL_SAMPLE], &seal.roots[ENGINE_SEAL_SAMPLE]),
                       &file, error, ENGINE_ERROR_LOGIC) &&
          entry_crystal_verify(&file, &back, &back_seal, host_lanes, rebuilt, record, error) &&
-         ENGINE_CHECK(entry_side_same(&back.side, &section.side), &back, error, ENGINE_ERROR_LOGIC);
+         ENGINE_CHECK(entry_side_same(&back, &side), &back, error, ENGINE_ERROR_LOGIC);
     krep_crystal_release(&file);
     krep_side_release(&back);
     krep_seal_release(&back_seal);
@@ -89,29 +100,31 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     ok = ok && ENGINE_CHECK(pixels_differ == 0ULL, &pixels_differ, error, ENGINE_ERROR_LOGIC);
     // Where the parent's format has a bridge, the ingest writes the parent again from the crystal read back. Each
     // member's bytes and CRC-32 must be the source's. A crystal stays only where its parent comes back byte for byte
-    if (ok && entry_parent_bridged(&written.parent, &section.side))
+    if (ok && entry_parent_bridged(&written.parent, &side))
     {
         const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
         unsigned char *const elements = (unsigned char *)platform_cell_taken(
             (size_t)(lanes * element_bytes) + 1u, platform_place_g_program_owner, 0);
         ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
              entry_parent_elements(rebuilt, &written, elements, lanes * element_bytes, error) &&
-             entry_parent_members(&written.parent, &section.side, elements, lanes, NULL, NULL, error);
-        record->parent_members = ok ? section.side.leaves : 0ULL;
+             entry_parent_members(&written.parent, &side, elements, lanes, NULL, NULL, error);
+        record->parent_members = ok ? side.leaves : 0ULL;
         platform_cell_released(elements, platform_place_g_program_owner);
     }
     platform_cell_released(host_lanes, platform_place_g_program_owner);
     platform_cell_released(rebuilt, platform_place_g_program_owner);
     record->floors = floors;
-    record->crystal_bytes = krep_crystal_bytes(&written, &section, &seal);
+    record->crystal_bytes = krep_crystal_bytes(&written, &seal);
+    record->construction_bytes = krep_construction_bytes(&side);
     record->raw_bytes = lanes * 2ULL;
     record->root = seal.roots[ENGINE_SEAL_SAMPLE];
     record->pixels_differ = pixels_differ;
-    krep_side_release(&section);
+    krep_side_release(&side);
     krep_seal_release(&seal);
     if (ok == 0)
     {
         (void)platform_file_removed(ingest->crystal);
+        (void)platform_file_removed(construction);
         return 0;
     }
     record->sealed = 1ULL;
@@ -125,25 +138,31 @@ int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short
     EMBED_CALL(memor.set, MemoriaCfg, .dst = root, .bytes = sizeof(*root), .val = 0);
     EngineStream file;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
-    EngineSideSection section;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
+    EngineSideBytes read_side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read_side, .bytes = sizeof(read_side), .val = 0);
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-    const KrepCrystalRequest read = {crystal, &file, &section, &seal, error};
+    const KrepCrystalRequest read = {crystal, &file, &seal, error};
+    char construction[ENTRY_PATH_CAPACITY];
     int ok = krep_crystal_read(&read);
+    // a caller that asks for the members reads the construction set too, and the seal checks it with the crystal
+    ok = ok && ((side == NULL) || (file.leaves == 0ULL) ||
+                (ENGINE_CHECK(krep_construction_path(construction, sizeof(construction), crystal) != 0, crystal, error,
+                              ENGINE_ERROR_REQUEST) &&
+                 (krep_construction_read(construction, file.leaves, &read_side, error) != 0)));
     const unsigned long long lanes = ok ? entry_lanes(file.extent) : 0ULL;
     unsigned short *const rebuilt = ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
                                                                                platform_place_g_program_owner, 0)
                                        : NULL;
     ok = ok && ENGINE_CHECK(rebuilt != NULL, &rebuilt, error, ENGINE_ERROR_RESOURCE) &&
-         entry_crystal_verify(&file, &section, &seal, NULL, rebuilt, record, error);
+         entry_crystal_verify(&file, (side != NULL) ? &read_side : NULL, &seal, NULL, rebuilt, record, error);
     // the release takes the stream's offsets and bytes and sets them to NULL, and so the head keeps the words alone
     krep_crystal_release(&file);
     krep_seal_release(&seal);
     if (ok == 0)
     {
         platform_cell_released(rebuilt, platform_place_g_program_owner);
-        krep_side_release(&section);
+        krep_side_release(&read_side);
         return 0;
     }
     *head = file;
@@ -151,24 +170,15 @@ int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short
     *root = record->root;
     if (side != NULL)
     {
-        *side = section.side;
+        *side = read_side;
         side->lane_offset = file.lane_offset;
-        platform_cell_released(section.packed, platform_place_g_program_owner);
-    }
-    else
-    {
-        krep_side_release(&section);
     }
     return 1;
 }
 
 void engine_side_release(EngineSideBytes *side)
 {
-    EngineSideSection section;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
-    section.side = *side;
-    krep_side_release(&section);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    krep_side_release(side);
 }
 
 void engine_view_release(EngineView *view)

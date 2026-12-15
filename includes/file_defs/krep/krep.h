@@ -81,13 +81,11 @@ extern "C"
     {
         const char *path;
         EngineStream *stream;
-        EngineSideSection *section;
         EngineSeal *seal;
         EngineError *error;
     } KrepCrystalRequest;
 
-    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSideSection *section,
-                                          const EngineSeal *seal);
+    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal);
 
     int krep_crystal_write(const KrepCrystalRequest *request);
 
@@ -97,7 +95,21 @@ extern "C"
 
     void krep_crystal_release(EngineStream *stream);
 
-    void krep_side_release(EngineSideSection *section);
+    // The path of the construction set beside the crystal at `crystal` into `out`. That is the crystal's path with
+    // ".kcs" for ".kcr", or with ".kcs" after it where it has no ".kcr" (kcs.h). 1, or 0 where `capacity` holds too
+    // few bytes
+    int krep_construction_path(char *out, size_t capacity, const char *crystal);
+
+    unsigned long long krep_construction_bytes(const EngineSideBytes *side);
+
+    // The parent's construction set of `side` written at `path`: 1, or 0 with the error set. `side` has leaves
+    int krep_construction_write(const char *path, const EngineSideBytes *side, EngineError *error);
+
+    // The parent's construction set at `path` read into `side`, which the read clears first. It must hold `leaves`
+    // members, as the crystal's head counts them. 1, or 0 with the error set and `side` released
+    int krep_construction_read(const char *path, unsigned long long leaves, EngineSideBytes *side, EngineError *error);
+
+    void krep_side_release(EngineSideBytes *side);
 
     void krep_seal_release(EngineSeal *seal);
 

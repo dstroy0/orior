@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tiff_bridge.c: the bridge, which writes a TIFF file again from its array and the crystal's side bytes
+// tiff_bridge.c: the bridge, which writes a TIFF file again from its array and the side bytes of its construction
+// set
 //
 // The side bytes of a file are one leaf. First comes a table of the holes that the array's chunks leave in the
 // file. It holds their count, then each hole's distance past the last hole and its bytes, all in LEB128. The file less

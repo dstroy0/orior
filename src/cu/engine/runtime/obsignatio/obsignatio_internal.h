@@ -396,10 +396,6 @@ static inline const char *obsignatio_context_of(ObsignatioLevel level)
         return OBSIGNATIO_CONTEXT_PREFIX "file";
     case OBSIGNATIO_LEVEL_UNIVERSAL:
         return OBSIGNATIO_CONTEXT_PREFIX "universal";
-    case OBSIGNATIO_LEVEL_SIDE_STORED:
-        return OBSIGNATIO_CONTEXT_PREFIX "side stored";
-    case OBSIGNATIO_LEVEL_SIDE_INFLATED:
-        return OBSIGNATIO_CONTEXT_PREFIX "side inflated";
     default:
         return NULL;
     }

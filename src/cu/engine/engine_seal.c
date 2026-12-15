@@ -1,57 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_seal.c: side bytes, the seal and the crystal's verification
+// engine_seal.c: the seal of a crystal and its construction set, and their verification
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "engine_crystal.h"
 #include "runtime/obsignatio/obsignatio_internal.h"
 #include "memoria_operor/memoria_operor.h"
-
-int entry_side_pack(EngineSideSection *section, EngineError *error)
-{
-    if (section->side.leaves == 0ULL)
-    {
-        return 1;
-    }
-    const unsigned long long bytes = section->side.byte_start[section->side.leaves];
-    const unsigned long long capacity = deflate_raw_bound(bytes);
-    section->packed = (unsigned char *)platform_cell_taken((size_t)capacity + 1u, platform_place_g_program_owner, 0);
-    if (ENGINE_CHECK(section->packed != NULL, &section->packed, error, ENGINE_ERROR_RESOURCE) == 0)
-    {
-        return 0;
-    }
-    EngineBytesRequest pack;
-    pack.in = section->side.bytes;
-    pack.in_bytes = bytes;
-    pack.out = section->packed;
-    pack.out_capacity = capacity;
-    const long long packed = deflate_raw_encode(&pack);
-    // a packed count that is no error is at least zero, and fits an unsigned long long exactly
-    section->packed_bytes = (packed >= 0LL) ? (unsigned long long)packed : 0ULL;
-    return ENGINE_CHECK(packed >= 0LL, section->packed, error, ENGINE_ERROR_RESOURCE);
-}
-
-static int entry_side_unpack(EngineSideSection *section, EngineError *error)
-{
-    if (section->side.leaves == 0ULL)
-    {
-        return 1;
-    }
-    const unsigned long long bytes = section->side.byte_start[section->side.leaves];
-    section->side.bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0);
-    if (ENGINE_CHECK(section->side.bytes != NULL, &section->side.bytes, error, ENGINE_ERROR_RESOURCE) == 0)
-    {
-        return 0;
-    }
-    EngineBytesRequest unpack;
-    unpack.in = section->packed;
-    unpack.in_bytes = section->packed_bytes;
-    unpack.out = section->side.bytes;
-    unpack.out_capacity = bytes;
-    const long long unpacked = inflate_raw_decode(&unpack);
-    // the check compares the count against a size in memory, which fits a long long
-    return ENGINE_CHECK(unpacked == (long long)bytes, section->side.bytes, error, ENGINE_ERROR_LOGIC);
-}
 
 int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other)
 {
@@ -166,32 +120,15 @@ static int entry_seal_stream(const EngineStream *stream, const EngineSignum *lea
     return ok;
 }
 
-static int entry_seal_side_stored(const EngineSideSection *section, EngineSignum *root, EngineError *error)
+// the root of the construction set's side bytes, as the set holds them
+static int entry_seal_side(const EngineSideBytes *side, EngineSignum *root, EngineError *error)
 {
-    const unsigned long long stored = (section->side.leaves != 0ULL) ? section->packed_bytes : 0ULL;
-    return entry_keyed(OBSIGNATIO_LEVEL_SIDE_STORED, section->packed, stored, root, error);
+    const unsigned long long bytes = (side->leaves != 0ULL) ? side->byte_start[side->leaves] : 0ULL;
+    return entry_keyed(OBSIGNATIO_LEVEL_SIDE, side->bytes, bytes, root, error);
 }
 
-static int entry_seal_side_inflated(const EngineSideSection *section, EngineSignum *root, EngineError *error)
+static int entry_seal_members(const EngineSideBytes *side, EngineSignum *root, EngineError *error)
 {
-    const unsigned long long inflated =
-        (section->side.leaves != 0ULL) ? section->side.byte_start[section->side.leaves] : 0ULL;
-    return entry_keyed(OBSIGNATIO_LEVEL_SIDE_INFLATED, section->side.bytes, inflated, root, error);
-}
-
-static int entry_seal_side_root(EngineSignum *roots, EngineError *error)
-{
-    unsigned char both[2u * ENGINE_SIGNUM_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = both, .src = roots[ENGINE_SEAL_SIDE_STORED].bytes,
-               .bytes = ENGINE_SIGNUM_BYTES);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &both[ENGINE_SIGNUM_BYTES], .src = roots[ENGINE_SEAL_SIDE_INFLATED].bytes,
-               .bytes = ENGINE_SIGNUM_BYTES);
-    return entry_keyed(OBSIGNATIO_LEVEL_SIDE, both, sizeof(both), &roots[ENGINE_SEAL_SIDE], error);
-}
-
-static int entry_seal_members(const EngineSideSection *section, EngineSignum *root, EngineError *error)
-{
-    const EngineSideBytes *const side = &section->side;
     const unsigned long long leaves = side->leaves;
     const unsigned long long words = (leaves != 0ULL) ? ((6ULL * leaves) + 2ULL) : 0ULL;
     const unsigned long long names = (leaves != 0ULL) ? side->name_start[leaves] : 0ULL;
@@ -224,28 +161,13 @@ static int entry_seal_members(const EngineSideSection *section, EngineSignum *ro
     return ok;
 }
 
-static int entry_seal_sample(const EngineStream *stream, const EngineSideSection *section, EngineSeal *seal,
-                             EngineError *error)
+static int entry_seal_sample(const EngineStream *stream, EngineSeal *seal, EngineError *error)
 {
-    const EngineSideBytes *const side = &section->side;
-    const int sided = side->leaves != 0ULL;
-    const unsigned long long words[ENTRY_SAMPLE_WORDS] = {stream->extent[0],
-                                                          stream->extent[1],
-                                                          stream->extent[2],
-                                                          stream->extent[3],
-                                                          stream->chunks,
-                                                          stream->bits,
-                                                          stream->lane_offset,
-                                                          side->leaves,
-                                                          sided ? side->byte_start[side->leaves] : 0ULL,
-                                                          sided ? section->packed_bytes : 0ULL,
-                                                          sided ? side->name_start[side->leaves] : 0ULL,
-                                                          seal->lane_count,
-                                                          stream->parent.format,
-                                                          stream->parent.element,
-                                                          stream->parent.axes,
-                                                          stream->parent.channels,
-                                                          stream->parent.channel};
+    const unsigned long long words[ENTRY_SAMPLE_WORDS] = {
+        stream->extent[0],       stream->extent[1],     stream->extent[2],      stream->extent[3],
+        stream->chunks,          stream->bits,          stream->lane_offset,    stream->leaves,
+        seal->lane_count,        stream->parent.format, stream->parent.element, stream->parent.axes,
+        stream->parent.channels, stream->parent.channel};
     unsigned char byte[(8u * ENTRY_SAMPLE_WORDS) + (ENTRY_SAMPLE_ROOTS * ENGINE_SIGNUM_BYTES)];
     entry_words_place(byte, words, ENTRY_SAMPLE_WORDS);
     unsigned char *const roots = &byte[8u * ENTRY_SAMPLE_WORDS];
@@ -273,18 +195,16 @@ static int entry_seal_open(const EngineStream *stream, EngineSeal *seal, EngineE
                         error, ENGINE_ERROR_RESOURCE);
 }
 
-int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideSection *section,
+int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideBytes *side,
                     EngineSeal *seal, EngineError *error)
 {
-    const int ok = entry_seal_open(stream, seal, error) &&
-                   entry_seal_lanes(lanes, stream->extent, seal->lane_nodes, error) &&
-                   entry_seal_chunks(stream, seal->chunk_leaves, error) &&
-                   entry_seal_stream(stream, seal->chunk_leaves, &seal->roots[ENGINE_SEAL_STREAM], error) &&
-                   entry_seal_side_stored(section, &seal->roots[ENGINE_SEAL_SIDE_STORED], error) &&
-                   entry_seal_side_inflated(section, &seal->roots[ENGINE_SEAL_SIDE_INFLATED], error) &&
-                   entry_seal_side_root(seal->roots, error) &&
-                   entry_seal_members(section, &seal->roots[ENGINE_SEAL_MEMBERS], error) &&
-                   entry_seal_sample(stream, section, seal, error);
+    const int ok =
+        ENGINE_CHECK(stream->leaves == side->leaves, side, error, ENGINE_ERROR_LOGIC) &&
+        entry_seal_open(stream, seal, error) && entry_seal_lanes(lanes, stream->extent, seal->lane_nodes, error) &&
+        entry_seal_chunks(stream, seal->chunk_leaves, error) &&
+        entry_seal_stream(stream, seal->chunk_leaves, &seal->roots[ENGINE_SEAL_STREAM], error) &&
+        entry_seal_side(side, &seal->roots[ENGINE_SEAL_SIDE], error) &&
+        entry_seal_members(side, &seal->roots[ENGINE_SEAL_MEMBERS], error) && entry_seal_sample(stream, seal, error);
     if (ok == 0)
     {
         krep_seal_release(seal);
@@ -297,7 +217,7 @@ static unsigned long long entry_roots_differ(const EngineSeal *fresh, const Engi
     return entry_signum_same(&fresh->roots[root], &stored->roots[root]) ? 0ULL : 1ULL;
 }
 
-int entry_crystal_verify(const EngineStream *file, EngineSideSection *section, const EngineSeal *seal,
+int entry_crystal_verify(const EngineStream *file, const EngineSideBytes *side, const EngineSeal *seal,
                          const unsigned short *source, unsigned short *rebuilt, EngineSampleRecord *record,
                          EngineError *error)
 {
@@ -324,27 +244,29 @@ int entry_crystal_verify(const EngineStream *file, EngineSideSection *section, c
             ((differs != 0) && (record->chunks_differ == 0ULL)) ? chunk : record->first_chunk_differ;
         record->chunks_differ += (differs != 0) ? 1ULL : 0ULL;
     }
-    ok = ok && entry_seal_stream(file, fresh.chunk_leaves, &fresh.roots[ENGINE_SEAL_STREAM], error) &&
-         entry_seal_side_stored(section, &fresh.roots[ENGINE_SEAL_SIDE_STORED], error) &&
-         entry_seal_members(section, &fresh.roots[ENGINE_SEAL_MEMBERS], error);
+    ok = ok && entry_seal_stream(file, fresh.chunk_leaves, &fresh.roots[ENGINE_SEAL_STREAM], error);
     if (ok)
     {
-        record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_STREAM) +
-                                entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE_STORED) +
-                                entry_roots_differ(&fresh, seal, ENGINE_SEAL_MEMBERS);
+        record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_STREAM);
+    }
+    // Where the caller gives no construction set, the crystal's own roots of it stand, and the sample root still
+    // seals them. A construction set given must match them, and its members the head's count
+    if (ok && (side == NULL))
+    {
+        fresh.roots[ENGINE_SEAL_SIDE] = seal->roots[ENGINE_SEAL_SIDE];
+        fresh.roots[ENGINE_SEAL_MEMBERS] = seal->roots[ENGINE_SEAL_MEMBERS];
+    }
+    ok = ok && ((side == NULL) || (ENGINE_CHECK(side->leaves == file->leaves, side, error, ENGINE_ERROR_LOGIC) &&
+                                   entry_seal_side(side, &fresh.roots[ENGINE_SEAL_SIDE], error) &&
+                                   entry_seal_members(side, &fresh.roots[ENGINE_SEAL_MEMBERS], error)));
+    if (ok && (side != NULL))
+    {
+        record->roots_differ +=
+            entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE) + entry_roots_differ(&fresh, seal, ENGINE_SEAL_MEMBERS);
     }
     ok = ok &&
          ENGINE_CHECK((record->chunks_differ == 0ULL) && (record->roots_differ == 0ULL), seal, error,
                       ENGINE_ERROR_LOGIC) &&
-         entry_side_unpack(section, error) &&
-         entry_seal_side_inflated(section, &fresh.roots[ENGINE_SEAL_SIDE_INFLATED], error) &&
-         entry_seal_side_root(fresh.roots, error);
-    if (ok)
-    {
-        record->roots_differ += entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE_INFLATED) +
-                                entry_roots_differ(&fresh, seal, ENGINE_SEAL_SIDE);
-    }
-    ok = ok && ENGINE_CHECK(record->roots_differ == 0ULL, seal, error, ENGINE_ERROR_LOGIC) &&
          ENGINE_CHECK(samples != NULL, &samples, error, ENGINE_ERROR_RESOURCE) &&
          (entry_iapx_decode(file, source, samples, &record->voxels_differ, error) != 0) &&
          entry_seal_lanes(samples, file->extent, fresh.lane_nodes, error);
@@ -358,7 +280,7 @@ int entry_crystal_verify(const EngineStream *file, EngineSideSection *section, c
         record->rows_differ += ((differs != 0) && row) ? 1ULL : 0ULL;
         record->roots_differ += ((differs != 0) && !row) ? 1ULL : 0ULL;
     }
-    ok = ok && entry_seal_sample(file, section, &fresh, error);
+    ok = ok && entry_seal_sample(file, &fresh, error);
     if (ok)
     {
         record->rebuilt_root = fresh.roots[ENGINE_SEAL_SAMPLE];
