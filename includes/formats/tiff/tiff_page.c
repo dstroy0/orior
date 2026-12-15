@@ -181,6 +181,7 @@ int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
         page->next = tiff_unpack(file, &table[entries * entry_bytes], value_bytes);
     }
     platform_cell_released(table, platform_place_g_program_owner);
+    tiff_ifd_full(file, &page->next);
     page->description = found[TIFF_TAG_DESCRIPTION];
     return tiff_page_extent(file, page, found);
 }

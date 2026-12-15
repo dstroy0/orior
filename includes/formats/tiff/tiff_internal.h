@@ -125,7 +125,11 @@ int tiff_entry_integers(TiffFile *file, const TiffEntry *entry, unsigned long lo
 
 int tiff_entry_scalar(TiffFile *file, const TiffEntry *entry, unsigned long long fallback, unsigned long long *value);
 
+// The next IFD that is a page of the array, past reduced-resolution images and masks: 0 where none follows
 int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *next);
+
+// `ifd` moved past reduced-resolution images and masks to the first page of the array at or after it
+int tiff_ifd_full(TiffFile *file, unsigned long long *ifd);
 
 int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page);
 

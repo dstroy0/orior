@@ -151,6 +151,7 @@ int tiff_open(TiffFile *file, const char *path, const char *member, const Engine
     {
         return tiff_fail_number(file, "TIFF version", version, "is not supported");
     }
+    tiff_ifd_full(file, &file->first_ifd);
     return (file->first_ifd == 0ULL) ? tiff_fail(file, "the file has no pages") : (file->reason == NULL);
 }
 
@@ -217,7 +218,8 @@ int tiff_entry_scalar(TiffFile *file, const TiffEntry *entry, unsigned long long
     return entry->present ? tiff_entry_integers(file, entry, value, 1ULL) : (file->reason == NULL);
 }
 
-int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *next)
+// The offset of the IFD after `ifd`, whatever it holds
+static int tiff_ifd_link(TiffFile *file, unsigned long long ifd, unsigned long long *next)
 {
     const unsigned int count_bytes = file->bigtiff ? 8u : 2u;
     const unsigned int value_bytes = file->bigtiff ? 8u : 4u;
@@ -239,4 +241,76 @@ int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *ne
     }
     *next = tiff_unpack(file, raw, value_bytes);
     return file->reason == NULL;
+}
+
+// 1 where the IFD is no page of the array: a reduced-resolution version of another image (NewSubfileType bit 0), or
+// a transparency mask (bit 2). SubfileType 2, the field NewSubfileType replaces, also marks a reduced image (TIFF 6.0,
+// Section 8). A cloud-optimized GeoTIFF keeps its overviews thus, and a DNG its preview
+static int tiff_ifd_reduced(TiffFile *file, unsigned long long ifd, unsigned int *reduced)
+{
+    const unsigned int count_bytes = file->bigtiff ? 8u : 2u;
+    const unsigned int value_bytes = file->bigtiff ? 8u : 4u;
+    const unsigned long long entry_bytes = 4ULL + (2ULL * value_bytes);
+    unsigned char raw[20u] = {0u};
+    *reduced = 0u;
+    if (!tiff_fetch(file, ifd, count_bytes, raw))
+    {
+        return file->reason == NULL;
+    }
+    const unsigned long long entries = tiff_unpack(file, raw, count_bytes);
+    if ((entries == 0ULL) || (entries > TIFF_ENTRIES_MAX))
+    {
+        return tiff_fail(file, "an IFD with no tags, or more tags than any image has");
+    }
+    // The entries of an IFD sort by tag (TIFF 6.0, Section 2). The walk thus stops at the first tag past 255
+    for (unsigned long long entry = 0ULL; entry < entries; entry += 1ULL)
+    {
+        if (!tiff_fetch(file, ifd + count_bytes + (entry * entry_bytes), entry_bytes, raw))
+        {
+            return file->reason == NULL;
+        }
+        const unsigned long long tag = tiff_unpack(file, raw, 2u);
+        if (tag > 255ULL)
+        {
+            break;
+        }
+        TiffEntry value;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &value, .bytes = sizeof(value), .val = 0);
+        value.present = 1u;
+        value.type = (unsigned int)tiff_unpack(file, &raw[2u], 2u);
+        value.count = tiff_unpack(file, &raw[4u], value_bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value.value, .src = &raw[4u + value_bytes], .bytes = value_bytes);
+        unsigned long long kind = 0ULL;
+        if (((tag == 254ULL) || (tag == 255ULL)) && !tiff_entry_scalar(file, &value, 0ULL, &kind))
+        {
+            return file->reason == NULL;
+        }
+        *reduced |= ((tag == 254ULL) && ((kind & 5ULL) != 0ULL)) ? 1u : 0u;
+        *reduced |= ((tag == 255ULL) && (kind == 2ULL)) ? 1u : 0u;
+    }
+    return file->reason == NULL;
+}
+
+int tiff_ifd_full(TiffFile *file, unsigned long long *ifd)
+{
+    // a chain of reduced IFDs as long as an IFD's tag count bound is broken, or it loops
+    for (unsigned long long skipped = 0ULL; (file->reason == NULL) && (*ifd != 0ULL); skipped += 1ULL)
+    {
+        unsigned int reduced = 0u;
+        if (skipped > TIFF_ENTRIES_MAX)
+        {
+            return tiff_fail(file, "a chain of reduced-resolution pages that does not end");
+        }
+        if (!tiff_ifd_reduced(file, *ifd, &reduced) || (reduced == 0u))
+        {
+            return file->reason == NULL;
+        }
+        tiff_ifd_link(file, *ifd, ifd);
+    }
+    return file->reason == NULL;
+}
+
+int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *next)
+{
+    return tiff_ifd_link(file, ifd, next) && tiff_ifd_full(file, next);
 }
