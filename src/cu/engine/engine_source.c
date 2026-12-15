@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_source.cu: zip names, the source's type, its description and its bytes
+// engine_source.c: zip names, the source's type, its description and its bytes
 #include "../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
-#include "engine_internal.h"
+#include "engine_crystal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -294,7 +294,7 @@ static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_PARQUET + 1] =
     0ULL,
     KREP_PARENT_PARQUET};
 
-static_assert(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
+EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
 
 // The file that the read took its lanes from, in the crystal's words: what a bridge needs to undo the read
 static void entry_source_parent(const EntrySource *source, const char axes[ENGINE_ARRAY_RANK], int channel_axis,
@@ -312,7 +312,7 @@ static void entry_source_parent(const EntrySource *source, const char axes[ENGIN
     parent->channel = (channel_axis >= 0) ? channel : 0u;
 }
 
-extern "C" long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
+long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
                                    unsigned short **volume)
 {
     if ((request == NULL) || (request->error == NULL))
@@ -652,7 +652,7 @@ const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT] = {
     ".ome.zarr", ".zarr", ".n5",  ".ome.tiff", ".ome.tif", ".tiff",   ".tif", ".hdf5", ".h5",
     ".ims",      ".npz",  ".npy", ".nhdr",     ".nrrd",    ".nii.gz", ".nii", ".hdr",  ".stack"};
 
-extern "C" int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
+int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
 {
     for (unsigned int suffix = 0u; suffix < ENTRY_SOURCE_SUFFIX_COUNT; suffix += 1u)
     {
@@ -671,7 +671,7 @@ extern "C" int engine_source_find(const char *source, const char *sample, char *
     return 0;
 }
 
-extern "C" long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes,
+long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes,
                                     EngineError *error)
 {
     // the code finds the sample's source as ingest finds it, and only describes it. It reads no voxel

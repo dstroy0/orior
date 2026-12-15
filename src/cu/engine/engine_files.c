@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_files.cu: directories, decoders and the JSON reader of an entry
+// engine_files.c: directories, decoders and the JSON reader of an entry
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
-#include "engine_internal.h"
+#include "engine_crystal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -75,13 +75,13 @@ void entry_directories_remove(const char *path, int include_last, unsigned int m
     platform_cell_released(walk, platform_place_g_program_owner);
 }
 
-extern "C" int engine_directories_make(const char *path, int include_last)
+int engine_directories_make(const char *path, int include_last)
 {
     unsigned int made = 0u;
     return entry_directories_make(path, include_last, &made);
 }
 
-extern "C" int engine_program_directory(char *out, size_t capacity)
+int engine_program_directory(char *out, size_t capacity)
 {
     if ((out == NULL) || (capacity < 2u))
     {
@@ -111,7 +111,7 @@ extern "C" int engine_program_directory(char *out, size_t capacity)
     return 1;
 }
 
-extern "C" int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
+int engine_sample_path(char *out, size_t capacity, const char *set, const char *sample, const char *suffix)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(out, capacity);
     mmgr_line_put(&formed_line_1, set);
@@ -158,14 +158,14 @@ static unsigned long long entry_each_workers(unsigned long long items)
 #define ENTRY_EACH_WORKERS_MAX 256u
 
 // what the workers of one run of items share: the counter of the next item, the mark of a failure, and the work
-struct EntryEach
+typedef struct
 {
     embed_atomic_u64 next;
     embed_atomic_u32 failed;
     unsigned long long items;
     EngineEachWork work;
     void *context;
-};
+} EntryEach;
 
 // one worker: the next item from the counter, until the items run out or one failed
 static void entry_each_run(void *supplied)
@@ -227,7 +227,7 @@ static long long entry_blosc_decode(const EngineBytesRequest *request)
 // keep no destructor: a static destructor needs the C library's __cxa_atexit, which a program of the platform lacks
 #define ENTRY_SPAN_COUNT 2u
 
-struct EntrySpan
+typedef struct
 {
     PlatformWorker reader;
     char path[ENTRY_PATH_CAPACITY];
@@ -237,7 +237,7 @@ struct EntrySpan
     long long read;
     unsigned long long requested_order;
     int waiting;
-};
+} EntrySpan;
 
 static EntrySpan s_spans[ENTRY_SPAN_COUNT];
 
@@ -338,7 +338,7 @@ static long long entry_span_read(const EngineFileRange *range)
     return (long long)range->bytes;
 }
 
-extern "C" long engine_source_prefetch(const char *source, const char *sample, EngineError *error)
+long engine_source_prefetch(const char *source, const char *sample, EngineError *error)
 {
     if (error == NULL)
     {

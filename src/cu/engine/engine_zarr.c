@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_zarr.cu: zarr v2 and v3, n5, and their description
+// engine_zarr.c: zarr v2 and v3, n5, and their description
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "engine_internal.h"
+#include "engine_crystal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 

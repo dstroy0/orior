@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_seal.cu: side bytes, the seal and the crystal's verification
+// engine_seal.c: side bytes, the seal and the crystal's verification
 #include "../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "engine_internal.h"
+#include "engine_crystal.h"
+#include "runtime/obsignatio/obsignatio_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 int entry_side_pack(EngineSideSection *section, EngineError *error)
@@ -96,14 +97,14 @@ int entry_signum_same(const EngineSignum *one, const EngineSignum *other)
 static int entry_keyed(ObsignatioLevel level, const unsigned char *bytes, unsigned long long count, EngineSignum *out,
                        EngineError *error)
 {
-    unsigned char key[OBSIGNATIO_KEY_BYTES];
-    if (obsignatio_level_key(level, key, error) != 0L)
+    unsigned char key[OBSIGNATIO_KEY_BYTES] = {0u};
+    if (obsignatio_host_key(level, key, error) != 0L)
     {
         return 0;
     }
     const ObsignatioSignumRequest request = {bytes, count, key, OBSIGNATIO_MODE_KEYED, out->bytes, ENGINE_SIGNUM_BYTES,
                                              error};
-    return obsignatio_signum(&request) == 0L;
+    return obsignatio_host_signum(&request) == 0L;
 }
 
 static void entry_words_place(unsigned char *out, const unsigned long long *words, unsigned long long count)
@@ -125,7 +126,7 @@ static int entry_seal_lanes(const unsigned short *lanes, const unsigned long lon
 {
     // Explicit cast writes the nodes as the bytes of their signa
     const ObsignatioLanesJobRequest request = {lanes, extent, (unsigned char *)nodes, error};
-    return ((entry_on_device() != 0) ? obsignatio_lanes_job(&request) : obsignatio_lanes_host(&request)) == 0L;
+    return ((entry_on_device() != 0) ? obsignatio_lanes_job(&request) : obsignatio_host_lanes(&request)) == 0L;
 }
 
 // the leaves of the chunks of the stream, sealed into `leaves`. One job of the device seals them, or the host where
@@ -136,13 +137,13 @@ static int entry_seal_chunks(const EngineStream *stream, EngineSignum *leaves, E
     {
         return 1;
     }
-    unsigned char key[OBSIGNATIO_KEY_BYTES];
+    unsigned char key[OBSIGNATIO_KEY_BYTES] = {0u};
     // Explicit cast writes the leaves as the bytes of their signa
     const ObsignatioBitsJobRequest request = {
         stream->stream,        stream->offsets,         stream->chunks, stream->bits, key,
         OBSIGNATIO_MODE_KEYED, (unsigned char *)leaves, error};
-    return (obsignatio_level_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) &&
-           (((entry_on_device() != 0) ? obsignatio_bits_job(&request) : obsignatio_bits_host(&request)) == 0L);
+    return (obsignatio_host_key(OBSIGNATIO_LEVEL_CHUNK, key, error) == 0L) &&
+           (((entry_on_device() != 0) ? obsignatio_bits_job(&request) : obsignatio_host_bits(&request)) == 0L);
 }
 
 static int entry_seal_stream(const EngineStream *stream, const EngineSignum *leaves, EngineSignum *root,
@@ -262,7 +263,7 @@ static int entry_seal_sample(const EngineStream *stream, const EngineSideSection
 static int entry_seal_open(const EngineStream *stream, EngineSeal *seal, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
-    seal->lane_count = obsignatio_lanes_nodes(stream->extent);
+    seal->lane_count = obsignatio_host_lanes_nodes(stream->extent);
     seal->chunk_count = stream->chunks;
     seal->lane_nodes = (EngineSignum *)platform_cell_cleared((size_t)seal->lane_count + 1u, sizeof(EngineSignum),
                                                              platform_place_g_program_owner, 0);

@@ -75,7 +75,7 @@ INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/infl
         ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$TOP/src/sims/cu" -I "$ROOT/src")
-SOURCES=("$ENGINE"/engine_{record,residual,files,zarr,source,listing,seal,report,history}.cu)
+SOURCES=("$ENGINE"/engine_{record,residual,report,history,device}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
     [ -d "$folder" ] || { echo "  build failed: no $module"; exit 1; }
@@ -98,7 +98,7 @@ PORTABLE=()
 for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
               cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
               cu/engine/analysis/noise_detector cu/engine/analysis/tower \
-              cu/engine/analysis/compression \
+              cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
               ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integerfloats/edouble \
               ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$(build_path "$module")"/*.c; do
@@ -109,6 +109,7 @@ for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
     PORTABLE+=("$EXACT_ROOT/$name.c")
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
+PORTABLE+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/includes/file_defs/qry/writer/qry_member.c"
     "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM[@]}")

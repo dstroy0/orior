@@ -17,9 +17,17 @@
 
 #define CRC_CHECK 0x995DC9BBDF1939FAULL
 
-static constexpr unsigned long long CRC_TABLE[256] = CRC_KEY_TABLE;
+// C has no constexpr function. The check of the key below thus compiles in C++ alone. A C part reads the same
+// tables, and every C++ part that includes this header checks them
+#if defined(__cplusplus)
+#define CRC_TABLE_CONSTANT static constexpr
+#else
+#define CRC_TABLE_CONSTANT static const
+#endif
 
-static constexpr unsigned long long CRC_ADVANCE[CRC_KEY_POWERS][64] = CRC_KEY_ADVANCE;
+CRC_TABLE_CONSTANT unsigned long long CRC_TABLE[256] = CRC_KEY_TABLE;
+
+CRC_TABLE_CONSTANT unsigned long long CRC_ADVANCE[CRC_KEY_POWERS][64] = CRC_KEY_ADVANCE;
 
 #ifdef __CUDACC__
 __device__ static const unsigned long long CRC_TABLE_DEVICE[256] = CRC_KEY_TABLE;
@@ -72,6 +80,7 @@ CRC_FUNCTION unsigned long long crc_finish(const unsigned long long (*advance)[6
     return ~(from_zero ^ start);
 }
 
+#if defined(__cplusplus)
 static constexpr unsigned long long crc_check_carry(unsigned long long crc, const char *bytes, unsigned int count)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -97,5 +106,6 @@ static_assert(crc_check_carry(0ULL, "123456789", 9u) ==
                   (crc_check_apply(2u, crc_check_apply(0u, crc_check_carry(0ULL, "1234", 4u))) ^
                    crc_check_carry(0ULL, "56789", 5u)),
               "a fold of the CRC key must equal the message taken in order");
+#endif
 
 #endif

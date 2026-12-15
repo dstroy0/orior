@@ -97,7 +97,7 @@ EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
-MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,files,zarr,source,listing,seal,report,history}.cu)
+MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,report,history,device}.cu)
 for module in "${MODULES[@]}"; do
     MODULE_INCLUDES+=(-I "$TOP/src/$module")
     for source in "$TOP/src/$module"/*.cu; do
@@ -136,13 +136,15 @@ C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal cu/engine/analysis/noise_detector \
                 cu/engine/analysis/tower \
-                cu/engine/analysis/compression \
+                cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$TOP/src/$portable"/*.c; do
         [ -f "$source" ] && C_SOURCES+=("$source")
     done
 done
+# the crystal's pieces, C so that arto links them too (engine_crystal.h)
+C_SOURCES+=("$TOP/src/cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
 C_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1

@@ -103,7 +103,7 @@ EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 FUNCTIONAL_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
-FUNCTIONAL_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,files,zarr,source,listing,seal,report,history}.cu)
+FUNCTIONAL_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,report,history,device}.cu)
 for functional in "${FUNCTIONALS[@]}"; do
     folder="$(build_path "$functional")"
     [ -d "$folder" ] || { echo "  build failed: no $functional"; exit 1; }
@@ -117,12 +117,13 @@ PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
                 cu/engine/analysis/noise_detector cu/engine/analysis/tower \
-                cu/engine/analysis/compression \
+                cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
+PORTABLE_SOURCES+=("$ENGINE/../../cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer/qry_member.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c")
 case "$(uname -s)" in

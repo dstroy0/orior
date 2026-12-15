@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// krep_sections.cu: the crystal, side, history, bodies and forms
+// krep_sections.c: the crystal, side, history, bodies and forms
 #include "../../platform/platform.h"
 #include "krep_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-extern "C" int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root, EngineError *error)
+int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root, EngineError *error)
 {
     if (error == NULL)
     {
@@ -28,7 +28,7 @@ extern "C" int krep_crystal_head(const char *path, EngineStream *stream, EngineS
     return ok;
 }
 
-extern "C" int krep_crystal_read(const KrepCrystalRequest *request)
+int krep_crystal_read(const KrepCrystalRequest *request)
 {
     if ((request == NULL) || (request->error == NULL))
     {
@@ -86,14 +86,14 @@ extern "C" int krep_crystal_read(const KrepCrystalRequest *request)
     return ok;
 }
 
-extern "C" void krep_seal_release(EngineSeal *seal)
+void krep_seal_release(EngineSeal *seal)
 {
     platform_cell_released(seal->lane_nodes, platform_place_g_program_owner);
     platform_cell_released(seal->chunk_leaves, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
 }
 
-extern "C" void krep_side_release(EngineSideSection *section)
+void krep_side_release(EngineSideSection *section)
 {
     EngineSideBytes *const side = &section->side;
     platform_cell_released(side->pixel_at, platform_place_g_program_owner);
@@ -108,7 +108,7 @@ extern "C" void krep_side_release(EngineSideSection *section)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = section, .bytes = sizeof(*section), .val = 0);
 }
 
-extern "C" void krep_crystal_release(EngineStream *stream)
+void krep_crystal_release(EngineStream *stream)
 {
     platform_cell_released((void *)stream->offsets, platform_place_g_program_owner);
     platform_cell_released((void *)stream->stream, platform_place_g_program_owner);
@@ -121,7 +121,7 @@ static size_t krep_history_words(const EngineHistory *history)
     return (size_t)(history->windows * history->extent[1] * history->extent[2] * history->extent[3]);
 }
 
-extern "C" int krep_history_write(const char *path, const EngineHistory *history, EngineError *error)
+int krep_history_write(const char *path, const EngineHistory *history, EngineError *error)
 {
     if (error == NULL)
     {
@@ -151,7 +151,7 @@ extern "C" int krep_history_write(const char *path, const EngineHistory *history
     return begun && KREP_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
 }
 
-extern "C" int krep_history_read(const char *path, EngineHistory *history, unsigned int payload, EngineError *error)
+int krep_history_read(const char *path, EngineHistory *history, unsigned int payload, EngineError *error)
 {
     if (error == NULL)
     {
@@ -206,7 +206,7 @@ extern "C" int krep_history_read(const char *path, EngineHistory *history, unsig
     return ok;
 }
 
-extern "C" void krep_history_release(EngineHistory *history)
+void krep_history_release(EngineHistory *history)
 {
     platform_cell_released(history->cloud, platform_place_g_program_owner);
     platform_cell_released(history->history, platform_place_g_program_owner);
@@ -214,7 +214,7 @@ extern "C" void krep_history_release(EngineHistory *history)
     history->history = NULL;
 }
 
-extern "C" int krep_bodies_write(const char *path, const EngineBodyTable *table, EngineError *error)
+int krep_bodies_write(const char *path, const EngineBodyTable *table, EngineError *error)
 {
     if (error == NULL)
     {
@@ -241,7 +241,7 @@ extern "C" int krep_bodies_write(const char *path, const EngineBodyTable *table,
     return begun && KREP_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
 }
 
-extern "C" int krep_bodies_read(const char *path, EngineBodyTable *table, EngineError *error)
+int krep_bodies_read(const char *path, EngineBodyTable *table, EngineError *error)
 {
     if (error == NULL)
     {
@@ -292,7 +292,7 @@ extern "C" int krep_bodies_read(const char *path, EngineBodyTable *table, Engine
     return ok;
 }
 
-extern "C" void krep_bodies_release(EngineBodyTable *table)
+void krep_bodies_release(EngineBodyTable *table)
 {
     platform_cell_released(table->frame_start, platform_place_g_program_owner);
     platform_cell_released(table->words, platform_place_g_program_owner);
@@ -300,7 +300,7 @@ extern "C" void krep_bodies_release(EngineBodyTable *table)
     table->words = NULL;
 }
 
-extern "C" int krep_forms_write(const char *path, const KrepFormTable *table, EngineError *error)
+int krep_forms_write(const char *path, const KrepFormTable *table, EngineError *error)
 {
     if (error == NULL)
     {
@@ -323,7 +323,7 @@ extern "C" int krep_forms_write(const char *path, const KrepFormTable *table, En
     return begun && KREP_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
 }
 
-extern "C" int krep_forms_read(const char *path, KrepFormTable *table, EngineError *error)
+int krep_forms_read(const char *path, KrepFormTable *table, EngineError *error)
 {
     if (error == NULL)
     {
@@ -363,7 +363,7 @@ extern "C" int krep_forms_read(const char *path, KrepFormTable *table, EngineErr
     return ok;
 }
 
-extern "C" void krep_forms_release(KrepFormTable *table)
+void krep_forms_release(KrepFormTable *table)
 {
     platform_cell_released(table->words, platform_place_g_program_owner);
     table->words = NULL;

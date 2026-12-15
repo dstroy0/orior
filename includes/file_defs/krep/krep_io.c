@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// krep_io.cu: words, limbs, the head and the seal
+// krep_io.c: words, limbs, the head and the seal
 #include "../../platform/platform.h"
 #include "krep_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -13,12 +13,12 @@ static int krep_host_little(void)
     return (first == 1u) ? 1 : 0;
 }
 
-extern "C" int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
+int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
 {
     return (mmgr_line_put_n(line, (const char *)bytes, count) == count) ? 1 : 0;
 }
 
-extern "C" int krep_bytes_read(KrepFileRead *read, void *to, size_t count)
+int krep_bytes_read(KrepFileRead *read, void *to, size_t count)
 {
     if ((read->at > read->size) || ((read->size - read->at) < (unsigned long long)count))
     {
@@ -29,7 +29,7 @@ extern "C" int krep_bytes_read(KrepFileRead *read, void *to, size_t count)
     return 1;
 }
 
-extern "C" int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count)
+int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count)
 {
     if (krep_host_little() != 0)
     {
@@ -50,7 +50,7 @@ extern "C" int krep_words_write(VerbaLinea *line, const unsigned long long *word
     return 1;
 }
 
-extern "C" int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count)
+int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count)
 {
     if (krep_host_little() != 0)
     {
@@ -72,7 +72,7 @@ extern "C" int krep_words_read(KrepFileRead *read, unsigned long long *words, si
     return 1;
 }
 
-extern "C" int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count)
+int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count)
 {
     if (krep_host_little() != 0)
     {
@@ -93,7 +93,7 @@ extern "C" int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, siz
     return 1;
 }
 
-extern "C" int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count)
+int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count)
 {
     if (krep_host_little() != 0)
     {
@@ -115,14 +115,14 @@ extern "C" int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t c
     return 1;
 }
 
-extern "C" int krep_head_write(VerbaLinea *line, const char *type)
+int krep_head_write(VerbaLinea *line, const char *type)
 {
     const unsigned int version = KREP_VERSION;
     return krep_bytes_write(line, KREP_MAGIC, 8u) && krep_bytes_write(line, type, 4u) &&
            (krep_limbs_write(line, &version, 1u) != 0);
 }
 
-extern "C" int krep_head_read(KrepFileRead *read, const char *type)
+int krep_head_read(KrepFileRead *read, const char *type)
 {
     unsigned char magic[8];
     char named[4];
@@ -134,7 +134,7 @@ extern "C" int krep_head_read(KrepFileRead *read, const char *type)
            (krep_limbs_read(read, &version, 1u) != 0) && (version == KREP_VERSION);
 }
 
-extern "C" int krep_file_begun(KrepFileWrite *write, unsigned long long bytes)
+int krep_file_begun(KrepFileWrite *write, unsigned long long bytes)
 {
     write->bytes = bytes;
     write->cell = (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -147,7 +147,7 @@ extern "C" int krep_file_begun(KrepFileWrite *write, unsigned long long bytes)
     return 1;
 }
 
-extern "C" int krep_file_ended(KrepFileWrite *write, const char *path, int whole)
+int krep_file_ended(KrepFileWrite *write, const char *path, int whole)
 {
     const int filed = whole && (write->cell != NULL) && mmgr_line_ok(&write->line) &&
                       ((unsigned long long)write->line.at == write->bytes) &&
@@ -157,7 +157,7 @@ extern "C" int krep_file_ended(KrepFileWrite *write, const char *path, int whole
     return filed;
 }
 
-extern "C" int krep_file_taken(KrepFileRead *read, const char *path)
+int krep_file_taken(KrepFileRead *read, const char *path)
 {
     read->at = 0ULL;
     read->size = 0ULL;
@@ -166,7 +166,7 @@ extern "C" int krep_file_taken(KrepFileRead *read, const char *path)
     return read->mapped ? (read->bytes != NULL) : qry_member_file_blob(path, &read->bytes, &read->size);
 }
 
-extern "C" void krep_file_given(KrepFileRead *read)
+void krep_file_given(KrepFileRead *read)
 {
     if (read->mapped && (read->bytes != NULL))
     {
@@ -214,7 +214,7 @@ static unsigned long long krep_seal_nodes(const EngineSeal *seal)
     return ENGINE_SEAL_ROOTS + seal->lane_count + seal->chunk_count;
 }
 
-extern "C" unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSideSection *section,
+unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSideSection *section,
                                                  const EngineSeal *seal)
 {
     const unsigned long long leaves = krep_side_leaves(section);
@@ -292,7 +292,7 @@ static int krep_members_write(VerbaLinea *crystal, const EngineSideBytes *side, 
            KREP_IO(krep_bytes_write(crystal, side->names, (size_t)side->name_start[leaves]) != 0, side->names, error);
 }
 
-extern "C" int krep_crystal_write(const KrepCrystalRequest *request)
+int krep_crystal_write(const KrepCrystalRequest *request)
 {
     if ((request == NULL) || (request->error == NULL))
     {

@@ -1,12 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_listing.cu: the listing, geff arrays, lanes and the iapx codec
+// engine_listing.c: the listing, geff arrays, lanes and the iapx codec
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/platform/platform_device.h"
 #include "analysis/compression/compression.h"
 #include "analysis/tower/tower.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "engine_internal.h"
+#include "engine_crystal.h"
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -125,14 +124,14 @@ static unsigned int entry_listing(const char *directory, char ***names, int samp
     return (unsigned int)count;
 }
 
-extern "C" unsigned int engine_source_samples(const char *source, char ***names)
+unsigned int engine_source_samples(const char *source, char ***names)
 {
     // a parquet file's samples are its members, named and ordered as parquet_members gives them
     const unsigned int members = entry_is_file(source) ? parquet_members(entry_ingest_tools(), source, names) : 0u;
     return (members != 0u) ? members : entry_listing(source, names, 0);
 }
 
-extern "C" unsigned int engine_set_samples(const char *set, char ***names)
+unsigned int engine_set_samples(const char *set, char ***names)
 {
     return entry_listing(set, names, 1);
 }
@@ -188,7 +187,7 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     return (long long)elements;
 }
 
-extern "C" void engine_geff_release(EngineGeff *geff)
+void engine_geff_release(EngineGeff *geff)
 {
     platform_cell_released(geff->node_identity, platform_place_g_program_owner);
     platform_cell_released(geff->node_place, platform_place_g_program_owner);
@@ -196,7 +195,7 @@ extern "C" void engine_geff_release(EngineGeff *geff)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = sizeof(*geff), .val = 0);
 }
 
-extern "C" long engine_geff_read(const char *path, EngineGeff *geff)
+long engine_geff_read(const char *path, EngineGeff *geff)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = geff, .bytes = sizeof(*geff), .val = 0);
     static const char *const PLACES[4] = {"nodes/props/t/values", "nodes/props/z/values", "nodes/props/y/values",
@@ -247,7 +246,7 @@ extern "C" long engine_geff_read(const char *path, EngineGeff *geff)
     return 0L;
 }
 
-extern "C" long engine_iapx_head(const char *set, const char *sample, unsigned long long extent[4], EngineError *error)
+long engine_iapx_head(const char *set, const char *sample, unsigned long long extent[4], EngineError *error)
 {
     if (error == NULL)
     {
@@ -280,14 +279,6 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
         lanes *= extent[axis];
     }
     return lanes;
-}
-
-// 1 where the program reaches a device. A host with none lifts and lowers by the host's tower, which runs the device's
-// step on the host
-int entry_on_device(void)
-{
-    int count = 0;
-    return (platform_device_counted(&count) != 0) && (count > 0);
 }
 
 // The room of two lines of the longest extent, the scratch of the host's tower
@@ -416,7 +407,7 @@ int entry_iapx_encode(const unsigned short *lanes, const unsigned long long exte
     return entry_lattice_encoded(lanes, NULL, extent, stream, floors, error);
 }
 
-extern "C" long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
+long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
                                     EngineError *error)
 {
     if (error == NULL)

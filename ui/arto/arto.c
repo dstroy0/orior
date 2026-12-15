@@ -1,0 +1,370 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// arto.c: the compressor of a source into its crystal, on the host. It links the engine's crystal pieces, which are C,
+// and runs the bodies the engine runs: the same read, code, seal, read back and bridge. It links no C library.
+//
+// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>` compresses a source.
+// `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
+// `arto -l <in.kcr>...` reads each crystal's head
+#include "../../includes/platform/platform.h"
+#include "../../src/cu/engine/engine_crystal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+// a crystal holds a whole sample in memory while it codes, and the pool takes its pages only as the program
+// touches them
+const unsigned long long g_program_pool_bytes = 1ULL << 33;
+
+#define ARTO_LINE_BYTES 4096u
+
+#define ARTO_COMPRESS 0u
+#define ARTO_DECOMPRESS 1u
+#define ARTO_TEST 2u
+#define ARTO_LIST 3u
+
+typedef struct
+{
+    unsigned int mode;
+    int force;
+    const char *out;
+    const char *member;
+    const char *axes;
+    unsigned int channel;
+    int first_path;
+    int argc;
+    char **argv;
+} ArtoArgs;
+
+static unsigned long long arto_length(const char *text)
+{
+    unsigned long long length = 0ULL;
+    while (text[length] != '\0')
+    {
+        length += 1ULL;
+    }
+    return length;
+}
+
+static int arto_same(const char *left, const char *right)
+{
+    unsigned long long at = 0ULL;
+    while ((left[at] != '\0') && (left[at] == right[at]))
+    {
+        at += 1ULL;
+    }
+    return left[at] == right[at];
+}
+
+static void arto_say(int errors, VerbaLinea *line)
+{
+    if (mmgr_line_ok(line))
+    {
+        const size_t length = mmgr_line_finish(line);
+        platform_terminal_write(errors, line->out, length);
+    }
+}
+
+static void arto_text(int errors, const char *text)
+{
+    platform_terminal_write(errors, text, arto_length(text));
+}
+
+static void arto_usage(void)
+{
+    arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>\n"
+                 "     arto -d [-o <folder>] <in.kcr>\n"
+                 "     arto -t <in.kcr>...\n"
+                 "     arto -l <in.kcr>...\n");
+}
+
+// The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
+// the system gave
+static void arto_failed(const char *path, const char *what, const EngineError *error)
+{
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "arto: ");
+    mmgr_line_put(&line, path);
+    mmgr_line_put(&line, ": ");
+    mmgr_line_put(&line, what);
+    // a refusal of arto's own, before any engine call, latched no error and has none to give
+    if (error->type == ENGINE_ERROR_NONE)
+    {
+        mmgr_line_ch(&line, '\n');
+        arto_say(1, &line);
+        return;
+    }
+    mmgr_line_put(&line, " (error type ");
+    mmgr_line_decimal(&line, (unsigned long long)error->type, 1u);
+    mmgr_line_put(&line, ", part ");
+    mmgr_line_decimal(&line, (unsigned long long)error->module, 1u);
+    mmgr_line_put(&line, ", site ");
+    mmgr_line_decimal(&line, (unsigned long long)error->site, 1u);
+    mmgr_line_put(&line, ", status ");
+    mmgr_line_decimal_signed(&line, (long long)error->status);
+    mmgr_line_put(&line, ")\n");
+    arto_say(1, &line);
+}
+
+// the words parsed. 0 where they name no run arto has
+static int arto_parsed(int argc, char **argv, ArtoArgs *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args, .bytes = sizeof(*args), .val = 0);
+    args->argc = argc;
+    args->argv = argv;
+    int at = 1;
+    while ((at < argc) && (argv[at][0] == '-') && (argv[at][1] != '\0'))
+    {
+        const char *const word = argv[at];
+        const int valued = arto_same(word, "-o") || arto_same(word, "-m") || arto_same(word, "-a") ||
+                           arto_same(word, "-n");
+        if (valued && ((at + 1) >= argc))
+        {
+            return 0;
+        }
+        if (arto_same(word, "-d"))
+        {
+            args->mode = ARTO_DECOMPRESS;
+        }
+        else if (arto_same(word, "-t"))
+        {
+            args->mode = ARTO_TEST;
+        }
+        else if (arto_same(word, "-l"))
+        {
+            args->mode = ARTO_LIST;
+        }
+        else if (arto_same(word, "-f"))
+        {
+            args->force = 1;
+        }
+        else if (arto_same(word, "-o"))
+        {
+            args->out = argv[at + 1];
+        }
+        else if (arto_same(word, "-m"))
+        {
+            args->member = argv[at + 1];
+        }
+        else if (arto_same(word, "-a"))
+        {
+            args->axes = argv[at + 1];
+        }
+        else if (arto_same(word, "-n"))
+        {
+            const char *end = NULL;
+            const unsigned long long channel =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = &end, .base = 10);
+            if ((end == NULL) || (*end != '\0') || (end == argv[at + 1]) || (channel > 0xFFFFFFFFULL))
+            {
+                return 0;
+            }
+            args->channel = (unsigned int)channel;
+        }
+        else
+        {
+            return 0;
+        }
+        at += valued ? 2 : 1;
+    }
+    args->first_path = at;
+    const int paths = argc - at;
+    // a compress and a decompress take one path, since -o names one output
+    return (paths >= 1) && ((args->mode == ARTO_TEST) || (args->mode == ARTO_LIST) || (paths == 1));
+}
+
+// `path` with `suffix` after it, into `out`. 0 where it does not fit
+static int arto_suffixed(char *out, size_t capacity, const char *path, const char *suffix)
+{
+    VerbaLinea line = mmgr_line_over(out, capacity);
+    mmgr_line_put(&line, path);
+    mmgr_line_put(&line, suffix);
+    const int formed = mmgr_line_ok(&line);
+    (void)mmgr_line_finish(&line);
+    return formed;
+}
+
+static int arto_compress(const ArtoArgs *args)
+{
+    const char *const source = args->argv[args->first_path];
+    char crystal[ENTRY_PATH_CAPACITY];
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
+                                          : arto_suffixed(crystal, sizeof(crystal), source, ENTRY_CRYSTAL_SUFFIX);
+    if (named == 0)
+    {
+        arto_failed(source, "the crystal's path is too long", &error);
+        return 0;
+    }
+    if (!entry_is_file(source))
+    {
+        arto_failed(source, "no such file", &error);
+        return 0;
+    }
+    if (entry_exists(crystal) && (args->force == 0))
+    {
+        arto_failed(crystal, "exists; -f writes over it", &error);
+        return 0;
+    }
+    unsigned int made = 0u;
+    if (entry_directories_make(crystal, 0, &made) == 0)
+    {
+        arto_failed(crystal, "its folder was not made", &error);
+        return 0;
+    }
+    EngineSampleRecord record;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    const EntryCrystalIngest ingest = {source, args->member, args->axes, args->channel, crystal, &record, &error};
+    if (entry_crystal_ingest(&ingest) == 0)
+    {
+        entry_directories_remove(crystal, 0, made);
+        arto_failed(source, "not compressed", &error);
+        return 0;
+    }
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, crystal);
+    mmgr_line_put(&line, ": ");
+    mmgr_line_decimal(&line, record.crystal_bytes, 1u);
+    mmgr_line_put(&line, " bytes of ");
+    mmgr_line_decimal(&line, record.raw_bytes, 1u);
+    mmgr_line_put(&line, ", sealed, read back and rebuilt, root ");
+    entry_signum_text(&line, &record.root);
+    if (record.parent_members != 0ULL)
+    {
+        mmgr_line_put(&line, ", its parent's ");
+        mmgr_line_decimal(&line, record.parent_members, 1u);
+        mmgr_line_put(&line, " members written again byte for byte");
+    }
+    mmgr_line_ch(&line, '\n');
+    arto_say(0, &line);
+    return 1;
+}
+
+static int arto_decompress(const ArtoArgs *args)
+{
+    const char *const crystal = args->argv[args->first_path];
+    char folder[ENTRY_PATH_CAPACITY];
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const int named = (args->out != NULL) ? arto_suffixed(folder, sizeof(folder), args->out, "")
+                                          : arto_suffixed(folder, sizeof(folder), crystal, ".parent");
+    if (named == 0)
+    {
+        arto_failed(crystal, "the folder's path is too long", &error);
+        return 0;
+    }
+    EngineView view;
+    EngineSampleRecord record;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    int loaded = 0;
+    if (entry_view_opened(crystal, &view, &record, &loaded, &error) == 0)
+    {
+        arto_failed(crystal, (loaded == 0) ? "did not load against its seal" : "its parent has no shape", &error);
+        return 0;
+    }
+    if (!entry_parent_bridged(&view.parent))
+    {
+        engine_view_release(&view);
+        arto_failed(crystal, "its parent's format has no bridge yet", &error);
+        return 0;
+    }
+    const int filed = entry_parent_filed(&view, folder, &error);
+    engine_view_release(&view);
+    if (filed == 0)
+    {
+        arto_failed(crystal, "its parent was not written", &error);
+        return 0;
+    }
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, ": the parent written again, each member checked against its CRC-32 and size\n");
+    arto_say(0, &line);
+    return 1;
+}
+
+static int arto_test(const char *crystal)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EngineSampleRecord record;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    unsigned short *volume = NULL;
+    EngineSignum root;
+    if (entry_crystal_loaded(crystal, &head, &volume, &root, NULL, &record, &error) == 0)
+    {
+        arto_failed(crystal, "did not verify against its seal", &error);
+        return 0;
+    }
+    platform_cell_released(volume, platform_place_g_program_owner);
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, crystal);
+    mmgr_line_put(&line, ": every node of its seal verifies, root ");
+    entry_signum_text(&line, &root);
+    mmgr_line_ch(&line, '\n');
+    arto_say(0, &line);
+    return 1;
+}
+
+static int arto_list(const char *crystal)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EngineSignum root;
+    unsigned long long bytes = 0ULL;
+    if ((krep_crystal_head(crystal, &head, &root, &error) == 0) || (platform_file_size(crystal, &bytes) == 0))
+    {
+        arto_failed(crystal, "its head did not read", &error);
+        return 0;
+    }
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, crystal);
+    mmgr_line_put(&line, ": ");
+    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
+    {
+        mmgr_line_decimal(&line, head.extent[axis], 1u);
+        mmgr_line_put(&line, (axis < 3u) ? " x " : "");
+    }
+    mmgr_line_put(&line, " lanes, ");
+    mmgr_line_decimal(&line, bytes, 1u);
+    mmgr_line_put(&line, " bytes of ");
+    mmgr_line_decimal(&line, entry_lanes(head.extent) * 2ULL, 1u);
+    mmgr_line_put(&line, ", root ");
+    entry_signum_text(&line, &root);
+    mmgr_line_ch(&line, '\n');
+    arto_say(0, &line);
+    return 1;
+}
+
+int program_main(int argc, char **argv)
+{
+    ArtoArgs args;
+    if (arto_parsed(argc, argv, &args) == 0)
+    {
+        arto_usage();
+        return 2;
+    }
+    if (args.mode == ARTO_COMPRESS)
+    {
+        return arto_compress(&args) ? 0 : 1;
+    }
+    if (args.mode == ARTO_DECOMPRESS)
+    {
+        return arto_decompress(&args) ? 0 : 1;
+    }
+    int failed = 0;
+    for (int at = args.first_path; at < argc; at += 1)
+    {
+        const int ok = (args.mode == ARTO_TEST) ? arto_test(argv[at]) : arto_list(argv[at]);
+        failed |= (ok == 0) ? 1 : 0;
+    }
+    return failed;
+}

@@ -6,21 +6,7 @@
 
 extern "C" long obsignatio_signum(const ObsignatioSignumRequest *request)
 {
-    if ((request == NULL) || (request->error == NULL))
-    {
-        return OBSIGNATIO_ERROR;
-    }
-    EngineError *const error = request->error;
-    if (OBSIGNATIO_CHECK(((request->bytes != NULL) || (request->count == 0ULL)) &&
-                             ((request->out != NULL) || (request->out_bytes == 0ULL)) &&
-                             obsignatio_mode_valid(request->mode, request->key),
-                         request, error) == 0)
-    {
-        return OBSIGNATIO_ERROR;
-    }
-    obsignatio_host_digest(request->key, request->mode, request->bytes, request->count, request->out,
-                           request->out_bytes);
-    return 0L;
+    return obsignatio_host_signum(request);
 }
 #if (defined(__CUDACC__))
 __device__ void obsignatio_chunk_span(const unsigned char *bytes, unsigned long long messages,
