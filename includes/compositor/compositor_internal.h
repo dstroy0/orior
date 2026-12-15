@@ -49,6 +49,7 @@ void gui_compositor_region_draw(const GuiCompositorDrawCfg *args);
 struct GuiCompositorDrawCfg
 {
     const GuiCompositor *compositor_read;
+    const GuiCompositorSurface *surface_read;
     const GuiCompositorCommand *command;
     embed_u32 *target;
     embed_u32 stride;

@@ -190,43 +190,95 @@ void gui_compositor_blend_row(const GuiCompositorBlendCfg *args)
     blend_rest(&row, at);
 }
 
+typedef struct
+{
+    const GuiCompositorCommand *command;
+    const GuiCompositorImage *image;
+    embed_u32 source_row;
+    embed_u32 across;
+    embed_u32 count;
+    embed_u32 *turned;
+} RegionCtx;
+
+// The `count` pixels of a row of the region in the image, from `across` on, in the order that the region draws them.
+// A region turned over across reads its row from the end into `turned`
+EMBED_INLINE const embed_u32 *region_row(const RegionCtx *args)
+{
+    const GuiCompositorCommand *const command = args->command;
+    const embed_u32 *const from = args->image->pixels +
+                                  ((embed_u64)(command->source_y + args->source_row) * args->image->width) +
+                                  command->source_x;
+    if ((command->flip & GUI_COMPOSITOR_FLIP_ACROSS) == 0u)
+    {
+        return from + args->across;
+    }
+    // the region's width is a whole pixel count, not negative
+    const embed_u32 *const end = from + (embed_u32)GUI_COMPOSITOR_PIXEL(command->width) - 1u - args->across;
+    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    {
+        args->turned[at] = *(end - at);
+    }
+    return args->turned;
+}
+
 void gui_compositor_region_draw(const GuiCompositorDrawCfg *args)
 {
     const GuiCompositorCommand *const command = args->command;
-    const GuiCompositorImage *const image = &args->compositor_read->image[command->image];
+    const GuiCompositor *const compositor = args->compositor_read;
+    const GuiCompositorImage *const image = &compositor->image[command->image];
     if (image->pixels == NULL)
     {
         return;
     }
+    // a region with no normal map left to read draws unlit
+    const GuiCompositorImage *const normals =
+        ((command->normals != 0u) && (compositor->image[command->normals - 1u].pixels != NULL))
+            ? &compositor->image[command->normals - 1u]
+            : NULL;
     const embed_i32 x = GUI_COMPOSITOR_PIXEL(command->x);
     const embed_i32 y = GUI_COMPOSITOR_PIXEL(command->y);
-    const embed_i32 width = GUI_COMPOSITOR_PIXEL(command->width);
     const embed_i32 height = GUI_COMPOSITOR_PIXEL(command->height);
     // the part lies inside the region and the tile: its row is a tile's at most, and no place here is negative
     const embed_u32 count = (embed_u32)(args->right - args->left + 1);
     const embed_u32 across = (embed_u32)(args->left - x);
     embed_u32 turned[GUI_COMPOSITOR_TILE];
+    embed_u32 turned_normals[GUI_COMPOSITOR_TILE];
+    embed_u32 lit[GUI_COMPOSITOR_TILE];
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {
         const embed_u32 down = (embed_u32)(row - y);
         const embed_u32 source_row =
             ((command->flip & GUI_COMPOSITOR_FLIP_DOWN) != 0u) ? ((embed_u32)height - 1u - down) : down;
-        const embed_u32 *const from =
-            image->pixels + ((embed_u64)(command->source_y + source_row) * image->width) + command->source_x;
-        const embed_u32 *source = from + across;
-        if ((command->flip & GUI_COMPOSITOR_FLIP_ACROSS) != 0u)
+        const embed_u32 *const source = region_row(&(RegionCtx){.command = command,
+                                                                .image = image,
+                                                                .source_row = source_row,
+                                                                .across = across,
+                                                                .count = count,
+                                                                .turned = turned});
+        embed_u32 *const target = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride) +
+                                  (embed_u32)(args->left - args->rect.x);
+        if (normals == NULL)
         {
-            const embed_u32 *const end = from + (embed_u32)width - 1u - across;
-            for (embed_u32 at = 0u; at < count; at += 1u)
-            {
-                turned[at] = *(end - at);
-            }
-            source = turned;
+            EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg, .target = target, .source = source,
+                       .count = count, .light = command->color, .dark = command->dark, .mode = command->mode);
+            continue;
         }
-        EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg,
-                   .target = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride) +
-                             (embed_u32)(args->left - args->rect.x),
-                   .source = source, .count = count, .light = command->color, .dark = command->dark,
-                   .mode = command->mode);
+        // A lit row goes through its tint over a clear row, then through the lights, then blends by its mode. A
+        // pixel's place is its center
+        __builtin_memset(lit, 0, (embed_u64)count * sizeof(embed_u32));
+        EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg, .target = lit, .source = source, .count = count,
+                   .light = command->color, .dark = command->dark, .mode = GUI_COMPOSITOR_NORMAL);
+        EMBED_CALL(gui_compositor_light_row, GuiCompositorLightRowCfg, .pixels = lit,
+                   .normals = region_row(&(RegionCtx){.command = command,
+                                                      .image = normals,
+                                                      .source_row = source_row,
+                                                      .across = across,
+                                                      .count = count,
+                                                      .turned = turned_normals}),
+                   .count = count, .x = (float)args->left + 0.5f, .y = (float)row + 0.5f, .flip = command->flip,
+                   .lights = args->surface_read->light, .light_count = args->surface_read->lights,
+                   .ambient = args->surface_read->ambient);
+        EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg, .target = target, .source = lit, .count = count,
+                   .light = GUI_COMPOSITOR_LIGHT_NONE, .dark = GUI_COMPOSITOR_DARK_NONE, .mode = command->mode);
     }
 }
