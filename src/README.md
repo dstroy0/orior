@@ -236,9 +236,11 @@ image, with a leaf and a tile record for each image. Each crystal's seal holds t
 
 A start tag, the part's kind and its bytes, opens each part, and an end tag stops the shard. The ingest puts each
 crystal on the disk once it checks. The bridge (`fits_shard_begun`, `fits_shard_leaf`, `fits_shard_ended`) writes
-the file one span at a time and checks its CRC-32 over the spans. Both hold one image at a time. `entry_shard_filed`
-reads the shard back, checks each crystal against its seal, and streams the file to the disk. A run keeps each of its
-files whole, and so holds no shard yet.
+the file one span at a time and checks its CRC-32 over the spans. Both hold one image at a time.
+
+`entry_shard_filed` reads the shard back, checks each crystal against its seal, and streams the file to the disk. It
+finds the parts from their tags alone (`krep_shard_indexed`) and reads each part from the disk as it reaches it. A
+run keeps each of its files whole, and so holds no shard yet.
 
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only

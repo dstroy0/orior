@@ -128,8 +128,9 @@ extern "C"
     typedef struct
     {
         unsigned long long kind;
-        const unsigned char *bytes; // [BORROWS] the caller's bytes on a write, the file's on a read.
+        const unsigned char *bytes; // [BORROWS] the caller's bytes on a write; NULL on an index.
         unsigned long long count;
+        unsigned long long at; // where the part's bytes start in the file, on an index.
     } KrepShardPart;
 
     // A shard begun at `path`: its head and format, with no part yet. 1, or 0 with the error set
@@ -141,12 +142,16 @@ extern "C"
     // the shard's end tag after its last part, which stops the shard. 1, or 0 with the error set
     int krep_shard_ended(const char *path, EngineError *error);
 
-    // The head of the shard in `read` and the count of its parts, its tags walked to the end tag, which must end the
-    // file. The next read is then the first part's tag
-    int krep_shard_counted(KrepFileRead *read, unsigned long long *count, EngineError *error);
+    // The parts of the shard at `path`, found from its head and its tags alone, each read by its place in the file. A
+    // reader then holds one part at a time and never the whole shard. `*count` takes the count of parts, and `parts`
+    // takes up to `capacity` of them: NULL and 0 count them alone. The end tag must end the file. 1, or 0 with the
+    // error set
+    int krep_shard_indexed(const char *path, KrepShardPart *parts, unsigned long long capacity,
+                           unsigned long long *count, EngineError *error);
 
-    // the shard's `count` parts after krep_shard_counted, each part's bytes those of `read`, and the end tag after them
-    int krep_shard_parts(KrepFileRead *read, KrepShardPart *parts, unsigned long long count, EngineError *error);
+    // the bytes of `part`, from krep_shard_indexed, read into `out`, which has room for its count. 1, or 0 with the
+    // error set
+    int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned char *out, EngineError *error);
 
     void krep_side_release(EngineSideBytes *side);
 

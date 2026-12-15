@@ -1395,3 +1395,25 @@ cube\_\allowbreak{}center\_\allowbreak{}run1752 & 16-bit, t of 10 & 4,190,161 & 
 }
 
 Over the 110 FITS files, 17 fall, 92 give the same crystal and set byte for byte, and none grows. The total falls from 593,495,425 bytes to 591,988,949. Encode time and peak memory do not move. Every file comes back byte for byte, but for idcompspec, which stays refused.
+
+\section{\texorpdfstring{A shard read one part at a time (R8)}{A shard read one part at a time (R8)}}
+
+The reader of a shard took the whole file into memory before it parsed any part. Now it finds the parts from their tags alone (\texttt{krep\_\allowbreak{}shard\_\allowbreak{}indexed}). It reads each part from the disk as it reaches it (\texttt{krep\_\allowbreak{}shard\_\allowbreak{}part\_\allowbreak{}read}), and lets the part go before it reads the next. The decode of a shard thus holds one crystal at a time.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4663\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2723\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2614\linewidth-2\tabcolsep\relax}}
+\toprule
+file & decode peak KB, whole & a part at a time \\
+\midrule
+\endhead
+j6la01umq\_\allowbreak{}raw & 99,376 & 91,136 \\
+j6lk02wkq\_\allowbreak{}raw & 97,840 & 89,600 \\
+j6mf19qdq\_\allowbreak{}raw & 83,472 & 79,360 \\
+NICMOSn4hk12010\_\allowbreak{}mos & 3,104 & 2,560 \\
+EUVEngc4151imgx & 6,160 & 5,632 \\
+\bottomrule
+\end{longtable}
+}
+
+The peaks of j6mf19qdq repeat over five runs of each build. Over the 110 FITS files, the bytes are the same for each file, 591,988,949 in all. Every file comes back byte for byte, but for idcompspec, which both builds refuse. The new build refuses a shard cut short, made long or with one bit flipped, and leaves no file.

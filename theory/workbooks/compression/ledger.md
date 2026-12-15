@@ -833,3 +833,17 @@ A trial that lifted no t at all cut the float files as much. It also cost the JW
 | cube_center_run1752 | 16-bit, t of 10 | 4,190,161 | 4,190,161 |
 
 Over the 110 FITS files, 17 fall, 92 give the same crystal and set byte for byte, and none grows. The total falls from 593,495,425 bytes to 591,988,949. Encode time and peak memory do not move. Every file comes back byte for byte, but for idcompspec, which stays refused.
+
+## A shard read one part at a time (R8)
+
+The reader of a shard took the whole file into memory before it parsed any part. Now it finds the parts from their tags alone (`krep_shard_indexed`). It reads each part from the disk as it reaches it (`krep_shard_part_read`), and lets the part go before it reads the next. The decode of a shard thus holds one crystal at a time.
+
+| file | decode peak KB, whole | a part at a time |
+|---|---|---|
+| j6la01umq_raw | 99,376 | 91,136 |
+| j6lk02wkq_raw | 97,840 | 89,600 |
+| j6mf19qdq_raw | 83,472 | 79,360 |
+| NICMOSn4hk12010_mos | 3,104 | 2,560 |
+| EUVEngc4151imgx | 6,160 | 5,632 |
+
+The peaks of j6mf19qdq repeat over five runs of each build. Over the 110 FITS files, the bytes are the same for each file, 591,988,949 in all. Every file comes back byte for byte, but for idcompspec, which both builds refuse. The new build refuses a shard cut short, made long or with one bit flipped, and leaves no file.

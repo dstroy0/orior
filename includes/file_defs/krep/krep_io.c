@@ -526,53 +526,75 @@ int krep_shard_ended(const char *path, EngineError *error)
            krep_shard_tagged(path, KSH_PART_END, 0ULL, error);
 }
 
-// the next part's tag and bytes, the read moved past them. The end tag gives a part of kind KSH_PART_END
-static int krep_shard_next(KrepFileRead *read, KrepShardPart *part, EngineError *error)
+// The tag at `at` of the shard at `path`, `size` bytes long, read alone: its kind and its count of bytes
+static int krep_shard_tag_read(const char *path, unsigned long long at, unsigned long long size,
+                               unsigned long long words[KSH_TAG_WORDS], EngineError *error)
 {
-    unsigned long long words[KSH_TAG_WORDS] = {0ULL, 0ULL};
-    const int tagged = KREP_IO(krep_words_read(read, words, KSH_TAG_WORDS) != 0, read, error);
-    const int end = tagged && (words[0] == KSH_PART_END);
-    const int ok = tagged && KREP_CHECK((end && (words[1] == 0ULL)) ||
-                                            (((words[0] == KSH_PART_CRYSTAL) || (words[0] == KSH_PART_CONSTRUCTION)) &&
-                                             (words[1] != 0ULL) && (words[1] <= krep_remaining(read))),
-                                        words, error, ENGINE_ERROR_LOGIC);
-    part->kind = words[0];
-    part->bytes = ok ? (read->bytes + read->at) : NULL;
-    part->count = ok ? words[1] : 0ULL;
-    read->at += part->count;
-    return ok;
+    unsigned char tag[8u * KSH_TAG_WORDS];
+    unsigned long long got = 0ULL;
+    KrepFileRead read = {tag, sizeof(tag), 0ULL, 0};
+    return KREP_CHECK((at <= size) && ((size - at) >= sizeof(tag)), &at, error, ENGINE_ERROR_LOGIC) &&
+           KREP_IO((platform_file_read_at(path, at, tag, sizeof(tag), &got) != 0) && (got == sizeof(tag)), path,
+                   error) &&
+           KREP_IO(krep_words_read(&read, words, KSH_TAG_WORDS) != 0, &read, error);
 }
 
-int krep_shard_counted(KrepFileRead *read, unsigned long long *count, EngineError *error)
+int krep_shard_indexed(const char *path, KrepShardPart *parts, unsigned long long capacity, unsigned long long *count,
+                       EngineError *error)
 {
-    unsigned int format = 0u;
+    if ((error == NULL) || !KREP_CHECK((path != NULL) && (count != NULL) && ((parts != NULL) || (capacity == 0ULL)),
+                                       &path, error, ENGINE_ERROR_REQUEST))
+    {
+        return 0;
+    }
     *count = 0ULL;
-    int ok = KREP_IO(read->bytes != NULL, read, error) &&
-             KREP_IO(krep_head_read(read, KREP_TYPE_SHARD) != 0, read, error) &&
-             KREP_IO(krep_limbs_read(read, &format, 1u) != 0, read, error) &&
-             KREP_CHECK(format == KSH_FORMAT_PARTS, read, error, ENGINE_ERROR_LOGIC);
-    // the tags give the parts in turn, and the end tag stops them at the end of the file
-    const unsigned long long first = read->at;
-    KrepShardPart part = {KSH_PART_CRYSTAL, NULL, 0ULL};
-    while (ok && (part.kind != KSH_PART_END))
+    // a run holds its files whole, and writes no shard (krep_shard_begun)
+    unsigned char head[KREP_HEAD_BYTES + 4u];
+    unsigned long long size = 0ULL;
+    unsigned long long got = 0ULL;
+    unsigned int format = 0u;
+    KrepFileRead read = {head, sizeof(head), 0ULL, 0};
+    int ok = KREP_CHECK(qry_member_run() == NULL, &path, error, ENGINE_ERROR_REQUEST) &&
+             KREP_IO(platform_file_size(path, &size) != 0, path, error) &&
+             KREP_IO((platform_file_read_at(path, 0ULL, head, sizeof(head), &got) != 0) && (got == sizeof(head)), path,
+                     error) &&
+             KREP_IO(krep_head_read(&read, KREP_TYPE_SHARD) != 0, &read, error) &&
+             KREP_IO(krep_limbs_read(&read, &format, 1u) != 0, &read, error) &&
+             KREP_CHECK(format == KSH_FORMAT_PARTS, &format, error, ENGINE_ERROR_LOGIC);
+    // the tags give the parts in turn, each part's bytes after its tag, and the end tag stops them at the file's end
+    unsigned long long at = sizeof(head);
+    unsigned long long words[KSH_TAG_WORDS] = {KSH_PART_CRYSTAL, 0ULL};
+    while (ok && (words[0] != KSH_PART_END))
     {
-        ok = krep_shard_next(read, &part, error);
-        *count += (ok && (part.kind != KSH_PART_END)) ? 1ULL : 0ULL;
+        ok = krep_shard_tag_read(path, at, size, words, error);
+        at += 8ULL * KSH_TAG_WORDS;
+        const int end = ok && (words[0] == KSH_PART_END);
+        ok = ok && KREP_CHECK((end && (words[1] == 0ULL)) ||
+                                  (((words[0] == KSH_PART_CRYSTAL) || (words[0] == KSH_PART_CONSTRUCTION)) &&
+                                   (words[1] != 0ULL) && (words[1] <= (size - at))),
+                              words, error, ENGINE_ERROR_LOGIC);
+        if (ok && !end)
+        {
+            if (*count < capacity)
+            {
+                parts[*count].kind = words[0];
+                parts[*count].bytes = NULL;
+                parts[*count].count = words[1];
+                parts[*count].at = at;
+            }
+            *count += 1ULL;
+            at += words[1];
+        }
     }
-    ok = ok && KREP_CHECK((*count != 0ULL) && (read->at == read->size), read, error, ENGINE_ERROR_LOGIC);
-    read->at = first;
-    return ok;
+    return ok && KREP_CHECK((*count != 0ULL) && (at == size) && ((parts == NULL) || (*count <= capacity)), &at, error,
+                            ENGINE_ERROR_LOGIC);
 }
 
-int krep_shard_parts(KrepFileRead *read, KrepShardPart *parts, unsigned long long count, EngineError *error)
+int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned char *out, EngineError *error)
 {
-    int ok = 1;
-    for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
-    {
-        ok = krep_shard_next(read, &parts[part], error) &&
-             KREP_CHECK(parts[part].kind != KSH_PART_END, &parts[part], error, ENGINE_ERROR_LOGIC);
-    }
-    KrepShardPart end = {KSH_PART_CRYSTAL, NULL, 0ULL};
-    return ok && krep_shard_next(read, &end, error) &&
-           KREP_CHECK((end.kind == KSH_PART_END) && (read->at == read->size), read, error, ENGINE_ERROR_LOGIC);
+    unsigned long long got = 0ULL;
+    return (error != NULL) &&
+           KREP_CHECK((path != NULL) && (part != NULL) && (out != NULL), &part, error, ENGINE_ERROR_REQUEST) &&
+           KREP_IO((platform_file_read_at(path, part->at, out, part->count, &got) != 0) && (got == part->count), path,
+                   error);
 }

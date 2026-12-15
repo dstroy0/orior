@@ -368,14 +368,14 @@ static int arto_shard_list(const char *shard)
 {
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    KrepFileRead read;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
     unsigned long long count = 0ULL;
-    int ok = (krep_file_taken(&read, shard) != 0) && (krep_shard_counted(&read, &count, &error) != 0);
+    int ok = krep_shard_indexed(shard, NULL, 0ULL, &count, &error) != 0;
     KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count + 1u, sizeof(KrepShardPart),
                                                                              platform_place_g_program_owner, 0)
                                     : NULL;
-    ok = ok && (parts != NULL) && (krep_shard_parts(&read, parts, count, &error) != 0);
+    unsigned long long indexed = 0ULL;
+    ok =
+        ok && (parts != NULL) && (krep_shard_indexed(shard, parts, count, &indexed, &error) != 0) && (indexed == count);
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
     {
         char text[ARTO_LINE_BYTES];
@@ -387,9 +387,16 @@ static int arto_shard_list(const char *shard)
         if (parts[part].kind == KSH_PART_CRYSTAL)
         {
             EngineStream head;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
             EngineSeal seal;
-            KrepFileRead crystal = {parts[part].bytes, parts[part].count, 0ULL, 0};
-            ok = krep_crystal_parse(&crystal, &head, &seal, &error) != 0;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
+            // one crystal's bytes at a time, from the disk; the parse copies what it keeps
+            unsigned char *const bytes =
+                (unsigned char *)platform_cell_taken((size_t)parts[part].count + 1u, platform_place_g_program_owner, 0);
+            KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
+            ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
+                 (krep_crystal_parse(&crystal, &head, &seal, &error) != 0);
+            platform_cell_released(bytes, platform_place_g_program_owner);
             for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
             {
                 mmgr_line_decimal(&line, head.extent[axis], 1u);
@@ -414,7 +421,6 @@ static int arto_shard_list(const char *shard)
         arto_say(0, &line);
     }
     platform_cell_released(parts, platform_place_g_program_owner);
-    krep_file_given(&read);
     if (ok == 0)
     {
         arto_failed(shard, "its parts did not read", &error);
