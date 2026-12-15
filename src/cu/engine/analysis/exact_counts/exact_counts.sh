@@ -32,7 +32,7 @@ BINARY="$OUT/exact_counts"
 KCR="$TOP/src/cu/engine/analysis/compression"
 TOWER="$TOP/src/cu/engine/analysis/tower"
 # the DICOM series of a zip go through the tree's own zip, inflate and DICOM modules
-INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/zip"/zip_*.c
+INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip"/zip_*.c
     "$TOP/includes/codecs/inflate"/inflate_*.c)
 # the static voxels are the noise detector's, in C
 STATIC="$HERE/../noise_detector/noise_detector_static"

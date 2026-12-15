@@ -132,7 +132,8 @@ takes the first image unit of 8-bit or 16-bit integers. The readers are `formats
 `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`.
 
 `codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
-replay gives the stream back byte for byte. No reader calls it yet.
+replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it
+(transfer syntaxes 1.2.840.10008.1.2.4.57 and .70). Its bridge writes the member back byte for byte.
 
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
 
@@ -426,7 +427,7 @@ never touch the device, and they submit nothing.
 | `formats/stack/stack.{cu,h}` | 1 |
 | `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
 | `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
-| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the TIFF (DNG) and DICOM readers to come |
+| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM reader and the TIFF (DNG) reader to come |
 | `codecs/deflate/deflate.h`, `codecs/deflate/deflate_*.c` | 1, 3: packs the side bytes the crystal stores |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |

@@ -61,7 +61,8 @@
       "desc": "The bridge from a crystal to its DICOM parent: each series read with its side bytes and every member written again byte for byte.",
       "script": "utils/test/includes/formats/dicom/dicom_write_check.sh",
       "src": [
-        "+<../includes/formats/dicom/*>"
+        "+<../includes/formats/dicom/*>",
+        "+<../includes/codecs/ljpeg/*>"
       ],
       "tests": [
         "includes/formats/dicom"

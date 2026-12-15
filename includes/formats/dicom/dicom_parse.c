@@ -10,6 +10,17 @@ static const char dicom_explicit_little[] = "1.2.840.10008.1.2.1";
 
 static const char dicom_implicit_little[] = "1.2.840.10008.1.2";
 
+// lossless JPEG, process 14, and its first-order prediction (PS3.5 A.4.3), in explicit VR little endian
+static const char dicom_lossless[] = "1.2.840.10008.1.2.4.57";
+
+static const char dicom_lossless_first_order[] = "1.2.840.10008.1.2.4.70";
+
+static int dicom_syntax_is(const unsigned char *value, unsigned long long end, const char *syntax, size_t bytes)
+{
+    return (end == (unsigned long long)(bytes - 1u)) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = syntax, .bytes = bytes - 1u) == 0);
+}
+
 static int dicom_us(const DicomWalk *walk, const DicomElement *element, unsigned int *out, EngineError *error)
 {
     if (!DICOM_CHECK(element->value_length >= 2ULL, walk->bytes + element->value_at, error, ENGINE_ERROR_REQUEST))
@@ -22,19 +33,19 @@ static int dicom_us(const DicomWalk *walk, const DicomElement *element, unsigned
 }
 
 static int dicom_transfer_syntax(const unsigned char *value, unsigned long long length, int *explicit_vr,
-                                 EngineError *error)
+                                 unsigned int *encapsulated, EngineError *error)
 {
     const unsigned long long end = dicom_padded_end(value, 0ULL, length);
-    const unsigned long long explicit_length = sizeof(dicom_explicit_little) - 1u;
-    const unsigned long long implicit_length = sizeof(dicom_implicit_little) - 1u;
-    if ((end == explicit_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = dicom_explicit_little,
-                                                .bytes = (size_t)explicit_length) == 0))
+    *encapsulated = (dicom_syntax_is(value, end, dicom_lossless, sizeof(dicom_lossless)) ||
+                     dicom_syntax_is(value, end, dicom_lossless_first_order, sizeof(dicom_lossless_first_order)))
+                        ? 1u
+                        : 0u;
+    if ((*encapsulated != 0u) || dicom_syntax_is(value, end, dicom_explicit_little, sizeof(dicom_explicit_little)))
     {
         *explicit_vr = 1;
         return 1;
     }
-    if ((end == implicit_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = dicom_implicit_little,
-                                                .bytes = (size_t)implicit_length) == 0))
+    if (dicom_syntax_is(value, end, dicom_implicit_little, sizeof(dicom_implicit_little)))
     {
         *explicit_vr = 0;
         return 1;
@@ -43,7 +54,7 @@ static int dicom_transfer_syntax(const unsigned char *value, unsigned long long 
 }
 
 // the preamble and the group 0002 elements; leaves the walk on the first element of the data set
-static int dicom_meta(DicomWalk *walk, int *explicit_vr, EngineError *error)
+static int dicom_meta(DicomWalk *walk, int *explicit_vr, unsigned int *encapsulated, EngineError *error)
 {
     const unsigned char *const bytes = walk->bytes;
     if (!DICOM_CHECK(
@@ -55,6 +66,7 @@ static int dicom_meta(DicomWalk *walk, int *explicit_vr, EngineError *error)
     }
     walk->at = DICOM_PREAMBLE + 4ULL;
     *explicit_vr = -1;
+    *encapsulated = 0u;
     while (((walk->length - walk->at) >= 8ULL) && (dicom_little(bytes + walk->at, 2u) == 0x0002ULL))
     {
         DicomElement element;
@@ -64,7 +76,7 @@ static int dicom_meta(DicomWalk *walk, int *explicit_vr, EngineError *error)
             return 0;
         }
         if ((element.element == 0x0010u) &&
-            !dicom_transfer_syntax(bytes + element.value_at, element.value_length, explicit_vr, error))
+            !dicom_transfer_syntax(bytes + element.value_at, element.value_length, explicit_vr, encapsulated, error))
         {
             return 0;
         }
@@ -88,7 +100,8 @@ int dicom_side_decimal_list(const EngineSideBytes *side, unsigned long long leaf
     const unsigned long long span_len = (side->pixel_at[leaf] <= (end - start)) ? side->pixel_at[leaf] : (end - start);
     DicomWalk walk = {side->bytes + start, span_len, 0ULL};
     int explicit_vr = -1;
-    if (!dicom_meta(&walk, &explicit_vr, error))
+    unsigned int encapsulated = 0u;
+    if (!dicom_meta(&walk, &explicit_vr, &encapsulated, error))
     {
         return 0;
     }
@@ -134,7 +147,7 @@ int dicom_parse(DicomSlice *slice, EngineError *error)
     const unsigned char *const bytes = slice->member;
     DicomWalk walk = {bytes, slice->member_bytes, 0ULL};
     int explicit_vr = -1;
-    if (!dicom_meta(&walk, &explicit_vr, error))
+    if (!dicom_meta(&walk, &explicit_vr, &slice->encapsulated, error))
     {
         return 0;
     }
@@ -156,10 +169,13 @@ int dicom_parse(DicomSlice *slice, EngineError *error)
         const unsigned int tag_element = element.element;
         if ((tag_group == 0x7FE0u) && (tag_element == 0x0010u))
         {
-            if (!DICOM_CHECK(element.undefined == 0, value, error, ENGINE_ERROR_REQUEST))
+            // the pixel data of any other syntax is native, of the length it states
+            if (!DICOM_CHECK((element.undefined == 0) || (slice->encapsulated != 0u), value, error,
+                             ENGINE_ERROR_REQUEST))
             {
                 return 0;
             }
+            slice->pixel_end = (element.undefined != 0) ? 0ULL : (element.value_at + element.value_length);
             slice->pixel_at = element.value_at;
             pixel_value_length = element.value_length;
             seen_pixels = 1u;
@@ -175,7 +191,18 @@ int dicom_parse(DicomSlice *slice, EngineError *error)
             continue;
         }
         int ok = 1;
-        if ((tag_group == 0x0028u) && (tag_element == 0x0002u))
+        if ((tag_group == 0x0028u) && (tag_element == 0x0008u))
+        {
+            // Number of Frames, an IS: the read takes an encapsulated member of exactly one frame
+            unsigned long long first = 0ULL;
+            const unsigned long long end = dicom_padded_end(value, 0ULL, element.value_length);
+            while ((first < end) && (value[first] == ' '))
+            {
+                first += 1ULL;
+            }
+            slice->frames_other = (((end - first) == 1ULL) && (value[first] == '1')) ? 0u : 1u;
+        }
+        else if ((tag_group == 0x0028u) && (tag_element == 0x0002u))
         {
             ok = dicom_us(&walk, &element, &slice->samples, error);
             seen_samples = 1u;
@@ -248,9 +275,68 @@ int dicom_parse(DicomSlice *slice, EngineError *error)
         (slice->pixel_representation == 0u) ||
         ((slice->has_stored != 0u) && (slice->has_high != 0u) && (slice->bits_stored != 0u) &&
          (slice->high_bit < slice->bits_allocated) && (slice->bits_stored <= (slice->high_bit + 1u)));
-    return DICOM_CHECK(slice->pixel_bytes <= pixel_value_length, bytes + slice->pixel_at, error,
-                       ENGINE_ERROR_REQUEST) &&
+    return DICOM_CHECK((slice->encapsulated != 0u) ? (slice->frames_other == 0u)
+                                                   : (slice->pixel_bytes <= pixel_value_length),
+                       bytes + slice->pixel_at, error, ENGINE_ERROR_REQUEST) &&
            DICOM_CHECK(representation_valid, &slice->bits_stored, error, ENGINE_ERROR_REQUEST);
+}
+
+int dicom_fragments(DicomSlice *slice, EngineError *error)
+{
+    // items of a defined length stay within it
+    DicomWalk walk = {slice->member, (slice->pixel_end != 0ULL) ? slice->pixel_end : slice->member_bytes,
+                      slice->pixel_at};
+    unsigned long long fragments = 0ULL;
+    slice->stream_bytes = 0ULL;
+    for (;;)
+    {
+        if ((slice->pixel_end != 0ULL) && (walk.at == slice->pixel_end))
+        {
+            break;
+        }
+        DicomElement item;
+        if (!dicom_element(&walk, 1, &item, error) ||
+            !DICOM_CHECK((item.group == DICOM_ITEM_GROUP) && (item.undefined == 0), walk.bytes + walk.at, error,
+                         ENGINE_ERROR_REQUEST))
+        {
+            return 0;
+        }
+        if (item.element == DICOM_SEQUENCE_END)
+        {
+            break;
+        }
+        if (!DICOM_CHECK(item.element == DICOM_ITEM, walk.bytes + walk.at, error, ENGINE_ERROR_REQUEST))
+        {
+            return 0;
+        }
+        // the first item is the basic offset table, and the fragments follow it
+        if (fragments == 1ULL)
+        {
+            slice->stream_at = item.value_at;
+        }
+        if (fragments != 0ULL)
+        {
+            slice->stream_end = item.value_at + item.value_length;
+            slice->stream_bytes += item.value_length;
+        }
+        fragments += 1ULL;
+        walk.at = item.value_at + item.value_length;
+    }
+    return DICOM_CHECK(fragments >= 2ULL, slice->member + slice->pixel_at, error, ENGINE_ERROR_REQUEST);
+}
+
+void dicom_fragments_joined(const DicomSlice *slice, unsigned char *out)
+{
+    // each fragment after the first starts with its item header of 8 bytes, the item tag and the value's length
+    unsigned long long at = slice->stream_at;
+    unsigned long long put = 0ULL;
+    while (at < slice->stream_end)
+    {
+        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->member + at, .bytes = (size_t)length);
+        put += length;
+        at += length + 8ULL;
+    }
 }
 
 void dicom_resident_release(void)
@@ -260,6 +346,7 @@ void dicom_resident_release(void)
     {
         platform_cell_released(resident->slices[at].member, platform_place_g_program_owner);
         platform_cell_released(resident->slices[at].name, platform_place_g_program_owner);
+        platform_cell_released(resident->slices[at].recipe, platform_place_g_program_owner);
     }
     platform_cell_released(resident->slices, platform_place_g_program_owner);
     platform_cell_released(resident->order, platform_place_g_program_owner);
@@ -294,7 +381,7 @@ static int dicom_gather_slice(void *context, unsigned long long item)
     EngineError *const error = &work->errors[item];
     return (zip_span_member(work->tools, work->span, &work->entries[item], slice->member, slice->member_bytes, error) !=
             ZIP_ERROR) &&
-           dicom_parse(slice, error);
+           dicom_parse(slice, error) && ((slice->encapsulated == 0u) || dicom_fragments(slice, error));
 }
 
 // The slices of the series. The call names their entries in order and reads their bytes in one fetch, as the span

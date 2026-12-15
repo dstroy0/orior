@@ -73,7 +73,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis
          cu/engine/analysis/period ../includes/exact_types/integers/exact_record)
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
-        ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom
+        ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
         ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
         ../includes/formats/parquet ../includes/formats/fits)
 MODULES+=("${INGEST[@]}")
