@@ -125,6 +125,19 @@ static void blurs_checked(void)
                   (at_field(15u, 15u) != 0u) && (at_field(12u, 15u) == at_field(18u, 15u)) &&
                   (at_field(15u, 12u) == at_field(15u, 18u)) && (at_field(0u, 0u) == 0u),
               "a blur spreads a point the same way left and right, and up and down, and not to the far corner");
+    field_filled(0u, 0xffffffffu);
+    cli_check(EMBED_CALL(gui_compositor_blur_table.blur, GuiCompositorBlurCfg, .pixels = s_field, .width = TEST_SIDE,
+                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = sizeof(s_work),
+                         .sigma = 2.0f, .sigma_down = 0.0f, .apart = 1u) &&
+                  (at_field(13u, 15u) != 0u) && (at_field(13u, 15u) == at_field(17u, 15u)) &&
+                  (at_field(15u, 14u) == 0u) && (at_field(15u, 16u) == 0u),
+              "a blur with its sigmas apart spreads a point across alone where the sigma down is 0");
+    field_filled(0u, 0xffffffffu);
+    cli_check(EMBED_CALL(gui_compositor_blur_table.blur_scalar, GuiCompositorBlurCfg, .pixels = s_field,
+                         .width = TEST_SIDE, .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work,
+                         .work_bytes = sizeof(s_work), .sigma = 0.0f, .sigma_down = 2.0f, .apart = 1u) &&
+                  (at_field(15u, 13u) != 0u) && (at_field(14u, 15u) == 0u),
+              "a blur with its sigmas apart spreads a point down alone where the sigma across is 0");
 
     for (embed_u32 at = 0u; at < (TEST_SIDE * TEST_SIDE); at += 1u)
     {

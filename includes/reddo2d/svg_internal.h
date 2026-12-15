@@ -473,6 +473,10 @@ void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, Vecto
 // each row of `pixels` that the paint writes, times `share` of 0 to 255, put over the same row of `under`
 void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *under, embed_u32 share);
 
+// The filter that the url names applied to `pixels`, the layer of the target (svg_filter.c). A url that names no filter
+// applies nothing. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a primitive or a value
+unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2dXmlPiece url, embed_u32 *pixels);
+
 // The markers of the shape at its vertices, over the layer at the top of the stack, through `to_pixels` (svg_marker.c).
 // The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a value or of a paint inside
 unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels);

@@ -10,7 +10,8 @@
 //
 // A clip keeps what lies inside its shapes, at their clip rule, in the units of its element or of its box. A mask keeps
 // what lies under its light, or under its alpha, inside its box. A pattern repeats its tile, in the units of the shape
-// or of its box, through its href, its viewBox and patternTransform
+// or of its box, through its href, its viewBox and patternTransform. A marker goes at each vertex of its shape, turned
+// by its orient, scaled by its units, and clipped to its viewport
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/svg.h"
 #include "../../ui/cli/cli_check.h"

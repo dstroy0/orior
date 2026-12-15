@@ -141,7 +141,9 @@ typedef struct
 // The style of a node after the cascade. A url of a clip, a mask, a filter or a marker is the id that it names, empty
 // for none. The stop and flood colors are paints of a color or of currentColor. `shown` is 0 for `display: none`, and
 // `visible` is 0 for `visibility: hidden` or `collapse`. `overflow_hidden` is 1 where a viewport clips what it holds.
-// `mask_alpha` is 1 where a mask takes the alpha of what it holds, and 0 where it takes the luminance
+//
+// `mask_alpha` is 1 where a mask takes the alpha of what it holds, and 0 where it takes the luminance. `filters_srgb`
+// is 1 where a filter works on the colors of sRGB, and 0 where it works on linear colors
 typedef struct
 {
     Reddo2dSvgPaint fill;
@@ -167,6 +169,7 @@ typedef struct
     unsigned int visible;
     unsigned int overflow_hidden;
     unsigned int mask_alpha;
+    unsigned int filters_srgb;
     float font_size;
     unsigned int font_weight;
     unsigned int font_italic;
@@ -311,9 +314,11 @@ typedef struct
 #define REDDO2D_SVG_MASK 1u
 #define REDDO2D_SVG_PATTERN 2u
 #define REDDO2D_SVG_MARKER 3u
+#define REDDO2D_SVG_FILTER 4u
 
-// A resource: a clipPath, a mask, a pattern or a marker, whose children draw only where a url names it. It holds its
-// element and its kind, the run of its shapes, and the run of its layers. Last comes the style of its element. The
+// A resource: a clipPath, a mask, a pattern, a marker or a filter, whose children draw only where a url names it. It
+// holds its element and its kind, the run of its shapes, and the run of its layers. Last comes the style of its
+// element. A filter has no shapes, and its primitives take the style of its element as the style of their parent. The
 // units of its shapes are the units of the resource, and the paint puts them where the url needs them
 typedef struct
 {
@@ -429,12 +434,14 @@ EMBED_TABLE_STORAGE Reddo2dSvgDocumentNs reddo2d_svg_document EMBED_UNUSED = {
 typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 
 // The points of the outline of one shape at most, and the points and the contours of the outline of its stroke at
-// most. Then the stops of a gradient at most, and the layers open at once in a paint at most
+// most. Then the stops of a gradient at most, and the layers open at once in a paint at most. Last come the
+// primitives of a filter at most
 #define REDDO2D_SVG_POINTS 65536u
 #define REDDO2D_SVG_STROKE_POINTS 262144u
 #define REDDO2D_SVG_CONTOURS 65536u
 #define REDDO2D_SVG_STOPS 64u
 #define REDDO2D_SVG_LAYERS 16u
+#define REDDO2D_SVG_PRIMITIVES 16u
 
 // The shapes of `document_read` from `first_shape`, `shapes` of them, painted over `raster`. `transform` takes the
 // pixels of the document to the pixels of the raster. A shape draws its fill, then its stroke, each through its paint:

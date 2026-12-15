@@ -135,13 +135,16 @@ embed_u64 gui_compositor_blur_bytes(const GuiCompositorBlurCfg *args)
 // The blur of the field, in the vector form where `vector` is 1
 static int blur_run(const GuiCompositorBlurCfg *args, int vector)
 {
-    BlurBoxes boxes;
+    // the boxes across, and the boxes down
+    BlurBoxes ways[2];
     if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
-        (args->work_bytes < gui_compositor_blur_bytes(args)) || !blur_boxes(&boxes, args->sigma))
+        (args->work_bytes < gui_compositor_blur_bytes(args)) || !blur_boxes(&ways[0], args->sigma) ||
+        !blur_boxes(&ways[1], (args->apart == 1u) ? args->sigma_down : args->sigma))
     {
         return 0;
     }
-    if (boxes.width[2] == 1u)
+    // a box of 1 copies each pixel, and a way of such boxes only turns the field
+    if ((ways[0].width[2] == 1u) && (ways[1].width[2] == 1u))
     {
         return 1;
     }
@@ -154,6 +157,7 @@ static int blur_run(const GuiCompositorBlurCfg *args, int vector)
     {
         const embed_u32 lines = (way == 0u) ? args->height : args->width;
         const embed_u32 count = (way == 0u) ? args->width : args->height;
+        const BlurBoxes boxes = ways[way];
         for (embed_u32 line = 0u; line < lines; line += 1u)
         {
             const BoxCtx box[3] = {

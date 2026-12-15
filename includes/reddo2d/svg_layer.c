@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_layer.c: the layers of a paint of SVG. A layer is a clear cell of pixels over the stack of the paint, and the
-// shapes of its run draw into it (svg_paint.c). When it closes, its clip applies, then its mask, then the clip of its
-// viewport. Then it goes over the layer under it at its opacity.
+// shapes of its run draw into it (svg_paint.c). When it closes, its filter applies (svg_filter.c), then its clip, then
+// its mask, then the clip of its viewport. Then it goes over the layer under it at its opacity.
 //
 // A clip or a mask is a resource whose run paints apart into a cell of its own, inside the paint of the layer. The
 // pixels of the layer then take the alpha of each pixel of a clip, and the luminance or the alpha of a mask. A clip or
@@ -319,14 +319,16 @@ unsigned int svg_paint_layer_closed(SvgPaint *paint)
     embed_u32 *const pixels = paint->stack[paint->depth];
     embed_u32 *const under = paint->stack[paint->depth - 1u];
     unsigned int answer = REDDO2D_READ;
-    if ((layer->clip_path.length != 0u) || (layer->mask.length != 0u))
+    if ((layer->filter.length != 0u) || (layer->clip_path.length != 0u) || (layer->mask.length != 0u))
     {
         SvgTarget target = {.viewport_width = layer->viewport_width, .viewport_height = layer->viewport_height};
         EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = paint->transform, .then = layer->transform,
                    .transform_out = &target.to_pixels);
         layer_box(paint, layer, target.box);
-        answer =
-            (layer->clip_path.length != 0u) ? layer_clip_applied(paint, &target, layer->clip_path, pixels) : answer;
+        answer = (layer->filter.length != 0u) ? svg_filter_applied(paint, &target, layer->filter, pixels) : answer;
+        answer = ((answer == REDDO2D_READ) && (layer->clip_path.length != 0u))
+                     ? layer_clip_applied(paint, &target, layer->clip_path, pixels)
+                     : answer;
         answer = ((answer == REDDO2D_READ) && (layer->mask.length != 0u))
                      ? layer_mask_applied(paint, &target, layer->mask, pixels)
                      : answer;

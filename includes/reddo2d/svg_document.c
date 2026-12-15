@@ -175,6 +175,7 @@ static unsigned int document_resource_kind(const Reddo2dXml *xml, unsigned int n
            : svg_is(xml->text, name, "mask")     ? REDDO2D_SVG_MASK
            : svg_is(xml->text, name, "pattern")  ? REDDO2D_SVG_PATTERN
            : svg_is(xml->text, name, "marker")   ? REDDO2D_SVG_MARKER
+           : svg_is(xml->text, name, "filter")   ? REDDO2D_SVG_FILTER
                                                  : REDDO2D_NONE;
 }
 

@@ -29,12 +29,13 @@ typedef struct
     unsigned int shape;
 } ElementRow;
 
-#define ELEMENT_ROWS 19u
+#define ELEMENT_ROWS 20u
 static const ElementRow s_elements[ELEMENT_ROWS] = {
     {"a", ELEMENT_GROUP, 0u},
     {"circle", ELEMENT_SHAPE, REDDO2D_SVG_CIRCLE},
     {"clipPath", ELEMENT_RESOURCE, REDDO2D_SVG_CLIP},
     {"ellipse", ELEMENT_SHAPE, REDDO2D_SVG_ELLIPSE},
+    {"filter", ELEMENT_RESOURCE, REDDO2D_SVG_FILTER},
     {"g", ELEMENT_GROUP, 0u},
     {"image", ELEMENT_SHAPE, REDDO2D_SVG_IMAGE},
     {"line", ELEMENT_SHAPE, REDDO2D_SVG_LINE},

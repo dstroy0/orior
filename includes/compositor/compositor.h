@@ -364,10 +364,11 @@ void gui_compositor_light_row_scalar(const GuiCompositorLightRowCfg *args);
 void gui_compositor_normals(const GuiCompositorNormalsCfg *args);
 // The bytes of the work that a blur of `width` by `height` takes
 embed_u64 gui_compositor_blur_bytes(const GuiCompositorBlurCfg *args);
-// The pixels blurred in place by three boxes, near to a Gaussian of `sigma`. The pixels past the edges are clear. The
-// result is 1, or 0 where the work is short or a box passes GUI_COMPOSITOR_BOX_WIDEST. A sigma below 0.5 changes
-// nothing and is 1. The call does each pixel in a vector where the target has one. The scalar form gives the same
-// pixels
+// The pixels blurred in place by three boxes, near to a Gaussian of `sigma`. Where `apart` is 1, `sigma` blurs across
+// and `sigma_down` blurs down. The pixels past the edges are clear. The result is 1, or 0 where the work is short or a
+// box passes GUI_COMPOSITOR_BOX_WIDEST. A sigma below 0.5 changes nothing on its way.
+//
+// The call does each pixel in a vector where the target has one. The scalar form gives the same pixels
 int gui_compositor_blur(const GuiCompositorBlurCfg *args);
 int gui_compositor_blur_scalar(const GuiCompositorBlurCfg *args);
 // The shadow of `source` in `target`: `color` times the alpha of each pixel, then blurred as a blur of `sigma`
@@ -522,6 +523,8 @@ struct GuiCompositorBlurCfg
     embed_u32 *work;
     embed_u64 work_bytes;
     float sigma;
+    float sigma_down;
+    embed_u32 apart;
 };
 
 struct GuiCompositorShadowCfg
