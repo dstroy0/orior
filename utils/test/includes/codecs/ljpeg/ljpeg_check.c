@@ -466,7 +466,7 @@ static void check_refusals(void)
     s_stream[end + 1ULL] = 0xFFu;
     s_stream[end + 2ULL] = 0xD9u;
     check_refused("a 0 bit in a fill byte after the last MCU", bytes + 1ULL,
-                  "a byte other than 1-bit fill after the last MCU");
+                  "fill after the last MCU of an entropy-coded segment that is not");
     bytes = encode(&image);
 
     const CheckImage restart = {6u, 4u, 1u, 12u, 1u, 0u, 1u, 0u, 0u};

@@ -24,11 +24,20 @@
 #define LJPEG_RST7 0xD7u
 #define LJPEG_DQT 0xDBu
 #define LJPEG_COM 0xFEu
+#define LJPEG_FAST_BITS 9u
+#define LJPEG_FAST_WHOLE 0x80000000u
+#define LJPEG_REFILL_BELOW 32u
+#define LJPEG_STOPPED_MARKER 1u
+#define LJPEG_STOPPED_END 2u
 
 // one Huffman table in the decoder's form (F.2.2.3, Figure F.15): for each code length, the largest and smallest
-// code and where its values start. A length with no codes has max_code -1, which no code exceeds
+// code and where its values start. A length with no codes has max_code -1, which no code exceeds. `fast` serves each
+// 9-bit prefix. Where a code and its extra bits fit in 9 bits, the entry is LJPEG_FAST_WHOLE, their bit count at bit
+// 16 and the difference modulo 2^16. Where only the code fits, it is the code's length at bit 8 and its value. Where
+// the code is longer, it is 0
 typedef struct
 {
+    unsigned int fast[1u << LJPEG_FAST_BITS];
     long max_code[LJPEG_CODE_LENGTHS + 1u];
     long min_code[LJPEG_CODE_LENGTHS + 1u];
     unsigned int first_value[LJPEG_CODE_LENGTHS + 1u];
@@ -43,13 +52,24 @@ typedef struct
     unsigned int decoded;
 } LjpegComponent;
 
+// the entropy-coded bits ahead of a scan's decoder: the next at the top of `buffer`, `buffered` of them, and why the
+// refill stopped. The scan holds its own copy, which no call outside the hot loop sees, and thus a sample store does
+// not force its reload
 typedef struct
 {
     const unsigned char *in;
     unsigned long long in_bytes;
     unsigned long long at;
-    unsigned int byte;
-    unsigned int bits_left;
+    unsigned long long buffer;
+    unsigned int buffered;
+    unsigned int stopped;
+} LjpegBits;
+
+typedef struct
+{
+    const unsigned char *in;
+    unsigned long long in_bytes;
+    unsigned long long at;
     unsigned char *out;
     unsigned long long out_capacity;
     unsigned long long width;
@@ -79,89 +99,132 @@ static unsigned int ljpeg_big_16(const unsigned char *bytes)
     return ((unsigned int)bytes[0u] << 8u) | (unsigned int)bytes[1u];
 }
 
-// NEXTBIT (F.2.2.5, Figure F.18): the decoder drops the stuffed zero after 0xFF. Any other byte after 0xFF is a
-// marker, and the entropy-coded data of a segment never runs into one
-static int ljpeg_bit(LjpegWalk *walk, unsigned int *bit)
+// NEXTBIT (F.2.2.5, Figure F.18), a byte at a time: the bits ahead sit at the top of `buffer`. The decoder drops the
+// stuffed zero after 0xFF. Any other byte after 0xFF is a marker, and the refill stops before it, as it does at the
+// stream's end. Bits below `buffered` stay 0
+static void ljpeg_fill(LjpegBits *bits)
 {
-    if (walk->bits_left == 0u)
+    // eight bytes with no 0xFF among them hold no stuffed zero and no marker, and go in at once. A byte of `word` is
+    // 0xFF where its byte of `flipped` is 0, and the test finds a 0 byte exactly
+    if ((bits->stopped == 0u) && ((bits->in_bytes - bits->at) >= 8ULL))
     {
-        if (walk->at >= walk->in_bytes)
+        const unsigned char *const next = &bits->in[bits->at];
+        const unsigned long long word = ((unsigned long long)next[0u] << 56u) | ((unsigned long long)next[1u] << 48u) |
+                                        ((unsigned long long)next[2u] << 40u) | ((unsigned long long)next[3u] << 32u) |
+                                        ((unsigned long long)next[4u] << 24u) | ((unsigned long long)next[5u] << 16u) |
+                                        ((unsigned long long)next[6u] << 8u) | (unsigned long long)next[7u];
+        const unsigned long long flipped = ~word;
+        if (((flipped - 0x0101010101010101ULL) & ~flipped & 0x8080808080808080ULL) == 0ULL)
         {
-            return ljpeg_fail(walk, "the entropy-coded data runs past the end of the stream");
+            const unsigned int bytes = (64u - bits->buffered) / 8u;
+            bits->buffer |= (word >> (64u - (8u * bytes))) << (64u - bits->buffered - (8u * bytes));
+            bits->at += bytes;
+            bits->buffered += 8u * bytes;
+            return;
         }
-        const unsigned int byte = walk->in[walk->at];
+    }
+    while ((bits->buffered <= 56u) && (bits->stopped == 0u))
+    {
+        if (bits->at >= bits->in_bytes)
+        {
+            bits->stopped = LJPEG_STOPPED_END;
+            continue;
+        }
+        const unsigned int byte = bits->in[bits->at];
         if (byte == LJPEG_MARKER)
         {
-            if (((walk->at + 1ULL) >= walk->in_bytes) || (walk->in[walk->at + 1ULL] != 0u))
+            if (((bits->at + 1ULL) >= bits->in_bytes) || (bits->in[bits->at + 1ULL] != 0u))
             {
-                return ljpeg_fail(walk, "the entropy-coded data runs into a marker");
+                bits->stopped = LJPEG_STOPPED_MARKER;
+                continue;
             }
-            walk->at += 2ULL;
+            bits->at += 2ULL;
         }
         else
         {
-            walk->at += 1ULL;
+            bits->at += 1ULL;
         }
-        walk->byte = byte;
-        walk->bits_left = 8u;
+        bits->buffer |= (unsigned long long)byte << (56u - bits->buffered);
+        bits->buffered += 8u;
     }
-    walk->bits_left -= 1u;
-    *bit = (walk->byte >> walk->bits_left) & 1u;
-    return 1;
 }
 
-// DECODE (F.2.2.3, Figure F.16): the code grows a bit at a time until it falls at or under the largest code of its
-// length
-static int ljpeg_category(LjpegWalk *walk, const LjpegTable *table, unsigned int *category)
+// a code or its bits need more than the segment holds before its marker or the stream's end
+static int ljpeg_lacking(LjpegWalk *walk, unsigned int stopped)
 {
-    unsigned int bit = 0u;
-    long code = 0L;
-    for (unsigned int length = 1u; length <= LJPEG_CODE_LENGTHS; length += 1u)
-    {
-        if (!ljpeg_bit(walk, &bit))
-        {
-            return 0;
-        }
-        code = (code << 1u) | (long)bit;
-        if (code <= table->max_code[length])
-        {
-            *category = table->values[table->first_value[length] + (unsigned int)(code - table->min_code[length])];
-            return 1;
-        }
-    }
-    return ljpeg_fail(walk, "a Huffman code that the table does not hold");
+    return ljpeg_fail(walk, (stopped == LJPEG_STOPPED_END) ? "the entropy-coded data runs past the end of the stream"
+                                                           : "the entropy-coded data runs into a marker");
 }
 
-// the difference of one sample (F.2.2.1, Table H.2): RECEIVE then EXTEND. Under T.81 category 16 holds only the
-// difference 32768 and carries no extra bits. A stream under the older rule carries 16 bits there like any category
-static int ljpeg_difference(LjpegWalk *walk, const LjpegTable *table, long *difference)
+static void ljpeg_take(LjpegBits *bits, unsigned int count)
 {
-    unsigned int category = 0u;
-    if (!ljpeg_category(walk, table, &category))
+    bits->buffer <<= count;
+    bits->buffered -= count;
+}
+
+// DECODE (F.2.2.3, Figure F.16), then RECEIVE and EXTEND (F.2.2.1, Table H.2). A code of 9 bits or fewer comes from
+// the lookahead in one step. A longer one takes the first length whose largest code it does not exceed, as Figure F.16
+// does a bit at a time. A refill below 32 bits gives every code and its extra bits at once. Under T.81 category 16
+// holds only the difference 32768 and carries no extra bits. A stream under the older rule carries 16 bits there
+static int ljpeg_difference(LjpegWalk *walk, LjpegBits *bits, const LjpegTable *table, long *difference)
+{
+    if (bits->buffered < LJPEG_REFILL_BELOW)
     {
-        return 0;
+        ljpeg_fill(bits);
     }
+    const unsigned int fast = table->fast[bits->buffer >> (64u - LJPEG_FAST_BITS)];
+    if ((fast & LJPEG_FAST_WHOLE) != 0u)
+    {
+        const unsigned int count = (fast >> 16u) & 0xFFu;
+        if (count > bits->buffered)
+        {
+            return ljpeg_lacking(walk, bits->stopped);
+        }
+        ljpeg_take(bits, count);
+        *difference = (long)(fast & 0xFFFFu);
+        return 1;
+    }
+    unsigned int length = (fast >> 8u) & 0xFFu;
+    unsigned int category = fast & 0xFFu;
+    if (length == 0u)
+    {
+        length = LJPEG_FAST_BITS + 1u;
+        long code = (long)(bits->buffer >> (64u - length));
+        while ((length <= LJPEG_CODE_LENGTHS) && (code > table->max_code[length]))
+        {
+            length += 1u;
+            code = (long)(bits->buffer >> (64u - length));
+        }
+        if (length > LJPEG_CODE_LENGTHS)
+        {
+            return (bits->buffered < LJPEG_CODE_LENGTHS)
+                       ? ljpeg_lacking(walk, bits->stopped)
+                       : ljpeg_fail(walk, "a Huffman code that the table does not hold");
+        }
+        category = table->values[table->first_value[length] + (unsigned int)(code - table->min_code[length])];
+    }
+    if (length > bits->buffered)
+    {
+        return ljpeg_lacking(walk, bits->stopped);
+    }
+    ljpeg_take(bits, length);
     if (category > LJPEG_CATEGORY_LAST)
     {
         return ljpeg_fail(walk, "a difference category above 16");
     }
-    if ((category == LJPEG_CATEGORY_LAST) && (walk->category_16_bits == 0u))
+    if ((category == 0u) || ((category == LJPEG_CATEGORY_LAST) && (walk->category_16_bits == 0u)))
     {
-        *difference = 32768L;
+        *difference = (category == 0u) ? 0L : 32768L;
         return 1;
     }
-    long value = 0L;
-    unsigned int bit = 0u;
-    for (unsigned int taken = 0u; taken < category; taken += 1u)
+    if (category > bits->buffered)
     {
-        if (!ljpeg_bit(walk, &bit))
-        {
-            return 0;
-        }
-        value = (value << 1u) | (long)bit;
+        return ljpeg_lacking(walk, bits->stopped);
     }
+    long value = (long)(bits->buffer >> (64u - category));
+    ljpeg_take(bits, category);
     // EXTEND (Figure F.12): a value under half the category's range is a negative difference
-    if ((category > 0u) && (value < (1L << (category - 1u))))
+    if (value < (1L << (category - 1u)))
     {
         value -= (1L << category) - 1L;
     }
@@ -175,41 +238,25 @@ static long ljpeg_half(long value)
     return (value >= 0L) ? (value / 2L) : -((1L - value) / 2L);
 }
 
-static long ljpeg_sample_at(const LjpegWalk *walk, unsigned long long index)
+static long ljpeg_sample_at(const unsigned char *out, unsigned int sample_bytes, unsigned long long index)
 {
-    const unsigned char *const bytes = &walk->out[index * walk->sample_bytes];
-    return (walk->sample_bytes == 1u) ? (long)bytes[0u] : ((long)bytes[0u] | ((long)bytes[1u] << 8u));
+    const unsigned char *const bytes = &out[index * sample_bytes];
+    return (sample_bytes == 1u) ? (long)bytes[0u] : ((long)bytes[0u] | ((long)bytes[1u] << 8u));
 }
 
-static void ljpeg_sample_put(LjpegWalk *walk, unsigned long long index, long value)
+static void ljpeg_sample_put(unsigned char *out, unsigned int sample_bytes, unsigned long long index, long value)
 {
-    unsigned char *const bytes = &walk->out[index * walk->sample_bytes];
+    unsigned char *const bytes = &out[index * sample_bytes];
     bytes[0u] = (unsigned char)(value & 0xFFL);
-    if (walk->sample_bytes == 2u)
+    if (sample_bytes == 2u)
     {
         bytes[1u] = (unsigned char)((value >> 8u) & 0xFFL);
     }
 }
 
-// the prediction of H.1.2.1. The first line of the scan or of a restart interval predicts from the left alone. A
-// later line's first sample predicts from above, and every other sample by the scan's predictor
-static long ljpeg_prediction(const LjpegWalk *walk, unsigned long long index, unsigned long long column,
-                             unsigned int first_line, unsigned int predictor, unsigned int point_transform)
+// Table H.1, on the samples to the left (a), above (b) and above left (c)
+static long ljpeg_predict(unsigned int predictor, long a, long b, long c)
 {
-    const unsigned long long left = walk->components;
-    const unsigned long long up = walk->width * walk->components;
-    if (first_line)
-    {
-        return (column == 0ULL) ? (1L << (walk->precision - point_transform - 1u))
-                                : ljpeg_sample_at(walk, index - left);
-    }
-    if (column == 0ULL)
-    {
-        return ljpeg_sample_at(walk, index - up);
-    }
-    const long a = ljpeg_sample_at(walk, index - left);
-    const long b = ljpeg_sample_at(walk, index - up);
-    const long c = ljpeg_sample_at(walk, index - up - left);
     return (predictor == 1u)   ? a
            : (predictor == 2u) ? b
            : (predictor == 3u) ? c
@@ -231,6 +278,60 @@ static int ljpeg_segment(LjpegWalk *walk, unsigned long long *length)
         return ljpeg_fail(walk, "a marker segment whose length runs past the end of the stream");
     }
     return 1;
+}
+
+// each code of 9 bits or fewer fills every 9-bit prefix that starts with it. Where its extra bits fit too, each value
+// of them gets its own prefixes and the difference EXTEND (Figure F.12) makes of it. Category 0, and category 16 under
+// T.81, carry no extra bits. The walk sets its rule before it reads any table, and so the entries follow it
+static void ljpeg_lookahead(const LjpegWalk *walk, LjpegTable *table)
+{
+    for (unsigned int prefix = 0u; prefix < (1u << LJPEG_FAST_BITS); prefix += 1u)
+    {
+        table->fast[prefix] = 0u;
+    }
+    for (unsigned int code_length = 1u; code_length <= LJPEG_FAST_BITS; code_length += 1u)
+    {
+        for (long code_at = table->min_code[code_length]; code_at <= table->max_code[code_length]; code_at += 1L)
+        {
+            const unsigned int category =
+                table->values[table->first_value[code_length] + (unsigned int)(code_at - table->min_code[code_length])];
+            const unsigned int spread = LJPEG_FAST_BITS - code_length;
+            const unsigned int first = (unsigned int)code_at << spread;
+            const int bare = (category == 0u) || ((category == LJPEG_CATEGORY_LAST) && (walk->category_16_bits == 0u));
+            if (bare)
+            {
+                const unsigned int whole = LJPEG_FAST_WHOLE | (code_length << 16u) | ((category == 0u) ? 0u : 32768u);
+                for (unsigned int low = 0u; low < (1u << spread); low += 1u)
+                {
+                    table->fast[first | low] = whole;
+                }
+                continue;
+            }
+            if (category > spread)
+            {
+                for (unsigned int low = 0u; low < (1u << spread); low += 1u)
+                {
+                    table->fast[first | low] = (code_length << 8u) | category;
+                }
+                continue;
+            }
+            const unsigned int rest = spread - category;
+            for (unsigned int extra = 0u; extra < (1u << category); extra += 1u)
+            {
+                long difference = (long)extra;
+                if (difference < (1L << (category - 1u)))
+                {
+                    difference -= (1L << category) - 1L;
+                }
+                const unsigned int whole = LJPEG_FAST_WHOLE | ((code_length + category) << 16u) |
+                                           ((unsigned int)difference & (unsigned int)LJPEG_WORD_MASK);
+                for (unsigned int low = 0u; low < (1u << rest); low += 1u)
+                {
+                    table->fast[first | (extra << rest) | low] = whole;
+                }
+            }
+        }
+    }
 }
 
 // DHT (B.2.4.2) into the decoder's form (C.2, Figures C.1 and C.2, then F.15). Codes count up within a length and
@@ -285,6 +386,7 @@ static int ljpeg_tables(LjpegWalk *walk, unsigned long long length)
         {
             table->values[value] = walk->in[at + 1ULL + LJPEG_CODE_LENGTHS + value];
         }
+        ljpeg_lookahead(walk, table);
         table->defined = 1u;
         at += 1ULL + LJPEG_CODE_LENGTHS + total;
     }
@@ -407,101 +509,140 @@ static int ljpeg_scan_header(LjpegWalk *walk, unsigned long long length, LjpegSc
 }
 
 // the end of an entropy-coded segment after its last MCU: the encoder fills it with 1-bits (B.1.1.5), and the next
-// marker follows (E.2.4). A fill byte of eight 1-bits is 0xFF and so carries its stuffed zero. A 0 bit there is data
-// that no MCU took
-static int ljpeg_padding(LjpegWalk *walk)
+// marker follows (E.2.4). A fill byte of eight 1-bits is 0xFF and thus carries its stuffed zero. Every bit the buffer
+// holds lies past the last MCU. A 0 bit among them or in the bytes after is data that no MCU took
+static int ljpeg_padding(LjpegWalk *walk, LjpegBits *bits)
 {
-    const unsigned int ones = (1u << walk->bits_left) - 1u;
-    if ((walk->byte & ones) != ones)
+    const unsigned long long ones = (bits->buffered == 0u)    ? 0ULL
+                                    : (bits->buffered == 64u) ? ~0ULL
+                                                              : (~0ULL << (64u - bits->buffered));
+    bits->buffered = 0u;
+    bits->stopped = 0u;
+    if (bits->buffer != ones)
     {
-        return ljpeg_fail(walk, "a 0 bit after the last MCU of an entropy-coded segment");
+        return ljpeg_fail(walk, "fill after the last MCU of an entropy-coded segment that is not all 1-bits");
     }
-    walk->bits_left = 0u;
-    while (((walk->at + 1ULL) < walk->in_bytes) && (walk->in[walk->at] == LJPEG_MARKER) &&
-           (walk->in[walk->at + 1ULL] == 0u))
+    bits->buffer = 0ULL;
+    while (((bits->at + 1ULL) < bits->in_bytes) && (bits->in[bits->at] == LJPEG_MARKER) &&
+           (bits->in[bits->at + 1ULL] == 0u))
     {
-        walk->at += 2ULL;
+        bits->at += 2ULL;
     }
-    if ((walk->at < walk->in_bytes) && (walk->in[walk->at] != LJPEG_MARKER))
+    if ((bits->at < bits->in_bytes) && (bits->in[bits->at] != LJPEG_MARKER))
     {
-        return ljpeg_fail(walk, "a byte other than 1-bit fill after the last MCU of an entropy-coded segment");
+        return ljpeg_fail(walk, "fill after the last MCU of an entropy-coded segment that is not all 1-bits");
     }
     return 1;
 }
 
 // past the fill of an interval's end to the RST marker that must follow, fill bytes allowed (B.1.1.2)
-static int ljpeg_restart(LjpegWalk *walk, unsigned int expected)
+static int ljpeg_restart(LjpegWalk *walk, LjpegBits *bits, unsigned int expected)
 {
-    if (!ljpeg_padding(walk))
+    if (!ljpeg_padding(walk, bits))
     {
         return 0;
     }
-    while (((walk->at + 1ULL) < walk->in_bytes) && (walk->in[walk->at] == LJPEG_MARKER) &&
-           (walk->in[walk->at + 1ULL] == LJPEG_MARKER))
+    while (((bits->at + 1ULL) < bits->in_bytes) && (bits->in[bits->at] == LJPEG_MARKER) &&
+           (bits->in[bits->at + 1ULL] == LJPEG_MARKER))
     {
-        walk->at += 1ULL;
+        bits->at += 1ULL;
     }
-    if (((walk->at + 1ULL) >= walk->in_bytes) || (walk->in[walk->at] != LJPEG_MARKER) ||
-        (walk->in[walk->at + 1ULL] != (LJPEG_RST0 + expected)))
+    if (((bits->at + 1ULL) >= bits->in_bytes) || (bits->in[bits->at] != LJPEG_MARKER) ||
+        (bits->in[bits->at + 1ULL] != (LJPEG_RST0 + expected)))
     {
         return ljpeg_fail(walk, "a restart interval not followed by the next RST marker");
     }
-    walk->at += 2ULL;
+    bits->at += 2ULL;
     return 1;
 }
 
-// the scan's MCUs (A.2): one sample of each scan component, left to right and top to bottom
+// the scan's MCUs (A.2): one sample of each scan component, left to right and top to bottom. The prediction follows
+// H.1.2.1. The first line of the scan or of a restart interval predicts from the left alone, and its first sample
+// from 2^(P - Pt - 1). A later line's first sample predicts from above, and every other sample by the scan's predictor
 static int ljpeg_scan(LjpegWalk *walk, const LjpegScan *scan)
 {
-    const unsigned long long mcus = walk->width * walk->height;
     const unsigned long long interval = walk->restart_interval;
     if ((interval != 0ULL) && ((interval % walk->width) != 0ULL))
     {
         return ljpeg_fail(walk, "a restart interval that is not a whole number of lines (H.1.1)");
     }
+    const unsigned long long width = walk->width;
+    const unsigned long long height = walk->height;
+    const unsigned long long interval_lines = (interval == 0ULL) ? height : (interval / width);
     const long range = 1L << (walk->precision - scan->point_transform);
-    unsigned int restarts = 0u;
-    unsigned int first_line = 1u;
-    walk->bits_left = 0u;
-    for (unsigned long long mcu = 0ULL; mcu < mcus; mcu += 1ULL)
+    const long first_prediction = 1L << (walk->precision - scan->point_transform - 1u);
+    const unsigned long long left = walk->components;
+    const unsigned long long up = width * walk->components;
+    unsigned char *const out = walk->out;
+    const unsigned int sample_bytes = walk->sample_bytes;
+    const unsigned int predictor = scan->predictor;
+    const unsigned int count = scan->count;
+    unsigned int place[LJPEG_SCAN_COMPONENTS] = {0u};
+    const LjpegTable *table[LJPEG_SCAN_COMPONENTS] = {NULL};
+    for (unsigned int index = 0u; index < count; index += 1u)
     {
-        if ((interval != 0ULL) && (mcu != 0ULL) && ((mcu % interval) == 0ULL))
+        place[index] = scan->index[index];
+        table[index] = &walk->table[scan->table[index]];
+    }
+    // restart and padding work on a copy, and thus no call outside the hot loop sees `bits`
+    LjpegBits bits = {walk->in, walk->in_bytes, walk->at, 0ULL, 0u, 0u};
+    LjpegBits held = bits;
+    unsigned int restarts = 0u;
+    for (unsigned long long line = 0ULL; line < height; line += 1ULL)
+    {
+        const int first_line = (line % interval_lines) == 0ULL;
+        if (first_line && (line != 0ULL))
         {
-            if (!ljpeg_restart(walk, restarts & 7u))
+            held = bits;
+            if (!ljpeg_restart(walk, &held, restarts & 7u))
             {
                 return 0;
             }
+            bits = held;
             restarts += 1u;
-            first_line = 1u;
         }
-        const unsigned long long column = mcu % walk->width;
-        if ((column == 0ULL) && (mcu != 0ULL) && ((interval == 0ULL) || ((mcu % interval) != 0ULL)))
+        for (unsigned long long column = 0ULL; column < width; column += 1ULL)
         {
-            first_line = 0u;
-        }
-        for (unsigned int index = 0u; index < scan->count; index += 1u)
-        {
-            const unsigned long long sample = (mcu * walk->components) + scan->index[index];
-            long difference = 0L;
-            if (!ljpeg_difference(walk, &walk->table[scan->table[index]], &difference))
+            const unsigned long long first_sample = ((line * width) + column) * left;
+            for (unsigned int index = 0u; index < count; index += 1u)
             {
-                return 0;
+                const unsigned long long sample = first_sample + place[index];
+                long difference = 0L;
+                if (!ljpeg_difference(walk, &bits, table[index], &difference))
+                {
+                    return 0;
+                }
+                long predicted = first_prediction;
+                if (column == 0ULL)
+                {
+                    predicted = first_line ? first_prediction : ljpeg_sample_at(out, sample_bytes, sample - up);
+                }
+                else if (first_line)
+                {
+                    predicted = ljpeg_sample_at(out, sample_bytes, sample - left);
+                }
+                else
+                {
+                    predicted = ljpeg_predict(predictor, ljpeg_sample_at(out, sample_bytes, sample - left),
+                                              ljpeg_sample_at(out, sample_bytes, sample - up),
+                                              ljpeg_sample_at(out, sample_bytes, sample - up - left));
+                }
+                const long value = (predicted + difference) & (long)LJPEG_WORD_MASK;
+                // the differences of an encoder that follows T.81 rebuild samples of the precision the frame states
+                if (value >= range)
+                {
+                    return ljpeg_fail(walk, "a sample outside the precision the frame states");
+                }
+                ljpeg_sample_put(out, sample_bytes, sample, value);
             }
-            const long predicted =
-                ljpeg_prediction(walk, sample, column, first_line, scan->predictor, scan->point_transform);
-            const long value = (predicted + difference) & (long)LJPEG_WORD_MASK;
-            // the differences of an encoder that follows T.81 rebuild samples of the precision the frame states
-            if (value >= range)
-            {
-                return ljpeg_fail(walk, "a sample outside the precision the frame states");
-            }
-            ljpeg_sample_put(walk, sample, value);
         }
     }
-    if (!ljpeg_padding(walk))
+    held = bits;
+    if (!ljpeg_padding(walk, &held))
     {
         return 0;
     }
+    walk->at = held.at;
     for (unsigned int index = 0u; index < scan->count; index += 1u)
     {
         walk->component[scan->index[index]].decoded = 1u;
@@ -521,7 +662,8 @@ static void ljpeg_point_transform(LjpegWalk *walk)
         for (unsigned long long sample = 0ULL; (shift != 0u) && (sample < samples); sample += 1ULL)
         {
             const unsigned long long at = (sample * walk->components) + index;
-            ljpeg_sample_put(walk, at, (ljpeg_sample_at(walk, at) << shift) & (long)LJPEG_WORD_MASK);
+            ljpeg_sample_put(walk->out, walk->sample_bytes, at,
+                             (ljpeg_sample_at(walk->out, walk->sample_bytes, at) << shift) & (long)LJPEG_WORD_MASK);
         }
     }
 }

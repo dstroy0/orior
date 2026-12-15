@@ -637,3 +637,19 @@ The engine reads FITS now (`includes/formats/fits`, FITS Standard 4.0), and its 
 | SDSS cube | 12,810,240 | 4,182,077 | 2,985 ms | 1,541 ms | byte for byte |
 
 All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passes 74 checks.
+
+## Lossless JPEG decoded at the speed of libjpeg-turbo (R8)
+
+The decoder (`includes/codecs/ljpeg`) reads ITU-T T.81 process 14. The test stream comes from a GE DX image of GDCM's test data. It holds 1410 by 1480 samples of 14 bits. libjpeg-turbo 3.2.1 encoded it under predictor 1, and the stream holds 2,000,071 bytes. Each row times one decode in a loop of 20 on the Pi 5. Every version writes the same 4,173,600 bytes.
+
+| decoder | one decode |
+|---|---|
+| one bit at a time, F.16 over each code length | 71 ms |
+| a 64-bit bit buffer, a 9-bit lookahead of code and category, loops by line | 34 ms |
+| the lookahead also holds the difference where the code and its extra bits fit in 9 bits, and 8 bytes refill at once where none is 0xFF | 27.5 ms |
+| the bit state and the output in locals of the scan, out of reach of the sample stores | 22.5 ms |
+| libjpeg-turbo 3.2.1, `tjbench -pixelformat gray` | 23.0 ms |
+
+The last step came from the profile. A store through `unsigned char *` may alias any object, and the bit state sat in the walk on the stack. Thus each sample store forced a reload of the buffer and the walk's fields. Before the step, two of those reloads were the hottest instructions of the profile after the lookahead load.
+
+The streams of others decode as their own decoders do: 114 frames of the pydicom and GDCM test files as GDCM, and 113 as DCMTK. 112 DCMTK encodings over predictors 1 to 7 decode as both. 336 libjpeg-turbo encodings with restart intervals decode as `djpeg`. 10 DNG raw images, 1,435 tiles, decode as LibRaw. The tallies stay the same at each step of the table.
