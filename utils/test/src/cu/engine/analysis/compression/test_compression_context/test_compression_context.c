@@ -57,8 +57,8 @@ static void context_code_round_trip(const unsigned long long extent[4], long lon
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_coefficients, s_scratch, &floors));
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
-    const CompressionContextEncodeRequest code = {s_coefficients, {extent[0], extent[1], extent[2], extent[3]},
-                                                  chunks, bits, &offsets, &stream, &s_error};
+    const CompressionContextEncodeRequest code = {
+        s_coefficients, {extent[0], extent[1], extent[2], extent[3]}, chunks, bits, &offsets, &stream, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&code));
     TEST_ASSERT_EQUAL_UINT64(0ULL, *bits % 8ULL);
     TEST_ASSERT_EQUAL_UINT64((*bits + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS, *chunks);
@@ -66,8 +66,8 @@ static void context_code_round_trip(const unsigned long long extent[4], long lon
     {
         TEST_ASSERT_EQUAL_UINT64(chunk * COMPRESSION_CONTEXT_CHUNK_BITS, offsets[chunk]);
     }
-    const CompressionContextDecodeRequest back = {stream, *bits, {extent[0], extent[1], extent[2], extent[3]},
-                                                  s_decoded, &s_error};
+    const CompressionContextDecodeRequest back = {stream,    *bits,    {extent[0], extent[1], extent[2], extent[3]},
+                                                  s_decoded, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(0L, compression_context_decode(&back));
     TEST_ASSERT_EQUAL_INT_ARRAY(s_coefficients, s_decoded, count);
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower(extent, s_decoded, s_scratch));
@@ -100,8 +100,8 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
     unsigned long long chunks = 0ULL;
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
-    const CompressionContextEncodeRequest code = {s_coefficients, {1ULL, 1ULL, 37ULL, 53ULL}, &chunks, &bits,
-                                                  &offsets, &stream, &s_error};
+    const CompressionContextEncodeRequest code = {
+        s_coefficients, {1ULL, 1ULL, 37ULL, 53ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&code));
     const KcrContextSource source = {0};
     KcrRange range;
@@ -135,13 +135,13 @@ void test_compression_context_refuses_an_empty_extent_and_a_part_byte(void)
     unsigned long long chunks = 0ULL;
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
-    const CompressionContextEncodeRequest empty = {s_coefficients, {1ULL, 0ULL, 4ULL, 4ULL}, &chunks, &bits,
-                                                   &offsets, &stream, &s_error};
+    const CompressionContextEncodeRequest empty = {
+        s_coefficients, {1ULL, 0ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_encode(&empty));
-    const CompressionContextEncodeRequest none = {0, {1ULL, 1ULL, 4ULL, 4ULL}, &chunks, &bits,
-                                                  &offsets, &stream, &s_error};
+    const CompressionContextEncodeRequest none = {
+        0, {1ULL, 1ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_encode(&none));
     const unsigned int limbs[2] = {0u, 0u};
-    const CompressionContextDecodeRequest part = {limbs, 12ULL, {1ULL, 1ULL, 4ULL, 4ULL}, s_decoded, &s_error};
+    const CompressionContextDecodeRequest part = {limbs, 12ULL, {1ULL, 1ULL, 4ULL, 4ULL}, s_decoded, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_decode(&part));
 }

@@ -424,8 +424,8 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
         last = (placed[target] >= 0) ? placed[target] : last;
     }
     // An element wider than a lane goes in as planes of 16-bit words, the most significant word first. The planes
-    // lie along t, each a whole lattice. A lane holds one word, and the tower correlates along x y z within one
-    // plane
+    // lie along t, each a whole lattice and a tower of its own (compression.h). A lane holds one word, and the lift
+    // never takes a high word against a low one
     const unsigned int planes = entry_parent_planes(KREP_PARENT_ELEMENT(array_extent->element_bytes, 0u));
     extent[0] *= planes;
     const unsigned long long bytes = elements * array_extent->element_bytes;

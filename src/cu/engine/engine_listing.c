@@ -304,6 +304,11 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
                                   ? (int *)platform_cell_taken((size_t)count * sizeof(int),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                   : NULL;
+    // each plane of the parent's element is a tower of its own (compression.h)
+    const unsigned int planes = entry_parent_planes(stream->parent.element);
+    unsigned long long plane[4];
+    const int planed = compression_plane_extent(stream->extent, planes, plane);
+    const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
     CompressionContextDecodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
     code.stream = stream->stream;
@@ -311,25 +316,40 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = stream->extent, .bytes = sizeof(code.extent));
     code.coefficients = coefficients;
     code.error = error;
+    code.planes = planes;
     int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
-             (compression_context_decode(&code) == 0L);
+             ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST) && (compression_context_decode(&code) == 0L);
     if ((ok != 0) && (entry_on_device() != 0))
     {
-        TowerLowerJobRequest lower;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
-        lower.coefficients = coefficients;
-        lower.lanes = lanes;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = stream->extent, .bytes = sizeof(lower.extent));
-        lower.mismatches = mismatches;
-        lower.rebuilt = rebuilt;
-        lower.error = error;
-        ok = tower_lower_job(&lower) == 0L;
+        unsigned long long differ = 0ULL;
+        for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
+        {
+            const unsigned long long from = at * plane_lanes;
+            unsigned long long plane_differ = 0ULL;
+            TowerLowerJobRequest lower;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
+            lower.coefficients = coefficients + from;
+            lower.lanes = (lanes != NULL) ? (lanes + from) : NULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lower.extent, .src = plane, .bytes = sizeof(lower.extent));
+            lower.mismatches = (mismatches != NULL) ? &plane_differ : NULL;
+            lower.rebuilt = rebuilt + from;
+            lower.error = error;
+            ok = tower_lower_job(&lower) == 0L;
+            differ += plane_differ;
+        }
+        if ((ok != 0) && (mismatches != NULL))
+        {
+            *mismatches = differ;
+        }
     }
     else if (ok != 0)
     {
-        int *const scratch = entry_tower_scratch(stream->extent);
-        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE) &&
-             (tower_host_lower(stream->extent, coefficients, scratch) == 0L);
+        int *const scratch = entry_tower_scratch(plane);
+        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
+        for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
+        {
+            ok = tower_host_lower(plane, coefficients + (at * plane_lanes), scratch) == 0L;
+        }
         platform_cell_released(scratch, platform_place_g_program_owner);
         unsigned long long differ = 0ULL;
         unsigned long long outside = 0ULL;
@@ -354,25 +374,37 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
 // The lattice `lanes` or `values` on the host lifted on the device, or on the host where there is none. The
 // coefficients then take the crystal's code on the host, its stream in `stream`. 1, or 0 with the error set
 static int entry_lattice_encoded(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
-                                 EngineStream *stream, unsigned int *floors, EngineError *error)
+                                 unsigned int planes, EngineStream *stream, unsigned int *floors, EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
+    unsigned long long plane[4];
+    const int planed = compression_plane_extent(extent, planes, plane);
+    const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
     int *const coefficients = (count != 0ULL)
                                   ? (int *)platform_cell_taken((size_t)count * sizeof(int),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                   : NULL;
-    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE);
+    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+             ENGINE_CHECK(planed, &planes, error, ENGINE_ERROR_REQUEST);
+    // each plane of the parent's element lifts as a tower of its own (compression.h). The floors are the most of any
+    *floors = 0u;
     if ((ok != 0) && (entry_on_device() != 0))
     {
-        TowerLiftJobRequest lift;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
-        lift.lanes = lanes;
-        lift.values = values;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
-        lift.coefficients = coefficients;
-        lift.floors = floors;
-        lift.error = error;
-        ok = tower_lift_job(&lift) == 0L;
+        for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
+        {
+            const unsigned long long from = at * plane_lanes;
+            unsigned int plane_floors = 0u;
+            TowerLiftJobRequest lift;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
+            lift.lanes = (lanes != NULL) ? (lanes + from) : NULL;
+            lift.values = (values != NULL) ? (values + from) : NULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = plane, .bytes = sizeof(lift.extent));
+            lift.coefficients = coefficients + from;
+            lift.floors = &plane_floors;
+            lift.error = error;
+            ok = tower_lift_job(&lift) == 0L;
+            *floors = (plane_floors > *floors) ? plane_floors : *floors;
+        }
     }
     else if (ok != 0)
     {
@@ -380,16 +412,22 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
         {
             coefficients[at] = (values != NULL) ? values[at] : (int)lanes[at];
         }
-        int *const scratch = entry_tower_scratch(extent);
-        // a value past ENGINE_COEFFICIENT_LIMIT errors as tower_lift errors on it
-        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE) &&
-             ENGINE_CHECK(tower_host_lift(extent, coefficients, scratch, floors) == 0L, &coefficients, error,
-                          ENGINE_ERROR_REQUEST);
+        int *const scratch = entry_tower_scratch(plane);
+        ok = ENGINE_CHECK(scratch != NULL, &scratch, error, ENGINE_ERROR_RESOURCE);
+        for (unsigned int at = 0u; (ok != 0) && (at < planes); at += 1u)
+        {
+            unsigned int plane_floors = 0u;
+            // a value past ENGINE_COEFFICIENT_LIMIT errors as tower_lift errors on it
+            ok = ENGINE_CHECK(tower_host_lift(plane, coefficients + (at * plane_lanes), scratch, &plane_floors) == 0L,
+                              &coefficients, error, ENGINE_ERROR_REQUEST);
+            *floors = (plane_floors > *floors) ? plane_floors : *floors;
+        }
         platform_cell_released(scratch, platform_place_g_program_owner);
     }
     CompressionContextEncodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
     code.coefficients = coefficients;
+    code.planes = planes;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
     code.chunks = &stream->chunks;
     code.bits = &stream->bits;
@@ -401,12 +439,12 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     return ok;
 }
 
-int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], EngineStream *stream,
-                      unsigned int *floors, EngineError *error)
+int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
+                      EngineStream *stream, unsigned int *floors, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
-    return entry_lattice_encoded(lanes, NULL, extent, stream, floors, error);
+    return entry_lattice_encoded(lanes, NULL, extent, planes, stream, floors, error);
 }
 
 long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
@@ -424,7 +462,7 @@ long engine_lattice_bits(const int *values, const unsigned long long extent[4], 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
     const int ok =
         ENGINE_CHECK((values != NULL) && (bits != NULL) && (lanes != 0ULL), &values, error, ENGINE_ERROR_REQUEST) &&
-        entry_lattice_encoded(NULL, values, extent, &stream, &floors, error);
+        entry_lattice_encoded(NULL, values, extent, 1u, &stream, &floors, error);
     if (ok != 0)
     {
         *bits = stream.bits;

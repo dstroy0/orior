@@ -146,6 +146,8 @@ reader refuses a file whose first unit does not read.
 An element wider than two bytes goes into the lattice as planes of 16-bit words along t, the most significant
 word first. A 32-bit element gives two planes and a 64-bit one four. A signed element shifts its top plane alone by
 half the range. The crystal keeps the element's true width and type, and the bridge puts the planes back together.
+Each plane is a tower of its own, and the coder codes the planes in turn, each with a new model. A lift across a
+high word and a low word would cost bytes, as the two are no neighbors.
 
 `codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
 replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it

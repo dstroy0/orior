@@ -109,6 +109,7 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = &error;
+        code.planes = 1u;
         if (tower_host_lift(extent, coefficients, scratch, &floors) == 0L)
         {
             answer = compression_context_encode(&code);

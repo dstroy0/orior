@@ -190,10 +190,10 @@ extern "C"
     int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                           unsigned long long *mismatches, EngineError *error);
 
-    // The samples `lanes` on the host lifted and encoded in one job of the device, the code in `stream`. 1, or 0 with
-    // the error set
-    int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], EngineStream *stream,
-                          unsigned int *floors, EngineError *error);
+    // The samples `lanes` on the host lifted and encoded in one job of the device, the code in `stream`. `planes` is
+    // entry_parent_planes of the parent's element, each plane a tower of its own. 1, or 0 with the error set
+    int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
+                          EngineStream *stream, unsigned int *floors, EngineError *error);
 
     int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other);
 

@@ -104,6 +104,7 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = error;
+        code.planes = 1u;
         ok = compression_context_encode(&code) == 0L;
     }
     platform_device_given(device_values, platform_place_g_program_owner);

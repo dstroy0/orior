@@ -44,7 +44,8 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-    ok = ok && (entry_iapx_encode(host_lanes, extent, &written, &floors, error) != 0);
+    ok = ok &&
+         (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &written, &floors, error) != 0);
     written.lane_offset = lane_offset;
     written.leaves = side.leaves;
     written.parent = parent;
@@ -341,7 +342,8 @@ static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long l
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-    ok = ok && (entry_iapx_encode(host_lanes, extent, &written, &floors, error) != 0);
+    ok = ok &&
+         (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &written, &floors, error) != 0);
     written.lane_offset = lane_offset;
     written.leaves = side->leaves;
     written.parent = parent;

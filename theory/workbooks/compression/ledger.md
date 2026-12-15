@@ -815,3 +815,21 @@ Two files grow. The images of ie6d07ujq are 32-bit floats, and the coder spends 
 Over the 92 files that every codec gives back, the shard build takes 591,763,235 bytes against 639,867,719 before. fpack's best form takes 636,338,880, bzip2 -9 642,130,982, xz -9 662,643,656 and zstd -19 718,842,789. File by file, arto is the smallest on 39 files, up from 37. It loses to xz -9 on 29, to zstd -19 on 19 and to bzip2 -9 on 5.
 
 `fits_read_check` passes 282 checks. The shard case holds a tiled image, a plain image, a table and a plain image in one file. The writer gives the file back whole or a span at a time. An element one off in any image fails, and so does a leaf left out. A tiled image of 4,800 bytes behind one block of table and heap holds the bridge to an image larger than the file after its data.
+
+## Each plane of a wide element a tower of its own (R8)
+
+An element of 32 or 64 bits goes into the lattice as planes of 16-bit words along t. The tower lifted every axis of two or more, t among them. It thus lifted each high word against its low word, which is no neighbor of it. Now each plane is a tower of its own, and the coder codes the planes in turn, each with a new model. The lift along t stays inside a plane, where a real t axis keeps its lift.
+
+A trial that lifted no t at all cut the float files as much. It also cost the JWST ramps 6,943,052 bytes and cube_center 218,380, both 16-bit files of a real t axis. One model shared across the planes came within 688 bytes of a model for each, over 15 files.
+
+| file | element | before | a tower a plane |
+|---|---|---|---|
+| FGSf64y0106m_a1f | 32-bit integer | 1,133,713 | 649,817 |
+| FOCx38i0101t_c0f | 32-bit float | 4,258,433 | 3,480,585 |
+| NICMOSn4hk12010_mos | 32-bit float | 827,996 | 664,580 |
+| DDTSUVDATA | 32-bit float | 1,015,927 | 967,975 |
+| modeling 1904-66_AZP | 32-bit float | 150,264 | 141,888 |
+| jw01018003001 nrca1_uncal | 16-bit, t of 12 | 45,561,862 | 45,561,862 |
+| cube_center_run1752 | 16-bit, t of 10 | 4,190,161 | 4,190,161 |
+
+Over the 110 FITS files, 17 fall, 92 give the same crystal and set byte for byte, and none grows. The total falls from 593,495,425 bytes to 591,988,949. Encode time and peak memory do not move. Every file comes back byte for byte, but for idcompspec, which stays refused.
