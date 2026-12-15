@@ -30,8 +30,9 @@
 #define KHW_TURN_LAST 104u
 #define KHW_TURNS (KHW_TURN_LAST - KHW_TURN_FIRST + 1u)
 
-// the settings that the call probes a run with in a stage of the register pass, and the stages
-#define KHW_SETTINGS 2u
+// the most settings that the call probes a run or a field with in a stage of the register pass, and the stages. A
+// register field of a wide form takes three
+#define KHW_SETTINGS 3u
 #define KHW_STAGES 2u
 
 // the two registers that the kernel leaves the words of a case in, which a query found. A run set to one of these
@@ -297,6 +298,13 @@ void khw_frame_cases_written(void);
 void khw_frame_nothing_read(const RunQuestion *question);
 unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsigned int run, unsigned int *settings);
 unsigned int khw_probe_fields(unsigned int *first, unsigned int *bits);
+// the bits of a register's number, from the `register last` row of the .ksc at `ksc`, or 0 where it has none
+unsigned int khw_register_bits(const char *ksc);
+// The register fields of the wide form `form`, each once, into `first` and `bits`, KHW_RUNS of each. A register field
+// is a field of the .ksc as wide as `register last` that holds a run of the form. In the encoding of the form, it
+// holds the low register, the high register or the zero register, as the wide seed round writes one. The return is
+// the count
+unsigned int khw_wide_fields(const KhwAnswered *form, unsigned int *first, unsigned int *bits);
 unsigned int khw_staged_pooled(const KhwStaged *stage, unsigned long long low, unsigned long long high);
 extern unsigned int s_frame_word[FRAME_CASES][2];
 

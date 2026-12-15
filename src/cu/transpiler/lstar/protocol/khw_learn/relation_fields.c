@@ -111,11 +111,35 @@ static unsigned int khw_staged_read(KhwStaged *staged_forms, unsigned int first,
 
 // the questions that a stage queries of `form`, pooled into `staged` where it is not NULL. For the first stage of a
 // frame form, they are two for each field of the form at the probe place. The field goes whole to the register of the
-// index, and to that of the record. Otherwise they are the settings of each run for the stage, with the run set to
-// each. The return is the count
+// index, and to that of the record. A wide product form sets each whole register field of khw_wide_fields to each
+// setting of the stage. Otherwise they are the settings of each
+// run for the stage, with the run set to each. The return is the count
 static unsigned int khw_stage_pooled(const KhwAnswered *form, unsigned int stage, const KhwStaged *staged)
 {
     unsigned int pooled = 0u;
+    if (khw_form_is_wide(form) && !khw_form_is_wide_frame(form))
+    {
+        unsigned int first[KHW_RUNS];
+        unsigned int bits[KHW_RUNS];
+        unsigned int settings[KHW_SETTINGS];
+        const unsigned int fields = khw_wide_fields(form, first, bits);
+        const unsigned int probes = khw_run_settings(form, stage, 0u, settings);
+        for (unsigned int field = 0u; field < fields; field += 1u)
+        {
+            for (unsigned int setting = 0u; setting < probes; setting += 1u)
+            {
+                unsigned long long low = form->low;
+                unsigned long long high = form->high;
+                khw_run_write(&low, &high, first[field], first[field] + bits[field] - 1u, settings[setting]);
+                if (staged != NULL)
+                {
+                    khw_staged_pooled(staged, low, high);
+                }
+                pooled += 1u;
+            }
+        }
+        return pooled;
+    }
     if ((form->frame != (unsigned int)FRAME_RELATION_COUNT) && (stage == 0u))
     {
         unsigned int first[KHW_RUNS];

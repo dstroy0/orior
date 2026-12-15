@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_query_learn.
 //
-// test_query_learn.c: the learn's passes and the measuring stick: files are passed with forward slashes, the carrier's
-// words, the steps' words are read, the part's files are beside the bridge, paths given to the vendor are native on
-// Windows and on Linux, and the stick is compiled again only where its text changed
+// test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
+// carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
+// vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"

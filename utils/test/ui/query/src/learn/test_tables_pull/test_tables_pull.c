@@ -6,11 +6,13 @@
 //
 // Its cases come from the first suite test_query_words.
 //
-// test_query_words.c: the words of `imp protocol`: the list names every loop once; leave is read off the words; a loop
-// missing a program reports it and starts no run; an unknown command is refused with the list; the table's whole names
-// are those with every type; the steps run the protocol in order; the base is the one word the cross accepts; the
-// readings of a table are distinguished from a pull; the version and the architectures are read off nvcc; the query's
-// words are read and a file not there is reported; and the writers read their words
+// test_query_words.c: the words of `imp protocol`. The list names every loop once. The words give the leave. A loop
+// that has no program reports it and starts no run. An unknown command gets a refusal with the list. The table's whole
+// names are those with every type.
+//
+// The steps run the protocol in order. The cross accepts the base word and no other.
+// The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
+// and reports a file that is not there. The writers read their words
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/query/src/learn/tables_internal.h"

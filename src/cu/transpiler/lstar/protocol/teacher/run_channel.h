@@ -63,12 +63,6 @@ extern "C"
 // The part never saw it, and a conference may admit it (overseer.h)
 #define RUN_GATE_KEY_RULE "skipped 5 "
 
-// the gate's block on an encoding that the vendor's own reader called illegal, as the carrier answers it (cubin_safe.h,
-// CUBIN_SAFE_GATED). A query blocked so stays blocked in R: the verdict is the vendor's and stands. A query that the
-// gate blocked under any other rule is open in R. The part never saw it, and the gate reads it again under its current
-// rules
-#define RUN_GATE_VENDOR_RULE "skipped 12 "
-
 // what a run came to
 typedef enum
 {
@@ -202,9 +196,6 @@ int run_channel_registers_past(const char *ksc);
 // 1 where `refused`, what a carrier reported of a question, is the gate's block for an unknown operation key
 // (RUN_GATE_KEY_RULE)
 int run_channel_key_gated(const char *refused);
-
-// 1 where `refused` is the gate's block on an encoding the vendor's reader called illegal (RUN_GATE_VENDOR_RULE)
-int run_channel_vendor_gated(const char *refused);
 
 // `question` put and answered. 1 where RUN_ANSWERED is the outcome, 0 otherwise, with `question->outcome` to show which
 int run_channel_put(RunQuestion *question);

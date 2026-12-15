@@ -39,8 +39,8 @@ KqrRecord s_record;
 char s_record_path[1024];
 
 // 1 where R holds an answer to the untimed question `question`, and the call then answers it from R, as R stores them.
-// Answers come with the word of every case, and illegal comes as blocked from the part. Censored comes as blocked,
-// where the reader of the vendor blocked it. A query that timed out is no answer
+// Answers come with the word of every case, and illegal comes as blocked from the part. A query that timed out or that
+// R holds censored is no answer
 int run_channel_recorded(RunQuestion *question)
 {
     static KqrQuery s_found;
@@ -50,16 +50,16 @@ int run_channel_recorded(RunQuestion *question)
         return 0;
     }
     run_channel_identity(question, &identity);
-    // a query that the gate blocked under a rule of its own is open, as a timed-out one is. The part never saw it, and
-    // the gate reads it again as its rules are now. A conference can admit one blocked for an unknown key. The verdict
-    // of the vendor on an encoding stays, and a query that it blocked stays blocked
+    // a censored query is open, as a timed-out one is. The part never saw it. The cross reads it again, and the gate
+    // reads it under its current rules. A block of the vendor stands only where the current cross reads it so. A
+    // conference can admit one blocked for an unknown key
     if (!kqr_find(&s_record, &identity, &s_found) || (s_found.answer == KQR_TIMED_OUT) ||
-        ((s_found.answer == KQR_CENSORED) && !run_channel_vendor_gated(s_found.refusal)))
+        (s_found.answer == KQR_CENSORED))
     {
         return 0;
     }
     const int answers = (s_found.answer == KQR_ANSWERS);
-    const int blocked = (s_found.answer == KQR_ILLEGAL) || (s_found.answer == KQR_CENSORED);
+    const int blocked = (s_found.answer == KQR_ILLEGAL);
     question->outcome = answers   ? (unsigned int)RUN_ANSWERED
                         : blocked ? (unsigned int)RUN_GATED
                                   : (unsigned int)RUN_NOTHING;
