@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// icons_test.c: the icons' check: an icon is drawn on a square of pixels as its path says, a line's pixels covered and
-// the rest clear, a square's middle clear, the filled dots covered, an arc a ring, a curve of relative steps reaching
-// its end, the cog's teeth at its rim; each line inside its square, and the close glyph a cross; an icon asked again
-// is the one saved; and a name no icon has draws nothing
+// icons_test.c: the check of the icons. The draw puts an icon on a square of pixels as its path says. It covers the
+// pixels of a line and leaves the rest clear. The middle of a square stays clear, and the dots cover their pixels. An
+// arc makes a ring, and a curve of relative steps gets to its end. The teeth of the cog are at its rim.
+//
+// Each line stays inside its square, and the close icon makes a cross. An icon that the call asks for again comes from
+// the cache. A name that no icon has draws nothing. The search by names finds each shape of the table
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
+#include "../../../../../includes/window/icons_internal.h"
 #include "../cli/cli_check.h"
 
 // the cover of the pixel at x, y of a mask of `size` a side
@@ -128,8 +131,8 @@ int program_main(int word_count, char **words)
     }
     icons.count = 0u;
 
-    // a shape of straight sides filled on a cover of its own width and height: covered by each pixel's share inside it,
-    // an overlap of the shape's outline with itself inside it as SVG's nonzero fill has it
+    // A shape of straight sides fills a cover of its own width and height. Each pixel takes its share inside the shape.
+    // Where the outline of the shape goes over itself, the overlap is inside, as the nonzero fill of SVG has it
     float cover[6u * 4u] = {0.0f};
     const float box[8] = {1.0f, 1.0f, 3.5f, 1.0f, 3.5f, 3.0f, 1.0f, 3.0f};
     EMBED_CALL(gui_icons_cover.polygon_fill, GuiIconsCoverCfg, .cover = cover, .width = 6u, .height = 4u, .corner = box,
@@ -152,6 +155,12 @@ int program_main(int word_count, char **words)
                .corner = end, .corners = 4u);
     cli_check((offset[(3u * 6u) + 5u] == 1.0f) && (offset[(3u * 6u) + 3u] == 0.0f),
               "a shape past the cover fills what lies on it");
+    int named = 1;
+    for (unsigned int row = 0u; row < gui_icons_shapes_count; row += 1u)
+    {
+        named = named && EMBED_CALL(gui_icons.icon_by_name, GuiIconsCfg, .name = gui_icons_shapes[row].name);
+    }
+    cli_check(named, "the search by names finds each shape of the table, and thus the table is in the order of names");
     EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
     return cli_on_check();
 }

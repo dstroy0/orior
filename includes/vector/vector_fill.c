@@ -1,0 +1,191 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// vector_fill.c: the cover of an outline and of the round pen. A pixel has 4 rows of 4 samples. Each row of samples
+// finds where it crosses each line of each contour, and the last point of a contour joins its first. The row sorts
+// its crossings once by their place across. A run between two crossings is inside by the rule of the fill, and it
+// counts the samples that it holds. A pixel takes the share of its samples inside.
+//
+// A capsule gives each pixel the distance from its middle to the edge of the capsule, from 0 to 1
+#include "../arith/arith.h"
+#include "memoria_operor/memoria_operor.h"
+#include "vector.h"
+
+// the samples across and down a pixel
+#define FILL_SAMPLES 4u
+
+typedef struct
+{
+    const VectorCfg *fill;
+    float sample_y;
+    unsigned int crossings;
+    float x0;
+    float x1;
+    int samples_width;
+    int *seen_from;
+    int *seen_to;
+} FillCtx;
+
+// the order of two crossings by their place across
+static int fill_crossing_order(const void *left, const void *right)
+{
+    const float left_x = ((const VectorCrossing *)left)->x;
+    const float right_x = ((const VectorCrossing *)right)->x;
+    if (left_x > right_x)
+    {
+        return 1;
+    }
+    return (left_x < right_x) ? -1 : 0;
+}
+
+// The crossings of the row of samples at `sample_y` with each line of the outline, into the crossings of the fill.
+// Each has the way that its line winds. The answer is their count
+EMBED_INLINE unsigned int fill_crossings_found(const FillCtx *args)
+{
+    const VectorOutline *const outline = args->fill->outline_read;
+    unsigned int crossings = 0u;
+    unsigned int first = 0u;
+    for (unsigned int contour = 0u; contour < outline->contours_count; contour += 1u)
+    {
+        const unsigned int end = outline->ends[contour];
+        for (unsigned int at = first; at < end; at += 1u)
+        {
+            const VectorPoint *const from = &outline->points[at];
+            const VectorPoint *const to = &outline->points[((at + 1u) < end) ? (at + 1u) : first];
+            if ((from->y > args->sample_y) == (to->y > args->sample_y))
+            {
+                continue;
+            }
+            args->fill->crossings[crossings].x =
+                from->x + ((args->sample_y - from->y) * (to->x - from->x) / (to->y - from->y));
+            args->fill->crossings[crossings].way = (to->y > from->y) ? 1 : -1;
+            crossings += 1u;
+        }
+        first = end;
+    }
+    return crossings;
+}
+
+// A run across the row from x0 to x1 in pixels, counted into the counts of the fill across the samples that it covers.
+// Inside it the count goes a whole pixel at a time. The span of the samples of the runs of the row grows to hold it. A
+// sample is at the middle of its part of a pixel, the first at or past each end
+EMBED_INLINE void fill_run_counted(const FillCtx *args)
+{
+    const int first = (int)arith_ceil_f32((args->x0 * (float)FILL_SAMPLES) - 0.5f);
+    const int end = (int)arith_ceil_f32((args->x1 * (float)FILL_SAMPLES) - 0.5f);
+    int sample = (first < 0) ? 0 : first;
+    const int stop = (end > args->samples_width) ? args->samples_width : end;
+    *args->seen_from = ((sample < stop) && (sample < *args->seen_from)) ? sample : *args->seen_from;
+    *args->seen_to = ((sample < stop) && (stop > *args->seen_to)) ? stop : *args->seen_to;
+    while (sample < stop)
+    {
+        const int whole =
+            (((sample % (int)FILL_SAMPLES) == 0) && (sample + (int)FILL_SAMPLES <= stop)) ? (int)FILL_SAMPLES : 1;
+        // a pixel's count of its samples is 16 at most, and the sample lies on the row
+        args->fill->counts[(unsigned int)sample / FILL_SAMPLES] =
+            (unsigned char)(args->fill->counts[(unsigned int)sample / FILL_SAMPLES] + whole);
+        sample += whole;
+    }
+}
+
+// a row of samples at `sample_y` counted: each run inside by the rule of the fill
+EMBED_INLINE void fill_sample_row(const FillCtx *args)
+{
+    const VectorCfg *const fill = args->fill;
+    const unsigned int crossings = EMBED_CALL(fill_crossings_found, FillCtx, .fill = fill, .sample_y = args->sample_y);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = fill->crossings, .scratch = fill->scratch,
+                     .bytes = sizeof(VectorCrossing), .count = crossings, .order = fill_crossing_order);
+    int winding = 0;
+    float run_from = 0.0f;
+    for (unsigned int at = 0u; at < crossings; at += 1u)
+    {
+        const int before = winding;
+        winding += (fill->rule == VECTOR_EVENODD) ? 1 : fill->crossings[at].way;
+        const int inside_before = (fill->rule == VECTOR_EVENODD) ? ((before & 1) != 0) : (before != 0);
+        const int inside_after = (fill->rule == VECTOR_EVENODD) ? ((winding & 1) != 0) : (winding != 0);
+        if (!inside_before && inside_after)
+        {
+            run_from = fill->crossings[at].x;
+        }
+        else if (inside_before && !inside_after)
+        {
+            EMBED_CALL(fill_run_counted, FillCtx, .fill = fill, .x0 = run_from, .x1 = fill->crossings[at].x,
+                       .samples_width = args->samples_width, .seen_from = args->seen_from, .seen_to = args->seen_to);
+        }
+    }
+}
+
+void vector_cover_fill(const VectorCfg *args)
+{
+    const VectorOutline *const outline = args->outline_read;
+    if (outline->points_count < 3u)
+    {
+        return;
+    }
+    float min_y = outline->points[0].y;
+    float max_y = outline->points[0].y;
+    for (unsigned int at = 1u; at < outline->points_count; at += 1u)
+    {
+        min_y = arith_min_f32(min_y, outline->points[at].y);
+        max_y = arith_max_f32(max_y, outline->points[at].y);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->counts, .val = 0, .bytes = args->width);
+    // the sides of the cover are far inside what an int holds. The fill clips the column of a sample past them
+    const int pixel_height = (int)args->height;
+    const int samples_width = (int)args->width * (int)FILL_SAMPLES;
+    const int top = (int)arith_floor_f32(min_y);
+    const int bottom = (int)arith_ceil_f32(max_y);
+    const float step = 1.0f / (float)FILL_SAMPLES;
+    for (int y = (top < 0) ? 0 : top; (y <= bottom) && (y < pixel_height); y += 1)
+    {
+        int seen_from = samples_width;
+        int seen_to = 0;
+        for (unsigned int row = 0u; row < FILL_SAMPLES; row += 1u)
+        {
+            EMBED_CALL(fill_sample_row, FillCtx, .fill = args, .sample_y = (float)y + (((float)row + 0.5f) * step),
+                       .samples_width = samples_width, .seen_from = &seen_from, .seen_to = &seen_to);
+        }
+        // the pixels that this row touched take their shares, where those are more than they have
+        const int pixels_to = (seen_to + (int)FILL_SAMPLES - 1) / (int)FILL_SAMPLES;
+        for (int x = seen_from / (int)FILL_SAMPLES; x < pixels_to; x += 1)
+        {
+            // the pixel lies on the cover: its place is not negative
+            const unsigned int count = args->counts[(unsigned int)x];
+            args->counts[(unsigned int)x] = 0u;
+            float *const had = &args->cover[((unsigned int)y * args->width) + (unsigned int)x];
+            const float share = (float)count / (float)(FILL_SAMPLES * FILL_SAMPLES);
+            *had = arith_max_f32(*had, share);
+        }
+    }
+}
+
+void vector_cover_capsule(const VectorCfg *args)
+{
+    // the sides of the cover are far inside what an int represents
+    const int width = (int)args->width;
+    const int height = (int)args->height;
+    const int left = (int)arith_floor_f32(arith_min_f32(args->x0, args->x1) - args->radius - 1.0f);
+    const int right = (int)arith_ceil_f32(arith_max_f32(args->x0, args->x1) + args->radius + 1.0f);
+    const int top = (int)arith_floor_f32(arith_min_f32(args->y0, args->y1) - args->radius - 1.0f);
+    const int bottom = (int)arith_ceil_f32(arith_max_f32(args->y0, args->y1) + args->radius + 1.0f);
+    const float run_x = args->x1 - args->x0;
+    const float run_y = args->y1 - args->y0;
+    const float length_sq = (run_x * run_x) + (run_y * run_y);
+    for (int y = (top < 0) ? 0 : top; (y <= bottom) && (y < height); y += 1)
+    {
+        for (int x = (left < 0) ? 0 : left; (x <= right) && (x < width); x += 1)
+        {
+            const float from_x = ((float)x + 0.5f) - args->x0;
+            const float from_y = ((float)y + 0.5f) - args->y0;
+            const float along = (length_sq > 0.0f) ? ((from_x * run_x) + (from_y * run_y)) / length_sq : 0.0f;
+            const float clamped = arith_min_f32(arith_max_f32(along, 0.0f), 1.0f);
+            const float away = arith_hypot_f32(from_x - (clamped * run_x), from_y - (clamped * run_y));
+            const float share = args->radius + 0.5f - away;
+            // the pixel lies on the cover: its place is not negative
+            float *const had = &args->cover[((unsigned int)y * args->width) + (unsigned int)x];
+            if (share > *had)
+            {
+                *had = (share > 1.0f) ? 1.0f : share;
+            }
+        }
+    }
+}
