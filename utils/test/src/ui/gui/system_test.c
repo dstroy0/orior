@@ -6,7 +6,7 @@
 // pointer's press and release at their pixel, and the wheel; on another system the check has no window to open and
 // checks nothing
 #include "../../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../../ui/gui/src/system.h"
+#include "../../../../../includes/window/system.h"
 #include "../cli/cli_check.h"
 
 #if defined(_WIN32)

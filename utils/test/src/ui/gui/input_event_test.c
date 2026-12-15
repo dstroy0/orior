@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // input_event_test.c: the input's check: each input carries what its type says and leaves the rest zero, and the table
 // passes an input to the function named for its type and to nothing else
-#include "../../../../../ui/gui/src/input_event.h"
+#include "../../../../../includes/window/input_event.h"
 #include "../cli/cli_check.h"
 
 // the input each function last took, by the function

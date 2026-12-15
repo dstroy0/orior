@@ -7,11 +7,11 @@
 // window's record is the body's own (windows_window.c, x11_window.c, in the folders of the platform)
 #ifndef GUI_SYSTEM_H
 #define GUI_SYSTEM_H
-#include "../../../includes/window/pointer.h"
-#include "../../cli/src/command_line/callback_cfg.h"
+#include "../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../ui/gui/src/thread.h"
 #include "embed_dispatch_layout.h"
 #include "input_event.h"
-#include "thread.h"
+#include "pointer.h"
 
 typedef struct GuiSystemPositionTitleCfg GuiSystemPositionTitleCfg;
 typedef struct GuiSystemTitleIconCfg GuiSystemTitleIconCfg;

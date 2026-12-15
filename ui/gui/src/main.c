@@ -13,7 +13,7 @@
 #include "../../cli/src/machine/overseer.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/scripts/scripts.h"
-#include "system.h"
+#include "../../../includes/window/system.h"
 
 // the window's size where the store has none, in the system's pixels
 #define GUI_FIRST_WIDTH 1440u

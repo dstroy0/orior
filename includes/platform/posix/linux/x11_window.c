@@ -11,7 +11,7 @@
 // system, are this file's own
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/messages/messages.h"
-#include "../../../../ui/gui/src/system.h"
+#include "../../../window/system.h"
 
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../ui/gui/src/xsettings.h"
