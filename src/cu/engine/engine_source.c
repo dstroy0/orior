@@ -660,6 +660,13 @@ int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side
            ((parent->format == KREP_PARENT_TIFF) && (side->leaves != 0ULL));
 }
 
+// The members the bridge writes. A DICOM series is a file a leaf. A FITS file is one member whatever its leaves,
+// since each leaf is a unit of that file
+unsigned long long entry_parent_member_count(const EngineParent *parent, const EngineSideBytes *side)
+{
+    return ((parent->format == KREP_PARENT_FITS) && (side->leaves != 0ULL)) ? 1ULL : side->leaves;
+}
+
 // Each member of the parent written again from its elements and the side bytes of its construction set. Where `each`
 // is not NULL, the call hands it each member with its name. Every member's bytes and CRC-32 must be those that the
 // source read gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first
@@ -668,24 +675,25 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
                          unsigned long long count, EntryMemberEach each, void *context, EngineError *error)
 {
     const unsigned long long leaves = side->leaves;
+    const unsigned long long members = entry_parent_member_count(parent, side);
     const unsigned long long pixels = count * KREP_PARENT_ELEMENT_BYTES(parent->element);
     // the read gave the series slice after slice in the order of the side's leaves, each slice as many bytes as the
-    // next
+    // next. A member of many leaves takes all their slices at once
     if (!ENGINE_CHECK(entry_parent_bridged(parent, side) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent, error,
                       ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
-    const unsigned long long slice_bytes = pixels / leaves;
+    const unsigned long long slice_bytes = pixels / members;
     unsigned long long largest = 0ULL;
-    for (unsigned long long leaf = 0ULL; leaf < leaves; leaf += 1ULL)
+    for (unsigned long long leaf = 0ULL; leaf < members; leaf += 1ULL)
     {
         largest = (side->member_bytes[leaf] > largest) ? side->member_bytes[leaf] : largest;
     }
     unsigned char *const member = (unsigned char *)platform_cell_taken(
         (size_t)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
-    for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
+    for (unsigned long long leaf = 0ULL; ok && (leaf < members); leaf += 1ULL)
     {
         const unsigned char *const slice = elements + (leaf * slice_bytes);
         const long long written =

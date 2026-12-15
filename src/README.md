@@ -140,6 +140,11 @@ Every unit of a FITS file has a lattice. Random groups are a row per group, its 
 table, or any other unit of data, is its rows of bytes, and its heap stays in the side bytes. A unit of no data is
 its header, rows of 80 bytes.
 
+Without a member, every image unit of the chosen unit's shape, element and sign stacks along t in file order. Each
+such unit is a leaf of the construction set. A file of two 4144 by 2068 images is one crystal with t 2. An element wider
+than 16 bits splits into planes along t too, and the view of such a crystal shows t as units times planes. A unit
+of another shape stays whole in the side bytes. A member named stands alone.
+
 Bytes after the last unit that form no unit are special records (Sect. 3.5), and the side bytes keep them. The
 reader refuses a file whose first unit does not read.
 
@@ -222,10 +227,15 @@ have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
 `utils/test/includes/formats/fits/fits_read_check.sh` and `utils/test/includes/formats/tiff/tiff_bridge_check.sh` hold
 them to the bytes that went in.
 
-The construction set of a FITS file keeps the file less its image as side bytes, its other units whole among them.
+The construction set of a FITS file keeps the file less its images as side bytes, its other units whole among them.
 For a tile-compressed image it keeps one byte a tile, then the file less every tile the coder writes again from its
 elements. A tile of raw words goes too, since the words are the elements. A tile the coder would not write so, a gzip
 tile or a quantized H-compress tile among them, stays in the side bytes whole. The bridge reads the tiles' descriptors from the rebuilt table and codes each tile again into its place.
+
+Each leaf of the set is one image unit of the file. The leaf tells where its unit's data sits in the file. It tells
+the unit's tile count plus one, or 0 for a plain image. The first leaf's bytes open with its
+tile record and go on with the file less every image. Each other leaf's bytes are its tile record alone. The leaves
+share the file's name and its CRC-32, and the bridge writes that file from every leaf's slice of the elements.
 
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only

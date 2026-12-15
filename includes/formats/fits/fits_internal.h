@@ -174,29 +174,43 @@ unsigned int fits_element(const FitsCards *cards, long long bitpix, EngineArrayE
 void fits_turn(unsigned char *bytes, unsigned long long total, unsigned int element_bytes, unsigned int flip,
                unsigned int to_file);
 
-// the side bytes' cells taken, `bytes` of them, with the file's name; 0 with the error set where a cell fails
-unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes, EngineSideBytes *side,
-                             EngineError *error);
+// The side bytes' cells taken for `leaves` leaves and `bytes` of them. The first leaf carries the file's name and
+// the others none, since every leaf is a unit of that file. 0 with the error set where a cell fails
+unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes, unsigned long long leaves,
+                             EngineSideBytes *side, EngineError *error);
 
 void fits_side_release(EngineSideBytes *side);
+
+// a run of the file's bytes that the lattice gives back, which the side bytes leave out
+typedef struct
+{
+    unsigned long long offset;
+    unsigned long long bytes;
+} FitsRegion;
 
 // 1 where the unit is a tile-compressed image whose keywords the reader takes (fits_tiles.c)
 unsigned int fits_tiled(const FitsUnit *unit);
 
+// the rows of a tile-compressed unit's table, one a tile, or 0 where the unit is not one the reader takes
+unsigned long long fits_tiled_rows(const FitsUnit *unit);
+
 // the tile-compressed image's extent: its ZNAXISn in C order and its element from ZBITPIX
 unsigned int fits_tiled_extent(const FitsUnit *unit, EngineArrayExtent *extent, unsigned int *flip);
 
-// The whole image of a tile-compressed unit into `out`, little-endian elements in C order. Where `side` is not NULL,
-// the side bytes too: the file less the tiles' bytes, with a record of how each tile comes back
-long long fits_tiled_read(const FitsSource *source, const FitsUnit *unit, const EngineArrayExtent *extent,
-                          unsigned int flip, unsigned char *out, unsigned long long capacity, EngineSideBytes *side,
-                          EngineError *error);
+// The whole image of a tile-compressed unit into `out`, little-endian elements in C order. Where `kinds` is not NULL
+// it takes a byte per tile, how each comes back. `holes` takes the bytes of the kind 0 tiles in file order, `count`
+// of them. Both have room for the unit's rows. Gives the image's bytes, or -1 with the error set
+long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, const EngineArrayExtent *extent,
+                             unsigned int flip, unsigned char *out, unsigned long long capacity, unsigned char *kinds,
+                             FitsRegion *holes, unsigned long long *count, EngineError *error);
 
-// The file of a tile-compressed unit written again into `out`, which holds the side bytes' file less the tiles up to
-// the heap already. The tiles go in from the elements by the record
-long long fits_tiled_write(const EngineSideBytes *side, unsigned long long leaf, const FitsUnit *unit,
-                           const EngineArrayExtent *extent, unsigned int flip, const unsigned char *pixels,
-                           unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
-                           EngineError *error);
+// The data of a tile-compressed unit written again into `out` from the elements, the tiles' record and the side
+// bytes' file less the holes, `literal`. `*file_at` stands at the unit's data and `*literal_at` at the bytes that
+// follow there; both move past the last tile the coder writes. 1, or 0 with the error set
+unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit, const EngineArrayExtent *extent,
+                                unsigned int flip, const unsigned char *pixels, unsigned long long pixel_bytes,
+                                unsigned char *out, unsigned long long whole, const unsigned char *literal,
+                                unsigned long long literal_bytes, unsigned long long *file_at,
+                                unsigned long long *literal_at, EngineError *error);
 
 #endif

@@ -1070,10 +1070,8 @@ void fits_side_release(EngineSideBytes *side)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
 }
 
-// The side bytes' cells for one leaf of `bytes`, named by the file's name less its folders. The caller fills the
-// bytes, the CRC-32 and the pixel words
-unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes, EngineSideBytes *side,
-                             EngineError *error)
+unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes, unsigned long long leaves,
+                             EngineSideBytes *side, EngineError *error)
 {
     const char *name = source->path;
     for (const char *at = source->path; *at != '\0'; at += 1)
@@ -1086,65 +1084,192 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
         name_length += 1ULL;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
-    side->pixel_at =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->pixel_stored =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->byte_start =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    const size_t words = (size_t)leaves + 1u;
+    side->pixel_at = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                 platform_place_g_program_owner, 0);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner, 0);
+    side->byte_start = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner, 0);
     side->bytes = (unsigned char *)(((unsigned long long)(size_t)bytes == bytes)
                                         ? platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0)
                                         : NULL);
-    side->name_start =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->name_start = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner, 0);
     side->names = (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, 0);
-    side->member_crc =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->member_bytes =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    if (!FITS_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
-                        (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
-                        (side->member_crc != NULL) && (side->member_bytes != NULL),
+    side->member_crc = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner, 0);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner, 0);
+    if (!FITS_CHECK((leaves != 0ULL) && (side->pixel_at != NULL) && (side->pixel_stored != NULL) &&
+                        (side->byte_start != NULL) && (side->bytes != NULL) && (side->name_start != NULL) &&
+                        (side->names != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL),
                     side, error, ENGINE_ERROR_RESOURCE))
     {
         fits_side_release(side);
         return 0u;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->names, .src = name, .bytes = (size_t)name_length);
-    side->byte_start[1] = bytes;
-    side->name_start[1] = name_length;
-    side->member_bytes[0] = source->length;
-    side->leaves = 1ULL;
+    for (unsigned long long leaf = 1ULL; leaf <= leaves; leaf += 1ULL)
+    {
+        side->name_start[leaf] = name_length;
+    }
+    for (unsigned long long leaf = 0ULL; leaf < leaves; leaf += 1ULL)
+    {
+        side->member_bytes[leaf] = source->length;
+    }
+    side->byte_start[leaves] = bytes;
+    side->leaves = leaves;
     return 1u;
 }
 
-// The side bytes of a file whose lattice is a run of its bytes: one leaf, the file less that run. Its other units
-// stay in them whole, since a crystal holds one lattice. `stored` is the run as the file keeps it, before the turn.
-// The file's CRC-32 runs over the bytes before it, it and the bytes after it in turn
-static unsigned int fits_side_fill(const FitsSource *source, const FitsLattice *lattice, const unsigned char *stored,
-                                   EngineSideBytes *side, EngineError *error)
+// One unit of the lattice, and the leaf of the construction set that rebuilds it. A tile-compressed unit keeps a
+// byte per tile, `rows` of them. It gives back the holes its coder fills, and a plain unit the run of its lattice.
+// `kinds_at` and `holes_at` place the leaf's record and holes in the stack's cells
+typedef struct
 {
-    const unsigned long long after_at = lattice->at + lattice->bytes;
-    const unsigned long long kept = source->length - lattice->bytes;
-    if (!fits_side_taken(source, kept, side, error))
-    {
-        return 0u;
-    }
-    if (!FITS_CHECK(fits_fetch(source, 0ULL, lattice->at, side->bytes) &&
-                        fits_fetch(source, after_at, source->length - after_at, side->bytes + lattice->at),
-                    side, error, ENGINE_ERROR_RESOURCE))
-    {
-        fits_side_release(side);
-        return 0u;
-    }
-    unsigned long long crc = zip_crc32_continue(0ULL, side->bytes, lattice->at);
-    crc = zip_crc32_continue(crc, stored, lattice->bytes);
-    crc = zip_crc32_continue(crc, side->bytes + lattice->at, kept - lattice->at);
-    side->pixel_at[0] = lattice->at;
-    side->member_crc[0] = crc;
-    return 1u;
+    FitsUnit unit;
+    FitsLattice lattice;
+    unsigned long long rows;
+    unsigned long long kinds_at;
+    unsigned long long holes_at;
+    unsigned long long holes;
+} FitsLeaf;
+
+// The units that make the lattice, in file order. Image units of one shape, element and flip stack along t, a leaf
+// each. The tower takes one x y z and a lattice per t. Any other form stands alone. `unit_rows` is how many rows
+// of the stacked first axis each leaf gives, and `row_bytes` the bytes of one such row
+typedef struct
+{
+    FitsLeaf *leaves;
+    unsigned long long count;
+    EngineArrayExtent extent;
+    unsigned int flip;
+    unsigned long long unit_rows;
+    unsigned long long row_bytes;
+} FitsStack;
+
+static void fits_stack_release(FitsStack *stack)
+{
+    platform_cell_released(stack->leaves, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stack, .bytes = sizeof(*stack), .val = 0);
 }
 
+// 1 where the unit is an image, plain or tiled, of the chosen lattice's shape, element and flip: one that stacks
+static unsigned int fits_stacks(const FitsLattice *candidate, const FitsLattice *chosen)
+{
+    return (((candidate->form == FITS_FORM_IMAGE) || (candidate->form == FITS_FORM_TILED)) &&
+            (candidate->flip == chosen->flip) && fits_same_extent(&candidate->extent, &chosen->extent))
+               ? 1u
+               : 0u;
+}
+
+// The units that stack with the chosen lattice, counted, and into `leaves` where that is not NULL. The walk ends as
+// fits_resolve's does: at the end of the file, or at bytes after the first unit that form no unit
+static unsigned long long fits_stack_walked(const FitsSource *source, const FitsLattice *chosen, FitsLeaf *leaves)
+{
+    unsigned long long at = 0ULL;
+    unsigned long long count = 0ULL;
+    for (unsigned long long place = 0ULL; at < source->length; place += 1ULL)
+    {
+        FitsUnit found;
+        FitsLattice candidate;
+        if (!fits_unit(source, at, &found))
+        {
+            break;
+        }
+        if (fits_lattice(&found, &candidate) && fits_stacks(&candidate, chosen))
+        {
+            if (leaves != NULL)
+            {
+                EMBED_CALL(memor.set, MemoriaCfg, .dst = &leaves[count], .bytes = sizeof(leaves[count]), .val = 0);
+                leaves[count].unit = found;
+                leaves[count].lattice = candidate;
+            }
+            count += 1ULL;
+        }
+        at = found.next_at;
+    }
+    return count;
+}
+
+// The stack of the member's unit, or of the reader's own choice with every image unit that stacks with it. The
+// stacked extent puts the leaves on a t axis before the unit's axes. A unit of four axes already has a t, and the
+// leaves multiply it
+static unsigned int fits_stack_taken(const FitsSource *source, const char *member, FitsStack *stack,
+                                     EngineError *error)
+{
+    FitsUnit chosen;
+    FitsLattice lattice;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stack, .bytes = sizeof(*stack), .val = 0);
+    if (!fits_resolve(source, member, &chosen, &lattice, error))
+    {
+        return 0u;
+    }
+    const unsigned int stacked =
+        ((member == NULL) && ((lattice.form == FITS_FORM_IMAGE) || (lattice.form == FITS_FORM_TILED))) ? 1u : 0u;
+    const unsigned long long count = (stacked != 0u) ? fits_stack_walked(source, &lattice, NULL) : 1ULL;
+    stack->leaves = (FitsLeaf *)platform_cell_taken((count * sizeof(FitsLeaf)) + 1ULL, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+    if (!FITS_CHECK((count != 0ULL) && (stack->leaves != NULL), stack, error, ENGINE_ERROR_RESOURCE))
+    {
+        fits_stack_release(stack);
+        return 0u;
+    }
+    if (stacked != 0u)
+    {
+        if (!FITS_CHECK(fits_stack_walked(source, &lattice, stack->leaves) == count, stack, error, ENGINE_ERROR_LOGIC))
+        {
+            fits_stack_release(stack);
+            return 0u;
+        }
+    }
+    else
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = stack->leaves, .bytes = sizeof(FitsLeaf), .val = 0);
+        stack->leaves[0].unit = chosen;
+        stack->leaves[0].lattice = lattice;
+    }
+    stack->count = count;
+    stack->flip = lattice.flip;
+    stack->extent = lattice.extent;
+    stack->unit_rows = lattice.extent.sizes[0];
+    if ((count > 1ULL) && (lattice.extent.rank < ENGINE_ARRAY_RANK))
+    {
+        for (unsigned int axis = lattice.extent.rank; axis > 0u; axis -= 1u)
+        {
+            stack->extent.sizes[axis] = lattice.extent.sizes[axis - 1u];
+            stack->extent.axes[axis] = lattice.extent.axes[axis - 1u];
+        }
+        stack->extent.sizes[0] = count;
+        stack->extent.axes[0] = 't';
+        stack->extent.rank = lattice.extent.rank + 1u;
+        stack->unit_rows = 1ULL;
+    }
+    else if (count > 1ULL)
+    {
+        if (!FITS_CHECK(fits_multiply(lattice.extent.sizes[0], count, &stack->extent.sizes[0]), stack, error,
+                        ENGINE_ERROR_REQUEST))
+        {
+            fits_stack_release(stack);
+            return 0u;
+        }
+    }
+    unsigned int ok = (stack->unit_rows != 0ULL) && ((lattice.bytes % stack->unit_rows) == 0ULL);
+    stack->row_bytes = ok ? (lattice.bytes / stack->unit_rows) : 0ULL;
+    for (unsigned long long leaf = 0ULL; ok && (leaf < count); leaf += 1ULL)
+    {
+        FitsLeaf *const one = &stack->leaves[leaf];
+        one->rows = (one->lattice.form == FITS_FORM_TILED) ? fits_tiled_rows(&one->unit) : 0ULL;
+        ok = (one->lattice.bytes == lattice.bytes) && ((one->lattice.form != FITS_FORM_TILED) || (one->rows != 0ULL));
+    }
+    if (!FITS_CHECK(ok, stack, error, ENGINE_ERROR_LOGIC))
+    {
+        fits_stack_release(stack);
+        return 0u;
+    }
+    return 1u;
+}
 long fits_describe(const EngineDescribeRequest *request)
 {
     if ((request == NULL) || (request->error == NULL) || (request->extent == NULL))
@@ -1152,15 +1277,113 @@ long fits_describe(const EngineDescribeRequest *request)
         return -1L;
     }
     FitsSource source;
-    FitsUnit unit;
-    FitsLattice lattice;
+    FitsStack stack;
     if (!fits_file_source(request->path, request->tools, &source, request->error) ||
-        !fits_resolve(&source, request->member, &unit, &lattice, request->error))
+        !fits_stack_taken(&source, request->member, &stack, request->error))
     {
         return -1L;
     }
-    *request->extent = lattice.extent;
+    *request->extent = stack.extent;
+    fits_stack_release(&stack);
     return 0L;
+}
+
+// The side bytes of a whole read: the file less every region the lattice gives back. The regions are the plain
+// leaves' runs and the tiled leaves' holes, in file order. The first leaf opens with its tile record and carries that
+// file; each other leaf carries its record alone. The file's CRC-32 runs over its bytes in order. A plain leaf's run
+// comes from `out` before the turn, and a hole from the file again
+static unsigned int fits_side_built(const FitsSource *source, const FitsStack *stack, const unsigned char *kinds,
+                                    unsigned long long records, const FitsRegion *regions, const unsigned char *out,
+                                    EngineSideBytes *side, EngineError *error)
+{
+    unsigned long long removed = 0ULL;
+    unsigned long long largest = 0ULL;
+    unsigned long long end = 0ULL;
+    unsigned int ok = 1u;
+    for (unsigned long long leaf = 0ULL; ok && (leaf < stack->count); leaf += 1ULL)
+    {
+        const FitsLeaf *const one = &stack->leaves[leaf];
+        for (unsigned long long hole = 0ULL; ok && (hole < one->holes); hole += 1ULL)
+        {
+            const FitsRegion *const region = &regions[one->holes_at + hole];
+            // every region lies in the file, after the one before it
+            ok = (region->offset >= end) && (region->offset <= source->length) &&
+                 (region->bytes <= (source->length - region->offset));
+            end = region->offset + region->bytes;
+            removed += region->bytes;
+            largest = ((one->rows != 0ULL) && (region->bytes > largest)) ? region->bytes : largest;
+        }
+    }
+    if (!FITS_CHECK(ok, regions, error, ENGINE_ERROR_LOGIC) ||
+        !fits_side_taken(source, records + (source->length - removed), stack->count, side, error))
+    {
+        return 0u;
+    }
+    unsigned char *const scratch = (largest != 0ULL) ? (unsigned char *)platform_cell_taken(
+                                                           largest + 1ULL, platform_place_g_program_owner,
+                                                           PLATFORM_TIER_TEMPORARY)
+                                                     : NULL;
+    ok = FITS_CHECK((largest == 0ULL) || (scratch != NULL), &scratch, error, ENGINE_ERROR_RESOURCE);
+    unsigned char *const bytes = side->bytes;
+    unsigned long long written = 0ULL;
+    unsigned long long crc = 0ULL;
+    unsigned long long cursor = 0ULL;
+    // the first leaf's record leads, then the file less the regions
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds + stack->leaves[0].kinds_at,
+               .bytes = (size_t)stack->leaves[0].rows);
+    written += stack->leaves[0].rows;
+    for (unsigned long long leaf = 0ULL; ok && (leaf < stack->count); leaf += 1ULL)
+    {
+        const FitsLeaf *const one = &stack->leaves[leaf];
+        for (unsigned long long hole = 0ULL; ok && (hole < one->holes); hole += 1ULL)
+        {
+            const FitsRegion *const region = &regions[one->holes_at + hole];
+            const unsigned long long gap = region->offset - cursor;
+            ok = FITS_CHECK(fits_fetch(source, cursor, gap, bytes + written), side, error, ENGINE_ERROR_RESOURCE);
+            crc = zip_crc32_continue(crc, bytes + written, gap);
+            written += gap;
+            if (one->rows == 0ULL)
+            {
+                // the plain leaf's run is the slice of `out` before its turn: the file's own words
+                crc = zip_crc32_continue(crc, out + (leaf * stack->unit_rows * stack->row_bytes), region->bytes);
+            }
+            else
+            {
+                ok = ok && FITS_CHECK(fits_fetch(source, region->offset, region->bytes, scratch), side, error,
+                                      ENGINE_ERROR_RESOURCE);
+                crc = zip_crc32_continue(crc, scratch, region->bytes);
+            }
+            cursor = region->offset + region->bytes;
+        }
+    }
+    const unsigned long long rest = source->length - cursor;
+    ok = ok && FITS_CHECK(fits_fetch(source, cursor, rest, bytes + written), side, error, ENGINE_ERROR_RESOURCE);
+    crc = zip_crc32_continue(crc, bytes + written, rest);
+    written += rest;
+    side->byte_start[1] = written;
+    for (unsigned long long leaf = 1ULL; leaf < stack->count; leaf += 1ULL)
+    {
+        const FitsLeaf *const one = &stack->leaves[leaf];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + written, .src = kinds + one->kinds_at,
+                   .bytes = (size_t)one->rows);
+        written += one->rows;
+        side->byte_start[leaf + 1ULL] = written;
+    }
+    ok = ok && FITS_CHECK(written == (records + (source->length - removed)), side, error, ENGINE_ERROR_LOGIC);
+    for (unsigned long long leaf = 0ULL; leaf < stack->count; leaf += 1ULL)
+    {
+        const FitsLeaf *const one = &stack->leaves[leaf];
+        side->pixel_at[leaf] = (one->rows != 0ULL) ? one->unit.data_at : one->lattice.at;
+        // the count plus one marks a tiled leaf, whose record leads its bytes; 0 marks a plain one
+        side->pixel_stored[leaf] = (one->rows != 0ULL) ? (one->rows + 1ULL) : 0ULL;
+        side->member_crc[leaf] = crc;
+    }
+    platform_cell_released(scratch, platform_place_g_program_owner);
+    if (!ok)
+    {
+        fits_side_release(side);
+    }
+    return ok;
 }
 
 long long fits_read(const EngineArrayRead *request)
@@ -1169,132 +1392,216 @@ long long fits_read(const EngineArrayRead *request)
     {
         return -1LL;
     }
+    EngineError *const error = request->error;
     FitsSource source;
-    FitsUnit unit;
-    FitsLattice lattice;
-    if (!fits_file_source(request->path, request->tools, &source, request->error) ||
-        !fits_resolve(&source, request->member, &unit, &lattice, request->error))
+    FitsStack stack;
+    if (!fits_file_source(request->path, request->tools, &source, error) ||
+        !fits_stack_taken(&source, request->member, &stack, error))
     {
         return -1LL;
     }
-    const EngineArrayExtent extent = lattice.extent;
-    const unsigned int flip = lattice.flip;
-    unsigned long long row_bytes = extent.element_bytes;
-    unsigned int sized = 1u;
-    for (unsigned int axis = 1u; axis < extent.rank; axis += 1u)
-    {
-        sized &= fits_multiply(row_bytes, extent.sizes[axis], &row_bytes);
-    }
-    const unsigned int agrees = sized && fits_same_extent(&extent, request->extent) &&
-                                (request->first <= request->end) && (request->end <= extent.sizes[0]);
+    const unsigned long long rows = stack.extent.sizes[0];
+    const unsigned int agrees = fits_same_extent(&stack.extent, request->extent) && (request->first <= request->end) &&
+                                (request->end <= rows);
     const unsigned long long count = (agrees != 0u) ? (request->end - request->first) : 0ULL;
     unsigned long long wanted = 0ULL;
-    unsigned long long image_bytes = 0ULL;
-    // the side bytes hold the file less the whole image. A read that takes them thus takes the whole image
-    const unsigned int whole = (request->first == 0ULL) && (request->end == extent.sizes[0]);
-    if (!FITS_CHECK((agrees != 0u) && fits_multiply(count, row_bytes, &wanted) && (wanted <= request->out_capacity) &&
-                        fits_multiply(extent.sizes[0], row_bytes, &image_bytes) &&
-                        ((request->side == NULL) || (whole != 0u)),
-                    request, request->error, ENGINE_ERROR_REQUEST))
+    // the side bytes hold the file less the whole lattice. A read that takes them thus takes the whole lattice
+    const unsigned int whole = (request->first == 0ULL) && (request->end == rows);
+    if (!FITS_CHECK((agrees != 0u) && fits_multiply(count, stack.row_bytes, &wanted) &&
+                        (wanted <= request->out_capacity) && ((request->side == NULL) || (whole != 0u)),
+                    request, error, ENGINE_ERROR_REQUEST))
     {
+        fits_stack_release(&stack);
         return -1LL;
     }
-    unsigned char *const out = request->out;
-    if (lattice.form == FITS_FORM_TILED)
+    // the record of the tiled leaves and the regions of every leaf, for the side bytes
+    unsigned long long records = 0ULL;
+    unsigned long long region_count = 0ULL;
+    for (unsigned long long leaf = 0ULL; leaf < stack.count; leaf += 1ULL)
     {
-        // the tiles give the whole image; a read of some planes takes them from it
-        unsigned char *const image =
-            (whole != 0u) ? out
-                          : (unsigned char *)platform_cell_taken(image_bytes + 1ULL, platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-        if (!FITS_CHECK(image != NULL, &image, request->error, ENGINE_ERROR_RESOURCE))
+        FitsLeaf *const one = &stack.leaves[leaf];
+        one->kinds_at = records;
+        one->holes_at = region_count;
+        records += one->rows;
+        region_count += (one->rows != 0ULL) ? one->rows : 1ULL;
+    }
+    unsigned char *kinds = NULL;
+    FitsRegion *regions = NULL;
+    unsigned int ok = 1u;
+    if (request->side != NULL)
+    {
+        kinds = (unsigned char *)platform_cell_taken(records + 1ULL, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY);
+        regions = (FitsRegion *)platform_cell_taken((region_count * sizeof(FitsRegion)) + 1ULL,
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        ok = FITS_CHECK((kinds != NULL) && (regions != NULL), &kinds, error, ENGINE_ERROR_RESOURCE);
+    }
+    unsigned char *const out = request->out;
+    const unsigned long long unit_bytes = stack.unit_rows * stack.row_bytes;
+    for (unsigned long long leaf = 0ULL; ok && (leaf < stack.count); leaf += 1ULL)
+    {
+        FitsLeaf *const one = &stack.leaves[leaf];
+        const unsigned long long leaf_first = leaf * stack.unit_rows;
+        const unsigned long long low = (request->first > leaf_first) ? request->first : leaf_first;
+        const unsigned long long high =
+            (request->end < (leaf_first + stack.unit_rows)) ? request->end : (leaf_first + stack.unit_rows);
+        if (low >= high)
         {
-            return -1LL;
+            continue;
         }
-        const long long got =
-            fits_tiled_read(&source, &unit, &extent, flip, image, image_bytes, request->side, request->error);
-        if (whole == 0u)
+        unsigned char *const slice = out + ((low - request->first) * stack.row_bytes);
+        const unsigned long long slice_bytes = (high - low) * stack.row_bytes;
+        if (one->rows == 0ULL)
         {
-            if (got == (long long)image_bytes)
+            // the run of the file; the turn to the engine's words comes after the side bytes take its CRC-32
+            ok = FITS_CHECK(fits_fetch(&source, one->lattice.at + ((low - leaf_first) * stack.row_bytes), slice_bytes,
+                                       slice),
+                            slice, error, ENGINE_ERROR_RESOURCE);
+            if (regions != NULL)
             {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = image + (request->first * row_bytes),
-                           .bytes = (size_t)wanted);
+                regions[one->holes_at].offset = one->lattice.at;
+                regions[one->holes_at].bytes = one->lattice.bytes;
+                one->holes = 1ULL;
+            }
+            continue;
+        }
+        // the tiles give the whole unit; a read of some of its rows takes them from it
+        const unsigned int all = ((low == leaf_first) && (high == (leaf_first + stack.unit_rows))) ? 1u : 0u;
+        unsigned char *const image =
+            (all != 0u) ? slice
+                        : (unsigned char *)platform_cell_taken(unit_bytes + 1ULL, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY);
+        ok = FITS_CHECK(image != NULL, &image, error, ENGINE_ERROR_RESOURCE);
+        const long long got = ok ? fits_tiled_decoded(&source, &one->unit, &one->lattice.extent, one->lattice.flip,
+                                                      image, unit_bytes, (kinds != NULL) ? (kinds + one->kinds_at) : NULL,
+                                                      (regions != NULL) ? (regions + one->holes_at) : NULL, &one->holes,
+                                                      error)
+                                 : -1LL;
+        ok = ok && (got == (long long)unit_bytes);
+        if (all == 0u)
+        {
+            if (ok)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slice, .src = image + ((low - leaf_first) * stack.row_bytes),
+                           .bytes = (size_t)slice_bytes);
             }
             platform_cell_released(image, platform_place_g_program_owner);
         }
-        return (got == (long long)image_bytes) ? (long long)wanted : -1LL;
     }
-    if (!FITS_CHECK((image_bytes == lattice.bytes) &&
-                        fits_fetch(&source, lattice.at + (request->first * row_bytes), wanted, out),
-                    out, request->error, ENGINE_ERROR_RESOURCE))
+    ok = ok && ((request->side == NULL) ||
+                fits_side_built(&source, &stack, kinds, records, regions, out, request->side, error));
+    // the plain leaves' runs become the engine's words
+    for (unsigned long long leaf = 0ULL; ok && (leaf < stack.count); leaf += 1ULL)
     {
-        return -1LL;
+        const FitsLeaf *const one = &stack.leaves[leaf];
+        const unsigned long long leaf_first = leaf * stack.unit_rows;
+        const unsigned long long low = (request->first > leaf_first) ? request->first : leaf_first;
+        const unsigned long long high =
+            (request->end < (leaf_first + stack.unit_rows)) ? request->end : (leaf_first + stack.unit_rows);
+        if ((one->rows == 0ULL) && (low < high))
+        {
+            fits_turn(out + ((low - request->first) * stack.row_bytes), (high - low) * stack.row_bytes,
+                      stack.extent.element_bytes, stack.flip, 0u);
+        }
     }
-    if ((request->side != NULL) && !fits_side_fill(&source, &lattice, out, request->side, request->error))
-    {
-        return -1LL;
-    }
-    fits_turn(out, wanted, extent.element_bytes, flip, 0u);
-    return (long long)wanted;
+    platform_cell_released(kinds, platform_place_g_program_owner);
+    platform_cell_released(regions, platform_place_g_program_owner);
+    fits_stack_release(&stack);
+    return ok ? (long long)wanted : -1LL;
 }
 
 long long fits_member_write(const EngineSideBytes *side, unsigned long long leaf, const unsigned char *pixels,
                             unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
                             EngineError *error)
 {
-    if (!FITS_CHECK((side != NULL) && (out != NULL) && (pixels != NULL) && (leaf < side->leaves), side, error,
-                    ENGINE_ERROR_REQUEST))
-    {
-        return -1LL;
-    }
-    const unsigned long long start = side->byte_start[leaf];
-    const unsigned long long kept = side->byte_start[leaf + 1ULL] - start;
-    const unsigned long long before = side->pixel_at[leaf];
-    const unsigned long long whole = side->member_bytes[leaf];
-    // a tile-compressed image's leaf opens with a record of its tiles, and the file's bytes follow it
-    const unsigned long long records = (side->pixel_stored[leaf] != 0ULL) ? (side->pixel_stored[leaf] - 1ULL) : 0ULL;
-    const unsigned int tiled = (side->pixel_stored[leaf] != 0ULL) ? 1u : 0u;
-    if (!FITS_CHECK((records <= kept) && (before <= (kept - records)) && (whole <= capacity) &&
-                        ((tiled != 0u) || ((pixel_bytes <= whole) && ((kept + pixel_bytes) == whole))),
+    if (!FITS_CHECK((side != NULL) && (out != NULL) && (pixels != NULL) && (leaf == 0ULL) && (side->leaves != 0ULL) &&
+                        ((pixel_bytes % side->leaves) == 0ULL),
                     side, error, ENGINE_ERROR_REQUEST))
     {
         return -1LL;
     }
-    const unsigned char *const bytes = side->bytes + start + records;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (size_t)before);
-    if (tiled == 0u)
-    {
-        // the whole file first, since the lattice may be a header the walk below must read
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before, .src = pixels, .bytes = (size_t)pixel_bytes);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before + pixel_bytes, .src = bytes + before,
-                   .bytes = (size_t)(kept - before));
-    }
-    // The walk of the rebuilt file gives its units again. The lattice must lie where the read found it, with the
-    // bytes the read gave, and its form gives the turn back
-    const FitsSource rebuilt = {NULL, NULL, out, whole};
-    FitsUnit unit;
-    FitsLattice lattice;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &unit, .bytes = sizeof(unit), .val = 0);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lattice, .bytes = sizeof(lattice), .val = 0);
-    unsigned long long at = 0ULL;
-    unsigned int walked = 0u;
-    while ((walked == 0u) && (at <= before) && (at < whole) && fits_unit(&rebuilt, at, &unit))
-    {
-        walked = (fits_lattice(&unit, &lattice) && (lattice.at == before) && (lattice.bytes == pixel_bytes) &&
-                  ((lattice.form == FITS_FORM_TILED) == (tiled != 0u)))
-                     ? 1u
-                     : 0u;
-        at = unit.next_at;
-    }
-    if (!FITS_CHECK(walked != 0u, out, error, ENGINE_ERROR_LOGIC))
+    const unsigned long long leaves = side->leaves;
+    const unsigned long long slice_bytes = pixel_bytes / leaves;
+    const unsigned long long whole = side->member_bytes[0];
+    // the first leaf opens with its tile record, and the file less every region follows it
+    const unsigned long long first_records = (side->pixel_stored[0] != 0ULL) ? (side->pixel_stored[0] - 1ULL) : 0ULL;
+    const unsigned long long first_bytes = side->byte_start[1] - side->byte_start[0];
+    if (!FITS_CHECK((first_records <= first_bytes) && (whole <= capacity), side, error, ENGINE_ERROR_REQUEST))
     {
         return -1LL;
     }
-    if (tiled != 0u)
+    const unsigned char *const literal = side->bytes + side->byte_start[0] + first_records;
+    const unsigned long long literal_bytes = first_bytes - first_records;
+    const FitsSource rebuilt = {NULL, NULL, out, whole};
+    unsigned long long file_at = 0ULL;
+    unsigned long long literal_at = 0ULL;
+    unsigned long long walk_at = 0ULL;
+    unsigned int ok = 1u;
+    for (unsigned long long at = 0ULL; ok && (at < leaves); at += 1ULL)
     {
-        return fits_tiled_write(side, leaf, &unit, &lattice.extent, lattice.flip, pixels, pixel_bytes, out, capacity,
-                                error);
+        const unsigned long long target = side->pixel_at[at];
+        const unsigned int tiled = (side->pixel_stored[at] != 0ULL) ? 1u : 0u;
+        const unsigned long long records = tiled ? (side->pixel_stored[at] - 1ULL) : 0ULL;
+        const unsigned long long gap = target - file_at;
+        ok = FITS_CHECK((target >= file_at) && (gap <= (literal_bytes - literal_at)) &&
+                            (records <= (side->byte_start[at + 1ULL] - side->byte_start[at])),
+                        side, error, ENGINE_ERROR_LOGIC);
+        if (!ok)
+        {
+            break;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + file_at, .src = literal + literal_at, .bytes = (size_t)gap);
+        file_at += gap;
+        literal_at += gap;
+        const unsigned char *const slice = pixels + (at * slice_bytes);
+        if (tiled == 0u)
+        {
+            // the run goes in first, since the lattice may be the header the walk below must read
+            ok = FITS_CHECK(slice_bytes <= (whole - file_at), side, error, ENGINE_ERROR_LOGIC);
+            if (ok)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + file_at, .src = slice, .bytes = (size_t)slice_bytes);
+            }
+        }
+        // The walk of the rebuilt file gives the leaf's unit again. Its lattice must lie where the read found it,
+        // with the bytes the read gave, and its form gives the turn back
+        FitsUnit unit;
+        FitsLattice lattice;
+        unsigned int walked = 0u;
+        while (ok && (walked == 0u) && (walk_at <= target) && (walk_at < whole) && fits_unit(&rebuilt, walk_at, &unit))
+        {
+            walked = (fits_lattice(&unit, &lattice) && (lattice.at == target) && (lattice.bytes == slice_bytes) &&
+                      ((lattice.form == FITS_FORM_TILED) == (tiled != 0u)))
+                         ? 1u
+                         : 0u;
+            walk_at = unit.next_at;
+        }
+        ok = ok && FITS_CHECK(walked != 0u, out, error, ENGINE_ERROR_LOGIC);
+        if (!ok)
+        {
+            break;
+        }
+        if (tiled != 0u)
+        {
+            ok = fits_tiled_written(side->bytes + side->byte_start[at], &unit, &lattice.extent, lattice.flip, slice,
+                                    slice_bytes, out, whole, literal, literal_bytes, &file_at, &literal_at, error);
+        }
+        else
+        {
+            fits_turn(out + file_at, slice_bytes, lattice.extent.element_bytes, lattice.flip, 1u);
+            file_at += slice_bytes;
+        }
     }
-    fits_turn(out + before, pixel_bytes, lattice.extent.element_bytes, lattice.flip, 1u);
+    if (!ok)
+    {
+        return -1LL;
+    }
+    const unsigned long long rest = whole - file_at;
+    if (!FITS_CHECK((literal_at + rest) == literal_bytes, side, error, ENGINE_ERROR_LOGIC))
+    {
+        return -1LL;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + file_at, .src = literal + literal_at, .bytes = (size_t)rest);
     return (long long)whole;
 }
+

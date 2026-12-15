@@ -636,7 +636,7 @@ The engine reads FITS now (`includes/formats/fits`, FITS Standard 4.0), and its 
 | Keck LR.20051204.41155 | 9,221,760 | 4,909,520 | 3,005 ms | 1,525 ms | byte for byte |
 | SDSS cube | 12,810,240 | 4,182,077 | 2,985 ms | 1,541 ms | byte for byte |
 
-All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passed 74 checks at this point, and 242 after the tile-compressed images and the unit forms below.
+All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passed 74 checks at this point, 258 after the tile-compressed images and the unit forms below, and 275 after the stacked units.
 
 ## Lossless JPEG decoded at the speed of libjpeg-turbo (R8)
 
@@ -781,4 +781,32 @@ The corpus has few tile files. `utils/test/includes/formats/fits/fits_tiled_made
 
 Every Rice, PLIO, lossless H-compress and raw tile comes back from the lattice, the quantized floats among them. The lattice of a quantized float image holds the quantized integers under a float element type, and the stream codes again from those. The scaled H-compress tiles stay whole, since their pixels are not their coefficients. The gzip tiles wait on the deflate recorder. The 32-bit crystals cost more than the 16-bit ones on the same field. The planes split a 32-bit element into two 16-bit words, and the tower codes both.
 
-`fits_read_check` passes 258 checks. They cover every BITPIX, the units of a file, and Rice, PLIO, H-compress and raw tiles with a short last tile. They cover a tile with a foreign byte, random groups, a table, and headers of no data.
+`fits_read_check` passes 258 checks at this point. They cover every BITPIX, the units of a file, and Rice, PLIO, H-compress and raw tiles with a short last tile. They cover a tile with a foreign byte, random groups, a table, and headers of no data.
+
+## The image units of a FITS file stacked along t (R8)
+
+The reader above took one unit into the lattice. The HST raw file j6la01umq_raw holds two 4144 by 2068 images of 16 bits, and the second stayed whole in the construction set: 17,204,546 bytes of the pair's 25,365,158. The format is a container, and the construction set is its shard list. Each leaf of the set is now one image unit of the file.
+
+Without a member, the reader takes the first image unit as before. Then it takes every image unit of that shape, element and sign, plain or tiled, in file order. The units stack along t, a leaf each. A unit of two axes gives a lattice of three, t first. A unit of a t axis already multiplies it. An element wider than 16 bits splits into planes along t too, and the view of such a crystal shows t as units times planes.
+
+A unit of another shape stays whole in the side bytes. A member named stands alone.
+
+The leaf's words tell the bridge where the unit's data sits in the file. They tell its tile count plus one, or 0 for a plain image. The first leaf's bytes open with its tile record and go on with the file less every image. Each other leaf's bytes are its tile record alone. The leaves share the file's name and its CRC-32.
+
+The engine's bridge writes a FITS file as one member from every leaf's slice of the elements. A DICOM series stays a file a leaf.
+
+The 110 corpus files again: 109 the same, 0 differ, 1 refused, the same list as before. The crystals and sets of the 109 fall from 641,596,933 bytes to 599,082,653 against 1,381,815,600 bytes of file. Ten files change. Eight shrink, and two grow by a few thousand bytes. Their second unit is small, and the tower spends more on it than the side bytes did.
+
+| file | bytes | crystal and set, one unit | crystal and set, stacked |
+|---|---|---|---|
+| j6la01umq_raw | 34,344,000 | 25,365,158 | 17,161,386 |
+| j6lk02wkq_raw | 34,344,000 | 24,891,314 | 16,323,018 |
+| j6mf10a2q_raw | 34,344,000 | 21,317,238 | 8,477,690 |
+| j6mf19qdq_raw | 34,344,000 | 21,312,682 | 8,463,194 |
+| NICMOSn4hk12010_mos | 1,198,080 | 1,219,632 | 1,173,500 |
+| o4sp040b0_raw | 74,880 | 72,477 | 69,681 |
+| test0, test1 | 57,600 | 56,749 | 53,265 |
+| ie6d07ujq_wcs | 28,800 | 31,749 | 34,233 |
+| j94f05bgq_flt | 83,520 | 84,189 | 84,425 |
+
+`fits_read_check` passes 275 checks. The new cases stack two plain units around one of another shape, and read the second unit alone as t 1. One case stacks a Rice tile-compressed unit with a plain one. Each stacked file comes back from its leaves byte for byte, and an element one off does not pass.

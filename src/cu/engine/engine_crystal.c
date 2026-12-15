@@ -110,7 +110,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
         ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
              entry_parent_elements(rebuilt, &written, elements, count * element_bytes, error) &&
              entry_parent_members(&written.parent, &side, elements, count, NULL, NULL, error);
-        record->parent_members = ok ? side.leaves : 0ULL;
+        record->parent_members = ok ? entry_parent_member_count(&written.parent, &side) : 0ULL;
         platform_cell_released(elements, platform_place_g_program_owner);
     }
     // the rebuilt lanes go back first: they lie above the source lanes on the temporary tier, and a release at
