@@ -269,7 +269,13 @@ static unsigned int element_viewport(const SvgStep *step, unsigned int *drawn)
     element_moved(step, x, y);
     open->viewport_width = (count == 4u) ? box[2] : width;
     open->viewport_height = (count == 4u) ? box[3] : height;
-    return ((*drawn == 1u) && (count == 4u)) ? element_box_mapped(step, width, height, box) : REDDO2D_READ;
+    // the viewport clips in the units of its place, before the viewBox maps into it
+    const SvgLayerAsk ask = {.clips = ((root == 0u) && (open->style.overflow_hidden == 1u)) ? 1u : 0u,
+                             .box = {0.0f, 0.0f, width, height},
+                             .box_transform = open->transform};
+    answer = (*drawn == 1u) ? svg_layer_opened(step, &ask) : REDDO2D_READ;
+    return ((answer == REDDO2D_READ) && (*drawn == 1u) && (count == 4u)) ? element_box_mapped(step, width, height, box)
+                                                                         : answer;
 }
 
 // The `use`: the element that its href names, moved by its x and y, opens in a frame on the walk. `drawn` takes 0
@@ -320,6 +326,12 @@ static unsigned int element_use_opened(const SvgStep *step, unsigned int *drawn)
         return answer;
     }
     element_moved(step, x, y);
+    const SvgLayerAsk ask = {.shape = 0u};
+    answer = svg_layer_opened(step, &ask);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
     step->open->end = REDDO2D_NONE;
     walk->frames[walk->frames_count] = (SvgFrame){
         .target = target, .resume = step->element->end, .base = walk->open_count, .width = width, .height = height};
@@ -364,15 +376,18 @@ unsigned int svg_walk_step(SvgWalk *walk)
     top->switch_taken = (top->switch_taken == 0u) ? 1u : top->switch_taken;
     SvgOpen *const open = &walk->open[walk->open_count];
     const SvgStep step = {.walk = walk, .element = element, .top = top, .open = open, .instance = instance};
-    SvgStyleCtx set = {.xml = walk->xml,
-                       .rules = walk->rules,
-                       .rules_count = walk->rules_count,
-                       .node = walk->node,
-                       .style = &open->style,
-                       .parent = &top->style,
-                       .reference = (float)arith_root((double)((top->viewport_width * top->viewport_width) +
-                                                               (top->viewport_height * top->viewport_height)) /
-                                                      2.0)};
+    SvgStyleCtx set = {
+        .xml = walk->xml,
+        .rules = walk->rules,
+        .rules_count = walk->rules_count,
+        .node = walk->node,
+        .style = &open->style,
+        .parent = &top->style,
+        .reference = (float)arith_root(
+            (double)((top->viewport_width * top->viewport_width) + (top->viewport_height * top->viewport_height)) /
+            2.0),
+        .overflow_hidden_first =
+            (((row->kind == ELEMENT_SVG) && (walk->node != walk->root)) || (row->kind == ELEMENT_SYMBOL)) ? 1u : 0u};
     unsigned int answer = svg_element_styled(&set);
     walk->refused_at = set.refused_at;
     if ((answer != REDDO2D_READ) || (open->style.shown == 0u))
@@ -387,12 +402,17 @@ unsigned int svg_walk_step(SvgWalk *walk)
     open->switch_taken = (row->kind == ELEMENT_SWITCH) ? 0u : REDDO2D_NONE;
     answer = element_transform(&step);
     answer = (answer == REDDO2D_READ) ? element_group_opened(&step) : answer;
+    open->layer = top->layer;
+    open->own_layer = 0u;
     unsigned int drawn = 1u;
+    const SvgLayerAsk container = {.shape = 0u};
+    const SvgLayerAsk shape = {.shape = 1u};
     switch ((answer == REDDO2D_READ) ? row->kind : ELEMENT_NONE)
     {
     case ELEMENT_GROUP:
     case ELEMENT_SWITCH:
-        walk->open_count += 1u;
+        answer = svg_layer_opened(&step, &container);
+        walk->open_count += (answer == REDDO2D_READ) ? 1u : 0u;
         break;
     case ELEMENT_SVG:
     case ELEMENT_SYMBOL:
@@ -403,7 +423,8 @@ unsigned int svg_walk_step(SvgWalk *walk)
         answer = element_use_opened(&step, &drawn);
         break;
     case ELEMENT_SHAPE:
-        answer = svg_shape_put(&step, row->shape);
+        answer = svg_layer_opened(&step, &shape);
+        answer = (answer == REDDO2D_READ) ? svg_shape_put(&step, row->shape) : answer;
         drawn = 0u;
         break;
     default:
@@ -411,7 +432,7 @@ unsigned int svg_walk_step(SvgWalk *walk)
     }
     if ((answer == REDDO2D_READ) && (drawn == 0u))
     {
-        svg_group_closed(walk, open);
+        svg_open_closed(walk, open);
         walk->next = element->end;
     }
     return answer;

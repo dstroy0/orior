@@ -1,10 +1,60 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// svg_shape.c: the shapes of an SVG document. A step of the walk at an element that draws reads the numbers of its
-// shape, in the units of the element. Then it puts the shape in the table of shapes. A size of 0 draws nothing, and a
-// size below 0 is a refusal (svg_element.c)
+// svg_shape.c: the shapes and the layers of an SVG document. A step of the walk at an element that draws reads the
+// numbers of its shape, in the units of the element. Then it puts the shape in the table of shapes. A size of 0 draws
+// nothing, and a size below 0 is a refusal. A step also opens the layer of its element where the element needs one
+// (svg_element.c)
 #include "../arith/arith.h"
 #include "svg_internal.h"
+
+unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask)
+{
+    SvgWalk *const walk = step->walk;
+    SvgOpen *const open = step->open;
+    Reddo2dSvgStyle *const style = &open->style;
+    open->layer = step->top->layer;
+    open->own_layer = 0u;
+    const unsigned int effects =
+        ((style->clip_path.length != 0u) || (style->mask.length != 0u) || (style->filter.length != 0u)) ? 1u : 0u;
+    const unsigned int both =
+        ((style->fill.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE)) ? 1u : 0u;
+    const unsigned int faded = ((style->opacity < 1.0f) && ((ask->shape == 0u) || (both == 1u))) ? 1u : 0u;
+    if ((ask->clips == 0u) && (effects == 0u) && (faded == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    const unsigned int room = (walk->store == 1u) ? walk->document->layers_room : REDDO2D_SHAPES;
+    walk->refused_at = step->element->at;
+    if (walk->layers_count >= room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    if (walk->store == 1u)
+    {
+        walk->document->layers[walk->layers_count] = (Reddo2dSvgLayer){
+            .node = walk->node,
+            .first_shape = walk->shapes_count,
+            .parent = step->top->layer,
+            .opacity = style->opacity,
+            .clip_path = style->clip_path,
+            .mask = style->mask,
+            .filter = style->filter,
+            .clips = ask->clips,
+            .box = {ask->box[0], ask->box[1], ask->box[2], ask->box[3]},
+            .box_transform = ask->box_transform,
+            .transform = open->transform,
+            .viewport_width = step->top->viewport_width,
+            .viewport_height = step->top->viewport_height,
+        };
+    }
+    open->layer = walk->layers_count;
+    open->own_layer = 1u;
+    walk->layers_count += 1u;
+    // the layer of a shape holds its opacity, and the paint draws the shape whole into the layer
+    style->opacity = (ask->shape == 1u) ? 1.0f : style->opacity;
+    return REDDO2D_READ;
+}
+
 // The numbers of a rect: x, y, width and height, then the radii of its corners. A radius that the rect does not give
 // takes the other, and each takes half its side at most. `drawn` takes 0 for a side of 0
 static unsigned int element_rect(const SvgStep *step, float *numbers, unsigned int *drawn)

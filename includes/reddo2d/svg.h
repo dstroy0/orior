@@ -3,13 +3,15 @@
 // svg.h: the art of reddo2d as SVG. The read of the XML gives the elements (xml.h). This header gives the read of the
 // values of their attributes and of their style: colors, paints, transforms, lists of numbers, and lengths. It also
 // gives the cascade of the style of each element, and the document: the shapes that draw, and their groups by name.
+// Last it gives the paint of the shapes into a raster.
 //
 // A value is a piece of the text of the file, which the caller holds. The byte after a piece must be a byte that no
 // number holds, as a quote, a `;` or a `}` is. A read refuses a number that runs past its piece (svg_color.c,
-// svg_value.c, svg_sheet.c, svg_style.c, svg_property.c, svg_document.c, svg_element.c,
-// svg_shape.c)
+// svg_value.c, svg_sheet.c, svg_style.c, svg_property.c, svg_document.c, svg_element.c, svg_shape.c, svg_outline.c,
+// svg_gradient.c, svg_paint.c)
 #ifndef REDDO2D_SVG_H
 #define REDDO2D_SVG_H
+#include "../raster/raster.h"
 #include "../vector/vector.h"
 #include "chain.h"
 #include "embed_dispatch_layout.h"
@@ -138,7 +140,7 @@ typedef struct
 
 // The style of a node after the cascade. A url of a clip, a mask, a filter or a marker is the id that it names, empty
 // for none. The stop and flood colors are paints of a color or of currentColor. `shown` is 0 for `display: none`, and
-// `visible` is 0 for `visibility: hidden` or `collapse`
+// `visible` is 0 for `visibility: hidden` or `collapse`. `overflow_hidden` is 1 where a viewport clips what it holds
 typedef struct
 {
     Reddo2dSvgPaint fill;
@@ -162,6 +164,7 @@ typedef struct
     unsigned int clip_rule;
     unsigned int shown;
     unsigned int visible;
+    unsigned int overflow_hidden;
     float font_size;
     unsigned int font_weight;
     unsigned int font_italic;
@@ -250,7 +253,8 @@ typedef struct Reddo2dSvgDocumentCfg Reddo2dSvgDocumentCfg;
 // - an image: x, y, width and height. A text: nothing, as its runs hold their own places.
 //
 // `data` is the `d` of a path, the `points` of a polyline or a polygon, or the href of an image. Last come the size of
-// the viewport round the shape, and its style after the cascade
+// the viewport round the shape, and its style after the cascade. The opacity of the style is what the paint applies to
+// the shape alone, 1 where a layer of the shape holds it
 typedef struct
 {
     unsigned int kind;
@@ -275,6 +279,31 @@ typedef struct
     unsigned int shapes;
 } Reddo2dSvgGroup;
 
+// A layer: an element whose shapes the paint draws apart, then puts over what is under them as one. An element opens
+// one for an opacity below 1, a clip, a mask, a filter, or a viewport that clips. A shape alone opens one where its
+// opacity is below 1 and it has both a fill and a stroke. A layer holds:
+// - its element, the run of its shapes, and its parent layer, REDDO2D_NONE for none.
+// - its opacity, and the ids of its clip, its mask and its filter, each empty for none.
+// - `clips`, 1 where its viewport clips to `box`, x, y, width and height through `box_transform`.
+// - the transform of the units of its element, and the size of the viewport round the element.
+typedef struct
+{
+    unsigned int node;
+    unsigned int first_shape;
+    unsigned int shapes;
+    unsigned int parent;
+    float opacity;
+    Reddo2dXmlPiece clip_path;
+    Reddo2dXmlPiece mask;
+    Reddo2dXmlPiece filter;
+    unsigned int clips;
+    float box[4];
+    VectorTransform box_transform;
+    VectorTransform transform;
+    float viewport_width;
+    float viewport_height;
+} Reddo2dSvgLayer;
+
 // an id of an element of the file: its bytes in the text of the file, its length, and its element
 typedef struct
 {
@@ -283,17 +312,23 @@ typedef struct
     unsigned int node;
 } Reddo2dSvgId;
 
-// A document as the read gives it. It holds the file, and the size in pixels of the top `svg`. Then its shapes and its
-// groups, and the names of its groups in their order. Last come the ids of the file in their order. Each table is the
-// caller's, with its count and its room. The names have the room of the groups
+// A document as the read gives it. It holds the file and its sheet, and the size in pixels of the top `svg`. Then its
+// shapes, its layers in the order that they open, and its groups. Then the names of its groups in their order, and the
+// ids of the file in their order. Each table is the caller's, with its count and its room. The names have the room of
+// the groups
 typedef struct
 {
     const Reddo2dXml *xml;
+    const Reddo2dSvgRule *rules;
+    unsigned int rules_count;
     float width;
     float height;
     Reddo2dSvgShape *shapes;
     unsigned int shapes_count;
     unsigned int shapes_room;
+    Reddo2dSvgLayer *layers;
+    unsigned int layers_count;
+    unsigned int layers_room;
     Reddo2dSvgGroup *groups;
     unsigned int groups_count;
     unsigned int groups_room;
@@ -303,9 +338,9 @@ typedef struct
     unsigned int ids_room;
 } Reddo2dSvgDocument;
 
-// The shapes, the groups and the ids that a read of `xml_read` gives, into `shapes_out`, `groups_out` and `ids_out`.
-// The call walks the elements as the read does, with cells from `owner` that it gives back. The answer is the answer
-// that the read gives.
+// The shapes, the layers, the groups and the ids that a read of `xml_read` gives, into `shapes_out`, `layers_out`,
+// `groups_out` and `ids_out`. The call walks the elements as the read does, with cells from `owner` that it gives back.
+// The answer is the answer that the read gives.
 //
 // The read fills the tables of `document` and puts the names and the ids in their order. The walk goes from the top
 // `svg` in the order of the file, and takes the style of each element through the sheet's `rules_read`. A `use` draws
@@ -334,6 +369,7 @@ struct Reddo2dSvgDocumentCfg
     Reddo2dSvgDocument *document;
     const Reddo2dSvgDocument *document_read;
     unsigned int *shapes_out;
+    unsigned int *layers_out;
     unsigned int *groups_out;
     unsigned int *ids_out;
     const CellOwner *owner;
@@ -356,6 +392,39 @@ EMBED_TABLE_STORAGE Reddo2dSvgDocumentNs reddo2d_svg_document EMBED_UNUSED = {
     .read = reddo2d_svg_document_read,
     .group = reddo2d_svg_document_group,
     .id = reddo2d_svg_document_id,
+};
+
+// ---- paint ----
+
+typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
+
+// The points of the outline of one shape at most, and the points and the contours of the outline of its stroke at
+// most. Then the stops of a gradient at most, and the layers open at once in a paint at most
+#define REDDO2D_SVG_POINTS 65536u
+#define REDDO2D_SVG_STROKE_POINTS 262144u
+#define REDDO2D_SVG_CONTOURS 65536u
+#define REDDO2D_SVG_STOPS 64u
+#define REDDO2D_SVG_LAYERS 16u
+
+// The shapes of `document_read` from `first_shape`, `shapes` of them, painted over `raster`. `transform` takes the
+// pixels of the document to the pixels of the raster. A shape draws its fill, then its stroke, each through its paint:
+// a color, or a linear or radial gradient that its url names. A url that names no gradient takes the paint after it.
+//
+// A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
+// from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
+// - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
+// - the refusal of a value of a gradient, and REDDO2D_NO_CELL where the pool has no cell.
+unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args);
+
+struct Reddo2dSvgPaintCfg
+{
+    const Reddo2dSvgDocument *document_read;
+    GuiRaster *raster;
+    VectorTransform transform;
+    unsigned int first_shape;
+    unsigned int shapes;
+    const CellOwner *owner;
+    unsigned int *shape_out;
 };
 
 #endif

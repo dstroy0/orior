@@ -45,7 +45,8 @@ EMBED_INLINE int svg_is(const char *text, Reddo2dXmlPiece piece, const char *wor
 int svg_rule_matches(const Reddo2dXml *xml, const Reddo2dSvgRule *rule, unsigned int node);
 
 // The cascade of one element. It holds the file, the rules of its sheet, the element, the style that it sets, and the
-// style of the parent. It holds the reference of a % of a stroke, and the byte of the value that a refusal names
+// style of the parent. It holds the reference of a % of a stroke, and the byte of the value that a refusal names. Last
+// comes the overflow of the element before its own values, 1 for an inner `svg` and a `symbol`, as SVG gives them
 typedef struct
 {
     const Reddo2dXml *xml;
@@ -56,6 +57,7 @@ typedef struct
     const Reddo2dSvgStyle *parent;
     float reference;
     unsigned int refused_at;
+    unsigned int overflow_hidden_first;
 } SvgStyleCtx;
 
 // the first style of each property, as SVG gives it, the parent of the top element (svg_style.c)
@@ -85,9 +87,9 @@ unsigned int svg_length_read(const SvgPropertyCfg *args);
 
 // An element open in the walk of the document, whose children come after it. It holds its element and the node past
 // its last child, REDDO2D_NONE for a `use`, which its frame closes. It holds its transform to the pixels of the top
-// `svg` and the size of its viewport. It holds its group, and 1 in `own_group` where it opens that group. For a
-// `switch`, `switch_taken` is 0 until a child draws and 1 after, and it is REDDO2D_NONE for another element. Last come
-// the chain of the ids of its groups, and its style
+// `svg` and the size of its viewport. It holds its group and its layer, with 1 in `own_group` and `own_layer` where it
+// opens them. For a `switch`, `switch_taken` is 0 until a child draws and 1 after, and it is REDDO2D_NONE for another
+// element. Last come the chain of the ids of its groups, and its style
 typedef struct
 {
     unsigned int node;
@@ -97,6 +99,8 @@ typedef struct
     float viewport_height;
     unsigned int group;
     unsigned int own_group;
+    unsigned int layer;
+    unsigned int own_layer;
     unsigned int switch_taken;
     unsigned int chain_length;
     char chain[REDDO2D_CHAIN_BYTES];
@@ -115,9 +119,9 @@ typedef struct
 } SvgFrame;
 
 // The walk of a document, in a cell of the temporary tier. It holds the file, its sheet and its ids in their order. It
-// holds the document, whose tables take the shapes and the groups where `store` is 1. It holds the open elements, the
-// open `use` elements, and the counts of the shapes and the groups. It holds the top `svg`, the element of the step and
-// the node of the next step, and the byte that a refusal names
+// holds the document, whose tables take the shapes, the layers and the groups where `store` is 1. It holds the open
+// elements, the open `use` elements, and the counts of the shapes, the layers and the groups. It holds the top `svg`,
+// the element of the step and the node of the next step, and the byte that a refusal names
 typedef struct
 {
     const Reddo2dXml *xml;
@@ -132,6 +136,7 @@ typedef struct
     SvgFrame frames[REDDO2D_SVG_USES];
     unsigned int frames_count;
     unsigned int shapes_count;
+    unsigned int layers_count;
     unsigned int groups_count;
     unsigned int root;
     unsigned int node;
@@ -154,26 +159,47 @@ EMBED_INLINE int svg_order(const char *word, const char *text, Reddo2dXmlPiece p
     return (bytes != 0) ? bytes : ((length < piece.length) ? -1 : ((length > piece.length) ? 1 : 0));
 }
 
-// the count of the shapes of the group of `open` put in the group, where `open` opens it and the walk keeps it
-EMBED_INLINE void svg_group_closed(SvgWalk *walk, const SvgOpen *open)
+// The count of the shapes of the group and of the layer of `open` put in each, where `open` opens it and the walk keeps
+// it
+EMBED_INLINE void svg_open_closed(SvgWalk *walk, const SvgOpen *open)
 {
     if ((open->own_group == 1u) && (walk->store == 1u))
     {
         Reddo2dSvgGroup *const group = &walk->document->groups[open->group];
         group->shapes = walk->shapes_count - group->first_shape;
     }
+    if ((open->own_layer == 1u) && (walk->store == 1u))
+    {
+        Reddo2dSvgLayer *const layer = &walk->document->layers[open->layer];
+        layer->shapes = walk->shapes_count - layer->first_shape;
+    }
 }
+
+// What a layer asks of an element: 1 in `shape` for a shape, and 1 in `clips` for a viewport that clips to `box`
+// through `box_transform`
+typedef struct
+{
+    unsigned int shape;
+    unsigned int clips;
+    float box[4];
+    VectorTransform box_transform;
+} SvgLayerAsk;
+
+// The layer of the element of the step, opened where its style or `ask` needs one (svg_element.c). A shape gives its
+// opacity to its layer. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL
+typedef struct SvgStep SvgStep;
+unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask);
 
 // One step. It holds the walk, the element, the open element round it, and the place of the element on the stack. It
 // holds 1 in `instance` where the element is what the open `use` names
-typedef struct
+struct SvgStep
 {
     SvgWalk *walk;
     const Reddo2dXmlNode *element;
     SvgOpen *top;
     SvgOpen *open;
     unsigned int instance;
-} SvgStep;
+};
 
 // The length of the attribute `name` of the element of the step into `length`, a % of `reference`, and an em of the
 // font of the element (svg_element.c). `length` keeps its value, and `found` takes 0, where the element has no such
@@ -207,6 +233,87 @@ EMBED_INLINE SvgAttribute svg_attribute(const Reddo2dXml *xml, unsigned int node
         EMBED_CALL(reddo2d_xml_attribute, Reddo2dXmlCfg, .xml_read = xml, .node = node, .name = name);
     return (attribute == REDDO2D_NONE) ? (SvgAttribute){.value = {.at = 0u, .length = 0u}, .found = 0u}
                                        : (SvgAttribute){.value = xml->attributes[attribute].value, .found = 1u};
+}
+
+// The outline of a shape: the document and the shape, the outline that takes it, and the pixels of a unit of the shape
+typedef struct
+{
+    const Reddo2dSvgDocument *document;
+    const Reddo2dSvgShape *shape;
+    VectorOutline *outline;
+    float pixels;
+} SvgOutlineCtx;
+
+// The outline of the shape in its own units, onto the emptied outline (svg_outline.c). A path that the path read
+// refuses keeps each part before the refusal, as SVG draws it. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the
+// room of the outline, or the answer of the read of the points
+unsigned int svg_outline_made(const SvgOutlineCtx *args);
+// the box of the points of `outline`, x, y, width and height into `box`, all 0 for an outline with no point
+void svg_outline_box(const VectorOutline *outline, float *box);
+
+// the kinds of a gradient: none, which paints nothing, one color, a line, and a pair of circles
+#define SVG_GRADIENT_NONE 0u
+#define SVG_GRADIENT_SOLID 1u
+#define SVG_GRADIENT_LINEAR 2u
+#define SVG_GRADIENT_RADIAL 3u
+
+// the spreads of a gradient past its ends
+#define SVG_SPREAD_PAD 0u
+#define SVG_SPREAD_REFLECT 1u
+#define SVG_SPREAD_REPEAT 2u
+
+// the colors of a gradient from its start to its end, multiplied by their alpha
+#define SVG_GRADIENT_COLORS 256u
+
+// A gradient ready to paint. It holds its kind and its spread, and the transform from the pixels of the raster to its
+// units. It holds x1, y1, x2 and y2 of a line, or cx, cy, r, fx, fy and fr of a pair of circles. Last come its colors
+typedef struct
+{
+    unsigned int kind;
+    unsigned int spread;
+    VectorTransform inverse;
+    float numbers[6];
+    embed_u32 colors[SVG_GRADIENT_COLORS];
+} SvgGradient;
+
+// A gradient to make. It holds the document, the shape, and the id that its paint names. It holds the box of the shape
+// in its units, and the transform from those units to the pixels of the raster. Last come the gradient that the call
+// makes, and the byte that a refusal names
+typedef struct
+{
+    const Reddo2dSvgDocument *document;
+    const Reddo2dSvgShape *shape;
+    Reddo2dXmlPiece url;
+    const float *box;
+    VectorTransform to_pixels;
+    SvgGradient *gradient;
+    unsigned int refused_at;
+} SvgGradientCtx;
+
+// The gradient that the url names, made for the shape (svg_gradient.c). The answer is REDDO2D_READ,
+// REDDO2D_NAME_UNKNOWN where the url names no gradient, or the refusal of a value with `refused_at` at it
+unsigned int svg_gradient_made(SvgGradientCtx *args);
+// the color of the gradient at the middle of the pixel x, y of the raster, multiplied by its alpha
+embed_u32 svg_gradient_color(const SvgGradient *gradient, float x, float y);
+
+// A pixel multiplied by `share`, 0 to 255, in each channel, rounded. The channels go in four lanes of 16 bits, as the
+// glass spreads them (bead.c)
+EMBED_INLINE embed_u32 svg_pixel_scaled(embed_u32 pixel, embed_u32 share)
+{
+    const unsigned long long lanes =
+        ((unsigned long long)(pixel & 0x00ff00ffu) | ((unsigned long long)(pixel & 0xff00ff00u) << 24u)) * share;
+    // each lane holds 255 times 255 at most, and the round keeps it inside its 16 bits
+    const unsigned long long lifted = lanes + 0x0080008000800080ULL;
+    const unsigned long long rounded =
+        ((lifted + ((lifted >> 8u) & 0x00ff00ff00ff00ffULL)) >> 8u) & 0x00ff00ff00ff00ffULL;
+    // the lanes hold a byte each, which the pixel's bytes take whole
+    return (embed_u32)(rounded & 0x00ff00ffULL) | (embed_u32)((rounded >> 24u) & 0xff00ff00ULL);
+}
+
+// a color of 0xAARRGGBB multiplied by its alpha
+EMBED_INLINE embed_u32 svg_premultiplied(embed_u32 color)
+{
+    return (svg_pixel_scaled(color | 0xff000000u, color >> 24u) & 0x00ffffffu) | (color & 0xff000000u);
 }
 
 struct SvgPropertyCfg

@@ -107,7 +107,7 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
             while (walk->open_count > frame->base)
             {
                 walk->open_count -= 1u;
-                svg_group_closed(walk, &walk->open[walk->open_count]);
+                svg_open_closed(walk, &walk->open[walk->open_count]);
             }
             at = frame->resume;
             walk->frames_count -= 1u;
@@ -118,7 +118,7 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
         if ((walk->open_count > lowest) && (top->end <= at))
         {
             walk->open_count -= 1u;
-            svg_group_closed(walk, top);
+            svg_open_closed(walk, top);
             continue;
         }
         return at;
@@ -147,6 +147,7 @@ static unsigned int document_walked(SvgWalk *walk)
     base->viewport_width = REDDO2D_SVG_WIDTH;
     base->viewport_height = REDDO2D_SVG_HEIGHT;
     base->group = REDDO2D_NONE;
+    base->layer = REDDO2D_NONE;
     base->switch_taken = REDDO2D_NONE;
     base->style = g_svg_style_first;
     walk->open_count = 1u;
@@ -192,6 +193,7 @@ static unsigned int document_walk_run(const Reddo2dSvgDocumentCfg *args, Reddo2d
     *refused_at = walk->refused_at;
     document->shapes_count = walk->shapes_count;
     document->groups_count = walk->groups_count;
+    document->layers_count = walk->layers_count;
     g_platform_guard->buf_release(walk, args->owner);
     return answer;
 }
@@ -215,6 +217,7 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     *args->ids_out = counting.ids_count;
     *args->shapes_out = 0u;
     *args->groups_out = 0u;
+    *args->layers_out = 0u;
     unsigned int at = 0u;
     if (counting.ids_count != 0u)
     {
@@ -234,6 +237,7 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     }
     *args->shapes_out = counting.shapes_count;
     *args->groups_out = counting.groups_count;
+    *args->layers_out = counting.layers_count;
     return document_answer(args, answer, at);
 }
 
@@ -245,6 +249,9 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
     document->height = 0.0f;
     document->shapes_count = 0u;
     document->groups_count = 0u;
+    document->layers_count = 0u;
+    document->rules = args->rules_read;
+    document->rules_count = args->rules_count;
     document->ids_count = document_ids_counted(args->xml_read);
     unsigned int at = 0u;
     if (document->ids_count > document->ids_room)
