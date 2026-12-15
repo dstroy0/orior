@@ -89,7 +89,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     ok = ok && ENGINE_CHECK(pixels_differ == 0ULL, &pixels_differ, error, ENGINE_ERROR_LOGIC);
     // Where the parent's format has a bridge, the ingest writes the parent again from the crystal read back. Each
     // member's bytes and CRC-32 must be the source's. A crystal stays only where its parent comes back byte for byte
-    if (ok && entry_parent_bridged(&written.parent))
+    if (ok && entry_parent_bridged(&written.parent, &section.side))
     {
         const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
         unsigned char *const elements = (unsigned char *)platform_cell_taken(

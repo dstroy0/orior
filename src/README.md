@@ -135,6 +135,11 @@ takes the first image unit of 8-bit or 16-bit integers. The readers are `formats
 replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it
 (transfer syntaxes 1.2.840.10008.1.2.4.57 and .70). Its bridge writes the member back byte for byte.
 
+The TIFF reader reads lossless JPEG strips and tiles (Compression 7) through it too, as DNG files keep their raw
+images. A DNG file of a version under 1.1.0.0 codes difference category 16 with 16 extra bits, and the reader follows
+its version. The reader takes a DNG raw image from the SubIFD of a preview, and steps over an IFD with no ImageWidth.
+It also reads uncompressed samples of 9 to 15 bits, packed high bit first.
+
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
 
 - **Axes.** The metadata of the source names its axes, or the `axes` string of the request does (the `.cfg`'s
@@ -194,12 +199,19 @@ parent, as a reader of zarr sees an array. The view has the axes, their sizes, t
 order with the little end first.
 
 **Bridge.** `engine_parent_write` writes the parent's members again under a folder, byte for byte. It checks each
-member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM and FITS have
-bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh` and
-`utils/test/includes/formats/fits/fits_read_check.sh` hold them to the bytes that went in.
+member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM, FITS and TIFF
+have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
+`utils/test/includes/formats/fits/fits_read_check.sh` and `utils/test/includes/formats/tiff/tiff_bridge_check.sh` hold
+them to the bytes that went in.
 
-A FITS crystal keeps the file less its image as side bytes, its other units whole among them. The other formats have
-no bridge yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
+A FITS crystal keeps the file less its image as side bytes, its other units whole among them. A TIFF crystal keeps the
+file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
+the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
+uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
+keeps no side bytes, and nor does one whose chunks share bytes.
+
+A crystal without side bytes has no bridge, and neither do the other formats. Their write errors. A crystal holds one
+channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
@@ -427,7 +439,7 @@ never touch the device, and they submit nothing.
 | `formats/stack/stack.{cu,h}` | 1 |
 | `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
 | `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
-| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM reader and the TIFF (DNG) reader to come |
+| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
 | `codecs/deflate/deflate.h`, `codecs/deflate/deflate_*.c` | 1, 3: packs the side bytes the crystal stores |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |

@@ -14,6 +14,12 @@ extern "C"
 
     long long tiff_read(const EngineArrayRead *request);
 
+    // The file of leaf `leaf` written again from the array that tiff_read gave and the side bytes that it filled.
+    // Returns the file's bytes, or -1
+    long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf, const unsigned char *pixels,
+                                unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
+                                EngineError *error);
+
 #ifdef __cplusplus
 }
 #endif

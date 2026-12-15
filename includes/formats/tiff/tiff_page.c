@@ -7,7 +7,8 @@
 
 static const unsigned long long tiff_tag_numbers[TIFF_TAGS] = {256ULL, 257ULL, 258ULL, 259ULL, 266ULL, 270ULL,
                                                                273ULL, 277ULL, 278ULL, 279ULL, 284ULL, 317ULL,
-                                                               322ULL, 323ULL, 324ULL, 325ULL, 339ULL};
+                                                               322ULL, 323ULL, 324ULL, 325ULL, 339ULL, 50974ULL,
+                                                               50975ULL};
 
 static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *found)
 {
@@ -43,23 +44,53 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     {
         return tiff_fail(file, "a page with no ImageWidth or ImageLength");
     }
-    if ((bits != 8ULL) && (bits != 16ULL) && (bits != 32ULL))
+    const unsigned long long compression = page->compression;
+    // A lossless JPEG chunk gives its samples at the precision of its frame, 2 to 16 bits, each in one byte or two
+    // (ljpeg.h). Its own predictor stands in for the TIFF one
+    const unsigned int lossless_jpeg = (compression == 7ULL);
+    if (lossless_jpeg && ((bits < 2ULL) || (bits > 16ULL) || (sample_format != 1ULL) || (page->predictor != 1ULL)))
     {
-        return tiff_fail_number(file, "BitsPerSample", bits, "is not supported; only 8, 16 and 32 are");
+        return tiff_fail_number(file, "BitsPerSample", bits,
+                                "is not supported under lossless JPEG; unsigned samples of 2 to 16 bits are");
+    }
+    // Samples of other widths pack into bytes high bit first, whatever the file's byte order. Each row pads to a
+    // byte (TIFF 6.0, Section 8, Compression 1; DNG 1.7.1.0, Chapter 3, "BitsPerSample")
+    const unsigned int packed = (compression == 1ULL) && (bits > 8ULL) && (bits < 16ULL);
+    if (packed && ((sample_format != 1ULL) || (page->predictor != 1ULL)))
+    {
+        return tiff_fail_number(file, "BitsPerSample", bits,
+                                "is supported only for unsigned samples with no Predictor");
+    }
+    if (!lossless_jpeg && !packed && (bits != 8ULL) && (bits != 16ULL) && (bits != 32ULL))
+    {
+        return tiff_fail_number(file, "BitsPerSample", bits,
+                                "is not supported; only 8, 16 and 32 are, and 9 to 15 uncompressed");
     }
     if ((sample_format < 1ULL) || (sample_format > 3ULL) || ((sample_format == 3ULL) && (bits == 8ULL)))
     {
         return tiff_fail_number(file, "SampleFormat", sample_format, "is not supported at this BitsPerSample");
     }
-    const unsigned long long compression = page->compression;
-    if ((compression != 1ULL) && (compression != 5ULL) && (compression != 8ULL) && (compression != 32946ULL) &&
-        (compression != 32773ULL) && (compression != 50000ULL))
+    if ((compression != 1ULL) && (compression != 5ULL) && (compression != 7ULL) && (compression != 8ULL) &&
+        (compression != 32946ULL) && (compression != 32773ULL) && (compression != 50000ULL))
     {
         return tiff_fail_number(file, "Compression", compression, "is not supported");
     }
     if ((page->predictor != 1ULL) && (page->predictor != 2ULL))
     {
         return tiff_fail_number(file, "Predictor", page->predictor, "is not supported");
+    }
+    // DNG tags that set the samples of a chunk in another order than its rows (DNG 1.7.1.0, Chapter 4). The reader
+    // takes the order of rows alone
+    unsigned long long interleave = 1ULL;
+    unsigned long long block[2u] = {1ULL, 1ULL};
+    tiff_entry_scalar(file, &found[TIFF_TAG_ROW_INTERLEAVE_FACTOR], 1ULL, &interleave);
+    if (found[TIFF_TAG_SUB_TILE_BLOCK_SIZE].present)
+    {
+        tiff_entry_integers(file, &found[TIFF_TAG_SUB_TILE_BLOCK_SIZE], block, 2ULL);
+    }
+    if ((file->reason == NULL) && ((interleave != 1ULL) || (block[0u] != 1ULL) || (block[1u] != 1ULL)))
+    {
+        return tiff_fail(file, "a RowInterleaveFactor or SubTileBlockSize other than 1 is not supported");
     }
     if ((planar != 1ULL) && (planar != 2ULL))
     {
@@ -69,7 +100,8 @@ static int tiff_page_extent(TiffFile *file, TiffPage *page, const TiffEntry *fou
     {
         return tiff_fail_number(file, "FillOrder", fill_order, "is not supported");
     }
-    page->element_bytes = (unsigned int)(bits / 8ULL);
+    page->bits = bits;
+    page->element_bytes = (lossless_jpeg || packed) ? ((bits > 8ULL) ? 2u : 1u) : (unsigned int)(bits / 8ULL);
     page->element_type = (sample_format == 1ULL)   ? ENGINE_ELEMENT_UNSIGNED
                          : (sample_format == 2ULL) ? ENGINE_ELEMENT_SIGNED
                                                    : ENGINE_ELEMENT_FLOAT;
@@ -393,6 +425,40 @@ static void tiff_undo_differencing(unsigned char *chunk, unsigned long long rows
     }
 }
 
+unsigned long long tiff_packed_row_bytes(const TiffPage *page)
+{
+    return ((page->chunk_width * page->bits) + 7ULL) / 8ULL;
+}
+
+void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsigned long long width,
+                      unsigned int bits, unsigned char *out)
+{
+    const unsigned long long row_bytes = ((width * bits) + 7ULL) / 8ULL;
+    const unsigned int mask = (1u << bits) - 1u;
+    for (unsigned long long row = 0ULL; row < rows; row += 1ULL)
+    {
+        const unsigned char *const line = packed + (row * row_bytes);
+        unsigned char *const target = out + (row * width * 2ULL);
+        unsigned long long at = 0ULL;
+        unsigned int held = 0u;
+        unsigned int held_bits = 0u;
+        for (unsigned long long sample = 0ULL; sample < width; sample += 1ULL)
+        {
+            while (held_bits < bits)
+            {
+                held = (held << 8u) | (unsigned int)line[at];
+                at += 1ULL;
+                held_bits += 8u;
+            }
+            const unsigned int value = (held >> (held_bits - bits)) & mask;
+            held_bits -= bits;
+            held &= (1u << held_bits) - 1u;
+            target[sample * 2ULL] = (unsigned char)(value & 0xFFu);
+            target[(sample * 2ULL) + 1ULL] = (unsigned char)(value >> 8u);
+        }
+    }
+}
+
 int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows)
 {
@@ -404,10 +470,47 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     {
         return file->reason == NULL;
     }
-    if (compression == 1ULL)
+    if ((compression == 1ULL) && (page->bits > 8ULL) && (page->bits < 16ULL))
+    {
+        // the whole packed rows that the chunk holds, each unpacked to a sample of 2 bytes, low byte first
+        const unsigned long long row_bytes = tiff_packed_row_bytes(page);
+        const unsigned long long stored = bytes / row_bytes;
+        const unsigned long long taken_rows = (stored < page->chunk_height) ? stored : page->chunk_height;
+        if (!tiff_reserve(file, &scratch->packed, &scratch->packed_capacity, taken_rows * row_bytes) ||
+            !tiff_fetch(file, offset, taken_rows * row_bytes, scratch->packed))
+        {
+            return file->reason == NULL;
+        }
+        tiff_unpack_rows(scratch->packed, taken_rows, page->chunk_width, (unsigned int)page->bits, scratch->chunk);
+        produced = (long long)(taken_rows * page->chunk_width * 2ULL);
+    }
+    else if (compression == 1ULL)
     {
         const unsigned long long taken = (bytes < capacity) ? bytes : capacity;
         produced = tiff_fetch(file, offset, taken, scratch->chunk) ? (long long)taken : ENGINE_BYTES_ERROR;
+    }
+    else if (compression == 7ULL)
+    {
+        tiff_reserve(file, &scratch->packed, &scratch->packed_capacity, bytes);
+        tiff_fetch(file, offset, bytes, scratch->packed);
+        if (file->reason != NULL)
+        {
+            return file->reason == NULL;
+        }
+        const char *reason = NULL;
+        const EngineBytesRequest request = {scratch->packed, bytes, scratch->chunk, capacity};
+        produced = ljpeg_decode_rules(&request, &file->rules, &reason);
+        if (produced < 0LL)
+        {
+            return tiff_fail_named(file, "a lossless JPEG chunk does not decode:",
+                                   (reason != NULL) ? reason : "no reason given");
+        }
+        // The frame need not have the chunk's width, length or components, only its count of samples. Its samples
+        // fill the chunk's rows in turn (DNG 1.7.1.0, Chapter 3, "Compression")
+        if (((unsigned long long)produced != capacity) && ((unsigned long long)produced != needed))
+        {
+            return tiff_fail(file, "a lossless JPEG chunk holds other than its chunk's count of samples");
+        }
     }
     else
     {
@@ -436,7 +539,9 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     {
         return tiff_fail_number(file, "a strip or tile under Compression", compression, "does not decode to its size");
     }
-    if (file->big_endian && (page->element_bytes > 1u))
+    scratch->chunk_bytes = (unsigned long long)produced;
+    // a lossless JPEG decode and an unpack give their samples low byte first whatever the file's order (ljpeg.h)
+    if (file->big_endian && (page->element_bytes > 1u) && (compression != 7ULL) && (page->bits >= 16ULL))
     {
         tiff_swap(scratch->chunk, rows * page->chunk_width, page->element_bytes);
     }

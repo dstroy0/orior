@@ -653,3 +653,16 @@ The decoder (`includes/codecs/ljpeg`) reads ITU-T T.81 process 14. The test stre
 The last step came from the profile. A store through `unsigned char *` may alias any object, and the bit state sat in the walk on the stack. Thus each sample store forced a reload of the buffer and the walk's fields. Before the step, two of those reloads were the hottest instructions of the profile after the lookahead load.
 
 The streams of others decode as their own decoders do: 114 frames of the pydicom and GDCM test files as GDCM, and 113 as DCMTK. 112 DCMTK encodings over predictors 1 to 7 decode as both. 336 libjpeg-turbo encodings with restart intervals decode as `djpeg`. 10 DNG raw images, 1,435 tiles, decode as LibRaw. The tallies stay the same at each step of the table.
+
+## TIFF and DNG files written back from their crystals (R8)
+
+The TIFF reader keeps the file less its strips and tiles as side bytes, with a part for each chunk. The part holds the chunk's samples outside the image and the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. The bridge codes each chunk again from the array and its part. The reader now also reads lossless JPEG chunks, packed samples of 9 to 15 bits, and DNG raw images in SubIFDs.
+
+| files | read | back byte for byte | differ | bytes of files | bytes of crystals |
+|---|---|---|---|---|---|
+| raw.pixls.us DNGs | 40 of 45 | 40 | 0 | 869,018,207 | 474,305,296 |
+| libtiff and GDAL test TIFFs | 138 of 444 | 114 | 0 | | |
+
+Of the 45 DNGs, 3 hold RGB samples and 2 are JPEG files under a DNG name. The 24 TIFFs that read but have no bridge hold LZW (12), Deflate (7), zstd (3) or PackBits (2) chunks. Their crystals keep no side bytes, as before. Each array matches an independent decode: all 40 DNGs agree with LibRaw's `raw_image` once each file's LinearizationTable maps the stored samples (4 files). The 139 TIFFs the reader takes agree with GDAL's decode.
+
+One XIAOYI YI 4K file, a DNG 1.0 of lossless JPEG tiles, gives a crystal of 8,091,507 bytes from a file of 8,035,462. The Google Pixel 4 XL gives 11,001,546 from 11,402,436. Where the file already holds lossless JPEG, the crystal gains little over it.

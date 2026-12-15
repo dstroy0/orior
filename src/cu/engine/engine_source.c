@@ -612,10 +612,12 @@ int entry_parent_elements(const unsigned short *lanes, const EngineStream *strea
     return ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_LOGIC);
 }
 
-// 1 where the crystal's parent has a bridge that writes it again
-int entry_parent_bridged(const EngineParent *parent)
+// 1 where the crystal's parent has a bridge that writes it again. A TIFF file has one only where its read filled the
+// side bytes. Its chunks then hold uncompressed or lossless JPEG samples, which give the chunks back
+int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side)
 {
-    return (parent->format == KREP_PARENT_DICOM) || (parent->format == KREP_PARENT_FITS);
+    return (parent->format == KREP_PARENT_DICOM) || (parent->format == KREP_PARENT_FITS) ||
+           ((parent->format == KREP_PARENT_TIFF) && (side->leaves != 0ULL));
 }
 
 // Each member of the parent written again from its elements and the crystal's side bytes. Where `each` is not NULL,
@@ -629,7 +631,7 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     const unsigned long long pixels = count * KREP_PARENT_ELEMENT_BYTES(parent->element);
     // the read gave the series slice after slice in the order of the side's leaves, each slice as many bytes as the
     // next
-    if (!ENGINE_CHECK(entry_parent_bridged(parent) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent, error,
+    if (!ENGINE_CHECK(entry_parent_bridged(parent, side) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent, error,
                       ENGINE_ERROR_REQUEST))
     {
         return 0;
@@ -647,9 +649,9 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     {
         const unsigned char *const slice = elements + (leaf * slice_bytes);
         const long long written =
-            (parent->format == KREP_PARENT_FITS)
-                ? fits_member_write(side, leaf, slice, slice_bytes, member, largest, error)
-                : dicom_member_write(side, leaf, slice, slice_bytes, member, largest, error);
+            (parent->format == KREP_PARENT_FITS)   ? fits_member_write(side, leaf, slice, slice_bytes, member, largest, error)
+            : (parent->format == KREP_PARENT_TIFF) ? tiff_member_write(side, leaf, slice, slice_bytes, member, largest, error)
+                                                   : dicom_member_write(side, leaf, slice, slice_bytes, member, largest, error);
         ok = (written >= 0LL) &&
              ENGINE_CHECK(((unsigned long long)written == side->member_bytes[leaf]) &&
                               (zip_crc32(member, (unsigned long long)written) == side->member_crc[leaf]),

@@ -264,7 +264,7 @@ static int arto_decompress(const ArtoArgs *args)
         arto_failed(crystal, (loaded == 0) ? "did not load against its seal" : "its parent has no shape", &error);
         return 0;
     }
-    if (!entry_parent_bridged(&view.parent))
+    if (!entry_parent_bridged(&view.parent, &view.side))
     {
         engine_view_release(&view);
         arto_failed(crystal, "its parent's format has no bridge yet", &error);

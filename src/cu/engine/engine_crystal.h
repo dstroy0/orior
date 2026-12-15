@@ -164,7 +164,7 @@ extern "C"
     int entry_parent_elements(const unsigned short *lanes, const EngineStream *stream, unsigned char *out,
                               unsigned long long capacity, EngineError *error);
 
-    int entry_parent_bridged(const EngineParent *parent);
+    int entry_parent_bridged(const EngineParent *parent, const EngineSideBytes *side);
 
     // a member of the parent written again, with its name not ended by a zero. 1 goes on to the next member. 0 stops
     // with the error that the callee set
