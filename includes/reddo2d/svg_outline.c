@@ -124,7 +124,12 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
     }
     case REDDO2D_SVG_TEXT:
         return REDDO2D_READ;
-    case REDDO2D_SVG_IMAGE:
+    case REDDO2D_SVG_IMAGE: {
+        // an image is the box of its viewport, with no round corners
+        const float box[6] = {numbers[0], numbers[1], numbers[2], numbers[3], 0.0f, 0.0f};
+        whole = outline_rect_put(outline, box, args->pixels);
+        break;
+    }
     case REDDO2D_SVG_RECT:
         whole = outline_rect_put(outline, numbers, args->pixels);
         break;

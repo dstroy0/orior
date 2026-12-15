@@ -177,6 +177,7 @@ unsigned int svg_pattern_made(const SvgPatternCtx *args)
     const Reddo2dSvgDocument *const document = args->paint->document;
     const Reddo2dXml *const xml = document->xml;
     pattern->tile = NULL;
+    pattern->smooth = 0u;
     PatternChain chain;
     unsigned int in_box = 1u;
     unsigned int answer = pattern_chain_found(args, &chain);

@@ -143,7 +143,8 @@ typedef struct
 // `visible` is 0 for `visibility: hidden` or `collapse`. `overflow_hidden` is 1 where a viewport clips what it holds.
 //
 // `mask_alpha` is 1 where a mask takes the alpha of what it holds, and 0 where it takes the luminance. `filters_srgb`
-// is 1 where a filter works on the colors of sRGB, and 0 where it works on linear colors
+// is 1 where a filter works on the colors of sRGB, and 0 where it works on linear colors. `image_pixelated` is 1
+// where an image takes the nearest pixel, and 0 where it mixes the pixels round each place
 typedef struct
 {
     Reddo2dSvgPaint fill;
@@ -170,6 +171,7 @@ typedef struct
     unsigned int overflow_hidden;
     unsigned int mask_alpha;
     unsigned int filters_srgb;
+    unsigned int image_pixelated;
     float font_size;
     unsigned int font_weight;
     unsigned int font_italic;
@@ -255,7 +257,9 @@ typedef struct Reddo2dSvgDocumentCfg Reddo2dSvgDocumentCfg;
 // for none. Its transform takes its units to the pixels of the top `svg`. Its numbers are in units:
 // - a rect: x, y, width, height, rx and ry, each corner radius at half the side at most.
 // - a circle: cx, cy and r. An ellipse: cx, cy, rx and ry. A line: x1, y1, x2 and y2.
-// - an image: x, y, width and height. A text: nothing, as its runs hold their own places.
+// - an image: x, y, width and height. Then 1 where the file gives the width and 1 where it gives the height, else 0
+//   for auto.
+// - a text: nothing, as its runs hold their own places.
 //
 // `data` is the `d` of a path, the `points` of a polyline or a polygon, or the href of an image. Last come the size of
 // the viewport round the shape, and its style after the cascade. The opacity of the style is what the paint applies to
@@ -435,22 +439,28 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 
 // The points of the outline of one shape at most, and the points and the contours of the outline of its stroke at
 // most. Then the stops of a gradient at most, and the layers open at once in a paint at most. Last come the
-// primitives of a filter at most
+// primitives of a filter at most, and the pixels of an image at most
 #define REDDO2D_SVG_POINTS 65536u
 #define REDDO2D_SVG_STROKE_POINTS 262144u
 #define REDDO2D_SVG_CONTOURS 65536u
 #define REDDO2D_SVG_STOPS 64u
 #define REDDO2D_SVG_LAYERS 16u
 #define REDDO2D_SVG_PRIMITIVES 16u
+#define REDDO2D_SVG_IMAGE_PIXELS (1u << 24u)
 
 // The shapes of `document_read` from `first_shape`, `shapes` of them, painted over `raster`. `transform` takes the
 // pixels of the document to the pixels of the raster. A shape draws its fill, then its stroke, each through its paint:
 // a color, or a linear or radial gradient that its url names. A url that names no gradient takes the paint after it.
 //
+// An image draws a PNG. `images` holds the raster of the href of each image shape at the place of the shape, NULL for
+// none, and `images` can be NULL. An href of a data url in base64 needs no raster.
+//
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
 // - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
 // - the refusal of a value of a gradient, and REDDO2D_NO_CELL where the pool has no cell.
+// - REDDO2D_NAME_UNKNOWN for an image with no raster, and REDDO2D_UNKNOWN for a data url that is not a PNG in base64.
+// - REDDO2D_NUMBER for a PNG that does not read, and REDDO2D_RANGE for one past REDDO2D_SVG_IMAGE_PIXELS.
 unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args);
 
 struct Reddo2dSvgPaintCfg
@@ -460,6 +470,7 @@ struct Reddo2dSvgPaintCfg
     VectorTransform transform;
     unsigned int first_shape;
     unsigned int shapes;
+    const GuiRaster *const *images;
     const CellOwner *owner;
     unsigned int *shape_out;
 };

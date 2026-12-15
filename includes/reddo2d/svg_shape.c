@@ -151,15 +151,20 @@ unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
         answer = (answer == REDDO2D_READ) ? svg_step_length(step, "x2", across, &numbers[2], NULL) : answer;
         answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y2", down, &numbers[3], NULL) : answer;
         break;
-    case REDDO2D_SVG_IMAGE:
+    case REDDO2D_SVG_IMAGE: {
+        // whether the file gives the width and the height, as auto takes the size of the image
+        unsigned int given[2] = {0u, 0u};
         answer = svg_step_length(step, "x", across, &numbers[0], NULL);
         answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &numbers[1], NULL) : answer;
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], NULL) : answer;
-        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], NULL) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "width", across, &numbers[2], &given[0]) : answer;
+        answer = (answer == REDDO2D_READ) ? svg_step_length(step, "height", down, &numbers[3], &given[1]) : answer;
+        numbers[4] = (float)given[0];
+        numbers[5] = (float)given[1];
         walk->refused_at = (answer == REDDO2D_READ) ? step->element->at : walk->refused_at;
         answer = ((answer == REDDO2D_READ) && ((numbers[2] < 0.0f) || (numbers[3] < 0.0f))) ? REDDO2D_RANGE : answer;
         drawn = (svg_trimmed(walk->xml->text, data.value).length != 0u) ? 1u : 0u;
         break;
+    }
     case REDDO2D_SVG_TEXT:
         break;
     default:

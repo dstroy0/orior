@@ -412,8 +412,8 @@ EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int str
 //
 // It holds the transform from the units of the run to its pixels. Then come the run of shapes and the first layer that
 // the run can open. `clip` is 1 where the run gives the cover of a clip alone, and `nesting` counts the paints round
-// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Last comes
-// the shape of a refusal
+// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Last come
+// the shape of a refusal and the rasters of the images
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -438,6 +438,7 @@ typedef struct
     unsigned int stack_layers[REDDO2D_SVG_LAYERS + 1u];
     unsigned int depth;
     unsigned int refused_shape;
+    const GuiRaster *const *images;
 } SvgPaint;
 
 // What a clip or a mask applies to. It holds the transform from the units of the element to the pixels of the paint.
@@ -483,14 +484,58 @@ unsigned int svg_markers_painted(SvgPaint *paint, const Reddo2dSvgShape *shape, 
 
 // A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier, NULL
 // where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the paint to
-// the tile
+// the tile. `smooth` is 1 for an image, which mixes the pixels round each place and does not repeat
 typedef struct
 {
     embed_u32 *tile;
     unsigned int width;
     unsigned int height;
     VectorTransform inverse;
+    unsigned int smooth;
 } SvgPattern;
+
+// The pixel of a share from 0 to 256 of `second` and the rest of `first`, in two lanes of 16 bits at once. A lane holds
+// 255 times 256 and the half at most, and no lane carries into the next
+EMBED_INLINE embed_u32 svg_pixels_mixed(embed_u32 first, embed_u32 second, embed_u32 share)
+{
+    const embed_u32 keep = 256u - share;
+    const embed_u32 red_blue =
+        ((((first & 0x00ff00ffu) * keep) + ((second & 0x00ff00ffu) * share) + 0x00800080u) >> 8u) & 0x00ff00ffu;
+    const embed_u32 alpha_green =
+        ((((first >> 8u) & 0x00ff00ffu) * keep) + (((second >> 8u) & 0x00ff00ffu) * share) + 0x00800080u) & 0xff00ff00u;
+    return red_blue | alpha_green;
+}
+
+// The pixel of a tile at the place x, y of the tile, which mixes the four pixels round it. A place past an edge takes
+// the pixel at the edge
+EMBED_INLINE embed_u32 svg_tile_mixed(const SvgPattern *pattern, float across, float down)
+{
+    // the place lies on the tile or a step past it, far inside the range of an int
+    const float place_x = arith_min_f32(arith_max_f32(across - 0.5f, -1.0f), (float)pattern->width);
+    const float place_y = arith_min_f32(arith_max_f32(down - 0.5f, -1.0f), (float)pattern->height);
+    const float left = arith_floor_f32(place_x);
+    const float top = arith_floor_f32(place_y);
+    const int last_x = (int)pattern->width - 1;
+    const int last_y = (int)pattern->height - 1;
+    const int column = (int)left;
+    const int row = (int)top;
+    // each place lies on the tile, and is not negative
+    const unsigned int columns[2] = {
+        (unsigned int)((column < 0) ? 0 : ((column > last_x) ? last_x : column)),
+        (unsigned int)(((column + 1) < 0) ? 0 : (((column + 1) > last_x) ? last_x : (column + 1)))};
+    const unsigned int rows[2] = {(unsigned int)((row < 0) ? 0 : ((row > last_y) ? last_y : row)),
+                                  (unsigned int)(((row + 1) < 0) ? 0 : (((row + 1) > last_y) ? last_y : (row + 1)))};
+    // a part of a pixel is a share from 0 to 256
+    const embed_u32 share_x = (embed_u32)(((place_x - left) * 256.0f) + 0.5f);
+    const embed_u32 share_y = (embed_u32)(((place_y - top) * 256.0f) + 0.5f);
+    const embed_u32 *const tile = pattern->tile;
+    const unsigned int width = pattern->width;
+    const embed_u32 upper =
+        svg_pixels_mixed(tile[(rows[0] * width) + columns[0]], tile[(rows[0] * width) + columns[1]], share_x);
+    const embed_u32 lower =
+        svg_pixels_mixed(tile[(rows[1] * width) + columns[0]], tile[(rows[1] * width) + columns[1]], share_x);
+    return svg_pixels_mixed(upper, lower, share_y);
+}
 
 // A pattern to make. It holds the paint, the shape, the id that its paint names, and the box of the shape in its units.
 // Then come the transform from those units to the pixels of the paint, and the pattern that the call makes
@@ -504,6 +549,11 @@ typedef struct
     SvgPattern *pattern;
 } SvgPatternCtx;
 
+// The image of the shape as a smooth pattern through `to_pixels`, and the box that it fills in the units of the shape
+// (svg_image.c). The caller gives the cell of the tile back, and a tile of NULL draws nothing. The answer is
+// REDDO2D_READ, or a refusal of the image as reddo2d_svg_painted gives it
+unsigned int svg_image_made(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
+                            SvgPattern *pattern, float *box);
 // The pattern that the url names, with its tile painted, for the shape (svg_pattern.c). The caller gives the cell of
 // the tile back. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where the url names no pattern, or a refusal
 unsigned int svg_pattern_made(const SvgPatternCtx *args);
@@ -515,6 +565,10 @@ EMBED_INLINE embed_u32 svg_pattern_color(const SvgPattern *pattern, float x, flo
     const float pixel_y = y + 0.5f;
     const float across = (inverse->scale_x * pixel_x) + (inverse->skew_x * pixel_y) + inverse->move_x;
     const float down = (inverse->skew_y * pixel_x) + (inverse->scale_y * pixel_y) + inverse->move_y;
+    if (pattern->smooth == 1u)
+    {
+        return svg_tile_mixed(pattern, across, down);
+    }
     const float width = (float)pattern->width;
     const float height = (float)pattern->height;
     const float tile_x = across - (width * arith_floor_f32(across / width));

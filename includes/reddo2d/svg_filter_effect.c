@@ -17,18 +17,6 @@
 // a place moves past the region by no more than its side and one
 #define EFFECT_PAST 1.0f
 
-// The pixel of a share from 0 to 256 of `second` and the rest of `first`, in two lanes of 16 bits at once. A lane holds
-// 255 times 256 and the half at most, and no lane carries into the next
-EMBED_INLINE embed_u32 effect_mixed(embed_u32 first, embed_u32 second, embed_u32 share)
-{
-    const embed_u32 keep = 256u - share;
-    const embed_u32 red_blue =
-        ((((first & 0x00ff00ffu) * keep) + ((second & 0x00ff00ffu) * share) + 0x00800080u) >> 8u) & 0x00ff00ffu;
-    const embed_u32 alpha_green =
-        ((((first >> 8u) & 0x00ff00ffu) * keep) + (((second >> 8u) & 0x00ff00ffu) * share) + 0x00800080u) & 0xff00ff00u;
-    return red_blue | alpha_green;
-}
-
 // the pixel x, y of `pixels` of the region, clear past its edges
 EMBED_INLINE embed_u32 effect_pixel(const SvgFilter *filter, const embed_u32 *pixels, int x, int y)
 {
@@ -58,11 +46,11 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
         for (unsigned int x = 0u; x < filter->width; x += 1u)
         {
             const int near_x = (int)x - whole_x;
-            const embed_u32 upper = effect_mixed(effect_pixel(filter, from, near_x, near_y),
-                                                 effect_pixel(filter, from, near_x - 1, near_y), share_x);
-            const embed_u32 lower = effect_mixed(effect_pixel(filter, from, near_x, near_y - 1),
-                                                 effect_pixel(filter, from, near_x - 1, near_y - 1), share_x);
-            to[((size_t)y * filter->width) + x] = effect_mixed(upper, lower, share_y);
+            const embed_u32 upper = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y),
+                                                     effect_pixel(filter, from, near_x - 1, near_y), share_x);
+            const embed_u32 lower = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y - 1),
+                                                     effect_pixel(filter, from, near_x - 1, near_y - 1), share_x);
+            to[((size_t)y * filter->width) + x] = svg_pixels_mixed(upper, lower, share_y);
         }
     }
 }

@@ -44,6 +44,9 @@ static const StyleWord s_visible[] = {{"visible", 1u}, {"hidden", 0u}, {"collaps
 static const StyleWord s_overflow[] = {{"visible", 0u}, {"auto", 0u}, {"hidden", 1u}, {"scroll", 1u}};
 static const StyleWord s_mask_types[] = {{"luminance", 0u}, {"alpha", 1u}};
 static const StyleWord s_filter_spaces[] = {{"auto", 0u}, {"sRGB", 1u}, {"linearRGB", 0u}};
+static const StyleWord s_renderings[] = {
+    {"auto", 0u},          {"smooth", 0u},    {"high-quality", 0u}, {"optimizeQuality", 0u},
+    {"optimizeSpeed", 1u}, {"pixelated", 1u}, {"crisp-edges", 1u}};
 static const StyleWord s_anchors[] = {
     {"start", REDDO2D_SVG_ANCHOR_START}, {"middle", REDDO2D_SVG_ANCHOR_MIDDLE}, {"end", REDDO2D_SVG_ANCHOR_END}};
 static const StyleWord s_italic[] = {{"normal", 0u}, {"italic", 1u}, {"oblique", 1u}};
@@ -61,7 +64,7 @@ typedef struct
 } StyleProperty;
 
 #define STYLE_FIELD(member_) offsetof(Reddo2dSvgStyle, member_), sizeof(((Reddo2dSvgStyle *)0)->member_)
-#define STYLE_PROPERTIES 35u
+#define STYLE_PROPERTIES 36u
 static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"clip-path", STYLE_URL, 0u, STYLE_FIELD(clip_path), NULL, 0u},
     {"clip-rule", STYLE_WORD, 1u, STYLE_FIELD(clip_rule), STYLE_WORDS(s_rules)},
@@ -78,6 +81,7 @@ static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"font-size", STYLE_FONT_SIZE, 1u, STYLE_FIELD(font_size), NULL, 0u},
     {"font-style", STYLE_WORD, 1u, STYLE_FIELD(font_italic), STYLE_WORDS(s_italic)},
     {"font-weight", STYLE_WEIGHT, 1u, STYLE_FIELD(font_weight), NULL, 0u},
+    {"image-rendering", STYLE_WORD, 1u, STYLE_FIELD(image_pixelated), STYLE_WORDS(s_renderings)},
     {"marker", STYLE_MARKER, 1u, STYLE_FIELD(marker_start), NULL, 0u},
     {"marker-end", STYLE_URL, 1u, STYLE_FIELD(marker_end), NULL, 0u},
     {"marker-mid", STYLE_URL, 1u, STYLE_FIELD(marker_mid), NULL, 0u},

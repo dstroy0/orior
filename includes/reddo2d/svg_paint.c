@@ -170,13 +170,34 @@ static unsigned int paint_part(SvgPaint *paint, const Reddo2dSvgShape *shape, un
     return REDDO2D_READ;
 }
 
-// The shape `at` painted: its fill, then its stroke, each from its source. The answer is REDDO2D_READ,
-// REDDO2D_TABLE_FULL for an outline past its room, or the refusal of a value of a gradient
+// The image of the shape painted at its opacity, the box where it lies filled from its tile. The answer is
+// REDDO2D_READ, or the refusal of the image
+static unsigned int paint_image(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels, float pixels)
+{
+    PaintSource source = {.kind = PAINT_PATTERN, .alpha = shape->style.opacity};
+    float box[4];
+    unsigned int answer = svg_image_made(paint, shape, to_pixels, &source.pattern, box);
+    if ((answer != REDDO2D_READ) || (source.pattern.tile == NULL))
+    {
+        return answer;
+    }
+    Reddo2dSvgShape filled = *shape;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filled.numbers, .src = box, .bytes = sizeof(box));
+    filled.style.fill_rule = VECTOR_NONZERO;
+    answer = paint_part(paint, &filled, 0u, &source, to_pixels, pixels);
+    g_platform_guard->buf_release(source.pattern.tile, paint->owner);
+    return answer;
+}
+
+// The shape `at` painted: its fill, then its stroke, each from its source. An image fills its box from its tile, and a
+// clip takes no image. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL for an outline past its room, or the refusal of a
+// value of a gradient or of an image
 static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
 {
     const Reddo2dSvgShape *const shape = &paint->document->shapes[at];
     const Reddo2dSvgStyle *const style = &shape->style;
-    if ((shape->kind == REDDO2D_SVG_TEXT) || (shape->kind == REDDO2D_SVG_IMAGE) || (style->visible == 0u))
+    if ((shape->kind == REDDO2D_SVG_TEXT) || (style->visible == 0u) ||
+        ((shape->kind == REDDO2D_SVG_IMAGE) && (paint->clip == 1u)))
     {
         return REDDO2D_READ;
     }
@@ -185,6 +206,10 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
                .transform_out = &to_pixels);
     const float determinant = (to_pixels.scale_x * to_pixels.scale_y) - (to_pixels.skew_x * to_pixels.skew_y);
     const float pixels = (float)arith_root((double)((determinant < 0.0f) ? -determinant : determinant));
+    if (shape->kind == REDDO2D_SVG_IMAGE)
+    {
+        return paint_image(paint, shape, to_pixels, pixels);
+    }
     const unsigned int clip = paint->clip;
     const unsigned int parts[2] = {
         (((clip == 1u) || (style->fill.kind != REDDO2D_SVG_PAINT_NONE)) && (shape->kind != REDDO2D_SVG_LINE)) ? 1u : 0u,
@@ -322,6 +347,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
                       .transform = args->transform,
                       .first_shape = args->first_shape,
                       .end_shape = args->first_shape + args->shapes,
+                      .images = args->images,
                       .width = raster->width,
                       .height = raster->height,
                       .left = clipped ? ((clip.x > 0) ? clip.x : 0) : 0,
