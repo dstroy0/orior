@@ -1003,14 +1003,35 @@ For white Gaussian noise of variance σ², dd holds four draws and has variance 
 
 {\scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1145\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1448\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2159\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1833\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1837\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1579\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1432\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2123\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1807\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1816\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1692\linewidth-2\tabcolsep\relax}}
 \toprule
 what & samples & result & settles &  &  \\
 \midrule
 \endhead
-the sums by level & HeLa, 91 pairs of frames, 70,006,300 voxels & 63,501,695 voxels sit in the six background bins 63 to 68. There Σdd² / n runs from 2,058,435 / 18,306 to 3,971,081,197 / 27,236,437 and climbs with the level, and the median of & dd & is 7 to 9. Over the cells it climbs further, and the median reaches 82 by bin 184. In bin 66 Σ d d\_\allowbreak{}x is 3,169,486,678 against Σ d\textasciicircum{}2 of 4,984,652,225 & measured: the frame difference carries a part common to neighbors, which dd takes out (C5, C6). The noise grows with the level, as the transfer line has it (C7) \\
+the sums by level & HeLa, 91 pairs of frames, 70,006,300 voxels & 63,501,695 voxels sit in the six background bins 63 to 68. There Σdd² / n runs from 2,058,435 / 18,306 to 3,971,081,197 / 27,236,437 and climbs with the level, and the median of & dd & is 7 to 9. Over the cells it climbs further, and the median reaches 82 by bin 184. In bin 66 Σ d d\_\allowbreak{}x is 3,169,486,678 against Σ d\textasciicircum{}2 of 4,984,652,225 & measured: the frame difference carries a part common to neighbors, which dd takes out (C5, C6). In the background the noise grows with the level. The quiet static pixels hold one dark level only (above), and these bins read no line of the camera (C7) \\
 dd coded by the exact counts of its bin & the same & 50,758,071 bytes. 8 times that, less 70,006,300, is 336,058,268 bits & measured &  &  \\
 the floor against kcr & HeLa, 92 frames, 70,840,000 voxels & the bound at kcr's voxels: 336,058,268 x 70,840,000 / 70,006,300 bits, which is 42,507,545 bytes. kcr takes 45,650,810 & measured, an upper bound: kcr sits at least 3,143,265 bytes above the floor of these frames. The floor holds at most 42,507,545 of kcr's bytes, and nearly all of it is the background's &  &  \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The shared terms of the camera cut out of HeLa (arto, R6; rows 8, 9 and 10)}{The shared terms of the camera cut out of HeLa (arto, R6; rows 8, 9 and 10)}}
+
+A scratch program, cut, with no C library, takes the noise detector's quiet static mask: 194,586 pixels, means up to 33,066. A static pixel's departure in frame f is F x\_\allowbreak{}f(v) less its total over the F frames, an exact integer. The plane term of a frame is that departure's mean over the static pixels, rounded to an integer. Each row's term is the mean of the rest over its static pixels, and then each column's. Every pixel of the frame loses its plane, row and column terms.
+
+The terms go through a range coder by the exact counts of their kind. kcr codes the frames that remain. Its decode equals the cut frames in each run. No program yet adds the terms back to check the cut itself.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2179\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1674\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3641\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2506\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+plane, row and column terms together & HeLa, 92 frames & 92 plane terms, 28 nonzero; 64,400 row terms, 47,366 nonzero; 101,200 column terms, 69,485 nonzero. The terms take 56,197 bytes, and kcr 45,724,361 on the frames left: 45,780,558 against 45,650,810 & refuted: the split costs 129,748 bytes \\
+the plane term alone & the same & 46 bytes of terms, and kcr 45,650,810 & refuted: kcr takes the same bytes for a frame less a constant \\
+the row terms alone & the same & 23,999 bytes of terms, 47,147 of them nonzero, and kcr 45,661,643 & refuted: 34,832 bytes over \\
+the column terms alone & the same & 32,919 bytes of terms, 67,960 of them nonzero, and kcr 45,713,329 & refuted: 95,438 bytes over \\
 \bottomrule
 \end{longtable}
 }
