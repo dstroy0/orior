@@ -950,3 +950,27 @@ kcr's output at the seven kept commits, by bench\_\allowbreak{}kcr alone. The co
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{Where kcr's bytes go, and the coder check of its even bits (arto, R6)}{Where kcr's bytes go, and the coder check of its even bits (arto, R6)}}
+
+A scratch copy of kcr\_\allowbreak{}range.c codes each part of a value into a range stream of its own at the coder's own odds. It builds like bench\_\allowbreak{}kcr, with no C library. The parts are the bit length in unary, the two modeled mantissa bits, the mantissa bits at even odds, and the sign. The stream itself stays the same: cmp finds it equal to bench\_\allowbreak{}kcr's, byte for byte, on each set.
+
+The same copy codes the even bits again under five models, the coder check of the noise floor (build plan, R6). Three take kcr's adaptive probability, in context: the depth under the leading one with the bit length, then the bucket too, then the bit above. Two take the frame's exact counts, (2 n0 + 1) / (2 n + 2): by length and depth, then by depth alone. Every model resets with each frame, as kcr's own do. The tower codes each set, mixed.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2421\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1935\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2864\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2780\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the parts of the stream & HeLa, 92 frames: 45,650,810 bytes & length 20,421,281, mantissa 12,736,358, even bits 4,507,391, sign 7,984,733 bytes & measured: the even bits hold 4,507,391 bytes of 45,650,810 \\
+the parts of the stream & bp2, 33 frames: 18,903,491 bytes & length 11,408,755, mantissa 3,052,848, even bits 855,604, sign 3,585,929 bytes & measured \\
+the parts of the stream & at, 33 frames: 2,654,459 bytes & length 1,406,714, mantissa 534,039, even bits 290,198, sign 423,183 bytes & measured \\
+the even bits under kcr's adaptive probability: by depth, by bucket, by the bit above & HeLa; bp2; at & HeLa 4,519,648, 4,548,207 and 4,525,916 bytes against 4,507,391. bp2 858,632, 865,079 and 859,828 against 855,604. at 293,382, 299,598 and 294,477 against 290,198 & measured: each adaptive model costs bytes on these bits \\
+the even bits under the frame's exact counts: by length and depth, by depth alone & HeLa; bp2; at & HeLa 4,478,211 and 4,479,582 bytes against 4,507,391. bp2 850,800 and 850,891 against 855,604. at 289,605 and 289,538 against 290,198 & refuted: the even bits as irreducible noise. A coder shortens them on all three sets, by 29,180, 4,804 and 660 bytes. At depth 2 under the leading one HeLa holds 11,462,631 ones in 25,531,119 bits, bp2 2,033,905 in 4,526,630, and at 577,079 in 1,244,536. A magnitude of noise is likelier small than large, and its bits below the lead lean to zero \\
+\bottomrule
+\end{longtable}
+}
+
+The even bits are no cut for the \texttt{.\allowbreak{}knf}. They hold 4,507,391 bytes of HeLa's 45,650,810, and the table's F4 for HeLa puts most of the stream at the floor. The cut of R6 thus runs through the whole value: its length, its mantissa and its sign at the voxel's level on the transfer line.
