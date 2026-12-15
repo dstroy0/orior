@@ -92,7 +92,7 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_trackin
 INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate ../includes/codecs/deflate ../includes/codecs/lz4
         ../includes/codecs/snappy ../includes/codecs/blosc ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip
         ../includes/formats/dicom ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
-        ../includes/formats/parquet)
+        ../includes/formats/parquet ../includes/formats/fits)
 FUNCTIONALS+=("${INGEST[@]}")
 FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones

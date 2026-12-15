@@ -5,10 +5,12 @@
 #include "zip_crc_tables.h"
 
 // eight bytes a step through the precomputed tables (zip_crc_tables.h). The call reads each byte through the row of
-// the bytes after it. Then it reads each byte short of eight through row 0
-unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long length)
+// the bytes after it. Then it reads each byte short of eight through row 0. The CRC goes on from `crc_before`, the CRC
+// of the bytes before these (0 for none). A file read in parts thus takes the CRC of the whole
+unsigned long long zip_crc32_continue(unsigned long long crc_before, const unsigned char *bytes,
+                                      unsigned long long length)
 {
-    unsigned int crc = 0xFFFFFFFFu;
+    unsigned int crc = (unsigned int)(crc_before & 0xFFFFFFFFULL) ^ 0xFFFFFFFFu;
     unsigned long long at = 0ULL;
     for (; (length - at) >= 8ULL; at += 8ULL)
     {
@@ -28,4 +30,9 @@ unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long leng
         crc = zip_crc_slices[0][(crc ^ bytes[at]) & 0xFFu] ^ (crc >> 8u);
     }
     return (unsigned long long)(crc ^ 0xFFFFFFFFu);
+}
+
+unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long length)
+{
+    return zip_crc32_continue(0ULL, bytes, length);
 }

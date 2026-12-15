@@ -18,6 +18,7 @@
 #include "../../../includes/file_defs/krep/krep.h"
 #include "../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../includes/formats/dicom/dicom.h"
+#include "../../../includes/formats/fits/fits.h"
 #include "../../../includes/formats/hdf5/hdf5.h"
 #include "../../../includes/formats/nifti/nifti.h"
 #include "../../../includes/formats/npy/npy.h"
@@ -128,7 +129,8 @@ extern "C"
         ENTRY_SOURCE_STACK = 7,
         ENTRY_SOURCE_DICOM = 8,
         ENTRY_SOURCE_NO_MEMBER = 9,
-        ENTRY_SOURCE_PARQUET = 10
+        ENTRY_SOURCE_PARQUET = 10,
+        ENTRY_SOURCE_FITS = 11
     } EntrySourceType;
 
     typedef struct EntrySource
@@ -145,7 +147,7 @@ extern "C"
     long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
                             unsigned short **volume);
 
-#define ENTRY_SOURCE_SUFFIX_COUNT 18u
+#define ENTRY_SOURCE_SUFFIX_COUNT 21u
 
     extern const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT];
 

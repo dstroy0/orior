@@ -40,7 +40,7 @@ The engine's folders are under `c/engine/`, with the device code of each under t
 What the engine reads, writes and computes with is outside `c/engine/`:
 
 - `c/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
-  the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
+  fits, the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
   frames every file the engine writes, and the other file types are in `includes/file_defs/`.
 - `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
 - `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
@@ -125,8 +125,10 @@ The set, body, entropy and frame entries also retain the first error they raise 
 
 `engine_source_find(source, sample, …)` looks for `<source>/<sample>` with each suffix in turn: `.ome.zarr`, `.zarr`,
 `.n5`, `.ome.tiff`, `.ome.tif`, `.tiff`, `.tif`, `.hdf5`, `.h5`, `.ims`, `.npz`, `.npy`, `.nhdr`, `.nrrd`, `.nii.gz`,
-`.nii`, `.hdr`, `.stack`. When `source` is a file, it is an archive, and the sample names a member of it. The readers
-are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom` and `stack`, and the codecs they call are
+`.nii`, `.hdr`, `.stack`, `.fits`, `.fit`, `.fts`. When `source` is a file, it is an archive, and the sample names a
+member of it. In a FITS file the member is the place of a header and data unit, 0 the primary. Without one, the reader
+takes the first image unit of 8-bit or 16-bit integers. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`,
+`nrrd`, `nifti`, `dicom`, `fits` and `stack`, and the codecs they call are
 `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`.
 
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
@@ -188,9 +190,12 @@ parent, as a reader of zarr sees an array. The view has the axes, their sizes, t
 order with the little end first.
 
 **Bridge.** `engine_parent_write` writes the parent's members again under a folder, byte for byte. It checks each
-member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM has a bridge, and
-`utils/test/includes/formats/dicom/dicom_write_check.sh` holds it to the bytes that went in. The other formats have
-none yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
+member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM and FITS have
+bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh` and
+`utils/test/includes/formats/fits/fits_read_check.sh` hold them to the bytes that went in.
+
+A FITS crystal keeps the file less its image as side bytes, its other units whole among them. The other formats have
+no bridge yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
@@ -416,7 +421,7 @@ never touch the device, and they submit nothing.
 | `engine_*.cu`, `engine.h`, `engine_config.h` | 1–6: the entries and the shared types |
 | `CMakeLists.txt` | builds the exact integer, the sift, the renderer, their arms and the repository's `utils/bench/`; the CUDA arms join wherever a CUDA compiler is found, and `bench_lattice` wherever the C compiler has C99 `_Complex`, which MSVC's does not |
 | `formats/stack/stack.{cu,h}` | 1 |
-| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
+| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
 | `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
 | `codecs/deflate/deflate.h`, `codecs/deflate/deflate_*.c` | 1, 3: packs the side bytes the crystal stores |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |

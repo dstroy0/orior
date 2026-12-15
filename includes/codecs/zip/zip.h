@@ -59,6 +59,10 @@ extern "C"
 
     unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long length);
 
+    // the CRC-32 of `bytes` after bytes whose CRC-32 is `crc_before` (0 for none): a file read in parts
+    unsigned long long zip_crc32_continue(unsigned long long crc_before, const unsigned char *bytes,
+                                          unsigned long long length);
+
     // a run of member bytes in memory, from the local header of the first member to the end of the data of the last.
     // `first` is the offset in the archive where it starts
     typedef struct

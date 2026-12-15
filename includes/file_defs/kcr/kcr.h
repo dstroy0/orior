@@ -39,7 +39,8 @@ typedef enum
     KREP_PARENT_STACK = 7,
     KREP_PARENT_DICOM = 8,
     KREP_PARENT_PARQUET = 9,
-    KREP_PARENT_LAST = 9
+    KREP_PARENT_FITS = 10,
+    KREP_PARENT_LAST = 10
 } KrepParent;
 
 // The parent's element word: its bytes in the low byte and its type above them, 0 unsigned and 1 signed, as the

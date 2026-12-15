@@ -125,6 +125,12 @@ static EntrySourceType entry_source_type(const char *path, const char *member)
     {
         return ENTRY_SOURCE_PARQUET;
     }
+    // a FITS file opens with its primary header, whose first card is SIMPLE (FITS Standard 4.0, Sect. 4.4.1.1)
+    if ((bytes_read >= 10LL) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "SIMPLE  = ", .bytes = 10u) == 0))
+    {
+        return ENTRY_SOURCE_FITS;
+    }
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "PK\x03\x04", .bytes = 4u) == 0) &&
         dicom_zip_has_member(entry_ingest_tools(), path, member))
     {
@@ -190,6 +196,8 @@ static int entry_source_describe(const char *path, const char *member, EntrySour
         return nifti_describe(&describe) == 0L;
     case ENTRY_SOURCE_PARQUET:
         return parquet_describe(&describe) == 0L;
+    case ENTRY_SOURCE_FITS:
+        return fits_describe(&describe) == 0L;
     case ENTRY_SOURCE_STACK: {
         unsigned int header[4] = {0u, 0u, 0u, 0u};
         PlatformFile *const stack = stack_open(path, header);
@@ -273,6 +281,8 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
         return nifti_read(&read);
     case ENTRY_SOURCE_PARQUET:
         return parquet_read(&read);
+    case ENTRY_SOURCE_FITS:
+        return fits_read(&read);
     case ENTRY_SOURCE_STACK:
         return stack_read_uncached(source->path, capacity / 2ULL, (unsigned short *)out) ? (long long)capacity : -1LL;
     default:
@@ -281,7 +291,7 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
 }
 
 // The crystal's name of each source type (kcr.h), by EntrySourceType. A type that reads no file names none
-static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_PARQUET + 1] = {
+static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_FITS + 1] = {
     0ULL,
     KREP_PARENT_ZARR,
     KREP_PARENT_TIFF,
@@ -292,7 +302,8 @@ static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_PARQUET + 1] =
     KREP_PARENT_STACK,
     KREP_PARENT_DICOM,
     0ULL,
-    KREP_PARENT_PARQUET};
+    KREP_PARENT_PARQUET,
+    KREP_PARENT_FITS};
 
 EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
 
@@ -604,7 +615,7 @@ int entry_parent_elements(const unsigned short *lanes, const EngineStream *strea
 // 1 where the crystal's parent has a bridge that writes it again
 int entry_parent_bridged(const EngineParent *parent)
 {
-    return parent->format == KREP_PARENT_DICOM;
+    return (parent->format == KREP_PARENT_DICOM) || (parent->format == KREP_PARENT_FITS);
 }
 
 // Each member of the parent written again from its elements and the crystal's side bytes. Where `each` is not NULL,
@@ -634,8 +645,11 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
     {
-        const long long written = dicom_member_write(side, leaf, elements + (leaf * slice_bytes), slice_bytes, member,
-                                                     largest, error);
+        const unsigned char *const slice = elements + (leaf * slice_bytes);
+        const long long written =
+            (parent->format == KREP_PARENT_FITS)
+                ? fits_member_write(side, leaf, slice, slice_bytes, member, largest, error)
+                : dicom_member_write(side, leaf, slice, slice_bytes, member, largest, error);
         ok = (written >= 0LL) &&
              ENGINE_CHECK(((unsigned long long)written == side->member_bytes[leaf]) &&
                               (zip_crc32(member, (unsigned long long)written) == side->member_crc[leaf]),
@@ -650,7 +664,8 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
 
 const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT] = {
     ".ome.zarr", ".zarr", ".n5",  ".ome.tiff", ".ome.tif", ".tiff",   ".tif", ".hdf5", ".h5",
-    ".ims",      ".npz",  ".npy", ".nhdr",     ".nrrd",    ".nii.gz", ".nii", ".hdr",  ".stack"};
+    ".ims",      ".npz",  ".npy", ".nhdr",     ".nrrd",    ".nii.gz", ".nii", ".hdr",  ".stack",
+    ".fits",     ".fit",  ".fts"};
 
 int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
 {

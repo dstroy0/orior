@@ -75,7 +75,7 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
         ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom
         ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
-        ../includes/formats/parquet)
+        ../includes/formats/parquet ../includes/formats/fits)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
 SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history,device}.cu)

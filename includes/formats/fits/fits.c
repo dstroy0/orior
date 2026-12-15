@@ -1,0 +1,870 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// fits.c: the units of a FITS file walked header by header, and the image of one read as little-endian elements
+#include "fits.h"
+
+#include "../../codecs/zip/zip.h"
+#include "../../platform/platform.h"
+#include "embed_types.h"
+#include "memoria_operor/memoria_operor.h"
+
+#define FITS_CHECK(condition_, evacaddr_, error_, type_)                                                               \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_FITS, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
+                       (error_))
+
+// Every structure is whole blocks of 2880 bytes, and a header block is 36 records of 80 (Sect. 3.1, 3.3.1)
+#define FITS_BLOCK 2880ULL
+#define FITS_CARD 80u
+#define FITS_CARDS 36u
+// NAXIS is at most 999 (Sect. 4.4.1)
+#define FITS_AXES_MAX 999LL
+#define FITS_BYTES_LIMIT 9223372036854775807ULL
+
+// What a header says, gathered card by card until END
+typedef struct
+{
+    unsigned int primary;
+    unsigned int image;
+    unsigned int groups;
+    unsigned int has_bitpix;
+    unsigned int has_naxis;
+    unsigned int has_pcount;
+    unsigned int has_gcount;
+    unsigned int scaled;
+    long long bitpix;
+    long long naxis;
+    long long axes_seen;
+    long long pcount;
+    long long gcount;
+    long long zero;
+    long long scale;
+    unsigned long long first_size;
+    unsigned long long rest;
+    unsigned int overflow;
+    unsigned long long sizes[ENGINE_ARRAY_RANK];
+} FitsCards;
+
+typedef struct
+{
+    unsigned long long data_at;
+    unsigned long long data_bytes;
+    unsigned long long next_at;
+    FitsCards cards;
+} FitsUnit;
+
+// The bytes the walk reads: a file through the ingest's tools, or a file rebuilt in memory, which the bridge parses
+typedef struct
+{
+    const EngineIngestTools *tools;
+    const char *path;
+    const unsigned char *memory;
+    unsigned long long length;
+} FitsSource;
+
+static const FitsCards fits_empty_cards = {0u,  0u,  0u,  0u,  0u,  0u,   0u,   0u, 0LL,   0LL,
+                                           0LL, 0LL, 1LL, 0LL, 1LL, 0ULL, 1ULL, 0u, {0ULL}};
+
+static unsigned int fits_multiply(unsigned long long left, unsigned long long right, unsigned long long *product)
+{
+    if ((left != 0ULL) && (right > (FITS_BYTES_LIMIT / left)))
+    {
+        return 0u;
+    }
+    *product = left * right;
+    return 1u;
+}
+
+// A keyword name starts at byte 1, and spaces fill it to 8 bytes (Sect. 4.1.2.1)
+static unsigned int fits_named(const unsigned char *card, const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < 8u) && (name[at] != '\0'))
+    {
+        if (card[at] != (unsigned char)name[at])
+        {
+            return 0u;
+        }
+        at += 1u;
+    }
+    while ((at < 8u) && (card[at] == ' '))
+    {
+        at += 1u;
+    }
+    return (at == 8u) ? 1u : 0u;
+}
+
+// A value follows only where bytes 9 and 10 are "= " (Sect. 4.1.2.2)
+static unsigned int fits_valued(const unsigned char *card)
+{
+    return ((card[8] == '=') && (card[9] == ' ')) ? 1u : 0u;
+}
+
+static unsigned int fits_value_start(const unsigned char *card)
+{
+    unsigned int at = 10u;
+    while ((at < FITS_CARD) && (card[at] == ' '))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// After a value come spaces, then a comment that starts with a slash, or nothing (Sect. 4.1.2.3)
+static unsigned int fits_tail_clear(const unsigned char *card, unsigned int at)
+{
+    while ((at < FITS_CARD) && (card[at] == ' '))
+    {
+        at += 1u;
+    }
+    return ((at == FITS_CARD) || (card[at] == '/')) ? 1u : 0u;
+}
+
+static unsigned int fits_digit(unsigned char byte)
+{
+    return ((byte >= '0') && (byte <= '9')) ? 1u : 0u;
+}
+
+// An integer value (Sect. 4.2.3)
+static unsigned int fits_integer(const unsigned char *card, long long *value)
+{
+    unsigned int at = fits_value_start(card);
+    unsigned int negative = 0u;
+    if ((at < FITS_CARD) && ((card[at] == '-') || (card[at] == '+')))
+    {
+        negative = (card[at] == '-') ? 1u : 0u;
+        at += 1u;
+    }
+    unsigned long long magnitude = 0ULL;
+    unsigned int digits = 0u;
+    while ((at < FITS_CARD) && fits_digit(card[at]))
+    {
+        if (magnitude > ((FITS_BYTES_LIMIT - 9ULL) / 10ULL))
+        {
+            return 0u;
+        }
+        magnitude = (magnitude * 10ULL) + (unsigned long long)(card[at] - '0');
+        digits += 1u;
+        at += 1u;
+    }
+    if ((digits == 0u) || !fits_tail_clear(card, at))
+    {
+        return 0u;
+    }
+    *value = (negative != 0u) ? -(long long)magnitude : (long long)magnitude;
+    return 1u;
+}
+
+// A logical value, T or F (Sect. 4.2.2)
+static unsigned int fits_logical(const unsigned char *card, unsigned int *value)
+{
+    const unsigned int at = fits_value_start(card);
+    if ((at >= FITS_CARD) || ((card[at] != 'T') && (card[at] != 'F')) || !fits_tail_clear(card, at + 1u))
+    {
+        return 0u;
+    }
+    *value = (card[at] == 'T') ? 1u : 0u;
+    return 1u;
+}
+
+// 1 where a string value is `word`. Trailing spaces in a string are not significant (Sect. 4.2.1.1)
+static unsigned int fits_string_is(const unsigned char *card, const char *word)
+{
+    unsigned int at = fits_value_start(card);
+    if ((at >= FITS_CARD) || (card[at] != '\''))
+    {
+        return 0u;
+    }
+    at += 1u;
+    unsigned int place = 0u;
+    while ((word[place] != '\0') && (at < FITS_CARD) && (card[at] == (unsigned char)word[place]))
+    {
+        at += 1u;
+        place += 1u;
+    }
+    while ((at < FITS_CARD) && (card[at] == ' '))
+    {
+        at += 1u;
+    }
+    return ((word[place] == '\0') && (at < FITS_CARD) && (card[at] == '\'') && fits_tail_clear(card, at + 1u)) ? 1u
+                                                                                                               : 0u;
+}
+
+// A real value (Sect. 4.2.4) that is an integer, as BZERO and BSCALE are for the elements the engine takes. Zeros at
+// the end of the fraction stay out of the count, so that a long fixed form such as 3.276800000000000E+04 still fits.
+// A value that is not an integer, or does not fit, gives 0
+static unsigned int fits_whole(const unsigned char *card, long long *value)
+{
+    unsigned int at = fits_value_start(card);
+    unsigned int negative = 0u;
+    if ((at < FITS_CARD) && ((card[at] == '-') || (card[at] == '+')))
+    {
+        negative = (card[at] == '-') ? 1u : 0u;
+        at += 1u;
+    }
+    unsigned long long magnitude = 0ULL;
+    unsigned int digits = 0u;
+    long long places = 0LL;
+    unsigned int pending = 0u;
+    unsigned int fraction = 0u;
+    while ((at < FITS_CARD) && (fits_digit(card[at]) || ((card[at] == '.') && (fraction == 0u))))
+    {
+        if (card[at] == '.')
+        {
+            fraction = 1u;
+            at += 1u;
+            continue;
+        }
+        const unsigned long long digit = (unsigned long long)(card[at] - '0');
+        digits += 1u;
+        at += 1u;
+        if ((fraction != 0u) && (digit == 0ULL))
+        {
+            pending += 1u;
+            continue;
+        }
+        for (unsigned int zero = 0u; zero < (pending + 1u); zero += 1u)
+        {
+            if (magnitude > (FITS_BYTES_LIMIT / 10ULL))
+            {
+                return 0u;
+            }
+            magnitude *= 10ULL;
+        }
+        if (magnitude > (FITS_BYTES_LIMIT - digit))
+        {
+            return 0u;
+        }
+        magnitude += digit;
+        places += (fraction != 0u) ? (long long)(pending + 1u) : 0LL;
+        pending = 0u;
+    }
+    long long exponent = 0LL;
+    if ((at < FITS_CARD) && ((card[at] == 'E') || (card[at] == 'D')))
+    {
+        at += 1u;
+        unsigned int below = 0u;
+        if ((at < FITS_CARD) && ((card[at] == '-') || (card[at] == '+')))
+        {
+            below = (card[at] == '-') ? 1u : 0u;
+            at += 1u;
+        }
+        unsigned int exponent_digits = 0u;
+        while ((at < FITS_CARD) && fits_digit(card[at]))
+        {
+            exponent = (exponent < 1000LL) ? ((exponent * 10LL) + (long long)(card[at] - '0')) : exponent;
+            exponent_digits += 1u;
+            at += 1u;
+        }
+        if (exponent_digits == 0u)
+        {
+            return 0u;
+        }
+        exponent = (below != 0u) ? -exponent : exponent;
+    }
+    if ((digits == 0u) || !fits_tail_clear(card, at))
+    {
+        return 0u;
+    }
+    for (long long power = exponent - places; (magnitude != 0ULL) && (power > 0LL); power -= 1LL)
+    {
+        if (magnitude > (FITS_BYTES_LIMIT / 10ULL))
+        {
+            return 0u;
+        }
+        magnitude *= 10ULL;
+    }
+    for (long long power = exponent - places; (magnitude != 0ULL) && (power < 0LL); power += 1LL)
+    {
+        if ((magnitude % 10ULL) != 0ULL)
+        {
+            return 0u;
+        }
+        magnitude /= 10ULL;
+    }
+    *value = (negative != 0u) ? -(long long)magnitude : (long long)magnitude;
+    return 1u;
+}
+
+// The n of an NAXISn name: one to three digits with no leading zero (Sect. 4.1.2.1)
+static unsigned int fits_axis_name(const unsigned char *card, long long *axis)
+{
+    if ((card[0] != 'N') || (card[1] != 'A') || (card[2] != 'X') || (card[3] != 'I') || (card[4] != 'S') ||
+        !fits_digit(card[5]) || (card[5] == '0'))
+    {
+        return 0u;
+    }
+    long long number = 0LL;
+    unsigned int at = 5u;
+    while ((at < 8u) && fits_digit(card[at]))
+    {
+        number = (number * 10LL) + (long long)(card[at] - '0');
+        at += 1u;
+    }
+    while ((at < 8u) && (card[at] == ' '))
+    {
+        at += 1u;
+    }
+    if (at != 8u)
+    {
+        return 0u;
+    }
+    *axis = number;
+    return 1u;
+}
+
+// A header holds only bytes 32 through 126 (Sect. 3.2)
+static unsigned int fits_card_text(const unsigned char *card)
+{
+    unsigned int bad = 0u;
+    for (unsigned int at = 0u; at < FITS_CARD; at += 1u)
+    {
+        bad |= ((card[at] < 32u) || (card[at] > 126u)) ? 1u : 0u;
+    }
+    return (bad == 0u) ? 1u : 0u;
+}
+
+// The first card names the unit: SIMPLE = T opens the primary, XTENSION every other (Sect. 4.4.1)
+static unsigned int fits_first_card(const unsigned char *card, unsigned int primary, FitsCards *cards)
+{
+    unsigned int simple = 0u;
+    if (primary != 0u)
+    {
+        cards->primary = 1u;
+        cards->image = 1u;
+        return (fits_named(card, "SIMPLE") && fits_valued(card) && fits_logical(card, &simple) && (simple != 0u)) ? 1u
+                                                                                                                  : 0u;
+    }
+    if (!fits_named(card, "XTENSION") || !fits_valued(card))
+    {
+        return 0u;
+    }
+    cards->image = fits_string_is(card, "IMAGE");
+    return 1u;
+}
+
+static unsigned int fits_axis_card(const unsigned char *card, long long axis, FitsCards *cards)
+{
+    long long size = 0LL;
+    // NAXISn come in the order of n, once each, and only up to NAXIS (Sect. 4.4.1)
+    if (!cards->has_naxis || (axis != (cards->axes_seen + 1LL)) || (axis > cards->naxis) ||
+        !fits_integer(card, &size) || (size < 0LL))
+    {
+        return 0u;
+    }
+    cards->axes_seen = axis;
+    if (axis <= (long long)ENGINE_ARRAY_RANK)
+    {
+        cards->sizes[axis - 1LL] = (unsigned long long)size;
+    }
+    if (axis == 1LL)
+    {
+        cards->first_size = (unsigned long long)size;
+        return 1u;
+    }
+    if (!fits_multiply(cards->rest, (unsigned long long)size, &cards->rest))
+    {
+        cards->overflow = 1u;
+    }
+    return 1u;
+}
+
+// One card after the first: 1 to go on, 2 at END, 0 where the header breaks the standard
+static unsigned int fits_card(const unsigned char *card, FitsCards *cards)
+{
+    long long axis = 0LL;
+    if (fits_named(card, "END"))
+    {
+        return 2u;
+    }
+    if (!fits_valued(card))
+    {
+        return 1u;
+    }
+    if (fits_named(card, "BITPIX"))
+    {
+        cards->has_bitpix = fits_integer(card, &cards->bitpix);
+        const long long bits = cards->bitpix;
+        return ((cards->has_bitpix != 0u) && ((bits == 8LL) || (bits == 16LL) || (bits == 32LL) || (bits == 64LL) ||
+                                              (bits == -32LL) || (bits == -64LL)))
+                   ? 1u
+                   : 0u;
+    }
+    if (fits_named(card, "NAXIS"))
+    {
+        cards->has_naxis = fits_integer(card, &cards->naxis);
+        return ((cards->has_naxis != 0u) && (cards->naxis >= 0LL) && (cards->naxis <= FITS_AXES_MAX)) ? 1u : 0u;
+    }
+    if (fits_axis_name(card, &axis))
+    {
+        return fits_axis_card(card, axis, cards);
+    }
+    if (fits_named(card, "PCOUNT"))
+    {
+        cards->has_pcount = fits_integer(card, &cards->pcount);
+        return ((cards->has_pcount != 0u) && (cards->pcount >= 0LL)) ? 1u : 0u;
+    }
+    if (fits_named(card, "GCOUNT"))
+    {
+        cards->has_gcount = fits_integer(card, &cards->gcount);
+        return ((cards->has_gcount != 0u) && (cards->gcount >= 0LL)) ? 1u : 0u;
+    }
+    if (fits_named(card, "GROUPS"))
+    {
+        return fits_logical(card, &cards->groups);
+    }
+    // A BZERO or BSCALE that is not an integer leaves the unit to elements the engine does not take, and the walk
+    // goes on
+    if (fits_named(card, "BZERO"))
+    {
+        cards->scaled |= fits_whole(card, &cards->zero) ? 0u : 1u;
+        return 1u;
+    }
+    if (fits_named(card, "BSCALE"))
+    {
+        cards->scaled |= fits_whole(card, &cards->scale) ? 0u : 1u;
+        return 1u;
+    }
+    return 1u;
+}
+
+static unsigned int fits_fetch(const FitsSource *source, unsigned long long offset, unsigned long long bytes,
+                               unsigned char *out)
+{
+    if ((offset > source->length) || (bytes > (source->length - offset)) ||
+        ((unsigned long long)(size_t)bytes != bytes))
+    {
+        return 0u;
+    }
+    if (bytes == 0ULL)
+    {
+        return 1u;
+    }
+    if (source->memory != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = source->memory + offset, .bytes = (size_t)bytes);
+        return 1u;
+    }
+    const EngineFileRange range = {source->path, offset, bytes, out};
+    const long long got = source->tools->read(&range);
+    return ((got >= 0LL) && ((unsigned long long)got == bytes)) ? 1u : 0u;
+}
+
+// The size of the unit's data from its header (Eq. 1, Eq. 2 and Eq. 4), the fill to the next block apart
+static unsigned int fits_data_bytes(const FitsCards *cards, unsigned long long *bytes)
+{
+    const unsigned int extension = (cards->primary == 0u) ? 1u : 0u;
+    if ((cards->has_bitpix == 0u) || (cards->has_naxis == 0u) || (cards->axes_seen != cards->naxis) ||
+        (cards->overflow != 0u) || ((extension != 0u) && ((cards->has_pcount == 0u) || (cards->has_gcount == 0u))))
+    {
+        return 0u;
+    }
+    // NAXIS 0 means no data follow the header (Sect. 4.4.1)
+    if (cards->naxis == 0LL)
+    {
+        *bytes = 0ULL;
+        return 1u;
+    }
+    // Random groups leave NAXIS1 at 0 and count the rest (Sect. 6). A primary array without groups has no PCOUNT or
+    // GCOUNT in its size (Eq. 1), and an extension has both (Eq. 2)
+    const unsigned int grouped = ((cards->primary != 0u) && (cards->groups != 0u) && (cards->first_size == 0ULL));
+    unsigned long long elements = 0ULL;
+    if (!fits_multiply((grouped != 0u) ? 1ULL : cards->first_size, cards->rest, &elements))
+    {
+        return 0u;
+    }
+    const unsigned int counted = ((extension != 0u) || (grouped != 0u)) ? 1u : 0u;
+    const unsigned long long element_bytes =
+        (unsigned long long)((cards->bitpix < 0LL) ? -cards->bitpix : cards->bitpix) / 8ULL;
+    const unsigned long long pcount = (counted != 0u) ? (unsigned long long)cards->pcount : 0ULL;
+    const unsigned long long gcount = (counted != 0u) ? (unsigned long long)cards->gcount : 1ULL;
+    unsigned long long groups_bytes = 0ULL;
+    if ((pcount > (FITS_BYTES_LIMIT - elements)) || !fits_multiply(element_bytes, gcount, &groups_bytes) ||
+        !fits_multiply(groups_bytes, pcount + elements, bytes))
+    {
+        return 0u;
+    }
+    return 1u;
+}
+
+// The unit whose header starts at `at`. 0 where no unit starts there: the file ends, or what follows is special
+// records (Sect. 3.5) or broken
+static unsigned int fits_unit(const FitsSource *source, unsigned long long at, FitsUnit *unit)
+{
+    const unsigned long long length = source->length;
+    unsigned char block[FITS_BLOCK];
+    FitsCards cards = fits_empty_cards;
+    unsigned long long place = at;
+    unsigned int state = 1u;
+    unsigned int first = 1u;
+    while (state == 1u)
+    {
+        if (!fits_fetch(source, place, FITS_BLOCK, block))
+        {
+            return 0u;
+        }
+        for (unsigned int card = 0u; (state == 1u) && (card < FITS_CARDS); card += 1u)
+        {
+            const unsigned char *const record = block + (card * FITS_CARD);
+            if (!fits_card_text(record))
+            {
+                return 0u;
+            }
+            state = (first != 0u) ? fits_first_card(record, (at == 0ULL) ? 1u : 0u, &cards) : fits_card(record, &cards);
+            first = 0u;
+        }
+        place += FITS_BLOCK;
+    }
+    unsigned long long data_bytes = 0ULL;
+    if ((state != 2u) || !fits_data_bytes(&cards, &data_bytes) || (data_bytes > (length - place)))
+    {
+        return 0u;
+    }
+    const unsigned long long fill = (FITS_BLOCK - (data_bytes % FITS_BLOCK)) % FITS_BLOCK;
+    unit->data_at = place;
+    unit->data_bytes = data_bytes;
+    // A last unit that lacks its fill still reads, and the walk stops at the end of the file
+    unit->next_at = (fill > (length - place - data_bytes)) ? length : (place + data_bytes + fill);
+    unit->cards = cards;
+    return 1u;
+}
+
+// The element the engine takes from the unit, with the bit each element flips. BZERO 32768 on 16 bits and -128 on 8
+// bits move the stored element by half its range. A flip of its top bit does that exactly (Sect. 4.4.2.5, Table 11).
+// Any other scaling the engine does not take
+static unsigned int fits_element(const FitsCards *cards, EngineArrayExtent *extent, unsigned int *flip)
+{
+    if ((cards->scaled != 0u) || (cards->scale != 1LL) || ((cards->bitpix != 8LL) && (cards->bitpix != 16LL)))
+    {
+        return 0u;
+    }
+    const unsigned int wide = (cards->bitpix == 16LL) ? 1u : 0u;
+    const long long half = (wide != 0u) ? 32768LL : -128LL;
+    if ((cards->zero != 0LL) && (cards->zero != half))
+    {
+        return 0u;
+    }
+    const unsigned int moved = (cards->zero != 0LL) ? 1u : 0u;
+    extent->element_bytes = (wide != 0u) ? 2u : 1u;
+    // 16-bit FITS integers are two's complement and 8-bit ones unsigned (Table 8), and the shift turns each
+    extent->element_type = ((wide != 0u) != (moved != 0u)) ? ENGINE_ELEMENT_SIGNED : ENGINE_ELEMENT_UNSIGNED;
+    *flip = (moved != 0u) ? 0x80u : 0u;
+    return 1u;
+}
+
+// The unit as an array: the last FITS axis first, as C order counts them, since NAXIS1 varies fastest (Sect. 3.3.2)
+static unsigned int fits_extent(const FitsUnit *unit, EngineArrayExtent *extent, unsigned int *flip)
+{
+    const FitsCards *const cards = &unit->cards;
+    if ((cards->image == 0u) || (cards->groups != 0u) || (unit->data_bytes == 0ULL) ||
+        (cards->naxis > (long long)ENGINE_ARRAY_RANK) || !fits_element(cards, extent, flip))
+    {
+        return 0u;
+    }
+    static const char letters[5] = {'\0', 'x', 'y', 'z', 't'};
+    extent->rank = (unsigned int)cards->naxis;
+    for (unsigned int axis = 0u; axis < ENGINE_ARRAY_RANK; axis += 1u)
+    {
+        const unsigned int named = extent->rank - axis;
+        extent->sizes[axis] = (axis < extent->rank) ? cards->sizes[named - 1u] : 0ULL;
+        extent->axes[axis] = ((axis < extent->rank) && (named <= 4u)) ? letters[named] : '\0';
+    }
+    return 1u;
+}
+
+// The member as a unit's place in the file: decimal digits only
+static unsigned int fits_member_place(const char *member, unsigned long long *place)
+{
+    unsigned long long number = 0ULL;
+    unsigned int at = 0u;
+    while (fits_digit((unsigned char)member[at]))
+    {
+        if (number > ((FITS_BYTES_LIMIT - 9ULL) / 10ULL))
+        {
+            return 0u;
+        }
+        number = (number * 10ULL) + (unsigned long long)(member[at] - '0');
+        at += 1u;
+    }
+    *place = number;
+    return ((at != 0u) && (member[at] == '\0')) ? 1u : 0u;
+}
+
+static unsigned int fits_resolve(const FitsSource *source, const char *member, FitsUnit *unit,
+                                 EngineArrayExtent *extent, unsigned int *flip, EngineError *error)
+{
+    unsigned long long wanted = 0ULL;
+    if (!FITS_CHECK((member == NULL) || fits_member_place(member, &wanted), member, error, ENGINE_ERROR_REQUEST))
+    {
+        return 0u;
+    }
+    unsigned long long at = 0ULL;
+    for (unsigned long long place = 0ULL; at < source->length; place += 1ULL)
+    {
+        FitsUnit found;
+        if (!FITS_CHECK(fits_unit(source, at, &found) != 0u, &found, error, ENGINE_ERROR_REQUEST))
+        {
+            return 0u;
+        }
+        const unsigned int readable = fits_extent(&found, extent, flip);
+        if ((member != NULL) && (place == wanted))
+        {
+            *unit = found;
+            return FITS_CHECK(readable != 0u, &found, error, ENGINE_ERROR_REQUEST) ? 1u : 0u;
+        }
+        if ((member == NULL) && (readable != 0u))
+        {
+            *unit = found;
+            return 1u;
+        }
+        at = found.next_at;
+    }
+    // no unit at the member's place, or none the engine reads
+    (void)FITS_CHECK(0, &at, error, ENGINE_ERROR_REQUEST);
+    return 0u;
+}
+
+static unsigned int fits_file_source(const char *path, const EngineIngestTools *tools, FitsSource *source,
+                                     EngineError *error)
+{
+    if (!FITS_CHECK((path != NULL) && (tools != NULL) && (tools->read != NULL) && (tools->size != NULL), tools, error,
+                    ENGINE_ERROR_REQUEST))
+    {
+        return 0u;
+    }
+    const long long size = tools->size(path);
+    if (!FITS_CHECK(size >= 0LL, path, error, ENGINE_ERROR_REQUEST))
+    {
+        return 0u;
+    }
+    source->tools = tools;
+    source->path = path;
+    source->memory = NULL;
+    source->length = (unsigned long long)size;
+    return 1u;
+}
+
+static unsigned int fits_same_extent(const EngineArrayExtent *found, const EngineArrayExtent *given)
+{
+    unsigned int same = (found->rank == given->rank) && (found->element_bytes == given->element_bytes) &&
+                        (found->element_type == given->element_type);
+    for (unsigned int axis = 0u; (same != 0u) && (axis < found->rank); axis += 1u)
+    {
+        same = (found->sizes[axis] == given->sizes[axis]) && (found->axes[axis] == given->axes[axis]);
+    }
+    return same;
+}
+
+// FITS stores the most significant byte first (Sect. 3.3.2), and the engine takes the least significant first. The
+// top bit of the element flips where BZERO moves it by half its range. `to_file` 1 turns elements into the file's
+// words, and 0 the file's words into elements
+static void fits_turn(unsigned char *bytes, unsigned long long total, unsigned int element_bytes, unsigned int flip,
+                      unsigned int to_file)
+{
+    if (element_bytes == 1u)
+    {
+        for (unsigned long long at = 0ULL; (flip != 0u) && (at < total); at += 1ULL)
+        {
+            bytes[at] = (unsigned char)(bytes[at] ^ flip);
+        }
+        return;
+    }
+    for (unsigned long long at = 0ULL; at < total; at += 2ULL)
+    {
+        const unsigned char first = bytes[at];
+        const unsigned char second = bytes[at + 1ULL];
+        bytes[at] = (unsigned char)((to_file != 0u) ? (second ^ flip) : second);
+        bytes[at + 1ULL] = (unsigned char)((to_file != 0u) ? first : (first ^ flip));
+    }
+}
+
+static void fits_side_release(EngineSideBytes *side)
+{
+    platform_cell_released(side->pixel_at, platform_place_g_program_owner);
+    platform_cell_released(side->pixel_stored, platform_place_g_program_owner);
+    platform_cell_released(side->byte_start, platform_place_g_program_owner);
+    platform_cell_released(side->bytes, platform_place_g_program_owner);
+    platform_cell_released(side->name_start, platform_place_g_program_owner);
+    platform_cell_released(side->names, platform_place_g_program_owner);
+    platform_cell_released(side->member_crc, platform_place_g_program_owner);
+    platform_cell_released(side->member_bytes, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+}
+
+// The side bytes of the file: one leaf, the file less the image's data. Its other units stay in them whole, since a
+// crystal holds one image. `stored` is the image's data as the file keeps it, before the turn. The file's CRC-32 runs
+// over the bytes before it, it and the bytes after it in turn
+static unsigned int fits_side_fill(const FitsSource *source, const FitsUnit *unit, const unsigned char *stored,
+                                   EngineSideBytes *side, EngineError *error)
+{
+    const unsigned long long after_at = unit->data_at + unit->data_bytes;
+    const unsigned long long kept = source->length - unit->data_bytes;
+    const char *name = source->path;
+    for (const char *at = source->path; *at != '\0'; at += 1)
+    {
+        name = ((*at == '/') || (*at == '\\')) ? (at + 1) : name;
+    }
+    unsigned long long name_length = 0ULL;
+    while (name[name_length] != '\0')
+    {
+        name_length += 1ULL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
+    side->pixel_at =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->pixel_stored =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->byte_start =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->bytes = (unsigned char *)(((unsigned long long)(size_t)kept == kept)
+                                        ? platform_cell_taken((size_t)kept + 1u, platform_place_g_program_owner, 0)
+                                        : NULL);
+    side->name_start =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->names = (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, 0);
+    side->member_crc =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    side->member_bytes =
+        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    if (!FITS_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
+                        (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
+                        (side->member_crc != NULL) && (side->member_bytes != NULL),
+                    side, error, ENGINE_ERROR_RESOURCE))
+    {
+        fits_side_release(side);
+        return 0u;
+    }
+    if (!FITS_CHECK(fits_fetch(source, 0ULL, unit->data_at, side->bytes) &&
+                        fits_fetch(source, after_at, source->length - after_at, side->bytes + unit->data_at),
+                    side, error, ENGINE_ERROR_RESOURCE))
+    {
+        fits_side_release(side);
+        return 0u;
+    }
+    unsigned long long crc = zip_crc32_continue(0ULL, side->bytes, unit->data_at);
+    crc = zip_crc32_continue(crc, stored, unit->data_bytes);
+    crc = zip_crc32_continue(crc, side->bytes + unit->data_at, kept - unit->data_at);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->names, .src = name, .bytes = (size_t)name_length);
+    side->pixel_at[0] = unit->data_at;
+    side->byte_start[1] = kept;
+    side->name_start[1] = name_length;
+    side->member_crc[0] = crc;
+    side->member_bytes[0] = source->length;
+    side->leaves = 1ULL;
+    return 1u;
+}
+
+long fits_describe(const EngineDescribeRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL) || (request->extent == NULL))
+    {
+        return -1L;
+    }
+    FitsSource source;
+    FitsUnit unit;
+    EngineArrayExtent extent;
+    unsigned int flip = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    if (!fits_file_source(request->path, request->tools, &source, request->error) ||
+        !fits_resolve(&source, request->member, &unit, &extent, &flip, request->error))
+    {
+        return -1L;
+    }
+    *request->extent = extent;
+    return 0L;
+}
+
+long long fits_read(const EngineArrayRead *request)
+{
+    if ((request == NULL) || (request->error == NULL) || (request->extent == NULL))
+    {
+        return -1LL;
+    }
+    FitsSource source;
+    FitsUnit unit;
+    EngineArrayExtent extent;
+    unsigned int flip = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    if (!fits_file_source(request->path, request->tools, &source, request->error) ||
+        !fits_resolve(&source, request->member, &unit, &extent, &flip, request->error))
+    {
+        return -1LL;
+    }
+    unsigned long long row_bytes = extent.element_bytes;
+    unsigned int sized = 1u;
+    for (unsigned int axis = 1u; axis < extent.rank; axis += 1u)
+    {
+        sized &= fits_multiply(row_bytes, extent.sizes[axis], &row_bytes);
+    }
+    const unsigned int agrees = sized && fits_same_extent(&extent, request->extent) &&
+                                (request->first <= request->end) && (request->end <= extent.sizes[0]);
+    const unsigned long long count = (agrees != 0u) ? (request->end - request->first) : 0ULL;
+    unsigned long long wanted = 0ULL;
+    // the side bytes hold the file less the whole image. A read that takes them thus takes the whole image
+    const unsigned int whole = (request->first == 0ULL) && (request->end == extent.sizes[0]);
+    if (!FITS_CHECK((agrees != 0u) && fits_multiply(count, row_bytes, &wanted) && (wanted <= request->out_capacity) &&
+                        ((request->side == NULL) || (whole != 0u)),
+                    request, request->error, ENGINE_ERROR_REQUEST))
+    {
+        return -1LL;
+    }
+    unsigned char *const out = request->out;
+    if (!FITS_CHECK(fits_fetch(&source, unit.data_at + (request->first * row_bytes), wanted, out) != 0u, out,
+                    request->error, ENGINE_ERROR_RESOURCE))
+    {
+        return -1LL;
+    }
+    if ((request->side != NULL) && !fits_side_fill(&source, &unit, out, request->side, request->error))
+    {
+        return -1LL;
+    }
+    fits_turn(out, wanted, extent.element_bytes, flip, 0u);
+    return (long long)wanted;
+}
+
+long long fits_member_write(const EngineSideBytes *side, unsigned long long leaf, const unsigned char *pixels,
+                            unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
+                            EngineError *error)
+{
+    if (!FITS_CHECK((side != NULL) && (out != NULL) && (pixels != NULL) && (leaf < side->leaves), side, error,
+                    ENGINE_ERROR_REQUEST))
+    {
+        return -1LL;
+    }
+    const unsigned long long start = side->byte_start[leaf];
+    const unsigned long long kept = side->byte_start[leaf + 1ULL] - start;
+    const unsigned long long before = side->pixel_at[leaf];
+    const unsigned long long whole = side->member_bytes[leaf];
+    if (!FITS_CHECK((before <= kept) && (pixel_bytes <= whole) && ((kept + pixel_bytes) == whole) &&
+                        (whole <= capacity),
+                    side, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1LL;
+    }
+    const unsigned char *const bytes = side->bytes + start;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = bytes, .bytes = (size_t)before);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before, .src = pixels, .bytes = (size_t)pixel_bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + before + pixel_bytes, .src = bytes + before,
+               .bytes = (size_t)(kept - before));
+    // The walk of the rebuilt file gives its units again, from the headers in the side bytes. The image's data must
+    // start where the read found it and be as many bytes as the elements, and its element gives the turn back
+    const FitsSource rebuilt = {NULL, NULL, out, whole};
+    FitsUnit unit;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &unit, .bytes = sizeof(unit), .val = 0);
+    unsigned long long at = 0ULL;
+    unsigned int walked = 0u;
+    while ((walked == 0u) && (at < before) && fits_unit(&rebuilt, at, &unit))
+    {
+        walked = (unit.data_at == before) ? 1u : 0u;
+        at = unit.next_at;
+    }
+    EngineArrayExtent extent;
+    unsigned int flip = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    if (!FITS_CHECK((walked != 0u) && (unit.data_bytes == pixel_bytes) && fits_extent(&unit, &extent, &flip), out,
+                    error, ENGINE_ERROR_LOGIC))
+    {
+        return -1LL;
+    }
+    fits_turn(out + before, pixel_bytes, extent.element_bytes, flip, 1u);
+    return (long long)whole;
+}
