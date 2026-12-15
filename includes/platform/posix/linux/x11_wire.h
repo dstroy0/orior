@@ -163,12 +163,14 @@ typedef struct
 } X11Screen;
 
 // One event, decoded. `code` has the top bit taken off. The fields that the code of the event does not carry are 0.
+// `time` is the time of the server in milliseconds, for a key, a button and the pointer.
 // `record` points at the whole record of the event, `record_length` bytes. For a generic event, `body` points at the
 // bytes after the first 32 of the record, `body_length` of them [BORROWS: valid until the next call on the connection]
 typedef struct
 {
     unsigned int code;
     unsigned int detail;
+    embed_u32 time;
     X11Id window;
     X11Id atom;
     int root_x;

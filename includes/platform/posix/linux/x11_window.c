@@ -141,6 +141,14 @@ struct GuiSystem
 #define SYSTEM_XK_KP_ENTER 0xff8du
 #define SYSTEM_XK_F1 0xffbeu
 #define SYSTEM_XK_F12 0xffc9u
+#define SYSTEM_XK_SHIFT_L 0xffe1u
+#define SYSTEM_XK_SHIFT_R 0xffe2u
+#define SYSTEM_XK_CONTROL_L 0xffe3u
+#define SYSTEM_XK_CONTROL_R 0xffe4u
+#define SYSTEM_XK_META_L 0xffe7u
+#define SYSTEM_XK_META_R 0xffe8u
+#define SYSTEM_XK_ALT_L 0xffe9u
+#define SYSTEM_XK_ALT_R 0xffeau
 #define SYSTEM_XK_DELETE 0xffffu
 
 static GuiSystem s_systems[SYSTEM_WINDOWS];
@@ -167,6 +175,9 @@ typedef struct
     unsigned int hit;
     X11Id src;
     X11Id dst;
+    embed_u32 key;
+    VerbaLinea *line;
+    int repeat;
     const X11Event *event;
     const CliWindowPosition *place;
     const char *title;
@@ -600,9 +611,9 @@ EMBED_INLINE unsigned int system_mods(const SystemX11Ctx *args)
            ((args->state & X11_MOD1_MASK) ? GUI_MOD_ALT : 0u);
 }
 
-// a key press given to the window. A key that has a name in the editor of the page goes as that key, after
-// the modifier keys down. A typed character goes as text where the key maps to one and the control key is not down
-EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
+// The name of the keysym `key` as the editor of the page names a key, put on `line`. The answer is 1, or 0 for a key
+// that has no name
+EMBED_INLINE int system_key_named(const SystemX11Ctx *args)
 {
     static const struct
     {
@@ -614,6 +625,88 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
                    {SYSTEM_XK_DELETE, "Delete"},  {SYSTEM_XK_RETURN, "Enter"},       {SYSTEM_XK_KP_ENTER, "Enter"},
                    {SYSTEM_XK_TAB, "Tab"},        {SYSTEM_XK_ISO_LEFT_TAB, "Tab"},   {SYSTEM_XK_ESCAPE, "Escape"},
                    {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"}};
+    const embed_u32 key = args->key;
+    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    {
+        if (s_named[at].key == key)
+        {
+            mmgr_line_put(args->line, s_named[at].name);
+            return 1;
+        }
+    }
+    if ((key >= SYSTEM_XK_F1) && (key <= SYSTEM_XK_F12))
+    {
+        mmgr_line_ch(args->line, 'F');
+        mmgr_line_decimal(args->line, (unsigned long long)(key - SYSTEM_XK_F1) + 1ULL, 1u);
+        return 1;
+    }
+    if (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) || ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z)))
+    {
+        // a character's key goes by its capital
+        mmgr_line_ch(args->line,
+                     (char)(((key >= SYSTEM_XK_A) ? (key - SYSTEM_XK_A) : (key - SYSTEM_XK_UPPER_A)) + 'A'));
+        return 1;
+    }
+    if ((key >= SYSTEM_XK_0) && (key <= SYSTEM_XK_9))
+    {
+        mmgr_line_ch(args->line, (char)((key - SYSTEM_XK_0) + '0'));
+        return 1;
+    }
+    if ((key < 0x80u) && (key > SYSTEM_XK_SPACE))
+    {
+        // a punctuation key goes by its own character
+        mmgr_line_ch(args->line, (char)key);
+        return 1;
+    }
+    return 0;
+}
+
+// The key of `event` pressed, `repeat` as given, or let go, given to the window by its bare name. The name comes from
+// the keysym of the key with no modifier down. Thus a press and its release have one name. A modifier key goes as
+// `Shift`, `Control` or `Alt`. A key that has no name goes nowhere
+EMBED_INLINE void system_key_moved(const SystemX11Ctx *args)
+{
+    char text[32];
+    embed_u32 key = X11_NO_SYMBOL;
+    (void)x11_key_lookup(args->system->display, args->event->detail, 0u, &key, text, sizeof(text) - 1u);
+    char own[32];
+    VerbaLinea named = {own, sizeof(own), 0ULL};
+    int has_name = 1;
+    if ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R))
+    {
+        mmgr_line_put(&named, "Shift");
+    }
+    else if ((key == SYSTEM_XK_CONTROL_L) || (key == SYSTEM_XK_CONTROL_R))
+    {
+        mmgr_line_put(&named, "Control");
+    }
+    else if ((key == SYSTEM_XK_ALT_L) || (key == SYSTEM_XK_ALT_R) || (key == SYSTEM_XK_META_L) ||
+             (key == SYSTEM_XK_META_R))
+    {
+        mmgr_line_put(&named, "Alt");
+    }
+    else
+    {
+        has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
+    }
+    if (!has_name || (mmgr_line_finish(&named) == 0ULL))
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
+    // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
+    const GuiInput *const input = (args->event->code == X11_KEY_PRESS)
+                                      ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
+                                      : GUI_KEY_RELEASED_INPUT(own, mods);
+    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
+}
+
+// A key press given to the window, first by its bare name. A key that has a name in the editor of the page then goes
+// as that key, after the modifier keys down. A typed character goes as text where the key maps to one and the control
+// key is not down
+EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
+{
+    EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = args->event, .repeat = args->repeat);
     char text[32];
     embed_u32 key = X11_NO_SYMBOL;
     const unsigned int wrote =
@@ -621,39 +714,7 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
     char own[32];
     VerbaLinea named = {own, sizeof(own), 0ULL};
-    int has_name = 0;
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
-    {
-        if (s_named[at].key == key)
-        {
-            mmgr_line_put(&named, s_named[at].name);
-            has_name = 1;
-        }
-    }
-    if (!has_name && (key >= SYSTEM_XK_F1) && (key <= SYSTEM_XK_F12))
-    {
-        mmgr_line_ch(&named, 'F');
-        mmgr_line_decimal(&named, (unsigned long long)(key - SYSTEM_XK_F1) + 1ULL, 1u);
-        has_name = 1;
-    }
-    if (!has_name &&
-        (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) || ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z))))
-    {
-        // a character's key goes by its capital
-        mmgr_line_ch(&named, (char)(((key >= SYSTEM_XK_A) ? (key - SYSTEM_XK_A) : (key - SYSTEM_XK_UPPER_A)) + 'A'));
-        has_name = 1;
-    }
-    if (!has_name && (key >= SYSTEM_XK_0) && (key <= SYSTEM_XK_9))
-    {
-        mmgr_line_ch(&named, (char)((key - SYSTEM_XK_0) + '0'));
-        has_name = 1;
-    }
-    if (!has_name && (key < 0x80u) && (key > SYSTEM_XK_SPACE))
-    {
-        // a punctuation key goes by its own character
-        mmgr_line_ch(&named, (char)key);
-        has_name = 1;
-    }
+    const int has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
     if (has_name && (mmgr_line_finish(&named) != 0ULL))
     {
         char whole[48];
@@ -869,7 +930,7 @@ static void system_event(const SystemX11Ctx *args)
     // a window owned shares this one's connection and its events come through its loop
     if ((args->system->owned != NULL) && (event->window == args->system->owned->window))
     {
-        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system->owned, .event = event);
+        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system->owned, .event = event, .repeat = args->repeat);
         return;
     }
     if ((args->system->settings_owner != X11_NONE) && (event->window == args->system->settings_owner))
@@ -938,7 +999,10 @@ static void system_event(const SystemX11Ctx *args)
         }
         break;
     case X11_KEY_PRESS:
-        EMBED_CALL(system_key_press, SystemX11Ctx, .system = args->system, .event = event);
+        EMBED_CALL(system_key_press, SystemX11Ctx, .system = args->system, .event = event, .repeat = args->repeat);
+        break;
+    case X11_KEY_RELEASE:
+        EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = event);
         break;
     case X11_FOCUS_OUT:
         args->system->focused = 0;
@@ -1265,21 +1329,52 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     return system;
 }
 
+// The events that wait on the display, each given to the window. X11 sends a key that it repeats as a release and a
+// press at one time. Thus a release waits for the event after it. Where that event is a press of the same key at the
+// same time, the two are one press with its repeat. Else the release goes first, and the event after it.
+//
+// A release that waits at the end goes last. The wait keeps the fields of the release, and no key event reads its
+// record
+static void system_events_taken(const SystemX11Ctx *args)
+{
+    X11Event held = {0u};
+    int holding = 0;
+    while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
+    {
+        X11Event event;
+        if (!x11_wire_next(args->system->display, &event))
+        {
+            break;
+        }
+        const int repeat = holding && (event.code == X11_KEY_PRESS) && (event.detail == held.detail) &&
+                           (event.time == held.time) && (event.window == held.window);
+        if (holding && !repeat)
+        {
+            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &held);
+        }
+        holding = (event.code == X11_KEY_RELEASE);
+        if (holding)
+        {
+            held = event;
+        }
+        else
+        {
+            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event, .repeat = repeat);
+        }
+    }
+    if (holding && !args->system->closed)
+    {
+        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &held);
+    }
+}
+
 void gui_system_run(const GuiSystemCfg *args)
 {
     KernelWait waited[2] = {{x11_wire_descriptor(args->system->display), KERNEL_POLLIN, 0},
                             {args->system->wake_pipe[0], KERNEL_POLLIN, 0}};
     while (!args->system->closed)
     {
-        while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
-        {
-            X11Event event;
-            if (!x11_wire_next(args->system->display, &event))
-            {
-                break;
-            }
-            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event);
-        }
+        EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
         if (args->system->closed)
         {
             break;
@@ -1304,15 +1399,7 @@ void gui_system_run(const GuiSystemCfg *args)
 
 void gui_system_pumped(const GuiSystemCfg *args)
 {
-    while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
-    {
-        X11Event event;
-        if (!x11_wire_next(args->system->display, &event))
-        {
-            break;
-        }
-        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event);
-    }
+    EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
 }
 
 void *gui_system_native(const GuiSystemPositionCfg *args)

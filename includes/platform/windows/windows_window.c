@@ -125,6 +125,7 @@ typedef struct
     const GuiSystem *system_read;
     WPARAM key;
     int down;
+    int repeat;
     char *name;
     unsigned long long capacity;
     WPARAM unit;
@@ -603,6 +604,36 @@ EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
                .input = GUI_KEY_INPUT(named));
 }
 
+// A key pressed, `down` 1, or let go, `down` 0, given to the window by the bare name of the key. A modifier key goes
+// as `Shift`, `Control` or `Alt`. A key that has no name goes nowhere. `repeat` is 1 for a press that the system sends
+// again while the key stays down
+EMBED_INLINE void system_key_moved(const SystemWindowsCtx *args)
+{
+    char own[32];
+    const char *bare = own;
+    if ((args->key == VK_SHIFT) || (args->key == VK_LSHIFT) || (args->key == VK_RSHIFT))
+    {
+        bare = "Shift";
+    }
+    else if ((args->key == VK_CONTROL) || (args->key == VK_LCONTROL) || (args->key == VK_RCONTROL))
+    {
+        bare = "Control";
+    }
+    else if ((args->key == VK_MENU) || (args->key == VK_LMENU) || (args->key == VK_RMENU))
+    {
+        bare = "Alt";
+    }
+    else if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own, .capacity = sizeof(own)))
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
+    // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
+    const GuiInput *const input = args->down ? GUI_KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat)
+                                             : GUI_KEY_RELEASED_INPUT(bare, mods);
+    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
+}
+
 // a typed character that the window gets as UTF-8, with a surrogate pair joined across its two messages. A control
 // character, and a character typed with the control key down, are keys and not text
 EMBED_INLINE void system_char_type(const SystemWindowsCtx *args)
@@ -1067,6 +1098,10 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             return DefWindowProcW(window, message, pixel_width, low);
         }
+        // Bit 30 of the message is the state of the key before it. A key down already is a press that the system
+        // sends again. Explicit cast reads the bits of the message with no sign
+        EMBED_CALL(system_key_moved, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 1,
+                   .repeat = ((((unsigned long long)low) >> 30u) & 1ULL) != 0ULL);
         if (!EMBED_CALL(system_modifier_key, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 1))
         {
             EMBED_CALL(system_key_press, SystemWindowsCtx, .system = system, .key = pixel_width);
@@ -1075,6 +1110,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
     case WM_KEYUP:
     case WM_SYSKEYUP:
         (void)EMBED_CALL(system_modifier_key, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 0);
+        EMBED_CALL(system_key_moved, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 0);
         return 0;
     case WM_CHAR:
         EMBED_CALL(system_char_type, SystemWindowsCtx, .system = system, .unit = pixel_width);

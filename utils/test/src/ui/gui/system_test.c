@@ -35,6 +35,11 @@ typedef struct
     unsigned int sized;
     unsigned int motions;
     unsigned int closings;
+    unsigned int presses;
+    unsigned int repeats;
+    unsigned int releases;
+    char pressed[32];
+    char released[32];
 } Transferred;
 
 static void transferred_sized(const GuiEachWidthHeightScaleCfg *args)
@@ -53,6 +58,21 @@ static void transferred_input(const GuiEachInputCfg *args)
     {
         transferred->keys += 1u;
         VerbaLinea line = {transferred->key, sizeof(transferred->key), 0ULL};
+        mmgr_line_put(&line, args->input->name);
+        (void)mmgr_line_finish(&line);
+    }
+    else if (args->input->type == GUI_INPUT_KEY_PRESSED)
+    {
+        transferred->presses += 1u;
+        transferred->repeats += args->input->repeat;
+        VerbaLinea line = {transferred->pressed, sizeof(transferred->pressed), 0ULL};
+        mmgr_line_put(&line, args->input->name);
+        (void)mmgr_line_finish(&line);
+    }
+    else if (args->input->type == GUI_INPUT_KEY_RELEASED)
+    {
+        transferred->releases += 1u;
+        VerbaLinea line = {transferred->released, sizeof(transferred->released), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
@@ -228,6 +248,27 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     cli_check(transferred.closings == 1u, "Alt+F4 asks the window to close");
     cli_check(transferred.keys == 5u, "and is passed on as no key");
+
+    // A key that stays down comes as its press, then as a press again with its repeat, as bit 30 tells. Its release
+    // comes by its bare name
+    const unsigned int presses_before = transferred.presses;
+    const unsigned int releases_before = transferred.releases;
+    PostMessageW(window, WM_KEYDOWN, VK_LEFT, 0);
+    PostMessageW(window, WM_KEYDOWN, VK_LEFT, (LPARAM)1 << 30);
+    PostMessageW(window, WM_KEYUP, VK_LEFT, ((LPARAM)1 << 30) | ((LPARAM)1 << 31));
+    EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+    cli_check((transferred.presses == (presses_before + 2u)) && (transferred.repeats == 1u) &&
+                  same(transferred.pressed, "Left"),
+              "a key that stays down comes as its press, then as one press with its repeat");
+    cli_check((transferred.releases == (releases_before + 1u)) && same(transferred.released, "Left"),
+              "its release comes by its bare name");
+    PostMessageW(window, WM_KEYDOWN, VK_CONTROL, 0);
+    PostMessageW(window, WM_KEYDOWN, 'A', 0);
+    PostMessageW(window, WM_KEYUP, 'A', 0);
+    PostMessageW(window, WM_KEYUP, VK_CONTROL, 0);
+    EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+    cli_check(same(transferred.released, "Control") && (transferred.presses == (presses_before + 4u)),
+              "a modifier key comes as a key by its bare name, and a key with control down comes as its bare name");
 
     PostMessageW(window, WM_LBUTTONDOWN, 0, (60 << 16) | 50);
     PostMessageW(window, WM_LBUTTONUP, 0, (60 << 16) | 50);

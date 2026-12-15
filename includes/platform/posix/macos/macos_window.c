@@ -76,6 +76,14 @@ extern id const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
 #define SYSTEM_KEY_RIGHT 0x7cu
 #define SYSTEM_KEY_DOWN 0x7du
 #define SYSTEM_KEY_UP 0x7eu
+#define SYSTEM_KEY_COMMAND_RIGHT 0x36u
+#define SYSTEM_KEY_COMMAND 0x37u
+#define SYSTEM_KEY_SHIFT 0x38u
+#define SYSTEM_KEY_OPTION 0x3au
+#define SYSTEM_KEY_CONTROL 0x3bu
+#define SYSTEM_KEY_SHIFT_RIGHT 0x3cu
+#define SYSTEM_KEY_OPTION_RIGHT 0x3du
+#define SYSTEM_KEY_CONTROL_RIGHT 0x3eu
 // the characters of the function keys that AppKit gives, outside the text that a user types
 #define SYSTEM_FUNCTION_FIRST 0xf700u
 #define SYSTEM_FUNCTION_LAST 0xf8ffu
@@ -154,6 +162,8 @@ typedef struct
     id event;
     unsigned int hit;
     int down;
+    int repeat;
+    VerbaLinea *line;
     const GuiInput *input;
     GuiRect part;
 } SystemMacCtx;
@@ -528,11 +538,10 @@ static void system_view_cursor_rects(id self, SEL command)
                                                   system_rect(self, "bounds"), s_blank_cursor);
 }
 
-// a key press given to the window. A key that has a name in the editor goes as that key, after the modifier keys
-// down. A typed character goes as text where the key gives one and Mod is not down
-static void system_view_key(id self, SEL command, id event)
+// The name of the key of `event` as the editor names a key, put on `line`. A key with no name of its own goes by the
+// first character of `object`, the characters of the key. The answer is 1, or 0 for a key that has no name
+EMBED_INLINE int system_key_named(const SystemMacCtx *args)
 {
-    (void)command;
     static const struct
     {
         unsigned short code;
@@ -557,45 +566,88 @@ static void system_view_key(id self, SEL command, id event)
     // the key codes of F1 to F12, in order
     static const unsigned short s_functions[12] = {0x7au, 0x78u, 0x63u, 0x76u, 0x60u, 0x61u,
                                                    0x62u, 0x64u, 0x65u, 0x6du, 0x67u, 0x6fu};
+    const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(args->event, system_selector("keyCode"));
+    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    {
+        if (s_named[at].code == code)
+        {
+            mmgr_line_put(args->line, s_named[at].name);
+            return 1;
+        }
+    }
+    for (unsigned int at = 0u; at < 12u; at += 1u)
+    {
+        if (s_functions[at] == code)
+        {
+            mmgr_line_ch(args->line, 'F');
+            mmgr_line_decimal(args->line, (unsigned long long)at + 1ULL, 1u);
+            return 1;
+        }
+    }
+    const id plain = args->object;
+    const unsigned short first = ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
+                                     ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(
+                                           plain, system_selector("characterAtIndex:"), 0UL)
+                                     : 0u;
+    if ((first > 0x20u) && (first < 0x7fu))
+    {
+        // a character's key goes by its capital, and a digit or a punctuation key by its own character
+        mmgr_line_ch(args->line, (char)(((first >= 'a') && (first <= 'z')) ? (first - 'a' + 'A') : first));
+        return 1;
+    }
+    return 0;
+}
+
+// The key of `event` pressed, `down` 1, or let go, `down` 0, given to the window of `system` by its bare name.
+// The name comes from the character of the key with no modifier down. Thus a press and its release have one name.
+// AppKit before macOS 10.15 has no call for that character, and there the character with no modifier but the shift
+// key names the key. `repeat` is 1 for a press that the system sends again while the key stays down
+EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
+{
+    const id event = args->event;
+    id plain = NULL;
+    if (((BOOL (*)(id, SEL, SEL))objc_msgSend)(event, system_selector("respondsToSelector:"),
+                                               system_selector("charactersByApplyingModifiers:")))
+    {
+        plain = ((id (*)(id, SEL, unsigned long))objc_msgSend)(
+            event, system_selector("charactersByApplyingModifiers:"), 0UL);
+    }
+    else
+    {
+        plain = system_send(event, "charactersIgnoringModifiers");
+    }
+    char own[32];
+    VerbaLinea named = {own, sizeof(own), 0ULL};
+    if (!EMBED_CALL(system_key_named, SystemMacCtx, .event = event, .object = plain, .line = &named) ||
+        (mmgr_line_finish(&named) == 0ULL))
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
+    const GuiInput *const input = args->down ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
+                                             : GUI_KEY_RELEASED_INPUT(own, mods);
+    EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = args->system);
+}
+
+// A key press given to the window, first by its bare name. A key that has a name in the editor then goes as that key,
+// after the modifier keys down. A typed character goes as text where the key gives one and Mod is not down
+static void system_view_key(id self, SEL command, id event)
+{
+    (void)command;
     GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
-    const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(event, system_selector("keyCode"));
+    EMBED_CALL(system_key_moved, SystemMacCtx, .system = system, .event = event, .down = 1,
+               .repeat = system_bool(event, "isARepeat") ? 1 : 0);
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     char own[32];
     VerbaLinea named = {own, sizeof(own), 0ULL};
-    int has_name = 0;
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
-    {
-        if (s_named[at].code == code)
-        {
-            mmgr_line_put(&named, s_named[at].name);
-            has_name = 1;
-        }
-    }
-    for (unsigned int at = 0u; !has_name && (at < 12u); at += 1u)
-    {
-        if (s_functions[at] == code)
-        {
-            mmgr_line_ch(&named, 'F');
-            mmgr_line_decimal(&named, (unsigned long long)at + 1ULL, 1u);
-            has_name = 1;
-        }
-    }
     // The key's own character, with no modifier but the shift key, as X11 reads a key's symbol
-    const id plain = system_send(event, "charactersIgnoringModifiers");
-    const unsigned short first = ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
-                                     ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(
-                                           plain, system_selector("characterAtIndex:"), 0UL)
-                                     : 0u;
-    if (!has_name && (first > 0x20u) && (first < 0x7fu))
-    {
-        // a character's key goes by its capital, and a digit or a punctuation key by its own character
-        mmgr_line_ch(&named, (char)(((first >= 'a') && (first <= 'z')) ? (first - 'a' + 'A') : first));
-        has_name = 1;
-    }
+    const int has_name = EMBED_CALL(system_key_named, SystemMacCtx, .event = event,
+                                    .object = system_send(event, "charactersIgnoringModifiers"), .line = &named);
     if (has_name && (mmgr_line_finish(&named) != 0ULL))
     {
         char whole[48];
@@ -624,7 +676,63 @@ static void system_view_key(id self, SEL command, id event)
     }
 }
 
-// a key let go, or a change of a modifier key alone: the window reads neither
+// a key let go, given to the window by its bare name
+static void system_view_key_up(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        EMBED_CALL(system_key_moved, SystemMacCtx, .system = system, .event = event, .down = 0);
+    }
+}
+
+// A modifier key pressed or let go, given to the window as `Shift`, `Control` or `Alt`. The command key goes as
+// `Control`, as Mod is both. AppKit tells only that the flags changed. Thus the flag of the key, as it is now, tells
+// whether the key went down or up
+static void system_view_flags(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(event, system_selector("keyCode"));
+    const char *name = NULL;
+    unsigned long flag = 0UL;
+    if ((code == SYSTEM_KEY_SHIFT) || (code == SYSTEM_KEY_SHIFT_RIGHT))
+    {
+        name = "Shift";
+        flag = SYSTEM_FLAG_SHIFT;
+    }
+    else if ((code == SYSTEM_KEY_CONTROL) || (code == SYSTEM_KEY_CONTROL_RIGHT))
+    {
+        name = "Control";
+        flag = SYSTEM_FLAG_CONTROL;
+    }
+    else if ((code == SYSTEM_KEY_COMMAND) || (code == SYSTEM_KEY_COMMAND_RIGHT))
+    {
+        name = "Control";
+        flag = SYSTEM_FLAG_COMMAND;
+    }
+    else if ((code == SYSTEM_KEY_OPTION) || (code == SYSTEM_KEY_OPTION_RIGHT))
+    {
+        name = "Alt";
+        flag = SYSTEM_FLAG_OPTION;
+    }
+    else
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    const GuiInput *const input = ((system_unsigned(event, "modifierFlags") & flag) != 0UL)
+                                      ? GUI_KEY_PRESSED_INPUT(name, mods, 0u)
+                                      : GUI_KEY_RELEASED_INPUT(name, mods);
+    EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = system);
+}
+
+// an event that the window reads no part of
 static void system_view_nothing(id self, SEL command, id event)
 {
     (void)self;
@@ -992,8 +1100,8 @@ static void system_begin(void)
     system_method(s_view_class, "drawRect:", (IMP)system_view_draw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}");
     system_method(s_view_class, "resetCursorRects", (IMP)system_view_cursor_rects, "v@:");
     system_method(s_view_class, "keyDown:", (IMP)system_view_key, "v@:@");
-    system_method(s_view_class, "keyUp:", (IMP)system_view_nothing, "v@:@");
-    system_method(s_view_class, "flagsChanged:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "keyUp:", (IMP)system_view_key_up, "v@:@");
+    system_method(s_view_class, "flagsChanged:", (IMP)system_view_flags, "v@:@");
     system_method(s_view_class, "mouseDown:", (IMP)system_view_left_down, "v@:@");
     system_method(s_view_class, "mouseDragged:", (IMP)system_view_left_dragged, "v@:@");
     system_method(s_view_class, "mouseUp:", (IMP)system_view_left_up, "v@:@");

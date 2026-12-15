@@ -479,6 +479,7 @@ static void x11_event_decoded(const unsigned char *record, unsigned int bytes, X
     case X11_MOTION_NOTIFY:
     case X11_ENTER_NOTIFY:
     case X11_LEAVE_NOTIFY:
+        event->time = x11_u32(record + 4);
         event->window = x11_u32(record + 12);
         event->root_x = x11_i16(record + 20);
         event->root_y = x11_i16(record + 22);

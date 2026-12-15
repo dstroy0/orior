@@ -44,6 +44,13 @@ int program_main(int word_count, char **words)
               "the wheel carries its turn in units, a part of a notch retained");
     const GuiInput *const key = GUI_KEY_INPUT("Mod+Left");
     cli_check((key->type == GUI_INPUT_KEY) && (key->name != NULL) && (key->name[0] == 'M'), "a key carries its name");
+    const GuiInput *const pressed = GUI_KEY_PRESSED_INPUT("Left", GUI_MOD_SHIFT, 1u);
+    cli_check((pressed->type == GUI_INPUT_KEY_PRESSED) && (pressed->name[0] == 'L') &&
+                  (pressed->mods == GUI_MOD_SHIFT) && (pressed->repeat == 1u),
+              "a key pressed carries its bare name, its modifiers and its repeat");
+    const GuiInput *const released = GUI_KEY_RELEASED_INPUT("Alt", GUI_MOD_ALT);
+    cli_check((released->type == GUI_INPUT_KEY_RELEASED) && (released->name[0] == 'A') && (released->repeat == 0u),
+              "a key let go carries its bare name and no repeat");
     const GuiInput *const text = GUI_TEXT_INPUT("ab", 2ULL);
     cli_check((text->type == GUI_INPUT_TEXT) && (text->size == 2ULL) && (text->text[1] == 'b'),
               "text typed carries its bytes");

@@ -11,8 +11,8 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 // the types of input: the pointer moved, a button pressed, a button let go, and the pointer gone off the window. Also
 // the wheel turned, a key pressed, text typed, and the system's gesture for a menu at the pointer. That gesture is the
 // right button let go on Windows and pressed on X11, as a browser on each opens one. Then the keys gone to another
-// window and come back, and the mouse's own motion while the window reads raw input. Last, the modifier keys down, as
-// bits
+// window and come back, and the mouse's own motion while the window reads raw input. Then a key pressed and a key let
+// go, by the bare name of the key, for a game. Last, the modifier keys down, as bits
 #define GUI_INPUT_MOVED 0u
 #define GUI_INPUT_DOWN 1u
 #define GUI_INPUT_UP 2u
@@ -24,7 +24,9 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 #define GUI_INPUT_BLUR 8u
 #define GUI_INPUT_FOCUS 9u
 #define GUI_INPUT_RELATIVE 10u
-#define GUI_INPUT_TYPES 11u
+#define GUI_INPUT_KEY_PRESSED 11u
+#define GUI_INPUT_KEY_RELEASED 12u
+#define GUI_INPUT_TYPES 13u
 #define GUI_MOD_SHIFT 1u
 #define GUI_MOD_CONTROL 2u
 #define GUI_MOD_ALT 4u
@@ -40,7 +42,11 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 // Last, the wheel's turn as the system gave it, in GUI_WHEEL_UNITS a notch, down and to the right where positive. A
 // touchpad and a free wheel turn by parts of a notch, and `rows` counts only the whole notches that the parts come
 // to. A relative input's x and y are the mouse's own counts, with no speed curve of the system's, right and down where
-// positive
+// positive.
+//
+// A key pressed or let go has the bare name of the key in `name`, with no modifier before it, `Left` or `A`. A modifier
+// key is a key here, `Shift`, `Control` or `Alt`. `repeat` is 1 where the system sends the press again while the key
+// stays down, else 0
 typedef struct
 {
     unsigned int type;
@@ -57,6 +63,7 @@ typedef struct
     // the pointer the input moves: 0 for the window's own, else one of the hands driven through the door, counted
     // from 1
     unsigned int hand;
+    unsigned int repeat;
 } GuiInput;
 
 // the wheel's units in one notch, as Win32 counts them; X11 turns a whole notch at a press of a wheel button
@@ -76,6 +83,9 @@ typedef struct
                  .wheel_across = (across_)})
 #define GUI_KEY_INPUT(name_) (&(GuiInput){.type = GUI_INPUT_KEY, .name = (name_)})
 #define GUI_TEXT_INPUT(text_, size_) (&(GuiInput){.type = GUI_INPUT_TEXT, .text = (text_), .size = (size_)})
+#define GUI_KEY_PRESSED_INPUT(name_, mods_, repeat_)                                                                   \
+    (&(GuiInput){.type = GUI_INPUT_KEY_PRESSED, .name = (name_), .mods = (mods_), .repeat = (repeat_)})
+#define GUI_KEY_RELEASED_INPUT(name_, mods_) (&(GuiInput){.type = GUI_INPUT_KEY_RELEASED, .name = (name_), .mods = (mods_)})
 
 // What answers an input: the window's own record and the input
 struct GuiWindow;
