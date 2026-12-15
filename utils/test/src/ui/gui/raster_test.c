@@ -193,11 +193,36 @@ static void row_positioned(GuiRaster *raster, const unsigned char *cover, unsign
                .cover = s_out, .count = count, .color = color);
 }
 
+// A source of 3 by 2 scaled into a target of 11 by 7 has a factor of 3. It has a band of 1 on each side, and a band of
+// 1 below with none above. Then a source wider than the target scales nothing
+static void scaled_checked(void)
+{
+    static const GuiColor s_source[6] = {1u, 2u, 3u, 4u, 5u, 6u};
+    static GuiColor s_target[11u * 7u];
+    const GuiRaster source = {3u, 2u, (GuiColor *)s_source, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    GuiRaster target = {11u, 7u, s_target, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const GuiColor clear = GUI_RGB(9u, 9u, 9u);
+    const unsigned int factor =
+        EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &target, .source = &source, .clear = clear);
+    cli_check((factor == 3u) && (s_target[0] == clear) && (s_target[1] == 1u) && (s_target[(2u * 11u) + 3u] == 1u) &&
+                  (s_target[(2u * 11u) + 4u] == 2u) && (s_target[(3u * 11u) + 9u] == 6u) &&
+                  (s_target[(5u * 11u) + 9u] == 6u) && (s_target[(4u * 11u) + 10u] == clear) &&
+                  (s_target[(6u * 11u) + 5u] == clear),
+              "a raster scales by the largest whole factor, at the middle, with clear bands round it");
+    target.width = 2u;
+    s_target[0] = 0u;
+    cli_check((EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &target, .source = &source,
+                          .clear = clear) == 0u) &&
+                  (s_target[0] == 0u),
+              "a source larger than the target scales nothing and writes nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
+    scaled_checked();
     cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
