@@ -1171,8 +1171,6 @@ utils/test/ui/cli/src/editor/test_files_cells/test_files_cells.c	7
 utils/test/ui/cli/src/editor/test_files_read/test_files_read.c	3
 utils/test/ui/cli/src/editor/test_files_seen/test_files_seen.c	7
 utils/test/ui/cli/src/editor/test_history/test_history.c	4
-utils/test/ui/cli/src/editor/test_latex/test_latex.c	7
-utils/test/ui/cli/src/editor/test_latex_text/test_latex_text.c	6
 utils/test/ui/cli/src/editor/test_vim/test_vim.c	1
 utils/test/ui/cli/src/machine/test_cores/test_cores.c	2
 utils/test/ui/cli/src/machine/test_file_cell/test_file_cell.c	7

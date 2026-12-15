@@ -588,6 +588,39 @@ EMBED_INLINE void window_terminal_drag(const GuiWindowCtx *args)
     }
 }
 
+// The preview's share of the editor's width for its left edge dragged to x, in thousandths of the editor and the
+// preview together. The frame keeps each side its least width. The editor and the preview take their new sizes at once
+EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const GuiFrame *const frame = &window->frame;
+    const int right = frame->preview.x + frame->preview.width;
+    const int whole = right - frame->editor.x;
+    if (whole <= 0)
+    {
+        return;
+    }
+    const int asked = (int)(((long long)(right - args->x) * 1000LL) / (long long)whole);
+    const int bounded = (asked < 999) ? asked : 999;
+    const int share = (bounded > 1) ? bounded : 1;
+    if (share == frame->preview_share)
+    {
+        return;
+    }
+    window->frame.preview_share = share;
+    // the share is between 1 and 999, which an unsigned int holds
+    EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)share, .save = 0);
+    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &window->frame,
+               .displayed = frame->preview_mode);
+    if (window->stage != NULL)
+    {
+        window->stages_stale = 1;
+        EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+    window->pending = 1;
+}
+
 // The file as a grid of lines by cells, and the editor's view a window on it. Along one of its scrollbars, down or
 // `on` across: the grid's whole, the part the view shows and the first line or cell column in view. The grid's width
 // is the widest line the view showed, and no less than the cells in view after the first
@@ -976,6 +1009,11 @@ static void window_press(const GuiInputHandlerCfg *args)
         window->terminal_height = 0u;
         return;
     }
+    if (EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
+    {
+        window->preview_gripped = 1;
+        return;
+    }
     // A press in the top band while the claim retains the bar away shows the bar at once, with no rest and no slide.
     // The press then goes to the bar's title under it, and not to the editor under the band. The bar displayed is lower
     // than the band, and the window reads the press at the middle of the titles' row
@@ -1216,6 +1254,11 @@ static void window_move(const GuiInputHandlerCfg *args)
         EMBED_CALL(window_terminal_drag, GuiWindowCtx, .window = window, .y = args->input->y);
         return;
     }
+    if (window->preview_gripped)
+    {
+        EMBED_CALL(window_preview_drag, GuiWindowCtx, .window = window, .x = args->input->x);
+        return;
+    }
     // a drag that began in a terminal's pane goes on with its choice in it, the pointer clamped to its rows and columns
     if (window->terminal_dragged != 0u)
     {
@@ -1432,6 +1475,12 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
+    // the share that the drag of the preview's edge left is saved once, at the release
+    if (window->preview_gripped)
+    {
+        window->preview_gripped = 0;
+        EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)window->frame.preview_share, .save = 1);
+    }
     if (window->terminal_dragged != 0u)
     {
         GuiWindowHit released = {CLI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};

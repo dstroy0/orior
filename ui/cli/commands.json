@@ -51,6 +51,7 @@
         { "label": "menu.file.auto-save-delay", "command": "auto-save-delay", "args": "<count>", "setting": true, "input": "menu.file.auto-save-delay.input", "hint": "menu.file.auto-save-delay.hint" },
         { "label": "menu.file.format-on-save", "command": "format-on-save", "args": "[on|off]", "checks": "format-on-save" },
         "-",
+        { "label": "menu.file.export-as-pdf", "command": "export-as-pdf", "keys": "Ctrl+Alt+E", "needs": "tex" },
         { "label": "menu.file.print", "command": "print", "needs": "editor" },
         "-",
         { "label": "menu.file.close-editor", "command": "close-editor", "keys": "Ctrl+W", "needs": "tab" },

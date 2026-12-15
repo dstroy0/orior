@@ -2,15 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/editor/latex.h"
-#include "ui/cli/src/editor/latex_internal.h"
+#include "ui/cli/src/preview/latex_pdf.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_a_plain_job_name_is_stored(void);
-extern void test_a_name_with_a_space_is_created_preview(void);
-extern void test_a_name_end_ascii_is_created_preview(void);
+extern void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated(void);
+extern void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void);
 
 
 /*=======Mock Management=====*/
@@ -78,23 +76,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/ui/cli/src/editor/test_latex/test_latex.");
+      UnityPrint("utils/test/ui/cli/src/preview/test_latex_pdf/test_latex_pdf.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_plain_job_name_is_stored");
+      UnityPrint("  test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_name_with_a_space_is_created_preview");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_name_end_ascii_is_created_preview");
+      UnityPrint("  test_a_text_longer_than_a_page_goes_out_on_as_many_pages");
       UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/ui/cli/src/editor/test_latex/test_latex.c");
-  run_test(test_a_plain_job_name_is_stored, "test_a_plain_job_name_is_stored", 34);
-  run_test(test_a_name_with_a_space_is_created_preview, "test_a_name_with_a_space_is_created_preview", 39);
-  run_test(test_a_name_end_ascii_is_created_preview, "test_a_name_end_ascii_is_created_preview", 44);
+  UnityBegin("utils/test/ui/cli/src/preview/test_latex_pdf/test_latex_pdf.c");
+  run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 56);
+  run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 83);
 
   return UNITY_END();
 }

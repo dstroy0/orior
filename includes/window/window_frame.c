@@ -310,14 +310,21 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     // of the editor
     args->frame->map_whole =
         (GuiRect){args->frame->map.x, args->frame->map.y, (map_whole > map) ? map_whole : map, args->frame->map.height};
-    // the preview beside the text takes the right half of the editor. Alone, it takes the rectangle of the editor, and
-    // the editor keeps none of its width at its left edge. When the preview is off, it has no rectangle
+    // The preview beside the text takes its share of the editor at the right, and each side keeps its least width where
+    // the editor holds both. Alone, it takes the rectangle of the editor, and the editor keeps none of its width at its
+    // left edge. When the preview is off, it has no rectangle
     const GuiRect editor = args->frame->editor;
-    const int half = editor.width / 2;
+    const int share =
+        ((args->frame->preview_share > 0) && (args->frame->preview_share < 1000)) ? args->frame->preview_share : 500;
+    const int least = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREVIEW_MIN, .scale = scale);
+    const int asked = (int)(((long long)editor.width * (long long)share) / 1000LL);
+    const int most = editor.width - least;
+    const int bounded = (asked < most) ? asked : most;
+    const int width = (editor.width >= 2 * least) ? ((bounded > least) ? bounded : least) : editor.width / 2;
     if (args->frame->preview_mode == GUI_FRAME_PREVIEW_BESIDE)
     {
-        args->frame->preview = (GuiRect){editor.x + editor.width - half, editor.y, half, editor.height};
-        args->frame->editor.width = editor.width - half;
+        args->frame->preview = (GuiRect){editor.x + editor.width - width, editor.y, width, editor.height};
+        args->frame->editor.width = editor.width - width;
     }
     else if (args->frame->preview_mode == GUI_FRAME_PREVIEW_ALONE)
     {

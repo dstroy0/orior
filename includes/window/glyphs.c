@@ -17,6 +17,19 @@
 
 // the bytes retained clear after a face's file, as the reader reads past a table's end by a word
 #define GLYPHS_FILE_SLACK 64ULL
+// the mark of a size key that holds an exact size in 64ths of a pixel and a quarter phase, apart from a whole size
+#define GLYPHS_EXACT 0x80000000u
+
+// The key of a glyph's size in the caches: the whole `size`, or where `pitch` is more than 0, the mark, the pitch in
+// 64ths of a pixel, and the phase in the low two bits. A pitch is a few hundred pixels at most, far inside the key
+static unsigned int glyphs_size_key(unsigned int size, float pitch, unsigned int phase)
+{
+    if (pitch <= 0.0f)
+    {
+        return size;
+    }
+    return GLYPHS_EXACT | (((unsigned int)arith_round_f32(pitch * 64.0f)) << 2u) | (phase & 3u);
+}
 
 typedef struct
 {
@@ -32,6 +45,8 @@ typedef struct
     unsigned int character;
     GuiColor color;
     float *advance;
+    float pitch;
+    unsigned int phase;
 } GlyphsCtx;
 // the face `face`, read from the file that the system of the caller holds for it. The call reads the ranges of the
 // character map through the work part of the glyphs. It then keeps them after the file, in the segment of the face in
@@ -199,7 +214,11 @@ void gui_glyphs_free(const GuiGlyphsCfg *args)
     {
         args->glyphs->has[face] = 0;
         args->glyphs->data[face] = NULL;
+        args->glyphs->styled_looked[face] = 0;
     }
+    // the faces read on demand look for their files again after the next init
+    args->glyphs->symbol_looked = 0;
+    args->glyphs->math_looked = 0;
     args->glyphs->pens = 0u;
 }
 
@@ -245,6 +264,7 @@ void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args)
     EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
     // its file and ranges lie in the segment of the face in the block. The next read of the face takes them again
     args->glyphs->has[GUI_FACE_HEAD_BOLD] = 0;
+    args->glyphs->styled_looked[GUI_FACE_HEAD_BOLD] = 0;
     args->glyphs->data[GUI_FACE_HEAD_BOLD] = NULL;
 }
 
@@ -262,16 +282,54 @@ EMBED_INLINE int glyphs_symbol_read(const GlyphsCtx *args)
     return glyphs->has[GUI_FACE_SYMBOL];
 }
 
+int gui_glyphs_math_read(const GuiGlyphsCfg *args)
+{
+    GuiGlyphs *const glyphs = args->glyphs;
+    if (glyphs->math_looked)
+    {
+        return glyphs->has[GUI_FACE_MATH];
+    }
+    glyphs->math_looked = 1;
+    glyphs->has[GUI_FACE_MATH] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = glyphs, .face = GUI_FACE_MATH);
+    return glyphs->has[GUI_FACE_MATH];
+}
+
+int gui_glyphs_styled_read(const GuiGlyphsCfg *args)
+{
+    GuiGlyphs *const glyphs = args->glyphs;
+    const unsigned int face = args->face;
+    if ((face != GUI_FACE_HEAD_BOLD) && (face != GUI_FACE_HEAD_ITALIC) && (face != GUI_FACE_HEAD_BOLD_ITALIC))
+    {
+        return 0;
+    }
+    if (glyphs->styled_looked[face] || glyphs->has[face])
+    {
+        return glyphs->has[face];
+    }
+    glyphs->styled_looked[face] = 1;
+    glyphs->has[face] = EMBED_CALL(glyphs_face_read, GlyphsCtx, .glyphs = glyphs, .face = face);
+    return glyphs->has[face];
+}
+
 unsigned int gui_face_had(const GuiGlyphsFaceCfg *args)
 {
     if (args->face == GUI_FACE_PEN)
     {
         return (args->glyphs_read->pens != 0u) ? GUI_FACE_PEN : GUI_FACE_CODE;
     }
-    if ((args->face == GUI_FACE_HEAD_BOLD) && !args->glyphs_read->has[args->face] &&
-        args->glyphs_read->has[GUI_FACE_HEAD])
+    // a styled interface face that the system does not hold draws in the bold face for bold italic, else the plain one
+    const int styled = (args->face == GUI_FACE_HEAD_BOLD) || (args->face == GUI_FACE_HEAD_ITALIC) ||
+                       (args->face == GUI_FACE_HEAD_BOLD_ITALIC);
+    if (styled && !args->glyphs_read->has[args->face])
     {
-        return GUI_FACE_HEAD;
+        if ((args->face == GUI_FACE_HEAD_BOLD_ITALIC) && args->glyphs_read->has[GUI_FACE_HEAD_BOLD])
+        {
+            return GUI_FACE_HEAD_BOLD;
+        }
+        if (args->glyphs_read->has[GUI_FACE_HEAD])
+        {
+            return GUI_FACE_HEAD;
+        }
     }
     return ((args->face < GUI_FACES) && args->glyphs_read->has[args->face]) ? args->face : GUI_FACE_CODE;
 }
@@ -652,10 +710,14 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
             .glyphs = args->glyphs, .face = had, .character = args->character, .size = size, .advance = advance});
     }
     const Font *const font = &args->glyphs->face[had];
-    const float scale = (float)size / font->units;
+    // a glyph at an exact size takes its pitch and its phase, and a whole size neither
+    const int exact = args->pitch > 0.0f;
+    const float pixels = exact ? args->pitch : (float)size;
+    const unsigned int key = glyphs_size_key(size, args->pitch, args->phase);
+    const float scale = pixels / font->units;
     *advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
     const GuiCachedGlyph *const found =
-        EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = args->glyphs, .face = had, .glyph = glyph, .size = size);
+        EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = args->glyphs, .face = had, .glyph = glyph, .size = key);
     if (found != NULL)
     {
         return &found->mask_bits;
@@ -668,22 +730,26 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
     args->glyphs->contours->points = 0u;
     args->glyphs->contours->contours = 0u;
     args->glyphs->contours->matrices = 0u;
-    const float matrix[6] = {scale, 0.0f, 0.0f, scale, 0.0f, 0.0f};
+    // the outline moves right a quarter of a pixel for each place of its phase
+    const float matrix[6] = {scale, 0.0f, 0.0f, scale, exact ? (float)(args->phase & 3u) * 0.25f : 0.0f, 0.0f};
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = args->glyphs->contours);
+    // A glyph at an exact size draws a page as a printed page shows it, with the least dark. A glyph at a whole size
+    // takes the dark of its size
+    const float reach = exact ? GUI_DARKEN_MIN : EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = size);
     if (!EMBED_CALL(glyphs_rasterize, GlyphsCtx, .glyphs = args->glyphs, .glyphs_read = args->glyphs,
-                    .mask_bits = &entry->mask_bits, .reach = EMBED_CALL(glyphs_darkening, GlyphsCtx, .size = size)))
+                    .mask_bits = &entry->mask_bits, .reach = reach))
     {
         return NULL;
     }
     entry->used = 1;
     entry->face = had;
     entry->glyph = glyph;
-    entry->size = size;
+    entry->size = key;
     entry->advance = *advance;
     const unsigned int place = args->glyphs->cached;
     args->glyphs->entry[place] = made;
-    glyphs_place_noted(&args->glyphs->entry_order, (GuiGlyphPlace){{had, glyph, size, 0u}, place});
+    glyphs_place_noted(&args->glyphs->entry_order, (GuiGlyphPlace){{had, glyph, key, 0u}, place});
     args->glyphs->cached += 1u;
     return &args->glyphs->entry[place].mask_bits;
 }
@@ -838,8 +904,9 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     float *advance = args->advance;
     const unsigned int had =
         EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
+    const unsigned int key = glyphs_size_key(size, args->pitch, args->phase);
     const GuiGlyphCell *const found = EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .glyphs = glyphs, .face = had,
-                                                 .character = character, .size = size, .color = color);
+                                                 .character = character, .size = key, .color = color);
     if (found != NULL)
     {
         *advance = found->advance;
@@ -850,16 +917,16 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     GuiGlyphCell made;
     memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
     GuiGlyphCell *const cell = &made;
-    const GuiMask *const mask_bits =
-        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = glyphs, .face = had,
-                   .character = character, .size = size, .advance = advance);
+    const GuiMask *const mask_bits = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg,
+                                                .glyphs = glyphs, .face = had, .character = character, .size = size,
+                                                .advance = advance, .pitch = args->pitch, .phase = args->phase);
     if (mask_bits == NULL)
     {
         return NULL;
     }
     cell->face = had;
     cell->character = character;
-    cell->size = size;
+    cell->size = key;
     cell->color = color;
     cell->advance = *advance;
     cell->width = mask_bits->width;
@@ -947,10 +1014,13 @@ EMBED_INLINE GuiAsciiTable *glyphs_ascii_table(const GlyphsCtx *args)
 const GuiGlyphCell *gui_glyph_cell(const GuiGlyphsFaceLetterCfg *args)
 {
     float *advance = args->advance;
-    if ((args->character < GUI_ASCII_FIRST) || (args->character >= GUI_ASCII_FIRST + GUI_ASCII_COUNT))
+    // a glyph at an exact size, or past the ASCII tables, goes to the cells by its key
+    if ((args->pitch > 0.0f) || (args->character < GUI_ASCII_FIRST) ||
+        (args->character >= GUI_ASCII_FIRST + GUI_ASCII_COUNT))
     {
         return EMBED_CALL(glyphs_cell_init, GlyphsCtx, .glyphs = args->glyphs, .face = args->face,
-                          .character = args->character, .size = args->size, .color = args->color, .advance = advance);
+                          .character = args->character, .size = args->size, .color = args->color, .advance = advance,
+                          .pitch = args->pitch, .phase = args->phase);
     }
     const unsigned int had =
         EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = args->face);
@@ -990,6 +1060,7 @@ void gui_glyph_cell_layout(const GuiGlyphsRasterCfg *args)
 float gui_text_draw(const GuiGlyphsFaceSizeCfg *args)
 {
     float x = args->x_f32;
+    const int exact = args->pitch > 0.0f;
     unsigned long long at = 0ULL;
     while (at < args->length)
     {
@@ -997,15 +1068,21 @@ float gui_text_draw(const GuiGlyphsFaceSizeCfg *args)
         const unsigned int character = EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text,
                                                   .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
+        // A glyph at an exact size stands on the whole pixel at or left of its pen, and its phase draws the rest to a
+        // quarter of a pixel. A glyph at a whole size stands on the nearest whole pixel
+        const float whole = exact ? arith_floor_f32(x) : arith_round_f32(x);
+        // the share of a pixel past the whole one, in quarters, is below 4
+        const unsigned int phase = exact ? ((unsigned int)((x - whole) * 4.0f) & 3u) : 0u;
         float advance = 0.0f;
-        const GuiGlyphCell *const cell = EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg,
-                                                    .glyphs = args->glyphs, .face = args->face, .character = character,
-                                                    .size = args->size, .color = args->color, .advance = &advance);
+        const GuiGlyphCell *const cell =
+            EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = args->glyphs,
+                       .face = args->face, .character = character, .size = args->size, .color = args->color,
+                       .advance = &advance, .pitch = args->pitch, .phase = phase);
         if (cell != NULL)
         {
-            // a pixel's place, rounded, is far inside what an int represents
+            // a pixel's place is far inside what an int represents
             EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = args->raster, .cell = cell,
-                       .x = (int)arith_round_f32(x), .y = args->y, .clip = args->clip);
+                       .x = (int)whole, .y = args->y, .clip = args->clip);
         }
         x += advance;
     }

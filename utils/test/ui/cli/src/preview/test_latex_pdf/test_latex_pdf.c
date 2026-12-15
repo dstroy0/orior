@@ -1,0 +1,107 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_latex_pdf.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/preview/latex_pdf.c
+//
+// A LaTeX text goes out as a PDF with a page for each page of its layout. Its faces go in as embedded TrueType subsets,
+// and a ToUnicode CMap maps them back to the text. Its links go in as link annotations. The PDF closes with its
+// cross-reference table and its end
+#include "ui/cli/src/preview/latex_pdf.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the folder of the suite, and the bytes of the last PDF read back
+static char s_folder[CLI_PATH_MAX_LEN];
+static char s_pdf[1u << 23u];
+static unsigned long long s_pdf_bytes;
+
+void setUp(void)
+{
+    cli_unity_begun();
+    cli_unity_folder("latex_pdf", s_folder);
+}
+
+void tearDown(void)
+{
+}
+
+// `text` written as a PDF named `name` in the suite's folder, its pages counted, and its bytes read back
+static unsigned int pdf_read(const char *text, unsigned long long length, const char *name)
+{
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, s_folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned int pages = 0u;
+    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = length, .path = path,
+                                   .title = name, .pages_out = &pages, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    s_pdf_bytes = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    s_pdf[s_pdf_bytes] = '\0';
+    return pages;
+}
+
+// whether the PDF holds `needle`
+static int pdf_holds(const char *needle)
+{
+    return cellul.has(&(CatenaFinitaCfg){.src = s_pdf, .cap = (size_t)s_pdf_bytes, .other = needle});
+}
+
+void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n\\begin{document}\nThe \\href{https://example.org/a(b)}"
+                                 "{example} shows $x^2 + y_1$.\n\\end{document}\n";
+    TEST_ASSERT_EQUAL_UINT(1u, pdf_read(s_text, CLI_UNITY_LENGTH(s_text), "one.pdf"));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = s_pdf, .cap = (size_t)s_pdf_bytes, .other = "%PDF-1.4\n"}));
+    TEST_ASSERT_TRUE(s_pdf_bytes > 6ULL);
+    TEST_ASSERT_TRUE(cellul.eq(&(CatenaFinitaCfg){.src = s_pdf + s_pdf_bytes - 6u, .cap = 7u, .other = "%%EOF\n"}));
+    // a letter page is 8.5 by 11 inches, 612 by 792 PDF points to a tenth of a TeX point
+    TEST_ASSERT_TRUE(pdf_holds("/MediaBox [0 0 612.0"));
+    TEST_ASSERT_TRUE(pdf_holds(" 792.0"));
+    TEST_ASSERT_TRUE(pdf_holds("/Count 1 "));
+    // the text face and the math face each go in as a Type 0 font over an embedded subset
+    TEST_ASSERT_TRUE(pdf_holds("/Subtype /Type0"));
+    TEST_ASSERT_TRUE(pdf_holds("/Encoding /Identity-H"));
+    TEST_ASSERT_TRUE(pdf_holds("/CIDToGIDMap /Identity"));
+    TEST_ASSERT_TRUE(pdf_holds("/FontFile2 "));
+    TEST_ASSERT_TRUE(pdf_holds("/ToUnicode "));
+    TEST_ASSERT_TRUE(pdf_holds("/F8 "));
+    TEST_ASSERT_TRUE(pdf_holds("/Filter /FlateDecode"));
+    // the link's address, its brackets after a backslash
+    TEST_ASSERT_TRUE(pdf_holds("/Subtype /Link"));
+    TEST_ASSERT_TRUE(pdf_holds("/URI (https://example.org/a\\(b\\))"));
+    TEST_ASSERT_TRUE(pdf_holds("\nxref\n0 "));
+}
+
+void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void)
+{
+    static const char s_head[] = "\\documentclass{article}\n\\begin{document}\n";
+    static const char s_paragraph[] = "A paragraph long enough to fill some lines of the page, so that sixty of them "
+                                      "pass the foot of the first page and go on to the next.\n\n";
+    static char s_text[1u << 15u];
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_put(&line, s_head);
+    for (unsigned int at = 0u; at < 60u; at += 1u)
+    {
+        mmgr_line_put(&line, s_paragraph);
+    }
+    mmgr_line_put(&line, "\\end{document}\n");
+    const unsigned long long length = mmgr_line_finish(&line);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, length);
+    const unsigned int pages = pdf_read(s_text, length, "pages.pdf");
+    TEST_ASSERT_TRUE(pages > 1u);
+    char count[32];
+    VerbaLinea counted = {count, sizeof(count), 0ULL};
+    mmgr_line_put(&counted, "/Count ");
+    mmgr_line_decimal(&counted, pages, 1u);
+    mmgr_line_ch(&counted, ' ');
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&counted));
+    TEST_ASSERT_TRUE(pdf_holds(count));
+}

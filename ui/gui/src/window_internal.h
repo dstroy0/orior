@@ -375,6 +375,8 @@ int window_tab_changed(const GuiWindowCtx *args);
 void window_notebook_closed(const GuiWindowCtx *args);
 void window_notebook_follow(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
+// Export as PDF for the displayed TeX file, its PDF beside it (window_runs.c). 1 where `name` is the command
+int window_export_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);
 int window_line_history_set(const GuiWindowCtx *args);
 void window_margin_step(const GuiWindowCtx *args);
@@ -480,6 +482,7 @@ void window_glide_step(const GuiWindowCtx *args);
 int window_pointer_drive(const GuiWindowCtx *args);
 void window_hit_read(const GuiWindowCtx *args);
 int window_terminal_grip(const GuiWindowCtx *args);
+int window_preview_grip(const GuiWindowCtx *args);
 void window_pointer_track(const GuiWindowCtx *args);
 int window_shift(const GuiWindowCtx *args);
 void window_menus_away(const GuiWindowCtx *args);

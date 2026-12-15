@@ -1101,6 +1101,7 @@
     "menu.file.environment.hint": ".venv",
     "menu.file.environment.input": "Environment folder, or none",
     "menu.file.exit": "Exit",
+    "menu.file.export-as-pdf": "Export as PDF",
     "menu.file.format-on-save": "Format On Save",
     "menu.file.install": "Install…",
     "menu.file.manage-workspace-trust": "Manage Workspace Trust",

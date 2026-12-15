@@ -637,13 +637,16 @@ static void window_step_called(const GuiWindowCfg *args)
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // the definitions read again where the word under the cursor moved
     EMBED_CALL(window_definitions_follow, GuiWindowCtx, .window = window);
-    // The preview's rectangle laid out again where its mode moved, and the editor's size passed on. Its items step for
-    // the view displayed in it, and draw anew where they moved
+    // The preview's rectangle laid out again where its mode or its share moved, and the editor's size passed on. Its
+    // items step for the view displayed in it, and its rectangle draws anew where they moved
     {
         // a mode is one of three
         const int preview_mode = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms);
-        if (preview_mode != window->frame.preview_mode)
+        // a share is below a thousand
+        const int preview_share = (int)EMBED_CALL(cli_preview.share_get, CliPreviewCfg, .now_ms = now_ms);
+        if ((preview_mode != window->frame.preview_mode) || (preview_share != window->frame.preview_share))
         {
+            window->frame.preview_share = preview_share;
             EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &window->frame,
                        .displayed = preview_mode);
             if (window->stage != NULL)
@@ -654,11 +657,13 @@ static void window_step_called(const GuiWindowCfg *args)
             EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
             window->pending = 1;
         }
-        window->pending =
-            EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
+        // a step that moved the items draws the preview's rectangle alone, as a change of the frame
+        if (EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
                        .now_ms = now_ms, .width_px = window->frame.preview.width,
-                       .height_px = window->frame.preview.height, .scale = window->frame.scale) ||
-            window->pending;
+                       .height_px = window->frame.preview.height, .scale = window->frame.scale))
+        {
+            EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+        }
     }
     // The RAM readout reads the working set on every tick, and a change the readout shows, a tenth of a megabyte,
     // draws it. Nothing here sets a deadline, and an idle window draws no frame for it

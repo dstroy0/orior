@@ -440,6 +440,7 @@ typedef struct GuiWindow
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
     int terminal_gripped;
+    int preview_gripped;
     unsigned int terminal_height;
     GuiWindowHit moved;
     int dragging;
