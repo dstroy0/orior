@@ -202,6 +202,13 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD) &&
                   !EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "save"),
               "Toggle Match Whole Word by its ID turns the choice off, and no other ID is a Search command");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_SHAPE, .root = s_root,
+               .command_run = command_ran);
+    cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
+                  EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "toggle-structural-search") &&
+                  !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
+                  EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "next-scope"),
+              "the structural search choice runs Toggle Structural Search, and Next Scope runs by its ID");
     cli_check(
         EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = " beta", .length = 5ULL,
                    .root = s_root) &&

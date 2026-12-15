@@ -207,6 +207,8 @@ static const SearchCommand s_search_commands[] = {
     {CLI_SEARCH_CASE, "toggle-match-case"},
     {CLI_SEARCH_WORD, "toggle-match-whole-word"},
     {CLI_SEARCH_REGEX, "toggle-use-regular-expression"},
+    {CLI_SEARCH_SHAPE, "toggle-structural-search"},
+    {CLI_SEARCH_SET, "next-scope"},
 };
 #define SEARCH_COMMANDS (sizeof(s_search_commands) / sizeof(s_search_commands[0]))
 
@@ -237,8 +239,8 @@ int gui_search_command_run(const GuiPaneCfg *args)
     return 0;
 }
 
-// An action taken: the field takes the keys. A choice runs its command through the window, which runs every command.
-// The set moves on, and the call searches the tree again
+// An action taken: the field takes the keys. A choice or the set runs its command through the window, which runs every
+// command
 static void search_action(const GuiPaneCfg *args)
 {
     if (args->which == CLI_SEARCH_FIELD)
@@ -250,15 +252,10 @@ static void search_action(const GuiPaneCfg *args)
         return;
     }
     const char *const command = gui_search_command(args);
-    if (command[0] != '\0')
+    if ((command[0] != '\0') && (args->command_run != NULL))
     {
-        if (args->command_run != NULL)
-        {
-            (void)args->command_run(args->context, command, NULL, 0u);
-        }
-        return;
+        (void)args->command_run(args->context, command, NULL, 0u);
     }
-    EMBED_CALL(cli_search_pane.option, CliSearchPaneCfg, .which = args->which, .now_ms = cli_clock_milliseconds());
 }
 
 // text typed goes into the query

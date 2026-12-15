@@ -29,6 +29,20 @@
 // the width in unscaled pixels of a field's label, the field's box after it
 #define GUI_PLUGIN_PANELS_LABEL 160
 
+// The command of the Plugins pane that the catalog names `name`, its word `text` the number of a panel, a tab or an
+// action from 0. Open View shows the panel, and Switch to Tab and Execute Action send the press to the plugin. Returns
+// 1, or 0 where `name` is no command of the pane
+int gui_plugin_panels_command_run(const GuiPaneCfg *args);
+
+typedef struct
+{
+    int (*run)(const GuiPaneCfg *args);
+} GuiPluginPanelsCommandNs;
+EMBED_TABLE_LAYOUT(GuiPluginPanelsCommandNs, run);
+EMBED_TABLE_STORAGE GuiPluginPanelsCommandNs gui_plugin_panels_command_table EMBED_UNUSED = {
+    .run = gui_plugin_panels_command_run,
+};
+
 // the Plugins tool's pane table
 extern const GuiPaneTable gui_plugin_panels_table;
 

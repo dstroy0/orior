@@ -28,10 +28,10 @@
 #define GUI_SEARCH_LEAD 30ULL
 #define GUI_SEARCH_LEAD_PAST 40ULL
 
-// The command of the Search pane that the catalog names `name`: a choice beside the field turns, and the tree is
-// searched again. Returns 1, or 0 where `name` is no command of the pane
+// The command of the Search pane that the catalog names `name`: a choice beside the field turns, or the set moves on,
+// and the tree is searched again. Returns 1, or 0 where `name` is no command of the pane
 int gui_search_command_run(const GuiPaneCfg *args);
-// the ID of the command that the pane's choice `which` runs, empty where the choice runs no command
+// the ID of the command that the pane's choice or set `which` runs, empty where it runs no command
 const char *gui_search_command(const GuiPaneCfg *args);
 
 typedef struct

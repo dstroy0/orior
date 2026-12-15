@@ -514,11 +514,16 @@
         { "label": "menu.panels.toggle-match-case", "command": "toggle-match-case" },
         { "label": "menu.panels.toggle-match-whole-word", "command": "toggle-match-whole-word" },
         { "label": "menu.panels.toggle-use-regular-expression", "command": "toggle-use-regular-expression" },
+        { "label": "menu.panels.toggle-structural-search", "command": "toggle-structural-search" },
+        { "label": "menu.panels.next-scope", "command": "next-scope" },
         { "label": "menu.panels.repository-picker", "command": "repository-picker" },
         { "label": "comms.channels", "command": "comms-channels" },
         { "label": "comms.requests", "command": "comms-requests" },
         { "label": "comms.refresh", "command": "comms-refresh" },
-        { "label": "menu.panels.switch-environment", "command": "switch-environment", "args": "<number>", "input": "menu.panels.switch-environment.input", "hint": "menu.panels.switch-environment.hint" }
+        { "label": "menu.panels.switch-environment", "command": "switch-environment", "args": "<number>" },
+        { "label": "menu.panels.open-view", "command": "open-view", "args": "<number>" },
+        { "label": "menu.panels.switch-to-tab", "command": "switch-to-tab", "args": "<number>" },
+        { "label": "menu.panels.execute-action", "command": "execute-action", "args": "<number>" }
       ]
     },
     {

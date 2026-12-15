@@ -160,21 +160,83 @@ static unsigned int plugin_panels_head_hit(const GuiPaneCfg *args)
 }
 
 // an action taken: a panel put on display, or a tab's or an action's command sent to its plugin
+// A kind of the head's actions: the first action of the kind, the count of its actions, and the catalog's ID of the
+// command that each runs with the action's number as its word
+typedef struct
+{
+    unsigned int first;
+    unsigned int count;
+    const char *command;
+} PluginPanelsCommand;
+
+// the kinds from the last first, so that the first kind whose first is no more than an action holds it
+static const PluginPanelsCommand s_plugin_panels_commands[] = {
+    {GUI_PLUGIN_PANELS_ACTION, CLI_SCRIPTS_PANEL_PARTS, "execute-action"},
+    {GUI_PLUGIN_PANELS_TAB, CLI_SCRIPTS_PANEL_PARTS, "switch-to-tab"},
+    {GUI_PLUGIN_PANELS_CHOOSE, CLI_SCRIPTS_PANELS, "open-view"},
+};
+#define PLUGIN_PANELS_COMMANDS (sizeof(s_plugin_panels_commands) / sizeof(s_plugin_panels_commands[0]))
+
+int gui_plugin_panels_command_run(const GuiPaneCfg *args)
+{
+    unsigned int found = PLUGIN_PANELS_COMMANDS;
+    for (unsigned int at = 0u; at < PLUGIN_PANELS_COMMANDS; at += 1u)
+    {
+        found = cellul.eq(&(CatenaFinitaCfg){
+                    .src = args->name, .other = s_plugin_panels_commands[at].command, .cap = CLI_NAME_MAX_LEN})
+                    ? at
+                    : found;
+    }
+    if (found == PLUGIN_PANELS_COMMANDS)
+    {
+        return 0;
+    }
+    const char *const word = (args->text != NULL) ? args->text : "";
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long number =
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+    // a word that is not a number, or a number past the kind's last action, runs nothing
+    if ((size == 0ULL) || (end != size) || (number >= (unsigned long long)s_plugin_panels_commands[found].count))
+    {
+        return 1;
+    }
+    // the number is less than the kind's count, which an unsigned int counts
+    const unsigned int place = (unsigned int)number;
+    switch (s_plugin_panels_commands[found].first)
+    {
+    case GUI_PLUGIN_PANELS_ACTION:
+        (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = place,
+                         .source = CLI_SCRIPTS_PRESS_ACTION);
+        break;
+    case GUI_PLUGIN_PANELS_TAB:
+        (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = place, .source = CLI_SCRIPTS_PRESS_TAB);
+        break;
+    default:
+        EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = place);
+        break;
+    }
+    return 1;
+}
+
+// An action taken: a panel's choice, a tab or an action runs its command through the window with its number, and the
+// window runs every command
 static void plugin_panels_action(const GuiPaneCfg *args)
 {
-    if (args->which >= GUI_PLUGIN_PANELS_ACTION)
+    for (unsigned int at = 0u; at < PLUGIN_PANELS_COMMANDS; at += 1u)
     {
-        (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = args->which - GUI_PLUGIN_PANELS_ACTION,
-                         .source = CLI_SCRIPTS_PRESS_ACTION);
-    }
-    else if (args->which >= GUI_PLUGIN_PANELS_TAB)
-    {
-        (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = args->which - GUI_PLUGIN_PANELS_TAB,
-                         .source = CLI_SCRIPTS_PRESS_TAB);
-    }
-    else if (args->which >= GUI_PLUGIN_PANELS_CHOOSE)
-    {
-        EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = args->which - GUI_PLUGIN_PANELS_CHOOSE);
+        if (args->which >= s_plugin_panels_commands[at].first)
+        {
+            char number_text[16];
+            VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
+            mmgr_line_decimal(&number, (unsigned long long)(args->which - s_plugin_panels_commands[at].first), 1u);
+            if ((mmgr_line_finish(&number) != 0ULL) && (args->command_run != NULL))
+            {
+                const char *const words[1] = {number_text};
+                (void)args->command_run(args->context, s_plugin_panels_commands[at].command, words, 1u);
+            }
+            return;
+        }
     }
 }
 

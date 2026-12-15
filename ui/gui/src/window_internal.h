@@ -73,6 +73,7 @@
 #include "gutter.h"
 #include "mergeview.h"
 #include "pages.h"
+#include "plugin_panels.h"
 #include "preview.h"
 #include "printform.h"
 #include "quick.h"
