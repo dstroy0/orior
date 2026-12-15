@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg_outline.c: the outline of a shape of an SVG document, in the units of the shape. A path goes through the read of
 // the path language (vector_path.c). A rect, a circle and an ellipse are arcs of an ellipse, cut into lines a step of
-// VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. A closed contour
-// ends at its first point again, as the read of a path closes one
+// VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. An image is the rect
+// of its place, and a text has no outline here. A closed contour ends at its first point again, as the read of a path
+// closes one
 #include "../arith/arith.h"
 #include "svg_internal.h"
 
@@ -120,6 +121,9 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
                        .length = shape->data.length, .pixels = args->pixels, .outline = outline);
         return (answer == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
     }
+    case REDDO2D_SVG_TEXT:
+        return REDDO2D_READ;
+    case REDDO2D_SVG_IMAGE:
     case REDDO2D_SVG_RECT:
         whole = outline_rect_put(outline, numbers, args->pixels);
         break;

@@ -6,7 +6,8 @@
 // the table of shapes (svg_shape.c).
 //
 // An `svg` and a `symbol` set a viewport, and a viewBox maps their units into it as preserveAspectRatio gives. A `use`
-// moves by its x and y, and its frame opens the element that it names (svg_document.c)
+// moves by its x and y, and its frame opens the element that it names (svg_document.c). A resource draws only in its
+// own walk, where it opens at the units of the resource
 #include "../arith/arith.h"
 #include "svg_internal.h"
 
@@ -18,8 +19,9 @@
 #define ELEMENT_SWITCH 4u
 #define ELEMENT_USE 5u
 #define ELEMENT_SHAPE 6u
+#define ELEMENT_RESOURCE 7u
 
-// an element that draws: its name, its kind in the walk, and the kind of its shape
+// an element that draws: its name, its kind in the walk, and the kind of its shape or its resource
 typedef struct
 {
     const char *name;
@@ -27,15 +29,19 @@ typedef struct
     unsigned int shape;
 } ElementRow;
 
-#define ELEMENT_ROWS 15u
+#define ELEMENT_ROWS 19u
 static const ElementRow s_elements[ELEMENT_ROWS] = {
     {"a", ELEMENT_GROUP, 0u},
     {"circle", ELEMENT_SHAPE, REDDO2D_SVG_CIRCLE},
+    {"clipPath", ELEMENT_RESOURCE, REDDO2D_SVG_CLIP},
     {"ellipse", ELEMENT_SHAPE, REDDO2D_SVG_ELLIPSE},
     {"g", ELEMENT_GROUP, 0u},
     {"image", ELEMENT_SHAPE, REDDO2D_SVG_IMAGE},
     {"line", ELEMENT_SHAPE, REDDO2D_SVG_LINE},
+    {"marker", ELEMENT_RESOURCE, REDDO2D_SVG_MARKER},
+    {"mask", ELEMENT_RESOURCE, REDDO2D_SVG_MASK},
     {"path", ELEMENT_SHAPE, REDDO2D_SVG_PATH},
+    {"pattern", ELEMENT_RESOURCE, REDDO2D_SVG_PATTERN},
     {"polygon", ELEMENT_SHAPE, REDDO2D_SVG_POLYGON},
     {"polyline", ELEMENT_SHAPE, REDDO2D_SVG_POLYLINE},
     {"rect", ELEMENT_SHAPE, REDDO2D_SVG_RECT},
@@ -123,7 +129,7 @@ static unsigned int element_group_opened(const SvgStep *step)
     open->chain_length = top->chain_length;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open->chain, .src = top->chain, .bytes = REDDO2D_CHAIN_BYTES);
     const Reddo2dXmlPiece id = svg_trimmed(walk->xml->text, svg_attribute(walk->xml, walk->node, "id").value);
-    if ((walk->node == walk->root) || (step->instance == 1u) || (id.length == 0u))
+    if ((walk->node == walk->root) || (step->instance == 1u) || (id.length == 0u) || (walk->resource != REDDO2D_NONE))
     {
         return REDDO2D_READ;
     }
@@ -269,6 +275,8 @@ static unsigned int element_viewport(const SvgStep *step, unsigned int *drawn)
     element_moved(step, x, y);
     open->viewport_width = (count == 4u) ? box[2] : width;
     open->viewport_height = (count == 4u) ? box[3] : height;
+    walk->root_width = (root == 1u) ? open->viewport_width : walk->root_width;
+    walk->root_height = (root == 1u) ? open->viewport_height : walk->root_height;
     // the viewport clips in the units of its place, before the viewBox maps into it
     const SvgLayerAsk ask = {.clips = ((root == 0u) && (open->style.overflow_hidden == 1u)) ? 1u : 0u,
                              .box = {0.0f, 0.0f, width, height},
@@ -342,13 +350,18 @@ static unsigned int element_use_opened(const SvgStep *step, unsigned int *drawn)
 }
 
 // Whether the element draws at this step. It must have a row, and a `symbol` draws only as what a `use` names. A
-// `switch` draws its first child alone that asks for no extension
+// `switch` draws its first child alone that asks for no extension. A resource draws only at the start of its own walk,
+// and a clip draws no container
 static unsigned int element_drawn(const SvgWalk *walk, const ElementRow *row, const SvgOpen *top, unsigned int instance)
 {
     const unsigned int kind = (row == NULL) ? ELEMENT_NONE : row->kind;
     const unsigned int extension = svg_attribute(walk->xml, walk->node, "requiredExtensions").found;
+    const unsigned int container =
+        (kind == ELEMENT_GROUP) || (kind == ELEMENT_SWITCH) || (kind == ELEMENT_SVG) || (kind == ELEMENT_SYMBOL);
+    const unsigned int resource_drawn = (kind != ELEMENT_RESOURCE) || (walk->node == walk->resource);
+    const unsigned int clip_drawn = (walk->resource_kind != REDDO2D_SVG_CLIP) || (container == 0u);
     return (kind != ELEMENT_NONE) && ((kind != ELEMENT_SYMBOL) || (instance == 1u)) && (top->switch_taken != 1u) &&
-           ((top->switch_taken != 0u) || (extension == 0u));
+           ((top->switch_taken != 0u) || (extension == 0u)) && (resource_drawn == 1u) && (clip_drawn == 1u);
 }
 
 unsigned int svg_walk_step(SvgWalk *walk)
@@ -390,7 +403,8 @@ unsigned int svg_walk_step(SvgWalk *walk)
             (((row->kind == ELEMENT_SVG) && (walk->node != walk->root)) || (row->kind == ELEMENT_SYMBOL)) ? 1u : 0u};
     unsigned int answer = svg_element_styled(&set);
     walk->refused_at = set.refused_at;
-    if ((answer != REDDO2D_READ) || (open->style.shown == 0u))
+    // the display of a resource does not apply to it, as SVG gives
+    if ((answer != REDDO2D_READ) || ((open->style.shown == 0u) && (row->kind != ELEMENT_RESOURCE)))
     {
         walk->next = element->end;
         return answer;
@@ -421,6 +435,11 @@ unsigned int svg_walk_step(SvgWalk *walk)
         break;
     case ELEMENT_USE:
         answer = element_use_opened(&step, &drawn);
+        break;
+    case ELEMENT_RESOURCE:
+        // the paint places the units of a resource, with the transform of a clipPath
+        open->transform = SVG_IDENTITY;
+        walk->open_count += 1u;
         break;
     case ELEMENT_SHAPE:
         answer = svg_layer_opened(&step, &shape);

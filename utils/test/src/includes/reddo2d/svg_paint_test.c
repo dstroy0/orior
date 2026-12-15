@@ -6,7 +6,10 @@
 //
 // A group at an opacity goes down as one, and an inner svg clips to its viewport unless its overflow is visible. The
 // transform of the call scales the document, and a run of shapes paints alone. A bad value of a gradient is a refusal
-// at its shape
+// at its shape, and so is a clip inside itself.
+//
+// A clip keeps what lies inside its shapes, at their clip rule, in the units of its element or of its box. A mask keeps
+// what lies under its light, or under its alpha, inside its box
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/svg.h"
 #include "../../ui/cli/cli_check.h"
@@ -24,6 +27,7 @@ static Reddo2dSvgRule s_rules[CHECK_RULES];
 static unsigned int s_rules_count;
 static Reddo2dSvgShape s_shapes[CHECK_TABLE];
 static Reddo2dSvgLayer s_layers[CHECK_TABLE];
+static Reddo2dSvgResource s_resources[CHECK_TABLE];
 static Reddo2dSvgGroup s_groups[CHECK_TABLE];
 static Reddo2dNameKey s_names[CHECK_TABLE];
 static Reddo2dSvgId s_ids[CHECK_TABLE];
@@ -46,23 +50,25 @@ static unsigned int document_of(const char *text)
     s_xml.attributes = s_attributes;
     s_xml.attributes_room = CHECK_ATTRIBUTES;
     unsigned int line = 0u;
-    unsigned int counts[4] = {0u, 0u, 0u, 0u};
+    unsigned int counts[5] = {0u, 0u, 0u, 0u, 0u};
     unsigned int answer = EMBED_CALL(reddo2d_xml.read, Reddo2dXmlCfg, .text = text, .length = length_of(text),
                                      .xml = &s_xml, .line_out = &line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_style.sheet_read, Reddo2dSvgStyleCfg, .xml_read = &s_xml, .rules = s_rules,
                               .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_cli_view_owner)
                  : answer;
-    answer =
-        (answer == REDDO2D_READ)
-            ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml, .rules_read = s_rules,
-                         .rules_count = s_rules_count, .shapes_out = &counts[0], .layers_out = &counts[1],
-                         .groups_out = &counts[2], .ids_out = &counts[3], .owner = g_cli_view_owner)
-            : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
+                              .rules_read = s_rules, .rules_count = s_rules_count, .shapes_out = &counts[0],
+                              .layers_out = &counts[1], .groups_out = &counts[2], .ids_out = &counts[3],
+                              .resources_out = &counts[4], .owner = g_cli_view_owner)
+                 : answer;
     s_document = (Reddo2dSvgDocument){.shapes = s_shapes,
                                       .shapes_room = CHECK_TABLE,
                                       .layers = s_layers,
                                       .layers_room = CHECK_TABLE,
+                                      .resources = s_resources,
+                                      .resources_room = CHECK_TABLE,
                                       .groups = s_groups,
                                       .groups_room = CHECK_TABLE,
                                       .names = s_names,
@@ -92,7 +98,7 @@ static unsigned int painted(const char *text, GuiColor ground, float scale)
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document, .raster = &s_raster,
                             .transform = {.scale_x = scale, .scale_y = scale}, .first_shape = 0u,
-                            .shapes = s_document.shapes_count, .owner = g_cli_view_owner, .shape_out = &s_shape)
+                            .shapes = s_document.shapes_drawn, .owner = g_cli_view_owner, .shape_out = &s_shape)
                : answer;
 }
 
@@ -220,6 +226,81 @@ static void refusals_checked(void)
                        0u, 1.0f) == REDDO2D_UNKNOWN) &&
                   (s_shape == 1u),
               "a word that a gradient does not hold is a refusal at its shape");
+    cli_check(painted("<svg width=\"20\" height=\"20\"><clipPath id=\"c\"><rect width=\"10\" height=\"20\" "
+                      "clip-path=\"url(#c)\"/></clipPath><rect width=\"20\" height=\"20\" fill=\"red\" "
+                      "clip-path=\"url(#c)\"/></svg>",
+                      0u, 1.0f) == REDDO2D_RANGE,
+              "a clip inside itself is a refusal");
+}
+
+static void clips_checked(void)
+{
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><clipPath id=\"c\"><rect width=\"10\" height=\"20\"/></clipPath>"
+                 "<rect width=\"20\" height=\"20\" fill=\"red\" clip-path=\"url(#c)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            (s_document.shapes_drawn == 1u) && (s_document.shapes_count == 2u) && (s_document.resources_count == 1u) &&
+            (pixel(5u, 5u) == 0xffff0000u) && (pixel(15u, 5u) == 0u),
+        "a clip keeps what lies inside its shapes, and its shapes do not draw");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><defs><clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\">"
+                       "<rect width=\"0.5\" height=\"1\"/></clipPath></defs><rect x=\"4\" width=\"16\" height=\"20\" "
+                       "fill=\"blue\" clip-path=\"url(#c)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(8u, 5u) == 0xff0000ffu) && (pixel(14u, 5u) == 0u) && (pixel(2u, 5u) == 0u),
+              "a clip in the units of the box of its shape");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><clipPath id=\"c\"><rect width=\"5\" height=\"20\"/></clipPath>"
+                       "<g transform=\"translate(10 0)\" clip-path=\"url(#c)\"><rect x=\"-10\" width=\"20\" "
+                       "height=\"20\" fill=\"lime\"/></g></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(12u, 5u) == 0xff00ff00u) && (pixel(5u, 5u) == 0u) && (pixel(17u, 5u) == 0u),
+              "a clip of a group lies in the units of the group");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><clipPath id=\"c\"><path clip-rule=\"evenodd\" "
+                       "d=\"M0 0H20V20H0Z M5 5H15V15H5Z\"/></clipPath><rect width=\"20\" height=\"20\" fill=\"red\" "
+                       "clip-path=\"url(#c)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(2u, 2u) == 0xffff0000u) && (pixel(10u, 10u) == 0u),
+              "a clip takes the clip rule of its shapes");
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><clipPath id=\"a\"><rect width=\"10\" height=\"20\"/></clipPath>"
+                 "<clipPath id=\"c\" clip-path=\"url(#a)\"><rect width=\"20\" height=\"10\"/></clipPath>"
+                 "<rect width=\"20\" height=\"20\" fill=\"red\" clip-path=\"url(#c)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            (pixel(5u, 5u) == 0xffff0000u) && (pixel(15u, 5u) == 0u) && (pixel(5u, 15u) == 0u),
+        "the clip of a clip cuts what the clip keeps");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"red\" "
+                       "clip-path=\"url(#none)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(15u, 15u) == 0xffff0000u),
+              "a url that names no clip clips nothing");
+}
+
+static void masks_checked(void)
+{
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><mask id=\"m\"><rect width=\"20\" height=\"20\" fill=\"white\"/>"
+                 "<rect width=\"10\" height=\"20\" fill=\"black\"/></mask><rect width=\"20\" height=\"20\" "
+                 "fill=\"red\" mask=\"url(#m)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            (pixel(5u, 5u) == 0u) && (pixel(15u, 5u) == 0xffff0000u),
+        "a mask keeps what lies under its light, and hides what lies under its dark");
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><mask id=\"m\"><rect width=\"20\" height=\"20\" "
+                 "fill=\"#808080\"/></mask><rect width=\"20\" height=\"20\" fill=\"red\" mask=\"url(#m)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            near(5u, 5u, 0x80ff0000u, 1u),
+        "a gray mask keeps half");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><mask id=\"m\" style=\"mask-type: alpha\"><rect width=\"20\" "
+                       "height=\"20\" fill=\"black\" fill-opacity=\"0.5\"/></mask><rect width=\"20\" height=\"20\" "
+                       "fill=\"red\" mask=\"url(#m)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  near(5u, 5u, 0x80ff0000u, 1u),
+              "a mask of the alpha type takes the alpha of what it holds");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><mask id=\"m\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" "
+                       "width=\"10\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"white\"/></mask>"
+                       "<rect width=\"20\" height=\"20\" fill=\"red\" mask=\"url(#m)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(5u, 5u) == 0xffff0000u) && (pixel(15u, 5u) == 0u),
+              "a mask hides what lies outside its box");
 }
 
 int program_main(int word_count, char **words)
@@ -231,5 +312,7 @@ int program_main(int word_count, char **words)
     paints_checked();
     layers_checked();
     refusals_checked();
+    clips_checked();
+    masks_checked();
     return cli_on_check();
 }

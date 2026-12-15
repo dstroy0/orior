@@ -42,6 +42,7 @@ static const StyleWord s_joins[] = {
 static const StyleWord s_rules[] = {{"nonzero", VECTOR_NONZERO}, {"evenodd", VECTOR_EVENODD}};
 static const StyleWord s_visible[] = {{"visible", 1u}, {"hidden", 0u}, {"collapse", 0u}};
 static const StyleWord s_overflow[] = {{"visible", 0u}, {"auto", 0u}, {"hidden", 1u}, {"scroll", 1u}};
+static const StyleWord s_mask_types[] = {{"luminance", 0u}, {"alpha", 1u}};
 static const StyleWord s_anchors[] = {
     {"start", REDDO2D_SVG_ANCHOR_START}, {"middle", REDDO2D_SVG_ANCHOR_MIDDLE}, {"end", REDDO2D_SVG_ANCHOR_END}};
 static const StyleWord s_italic[] = {{"normal", 0u}, {"italic", 1u}, {"oblique", 1u}};
@@ -59,7 +60,7 @@ typedef struct
 } StyleProperty;
 
 #define STYLE_FIELD(member_) offsetof(Reddo2dSvgStyle, member_), sizeof(((Reddo2dSvgStyle *)0)->member_)
-#define STYLE_PROPERTIES 33u
+#define STYLE_PROPERTIES 34u
 static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"clip-path", STYLE_URL, 0u, STYLE_FIELD(clip_path), NULL, 0u},
     {"clip-rule", STYLE_WORD, 1u, STYLE_FIELD(clip_rule), STYLE_WORDS(s_rules)},
@@ -80,6 +81,7 @@ static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"marker-mid", STYLE_URL, 1u, STYLE_FIELD(marker_mid), NULL, 0u},
     {"marker-start", STYLE_URL, 1u, STYLE_FIELD(marker_start), NULL, 0u},
     {"mask", STYLE_URL, 0u, STYLE_FIELD(mask), NULL, 0u},
+    {"mask-type", STYLE_WORD, 0u, STYLE_FIELD(mask_alpha), STYLE_WORDS(s_mask_types)},
     {"opacity", STYLE_OPACITY, 0u, STYLE_FIELD(opacity), NULL, 0u},
     {"overflow", STYLE_WORD, 0u, STYLE_FIELD(overflow_hidden), STYLE_WORDS(s_overflow)},
     {"stop-color", STYLE_STOP, 0u, STYLE_FIELD(stop_color), NULL, 0u},

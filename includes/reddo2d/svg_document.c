@@ -8,6 +8,7 @@
 // elements and a stack of the open `use` elements, in a cell of the temporary tier. The element at the top of the
 // stack closes at the node past its last child. A `use` closes at the node past the element that it names, and the walk
 // goes on after the `use`. The names of the groups sort once, as the names of a chain do (chain.c)
+#include "../arith/arith.h"
 #include "../platform/platform_pool.h"
 #include "svg_internal.h"
 
@@ -125,7 +126,153 @@ static unsigned int document_closed(SvgWalk *walk, unsigned int node)
     }
 }
 
-// The walk from the top `svg` to the end of the file. The answer is REDDO2D_READ, or a refusal at `refused_at`
+// the base of the stack of the walk: no element, at the units and the viewport of the top `svg`, with `style`
+static void document_base_put(SvgWalk *walk, const Reddo2dSvgStyle *style)
+{
+    SvgOpen *const base = &walk->open[0];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = base, .val = 0, .bytes = sizeof(SvgOpen));
+    base->node = REDDO2D_NONE;
+    base->end = REDDO2D_NONE;
+    base->transform = SVG_IDENTITY;
+    base->viewport_width = walk->root_width;
+    base->viewport_height = walk->root_height;
+    base->group = REDDO2D_NONE;
+    base->layer = REDDO2D_NONE;
+    base->switch_taken = REDDO2D_NONE;
+    base->style = *style;
+    walk->open_count = 1u;
+    walk->frames_count = 0u;
+}
+
+// The walk from the node `node` to the node `end`. The answer is REDDO2D_READ, or a refusal at `refused_at`
+static unsigned int document_run(SvgWalk *walk, unsigned int node, unsigned int end)
+{
+    unsigned int at = node;
+    for (;;)
+    {
+        at = document_closed(walk, at);
+        if ((walk->frames_count == 0u) && (at >= end))
+        {
+            return REDDO2D_READ;
+        }
+        walk->node = at;
+        const unsigned int answer = svg_walk_step(walk);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+        at = walk->next;
+    }
+}
+
+// the kind of the resource that the element `node` is, REDDO2D_NONE for an element that is no resource
+static unsigned int document_resource_kind(const Reddo2dXml *xml, unsigned int node)
+{
+    const Reddo2dXmlPiece name = xml->nodes[node].name;
+    const unsigned int element = xml->nodes[node].kind == REDDO2D_XML_ELEMENT;
+    return (element == 0u)                       ? REDDO2D_NONE
+           : svg_is(xml->text, name, "clipPath") ? REDDO2D_SVG_CLIP
+           : svg_is(xml->text, name, "mask")     ? REDDO2D_SVG_MASK
+           : svg_is(xml->text, name, "pattern")  ? REDDO2D_SVG_PATTERN
+           : svg_is(xml->text, name, "marker")   ? REDDO2D_SVG_MARKER
+                                                 : REDDO2D_NONE;
+}
+
+// The style of the element `node` into `style`, through the cascade of each element round it from the top `svg`. The
+// answer is REDDO2D_READ, REDDO2D_RANGE past REDDO2D_SVG_DEPTH, or the refusal of a value at `refused_at`
+static unsigned int document_style_down(SvgWalk *walk, unsigned int node, Reddo2dSvgStyle *style)
+{
+    const Reddo2dXml *const xml = walk->xml;
+    unsigned int chain[REDDO2D_SVG_DEPTH];
+    unsigned int count = 0u;
+    for (unsigned int at = node; at != REDDO2D_NONE; at = xml->nodes[at].parent)
+    {
+        if (count == REDDO2D_SVG_DEPTH)
+        {
+            walk->refused_at = xml->nodes[node].at;
+            return REDDO2D_RANGE;
+        }
+        chain[count] = at;
+        count += 1u;
+    }
+    Reddo2dSvgStyle styles[2];
+    const Reddo2dSvgStyle *parent = &g_svg_style_first;
+    const float diagonal = (float)arith_root(
+        (double)((walk->root_width * walk->root_width) + (walk->root_height * walk->root_height)) / 2.0);
+    for (unsigned int at = count; at > 0u; at -= 1u)
+    {
+        Reddo2dSvgStyle *const own = (at == 1u) ? style : &styles[at & 1u];
+        SvgStyleCtx set = {.xml = xml,
+                           .rules = walk->rules,
+                           .rules_count = walk->rules_count,
+                           .node = chain[at - 1u],
+                           .style = own,
+                           .parent = parent,
+                           .reference = diagonal};
+        const unsigned int answer = svg_element_styled(&set);
+        if (answer != REDDO2D_READ)
+        {
+            walk->refused_at = set.refused_at;
+            return answer;
+        }
+        parent = own;
+    }
+    return REDDO2D_READ;
+}
+
+// The walk of each resource inside the top `svg`, from the style of the elements round it. Each puts its run after the
+// runs before it. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the room of the resources, or a refusal
+static unsigned int document_resources_walked(SvgWalk *walk)
+{
+    const Reddo2dXml *const xml = walk->xml;
+    const unsigned int end = xml->nodes[walk->root].end;
+    for (unsigned int node = walk->root + 1u; node < end; node += 1u)
+    {
+        const unsigned int kind = document_resource_kind(xml, node);
+        if (kind == REDDO2D_NONE)
+        {
+            continue;
+        }
+        const unsigned int room = (walk->store == 1u) ? walk->document->resources_room : REDDO2D_SHAPES;
+        walk->refused_at = xml->nodes[node].at;
+        if (walk->resources_count >= room)
+        {
+            return REDDO2D_TABLE_FULL;
+        }
+        Reddo2dSvgStyle round;
+        unsigned int answer = document_style_down(walk, xml->nodes[node].parent, &round);
+        const unsigned int first_shape = walk->shapes_count;
+        const unsigned int first_layer = walk->layers_count;
+        document_base_put(walk, &round);
+        walk->resource = node;
+        walk->resource_kind = kind;
+        answer = (answer == REDDO2D_READ) ? document_run(walk, node, xml->nodes[node].end) : answer;
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+        if (walk->store == 1u)
+        {
+            Reddo2dSvgResource *const resource = &walk->document->resources[walk->resources_count];
+            *resource = (Reddo2dSvgResource){.node = node,
+                                             .kind = kind,
+                                             .first_shape = first_shape,
+                                             .shapes = walk->shapes_count - first_shape,
+                                             .first_layer = first_layer,
+                                             .layers = walk->layers_count - first_layer};
+            answer = document_style_down(walk, node, &resource->style);
+        }
+        walk->resources_count += 1u;
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+// The walk from the top `svg` to the end of the file, then the walks of the resources. The answer is REDDO2D_READ, or
+// a refusal at `refused_at`
 static unsigned int document_walked(SvgWalk *walk)
 {
     const Reddo2dXml *const xml = walk->xml;
@@ -139,36 +286,35 @@ static unsigned int document_walked(SvgWalk *walk)
         walk->refused_at = (root == xml->nodes_count) ? 0u : xml->nodes[root].at;
         return REDDO2D_UNKNOWN;
     }
-    SvgOpen *const base = &walk->open[0];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = base, .val = 0, .bytes = sizeof(SvgOpen));
-    base->node = REDDO2D_NONE;
-    base->end = REDDO2D_NONE;
-    base->transform = SVG_IDENTITY;
-    base->viewport_width = REDDO2D_SVG_WIDTH;
-    base->viewport_height = REDDO2D_SVG_HEIGHT;
-    base->group = REDDO2D_NONE;
-    base->layer = REDDO2D_NONE;
-    base->switch_taken = REDDO2D_NONE;
-    base->style = g_svg_style_first;
-    walk->open_count = 1u;
     walk->root = root;
-    const unsigned int end = xml->nodes[root].end;
-    unsigned int node = root;
-    for (;;)
+    walk->root_width = REDDO2D_SVG_WIDTH;
+    walk->root_height = REDDO2D_SVG_HEIGHT;
+    walk->resource = REDDO2D_NONE;
+    walk->resource_kind = REDDO2D_NONE;
+    document_base_put(walk, &g_svg_style_first);
+    const unsigned int answer = document_run(walk, root, xml->nodes[root].end);
+    walk->document->shapes_drawn = walk->shapes_count;
+    return (answer == REDDO2D_READ) ? document_resources_walked(walk) : answer;
+}
+
+unsigned int svg_resource_found(const Reddo2dSvgDocument *document, Reddo2dXmlPiece url, unsigned int kind)
+{
+    const unsigned int node =
+        svg_id_found(document->ids, document->ids_count, document->xml->text + url.at, url.length);
+    unsigned int low = 0u;
+    unsigned int high = (node == REDDO2D_NONE) ? 0u : document->resources_count;
+    while (low < high)
     {
-        node = document_closed(walk, node);
-        if ((walk->frames_count == 0u) && (node >= end))
+        const unsigned int middle = low + ((high - low) / 2u);
+        const unsigned int found = document->resources[middle].node;
+        if (found == node)
         {
-            return REDDO2D_READ;
+            return (document->resources[middle].kind == kind) ? middle : REDDO2D_NONE;
         }
-        walk->node = node;
-        const unsigned int answer = svg_walk_step(walk);
-        if (answer != REDDO2D_READ)
-        {
-            return answer;
-        }
-        node = walk->next;
+        low = (found < node) ? (middle + 1u) : low;
+        high = (found < node) ? high : middle;
     }
+    return REDDO2D_NONE;
 }
 
 // A walk of the document through a cell of the temporary tier: the counts into `shapes_out` and `groups_out`, and the
@@ -194,6 +340,7 @@ static unsigned int document_walk_run(const Reddo2dSvgDocumentCfg *args, Reddo2d
     document->shapes_count = walk->shapes_count;
     document->groups_count = walk->groups_count;
     document->layers_count = walk->layers_count;
+    document->resources_count = walk->resources_count;
     g_platform_guard->buf_release(walk, args->owner);
     return answer;
 }
@@ -218,6 +365,7 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     *args->shapes_out = 0u;
     *args->groups_out = 0u;
     *args->layers_out = 0u;
+    *args->resources_out = 0u;
     unsigned int at = 0u;
     if (counting.ids_count != 0u)
     {
@@ -238,6 +386,7 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     *args->shapes_out = counting.shapes_count;
     *args->groups_out = counting.groups_count;
     *args->layers_out = counting.layers_count;
+    *args->resources_out = counting.resources_count;
     return document_answer(args, answer, at);
 }
 
@@ -250,6 +399,8 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
     document->shapes_count = 0u;
     document->groups_count = 0u;
     document->layers_count = 0u;
+    document->resources_count = 0u;
+    document->shapes_drawn = 0u;
     document->rules = args->rules_read;
     document->rules_count = args->rules_count;
     document->ids_count = document_ids_counted(args->xml_read);

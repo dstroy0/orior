@@ -28,7 +28,8 @@ static Reddo2dSvgGroup s_groups[CHECK_GROUPS];
 static Reddo2dNameKey s_names[CHECK_GROUPS];
 static Reddo2dSvgId s_ids[CHECK_IDS];
 static Reddo2dSvgDocument s_document;
-static unsigned int s_counts[4];
+static unsigned int s_counts[5];
+static Reddo2dSvgResource s_resources[CHECK_SHAPES];
 static Reddo2dSvgLayer s_layers[CHECK_SHAPES];
 
 // the art of the check
@@ -77,8 +78,8 @@ static unsigned int document_of(const char *text, unsigned int shapes, unsigned 
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
                               .rules_read = s_rules, .rules_count = s_rules_count, .shapes_out = &s_counts[0],
-                              .layers_out = &s_counts[3], .groups_out = &s_counts[1], .ids_out = &s_counts[2],
-                              .owner = g_cli_view_owner, .line_out = line)
+                              .layers_out = &s_counts[3], .resources_out = &s_counts[4], .groups_out = &s_counts[1],
+                              .ids_out = &s_counts[2], .owner = g_cli_view_owner, .line_out = line)
                  : answer;
     s_document = (Reddo2dSvgDocument){.shapes = s_shapes,
                                       .shapes_room = shapes,
@@ -86,6 +87,8 @@ static unsigned int document_of(const char *text, unsigned int shapes, unsigned 
                                       .groups_room = CHECK_GROUPS,
                                       .layers = s_layers,
                                       .layers_room = CHECK_SHAPES,
+                                      .resources = s_resources,
+                                      .resources_room = CHECK_SHAPES,
                                       .names = s_names,
                                       .ids = s_ids,
                                       .ids_room = CHECK_IDS};

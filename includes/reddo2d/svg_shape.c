@@ -14,11 +14,16 @@ unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask)
     Reddo2dSvgStyle *const style = &open->style;
     open->layer = step->top->layer;
     open->own_layer = 0u;
-    const unsigned int effects =
-        ((style->clip_path.length != 0u) || (style->mask.length != 0u) || (style->filter.length != 0u)) ? 1u : 0u;
+    // a clip takes the outlines of its children alone, with no opacity, mask or filter
+    const unsigned int clip = (walk->resource_kind == REDDO2D_SVG_CLIP) ? 1u : 0u;
+    const unsigned int effects = ((style->clip_path.length != 0u) ||
+                                  ((clip == 0u) && ((style->mask.length != 0u) || (style->filter.length != 0u))))
+                                     ? 1u
+                                     : 0u;
     const unsigned int both =
         ((style->fill.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE)) ? 1u : 0u;
-    const unsigned int faded = ((style->opacity < 1.0f) && ((ask->shape == 0u) || (both == 1u))) ? 1u : 0u;
+    const unsigned int faded =
+        ((clip == 0u) && (style->opacity < 1.0f) && ((ask->shape == 0u) || (both == 1u))) ? 1u : 0u;
     if ((ask->clips == 0u) && (effects == 0u) && (faded == 0u))
     {
         return REDDO2D_READ;
@@ -35,10 +40,10 @@ unsigned int svg_layer_opened(const SvgStep *step, const SvgLayerAsk *ask)
             .node = walk->node,
             .first_shape = walk->shapes_count,
             .parent = step->top->layer,
-            .opacity = style->opacity,
+            .opacity = (clip == 1u) ? 1.0f : style->opacity,
             .clip_path = style->clip_path,
-            .mask = style->mask,
-            .filter = style->filter,
+            .mask = (clip == 1u) ? (Reddo2dXmlPiece){.at = 0u, .length = 0u} : style->mask,
+            .filter = (clip == 1u) ? (Reddo2dXmlPiece){.at = 0u, .length = 0u} : style->filter,
             .clips = ask->clips,
             .box = {ask->box[0], ask->box[1], ask->box[2], ask->box[3]},
             .box_transform = ask->box_transform,

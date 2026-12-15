@@ -203,27 +203,6 @@ static unsigned int gradient_numbers_read(SvgGradientCtx *args, const GradientCh
     return answer;
 }
 
-// the inverse of `transform`, 0 where it has no inverse
-static unsigned int gradient_inverted(const VectorTransform *transform, VectorTransform *inverse)
-{
-    const float determinant = (transform->scale_x * transform->scale_y) - (transform->skew_x * transform->skew_y);
-    if ((determinant < 1e-12f) && (determinant > -1e-12f))
-    {
-        return 0u;
-    }
-    const float scale_x = transform->scale_y / determinant;
-    const float skew_y = -transform->skew_y / determinant;
-    const float skew_x = -transform->skew_x / determinant;
-    const float scale_y = transform->scale_x / determinant;
-    *inverse = (VectorTransform){.scale_x = scale_x,
-                                 .skew_y = skew_y,
-                                 .skew_x = skew_x,
-                                 .scale_y = scale_y,
-                                 .move_x = -((scale_x * transform->move_x) + (skew_x * transform->move_y)),
-                                 .move_y = -((skew_y * transform->move_x) + (scale_y * transform->move_y))};
-    return 1u;
-}
-
 // The units, the spread and the transform of the gradient. The answer is REDDO2D_READ, REDDO2D_UNKNOWN for a word that
 // SVG does not hold, or the answer of the transform
 static unsigned int gradient_frame_read(SvgGradientCtx *args, const GradientChain *chain, unsigned int *user,
@@ -288,7 +267,7 @@ unsigned int svg_gradient_made(SvgGradientCtx *args)
     EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = args->to_pixels, .then = units,
                .transform_out = &whole);
     EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = whole, .then = own, .transform_out = &whole);
-    gradient->kind = (gradient_inverted(&whole, &gradient->inverse) == 1u) ? gradient->kind : SVG_GRADIENT_NONE;
+    gradient->kind = (svg_inverted(&whole, &gradient->inverse) == 1u) ? gradient->kind : SVG_GRADIENT_NONE;
     return REDDO2D_READ;
 }
 

@@ -120,8 +120,11 @@ typedef struct
 
 // The walk of a document, in a cell of the temporary tier. It holds the file, its sheet and its ids in their order. It
 // holds the document, whose tables take the shapes, the layers and the groups where `store` is 1. It holds the open
-// elements, the open `use` elements, and the counts of the shapes, the layers and the groups. It holds the top `svg`,
-// the element of the step and the node of the next step, and the byte that a refusal names
+// elements, the open `use` elements, and the counts of the shapes, the layers, the groups and the resources.
+//
+// It holds the top `svg` and the size of its viewport. It holds the resource that the walk is in and its kind,
+// REDDO2D_NONE for the walk from the top `svg`. Last come the element of the step, the node of the next step, and the
+// byte of a refusal
 typedef struct
 {
     const Reddo2dXml *xml;
@@ -138,7 +141,12 @@ typedef struct
     unsigned int shapes_count;
     unsigned int layers_count;
     unsigned int groups_count;
+    unsigned int resources_count;
     unsigned int root;
+    float root_width;
+    float root_height;
+    unsigned int resource;
+    unsigned int resource_kind;
     unsigned int node;
     unsigned int next;
     unsigned int refused_at;
@@ -146,6 +154,31 @@ typedef struct
 
 // the transform that moves no point
 #define SVG_IDENTITY ((VectorTransform){.scale_x = 1.0f, .scale_y = 1.0f})
+
+// the inverse of `transform` into `inverse`: 1, or 0 where it has no inverse
+EMBED_INLINE unsigned int svg_inverted(const VectorTransform *transform, VectorTransform *inverse)
+{
+    const float determinant = (transform->scale_x * transform->scale_y) - (transform->skew_x * transform->skew_y);
+    if ((determinant < 1e-12f) && (determinant > -1e-12f))
+    {
+        return 0u;
+    }
+    const float scale_x = transform->scale_y / determinant;
+    const float skew_y = -transform->skew_y / determinant;
+    const float skew_x = -transform->skew_x / determinant;
+    const float scale_y = transform->scale_x / determinant;
+    *inverse = (VectorTransform){.scale_x = scale_x,
+                                 .skew_y = skew_y,
+                                 .skew_x = skew_x,
+                                 .scale_y = scale_y,
+                                 .move_x = -((scale_x * transform->move_x) + (skew_x * transform->move_y)),
+                                 .move_y = -((skew_y * transform->move_x) + (scale_y * transform->move_y))};
+    return 1u;
+}
+
+// The resource of `kind` that the url names, by a binary search on the elements of the resources (svg_document.c). It
+// is REDDO2D_NONE where the url names no element or an element of another kind
+unsigned int svg_resource_found(const Reddo2dSvgDocument *document, Reddo2dXmlPiece url, unsigned int kind);
 
 // The order of the terminated `word` against the piece of `text`, as the order of their bytes. It is below 0 where the
 // word comes first, and 0 where they are the same. It is above 0 where the piece comes first
@@ -315,6 +348,99 @@ EMBED_INLINE embed_u32 svg_premultiplied(embed_u32 color)
 {
     return (svg_pixel_scaled(color | 0xff000000u, color >> 24u) & 0x00ffffffu) | (color & 0xff000000u);
 }
+
+// The room of the outlines of one shape, of the crossings of a fill, and of a gradient, in one cell
+typedef struct
+{
+    VectorPoint points[REDDO2D_SVG_POINTS];
+    unsigned int ends[REDDO2D_SVG_CONTOURS];
+    unsigned char closed[REDDO2D_SVG_CONTOURS];
+    VectorPoint stroke_points[REDDO2D_SVG_STROKE_POINTS];
+    unsigned int stroke_ends[REDDO2D_SVG_CONTOURS];
+    unsigned char stroke_closed[REDDO2D_SVG_CONTOURS];
+    VectorCrossing crossings[REDDO2D_SVG_STROKE_POINTS];
+    VectorCrossing scratch[REDDO2D_SVG_STROKE_POINTS];
+    SvgGradient gradient;
+} SvgPaintWork;
+
+// the empty outline of a shape, or of its stroke where `stroke` is 1, over the room of the work
+EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int stroke)
+{
+    return (stroke == 1u) ? (VectorOutline){.points = work->stroke_points,
+                                            .points_room = REDDO2D_SVG_STROKE_POINTS,
+                                            .ends = work->stroke_ends,
+                                            .closed = work->stroke_closed,
+                                            .contours_room = REDDO2D_SVG_CONTOURS}
+                          : (VectorOutline){.points = work->points,
+                                            .points_room = REDDO2D_SVG_POINTS,
+                                            .ends = work->ends,
+                                            .closed = work->closed,
+                                            .contours_room = REDDO2D_SVG_CONTOURS};
+}
+
+// A paint of a run of shapes into a stack of layers. It holds the document and the owner of its cells. It holds the
+// room that each paint inside it shares: the work, the cover, a row and its counts.
+//
+// It holds the transform from the units of the run to its pixels. Then come the run of shapes and the first layer that
+// the run can open. `clip` is 1 where the run gives the cover of a clip alone, and `nesting` counts the paints round
+// it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Last comes
+// the shape of a refusal
+typedef struct
+{
+    const Reddo2dSvgDocument *document;
+    const CellOwner *owner;
+    SvgPaintWork *work;
+    float *cover;
+    embed_u32 *row;
+    unsigned char *counts;
+    VectorTransform transform;
+    unsigned int first_shape;
+    unsigned int end_shape;
+    unsigned int first_layer;
+    unsigned int clip;
+    unsigned int nesting;
+    unsigned int width;
+    unsigned int height;
+    int left;
+    int top;
+    int right;
+    int bottom;
+    embed_u32 *stack[REDDO2D_SVG_LAYERS + 1u];
+    unsigned int stack_layers[REDDO2D_SVG_LAYERS + 1u];
+    unsigned int depth;
+    unsigned int refused_shape;
+} SvgPaint;
+
+// What a clip or a mask applies to. It holds the transform from the units of the element to the pixels of the paint.
+// Then come the box of the element in those units, and the size of the viewport round the element
+typedef struct
+{
+    VectorTransform to_pixels;
+    float box[4];
+    float viewport_width;
+    float viewport_height;
+} SvgTarget;
+
+// The run of the paint drawn over the clear layer at the bottom of its stack, which the caller holds (svg_paint.c).
+// Each layer of the run opens at its first shape and closes past its last. The answer is REDDO2D_READ, or a refusal at
+// `refused_shape`
+unsigned int svg_paint_run(SvgPaint *paint);
+// a paint inside `outer` into `inner`, which shares the room of `outer`, with an empty stack
+void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner);
+// The cover of `outline`, in the pixels of the paint, by `rule`, into the cover of the paint at its box. The box goes
+// into `box`, left, top, width and height, inside the part that the paint writes. The answer is 0 for an empty box
+unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsigned int rule, int *box);
+
+// a clear cell of the pixels of a layer of the paint, NULL where the pool has none (svg_layer.c)
+embed_u32 *svg_layer_cell(const SvgPaint *paint);
+// The layer `layer` opened over the stack of the paint. The answer is REDDO2D_READ, REDDO2D_RANGE past
+// REDDO2D_SVG_LAYERS, or REDDO2D_NO_CELL
+unsigned int svg_paint_layer_opened(SvgPaint *paint, unsigned int layer);
+// The layer at the top of the stack put through its clip, its mask and its viewport. Then it goes over the layer under
+// it at its opacity, and its cell goes back to the pool. The answer is REDDO2D_READ, or the refusal of its clip or mask
+unsigned int svg_paint_layer_closed(SvgPaint *paint);
+// each pixel of `pixels` outside the box x, y, width and height, through `to_pixels`, cleared, and each at its edge cut
+void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, VectorTransform to_pixels);
 
 struct SvgPropertyCfg
 {
