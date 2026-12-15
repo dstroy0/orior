@@ -38,7 +38,7 @@ static const CommsCommand s_commands[] = {
     {"private-environment", COMMAND_NO_VIEW},
     {"network", CLI_COMMS_VIEW_NETWORK},
     {"network-off", COMMAND_NO_VIEW},
-    {"report", CLI_COMMS_VIEW_REPORT},
+    {"report-issue", CLI_COMMS_VIEW_REPORT},
     {"remote-rejoin", COMMAND_NO_VIEW},
     {"remote-copy-address", COMMAND_NO_VIEW},
     {"input", COMMAND_NO_VIEW},

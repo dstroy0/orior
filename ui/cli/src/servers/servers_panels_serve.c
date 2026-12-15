@@ -622,12 +622,6 @@ int cli_servers_panels_key(const CliServersPanelsCfg *args)
         cli_servers_panels_hide();
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Space", .cap = 64ULL}))
-    {
-        g_cli_servers_panels.completion_forced = 1;
-        EMBED_CALL(panels_completion_ask, PanelsCtx, .at = 0u);
-        return 1;
-    }
     EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
     // a key that takes characters out saves the list open on the prefix left; any other key closes it
     if (g_cli_servers_panels.completion_open)
@@ -722,6 +716,12 @@ EMBED_INLINE void panels_signature_ask(const PanelsCtx *args)
 void cli_servers_panels_signature_show(void)
 {
     EMBED_CALL(panels_signature_ask, PanelsCtx, .at = 0u);
+}
+
+void cli_servers_panels_completion_show(void)
+{
+    g_cli_servers_panels.completion_forced = 1;
+    EMBED_CALL(panels_completion_ask, PanelsCtx, .at = 0u);
 }
 
 // the text's lines from CLI_PANELS_SIGNATURE_LINES above the cursor's to the cursor's. For a paged text, the lines the

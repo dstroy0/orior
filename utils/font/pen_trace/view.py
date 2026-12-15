@@ -7,15 +7,22 @@
 # of strokes and its order. With a folder of crops, the print of each glyph is gray, and it shows through the fill.
 #
 # With the grid, a blue line marks each GRID units of the frame of the glyph, with its value at the edge.
+#
+# The plain view shows each glyph as the pen draws it: black ink on white, PLAIN_SIDE pixels, PLAIN_COLUMNS to a row.
+# It has no print, no tint, no piece line and no text.
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import capture
 import check
 import pen
+import pen_fit
 
 SIDE = 560
 COLUMNS = 3
+PLAIN_SIDE = 160
+PLAIN_COLUMNS = 10
+PLAIN_FINE = 4
 # the step in units between two lines of the grid
 GRID = 100
 COLORS = ((200, 0, 0), (0, 130, 0), (0, 0, 220), (200, 120, 0), (150, 0, 150), (0, 140, 140), (100, 100, 0),
@@ -24,6 +31,33 @@ COLORS = ((200, 0, 0), (0, 130, 0), (0, 0, 220), (200, 120, 0), (150, 0, 150), (
 
 def tint(color):
     return tuple(int(255 - 0.45 * (255 - value)) for value in color)
+
+
+def plain_tile_of(name, lines):
+    # The draw of pen_fit and font_bake.c: a disc at each point of the path and a four-sided piece between each two
+    # points, each as wide as the pen there. The draw is PLAIN_FINE times the size of the tile, and then it shrinks.
+    big = PLAIN_SIDE * PLAIN_FINE
+    image = Image.new("L", (big, big), 255)
+    drawing = ImageDraw.Draw(image)
+    unit = big / 1000.0
+    for piece in pen.pieces_of(name, lines):
+        path, t = pen_fit.path_of(piece["kind"], piece["coords"])
+        halves = piece["half"][0] + (piece["half"][1] - piece["half"][0]) * t
+        if piece["tip"] == "sweep" and piece["kind"] != "dot":
+            halves = np.where(t > 0.75, halves * (1.0 - t) / 0.25, halves)
+        xs, ys, radii = path[:, 0] * unit, path[:, 1] * unit, halves * unit
+        for x, y, radius in zip(xs, ys, radii):
+            drawing.ellipse([x - radius, y - radius, x + radius, y + radius], fill=0)
+        if len(xs) > 1:
+            way = np.gradient(np.column_stack([xs, ys]), axis=0)
+            way /= np.maximum(np.hypot(way[:, 0], way[:, 1]), 1e-9)[:, None]
+            across = np.column_stack([-way[:, 1], way[:, 0]]) * radii[:, None]
+            for at in range(len(xs) - 1):
+                drawing.polygon([(xs[at] + across[at, 0], ys[at] + across[at, 1]),
+                                 (xs[at + 1] + across[at + 1, 0], ys[at + 1] + across[at + 1, 1]),
+                                 (xs[at + 1] - across[at + 1, 0], ys[at + 1] - across[at + 1, 1]),
+                                 (xs[at] - across[at, 0], ys[at] - across[at, 1])], fill=0)
+    return image.resize((PLAIN_SIDE, PLAIN_SIDE), Image.LANCZOS).convert("RGB")
 
 
 def tile_of(name, lines, folder, font, grid):
@@ -76,17 +110,20 @@ def tile_of(name, lines, folder, font, grid):
     return image
 
 
-def view(path, sheet, names, folder=None, grid=False):
+def view(path, sheet, names, folder=None, grid=False, plain=False):
     _, blocks = pen.read(path)
     lines = {block["name"]: block["lines"] for block in blocks}
     missing = [name for name in names if name not in lines]
     if missing:
         raise SystemExit("no such glyph: " + " ".join(missing))
     font = ImageFont.load_default(15)
-    tiles = [tile_of(name, lines, folder, font, grid) for name in names]
+    if plain:
+        tiles = [plain_tile_of(name, lines) for name in names]
+    else:
+        tiles = [tile_of(name, lines, folder, font, grid) for name in names]
     width = max(tile.size[0] for tile in tiles)
     height = max(tile.size[1] for tile in tiles)
-    columns = min(COLUMNS, len(tiles))
+    columns = min(PLAIN_COLUMNS if plain else COLUMNS, len(tiles))
     rows = (len(tiles) + columns - 1) // columns
     image = Image.new("RGB", (columns * (width + 8), rows * (height + 8)), (225, 225, 225))
     for at, tile in enumerate(tiles):

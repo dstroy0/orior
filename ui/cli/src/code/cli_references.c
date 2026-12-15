@@ -180,39 +180,66 @@ static void references_each(const CliUsageCfg *args)
     read->whole = mmgr_line_ok(&read->bytes.line) && mmgr_line_ok(&read->files.line) && mmgr_line_ok(&read->ones.line);
 }
 
+// The text of the file at `path` of the tree `root`, as the editor holds it, else as the disk keeps it. The cell goes
+// into `held_out` or `disk_out`, and the caller gives it back. Its bytes go into `size_out`. The text, or NULL where
+// neither holds it
+static const char *references_text_take(const char *root, const char *path, unsigned long long *size_out,
+                                        char **held_out, unsigned char **disk_out)
+{
+    *held_out = references_open_text(&(CliOpenTextCfg){.path = path, .size = size_out});
+    *disk_out = NULL;
+    if ((*held_out == NULL) && (root != NULL))
+    {
+        char full[CLI_PATH_MAX_LEN];
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = path, .joined = full);
+        *disk_out = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = size_out,
+                               .owner = g_cli_code_owner);
+    }
+    return (*held_out != NULL) ? *held_out : (const char *)*disk_out;
+}
+
+// The place where the line after `line_ends` line ends starts in `size` bytes of `text`, `size` where the text has
+// fewer lines
+static unsigned long long references_line_start(const char *text, unsigned long long size, unsigned long long line_ends)
+{
+    unsigned long long at = 0ULL;
+    for (unsigned long long passed = 0ULL; (passed < line_ends) && (at < size); passed += 1ULL)
+    {
+        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
+        // a line end that chr finds lies inside the text
+        at = (end != NULL) ? ((unsigned long long)(end - text) + 1ULL) : size;
+    }
+    return at;
+}
+
+// The line that starts at `at` in `size` bytes of `text` copied into `out`, sized for CLI_REFERENCES_ROW_TEXT, cut to
+// the room with a zero after it. Its bytes as copied
+static unsigned long long references_line_copy(const char *text, unsigned long long size, unsigned long long at,
+                                               char *out)
+{
+    const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
+    // a line end that chr finds lies inside the text
+    unsigned long long length = (end != NULL) ? ((unsigned long long)(end - text) - at) : (size - at);
+    length = (length < (CLI_REFERENCES_ROW_TEXT - 1ULL)) ? length : (CLI_REFERENCES_ROW_TEXT - 1ULL);
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = text + at, .bytes = (embed_word)length});
+    out[length] = '\0';
+    return length;
+}
+
 // The text of the line `line` of the file at `path` of the tree `root`, as the editor holds it, else as the disk keeps
 // it. It goes into `out`, sized for CLI_REFERENCES_ROW_TEXT, cut to the room. Its bytes, 0 where neither holds it
 static unsigned long long references_line_read(const char *root, const char *path, unsigned int line, char *out)
 {
     unsigned long long size = 0ULL;
-    char *const held = references_open_text(&(CliOpenTextCfg){.path = path, .size = &size});
-    char full[CLI_PATH_MAX_LEN];
+    char *held = NULL;
     unsigned char *disk = NULL;
-    if ((held == NULL) && (root != NULL))
-    {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = path, .joined = full);
-        disk = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
-                          .owner = g_cli_code_owner);
-    }
-    const char *const text = (held != NULL) ? held : (const char *)disk;
+    const char *const text = references_text_take(root, path, &size, &held, &disk);
     unsigned long long length = 0ULL;
+    out[0] = '\0';
     if (text != NULL)
     {
-        // the line starts past `line` line ends, and it ends at the next
-        unsigned long long at = 0ULL;
-        for (unsigned int passed = 0u; (passed < line) && (at < size); passed += 1u)
-        {
-            const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
-            // a line end that chr finds lies inside the text
-            at = (end != NULL) ? ((unsigned long long)(end - text) + 1ULL) : size;
-        }
-        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = size - at, .byte = '\n'});
-        // a line end that chr finds lies inside the text
-        length = (end != NULL) ? ((unsigned long long)(end - text) - at) : (size - at);
-        length = (length < (CLI_REFERENCES_ROW_TEXT - 1ULL)) ? length : (CLI_REFERENCES_ROW_TEXT - 1ULL);
-        memor.cpy(&(MemoriaCfg){.dst = out, .src = text + at, .bytes = (embed_word)length});
+        length = references_line_copy(text, size, references_line_start(text, size, line), out);
     }
-    out[length] = '\0';
     g_platform_guard->buf_release(held, g_cli_code_owner);
     g_platform_guard->buf_release(disk, g_cli_code_owner);
     return length;
@@ -416,10 +443,26 @@ int cli_references_find(const CliReferencesPlaceCfg *args)
     return job.out;
 }
 
+// the function that the callers call, its name kept as the name searched
+static void references_called_named(const CliCallReachedCfg *args)
+{
+    const unsigned long long length = (args->length < sizeof(s_references.name)) ? args->length : 0ULL;
+    memor.cpy(&(MemoriaCfg){.dst = s_references.name, .src = args->name, .bytes = (embed_word)length});
+    s_references.name[length] = '\0';
+    s_references.name_length = length;
+}
+
 static int cli_references_callers_run(const CliReferencesPlaceCfg *args)
 {
-    return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
-                      .err_msg = args->err_msg, .root = args->root, .callers = 1);
+    const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,
+                                 .col = args->col, .err_msg = args->err_msg, .root = args->root, .callers = 1);
+    if (found == 1)
+    {
+        (void)EMBED_CALL(cli_symbols_path_context_line.function_at, CliSymbolsPathContextLineCfg, .path = args->path,
+                         .line = args->line, .open_text = references_open_text, .each = references_called_named,
+                         .err_msg = args->err_msg);
+    }
+    return found;
 }
 
 // One cli_references_callers as a job: what the caller asks, and what the job gives back
@@ -439,6 +482,53 @@ int cli_references_callers(const CliReferencesPlaceCfg *args)
 {
     CliReferencesCallersJob job = {args, 0};
     cli_job_ring_run(&s_references_jobs, cli_references_callers_job, &job);
+    return job.out;
+}
+
+// the lines around the place, the text read once and each line copied from where the line before it ended
+static int cli_references_preview_run(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesPreview *const preview = args->preview_out;
+    preview->count = 0u;
+    unsigned long long size = 0ULL;
+    char *held = NULL;
+    unsigned char *disk = NULL;
+    const char *const text = references_text_take(args->root, args->path, &size, &held, &disk);
+    if (text == NULL)
+    {
+        return 0;
+    }
+    const unsigned long long half = CLI_REFERENCES_PREVIEW_LINES / 2u;
+    preview->first = (args->line > half) ? (args->line - half) : 0ULL;
+    unsigned long long at = references_line_start(text, size, preview->first);
+    while ((preview->count < CLI_REFERENCES_PREVIEW_LINES) && (at < size))
+    {
+        preview->length[preview->count] = references_line_copy(text, size, at, preview->text[preview->count]);
+        preview->count += 1u;
+        at = references_line_start(text + at, size - at, 1ULL) + at;
+    }
+    g_platform_guard->buf_release(held, g_cli_code_owner);
+    g_platform_guard->buf_release(disk, g_cli_code_owner);
+    return 1;
+}
+
+// One cli_references_preview as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesPlaceCfg *args;
+    int out;
+} CliReferencesPreviewJob;
+
+static void cli_references_preview_job(void *context)
+{
+    CliReferencesPreviewJob *const job = context;
+    job->out = cli_references_preview_run(job->args);
+}
+
+int cli_references_preview(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesPreviewJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_preview_job, &job);
     return job.out;
 }
 
@@ -772,6 +862,12 @@ static const char *cli_references_report_run(const CliReferencesLengthCfg *args)
         .dst = args->text_out, .src = s_references.report, .bytes = (embed_word)s_references.report_length});
     args->text_out[s_references.report_length] = '\0';
     *args->length_out = s_references.report_length;
+    if (args->name_out != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){
+            .dst = args->name_out, .src = s_references.name, .bytes = (embed_word)s_references.name_length});
+        args->name_out[s_references.name_length] = '\0';
+    }
     return args->text_out;
 }
 

@@ -107,8 +107,9 @@ int program_main(int word_count, char **words)
     CliCompletionPanel panel;
     cli_check(!cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}),
               "no list is before one is asked for");
-    cli_check(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "Mod+Space"}),
-              "the list is forced open by its key");
+    cli_servers_panels_completion_show();
+    cli_check(cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}),
+              "Trigger Suggest forces the list open");
     cli_check(cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}) && (panel.count == 2u) &&
                   (panel.rows == 2u) && (panel.line == 4ULL) && (panel.from == 0ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = panel.prefix, .other = "alp", .cap = 4ULL}),
@@ -132,8 +133,8 @@ int program_main(int word_count, char **words)
     const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "hab", .length = 3ULL};
     (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &typed, .err_msg = &why);
     cli_servers_panels_text(&(CliServersPanelsCfg){.text = "hab", .length = 3ULL});
-    cli_check(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "Mod+Space"}) &&
-                  cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}) && (panel.count == 1u) &&
+    cli_servers_panels_completion_show();
+    cli_check(cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}) && (panel.count == 1u) &&
                   row_reads(0u, "alphabet"),
               "the list narrows to the word the longer prefix answers");
     cli_check(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "Enter"}), "Enter accepts the row chosen");
@@ -145,8 +146,8 @@ int program_main(int word_count, char **words)
     cli_check(accepted.accepted, "the accepted word is over the prefix in the text");
     // the list opened at a word's end lists the longer words that start with it, and Escape closes it
     cursor_put(s_key, 0ULL, 9ULL);
-    cli_check(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "Mod+Space"}) &&
-                  cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}) && (panel.count == 1u) &&
+    cli_servers_panels_completion_show();
+    cli_check(cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &panel}) && (panel.count == 1u) &&
                   row_reads(0u, "alphabet"),
               "the list opened at a word's end lists the longer word that starts with it");
     cli_check(cli_servers_panels_key(&(CliServersPanelsCfg){.name = "Escape"}) &&

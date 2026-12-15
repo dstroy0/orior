@@ -9,7 +9,7 @@
 // raised. A step of the record is one such line. The values that a stop shows are the frame's as that line was about to
 // run.
 //
-// The adapter answers the requests that a debugger's client sends. Continue and Run Backward go to the next or the last
+// The adapter answers the requests that a debugger's client sends. Continue and Reverse go to the next or the last
 // step at a breakpoint, or at an exception raised where those stop it. Step Over, Into and Out go forward as a live
 // debugger's do. Step Back goes to the frame's line before, past the calls that it made. Two requests of orior's own
 // read a name's values through the run, each where it changed and the line that changed it. They also go to any step

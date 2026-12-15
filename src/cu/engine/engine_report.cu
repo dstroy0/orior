@@ -182,6 +182,8 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         EngineSideSection section;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
         unsigned long long lane_offset = 0ULL;
+        EngineParent parent;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
         EngineSourceRequest source;
         source.path = source_path;
         source.member = archived ? request->samples[sample] : NULL;
@@ -189,6 +191,7 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         source.channel = request->channel;
         source.side = &section.side;
         source.lane_offset = &lane_offset;
+        source.parent = &parent;
         source.error = error;
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         unsigned short *host_lanes = NULL;
@@ -208,6 +211,7 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
         ok = ok && (entry_iapx_encode(host_lanes, extent, &written, &floors, error) != 0);
         written.lane_offset = lane_offset;
+        written.parent = parent;
         ok = ok && entry_seal_make(host_lanes, &written, &section, &seal, error);
         const KrepCrystalRequest write = {iapx_path, &written, &section, &seal, error};
         ok = ok && (krep_crystal_write(&write) != 0);
@@ -230,6 +234,8 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
                                       .bytes = sizeof(extent)) == 0) &&
                               (file.chunks == written.chunks) && (file.bits == written.bits) &&
                               (file.lane_offset == written.lane_offset) &&
+                              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &file.parent, .other = &written.parent,
+                                          .bytes = sizeof(file.parent)) == 0) &&
                               entry_signum_same(&back_seal.roots[ENGINE_SEAL_SAMPLE], &seal.roots[ENGINE_SEAL_SAMPLE]),
                           &file, error, ENGINE_ERROR_LOGIC) &&
              entry_crystal_verify(&file, &back, &back_seal, host_lanes, rebuilt, record, error) &&
@@ -248,6 +254,19 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
             }
         }
         ok = ok && ENGINE_CHECK(pixels_differ == 0ULL, &pixels_differ, error, ENGINE_ERROR_LOGIC);
+        // Where the parent's format has a bridge, the ingest writes the parent again from the crystal read back. Each
+        // member's bytes and CRC-32 must be the source's. A crystal stays only where its parent comes back byte for byte
+        if (ok && entry_parent_bridged(&written.parent))
+        {
+            const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
+            unsigned char *const elements = (unsigned char *)platform_cell_taken(
+                (size_t)(lanes * element_bytes) + 1u, platform_place_g_program_owner, 0);
+            ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
+                 entry_parent_elements(rebuilt, &written, elements, lanes * element_bytes, error) &&
+                 entry_parent_members(&written.parent, &section.side, elements, lanes, NULL, NULL, error);
+            record->parent_members = ok ? section.side.leaves : 0ULL;
+            platform_cell_released(elements, platform_place_g_program_owner);
+        }
         platform_cell_released(host_lanes, platform_place_g_program_owner);
         platform_cell_released(rebuilt, platform_place_g_program_owner);
         record->floors = floors;
@@ -364,14 +383,16 @@ extern "C" void engine_side_release(EngineSideBytes *side)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
 }
 
-extern "C" long engine_iapx_load(const char *set, const char *sample, unsigned long long extent[4],
-                                 unsigned short **volume, EngineSignum *root, EngineSideBytes *side, EngineError *error)
+// A sample's crystal read, checked against its seal and rebuilt to its lanes. `head` takes the crystal's head words: its
+// extent, its stream's counts, its lane offset and its parent, with no stream. The load and the view share it
+static long entry_crystal_load(const char *set, const char *sample, EngineStream *head, unsigned short **volume,
+                               EngineSignum *root, EngineSideBytes *side, EngineError *error)
 {
     if (error == NULL)
     {
         return ENGINE_ERROR;
     }
-    if (ENGINE_CHECK((extent != NULL) && (volume != NULL) && (root != NULL), &volume, error, ENGINE_ERROR_REQUEST) == 0)
+    if (ENGINE_CHECK((head != NULL) && (volume != NULL) && (root != NULL), &volume, error, ENGINE_ERROR_REQUEST) == 0)
     {
         engine_error_frame(error);
         engine_error_latch(error);
@@ -427,7 +448,7 @@ extern "C" long engine_iapx_load(const char *set, const char *sample, unsigned l
         engine_error_latch(error);
         return ENGINE_ERROR;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = file.extent, .bytes = sizeof(file.extent));
+    *head = file;
     *volume = rebuilt;
     *root = record.root;
     if (side != NULL)
@@ -439,6 +460,141 @@ extern "C" long engine_iapx_load(const char *set, const char *sample, unsigned l
     else
     {
         krep_side_release(&section);
+    }
+    return 0L;
+}
+
+extern "C" long engine_iapx_load(const char *set, const char *sample, unsigned long long extent[4],
+                                 unsigned short **volume, EngineSignum *root, EngineSideBytes *side, EngineError *error)
+{
+    if (error == NULL)
+    {
+        return ENGINE_ERROR;
+    }
+    if (ENGINE_CHECK(extent != NULL, &extent, error, ENGINE_ERROR_REQUEST) == 0)
+    {
+        engine_error_frame(error);
+        engine_error_latch(error);
+        return ENGINE_ERROR;
+    }
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    const long loaded = entry_crystal_load(set, sample, &head, volume, root, side, error);
+    if (loaded == 0L)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = head.extent, .bytes = sizeof(head.extent));
+    }
+    return loaded;
+}
+
+extern "C" void engine_view_release(EngineView *view)
+{
+    if (view == NULL)
+    {
+        return;
+    }
+    platform_cell_released(view->elements, platform_place_g_program_owner);
+    engine_side_release(&view->side);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = view, .bytes = sizeof(*view), .val = 0);
+}
+
+extern "C" long engine_view_open(const char *set, const char *sample, EngineView *view, EngineError *error)
+{
+    if ((error == NULL) || (view == NULL))
+    {
+        return ENGINE_ERROR;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = view, .bytes = sizeof(*view), .val = 0);
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    unsigned short *lanes = NULL;
+    int placed[4];
+    int ok = (entry_crystal_load(set, sample, &head, &lanes, &view->root, &view->side, error) == 0L) &&
+             entry_parent_shape(&head, &view->rank, view->sizes, view->axes, placed, error);
+    view->parent = head.parent;
+    view->element_bytes = KREP_PARENT_ELEMENT_BYTES(head.parent.element);
+    view->element_type = (EngineElementType)KREP_PARENT_ELEMENT_TYPE(head.parent.element);
+    view->count = ok ? entry_lanes(head.extent) : 0ULL;
+    const unsigned long long bytes = view->count * view->element_bytes;
+    view->elements =
+        ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    ok = ok && ENGINE_CHECK(view->elements != NULL, &view->elements, error, ENGINE_ERROR_RESOURCE) &&
+         entry_parent_elements(lanes, &head, view->elements, bytes, error);
+    platform_cell_released(lanes, platform_place_g_program_owner);
+    if (ok == 0)
+    {
+        engine_view_release(view);
+        engine_error_frame(error);
+        engine_error_latch(error);
+        return ENGINE_ERROR;
+    }
+    return 0L;
+}
+
+typedef struct
+{
+    const char *folder;
+    EngineError *error;
+} EntryParentFolder;
+
+// 1 where a member's name stays under the folder. No name from a crystal may write outside it. The call thus refuses a
+// name that starts at a root or a drive, or that has a part ".."
+static int entry_member_name_kept(const char *name, unsigned long long length)
+{
+    int kept = (length != 0ULL) && (name[0] != '/') && (name[0] != '\\');
+    unsigned long long part = 0ULL;
+    for (unsigned long long at = 0ULL; kept && (at <= length); at += 1ULL)
+    {
+        const int end = (at == length) || (name[at] == '/') || (name[at] == '\\');
+        kept = (at == length) || ((name[at] != ':') && (name[at] != '\0'));
+        kept = kept && !(end && ((at - part) == 2ULL) && (name[part] == '.') && (name[part + 1ULL] == '.'));
+        part = end ? (at + 1ULL) : part;
+    }
+    return kept;
+}
+
+static int entry_member_filed(void *context, const char *name, unsigned long long name_length,
+                              const unsigned char *bytes, unsigned long long count)
+{
+    const EntryParentFolder *const folder = (const EntryParentFolder *)context;
+    char path[ENTRY_PATH_CAPACITY];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, folder->folder);
+    mmgr_line_ch(&line, '/');
+    for (unsigned long long at = 0ULL; at < name_length; at += 1ULL)
+    {
+        mmgr_line_ch(&line, name[at]);
+    }
+    const int formed = mmgr_line_ok(&line);
+    (void)mmgr_line_finish(&line);
+    unsigned int made = 0u;
+    return ENGINE_CHECK(entry_member_name_kept(name, name_length) && formed, name, folder->error,
+                        ENGINE_ERROR_REQUEST) &&
+           ENGINE_IO(entry_directories_make(path, 0, &made) != 0, path, folder->error) &&
+           ENGINE_IO(platform_file_written(path, bytes, count) != 0, path, folder->error);
+}
+
+extern "C" long engine_parent_write(const char *set, const char *sample, const char *folder, EngineError *error)
+{
+    if (error == NULL)
+    {
+        return ENGINE_ERROR;
+    }
+    EngineView view;
+    int ok = ENGINE_CHECK(folder != NULL, &folder, error, ENGINE_ERROR_REQUEST) &&
+             (engine_view_open(set, sample, &view, error) == 0L);
+    if (ok == 0)
+    {
+        return ENGINE_ERROR;
+    }
+    EntryParentFolder filed = {folder, error};
+    ok = entry_parent_members(&view.parent, &view.side, view.elements, view.count, entry_member_filed, &filed, error);
+    engine_view_release(&view);
+    if (ok == 0)
+    {
+        engine_error_frame(error);
+        engine_error_latch(error);
+        return ENGINE_ERROR;
     }
     return 0L;
 }

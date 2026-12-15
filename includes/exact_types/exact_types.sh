@@ -13,7 +13,7 @@ EXACT_TYPES_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXACT_TYPES_REPO="$(cd "$EXACT_TYPES_TOP/../.." && pwd)"
 source "$EXACT_TYPES_REPO/includes/file_defs/file_defs.sh"
 
-EXACT_TYPES_INTEGERS=("$EXACT_TYPES_TOP"/integers/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c)
+EXACT_TYPES_INTEGERS=("$EXACT_TYPES_TOP"/integers/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c)
 EXACT_TYPES_RECORD=("$EXACT_TYPES_TOP/integers/exact_record/exact_record.c")
 
 # the platform of a library: the pool, the owners, and the calls into the system (platform.sh). The process that loads

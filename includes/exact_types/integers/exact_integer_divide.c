@@ -371,6 +371,38 @@ void magnitude_divide(const embed_u32 *top, const embed_u32 *bottom, embed_u32 *
     magnitude_divide_by(top, bottom, quotient, rest, work, 0);
 }
 
+int limbs_ladder_divide(const embed_u32 *top, size_t top_used, const embed_u32 *bottom, size_t bottom_used,
+                        embed_u32 *quotient, embed_u32 *rest)
+{
+    top_used = limbs_used(top, top_used);
+    bottom_used = limbs_used(bottom, bottom_used);
+    if (bottom_used == 0u)
+    {
+        return 0;
+    }
+    if (top_used < bottom_used)
+    {
+        quotient[0] = 0u;
+        memor.set(&(MemoriaCfg){.dst = rest, .bytes = bottom_used * sizeof(embed_u32), .val = 0u});
+        memor.cpy(&(MemoriaCfg){.dst = rest, .src = top, .bytes = top_used * sizeof(embed_u32)});
+        return 1;
+    }
+    const size_t quotient_limbs = (top_used - bottom_used) + 1u;
+    if ((bottom_used >= (size_t)ORIOR_EXACT_NEWTON_LIMBS) && (quotient_limbs >= (size_t)ORIOR_EXACT_NEWTON_LIMBS) &&
+        (limbs_divide_newton(top, top_used, bottom, bottom_used, quotient, rest) != 0))
+    {
+        return 1;
+    }
+    embed_u32 *const work = exact_work_taken(top_used + bottom_used + 1u, 0);
+    if (work == NULL)
+    {
+        return 0;
+    }
+    limbs_divide(top, top_used, bottom, bottom_used, quotient, rest, work);
+    exact_work_released(work);
+    return 1;
+}
+
 static OriorExactStatus exact_divide_by(const OriorExactInteger *numerator, const OriorExactInteger *divisor,
                                         OriorExactInteger *quotient, OriorExactInteger *remainder, int newton_only)
 {

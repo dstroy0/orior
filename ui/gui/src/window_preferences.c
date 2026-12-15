@@ -67,9 +67,6 @@ int window_words_ask(const GuiWindowCtx *args)
     mmgr_line_put(&command, args->name);
     (void)mmgr_line_finish(&command);
     window->words_given[0] = '\0';
-    VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
-    mmgr_line_put(&keys, named ? item.keys : "");
-    (void)mmgr_line_finish(&keys);
     const int has_input = named && (item.input != NULL) && (item.input[0] != '\0');
     const int has_hint = named && (item.hint != NULL) && (item.hint[0] != '\0');
     EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = NULL,
@@ -184,7 +181,7 @@ void window_preferences_toggle(const GuiWindowCtx *args)
         EMBED_CALL(gui_preferences_size.palettes_clear, GuiPreferencesSizeCfg,
                    .preferences = &args->window->preferences);
         EMBED_CALL(gui_preferences_size.palette_add, GuiPreferencesSizeCfg, .preferences = &args->window->preferences,
-                   .text = "Window");
+                   .text = cli_message("window-preferences.window-palette"));
         EMBED_CALL(cli_plugins_each_id.palettes_each, CliPluginsEachIdCfg, .each = window_palette_id_each,
                    .context = &args->window->preferences);
         // the rights' answers can change in a dialog while Preferences does not show
@@ -259,8 +256,8 @@ EMBED_INLINE unsigned int window_preference_button_section(const GuiWindowCtx *a
     {
         return GUI_PREFERENCES_THEME;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "settings-own") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "settings-tree"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "open-user-settings-json") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "open-workspace-settings-json"))
     {
         return GUI_PREFERENCES_MODIFIED;
     }
@@ -702,18 +699,18 @@ void window_preference_rows_read(const GuiWindowCtx *args)
     GuiPreferenceValues *const values = &window->preference_values;
     GuiPreferences *const preferences = &window->preferences;
     values->rows = 0u;
+    // the settings' menu, found by its word and not by its title, which the reader's language changes
+    unsigned int settings_menu = 0u;
+    const int settings_listed =
+        cli_menu_by_name(&(CliCommandsWordCfg){.word_text = CLI_SETTINGS_MENU, .menu_pointer = &settings_menu});
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
         preferences->section_first[section] = values->rows;
-        for (unsigned int menu = 0u; (section != GUI_PREFERENCES_COLORS) && (menu < cli_menus()); menu += 1u)
+        if ((section != GUI_PREFERENCES_COLORS) && settings_listed)
         {
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = cli_menu_title_text(&(CliMenusCfg){.menu = menu}),
-                           .key = "Preferences"))
-            {
-                EMBED_CALL(window_preference_rows_under, GuiWindowCtx, .window = window,
-                           .at = cli_menu_list(&(CliMenusCfg){.menu = menu}), .name = "", .entries = args->entries,
-                           .section = section);
-            }
+            EMBED_CALL(window_preference_rows_under, GuiWindowCtx, .window = window,
+                       .at = cli_menu_list(&(CliMenusCfg){.menu = settings_menu}), .name = "", .entries = args->entries,
+                       .section = section);
         }
         if (section == GUI_PREFERENCES_SETTINGS)
         {
@@ -1358,6 +1355,11 @@ void window_setting_apply(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
     {
         cli_view_comments_hidden_set(
+            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WORD_WRAP_KEY))
+    {
+        cli_view_word_wrap_set(
             &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WHITESPACE_KEY))

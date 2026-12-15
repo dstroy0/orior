@@ -115,10 +115,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_notice_answering_nothing_waits_for_the_keys_to_rest, "test_a_notice_answering_nothing_waits_for_the_keys_to_rest", 88);
   run_test(test_a_break_shows_the_last_notice_waiting, "test_a_break_shows_the_last_notice_waiting", 102);
   run_test(test_focus_stops_every_notice_until_it_ends, "test_focus_stops_every_notice_until_it_ends", 115);
-  run_test(test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back, "test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back", 134);
-  run_test(test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is, "test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is", 156);
-  run_test(test_the_types_put_away_are_restored_from_the_folders_entries, "test_the_types_put_away_are_restored_from_the_folders_entries", 179);
-  run_test(test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away, "test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away", 208);
+  run_test(test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back, "test_silence_puts_a_type_away_for_good_and_show_again_brings_it_back", 135);
+  run_test(test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is, "test_the_types_put_away_are_listed_one_a_line_and_none_where_none_is", 157);
+  run_test(test_the_types_put_away_are_restored_from_the_folders_entries, "test_the_types_put_away_are_restored_from_the_folders_entries", 180);
+  run_test(test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away, "test_a_pointer_press_is_answered_at_once_and_the_notices_end_takes_every_notice_away", 209);
 
   return UNITY_END();
 }

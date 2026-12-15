@@ -11,6 +11,7 @@
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/machine/overseer.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "system.h"
 
@@ -189,7 +190,7 @@ static void main_preferences_open(const MainCtx *args)
     char error_text[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     s_preferences = EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = s_system,
-                               .place = &place, .title = "Preferences", .events = &s_events,
+                               .place = &place, .title = cli_message("menu.preferences"), .events = &s_events,
                                .context = (void *)&s_preferences_surface, .err_msg = &why);
     if (s_preferences == NULL)
     {

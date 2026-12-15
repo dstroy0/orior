@@ -1,0 +1,393 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// kcr_range.c: the range coder, its adaptive probabilities, the mixer of the token models, and the code of one value
+#include "kcr_internal.h"
+
+#define KCR_PROB_ONE 65536u
+#define KCR_PROB_HALF 32768u
+// The clamp keeps both parts of a split nonzero at the smallest range the coder normalizes to
+#define KCR_PROB_MIN 32u
+#define KCR_PROB_MAX (KCR_PROB_ONE - 32u)
+#define KCR_RATE_FAST 4u
+#define KCR_RATE_SLOW 7u
+#define KCR_TOP (1u << 24)
+// past this count both estimates step at their own fixed rates. Thus the count stops there
+#define KCR_SEEN_CAP (1u << KCR_RATE_SLOW)
+
+static void kcr_range_put(KcrRange *range, unsigned char byte)
+{
+    if (range->at < range->capacity)
+    {
+        range->bytes[range->at] = byte;
+    }
+    else
+    {
+        range->overflow = 1;
+    }
+    range->at += 1ULL;
+}
+
+static unsigned char kcr_range_take(KcrRange *range)
+{
+    const unsigned char byte = (range->at < range->capacity) ? range->bytes[range->at] : 0u;
+    range->at += 1ULL;
+    return byte;
+}
+
+// The carry of the low end reaches bytes that the coder already decided. The cache holds the last byte and the run of
+// 0xFF bytes after it, until a carry or its absence settles them
+static void kcr_range_shift(KcrRange *range)
+{
+    if (((unsigned int)range->low < 0xFF000000u) || ((range->low >> 32) != 0ULL))
+    {
+        unsigned char held = range->cache;
+        const unsigned char carry = (unsigned char)(range->low >> 32);
+        do
+        {
+            kcr_range_put(range, (unsigned char)(held + carry));
+            held = 0xFFu;
+            range->cache_size -= 1ULL;
+        } while (range->cache_size != 0ULL);
+        range->cache = (unsigned char)((unsigned int)range->low >> 24);
+    }
+    range->cache_size += 1ULL;
+    range->low = (unsigned long long)((unsigned int)range->low << 8);
+}
+
+void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity)
+{
+    range->role = role;
+    range->low = 0ULL;
+    range->range = 0xFFFFFFFFu;
+    range->code = 0u;
+    range->cache = 0u;
+    range->cache_size = 1ULL;
+    range->bytes = bytes;
+    range->capacity = capacity;
+    range->at = 0ULL;
+    range->overflow = 0;
+    if (role == KCR_ROLE_DECODE)
+    {
+        for (unsigned int count = 0u; count < 5u; count += 1u)
+        {
+            range->code = (range->code << 8) | kcr_range_take(range);
+        }
+    }
+}
+
+unsigned long long kcr_range_finish(KcrRange *range)
+{
+    if (range->role == KCR_ROLE_ENCODE)
+    {
+        for (unsigned int count = 0u; count < 5u; count += 1u)
+        {
+            kcr_range_shift(range);
+        }
+    }
+    return range->at;
+}
+
+static unsigned int kcr_prob_zero(const KcrProb *prob)
+{
+    const unsigned int mean = (prob->fast + prob->slow) >> 1;
+    return (mean < KCR_PROB_MIN) ? KCR_PROB_MIN : ((mean > KCR_PROB_MAX) ? KCR_PROB_MAX : mean);
+}
+
+// One step of an estimate toward `target`: by 1/(seen + 2) while that is faster than 2^-rate, then by 2^-rate. The
+// division takes exact integers. Thus the decoder steps as the encoder did
+static unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, unsigned int seen, unsigned int rate)
+{
+    const long long gap = (long long)target - (long long)estimate;
+    if ((seen + 2u) < (1u << rate))
+    {
+        return (unsigned int)((long long)estimate + (gap / (long long)(seen + 2u)));
+    }
+    return (unsigned int)((long long)estimate + ((gap >= 0LL) ? (gap >> rate) : -((-gap) >> rate)));
+}
+
+static void kcr_prob_update(KcrProb *prob, unsigned int coded)
+{
+    const unsigned int target = (coded == 0u) ? KCR_PROB_ONE : 0u;
+    prob->fast = kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
+    prob->slow = kcr_prob_step(prob->slow, target, prob->seen, KCR_RATE_SLOW);
+    prob->seen += (prob->seen < KCR_SEEN_CAP) ? 1u : 0u;
+}
+
+// One binary decision at the chance `zero` of a 0, in 1/65536: encoded from `bit`, or decoded and returned
+static unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit)
+{
+    const unsigned int bound = (range->range >> 16) * zero;
+    unsigned int coded = bit;
+    if (range->role == KCR_ROLE_ENCODE)
+    {
+        if (bit == 0u)
+        {
+            range->range = bound;
+        }
+        else
+        {
+            range->low += bound;
+            range->range -= bound;
+        }
+        while (range->range < KCR_TOP)
+        {
+            range->range <<= 8;
+            kcr_range_shift(range);
+        }
+    }
+    else
+    {
+        if (range->code < bound)
+        {
+            range->range = bound;
+            coded = 0u;
+        }
+        else
+        {
+            range->code -= bound;
+            range->range -= bound;
+            coded = 1u;
+        }
+        while (range->range < KCR_TOP)
+        {
+            range->range <<= 8;
+            range->code = (range->code << 8) | kcr_range_take(range);
+        }
+    }
+    return coded;
+}
+
+// One binary decision by one probability. Both roles adapt it alike. Thus the decoder's model follows the encoder's
+static unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit)
+{
+    const unsigned int coded = kcr_code(range, kcr_prob_zero(prob), bit);
+    kcr_prob_update(prob, coded);
+    return coded;
+}
+
+// A bit at even odds: no model learns a low mantissa bit, which carries the noise's own draw
+static unsigned int kcr_bit_even(KcrRange *range, unsigned int bit)
+{
+    return kcr_code(range, KCR_PROB_HALF, bit);
+}
+
+// The logistic squash, 1 / (1 + e^-x), with x in 1/256 and the answer in 1/4096: 33 points 128 apart, read between
+// by straight lines. Every step is an integer. Thus encoder and decoder mix alike on any machine
+static const int KCR_SQUASH_POINTS[33] = {1,    2,    3,    6,    10,   16,   27,   45,   73,   120,  194,
+                                          310,  488,  747,  1101, 1546, 2047, 2549, 2994, 3348, 3607, 3785,
+                                          3901, 3975, 4022, 4050, 4068, 4079, 4085, 4089, 4092, 4093, 4094};
+
+static int kcr_squash(int x)
+{
+    if (x > 2047)
+    {
+        return 4095;
+    }
+    if (x < -2047)
+    {
+        return 1;
+    }
+    const int within = x & 127;
+    const int at = (x >> 7) + 16;
+    return ((KCR_SQUASH_POINTS[at] * (128 - within)) + (KCR_SQUASH_POINTS[at + 1] * within) + 64) >> 7;
+}
+
+// The stretch, the squash's inverse, as a table over the 4,096 probabilities
+static void kcr_stretch_fill(short *stretch)
+{
+    unsigned int filled = 0u;
+    for (int x = -2047; x <= 2047; x += 1)
+    {
+        const unsigned int reached = (unsigned int)kcr_squash(x);
+        while ((filled <= reached) && (filled < KCR_STRETCH_SIZE))
+        {
+            stretch[filled] = (short)x;
+            filled += 1u;
+        }
+    }
+    while (filled < KCR_STRETCH_SIZE)
+    {
+        stretch[filled] = 2047;
+        filled += 1u;
+    }
+}
+
+// A probability's chance of a 1 in 1/4096, kept off both ends
+static int kcr_one_4096(const KcrProb *prob)
+{
+    const int one = (int)((KCR_PROB_ONE - kcr_prob_zero(prob)) >> 4);
+    return (one < 1) ? 1 : ((one > 4095) ? 4095 : one);
+}
+
+// The mixer's weights are in 1/65536. A weight of 65536 passes its input as it is
+#define KCR_MIX_ONE 65536
+#define KCR_MIX_START 22000
+#define KCR_MIX_LEARN_SHIFT 14
+
+// One token decision from three models mixed in the logistic domain: the weighted sum of their stretched
+// probabilities and a bias, squashed. After the decision, each model and the weights learn from it
+static unsigned int kcr_bit_mixed(KcrRange *range, KcrModel *model, KcrProb *inputs[3], int *weights, unsigned int bit)
+{
+    int stretched[KCR_MIX_INPUTS];
+    long long dot = 0LL;
+    for (unsigned int input = 0u; input < 3u; input += 1u)
+    {
+        stretched[input] = model->stretch[kcr_one_4096(inputs[input])];
+    }
+    stretched[3] = 256;
+    for (unsigned int input = 0u; input < KCR_MIX_INPUTS; input += 1u)
+    {
+        dot += (long long)weights[input] * (long long)stretched[input];
+    }
+    const long long scaled = dot >> 16;
+    const int one = kcr_squash((scaled > 2047LL) ? 2047 : ((scaled < -2047LL) ? -2047 : (int)scaled));
+    unsigned int zero = (unsigned int)(4096 - one) << 4;
+    zero = (zero < KCR_PROB_MIN) ? KCR_PROB_MIN : ((zero > KCR_PROB_MAX) ? KCR_PROB_MAX : zero);
+    const unsigned int coded = kcr_code(range, zero, bit);
+    const int error = ((int)coded << 12) - one;
+    for (unsigned int input = 0u; input < KCR_MIX_INPUTS; input += 1u)
+    {
+        weights[input] += (stretched[input] * error) >> KCR_MIX_LEARN_SHIFT;
+    }
+    for (unsigned int input = 0u; input < 3u; input += 1u)
+    {
+        kcr_prob_update(inputs[input], coded);
+    }
+    return coded;
+}
+
+static void kcr_prob_reset(KcrProb *probs, unsigned long long count)
+{
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        probs[at].fast = KCR_PROB_HALF;
+        probs[at].slow = KCR_PROB_HALF;
+        probs[at].seen = 0u;
+    }
+}
+
+void kcr_model_reset(KcrModel *model, unsigned int mix)
+{
+    kcr_prob_reset(&model->token[0][0][0], (unsigned long long)KCR_CLASSES * KCR_BUCKETS * KCR_TOKENS);
+    kcr_prob_reset(&model->second[0][0], (unsigned long long)KCR_SECOND_CONTEXTS * KCR_TOKENS);
+    kcr_prob_reset(&model->third[0][0], (unsigned long long)KCR_THIRD_CONTEXTS * KCR_TOKENS);
+    kcr_prob_reset(&model->mantissa[0][0][0], (unsigned long long)KCR_CLASSES * KCR_TOKENS * 3ULL);
+    kcr_prob_reset(&model->sign[0][0], (unsigned long long)KCR_CLASSES * KCR_SIGN_CONTEXTS);
+    // each model starts at a third of the say, near a plain average, and the bias at none
+    for (unsigned int class_at = 0u; class_at < KCR_CLASSES; class_at += 1u)
+    {
+        for (unsigned int step = 0u; step < KCR_TOKENS; step += 1u)
+        {
+            for (unsigned int input = 0u; input < 3u; input += 1u)
+            {
+                model->weight[class_at][step][input] = KCR_MIX_START;
+            }
+            model->weight[class_at][step][3] = 0;
+        }
+    }
+    kcr_stretch_fill(model->stretch);
+    model->mix = mix;
+}
+
+unsigned int kcr_bit_length(unsigned long long value)
+{
+    unsigned int length = 0u;
+    while (value != 0ULL)
+    {
+        length += 1u;
+        value >>= 1;
+    }
+    return length;
+}
+
+unsigned long long kcr_magnitude(int value)
+{
+    return (value >= 0) ? (unsigned long long)value : (unsigned long long)(-(long long)value);
+}
+
+// The magnitude sum on a half-octave scale: two buckets an octave. Each context spans a ratio of about 1.4
+unsigned int kcr_bucket(unsigned long long sum)
+{
+    if (sum == 0ULL)
+    {
+        return 0u;
+    }
+    const unsigned int length = kcr_bit_length(sum);
+    const unsigned int half = (length >= 2u) ? (unsigned int)((sum >> (length - 2u)) & 1ULL) : 0u;
+    const unsigned int bucket = (2u * length) - 1u + half;
+    return (bucket < KCR_BUCKETS) ? bucket : (KCR_BUCKETS - 1u);
+}
+
+unsigned int kcr_sign_of(int value)
+{
+    return (value == 0) ? 0u : ((value > 0) ? 1u : 2u);
+}
+
+// The bit lengths of two neighbors, each capped, as one context: the exact scale of the nearest two, where the
+// bucket sums a wider neighborhood
+unsigned int kcr_lengths_context(int west, int north)
+{
+    const unsigned int west_length = kcr_bit_length(kcr_magnitude(west));
+    const unsigned int north_length = kcr_bit_length(kcr_magnitude(north));
+    const unsigned int cap = KCR_LENGTH_CAP - 1u;
+    return (((west_length < cap) ? west_length : cap) * KCR_LENGTH_CAP) + ((north_length < cap) ? north_length : cap);
+}
+
+// One value. Its bit length goes in unary, each step a decision of its own. The two mantissa bits under the leading
+// one take models, and the rest go at even odds. The sign goes last
+void kcr_value_code(KcrRange *range, KcrModel *model, const KcrContexts *contexts, int *value)
+{
+    const unsigned int class_at = contexts->class_at;
+    const unsigned long long magnitude = (range->role == KCR_ROLE_ENCODE) ? kcr_magnitude(*value) : 0ULL;
+    const unsigned int length_in = kcr_bit_length(magnitude);
+    unsigned int length = 0u;
+    while (length < 32u)
+    {
+        const unsigned int step = (length < (KCR_TOKENS - 1u)) ? length : (KCR_TOKENS - 1u);
+        const unsigned int bit = (length_in > length) ? 1u : 0u;
+        unsigned int more = 0u;
+        if (model->mix != 0u)
+        {
+            KcrProb *inputs[3] = {&model->token[class_at][contexts->bucket][step],
+                                  &model->second[contexts->second][step], &model->third[contexts->third][step]};
+            more = kcr_bit_mixed(range, model, inputs, model->weight[class_at][step], bit);
+        }
+        else
+        {
+            more = kcr_bit(range, &model->token[class_at][contexts->bucket][step], bit);
+        }
+        if (more == 0u)
+        {
+            break;
+        }
+        length += 1u;
+    }
+    if (length == 0u)
+    {
+        *value = 0;
+        return;
+    }
+    unsigned long long decoded = 1ULL;
+    for (unsigned int position = length - 1u; position > 0u; position -= 1u)
+    {
+        const unsigned int bit_in = (unsigned int)((magnitude >> (position - 1u)) & 1ULL);
+        unsigned int bit = 0u;
+        if (position == (length - 1u))
+        {
+            bit = kcr_bit(range, &model->mantissa[class_at][length][0], bit_in);
+        }
+        else if (position == (length - 2u))
+        {
+            bit = kcr_bit(range, &model->mantissa[class_at][length][1u + (unsigned int)(decoded & 1ULL)], bit_in);
+        }
+        else
+        {
+            bit = kcr_bit_even(range, bit_in);
+        }
+        decoded = (decoded << 1) | bit;
+    }
+    const unsigned int negative = kcr_bit(range, &model->sign[class_at][contexts->sign],
+                                          (range->role == KCR_ROLE_ENCODE) ? ((*value < 0) ? 1u : 0u) : 0u);
+    // the sign goes on in 64 bits: INT_MIN's magnitude, 2^31, is no int, and C defines no negation of it as an int
+    *value = (int)((negative != 0u) ? -(long long)decoded : (long long)decoded);
+}

@@ -17,8 +17,8 @@
 #define CHANGES_PLACEHOLDER cli_message("changes.commit-message")
 #define CHANGES_COMMIT cli_message("changes.commit")
 #define CHANGES_COMMIT_PUSH cli_message("changes.commit-and-push")
-#define CHANGES_NONE "There are no changes since the last commit."
-#define CHANGES_ARMED "Click again to revert the selected files to the last commit."
+#define CHANGES_NONE cli_message("changes.none")
+#define CHANGES_ARMED cli_message("changes.armed")
 
 typedef struct
 {
@@ -371,48 +371,99 @@ EMBED_INLINE void changes_rolled(const ChangesCtx *args)
     EMBED_CALL(changes_noticed, ChangesCtx, .text = (refused == 0ULL) ? words : NULL, .failed = refused != 0ULL);
 }
 
-// An action. The message box takes the keys. Commit and Commit and Push commit the taken files. The code reads the tree
-// again, or the roll back arms and then rolls back. The code pulls or pushes the branch. The box for all files takes
-// each file where the commit leaves out some, and otherwise leaves out each file
+// A tool of the pane and the catalog's ID of the command that it runs
+typedef struct
+{
+    unsigned int which;
+    const char *command;
+} ChangesCommand;
+
+static const ChangesCommand s_changes_commands[] = {
+    {CLI_CHANGES_COMMIT, "commit"},
+    {CLI_CHANGES_COMMIT_PUSH, "commit-push"},
+    {CLI_CHANGES_READ, "refresh-changes"},
+    {CLI_CHANGES_ROLLBACK, "rollback"},
+    {CLI_CHANGES_PULL, "pull"},
+    {CLI_CHANGES_PUSH, "push"},
+    {CLI_CHANGES_ALL, "take-all"},
+};
+#define CHANGES_COMMANDS (sizeof(s_changes_commands) / sizeof(s_changes_commands[0]))
+
+const char *gui_changes_command(const GuiPaneCfg *args)
+{
+    for (unsigned int at = 0u; at < CHANGES_COMMANDS; at += 1u)
+    {
+        if (s_changes_commands[at].which == args->which)
+        {
+            return s_changes_commands[at].command;
+        }
+    }
+    return "";
+}
+
+// An action. The message box takes the keys. Each tool runs its command through the window, which runs every command
 static void changes_action(const GuiPaneCfg *args)
 {
-    switch (args->which)
+    if (args->which == CLI_CHANGES_FIELD)
     {
-    case CLI_CHANGES_FIELD:
         if (args->pane != NULL)
         {
             args->pane->keys = 1;
         }
         return;
+    }
+    const char *const command = gui_changes_command(args);
+    if ((command[0] != '\0') && (args->command_run != NULL))
+    {
+        (void)args->command_run(args->context, command, NULL, 0u);
+    }
+}
+
+// Commit and Commit and Push commit the taken files. The code reads the tree again, or the roll back arms and then
+// rolls back. The code pulls or pushes the branch. Select all takes each file where the commit leaves out some, and
+// otherwise leaves out each file
+int gui_changes_command_run(const GuiPaneCfg *args)
+{
+    unsigned int which = CLI_CHANGES_FIELD;
+    for (unsigned int at = 0u; at < CHANGES_COMMANDS; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){
+                .src = args->name, .other = s_changes_commands[at].command, .cap = CLI_NAME_MAX_LEN}))
+        {
+            which = s_changes_commands[at].which;
+        }
+    }
+    switch (which)
+    {
     case CLI_CHANGES_COMMIT:
     case CLI_CHANGES_COMMIT_PUSH:
-        EMBED_CALL(changes_committed, ChangesCtx, .pane = args, .which = args->which);
-        return;
+        EMBED_CALL(changes_committed, ChangesCtx, .pane = args, .which = which);
+        return 1;
     case CLI_CHANGES_READ:
         EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-        return;
+        return 1;
     case CLI_CHANGES_ROLLBACK:
         EMBED_CALL(changes_rolled, ChangesCtx, .pane = args);
-        return;
+        return 1;
     case CLI_CHANGES_PULL: {
         const int pulled = EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = args->root);
         EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? cli_message("changes.pulled") : NULL,
                    .failed = !pulled);
-        return;
+        return 1;
     }
     case CLI_CHANGES_PUSH: {
         const int pushed = EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = args->root);
         EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? cli_message("changes.pushed") : NULL,
                    .failed = !pushed);
-        return;
+        return 1;
     }
     case CLI_CHANGES_ALL:
         EMBED_CALL(cli_changes.take_all, CliGitChangesCfg,
                    .on = EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) <
                          EMBED_CALL(cli_changes.files, CliGitChangesCfg, .at = 0u));
-        return;
+        return 1;
     default:
-        return;
+        return 0;
     }
 }
 

@@ -255,13 +255,14 @@ the history deliberately.
 - **Declaration:** what the part holds on the device for its largest sample (`run_job_lattice_bytes`). The lattice
   in 16-bit lanes, rounded to the 2 MiB page, for every part but iapx-prove, which holds none of its own. And, for
   every part that lifts or lowers a lattice (all but schedule and fingerprint), the tower's pool
-  (`tower_reserve_bytes`: the coefficients and scratch as ints, 8 bytes a voxel) and compression's chunk pool
-  (`compression_reserve_bytes`), each retained for the largest lattice. The stream, sized by the values, and the seal's
-  passing buffers are left to the retained peak. The lanes come from the source's shape for ingest
+  (`tower_reserve_bytes`: the coefficients and scratch as ints, 8 bytes a voxel), retained for the largest lattice.
+  The crystal's code runs on the host and takes no device memory. The seal's passing buffers are left to the retained
+  peak. The lanes come from the source's shape for ingest
   (`engine_source_lanes`, which reads no voxel), and from the `.iapx` head for every other part.
 - **Located:** the driver makes its context before its first job, and each job is on it. The admitted line prints
   the located, and the release compares the peak against the located and the declaration together.
-- **Daemon:** `tessera_daemon` beside the driver, which `build_driver.sh` builds and publishes with it.
+- **Daemon:** the system's, at its one endpoint. `build_driver.sh` builds `tessera_daemon` and publishes it beside
+  the driver for an install of the service; the driver never starts it.
 - **Times:** holding 2 s, sweep 20 ms, idle 5 s.
 - **When withheld:** `--override` overrides; otherwise the job waits, is lost, and the part fails.
 - **No daemon:** if the job can't be submitted, the part doesn't run.

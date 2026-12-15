@@ -134,7 +134,9 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 # platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal cu/engine/analysis/noise_detector \
+                cu/engine/analysis/tower \
+                cu/engine/analysis/compression \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$TOP/src/$portable"/*.c; do
@@ -146,7 +148,7 @@ C_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RU
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 # The library gives the process that loads it the call that declares the bytes of the pool of the device

@@ -386,8 +386,8 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, port, 1u);
     mmgr_line_finish(&named);
-    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address, .purpose = "a MySQL connection",
-                    .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address,
+                    .purpose = cli_message("mysql-sign.purpose"), .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_keys.c: the sort and the case of lines, and the selection that grows and shrinks. Also the view's commands,
 // and the keys and the text that the view takes.
+#include "../messages/messages.h"
 #include "view_internal.h"
 
 // Each byte's first rank in the collation: a blank, then an ASCII mark in the order that a collation of the root locale
@@ -563,9 +564,18 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
 // The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
 // its branch there, and each branch there has its name here
 static const char *const s_view_commands[] = {
-    "bracket",        "comment",         "copy-line-down", "copy-line-up", "expand-selection", "fill-paragraph",
-    "join-lines",     "lower-case",      "move-line-down", "move-line-up", "select-line",      "shrink-selection",
-    "sort-ascending", "sort-descending", "title-case",     "unique-lines", "upper-case"};
+    "all-occurrences",   "bracket",          "comment",          "copy",
+    "copy-line-down",    "copy-line-up",     "cursor-above",     "cursor-below",
+    "cut",               "delete-line",      "delete-word-end",  "delete-word-start",
+    "expand-line-selection", "expand-selection", "fill-paragraph", "find",
+    "fold",              "fold-all",         "indent-line",      "insert-line-above",
+    "insert-line-below", "join-lines",       "lower-case",       "move-line-down",
+    "move-line-up",      "next-match",       "next-occurrence",  "outdent-line",
+    "paste",             "previous-match",   "redo",             "replace",
+    "replace-all",       "replace-one",      "scroll-line-down", "scroll-line-up",
+    "select-all",        "shrink-selection", "sort-ascending",   "sort-descending",
+    "title-case",        "undo",             "unfold",           "unfold-all",
+    "unique-lines",      "upper-case"};
 
 int cli_view_command_known(const CliViewAtCfg *args)
 {
@@ -597,6 +607,16 @@ int cli_view_command_known(const CliViewAtCfg *args)
     return 0;
 }
 
+// The Edit menu's own commands by `name`: Undo, Redo, Select All, Cut, Copy and Paste. Returns 1 with whether the view
+// took it into `reserved`, or 0 where `name` is none of them
+EMBED_INLINE int view_edit_run(const ViewCtx *args);
+
+// The line commands by `name`: Delete Line, Indent Line, Outdent Line, Insert Line Below and Above, Delete to Word
+// Start and End, Scroll Line Up and Down, Fold and Unfold. Delete to Word Start acts as Backspace where text is chosen
+// or the cursor is at the line's start. Delete to Word End acts as Delete where text is chosen or the cursor is at the
+// line's end. Returns 1 with whether the view took it into `reserved`, or 0 where `name` is none of them
+EMBED_INLINE int view_line_run(const ViewCtx *args);
+
 // `name` run where it names a line edit of the menus: 1 with whether the view took it into `reserved`, or 0 where it
 // names none
 static int view_command_run(const ViewCtx *args)
@@ -617,7 +637,7 @@ static int view_command_run(const ViewCtx *args)
             *reserved = 1;
         }
     }
-    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "select-line"))
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "expand-line-selection"))
     {
         view_line_select(args);
     }
@@ -679,65 +699,54 @@ static int view_command_run(const ViewCtx *args)
     {
         view_selection_shrunk(args);
     }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "fold-all"))
+    {
+        (void)view_folds_all(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "unfold-all"))
+    {
+        view_folds_none(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-above") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-below"))
+    {
+        *reserved =
+            EMBED_CALL(view_cursors_add, ViewCtx, .view = args->view,
+                       .forward = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cursor-below"),
+                       .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "next-occurrence"))
+    {
+        *reserved = EMBED_CALL(view_occurrence_next, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "all-occurrences"))
+    {
+        *reserved = EMBED_CALL(view_occurrences_all, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "find") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "next-match") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "previous-match") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-one") ||
+             EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "replace-all"))
+    {
+        *reserved = view_find_run(args);
+    }
     else
     {
-        return 0;
+        return EMBED_CALL(view_edit_run, ViewCtx, .view = args->view, .name = args->name, .reserved = reserved,
+                          .err_msg = args->err_msg) ||
+               EMBED_CALL(view_line_run, ViewCtx, .view = args->view, .name = args->name, .reserved = reserved,
+                          .err_msg = args->err_msg);
     }
     return 1;
 }
 
-// An Up or Down arrow with Mod or Alt down, taken. With Mod alone, the view scrolls a line, and the cursor stays. With
-// Alt alone, the selection's lines move a line, or with Shift they copy. With both, nothing happens, as they add a
-// cursor, which the view does not have
-EMBED_INLINE void view_vertical_key(const ViewCtx *args)
-{
-    CliView *const view = args->view;
-    const int up = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Up");
-    if (args->mod && !args->alt && !args->shift)
-    {
-        view->top = up ? EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL)
-                       : EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
-    }
-    else if (args->alt && !args->mod)
-    {
-        *args->reserved = args->shift
-                              ? EMBED_CALL(view_lines_copy, ViewCtx, .view = view, .up = up, .err_msg = args->err_msg)
-                              : EMBED_CALL(view_lines_move, ViewCtx, .view = view, .up = up, .err_msg = args->err_msg);
-    }
-}
-
-// A key with Mod and not Alt down that selects, joins, comments, deletes, indents, jumps or inserts lines, or deletes a
-// word, taken. Returns 1, or 0 where it is none of them
-EMBED_INLINE int view_mod_line_key(const ViewCtx *args);
-
-// A key's name taken where it runs a line edit, by the keys the page's editor binds them to. Returns 1 with whether the
-// view took it into `reserved`, or 0 where the key is none of them
+// Tab or Shift+Tab taken where it indents lines: Shift+Tab, or Tab over a choice of more than one line. Returns 1 with
+// whether the view took it into `reserved`, or 0 where the key is none of them
 EMBED_INLINE int view_line_key(const ViewCtx *args)
 {
     int *reserved = args->reserved;
-    const int vertical = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Up") ||
-                         EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Down");
-    if (vertical && (args->mod || args->alt))
-    {
-        view_vertical_key(args);
-        return 1;
-    }
-    if (args->alt && args->shift && !args->mod &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Right"))
-    {
-        *reserved = view_selection_grow(args);
-        return 1;
-    }
-    if (args->alt && args->shift && !args->mod &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Left"))
-    {
-        view_selection_shrunk(args);
-        return 1;
-    }
-    if (args->mod && !args->alt && view_mod_line_key(args))
-    {
-        return 1;
-    }
     if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Tab"))
     {
         CliPosition from;
@@ -753,71 +762,63 @@ EMBED_INLINE int view_line_key(const ViewCtx *args)
     return 0;
 }
 
-EMBED_INLINE int view_mod_line_key(const ViewCtx *args)
+EMBED_INLINE int view_line_run(const ViewCtx *args)
 {
     int *reserved = args->reserved;
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "L"))
-    {
-        view_line_select(args);
-        return 1;
-    }
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "J"))
-    {
-        *reserved = view_lines_join(args);
-        return 1;
-    }
-    if (!args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "/"))
-    {
-        return EMBED_CALL(view_command_run, ViewCtx, .view = args->view, .name = "comment", .reserved = reserved,
-                          .err_msg = args->err_msg);
-    }
-    if (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "K"))
+    CliView *const view = args->view;
+    const int chosen = EMBED_CALL(view_select, ViewCtx, .view_read = view);
+    const int indent = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "indent-line");
+    const int below = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "insert-line-below");
+    const int scroll_up = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "scroll-line-up");
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-line"))
     {
         *reserved = view_lines_delete(args);
-        return 1;
     }
-    if (!args->shift && (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "]") ||
-                         EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "[")))
+    else if (indent || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "outdent-line"))
     {
-        *reserved = EMBED_CALL(view_lines_indent, ViewCtx, .view = args->view,
-                               .deeper = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "]"),
-                               .err_msg = args->err_msg);
-        return 1;
+        *reserved = EMBED_CALL(view_lines_indent, ViewCtx, .view = view, .deeper = indent, .err_msg = args->err_msg);
     }
-    if (args->shift && EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "\\"))
+    else if (below || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "insert-line-above"))
     {
-        view_bracket_jump(args);
-        return 1;
+        *reserved = EMBED_CALL(view_line_insert, ViewCtx, .view = view, .below = below, .err_msg = args->err_msg);
     }
-    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Enter"))
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-word-start"))
     {
-        *reserved =
-            EMBED_CALL(view_line_insert, ViewCtx, .view = args->view, .below = !args->shift, .err_msg = args->err_msg);
-        return 1;
+        *reserved = (chosen || (view->cursor.col == 0ULL))
+                        ? view_backspace(args)
+                        : EMBED_CALL(view_edit, ViewCtx, .view = view,
+                                     .from = EMBED_CALL(view_word_leave, ViewCtx, .view = view, .place = view->cursor),
+                                     .to = view->cursor, .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE,
+                                     .err_msg = args->err_msg);
     }
-    if (!EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Backspace") &&
-        (args->view->cursor.col != 0ULL))
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "delete-word-end"))
     {
-        *reserved =
-            EMBED_CALL(view_edit, ViewCtx, .view = args->view,
-                       .from = EMBED_CALL(view_word_leave, ViewCtx, .view = args->view, .place = args->view->cursor),
-                       .to = args->view->cursor, .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE,
-                       .err_msg = args->err_msg);
-        return 1;
+        const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = view->cursor.line);
+        *reserved = (chosen || (view->cursor.col >= length))
+                        ? view_delete(args)
+                        : EMBED_CALL(view_edit, ViewCtx, .view = view, .from = view->cursor,
+                                     .to = EMBED_CALL(view_word_right, ViewCtx, .view = view, .place = view->cursor),
+                                     .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE_FORWARD,
+                                     .err_msg = args->err_msg);
     }
-    if (!EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&
-        EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Delete") &&
-        (args->view->cursor.col <
-         EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = args->view->cursor.line)))
+    else if (scroll_up || EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "scroll-line-down"))
     {
-        *reserved =
-            EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = args->view->cursor,
-                       .to = EMBED_CALL(view_word_right, ViewCtx, .view = args->view, .place = args->view->cursor),
-                       .text = "", .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE_FORWARD, .err_msg = args->err_msg);
-        return 1;
+        view->top = scroll_up ? EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL)
+                              : EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = 1ULL);
     }
-    return 0;
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "fold"))
+    {
+        (void)EMBED_CALL(view_fold, ViewCtx, .view = view, .line = view->cursor.line, .exact = 0);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "unfold"))
+    {
+        (void)EMBED_CALL(view_unfolded, ViewCtx, .view = view, .line = view->cursor.line);
+    }
+    else
+    {
+        return 0;
+    }
+    return 1;
 }
 
 // a key's name parsed: the modifier keys down into `mod`, `shift` and `alt`, and the key's own name
@@ -920,8 +921,12 @@ EMBED_INLINE void view_key_page(const ViewCtx *args)
     const unsigned long long by = rows - 1u;
     EMBED_CALL(view_vertical, ViewCtx, .view = view, .by = args->forward ? (long long)by : -(long long)by,
                .extend = args->shift);
-    view->top = args->forward ? EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = by)
-                              : EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = by);
+    // a view that wraps its lines counts rows that are not lines, and the follow places its top
+    if (!EMBED_CALL(view_wrapping, ViewCtx, .view_read = view))
+    {
+        view->top = args->forward ? EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = view->top, .count = by)
+                                  : EMBED_CALL(view_up, ViewCtx, .view_read = view, .line = view->top, .count = by);
+    }
     EMBED_CALL(view_follow, ViewCtx, .view = view);
 }
 
@@ -974,26 +979,40 @@ EMBED_INLINE void view_line_place(const CliStoredText *one, unsigned long long l
 // its line end. The clipboard reads each line's span from the text's cell, and puts its own line end between lines. It
 // writes the span it put into `from_pointer` and `to_pointer`. It gives 1, or 0 where the clipboard took nothing.
 // The read runs as a job of the store
-EMBED_INLINE int view_copied_read(const ViewCtx *args)
+// The span that the cursor `one` copies: its selection, or where `lines` its whole line and its line end. The text's
+// last line has no line end
+EMBED_INLINE void view_copied_span(const CliStoredText *one, const CliViewCursor *cursor, int lines, CliPosition *from,
+                                   CliPosition *to)
 {
-    const CliView *const view = args->view;
-    const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
-    if ((one == NULL) || view->paged || (one->lines.lines == 0u))
-    {
-        return 0;
-    }
-    CliPosition from;
-    CliPosition to;
-    EMBED_CALL(view_selection, ViewCtx, .view_read = view, .from_pointer = &from, .to_pointer = &to);
-    if (!EMBED_CALL(view_select, ViewCtx, .view_read = view))
+    const int anchored = EMBED_CALL(view_before, ViewCtx, .one = cursor->anchor, .other = cursor->cursor);
+    *from = anchored ? cursor->anchor : cursor->cursor;
+    *to = anchored ? cursor->cursor : cursor->anchor;
+    if (lines)
     {
         unsigned long long start = 0ULL;
         unsigned long long length = 0ULL;
-        view_line_place(one, view->cursor.line, &start, &length);
-        from = (CliPosition){view->cursor.line, 0ULL};
-        to = ((view->cursor.line + 1ULL) < one->lines.lines) ? (CliPosition){view->cursor.line + 1ULL, 0ULL}
-                                                             : (CliPosition){view->cursor.line, length};
+        view_line_place(one, cursor->cursor.line, &start, &length);
+        *from = (CliPosition){cursor->cursor.line, 0ULL};
+        *to = ((cursor->cursor.line + 1ULL) < one->lines.lines) ? (CliPosition){cursor->cursor.line + 1ULL, 0ULL}
+                                                                : (CliPosition){cursor->cursor.line, length};
     }
+}
+
+// Whether the cursor at `at` of the `cursors` in order copies a span. With `lines`, it copies its line where the cursor
+// before it is on another line. Else it copies its selection where that is not empty
+EMBED_INLINE int view_copied_takes(const CliViewCursor *cursors, unsigned int at, int lines)
+{
+    if (lines)
+    {
+        return (at == 0u) || (cursors[at].cursor.line != cursors[at - 1u].cursor.line);
+    }
+    return (cursors[at].cursor.line != cursors[at].anchor.line) || (cursors[at].cursor.col != cursors[at].anchor.col);
+}
+
+// The units of the span from `from` to `to` of the stored text `one`: put on the clipboard where `put`, with a line
+// end between its lines. Returns how many units it holds
+EMBED_INLINE unsigned long long view_copied_units(const CliStoredText *one, CliPosition from, CliPosition to, int put)
+{
     unsigned long long count = 0ULL;
     for (unsigned long long line = from.line; line <= to.line; line += 1ULL)
     {
@@ -1003,30 +1022,77 @@ EMBED_INLINE int view_copied_read(const ViewCtx *args)
         const unsigned long long first = (line == from.line) ? from.col : 0ULL;
         const unsigned long long end = (line == to.line) ? to.col : length;
         count += (end > first) ? (end - first) : 0ULL;
-    }
-    if (!cli_clipboard_units_take(&(CliClipboardUnitsCtx){.count = count, .breaks = to.line - from.line}))
-    {
-        return 0;
-    }
-    for (unsigned long long line = from.line; line <= to.line; line += 1ULL)
-    {
-        unsigned long long start = 0ULL;
-        unsigned long long length = 0ULL;
-        view_line_place(one, line, &start, &length);
-        const unsigned long long first = (line == from.line) ? from.col : 0ULL;
-        const unsigned long long end = (line == to.line) ? to.col : length;
-        (void)cli_clipboard_units_append(
-            &(CarcerMovableCfg){.cell = one->lines.units,
-                                .offset = (start + first) * sizeof(unsigned short),
-                                .bytes = ((end > first) ? (end - first) : 0ULL) * sizeof(unsigned short)});
-        if (line < to.line)
+        if (put)
+        {
+            (void)cli_clipboard_units_append(
+                &(CarcerMovableCfg){.cell = one->lines.units,
+                                    .offset = (start + first) * sizeof(unsigned short),
+                                    .bytes = ((end > first) ? (end - first) : 0ULL) * sizeof(unsigned short)});
+        }
+        if (put && (line < to.line))
         {
             (void)cli_clipboard_units_break(&(CliClipboardUnitsCtx){.count = 0ULL});
         }
     }
-    *args->from_pointer = from;
-    *args->to_pointer = to;
-    return cli_clipboard_units_put(&(CliClipboardUnitsCtx){.count = 0ULL});
+    return count;
+}
+
+EMBED_INLINE int view_copied_read(const ViewCtx *args)
+{
+    const CliView *const view = args->view;
+    const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
+    if ((one == NULL) || view->paged || (one->lines.lines == 0u))
+    {
+        return 0;
+    }
+    // Every cursor in the order of the text. Where each selection is empty, each cursor's line goes, a line once. Else
+    // each selection that is not empty goes, with a line end between them
+    CliViewCursor own = {view->cursor, view->anchor, 0ULL, 0};
+    CliViewCursor *const ordered =
+        (view->others_count != 0u) ? EMBED_CALL(view_cursors_ordered, ViewCtx, .view = args->view) : NULL;
+    const CliViewCursor *const cursors = (ordered != NULL) ? ordered : &own;
+    const unsigned int count = (ordered != NULL) ? view->others_count + 1u : 1u;
+    int lines = 1;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        lines = lines && !view_copied_takes(cursors, at, 0);
+    }
+    unsigned long long units = 0ULL;
+    unsigned long long breaks = 0ULL;
+    unsigned int spans = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        CliPosition from;
+        CliPosition to;
+        if (view_copied_takes(cursors, at, lines))
+        {
+            view_copied_span(one, &cursors[at], lines, &from, &to);
+            units += view_copied_units(one, from, to, 0);
+            breaks += (to.line - from.line) + (((spans != 0u) && !lines) ? 1ULL : 0ULL);
+            spans += 1u;
+        }
+    }
+    int taken = cli_clipboard_units_take(&(CliClipboardUnitsCtx){.count = units, .breaks = breaks});
+    spans = 0u;
+    for (unsigned int at = 0u; taken && (at < count); at += 1u)
+    {
+        CliPosition from;
+        CliPosition to;
+        if (view_copied_takes(cursors, at, lines))
+        {
+            if ((spans != 0u) && !lines)
+            {
+                (void)cli_clipboard_units_break(&(CliClipboardUnitsCtx){.count = 0ULL});
+            }
+            view_copied_span(one, &cursors[at], lines, &from, &to);
+            (void)view_copied_units(one, from, to, 1);
+            spans += 1u;
+        }
+    }
+    view_copied_span(one, &own, lines, args->from_pointer, args->to_pointer);
+    g_platform_guard->buf_release(ordered, g_cli_views_owner);
+    taken = taken && cli_clipboard_units_put(&(CliClipboardUnitsCtx){.count = 0ULL});
+    return taken;
 }
 
 // the copy, as a job of the store
@@ -1078,6 +1144,201 @@ EMBED_INLINE int view_pasted(const ViewCtx *args)
                       .err_msg = args->err_msg);
 }
 
+// A cut at each cursor of a view that holds more than one: its cursors in order as they were before the cut, whether
+// each cuts its line, and the place among them of the next
+typedef struct
+{
+    const CliViewCursor *ordered;
+    int lines;
+    unsigned int at;
+} ViewCutRun;
+static ViewCutRun s_view_cut;
+
+// The span that the copy took at the view's cursor taken out: its selection, or its line with its line end. A cursor
+// on the line of the cursor before it takes out nothing, as that line went
+static int view_cut_one(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned int at = s_view_cut.at;
+    s_view_cut.at += 1u;
+    if (!view_copied_takes(s_view_cut.ordered, at, s_view_cut.lines))
+    {
+        return 1;
+    }
+    CliPosition from;
+    CliPosition to;
+    EMBED_CALL(view_selection, ViewCtx, .view_read = view, .from_pointer = &from, .to_pointer = &to);
+    if (s_view_cut.lines)
+    {
+        const unsigned long long line = view->cursor.line;
+        from = (CliPosition){line, 0ULL};
+        to = (line + 1ULL < EMBED_CALL(view_lines, ViewCtx, .view_read = view))
+                 ? (CliPosition){line + 1ULL, 0ULL}
+                 : (CliPosition){line, EMBED_CALL(view_length, ViewCtx, .view = view, .line = line)};
+    }
+    return EMBED_CALL(view_edit, ViewCtx, .view = view, .from = from, .to = to, .text = "", .length = 0ULL,
+                      .type = CLI_VIEW_TYPE_DELETE, .err_msg = args->err_msg);
+}
+
+// The copy at each cursor, then the span that each copied taken out, as one step
+EMBED_INLINE int view_cut_each(const ViewCtx *args)
+{
+    CliPosition from;
+    CliPosition to;
+    CliViewCursor *const ordered = EMBED_CALL(view_cursors_ordered, ViewCtx, .view = args->view);
+    if ((ordered == NULL) ||
+        !EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to))
+    {
+        g_platform_guard->buf_release(ordered, g_cli_views_owner);
+        return 1;
+    }
+    int lines = 1;
+    for (unsigned int at = 0u; at <= args->view->others_count; at += 1u)
+    {
+        lines = lines && !view_copied_takes(ordered, at, 0);
+    }
+    s_view_cut = (ViewCutRun){ordered, lines, 0u};
+    const int cut =
+        EMBED_CALL(view_cursors_each, ViewCtx, .view = args->view, .run = view_cut_one, .err_msg = args->err_msg);
+    s_view_cut = (ViewCutRun){NULL, 0, 0u};
+    g_platform_guard->buf_release(ordered, g_cli_views_owner);
+    return cut;
+}
+
+// A paste at each cursor of a view that holds more than one: the clipboard's text as UTF-8 and its bytes, where the
+// next line of it starts, and whether each cursor takes a line of it
+typedef struct
+{
+    const char *text;
+    unsigned long long length;
+    unsigned long long at;
+    int spread;
+} ViewPasteRun;
+static ViewPasteRun s_view_paste;
+
+// The clipboard's text put at the view's cursor in place of its selection: its next line where it spreads, else all
+static int view_paste_one(const ViewCtx *args)
+{
+    const char *piece = s_view_paste.text;
+    unsigned long long length = s_view_paste.length;
+    if (s_view_paste.spread)
+    {
+        const unsigned long long start =
+            (s_view_paste.at < s_view_paste.length) ? s_view_paste.at : s_view_paste.length;
+        const char *const line_end = memor.chr(&(MemoriaCfg){
+            .src = s_view_paste.text + start, .val = '\n', .bytes = (embed_word)(s_view_paste.length - start)});
+        // the line end is inside the text, after its start
+        const unsigned long long end =
+            (line_end != NULL) ? (unsigned long long)(line_end - s_view_paste.text) : s_view_paste.length;
+        s_view_paste.at = end + 1ULL;
+        piece = s_view_paste.text + start;
+        length = end - start;
+        length -= ((length != 0ULL) && (piece[length - 1ULL] == '\r')) ? 1ULL : 0ULL;
+    }
+    return EMBED_CALL(view_type, ViewCtx, .view = args->view, .text = piece, .length = length,
+                      .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+}
+
+// The clipboard's text put at each cursor as one step, as VS Code spreads it. Where its lines, a line end at its end
+// left out, are as many as the cursors, each cursor takes one line in the order of the text. Else each takes it all
+EMBED_INLINE int view_pasted_each(const ViewCtx *args)
+{
+    unsigned long long count = 0ULL;
+    const unsigned short *const units = cli_clipboard_units_open(&(CliClipboardUnitsCtx){.count_out = &count});
+    if ((units == NULL) || (count == 0ULL))
+    {
+        cli_clipboard_units_close(&(CliClipboardUnitsCtx){.count = 0ULL});
+        return 1;
+    }
+    // a UTF-16 unit makes at most 3 bytes of UTF-8, and a pair of them at most 4
+    const unsigned long long bytes = 3ULL * count;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_cli_views_owner);
+    if (text == NULL)
+    {
+        cli_clipboard_units_close(&(CliClipboardUnitsCtx){.count = 0ULL});
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    VerbaLinea put = {text, bytes + 1ULL, 0ULL};
+    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &put, .units = units,
+               .count = count);
+    cli_clipboard_units_close(&(CliClipboardUnitsCtx){.count = 0ULL});
+    const unsigned long long length = mmgr_line_finish(&put);
+    unsigned long long used = length;
+    used -= ((used != 0ULL) && (text[used - 1ULL] == '\n')) ? 1ULL : 0ULL;
+    used -= ((used != 0ULL) && (text[used - 1ULL] == '\r')) ? 1ULL : 0ULL;
+    unsigned long long lines = 1ULL;
+    for (unsigned long long at = 0ULL; at < used;)
+    {
+        const char *const line_end =
+            memor.chr(&(MemoriaCfg){.src = text + at, .val = '\n', .bytes = (embed_word)(used - at)});
+        if (line_end == NULL)
+        {
+            break;
+        }
+        lines += 1ULL;
+        // the line end is inside the text, after `at`
+        at = (unsigned long long)(line_end - text) + 1ULL;
+    }
+    const int spread = lines == (unsigned long long)args->view->others_count + 1ULL;
+    s_view_paste = (ViewPasteRun){text, spread ? used : length, 0ULL, spread};
+    const int pasted =
+        EMBED_CALL(view_cursors_each, ViewCtx, .view = args->view, .run = view_paste_one, .err_msg = args->err_msg);
+    s_view_paste = (ViewPasteRun){NULL, 0ULL, 0ULL, 0};
+    g_platform_guard->buf_release(text, g_cli_views_owner);
+    return pasted;
+}
+
+EMBED_INLINE int view_edit_run(const ViewCtx *args)
+{
+    int *reserved = args->reserved;
+    CliPosition from;
+    CliPosition to;
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "undo"))
+    {
+        *reserved = view_undone(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "redo"))
+    {
+        *reserved = view_redone(args);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "select-all"))
+    {
+        const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = args->view);
+        const unsigned long long last = (lines != 0ULL) ? lines - 1ULL : 0ULL;
+        args->view->anchor = (CliPosition){0ULL, 0ULL};
+        EMBED_CALL(view_move, ViewCtx, .view = args->view,
+                   .place = (CliPosition){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)},
+                   .extend = 1, .saved = 0);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "copy"))
+    {
+        (void)EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cut") &&
+             (args->view->others_count != 0u))
+    {
+        *reserved = EMBED_CALL(view_cut_each, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "cut"))
+    {
+        *reserved = !EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to) ||
+                    EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "",
+                               .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE, .err_msg = args->err_msg);
+    }
+    else if (EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "paste"))
+    {
+        *reserved = (args->view->others_count != 0u)
+                        ? EMBED_CALL(view_pasted_each, ViewCtx, .view = args->view, .err_msg = args->err_msg)
+                        : EMBED_CALL(view_pasted, ViewCtx, .view = args->view, .err_msg = args->err_msg);
+    }
+    else
+    {
+        return 0;
+    }
+    return 1;
+}
+
 // A key taken: 1, or 0 with why given where an edit it makes fails. The view takes a key it has no use for, and does
 // nothing with it
 EMBED_INLINE int view_on_key(const ViewCtx *args)
@@ -1109,9 +1370,8 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     int alt = 0;
     const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->supplied, .mod_pointer = &mod,
                                         .shift_pointer = &shift, .alt_pointer = &alt);
-    const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = args->view);
-    const unsigned long long last = (lines != 0ULL) ? lines - 1ULL : 0ULL;
-    if (EMBED_CALL(view_find_key, ViewCtx, .view = args->view, .name = name, .mod = mod, .shift = shift, .alt = alt))
+    if (EMBED_CALL(view_find_key, ViewCtx, .view = args->view, .name = name, .mod = mod, .shift = shift, .alt = alt,
+                   .err_msg = args->err_msg))
     {
         return 1;
     }
@@ -1127,15 +1387,7 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     {
         return 1;
     }
-    if (mod && shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "["))
-    {
-        (void)EMBED_CALL(view_fold, ViewCtx, .view = args->view, .line = args->view->cursor.line, .exact = 0);
-    }
-    else if (mod && shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "]"))
-    {
-        (void)EMBED_CALL(view_unfolded, ViewCtx, .view = args->view, .line = args->view->cursor.line);
-    }
-    else if (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace"))
+    if (EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace"))
     {
         return view_backspace(args);
     }
@@ -1155,53 +1407,54 @@ EMBED_INLINE int view_on_key(const ViewCtx *args)
     {
         EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = args->view->cursor, .extend = 0, .saved = 0);
     }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "A"))
-    {
-        args->view->anchor = (CliPosition){0ULL, 0ULL};
-        EMBED_CALL(view_move, ViewCtx, .view = args->view,
-                   .place = (CliPosition){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)},
-                   .extend = 1, .saved = 0);
-    }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Z"))
-    {
-        return shift ? view_redone(args) : view_undone(args);
-    }
-    else if (mod && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Y"))
-    {
-        return view_redone(args);
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "C"))
-    {
-        CliPosition from;
-        CliPosition to;
-        (void)EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to);
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "X"))
-    {
-        CliPosition from;
-        CliPosition to;
-        if (EMBED_CALL(view_copied, ViewCtx, .view = args->view, .from_pointer = &from, .to_pointer = &to))
-        {
-            return EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "",
-                              .length = 0ULL, .type = CLI_VIEW_TYPE_DELETE, .err_msg = args->err_msg);
-        }
-    }
-    else if (mod && !shift && EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "V"))
-    {
-        return EMBED_CALL(view_pasted, ViewCtx, .view = args->view, .err_msg = args->err_msg);
-    }
     return 1;
 }
 
 // The pointer taken. A press puts the cursor at its cell, a second press takes the word, and a third the line. A drag
 // grows the selection. A press in the gutter opens the fold closed on its row's line, or closes the one the text folds
 // there
+// The place under the row `row` and the cell `column` of the input, where the view wraps its lines. The rows count from
+// the top's first row, a row for each part of a line. A press past a row's end that its line goes on past is at the
+// row's last unit
+EMBED_INLINE CliPosition view_point_wrapped(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
+    unsigned long long line = view->top;
+    unsigned long long row = args->input->row;
+    unsigned int count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+    while (row >= count)
+    {
+        const unsigned long long next = EMBED_CALL(view_down, ViewCtx, .view_read = view, .line = line, .count = 1ULL);
+        if (next <= line)
+        {
+            row = count - 1u;
+            break;
+        }
+        row -= count;
+        line = next;
+        count = EMBED_CALL(view_wrap, ViewCtx, .view = view, .line = line, .wrap_out = wrapped);
+    }
+    // the row is below the count of the line's rows here
+    const ViewWrapRow *const one = &wrapped[row];
+    unsigned long long col = EMBED_CALL(view_col_at, ViewCtx, .view = view, .line = line, .cell = args->input->column);
+    col = (col < one->from) ? one->from : col;
+    if ((row + 1ULL < count) && (col >= one->to))
+    {
+        col = (one->to > one->from) ? one->to - 1ULL : one->from;
+    }
+    return (CliPosition){line, col};
+}
+
 EMBED_INLINE void view_point(const ViewCtx *args)
 {
-    const unsigned long long line =
+    const unsigned long long down =
         EMBED_CALL(view_down, ViewCtx, .view_read = args->view, .line = args->view->top, .count = args->input->row);
-    const CliPosition place = {
-        line, EMBED_CALL(view_col_at, ViewCtx, .view = args->view, .line = line, .cell = args->input->column)};
+    const CliPosition place = EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view)
+                                  ? EMBED_CALL(view_point_wrapped, ViewCtx, .view = args->view, .input = args->input)
+                                  : (CliPosition){down, EMBED_CALL(view_col_at, ViewCtx, .view = args->view,
+                                                                   .line = down, .cell = args->input->column)};
+    const unsigned long long line = place.line;
     if (args->input->pointer == CLI_VIEW_POINTER_UP)
     {
         return;
@@ -1218,6 +1471,11 @@ EMBED_INLINE void view_point(const ViewCtx *args)
     if (args->input->pointer == CLI_VIEW_POINTER_MOVED)
     {
         EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = place, .extend = 1, .saved = 0);
+        return;
+    }
+    if (args->input->alt)
+    {
+        (void)EMBED_CALL(view_cursor_pointed, ViewCtx, .view = args->view, .place = place);
         return;
     }
     if (args->input->clicks >= 3u)
@@ -1303,7 +1561,8 @@ EMBED_INLINE int view_input_text(const ViewCtx *args)
         {
             EMBED_CALL(view_query_append, ViewCtx, .view = view, .units_read = units,
                        .count = EMBED_CALL(view_units_get, ViewCtx, .text = input->text, .size = input->length,
-                                           .units = units, .capacity = input->length + 1ULL));
+                                           .units = units, .capacity = input->length + 1ULL),
+                       .replace = view->find_focus == CLI_VIEW_FIND_REPLACE);
             g_platform_guard->buf_release(units, g_cli_views_owner);
         }
         return 1;
@@ -1377,6 +1636,53 @@ EMBED_INLINE int view_past_key(const ViewCtx *args)
     return 1;
 }
 
+// The key or the text of the input `input` taken at the view's cursor, as one cursor of a view that holds more
+static int view_input_one(const ViewCtx *args)
+{
+    if (args->input->type == CLI_VIEW_TEXT)
+    {
+        return EMBED_CALL(view_input_text, ViewCtx, .view = args->view, .input = args->input, .err_msg = args->err_msg);
+    }
+    return EMBED_CALL(view_on_key, ViewCtx, .view = args->view, .supplied = args->input->name,
+                      .err_msg = args->err_msg);
+}
+
+// Whether the input `input` runs at each cursor of the view where it holds more than one, as VS Code runs it: text
+// typed, and a key that moves a cursor or edits at it. Find's bar takes its keys at the view's own cursor alone
+EMBED_INLINE int view_input_each(const ViewCtx *args)
+{
+    if (args->view_read->find_open && args->view_read->find_focus)
+    {
+        return 0;
+    }
+    if (args->input->type == CLI_VIEW_TEXT)
+    {
+        return 1;
+    }
+    if (args->input->type != CLI_VIEW_KEY)
+    {
+        return 0;
+    }
+    int mod = 0;
+    int shift = 0;
+    int alt = 0;
+    const char *const name = EMBED_CALL(view_key_read, ViewCtx, .name = args->input->name, .mod_pointer = &mod,
+                                        .shift_pointer = &shift, .alt_pointer = &alt);
+    const int across = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Left") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Right") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Home") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "End") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Backspace") ||
+                       EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Delete");
+    const int down = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Up") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Down") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageUp") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "PageDown");
+    const int line = EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Enter") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = name, .required = "Tab");
+    return !alt && (across || (down && !mod) || (line && !mod && !shift));
+}
+
 // The input taken by the view `view`, a copy of the record, which the caller writes back. Returns 1 where the view
 // keeps the input for itself, 0 where it does not or an edit failed with why into `err_msg`
 int view_input_taken(const ViewCtx *args)
@@ -1384,9 +1690,31 @@ int view_input_taken(const ViewCtx *args)
     CliView *const view = args->view;
     int reserved = 1;
     EMBED_CALL(view_folds_refresh, ViewCtx, .view = view);
+    // A press in the text without Alt, or a place put, leaves the view's own cursor alone. Escape lets the cursors
+    // beside it go, and does no more. Text and the keys of one cursor run at each cursor
+    const int pressed = (args->input->type == CLI_VIEW_POINTER) && (args->input->pointer == CLI_VIEW_POINTER_DOWN) &&
+                        !args->input->gutter && !args->input->alt;
+    if (pressed || (args->input->type == CLI_VIEW_POSITION))
+    {
+        EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
+    }
+    const int several = view->others_count != 0u;
+    const int each = several && EMBED_CALL(view_input_each, ViewCtx, .view_read = view, .input = args->input);
     switch (args->input->type)
     {
     case CLI_VIEW_KEY: {
+        if (several && !(view->find_open && view->find_focus) &&
+            EMBED_CALL(view_by_name, ViewCtx, .name = args->input->name, .required = "Escape"))
+        {
+            EMBED_CALL(view_cursors_none, ViewCtx, .view = view);
+            break;
+        }
+        if (each)
+        {
+            reserved = EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .input = args->input, .run = view_input_one,
+                                  .err_msg = args->err_msg);
+            break;
+        }
         if (EMBED_CALL(view_past_key, ViewCtx, .view = view, .name = args->input->name))
         {
             break;
@@ -1396,7 +1724,10 @@ int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_TEXT: {
-        reserved = EMBED_CALL(view_input_text, ViewCtx, .view = view, .input = args->input, .err_msg = args->err_msg);
+        reserved =
+            each ? EMBED_CALL(view_cursors_each, ViewCtx, .view = view, .input = args->input, .run = view_input_one,
+                              .err_msg = args->err_msg)
+                 : EMBED_CALL(view_input_text, ViewCtx, .view = view, .input = args->input, .err_msg = args->err_msg);
         break;
     }
     case CLI_VIEW_POINTER: {
@@ -1408,8 +1739,12 @@ int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_SLIDE: {
-        // the first cell column goes no further than the widest line's last columns fill the view
-        const unsigned long long max = (view->widest > view->columns) ? view->widest - view->columns : 0ULL;
+        // The first cell column goes no further than the widest line's last columns fill the view. A view that wraps
+        // its lines does not slide
+        const unsigned long long max =
+            ((view->widest > view->columns) && !EMBED_CALL(view_wrapping, ViewCtx, .view_read = view))
+                ? view->widest - view->columns
+                : 0ULL;
         view->left = (args->input->column < max) ? args->input->column : max;
         break;
     }
@@ -1446,6 +1781,13 @@ int view_input_taken(const ViewCtx *args)
         reserved = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->input->from, .to = args->input->to,
                               .text = args->input->text, .length = args->input->length, .type = CLI_VIEW_TYPE_NONE,
                               .err_msg = args->err_msg);
+        break;
+    }
+    case CLI_VIEW_CURSOR: {
+        // the cursor's number is far inside what an unsigned int counts where it is a cursor's at all
+        reserved = (args->input->row <= (unsigned long long)CLI_VIEW_CURSORS) &&
+                   EMBED_CALL(view_cursor_placed, ViewCtx, .view = view, .at_u32 = (unsigned int)args->input->row,
+                              .anchor = args->input->from, .cursor = args->input->to);
         break;
     }
     case CLI_VIEW_COLUMN: {
@@ -1490,6 +1832,11 @@ int view_input_taken(const ViewCtx *args)
     if (!view->goal_saved)
     {
         view->past = 0ULL;
+    }
+    // the view's own cursor, moved at it alone, made one with the cursors beside it that it now overlaps
+    if (several && !each)
+    {
+        EMBED_CALL(view_cursors_merged, ViewCtx, .view = view);
     }
     // a paged text's pages learn where the view is, and cache the lines about it
     if (view->paged)

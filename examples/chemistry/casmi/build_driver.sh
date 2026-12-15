@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# casmi_driver (src/casmi_driver) with the engine it runs on, its core and the modules it reaches, compiled beside it,
-# and the device's tessera daemon built beside it. Arguments are architectures, sm_86 and the like
+# Builds casmi_driver (src/casmi_driver) with the engine it runs on, its core and the modules it reaches beside it.
+# It builds the tessera daemon of the device beside it too. Arguments are architectures, sm_86 and the like
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -97,13 +97,15 @@ INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE=()
 for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
               cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
+              cu/engine/analysis/noise_detector cu/engine/analysis/tower \
+              cu/engine/analysis/compression \
               ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integerfloats/edouble \
               ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     for source in "$(build_path "$module")"/*.c; do
         [ -f "$source" ] && PORTABLE+=("$source")
     done
 done
-for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}; do
+for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
     PORTABLE+=("$EXACT_ROOT/$name.c")
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through

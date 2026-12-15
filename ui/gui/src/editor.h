@@ -14,6 +14,7 @@
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/debug/breakpoints.h"
+#include "../../cli/src/editor/bookmarks.h"
 #include "../../cli/src/editor/view.h"
 #include "../../cli/src/servers/servers.h"
 #include "embed_dispatch_layout.h"
@@ -45,7 +46,7 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 #define GUI_EDITOR_GRIP 3
 #define GUI_GUTTER_AFTER 20
 #define GUI_GUTTER_BEFORE 8
-// the cells of Line History's column, and the bytes of an author's name it shows at most
+// the cells of Git Blame's column, and the bytes of an author's name it shows at most
 #define GUI_EDITOR_HISTORY_CELLS 24u
 #define GUI_EDITOR_HISTORY_AUTHOR 12u
 // a breakpoint's dot, its side and its gap before the line's number
@@ -94,11 +95,11 @@ typedef struct
     const GuiPalette *colored_palette;
     // whether a space draws as a middle dot and a tab as an arrow, in the quietest text color
     int whitespace;
-    // The commit that last changed each line of the displayed file, NULL while Line History is off. Each row then shows
+    // The commit that last changed each line of the displayed file, NULL while Git Blame is off. Each row then shows
     // its commit's author and day in a column of GUI_EDITOR_HISTORY_CELLS cells before its number
     const CliLineHistory *history;
     // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
-    // number
+    // number, and a row of a bookmarked line shows a ribbon at the gutter's left edge
     const char *path;
     // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
     // span between the anchor's and the cursor's units

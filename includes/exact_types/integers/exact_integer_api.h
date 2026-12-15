@@ -354,6 +354,71 @@ extern "C"
                                        const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                                        const OriorExactInteger *lag);
 
+    /**
+     * @brief The sums of a least-squares line through points that each carry a count.
+     *
+     * @note `count` points sit at an integer place, and their measurements sum to `total`. The sums are
+     *       `N = sum of counts`, `A = sum of count place`, `B = sum of count place^2`, `T = sum of totals` and
+     *       `C = sum of place total`.
+     */
+    typedef struct
+    {
+        OriorExactInteger samples;      /**< N */
+        OriorExactInteger along;        /**< A */
+        OriorExactInteger along_square; /**< B */
+        OriorExactInteger measured;     /**< T */
+        OriorExactInteger cross;        /**< C */
+    } OriorExactLineSums;
+
+    /**
+     * @brief A line as three exact integers over one denominator.
+     *
+     * @note A level is a place over `level_scale`, and a measurement is the share of a total over
+     *       `measurement_scale`. Then `slope = level_scale (N C - A T) / D` and `intercept = (T B - A C) / D`,
+     *       with `D = measurement_scale (N B - A^2)`. D is positive.
+     */
+    typedef struct
+    {
+        OriorExactInteger slope;
+        OriorExactInteger intercept;
+        OriorExactInteger denominator;
+    } OriorExactLine;
+
+    /**
+     * @brief Sets every sum of a line to zero.
+     *
+     * @param[out] sums The sums [BORROWS].
+     */
+    void orior_exact_line_sums_zero(OriorExactLineSums *sums);
+
+    /**
+     * @brief Adds `count` points at `place`, whose measurements sum to `total`.
+     *
+     * @param[in,out] sums  The sums [BORROWS].
+     * @param[in]     count The points.
+     * @param[in]     place Their place.
+     * @param[in]     total The sum of their measurements [BORROWS].
+     * @return              ORIOR_EXACT_OK, or ORIOR_EXACT_WILL_NOT_FIT where a sum needs more limbs.
+     * @note On an error the call does not change `sums`.
+     */
+    OriorExactStatus orior_exact_line_sums_add(OriorExactLineSums *sums, embed_u64 count, embed_u64 place,
+                                               const OriorExactInteger *total);
+
+    /**
+     * @brief The line of the sums.
+     *
+     * @param[in]  sums              The sums [BORROWS].
+     * @param[in]  level_scale       The places of one level.
+     * @param[in]  measurement_scale The units of one measurement.
+     * @param[out] line              The line [BORROWS].
+     * @return ORIOR_EXACT_OK, ORIOR_EXACT_BY_ZERO or ORIOR_EXACT_WILL_NOT_FIT.
+     * @note ORIOR_EXACT_BY_ZERO: a scale is 0, or the places do not span two levels and D would be 0.
+     * @note ORIOR_EXACT_WILL_NOT_FIT: a product needs more limbs.
+     * @note On an error the call does not change `line`.
+     */
+    OriorExactStatus orior_exact_line_fit(const OriorExactLineSums *sums, embed_u64 level_scale,
+                                          embed_u64 measurement_scale, OriorExactLine *line);
+
 #ifdef __cplusplus
 }
 #endif

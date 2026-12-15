@@ -6,8 +6,8 @@
 // is bare, and a plugin's badge shows before the memory reading.
 //
 // The notice comes after the crumbs with Silence beside it, a failure's in the fail color. A notice that is too long
-// stops within half the window. Focus shows in the signal on the right. A press on each item finds the item that the
-// bar draws there
+// stops within half the window. Do Not Disturb shows in the signal on the right. A press on each item finds the item
+// that the bar draws there
 #include "../../../../../includes/window/base.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/crumbs.h"
@@ -258,18 +258,18 @@ int program_main(int word_count, char **words)
               "a notice past half the window is cut short within it");
     cli_check(places.silence.x + places.silence.width <= 900, "Silence still is inside the bar");
     status.notice = "";
-    // Focus with how many wait, in the signal, on the right
+    // Do Not Disturb with how many wait, in the signal, on the right
     status.focus = 1;
     status.focus_waiting = 2u;
     EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status, .places = &places);
-    cli_check((places.focus.width > 0) && (places.focus.x > 450), "Focus is on the right");
-    cli_check(colored(&raster, places.focus, palette->signal), "Focus is in the signal");
+    cli_check((places.focus.width > 0) && (places.focus.x > 450), "Do Not Disturb is on the right");
+    cli_check(colored(&raster, places.focus, palette->signal), "Do Not Disturb is in the signal");
     cli_check(EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = &glyphs, .icons = &icons,
                          .frame = &frame, .x = places.focus.x + 4, .y = middle_y) == CLI_HIT_STATUS_FOCUS,
-              "a press on Focus is Focus's");
+              "a press on Do Not Disturb is Do Not Disturb's");
     cli_check(places.notice.width == 0, "with no notice none is");
     raster.pixels = NULL;
     raster.width = 0u;

@@ -39,13 +39,12 @@ _Static_assert((3 * GUI_TOP_MENU_TOOL_ICON) <= (2 * GUI_TOP_MENU_TOOL),
 #define GUI_TOP_MENU_TOOL_MARK_IN 5
 
 // A tool of the top menu: the command that it runs, and its icon name, or a character where the name is one
-// character. Then the catalog ID of its label and its keys, empty where it has none
+// character. Then the catalog ID of its label. The catalog row of the command holds its keys
 typedef struct
 {
     const char *name;
     const char *glyph;
     const char *label;
-    const char *keys;
 } GuiTopMenuTool;
 
 // the top menu's tools, left to right (top_menu.c)

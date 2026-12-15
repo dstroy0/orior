@@ -357,15 +357,15 @@ What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each t
    - The window finds each as its .qry file appears in a folder of the tree. It is live while its writer runs.
    - The window reads its blobs from the run's shared buffer as the writer writes them.
    - A panic shows the moment that it lands.
-   - Each conference's accounts show as the experts give them, with the overseer's ruling.
+   - Each conference's accounts show as the experts give them, with the overseer's verdict.
    - The window reads the run's table of contents once it ends, and checks each blob against its sum.
 
    The Rust side maps the run's buffer read-only, by the name that `qry_buffer.c` gives it, and reads it while its writer runs. A test starts the writer of src/cu apart from the window. It passes it blobs, a conference in two parts and a panic. It finds each in the window as it passes, the panic within 3 s. It finds the run read again from its table once its writer stops.
    - A run started from a terminal that the window never hears of. Here, the window finds each run by its file and its writer, wherever it started. It walks the tree again each 10 s, and reads each folder of runs again at each look.
    - A fault in the middle of a long run, seen only at its end. Here, a panic in the shared buffer shows in the window as the writer writes it. The status bar says it, and it marks the strip's Runs while its run is live.
-   - A ruling seen with no view of what led to it. Here, a conference shows each line `<expert>: <account>` as the expert writes it.
+   - A verdict seen with no view of what led to it. Here, a conference shows each line `<expert>: <account>` as the expert writes it.
      - Its blob is `conference_`, then its question's identity, with each space written as an underscore.
-     - The line that starts `overseer:` shows as the ruling.
+     - The line that starts `overseer:` shows as the verdict.
      - The lessons in `overseer.txt` show beside the runs, one `lesson <cause> <carrier or *> <stand-in>` a line.
 
 ## How developers work
@@ -486,11 +486,11 @@ What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each t
    - Editors that still call home with their telemetry off, through experiments, recommendations or plugins. Here, orior sends nothing about the reader. Help, Network… lists each address that it reached, when and what for. `network.jsonl` in orior's own folder keeps the list.
 7. **A plugin catalog.** File, Plugins reads a catalog of plugins that others publish. It is at an address that the reader names on the web or on this machine, kept as a setting. The window lists the plugins that the search finds by name. Each shows what it reads, writes and reaches.
 
-   Install fetches the plugin's package, a JSON file of its files. Its hash and its version must be those that the catalog gives. Install writes it to the reader's plugins folder. Its box sets each plugin on or off, kept in settings.json as `plugins.off`. A tree's settings file sets that as well.
+   Install fetches the plugin's package, a JSON file of its files. Its hash and its version must be those that the catalog gives. Install writes it to the reader's plugins folder.
    - Plugins in a catalog that carry malware, and run with all of the reader's rights. Here, a script plugin's plugin.json says what it reads and writes, as patterns of the tree's files. It also says the hosts that it reaches, through the calls' third form.
      - It runs only once the reader lets it, and Install lets it as the catalog showed it.
      - Each call stays inside what it asked for, and the app refuses a file or a host outside that.
-     - `plugins.allowed` keeps what the reader let each one do. A tree's settings file does not set it.
+     - `plugin_state/<id>.rights.json` keeps what the reader let each one do. A tree's settings file does not set it.
      - An update that asks for more waits for Let It Run.
    - Plugins that update themselves unasked. Here, the app reads nothing from a catalog, and installs nothing, until the reader asks. Only Update updates a plugin.
 8. **Other languages and other scripts.** The window shows in the reader's language where a language file in orior's own folder gives it. The file is `languages/<tag>.json`: each of the window's English texts, with the reader's for it. The setting `language` names the language, chosen in Preferences, or the system gives it.

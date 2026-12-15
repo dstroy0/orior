@@ -55,8 +55,6 @@ typedef struct
     unsigned int count;
     unsigned int object;
     const char *name;
-    const char *one;
-    const char *other;
     VerbaLinea *err_msg;
     unsigned int at;
     CliToolsScratch *scratch;
@@ -197,7 +195,8 @@ int cli_plugins_list(void)
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].id, .width = pixel_width[0]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line,
-                   .text = replaced ? "bundled, replaced" : listing->row[at].source, .width = pixel_width[1]);
+                   .text = replaced ? cli_message("command-line-tools.bundled-replaced") : listing->row[at].source,
+                   .width = pixel_width[1]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].name,
                    .width = pixel_width[2]);
@@ -285,16 +284,6 @@ EMBED_INLINE void tools_set_text(const CommandLineToolsCtx *args)
                                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})));
 }
 
-// a line of the errors made of two texts
-EMBED_INLINE void tools_err_two(const CommandLineToolsCtx *args)
-{
-    VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    mmgr_line_put(&line, args->one);
-    mmgr_line_put(&line, args->other);
-    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
-               .size = mmgr_line_ok(&line) ? line.at : 0ULL);
-}
-
 // the opening of the block comment, the word after the flag at `at`, and its closing, the next word. The call sets
 // them on the plugin's `object`. 2, the words it takes, or CLI_TOOLS_REFUSED with why given where the `count` words end
 // before its closing
@@ -365,16 +354,12 @@ EMBED_INLINE unsigned int tools_valued_flag(const CommandLineToolsCtx *args)
 // word, is NULL. Else new-plugin does not take the flag
 EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
 {
-    if (args->text == NULL)
-    {
-        EMBED_CALL(tools_err_two, CommandLineToolsCtx, .scratch = args->scratch, .one = args->name,
-                   .other = " needs a value");
-        return;
-    }
     VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "command-line-tools.new-plugin-takes-no",
+    const int no_value = (args->text == NULL);
+    cli_message_put(&(CliMessageCfg){.id = no_value ? "command-line-tools.needs-value"
+                                                    : "command-line-tools.new-plugin-takes-no",
                                      .out = &line,
-                                     .names = (const char *const[]){"name"},
+                                     .names = (const char *const[]){no_value ? "words" : "name"},
                                      .values = (const char *const[]){args->name},
                                      .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,

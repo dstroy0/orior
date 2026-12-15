@@ -111,15 +111,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/file_paging/test_file_paging/test_file_paging.c");
-  run_test(test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline, "test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline", 97);
-  run_test(test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return, "test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return", 107);
-  run_test(test_a_put_takes_the_place_of_the_lines_it_reaches, "test_a_put_takes_the_place_of_the_lines_it_reaches", 124);
-  run_test(test_a_later_put_cuts_the_piece_of_an_earlier_put, "test_a_later_put_cuts_the_piece_of_an_earlier_put", 136);
-  run_test(test_a_put_at_the_head_and_before_the_last_line_adds_lines_there, "test_a_put_at_the_head_and_before_the_last_line_adds_lines_there", 147);
-  run_test(test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line, "test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line", 159);
-  run_test(test_a_put_past_the_text_is_refused_and_changes_nothing, "test_a_put_past_the_text_is_refused_and_changes_nothing", 174);
-  run_test(test_a_file_opened_with_no_shadow_reads_and_refuses_each_put, "test_a_file_opened_with_no_shadow_reads_and_refuses_each_put", 183);
-  run_test(test_a_close_removes_the_shadow_that_a_put_wrote, "test_a_close_removes_the_shadow_that_a_put_wrote", 198);
+  run_test(test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline, "test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline", 99);
+  run_test(test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return, "test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return", 109);
+  run_test(test_a_put_takes_the_place_of_the_lines_it_reaches, "test_a_put_takes_the_place_of_the_lines_it_reaches", 126);
+  run_test(test_a_later_put_cuts_the_piece_of_an_earlier_put, "test_a_later_put_cuts_the_piece_of_an_earlier_put", 138);
+  run_test(test_a_put_at_the_head_and_before_the_last_line_adds_lines_there, "test_a_put_at_the_head_and_before_the_last_line_adds_lines_there", 149);
+  run_test(test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line, "test_a_write_gives_the_file_with_every_put_in_place_and_its_own_end_of_line", 161);
+  run_test(test_a_put_past_the_text_is_refused_and_changes_nothing, "test_a_put_past_the_text_is_refused_and_changes_nothing", 176);
+  run_test(test_a_file_opened_with_no_shadow_reads_and_refuses_each_put, "test_a_file_opened_with_no_shadow_reads_and_refuses_each_put", 185);
+  run_test(test_a_close_removes_the_shadow_that_a_put_wrote, "test_a_close_removes_the_shadow_that_a_put_wrote", 200);
 
   return UNITY_END();
 }

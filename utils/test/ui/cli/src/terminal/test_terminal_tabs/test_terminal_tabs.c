@@ -539,10 +539,21 @@ static int rested(void)
     return cli_terminal_tabs_step();
 }
 
-// the key `name` pressed: what the call returns
+// The key `name` pressed with the catalog read: what the call returns. A command that the key gives to the window runs
+// as the window runs it, and then the call gives what the command gives
 static int key(const char *name)
 {
-    return cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name});
+    static int s_catalog_read;
+    if (!s_catalog_read)
+    {
+        char why[512];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        s_catalog_read = EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
+        TEST_ASSERT_TRUE(s_catalog_read);
+    }
+    const char *ran = NULL;
+    const int taken = cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name, .command_out = &ran});
+    return taken || ((ran != NULL) && command(ran, NULL, 0u));
 }
 
 // `text`, a C string, typed where the panel takes the keys: 1 where it does
@@ -2007,7 +2018,7 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
     TEST_ASSERT_EQUAL_INT(300, cli_menus_x());
     TEST_ASSERT_EQUAL_INT(400, cli_menus_y());
     static const char *const labels[7] = {"Copy", "Paste", "", "Clear", "New Terminal", "Split Terminal", "Close"};
-    static const char *const keys[7] = {"Ctrl+Shift+C", "Ctrl+Shift+V", "", "Ctrl+L", "Ctrl+Shift+`", "", "Ctrl+`"};
+    static const char *const keys[7] = {"Ctrl+Shift+C", "Ctrl+Shift+V", "", "", "Ctrl+Shift+`", "Ctrl+Shift+5", ""};
     TEST_ASSERT_EQUAL_UINT(7u, cli_menus_level_rows(&(CliMenusCfg){.level = 0}));
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {

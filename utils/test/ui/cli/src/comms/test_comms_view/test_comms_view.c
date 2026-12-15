@@ -227,7 +227,7 @@ void test_the_heads_labels_are_the_views_and_read_again(void)
 void test_the_eight_comms_commands_run_by_name_and_no_other(void)
 {
     static const char *const s_names[8] = {"send-request",  "copy-as-curl",       "private-environment",
-                                           "network",       "network-off",        "report",
+                                           "network",       "network-off",        "report-issue",
                                            "remote-rejoin", "remote-copy-address"};
     char clipboard_text[256];
     char open_text[CLI_PATH_MAX_LEN];
@@ -247,8 +247,8 @@ void test_the_eight_comms_commands_run_by_name_and_no_other(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "terminal-view",
                                  .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_FALSE(displayed);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "report", .clipboard = &clipboard,
-                                .open_out = &open_out, .displayed_out = &displayed));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "report-issue",
+                                .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_TRUE(displayed);
     TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_REPORT, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
     const char *const on[1] = {"on"};

@@ -116,6 +116,13 @@ void magnitude_divide(const embed_u32 *top, const embed_u32 *bottom, embed_u32 *
 void limbs_ladder_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
                           size_t right_count);
 
+// quotient = floor(top / bottom) and rest = top - quotient bottom, on operands of any length, by the division that
+// magnitude_divide would choose for them. The quotient takes top - bottom + 1 limbs of their used lengths, or 1 where
+// the top is the shorter, and rest takes the bottom's used limbs. 1, or 0 where the bottom is zero or the pool cannot
+// meet the workspace
+int limbs_ladder_divide(const embed_u32 *top, size_t top_used, const embed_u32 *bottom, size_t bottom_used,
+                        embed_u32 *quotient, embed_u32 *rest);
+
 /**
  * @brief Where each part of a decimal text sits, found before the arithmetic starts.
  *

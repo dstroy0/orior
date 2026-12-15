@@ -19,8 +19,8 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
         return 0;
     }
     window->words_asking = 1;
-    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item,
-                               .value = item.keys, .keyed = 1);
+    const int ran =
+        EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item, .keyed = 1);
     window->words_asking = 0;
     return ran != 0;
 }
@@ -70,7 +70,6 @@ void window_key_take(const GuiWindowCtx *args)
             // the words that the command had, then the words typed after a space
             char typed[2u * CLI_NAME_MAX_LEN];
             char command[CLI_LABEL_MAX_LEN];
-            char keys[CLI_LABEL_MAX_LEN];
             VerbaLinea typed_line = {typed, sizeof(typed), 0ULL};
             if (window->words_given[0] != '\0')
             {
@@ -80,7 +79,6 @@ void window_key_take(const GuiWindowCtx *args)
             mmgr_line_put(&typed_line, window->words.text);
             (void)mmgr_line_finish(&typed_line);
             memor.cpy(&(MemoriaCfg){.dst = command, .src = window->words_command, .bytes = sizeof(command)});
-            memor.cpy(&(MemoriaCfg){.dst = keys, .src = window->words_keys, .bytes = sizeof(keys)});
             // the pattern the box opened with, still whole, is no words the reader typed
             const int typed_some = !window->words.selected;
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
@@ -91,8 +89,8 @@ void window_key_take(const GuiWindowCtx *args)
                 const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
                                                       .value_out = copied, .words_out = words, .byte = ' ');
                 window->words_asking = 1;
-                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .value = keys,
-                                 .words = words, .count = count);
+                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .words = words,
+                                 .count = count);
                 window->words_asking = 0;
             }
         }
@@ -141,8 +139,18 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    if ((cli_menus_levels() == 0u) && !args->on && cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name}))
+    // the panel gives a key that the catalog binds to its menu's command back as that command's ID, and the window runs
+    // it as it runs any command
+    const char *terminal_command = NULL;
+    if ((cli_menus_levels() == 0u) && !args->on &&
+        cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name, .command_out = &terminal_command}))
     {
+        EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
+        return;
+    }
+    if (terminal_command != NULL)
+    {
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = terminal_command);
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
     }
@@ -178,6 +186,22 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
+    // the reference peek takes its keys while it is open on the view displayed, ahead of the panes
+    {
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        const int peeked =
+            EMBED_CALL(gui_reference_peek.key, GuiReferencePeekCfg, .name = name,
+                       .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .open_out = &open);
+        if (peeked == GUI_REFERENCE_PEEK_OPEN)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
+        }
+        if (peeked != GUI_REFERENCE_PEEK_NONE)
+        {
+            window->pending = 1;
+            return;
+        }
+    }
     // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the key while it
     // has the keys
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
@@ -212,13 +236,6 @@ void window_key_take(const GuiWindowCtx *args)
         const char *const words[1] = {macro};
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = "macro-play", .words = words,
                          .count = 1u);
-        return;
-    }
-    const int tool = EMBED_CALL(window_tool_key, GuiWindowCtx, .name = name);
-    if (tool >= 0)
-    {
-        // the tool is among the tools
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = (unsigned int)tool);
         return;
     }
     // the change peek takes Escape while it is, ahead of the panels
@@ -361,6 +378,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_marks.begin, CliMarksCfg, .root = root, .entries = entries);
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = root, .entries = entries);
     EMBED_CALL(cli_forge_comments.begin, CliForgeCommentsCfg, .woken = args->woken);
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = entries);
@@ -550,7 +568,7 @@ static void window_step_called(const GuiWindowCfg *args)
     }
     s_db_running = db_running;
     window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
-    // Line History follows the displayed view
+    // Git Blame follows the displayed view
     EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
     // the displayed file's path, which the editor's rows read their breakpoints by
     static char s_editor_path[CLI_PATH_MAX_LEN];
@@ -827,6 +845,10 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                     .glyphs = &args->window->glyphs, .palette = palette, .frame = frame,
                     .buttons = &args->window->tab_buttons, .time_ms = cli_clock_milliseconds()) != 0u) ||
         args->window->pending;
+    // The ink of the caret's blink, before the editor draws. The other cursors' carets take it with the text, and the
+    // view's own caret takes it last
+    args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
+    args->window->editor.caret_color = args->window->caret_color;
     // The view over the editor drawn in its place, else the editor. The displayed file's diagnostics get a line under
     // them on the rows drawn, and the map goes beside it
     if (EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work))
@@ -977,6 +999,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .cell = EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg,
                                       .glyphs = &args->window->glyphs, .size = peek_size),
                    .scale = frame->scale);
+        // the reference peek over the editor, under the line it opened on
+        EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
+                   .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
+                   .place = frame->editor, .bounds = frame->inside,
+                   .cell = EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg,
+                                      .glyphs = &args->window->glyphs, .size = peek_size),
+                   .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
     window_panels_draw(args);
 }
@@ -1196,8 +1225,6 @@ static void window_draw_called(const GuiWindowCfg *args)
                .bounds = (GuiRect){0, 0, (int)frame->width, (int)frame->height}, .scale = frame->scale);
     // The caret last, at the ink its blink is at, where no panel or menu lies over it. It draws over the frame whole,
     // and its blink's flips draw it again alone. No caret shows while the view does not draw
-    args->window->caret_color = EMBED_CALL(window_caret_color, GuiWindowCtx, .window_read = args->window);
-    args->window->editor.caret_color = args->window->caret_color;
     const GuiRect caret =
         EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &args->window->editor,
                    .glyphs = &args->window->glyphs, .place = frame->editor, .scale = frame->scale);

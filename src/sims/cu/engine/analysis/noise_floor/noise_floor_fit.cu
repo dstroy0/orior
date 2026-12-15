@@ -6,14 +6,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "noise_floor_internal.h"
 
-// the line over the level through the fit of the noise detector (build plan item 38). Each level is a place, and its
-// squares a total, at scale 1 on both
+// the line over the level through exact_types' least-squares line (build plan item 38). Each level is a place, and
+// its squares a total, at scale 1 on both
 static int floor_fit(const unsigned long long *count, const unsigned long long *total, FloorLine *fit)
 {
-    EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    NoiseLineSums sums;
-    noise_line_sums_zero(&sums);
+    OriorExactLineSums sums;
+    orior_exact_line_sums_zero(&sums);
     fit->samples = 0ULL;
     int ok = 1;
     for (unsigned long long level = 0ULL; ok && (level < FLOOR_LEVELS); level += 1ULL)
@@ -25,10 +23,10 @@ static int floor_fit(const unsigned long long *count, const unsigned long long *
         fit->samples += count[level];
         OriorExactInteger measured;
         sim_exact_unsigned(&measured, total[level]);
-        ok = noise_line_sums_add(&sums, count[level], level, &measured, &error) == 0L;
+        ok = orior_exact_line_sums_add(&sums, count[level], level, &measured) == ORIOR_EXACT_OK;
     }
-    NoiseLine line;
-    ok = ok && (noise_line_fit(&sums, 1ULL, 1ULL, &line, &error) == 0L);
+    OriorExactLine line;
+    ok = ok && (orior_exact_line_fit(&sums, 1ULL, 1ULL, &line) == ORIOR_EXACT_OK);
     if (ok != 0)
     {
         fit->slope = line.slope;

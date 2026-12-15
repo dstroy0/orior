@@ -6,6 +6,7 @@
 
 #include "../../../../../includes/platform/platform_device.h"
 #include "tower.h"
+#include "tower_lifting.h"
 
 #include "../../../../../includes/platform/platform.h"
 #include "../../runtime/daemon/tessera_job.h"
@@ -22,14 +23,6 @@
 #define TOWER_THREADS 256u
 
 #define TOWER_LIMIT ENGINE_COEFFICIENT_LIMIT
-
-struct TowerStep
-{
-    unsigned long long extent[4];
-    unsigned long long stride[4];
-    unsigned long long count;
-    unsigned int axis;
-};
 
 PLATFORM_DEVICE_KERNEL(tower_forward_kernel, const int *from, int *to, TowerStep step, unsigned int *overflow);
 
@@ -63,14 +56,8 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
 
 // The body of each kernel above as a walk of its own: the indexes from `first` on, `jump` apart. The kernel walks from
 // the index of its thread in its grid. A job kernel (tower_job.cu) walks from the rank of its thread in the whole grid,
-// between the syncs of its stages
+// between the syncs of its stages. The forward, inverse and copy walks are tower_lifting.h's, which the host shares
 #if defined(__CUDACC__)
-__device__ void tower_forward_span(const int *from, int *to, TowerStep step, unsigned int *overflow,
-                                   unsigned long long first, unsigned long long jump);
-__device__ void tower_inverse_span(const int *from, int *to, TowerStep step, unsigned long long first,
-                                   unsigned long long jump);
-__device__ void tower_copy_span(const int *from, int *to, TowerStep step, unsigned long long first,
-                                unsigned long long jump);
 __device__ void tower_edge_span(int *state, TowerStep region, const unsigned int *table, unsigned int index_bits,
                                 unsigned long long first, unsigned long long jump);
 __device__ void tower_widen_span(const unsigned short *lanes, unsigned long long count, int *to,
@@ -82,18 +69,6 @@ __device__ void tower_differ_span(const int *rebuilt, const unsigned short *lane
 __device__ void tower_narrow_span(const int *rebuilt, unsigned long long count, unsigned short *to,
                                   unsigned int *outside, unsigned long long first, unsigned long long jump);
 #endif
-
-// the floors that an extent takes at max. Each floor halves every extent. An extent below 2^64 reaches 1 in 64
-#define TOWER_FLOORS_MAX 65u
-
-// the floors of a tower, from the whole extent up, and their count
-struct TowerFloors
-{
-    TowerStep step[TOWER_FLOORS_MAX];
-    unsigned int count;
-};
-
-void tower_floors(const unsigned long long *extent, TowerFloors *floors);
 
 // The coefficients, the scratch, the flag and the mismatch count are persistent cells of the pool of the device. They
 // hold the most lanes that a call asked for. The edge table grows apart, and only where a call puts an edge

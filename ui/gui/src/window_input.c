@@ -132,6 +132,17 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_CHANGE_PEEK:
         EMBED_CALL(window_change_peek_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         return;
+    case CLI_HIT_REFERENCE_PEEK: {
+        // the chosen result opened in the editor where the press opens it
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        if (EMBED_CALL(gui_reference_peek.press, GuiReferencePeekCfg, .action = hit->level, .row = hit->index,
+                       .open_out = &open) == GUI_REFERENCE_PEEK_OPEN)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
+        }
+        window->pending = 1;
+        return;
+    }
     case CLI_HIT_STATUS_CRUMB:
         // what is beside the crumb opened as a menu at the crumb
         if (EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = hit->index, .root = cli_command_line_root()))
@@ -345,13 +356,15 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             window->pending = 1;
             break;
         }
+        // Alt down with the press adds a cursor there, where the press comes with its input
         const CliViewInput pointed = {.type = CLI_VIEW_POINTER,
                                       .pointer = CLI_VIEW_POINTER_DOWN,
                                       .row = hit->row,
                                       .column = hit->column,
                                       .clicks = window->clicks,
                                       .shift = args->on,
-                                      .gutter = hit->hit == CLI_HIT_GUTTER};
+                                      .gutter = hit->hit == CLI_HIT_GUTTER,
+                                      .alt = (args->input != NULL) && ((args->input->mods & GUI_MOD_ALT) != 0u)};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
         break;
     }
@@ -1072,7 +1085,7 @@ static void window_press(const GuiInputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_pressed, GuiWindowCtx, .window = window, .hit = &pressed,
-               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input));
+               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input), .input = input);
 }
 
 // The tip for the button the pointer at x, y is on, read from `hit`. A tool's label and keys go over its button, and a
@@ -1094,14 +1107,14 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     {
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
         label = cli_message(g_gui_tools[hit->index].label);
-        keys = g_gui_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_tools[hit->index].command);
         anchor = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = frame, .at = hit->index);
         beside = 1;
     }
     else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < GUI_TOP_MENU_TOOLS))
     {
         label = cli_message(g_gui_top_menu_tools[hit->index].label);
-        keys = g_gui_top_menu_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_top_menu_tools[hit->index].name);
         anchor = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = hit->index);
     }
     else if (hit->hit == CLI_HIT_READER_TOOL)
@@ -1128,14 +1141,17 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         anchor = EMBED_CALL(gui_wordmark_frame.logo_square, GuiWordmarkFrameCfg, .frame = frame,
                             .now_ms = cli_clock_milliseconds());
     }
-    else if (hit->hit == CLI_HIT_TERMINAL_NEW)
+    else if ((hit->hit == CLI_HIT_TERMINAL_NEW) || (hit->hit == CLI_HIT_TERMINAL_SPLIT))
     {
-        label = "New Terminal";
-        keys = "Ctrl+Shift+`";
-    }
-    else if (hit->hit == CLI_HIT_TERMINAL_SPLIT)
-    {
-        label = "Split Terminal";
+        // the label and keys of the catalog row of the button's command
+        CliItem item;
+        if (cli_menus_named(&(CliMenusCfg){.name = (hit->hit == CLI_HIT_TERMINAL_NEW) ? CLI_TERMINAL_NEW_COMMAND
+                                                                                      : CLI_TERMINAL_SPLIT_COMMAND,
+                                           .item = &item}))
+        {
+            label = cli_message(item.label);
+            keys = item.keys;
+        }
     }
     else if (hit->hit == CLI_HIT_TERMINAL_TAB_CLOSE)
     {
@@ -1595,14 +1611,14 @@ EMBED_INLINE int window_strip_menu(const GuiWindowCtx *args)
 }
 
 // The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,
-// Find Usages, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy and
-// Paste. Then a line, and Select All, Find, Replace and Go to Line. Then a line, and Save and the Command Palette.
-// Returns 1, or 0 where no view is on display
+// Find All References, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy
+// and Paste. Then a line, and Select All, Find, Replace and Go to Line/Column. Then a line, and Save and the Command
+// Palette. Returns 1, or 0 where no view is on display
 int window_editor_menu(const GuiWindowCtx *args)
 {
     static const char *const s_items[] = {"definition",
                                           "peek-definition",
-                                          "usages",
+                                          "find-all-references",
                                           "rename",
                                           "all-occurrences",
                                           "quick-fix",

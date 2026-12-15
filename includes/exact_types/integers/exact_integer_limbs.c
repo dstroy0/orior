@@ -71,47 +71,87 @@ embed_u32 limbs_deduct(embed_u32 *value, size_t count, const embed_u32 *taken, s
     return (embed_u32)borrow;
 }
 
+// result[0, left_count + right_count) = left . right, a column at a time. Column k sums each left[i] right[k - i] into
+// an accumulator of two words, `low` and `high`, the value high 2^64 + low. Each product is at most 2^64 - 2^33 + 1,
+// and a column holds at most the shorter count of them. Thus `high` counts at most that many carries out of `low`, and
+// the accumulator holds the column's exact sum. After each column the low limb goes out and the rest carries into the
+// next. The sum is the same integer as row by row, and the loop writes each limb of the result once
 void limbs_long_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
                         size_t right_count)
 {
-    memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(result[0]), .val = 0u});
-    for (size_t low = 0u; low < left_count; low++)
+    const size_t columns = left_count + right_count;
+    if ((left_count == 0u) || (right_count == 0u))
     {
-        if (left[low] == 0u)
-        {
-            continue;
-        }
-        embed_u64 carry = 0u;
-        for (size_t high = 0u; high < right_count; high++)
-        {
-            const embed_u64 total =
-                ((embed_u64)left[low] * (embed_u64)right[high]) + (embed_u64)result[low + high] + carry;
-            result[low + high] = (embed_u32)(total & LIMB_MASK);
-            carry = total >> LIMB_BITS;
-        }
-        // The carry of the row lands on the limb just above it, which no earlier row reached.
-        // Row low - 1 wrote up to index low - 1 + right_count and no further. The largest total above is
-        // (2^32 - 1)^2 + 2 * (2^32 - 1), exactly 2^64 - 1, and its high half fits one limb.
-        result[low + right_count] = (embed_u32)carry;
+        memor.set(&(MemoriaCfg){.dst = result, .bytes = columns * sizeof(result[0]), .val = 0u});
+        return;
     }
+    embed_u64 low = 0u;
+    embed_u64 high = 0u;
+    // the top column, left_count + right_count - 1, holds no product: only the carry of the columns below it
+    for (size_t column = 0u; (column + 1u) < columns; column++)
+    {
+        const size_t first = (column < right_count) ? 0u : (column - right_count + 1u);
+        const size_t last = (column < left_count) ? column : (left_count - 1u);
+        for (size_t at = first; at <= last; at++)
+        {
+            const embed_u64 product = (embed_u64)left[at] * (embed_u64)right[column - at];
+            low += product;
+            high += (low < product) ? 1u : 0u;
+        }
+        result[column] = (embed_u32)(low & LIMB_MASK);
+        low = (low >> LIMB_BITS) | ((high & LIMB_MASK) << LIMB_BITS);
+        high >>= LIMB_BITS;
+    }
+    // the product is under 2^(32 columns), and what carries into the top column fits one limb
+    result[columns - 1u] = (embed_u32)(low & LIMB_MASK);
 }
 
+// The limbs of workspace that the product of these lengths carves, by the same steps as limbs_product_in. Karatsuba
+// takes 4 (high + 1) for its sums and middle, and its three products run after it one at a time. A product by slices
+// takes 2 right_count for a slice, and its pieces run after it one at a time
+static size_t limbs_product_work(size_t left_count, size_t right_count)
+{
+    if (left_count < right_count)
+    {
+        const size_t swap = left_count;
+        left_count = right_count;
+        right_count = swap;
+    }
+    if (right_count < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
+    {
+        return 0u;
+    }
+    if (left_count == right_count)
+    {
+        const size_t low = left_count / 2u;
+        const size_t high = left_count - low;
+        const size_t halves = limbs_product_work(low, low);
+        const size_t highs = limbs_product_work(high, high);
+        const size_t middles = limbs_product_work(high + 1u, high + 1u);
+        const size_t most =
+            (halves > highs) ? ((halves > middles) ? halves : middles) : ((highs > middles) ? highs : middles);
+        return (4u * (high + 1u)) + most;
+    }
+    const size_t remainder = left_count % right_count;
+    const size_t whole = limbs_product_work(right_count, right_count);
+    const size_t last = (remainder == 0u) ? 0u : limbs_product_work(remainder, right_count);
+    return (2u * right_count) + ((whole > last) ? whole : last);
+}
+
+static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
+                             size_t right_count, embed_u32 *work);
+
 // Karatsuba on two equal lengths. Let a = a1 B + a0 and b = b1 B + b0. The three products a0 b0, a1 b1 and
-// (a0 + a1)(b0 + b1) give the middle term as the third less the first two
-static int limbs_karatsuba(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count)
+// (a0 + a1)(b0 + b1) give the middle term as the third less the first two. Its sums and middle are the first
+// 4 (high + 1) limbs of `work`, and its products take the rest
+static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const embed_u32 *right, size_t count,
+                               embed_u32 *work)
 {
     const size_t low = count / 2u;
     const size_t high = count - low;
-    if ((limbs_product(result, left, low, right, low) == 0) ||
-        (limbs_product(&result[2u * low], &left[low], high, &right[low], high) == 0))
-    {
-        return 0;
-    }
-    embed_u32 *const work = exact_work_taken(4u * (high + 1u), 0);
-    if (work == NULL)
-    {
-        return 0;
-    }
+    embed_u32 *const rest = &work[4u * (high + 1u)];
+    limbs_product_in(result, left, low, right, low, rest);
+    limbs_product_in(&result[2u * low], &left[low], high, &right[low], high, rest);
     embed_u32 *const left_sum = work;
     embed_u32 *const right_sum = &work[high + 1u];
     embed_u32 *const middle = &work[2u * (high + 1u)];
@@ -119,26 +159,20 @@ static int limbs_karatsuba(embed_u32 *result, const embed_u32 *left, const embed
     memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * sizeof(embed_u32)});
     left_sum[high] = limbs_accumulate(left_sum, high, left, low);
     right_sum[high] = limbs_accumulate(right_sum, high, right, low);
-    if (limbs_product(middle, left_sum, high + 1u, right_sum, high + 1u) == 0)
-    {
-        exact_work_released(work);
-        return 0;
-    }
+    limbs_product_in(middle, left_sum, high + 1u, right_sum, high + 1u, rest);
     (void)limbs_deduct(middle, 2u * (high + 1u), result, 2u * low);
     (void)limbs_deduct(middle, 2u * (high + 1u), &result[2u * low], 2u * high);
     // a0 b1 + a1 b0 sits inside the product's limbs above low; the middle's limbs past them are zero
     const size_t remaining = (2u * count) - low;
     const size_t middle_count = (2u * (high + 1u) < remaining) ? (2u * (high + 1u)) : remaining;
     (void)limbs_accumulate(&result[low], remaining, middle, middle_count);
-    exact_work_released(work);
-    return 1;
 }
 
-// result[0, left_count + right_count) = left . right by the rung that fits. That is long multiplication below the
-// Karatsuba width, Karatsuba on equal lengths, and slices of the longer operand else. 0 when the allocation of the
-// workspace fails
-int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
-                  size_t right_count)
+// The product by the rung that fits, its workspace carved from `work`, which holds limbs_product_work of the lengths.
+// That is long multiplication below the Karatsuba width, Karatsuba on equal lengths, and slices of the longer operand
+// else
+static void limbs_product_in(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
+                             size_t right_count, embed_u32 *work)
 {
     if (left_count < right_count)
     {
@@ -152,29 +186,38 @@ int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, c
     if (right_count < (size_t)ORIOR_EXACT_KARATSUBA_LIMBS)
     {
         limbs_long_product(result, left, left_count, right, right_count);
-        return 1;
+        return;
     }
     if (left_count == right_count)
     {
-        return limbs_karatsuba(result, left, right, left_count);
+        limbs_karatsuba_in(result, left, right, left_count, work);
+        return;
     }
-    embed_u32 *const slice = exact_work_taken(2u * right_count, 0);
-    if (slice == NULL)
-    {
-        return 0;
-    }
+    embed_u32 *const slice = work;
+    embed_u32 *const rest = &work[2u * right_count];
     memor.set(&(MemoriaCfg){.dst = result, .bytes = (left_count + right_count) * sizeof(embed_u32), .val = 0u});
     for (size_t start = 0u; start < left_count; start += right_count)
     {
         const size_t piece = ((left_count - start) < right_count) ? (left_count - start) : right_count;
-        if (limbs_product(slice, &left[start], piece, right, right_count) == 0)
-        {
-            exact_work_released(slice);
-            return 0;
-        }
+        limbs_product_in(slice, &left[start], piece, right, right_count, rest);
         (void)limbs_accumulate(&result[start], (left_count + right_count) - start, slice, piece + right_count);
     }
-    exact_work_released(slice);
+}
+
+// result[0, left_count + right_count) = left . right by the rung that fits. The workspace of every rung below it is one
+// cell, taken once. A take of the pool at each step of Karatsuba cost more than the step's arithmetic. 0 when the
+// allocation of the workspace fails
+int limbs_product(embed_u32 *result, const embed_u32 *left, size_t left_count, const embed_u32 *right,
+                  size_t right_count)
+{
+    const size_t needed = limbs_product_work(left_count, right_count);
+    embed_u32 *const work = (needed == 0u) ? NULL : exact_work_taken(needed, 0);
+    if ((needed != 0u) && (work == NULL))
+    {
+        return 0;
+    }
+    limbs_product_in(result, left, left_count, right, right_count, work);
+    exact_work_released(work);
     return 1;
 }
 

@@ -116,6 +116,8 @@ done
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
+                cu/engine/analysis/noise_detector cu/engine/analysis/tower \
+                cu/engine/analysis/compression \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
@@ -153,23 +155,24 @@ shared_objects_built PORTABLE_WORDS "${EXACT_TYPES_PLATFORM[@]}" || exit 1
 PLATFORM_OBJECTS=("${SHARED_OBJECTS[@]}")
 shared_objects_built PORTABLE_WORDS "${PORTABLE_SOURCES[@]}" || exit 1
 PORTABLE_OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 
-# Every run of the driver is a job on the device's tessera daemon. The client goes into the driver. The script builds
-# the daemon and publishes it beside the driver, which starts it when none answers. The sources come as the two
-# clients, then the three that the clients and the daemon both link, then the daemon's own
+# Every run of the driver is a job on the system's tessera daemon, which its service starts. The client goes into the
+# driver. The script builds the daemon and publishes it beside the driver for an install of the service. The sources
+# come as the two clients, then the three that the clients and the daemon both link, then the daemon's own
 shared_objects_built DAEMON_WORDS "$ENGINE/runtime/daemon"/tessera_client_{socket,jobs}.c \
     "$ENGINE/runtime/daemon"/tessera_{paths,frame,self,ledger,measure}.c \
     "$ENGINE/runtime/daemon"/tessera_daemon_{state,admission,peers,main}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
-# the client starts the system's daemon through the programs of the platform, which the driver links
+# the engine's record compiler starts the C compiler through the programs of the platform (cycle_compile.cu)
 shared_objects_built DAEMON_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
-SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
+# the seal's device objects link with the line's, and so they take its EXACT_TYPES_DEVICE_EXTRA, as tessera_build's do
+SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
 exact_types_split_built SEAL_WORDS "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=()

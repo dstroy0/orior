@@ -608,10 +608,10 @@ static unsigned int mergeview_key(const GuiWorkCfg *args)
     {
         return GUI_WORK_TAKEN;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "F7", .cap = 16ULL}) ||
-        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Shift+F7", .cap = 16ULL}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "next-change", .cap = 16ULL}) ||
+        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "previous-change", .cap = 16ULL}))
     {
-        EMBED_CALL(mergeview_stepped, MergeviewCtx, .work = args, .rows = (args->name[0] == 'S') ? -1 : 1);
+        EMBED_CALL(mergeview_stepped, MergeviewCtx, .work = args, .rows = (args->name[0] == 'p') ? -1 : 1);
         return GUI_WORK_TAKEN;
     }
     // the rows that the body shows are far fewer than an int counts

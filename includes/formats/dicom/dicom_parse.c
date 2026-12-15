@@ -129,7 +129,7 @@ int dicom_side_decimal_list(const EngineSideBytes *side, unsigned long long leaf
     return 1;
 }
 
-static int dicom_parse(DicomSlice *slice, EngineError *error)
+int dicom_parse(DicomSlice *slice, EngineError *error)
 {
     const unsigned char *const bytes = slice->member;
     DicomWalk walk = {bytes, slice->member_bytes, 0ULL};

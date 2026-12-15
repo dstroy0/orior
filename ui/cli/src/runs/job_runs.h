@@ -152,6 +152,8 @@ int cli_job_runs_stop(const CliJobRunsRunCfg *args);
 const char *cli_job_runs_refusal(const CliJobRunsRunCfg *args);
 // whether the displayed run goes on
 int cli_job_runs_live(const CliJobRunsRunCfg *args);
+// the id of the chosen job, empty where none is chosen
+const char *cli_job_runs_chosen(const CliJobRunsRunCfg *args);
 
 struct CliJobRunsReportCfg
 {
@@ -289,13 +291,15 @@ typedef struct
     int (*stop)(const CliJobRunsRunCfg *args);
     const char *(*refusal)(const CliJobRunsRunCfg *args);
     int (*live)(const CliJobRunsRunCfg *args);
+    const char *(*chosen)(const CliJobRunsRunCfg *args);
 } CliJobRunsRunNs;
-EMBED_TABLE_LAYOUT(CliJobRunsRunNs, start, stop, refusal, live);
+EMBED_TABLE_LAYOUT(CliJobRunsRunNs, start, stop, refusal, live, chosen);
 EMBED_TABLE_STORAGE CliJobRunsRunNs cli_job_runs_run EMBED_UNUSED = {
     .start = cli_job_runs_start,
     .stop = cli_job_runs_stop,
     .refusal = cli_job_runs_refusal,
     .live = cli_job_runs_live,
+    .chosen = cli_job_runs_chosen,
 };
 
 #endif

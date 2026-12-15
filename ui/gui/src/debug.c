@@ -211,10 +211,14 @@ static void debug_action(const GuiPaneCfg *args)
         EMBED_CALL(cli_debug_pane_view.view_set, CliDebugPaneViewCfg, .view = args->which - GUI_DEBUG_VIEW_FIRST);
         return;
     }
-    if ((args->which >= GUI_DEBUG_STEP_FIRST) && (args->which < GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEPS))
+    // a step runs as its command, through the window, which runs every command
+    CliDebugBarItem item;
+    if ((args->which >= GUI_DEBUG_STEP_FIRST) && (args->which < GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEPS) &&
+        (args->command_run != NULL) &&
+        EMBED_CALL(cli_debug_pane_bar.item, CliDebugPaneBarCfg, .at = args->which - GUI_DEBUG_STEP_FIRST,
+                   .item = &item))
     {
-        (void)EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .at = args->which - GUI_DEBUG_STEP_FIRST,
-                         .root = args->root);
+        (void)args->command_run(args->context, item.command, NULL, 0u);
     }
 }
 

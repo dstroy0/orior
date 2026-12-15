@@ -101,7 +101,6 @@ static int run_part_named(const char *name, RunPart *part)
 
 #define RUN_JOB_GRACE_MICROSECONDS 2000000ULL
 #define RUN_JOB_SWEEP_MICROSECONDS 20000ULL
-#define RUN_JOB_IDLE_MICROSECONDS 5000000ULL
 
 static unsigned int s_override = 0u;
 
@@ -124,7 +123,7 @@ static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int la
     DevicePoolPlan plan = {0ULL, 0ULL, 0};
     device_pool_plan_slice(&plan, (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL);
     const unsigned long long lowered =
-        (tower != 0) ? (tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes)) : 0ULL;
+        (tower != 0) ? tower_reserve_bytes(lanes) : 0ULL;
     return device_pool_plan_bytes(&plan) + lowered;
 }
 
@@ -270,38 +269,22 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
     const long hashed = obsignatio_signum(&signum);
     platform_cell_released(request, platform_place_g_program_owner);
     job->declared = run_job_declared(inputs, name, lattice, tower, drift, gate);
-    char daemon[ENGINE_PATH_CAPACITY];
-    const int placed = engine_program_directory(daemon, sizeof(daemon)) &&
-                       (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-                            sizeof("/tessera_daemon.exe") <=
-                        sizeof(daemon));
-    if ((hashed != 0L) || (job->declared == 0ULL) || !placed)
+    if ((hashed != 0L) || (job->declared == 0ULL))
     {
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  tessera: ");
             mmgr_line_put(&engine_note.line, name);
-            mmgr_line_put(&engine_note.line, ": no job could be requested (signum, declaration or the daemon's place)");
+            mmgr_line_put(&engine_note.line, ": no job could be requested (signum or declaration)");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
         return 0;
     }
-    // the name of the daemon appended where the directory ends, within the room checked above
-    const size_t held = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-#if defined(_WIN32)
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = "\\tessera_daemon.exe", .cap = sizeof(daemon) - held,
-                     .dst = &daemon[held]);
-#else
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = "/tessera_daemon", .cap = sizeof(daemon) - held,
-                     .dst = &daemon[held]);
-#endif
     submit.declared = job->declared;
     submit.grace_microseconds = RUN_JOB_GRACE_MICROSECONDS;
     submit.sweep_microseconds = RUN_JOB_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = RUN_JOB_IDLE_MICROSECONDS;
-    submit.daemon_path = daemon;
     submit.error = &error;
     if (tessera_job_submit(&submit, &job->client, &job->ticket) != 0L)
     {
@@ -310,9 +293,7 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  tessera: ");
             mmgr_line_put(&engine_note.line, name);
-            mmgr_line_put(&engine_note.line, ": the daemon (");
-            mmgr_line_put(&engine_note.line, daemon);
-            mmgr_line_put(&engine_note.line, ") did not take the job");
+            mmgr_line_put(&engine_note.line, ": the system's tessera daemon did not take the job");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -2201,7 +2182,7 @@ int program_main(int argc, char **argv)
                 "iapx-prove, entropy, floor, flatten, track, fingerprint, scan, flicker, lines, neighbors, clips, "
                 "pixels, moments, sort, output, faces\n  a .cfg names the source, the set and the samples in its input "
                 "section; positional words override it\n  every part but output and faces, and --ingest, is one job on "
-                "the device's tessera daemon (tessera_daemon beside this program); --override admits a job that "
+                "the system's tessera daemon; --override admits a job that "
                 "declares more than its request's tracked peak. output and faces are host parts and request no job");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);

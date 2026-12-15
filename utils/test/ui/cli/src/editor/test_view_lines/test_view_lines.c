@@ -193,7 +193,7 @@ static const char s_found_text[] = "foo bar foo\nfoo\nFOO food\n";
 void test_find_seeks_each_match_forward_and_back_around_the_ends(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     typed("foo");
     key("Enter");
     assert_at(0ULL, 11ULL, 0ULL, 8ULL);
@@ -206,10 +206,10 @@ void test_find_seeks_each_match_forward_and_back_around_the_ends(void)
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     key("Shift+Enter");
     assert_at(2ULL, 7ULL, 2ULL, 4ULL);
-    // F3 seeks again with the bar's query, and Shift+F3 back
-    key("F3");
+    // next-match seeks again with the bar's query, and previous-match back
+    key("next-match");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
-    key("Shift+F3");
+    key("previous-match");
     assert_at(2ULL, 7ULL, 2ULL, 4ULL);
 }
 
@@ -219,7 +219,7 @@ void test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices(
     // the selection `foo` at the start of the second line
     key("Down");
     key("Shift+End");
-    key("Mod+F");
+    key("find");
     key("Enter");
     assert_at(2ULL, 3ULL, 2ULL, 0ULL);
     // case on: FOO is no match
@@ -250,7 +250,7 @@ void test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices(
 void test_the_query_edits_by_its_own_cursor(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     typed("oo");
     // `f` put before them, then the cursor walks the query's ends
     key("Home");
@@ -277,15 +277,15 @@ void test_the_query_edits_by_its_own_cursor(void)
     key("Tab");
 }
 
-void test_f3_with_no_query_opens_find_and_escape_closes_it(void)
+void test_next_match_with_no_query_opens_find_and_escape_closes_it(void)
 {
     fresh(s_found_text);
-    key("F3");
+    key("next-match");
     typed("bar");
     key("Enter");
     assert_at(0ULL, 7ULL, 0ULL, 4ULL);
-    // Mod+F while open gives the bar the keys, at the query's end
-    key("Mod+F");
+    // find while open gives the bar the keys, at the query's end
+    key("find");
     key("Escape");
     // closed, Enter edits the text
     key("Escape");
@@ -296,7 +296,7 @@ void test_f3_with_no_query_opens_find_and_escape_closes_it(void)
 void test_a_query_with_no_match_or_no_expression_finds_nothing(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     typed("zzz");
     key("Enter");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
@@ -319,15 +319,15 @@ void test_a_fold_closes_hides_its_lines_and_opens_again(void)
     key("Down");
     key("Down");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(3ULL, 5ULL, 3ULL, 5ULL);
     // Down skips the hidden lines
     key("Down");
     TEST_ASSERT_TRUE(sent(&(CliViewInput){.type = CLI_VIEW_KEY, .name = "Down"}));
     key("Up");
     key("Up");
-    key("Mod+Shift+]");
-    key("Mod+Shift+]");
+    key("unfold");
+    key("unfold");
     // the outer fold closed by its line, and the cursor below the fold stays
     key("Mod+End");
     pressed(1ULL, 0ULL, 1);
@@ -337,7 +337,7 @@ void test_a_fold_closes_hides_its_lines_and_opens_again(void)
     pressed(1ULL, 0ULL, 1);
     // a line that folds nothing
     key("Mod+Home");
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
@@ -371,27 +371,69 @@ void test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another
     key("Down");
     key("Down");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(3ULL, 5ULL, 3ULL, 5ULL);
     key("Mod+Home");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(1ULL, 1ULL, 1ULL, 1ULL);
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(1ULL, 1ULL, 1ULL, 1ULL);
     // the outer opened, the inner after it still closed: Down from line 2 goes past it
-    key("Mod+Shift+]");
+    key("unfold");
     key("Down");
     key("Down");
     key("Down");
     assert_at(6ULL, 1ULL, 6ULL, 1ULL);
 }
 
+void test_fold_all_closes_every_fold_and_unfold_all_opens_them(void)
+{
+    fresh(s_folded_text);
+    // the cursor inside the inner fold goes to the end of the outer fold's first line
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    key("fold-all");
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
+    // the outer opened, the inner stays closed: Down from line 1 goes past it
+    key("unfold");
+    key("Down");
+    key("Down");
+    key("Down");
+    assert_at(6ULL, 1ULL, 6ULL, 1ULL);
+    // Fold All again from below every fold keeps the cursor, and Unfold All opens them all
+    key("Mod+End");
+    key("fold-all");
+    assert_at(8ULL, 0ULL, 8ULL, 0ULL);
+    key("unfold-all");
+    key("Mod+Home");
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
+}
+
+void test_fold_all_with_no_cell_to_keep_the_folds_closes_none(void)
+{
+    fresh(s_folded_text);
+    key("Down");
+    key("Down");
+    key("Down");
+    key("Down");
+    movable_filled();
+    key("fold-all");
+    movable_emptied();
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
+}
+
 void test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it(void)
 {
     fresh("int f(void)\n{\n    g();\n}");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     key("Down");
     key("Down");
     assert_at(1ULL, 1ULL, 1ULL, 1ULL);
@@ -432,7 +474,7 @@ void test_a_press_past_a_tab_counts_the_tab_to_its_stop(void)
 void test_a_step_back_takes_the_last_match_before_the_selection(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     typed("foo");
     key("Enter");
     key("Enter");
@@ -440,13 +482,13 @@ void test_a_step_back_takes_the_last_match_before_the_selection(void)
     key("Shift+Enter");
     assert_at(0ULL, 11ULL, 0ULL, 8ULL);
     // a key with Mod down while the bar has the keys goes to the text
-    key("Mod+A");
+    key("select-all");
 }
 
 void test_an_empty_query_or_one_past_its_room_seeks_nothing(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     key("Enter");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
     // a character past the basic plane takes two units of the query
@@ -467,7 +509,7 @@ void test_an_empty_query_or_one_past_its_room_seeks_nothing(void)
 void test_a_search_with_no_cell_finds_nothing(void)
 {
     fresh(s_found_text);
-    key("Mod+F");
+    key("find");
     typed("foo");
     // the copy of the query, the query's text, and the copy of the matches, each refused in turn
     for (unsigned int at = 1u; at <= 5u; at += 1u)
@@ -482,7 +524,7 @@ void test_a_search_with_no_cell_finds_nothing(void)
     // the query's cell refused as the bar takes a query
     fresh(s_found_text);
     movable_filled();
-    key("Mod+F");
+    key("find");
     typed("foo");
     movable_emptied();
     key("Enter");
@@ -541,7 +583,7 @@ void test_a_paged_text_is_searched_through_its_pages(void)
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_paged, .input = &size, .err_msg = &err_msg));
-    static const char *const s_keys[3] = {"Mod+F", NULL, "Enter"};
+    static const char *const s_keys[3] = {"find", NULL, "Enter"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         CliViewInput input = input_of((s_keys[at] != NULL) ? CLI_VIEW_KEY : CLI_VIEW_TEXT);
@@ -569,11 +611,11 @@ void test_a_fold_with_no_cell_to_keep_it_or_none_to_open_changes_nothing(void)
     fresh(s_folded_text);
     key("Down");
     movable_filled();
-    key("Mod+Shift+[");
+    key("fold");
     movable_emptied();
     assert_at(1ULL, 0ULL, 1ULL, 0ULL);
     // no closed fold on the line: nothing opens
-    key("Mod+Shift+]");
+    key("unfold");
     assert_at(1ULL, 0ULL, 1ULL, 0ULL);
     // a word move left at the text's start stays
     key("Mod+Home");
@@ -602,13 +644,13 @@ void test_a_fold_opens_among_others_closed_before_it(void)
 {
     fresh("int f(void)\n{\n    g();\n}\nint h(void)\n{\n    g();\n}\n");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     key("Down");
     key("Down");
-    key("Mod+Shift+[");
+    key("fold");
     assert_at(5ULL, 1ULL, 5ULL, 1ULL);
     // the second fold opens past the first, which stays closed
-    key("Mod+Shift+]");
+    key("unfold");
     key("Down");
     assert_at(6ULL, 1ULL, 6ULL, 1ULL);
     key("Mod+Home");
@@ -623,7 +665,7 @@ void test_a_line_with_more_matches_than_the_view_keeps_keeps_the_first_of_them(v
     memor.set(&(MemoriaCfg){.dst = s_many, .val = 'a', .bytes = CLI_VIEW_MATCHES + 4u});
     s_many[CLI_VIEW_MATCHES + 4u] = '\n';
     fresh_named(s_many, "check/many.txt");
-    key("Mod+F");
+    key("find");
     typed("a");
     key("Enter");
     assert_at(0ULL, 2ULL, 0ULL, 1ULL);

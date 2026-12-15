@@ -463,25 +463,49 @@ int cli_notebook_cell_menu(const CliNotebookEditMenuCfg *args)
     const int code = one.type == CLI_NOTEBOOK_CODE;
     // the rows run with the notebook's key, which is in its model while the menu is open
     cli_menus_own_begin();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.run-cell"), "notebook-run", "Shift+Enter",
-                                                        model->key, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.debug-cell"), "notebook-debug", "",
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-run"), "notebook-run",
+                                                        "Shift+Enter", model->key, "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-debug"), "notebook-debug", "",
                                                         model->key, "never", "", 0, 0, 0, 0, 0u}});
     cli_menus_own_row(&(CliMenusCfg){
         .item = &(CliItem){code ? cli_message("own-menu.change-to-markdown") : cli_message("own-menu.change-to-code"),
                            "notebook-retype", "", model->key, "", "", 0, 0, 0, 0, 0u}});
     cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.move-up"), "notebook-up", "", model->key,
-                                                        (args->cell == 0u) ? "never" : "", "", 0, 0, 0, 0, 0u}});
     cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.move-down"), "notebook-down", "", model->key,
+        &(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-up"), "notebook-up", "", model->key,
+                                          (args->cell == 0u) ? "never" : "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(
+        &(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-down"), "notebook-down", "", model->key,
                                           ((args->cell + 1u) >= model->cells) ? "never" : "", "", 0, 0, 0, 0, 0u}});
     cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.clear-outputs"), "notebook-clear", "",
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-clear"), "notebook-clear", "",
                                                         model->key, code ? "" : "never", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.delete-cell"), "notebook-delete", "",
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-delete"), "notebook-delete", "",
                                                         model->key, "", "", 0, 0, 0, 0, 0u}});
     return 1;
+}
+
+// the commands of a cell, each a row of commands.json, at the place that cli_notebook_cell_command's switch takes
+static const char *const s_cell_commands[] = {"notebook-run",   "notebook-retype",  "notebook-up",
+                                              "notebook-down",  "notebook-clear",   "notebook-delete",
+                                              "notebook-debug", "notebook-show-all"};
+#define NOTEBOOK_CELL_COMMANDS (sizeof(s_cell_commands) / sizeof(s_cell_commands[0]))
+
+// the place of the command `word` in s_cell_commands, or CLI_NOTEBOOK_NONE where it is none of them
+EMBED_INLINE unsigned int cell_command_at(const char *word)
+{
+    unsigned int named_at = CLI_NOTEBOOK_NONE;
+    for (unsigned int at = 0u; at < NOTEBOOK_CELL_COMMANDS; at += 1u)
+    {
+        named_at =
+            cellul.eq(&(CatenaFinitaCfg){.src = word, .other = s_cell_commands[at], .cap = 32ULL}) ? at : named_at;
+    }
+    return named_at;
+}
+
+int cli_notebook_cell_named(const CliNotebookEditMenuCfg *args)
+{
+    return cell_command_at(args->menu_word) != CLI_NOTEBOOK_NONE;
 }
 
 int cli_notebook_cell_command(const CliNotebookEditMenuCfg *args)
@@ -492,14 +516,7 @@ int cli_notebook_cell_command(const CliNotebookEditMenuCfg *args)
         return 0;
     }
     const unsigned int cell = (args->cell != CLI_NOTEBOOK_NONE) ? args->cell : model->menu_cell;
-    static const char *const s_words[] = {"notebook-run",   "notebook-retype", "notebook-up",    "notebook-down",
-                                          "notebook-clear", "notebook-delete", "notebook-debug", "notebook-show-all"};
-    unsigned int named_at = CLI_NOTEBOOK_NONE;
-    for (unsigned int at = 0u; at < (sizeof(s_words) / sizeof(s_words[0])); at += 1u)
-    {
-        named_at =
-            cellul.eq(&(CatenaFinitaCfg){.src = args->menu_word, .other = s_words[at], .cap = 32ULL}) ? at : named_at;
-    }
+    const unsigned int named_at = cell_command_at(args->menu_word);
     if ((named_at == CLI_NOTEBOOK_NONE) || (cell >= model->cells))
     {
         return named_at != CLI_NOTEBOOK_NONE;

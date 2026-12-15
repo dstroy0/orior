@@ -82,12 +82,12 @@ static unsigned int profile_head_hit(const GuiPaneCfg *args)
                : 0u;
 }
 
-// an action taken: Stop stops the profile
+// an action taken: Stop runs Stop Profiling through the window, which runs every command
 static void profile_action(const GuiPaneCfg *args)
 {
-    if (args->which == GUI_PROFILE_STOP)
+    if ((args->which == GUI_PROFILE_STOP) && (args->command_run != NULL))
     {
-        EMBED_CALL(cli_profile_pane.stop, CliProfilePaneCfg, .root = args->root);
+        (void)args->command_run(args->context, "stop-profile", NULL, 0u);
     }
 }
 

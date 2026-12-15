@@ -34,8 +34,8 @@
 // why the call commits nothing, and the bytes that git's own words of a commit, a pull or a push may take. Also the max
 // bytes of a file's text as the last commit has it, and the key of a file stored for its changes alone. Last, no place,
 // the max parts open at once, and the max paths out that the list's reads keep
-#define CHANGES_EMPTY "The commit message is empty."
-#define CHANGES_NONE "Select a file to commit."
+#define CHANGES_EMPTY cli_message("git-changes.message-empty")
+#define CHANGES_NONE cli_message("git-changes.no-file-chosen")
 #define CHANGES_OUT 4096ULL
 #define CHANGES_TEXT_MAX (1ULL << 20u)
 #define CHANGES_KEY "changes:"
@@ -1617,8 +1617,7 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     {
         // why nothing is to commit
         const char *const why = (s_changes.message.length == 0ULL) ? CHANGES_EMPTY : CHANGES_NONE;
-        const unsigned long long size =
-            (s_changes.message.length == 0ULL) ? sizeof(CHANGES_EMPTY) - 1ULL : sizeof(CHANGES_NONE) - 1ULL;
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = CLI_ERR_MSG_MAX_LEN});
         EMBED_CALL(refusal_put, ChangesCtx, .text = why, .size = size);
         return 0;
     }

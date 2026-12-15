@@ -44,6 +44,7 @@
 #include "../../../../../ui/cli/src/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
+#include "../../../../../ui/gui/src/reference_peek.h"
 #include "../../../../../ui/gui/src/run.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
@@ -354,6 +355,39 @@ static int row_chosen(const char *title, const char *label, CliItem *item)
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     cli_check(chosen != -1, label);
     return chosen == 1;
+}
+
+// Choose the row labeled `label` of the menu titled `title` on the bar as a person does: the title pressed, Down to
+// the row, and Enter. Return 1 where the row came under Down, else close the menus and return 0.
+static int menu_ran(const char *title, const char *label)
+{
+    unsigned int at = 0u;
+    while ((at < cli_menu_titles()) &&
+           !cellul.eq(&(CatenaFinitaCfg){
+               .src = cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})}),
+               .cap = CLI_POOL_BYTES,
+               .other = title,
+               .other_cap = CLI_POOL_BYTES}))
+    {
+        at += 1u;
+    }
+    cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
+    cli_menus_title_press(&(CliMenusCfg){.at = at});
+    for (unsigned int presses = 0u; (cli_menus_levels() != 0u) && (presses <= CLI_ITEMS_MAX); presses += 1u)
+    {
+        const int pointed = cli_menus_level_pointed(&(CliMenusCfg){.level = 0u});
+        CliItem item;
+        if ((pointed >= 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = (unsigned int)pointed, .item = &item}) &&
+            cellul.eq(&(CatenaFinitaCfg){
+                .src = item.label, .cap = CLI_POOL_BYTES, .other = label, .other_cap = CLI_POOL_BYTES}))
+        {
+            key_pressed("Enter");
+            return 1;
+        }
+        key_pressed("Down");
+    }
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    return 0;
 }
 
 // whether View's Reduce Motion shows on
@@ -1632,8 +1666,8 @@ static void tips_checked(void)
     cli_check(s_window.tip.displayed, "the rest on a tool shows its tip");
     cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, cli_message(g_gui_tools[0].label)),
               "the tip carries the tool's label");
-    cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, g_gui_tools[0].keys),
-              "the tip carries the tool's keys");
+    cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, "Ctrl+Shift+E"),
+              "the tip carries the keys of the catalog row of the tool's command");
     // The box's rectangle comes from a drawn frame. The check draws one to read it.
     EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = &s_window);
     cli_check((s_window.tip.rect.width > 0) && (s_window.tip.rect.x >= tool.x + tool.width) &&
@@ -2625,6 +2659,64 @@ static GuiRect tab_box(unsigned int at, int header)
                                .frame = &s_window.frame, .at = at);
 }
 
+// Go, Toggle Bookmark and Bookmarks…. The toggle bookmarks the cursor's line of the displayed file, and Bookmarks…
+// lists it in a menu, a row each. The toggle again lets it go, and Bookmarks… then opens no menu
+static void bookmarks_checked(void)
+{
+    file_written("bookmarked.txt", "one\ntwo\n");
+    cli_check(tab_opened("bookmarked.txt"), "the file to bookmark opens");
+    cli_check(asked("bookmark", NULL) &&
+                  EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
+              "Toggle Bookmark bookmarks the cursor's line");
+    cli_check(asked("bookmarks", NULL) && (cli_menus_levels() != 0u) && (cli_menus_own_count() == 1u),
+              "Bookmarks lists it in a menu of one row");
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    cli_check(asked("bookmark", NULL) &&
+                  !EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "bookmarked.txt", .line = 0u),
+              "Toggle Bookmark again lets it go");
+    cli_check(asked("bookmarks", NULL) && (cli_menus_levels() == 0u) && !cli_notice_failed(),
+              "Bookmarks with none opens no menu and says so");
+}
+
+// the folds of the frame of the view on display that it keeps closed
+static unsigned int folds_closed(void)
+{
+    stepped();
+    const CliViewFrame *const frame = editor_frame();
+    unsigned int closed = 0u;
+    for (unsigned int at = 0u; (frame != NULL) && (at < frame->folds); at += 1u)
+    {
+        closed += frame->fold[at].closed ? 1u : 0u;
+    }
+    return closed;
+}
+
+// View, Fold All and Unfold All. The window gives each to the view by its name, past its keys of two strokes. Fold All
+// closes each fold of the file, and Unfold All opens them
+static void fold_all_checked(void)
+{
+    file_written("folded.c", "int f(void)\n{\n    if (1)\n    {\n        g();\n    }\n}\n");
+    cli_check(tab_opened("folded.c"), "the file to fold opens");
+    cli_check(asked("fold-all", NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
+    cli_check(asked("unfold-all", NULL) && (folds_closed() == 0u), "Unfold All opens them");
+}
+
+// Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
+// names the command and the words that it needs
+static void attach_address_checked(void)
+{
+    const int ran = asked("attach-address", NULL);
+    char notice[CLI_PATH_MAX_LEN] = "";
+    const int noticed = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice});
+    cli_check(!ran && noticed && cli_notice_failed(), "attach-address with no words refuses with a notice");
+    cli_check(noticed &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = notice, .cap = CLI_POOL_BYTES, .other = "attach-address", .other_cap = 15u}) &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = notice, .cap = CLI_POOL_BYTES, .other = "host:port", .other_cap = 10u}),
+              "the notice names attach-address and its host:port");
+}
+
 // View, Tabs Down the Side. The switch puts the tabs in a column left of the editor, and the editor takes the row's
 // height. The tabs stack down the column, and a group's header goes before its tabs. A marked file comes first.
 //
@@ -2940,23 +3032,24 @@ static void solo_checked(void)
 static void scheme_checked(void)
 {
     const GuiColor dark_ground = s_window.palette->background_fill;
-    cli_check(asked("scheme", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
+    cli_check(asked("toggle-light-dark-themes", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
                   (s_window.palette->background_fill == gui_palette_light(dark_ground)),
               "Scheme Light shows the dark ground turned light");
-    cli_check(asked("scheme", "dark") && (s_window.palette->background_fill == dark_ground),
+    cli_check(asked("toggle-light-dark-themes", "dark") && (s_window.palette->background_fill == dark_ground),
               "and Scheme Dark turns it back");
-    cli_check(!asked("scheme", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+    cli_check(!asked("toggle-light-dark-themes", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
               "a word that names no scheme is refused, and the scheme stays");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
     cli_check(s_window.palette_own.scheme == GUI_SCHEME_DARK, "the system's light scheme waits while it is off");
-    cli_check(asked("scheme-system", "on") && s_window.scheme_follows &&
-                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Follow System Theme"),
+    cli_check(asked("auto-detect-color-scheme", "on") && s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Auto Detect Color Scheme"),
               "System Scheme follows the system's light scheme, with its check mark");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
     cli_check((s_window.palette_own.scheme == GUI_SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
               "and a change of the system's scheme shows at once");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
-    cli_check(asked("scheme", "dark") && !s_window.scheme_follows && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+    cli_check(asked("toggle-light-dark-themes", "dark") && !s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_DARK),
               "a chosen scheme turns System Scheme off");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
 }
@@ -3005,6 +3098,231 @@ static void hide_comments_checked(void)
     (void)asked("close-all", NULL);
 }
 
+// `word-wrap` puts a line wider than the editor on more than one row. Each row after the first starts after a blank,
+// and Down moves the cursor to the next row of the same line. Off puts each line on one row again, and the setting
+// goes into the state
+static void word_wrap_checked(void)
+{
+    char text[512];
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    for (unsigned int word = 0u; word < 80u; word += 1u)
+    {
+        mmgr_line_put(&line, "word ");
+    }
+    mmgr_line_put(&line, "\nend\n");
+    (void)mmgr_line_finish(&line);
+    tabs_closed("wrapped.txt", text, NULL, NULL);
+    cli_check(tab_opened("wrapped.txt"), "a file with a line of 400 characters opens");
+    cursor_put(0ULL, 0ULL);
+    cli_check(asked("word-wrap", "on") && checks_on("word-wrap"), "word-wrap on turns it on");
+    stepped_for(300ULL);
+    const CliViewFrame *frame = editor_frame();
+    const int wrapped = (frame != NULL) && (frame->count > 2u) && (frame->row[0].number == 0ULL) &&
+                        (frame->row[1].number == 0ULL) && (frame->row[1].from != 0ULL) &&
+                        ((frame->row[1].from % 5ULL) == 0ULL) && (frame->row[1].skip == frame->row[1].from) &&
+                        (frame->left == 0ULL);
+    cli_check(wrapped, "the long line takes more than one row, and its second row starts after a blank");
+    const unsigned long long second = wrapped ? frame->row[1].from : 0ULL;
+    key_pressed("Down");
+    frame = editor_frame();
+    cli_check((frame != NULL) && (frame->cursor.line == 0ULL) && (frame->cursor.col == second),
+              "Down moves the cursor to the start of the line's next row");
+    cli_check(asked("word-wrap", NULL) && !checks_on("word-wrap") && rows_are(" 0 1 2"),
+              "word-wrap with no word turns it off, and each line takes one row again");
+    cli_check(state_saved("word-wrap", "false"), "the switch is saved as its setting");
+    (void)asked("close-all", NULL);
+}
+
+// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
+// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
+static void cursor_shown_at(unsigned long long line, unsigned long long col)
+{
+    cursor_put(line, col - 1ULL);
+    key_pressed("Right");
+}
+
+// Add Cursor Below puts a cursor on each next line at the same column, and text typed goes in at each of them as one
+// step. Undo takes the text out and puts the cursors back. Escape leaves the view's own cursor alone. A press with Alt
+// adds a cursor, and takes it out again. A copy and a paste at as many cursors as lines put a line at each. Add Next
+// Occurrence selects the word, then adds its next place. Select All Occurrences selects every place of it, and typing
+// writes over each of them
+static void cursors_checked(void)
+{
+    tabs_closed("cursors.txt", "abc\nabd\nabe\n", NULL, NULL);
+    cli_check(tab_opened("cursors.txt"), "a file of three lines opens");
+    cursor_put(0ULL, 1ULL);
+    cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u),
+              "Add Cursor Below twice gives two cursors beside the view's own");
+    // the second half of a blink after the input rest, where the caret hides
+    stepped();
+    s_window.pending = 0;
+    g_test_clock_ms =
+        s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
+    EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
+    g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
+    cli_check(s_window.pending && !s_window.caret_alone,
+              "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
+    typed("X");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "aXbc\naXbd\naXbe\n"), "text typed goes in at each cursor");
+    key_pressed("Right");
+    typed("Y");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "aXbYc\naXbYd\naXbYe\n"), "a move and more text go at each cursor");
+    // the typing joins one step, as typing within CLI_VIEW_JOINED milliseconds does at one cursor
+    key_pressed("Mod+Z");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "abc\nabd\nabe\n") && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u) && (editor_frame()->cursor.col == 1ULL),
+              "undo takes out the text of the step at each cursor and puts the cursors back");
+    key_pressed("Backspace");
+    (void)asked("save", NULL);
+    cli_check(file_reads("cursors.txt", "bc\nbd\nbe\n"), "Backspace takes out the character before each cursor");
+    key_pressed("Mod+Z");
+    key_pressed("Escape");
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u) && (editor_frame()->cursor.line == 0ULL),
+              "Escape leaves the view's own cursor alone");
+    cli_check(asked("cursor-above", NULL) && (editor_frame() != NULL) && (editor_frame()->others == 0u),
+              "Add Cursor Above on the first line adds none");
+    cursor_shown_at(2ULL, 2ULL);
+    const GuiRect below = caret_box();
+    cursor_shown_at(0ULL, 1ULL);
+    const int below_x = below.x;
+    const int below_y = below.y + (below.height / 2);
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = GUI_DOWN_INPUT(below_x, below_y, GUI_MOD_ALT));
+    released_with(below_x, below_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) && (editor_frame()->cursor.line == 0ULL) &&
+                  (editor_frame()->other[0].cursor.line == 2ULL),
+              "a press with Alt adds a cursor at the press, and the view's own cursor stays");
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = GUI_DOWN_INPUT(below_x, below_y, GUI_MOD_ALT));
+    released_with(below_x, below_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->others == 0u),
+              "a press with Alt on a cursor takes that cursor out");
+    (void)asked("close-all", NULL);
+
+    tabs_closed("spread.txt", "a1\nb2\nc3\n", NULL, NULL);
+    cli_check(tab_opened("spread.txt"), "a file of three short lines opens");
+    cursor_put(0ULL, 0ULL);
+    (void)asked("cursor-below", NULL);
+    (void)asked("cursor-below", NULL);
+    key_pressed("Shift+End");
+    key_pressed("Mod+C");
+    key_pressed("End");
+    key_pressed("Mod+V");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n"),
+              "a copy at three cursors and a paste at three cursors put one line at each");
+    key_pressed("Mod+X");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", ""), "a cut at cursors with no selection takes out each line");
+    key_pressed("Mod+Z");
+    (void)asked("save", NULL);
+    cli_check(file_reads("spread.txt", "a1a1\nb2b2\nc3c3\n") && (editor_frame() != NULL) &&
+                  (editor_frame()->others == 2u),
+              "undo puts the lines and the cursors back");
+    (void)asked("close-all", NULL);
+
+    tabs_closed("words.txt", "foo bar foo baz foobar foo\n", NULL, NULL);
+    cli_check(tab_opened("words.txt"), "a file of words opens");
+    cursor_put(0ULL, 1ULL);
+    const CliViewFrame *frame = NULL;
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 0u) &&
+                  (frame->anchor.col == 0ULL) && (frame->cursor.col == 3ULL),
+              "Add Next Occurrence on an empty selection selects the word at the cursor");
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 1u) &&
+                  (frame->other[0].anchor.col == 8ULL) && (frame->other[0].cursor.col == 11ULL),
+              "Add Next Occurrence again selects the next place of the word");
+    cli_check(asked("next-occurrence", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u) &&
+                  (frame->other[1].anchor.col == 23ULL),
+              "it seeks whole words, and passes the word inside another");
+    key_pressed("Escape");
+    key_pressed("Escape");
+    cli_check(asked("all-occurrences", NULL) && ((frame = editor_frame()) != NULL) && (frame->others == 2u),
+              "Select All Occurrences selects every place of the word");
+    typed("q");
+    (void)asked("save", NULL);
+    cli_check(file_reads("words.txt", "q bar q baz foobar q\n"), "typing writes over each selection");
+    (void)asked("close-all", NULL);
+
+    // each command of the cursors runs the same by the door, by its keys and by its row of the Selection menu
+    tabs_closed("ways.txt", "foo x\nfoo y\nfoo z\n", NULL, NULL);
+    cli_check(tab_opened("ways.txt"), "a file of three lines that start with one word opens");
+    static const struct
+    {
+        const char *command;
+        const char *keys;
+        const char *label;
+        unsigned long long line;
+        unsigned int others;
+    } s_ways[] = {{"cursor-below", "Mod+Alt+Down", "Add Cursor Below", 0ULL, 1u},
+                  {"cursor-above", "Mod+Alt+Up", "Add Cursor Above", 2ULL, 1u},
+                  {"all-occurrences", "Mod+Shift+L", "Select All Occurrences", 0ULL, 2u}};
+    for (unsigned int way = 0u; way < 3u; way += 1u)
+    {
+        for (unsigned int each = 0u; each < sizeof(s_ways) / sizeof(s_ways[0]); each += 1u)
+        {
+            key_pressed("Escape");
+            cursor_put(s_ways[each].line, 1ULL);
+            if (way == 0u)
+            {
+                (void)asked(s_ways[each].command, NULL);
+            }
+            else if (way == 1u)
+            {
+                key_pressed(s_ways[each].keys);
+            }
+            else
+            {
+                (void)menu_ran("Selection", s_ways[each].label);
+            }
+            cli_check((editor_frame() != NULL) && (editor_frame()->others == s_ways[each].others),
+                      (way == 0u) ? s_ways[each].command : ((way == 1u) ? s_ways[each].keys : s_ways[each].label));
+        }
+        key_pressed("Escape");
+        cursor_put(0ULL, 1ULL);
+        if (way == 0u)
+        {
+            (void)asked("next-occurrence", NULL);
+            (void)asked("next-occurrence", NULL);
+        }
+        else if (way == 1u)
+        {
+            key_pressed("Mod+D");
+            key_pressed("Mod+D");
+        }
+        else
+        {
+            (void)menu_ran("Selection", "Add Next Occurrence");
+            (void)menu_ran("Selection", "Add Next Occurrence");
+        }
+        cli_check((editor_frame() != NULL) && (editor_frame()->others == 1u) &&
+                      (editor_frame()->other[0].cursor.line == 1ULL),
+                  (way == 0u) ? "next-occurrence" : ((way == 1u) ? "Mod+D" : "Add Next Occurrence"));
+    }
+    key_pressed("Escape");
+    cursor_put(0ULL, 0ULL);
+    const CliViewFrame *placed = NULL;
+    cli_check(asked_words("cursor", (const char *const[]){"1", "2:3"}, 2u) && ((placed = editor_frame()) != NULL) &&
+                  (placed->others == 1u) && (placed->other[0].cursor.line == 1ULL) &&
+                  (placed->other[0].cursor.col == 2ULL),
+              "cursor with a number and a place puts that cursor, by the door");
+    key_pressed("Escape");
+    cli_check(menu_ran("Selection", "Set Cursor Position") && s_window.words.open,
+              "the row of Set Cursor Position asks for its words");
+    typed("1 3:1-3:4");
+    key_pressed("Enter");
+    cli_check(((placed = editor_frame()) != NULL) && (placed->others == 1u) && (placed->other[0].cursor.line == 2ULL) &&
+                  (placed->other[0].anchor.col == 0ULL) && (placed->other[0].cursor.col == 3ULL),
+              "cursor puts that cursor with the words typed, by its row");
+    cli_check(!asked_words("cursor", (const char *const[]){"3", "1:1"}, 2u),
+              "cursor past one beyond the last is refused");
+    cli_check(!asked("cursor", NULL), "cursor by the door with no words is refused");
+    (void)asked("close-all", NULL);
+}
+
 // whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
 static int hints_came(unsigned int count)
 {
@@ -3020,14 +3338,6 @@ static int hints_came(unsigned int count)
         stepped_for(50ULL);
     }
     return 0;
-}
-
-// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
-// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
-static void cursor_shown_at(unsigned long long line, unsigned long long col)
-{
-    cursor_put(line, col - 1ULL);
-    key_pressed("Right");
 }
 
 // View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of each argument.
@@ -3203,9 +3513,10 @@ static void system_title_checked(void)
 // tool view opens and closes the side_menu's tool.
 static void view_checked(void)
 {
-    cli_check(asked("whitespace", "on") && s_window.editor.whitespace && view_checked_on("Show Whitespace"),
+    cli_check(asked("render-whitespace", "on") && s_window.editor.whitespace && view_checked_on("Render Whitespace"),
               "whitespace on marks spaces and tabs and shows checked");
-    cli_check(asked("whitespace", NULL) && !s_window.editor.whitespace, "whitespace without a word turns it off");
+    cli_check(asked("render-whitespace", NULL) && !s_window.editor.whitespace,
+              "render-whitespace without a word turns it off");
     cli_check(asked("smooth-scroll", "off") && !s_window.scroll_smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");
     cli_check(asked("smooth-scroll", "on") && s_window.scroll_smooth, "and on starts it again");
@@ -3228,7 +3539,7 @@ static void view_checked(void)
         cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
     char retained_text[CLI_NAME_MAX_LEN];
     const char *const retained = cli_state_entry_value(&(CliStateEntryCfg){
-        .entries = &entries, .key = "whitespace", .out = retained_text, .capacity = sizeof(retained_text)});
+        .entries = &entries, .key = "render-whitespace", .out = retained_text, .capacity = sizeof(retained_text)});
     cli_check((retained != NULL) && same(retained, "false"), "a switch is saved as its setting");
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
     int comms = -1;
@@ -3280,9 +3591,9 @@ static void tests_menu_checked(void)
               "and on spreads them over the cores");
     cli_check(asked("parallel-tests", NULL) && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
               "and without a word turns it from where it is");
-    cli_check(asked("stop-tests", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
+    cli_check(asked("cancel-test-run", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
               "stop-tests runs with no run going on");
-    cli_check(asked("run-failed-tests", NULL), "run-failed-tests runs");
+    cli_check(asked("rerun-failed-tests", NULL), "rerun-failed-tests runs");
     EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
     (void)asked("parallel-tests", began ? "on" : "off");
     // The update of the snapshots runs on a job of the window itself. The tree has no build, and the job's notice
@@ -3713,7 +4024,7 @@ static void commands_run_checked(void)
     CliQuickView quick;
     cli_quick_view(&(CliQuickCfg){.view_out = &quick});
     cli_check(quick.open && (quick.mode == CLI_QUICK_FILES) && (quick.length == 0ULL),
-              "Ctrl+E opens Recent Files, the file box with no text, which lists the files opened last first");
+              "Ctrl+E opens Quick Open Recent, the file box with no text, which lists the files opened last first");
     key_pressed("Escape");
     cli_check(asked("servers-stop-idle", NULL), "servers-stop-idle runs");
     // A command that impero runs in its console runs on a job of the window itself. It prints on a tab of its own,
@@ -3784,7 +4095,7 @@ static void commands_run_checked(void)
                    &(CatenaFinitaCfg){.src = notice, .cap = CLI_POOL_BYTES, .other = "cannot clone", .other_cap = 12u});
     }
     cli_check(started && said, "open-repository of a folder that is no repository fails on its thread with why");
-    const int notes_asked = asked("whats-new", NULL);
+    const int notes_asked = asked("show-release-notes", NULL);
     const int notes_at = cli_view_displayed();
     char notes_path[CLI_PATH_MAX_LEN];
     cli_check(notes_asked && (notes_at >= 0) &&
@@ -3948,15 +4259,15 @@ static void file_checked(void)
     (void)row_chosen("File", "Auto Save", &item);
     cli_check(asked("auto-save", "on") && s_window.autosave && cli_menus_checked(&(CliMenusCfg){.rows = &item}),
               "auto-save on shows checked");
-    cli_check(!asked("auto-save-after", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
-              "auto-save-after without the seconds is refused and the rest is");
-    cli_check(same(s_ask.answer.text, "the window refused auto-save-after"),
+    cli_check(!asked("auto-save-delay", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
+              "auto-save-delay without the seconds is refused and the rest is");
+    cli_check(same(s_ask.answer.text, "the window refused auto-save-delay"),
               "a command of the window's that refuses its words is answered as refused");
     cli_check(!asked("no-such-command", NULL) &&
                   same(s_ask.answer.text, "no-such-command is not a command of the window's"),
               "a command the window has none of is answered as none of its");
-    cli_check(asked("auto-save-after", "3") && (s_window.autosave_ms == 3000ULL),
-              "auto-save-after sets the rest in seconds");
+    cli_check(asked("auto-save-delay", "3") && (s_window.autosave_ms == 3000ULL),
+              "auto-save-delay sets the rest in seconds");
     cli_check(asked("trim", "on") && s_window.trim, "trim on is retained");
     tabs_closed("retained.txt", "alpha  \n", NULL, NULL);
     cli_check(tab_opened("retained.txt"), "a file opens");
@@ -4021,12 +4332,12 @@ static void file_checked(void)
               "Save takes the blanks off the lines' ends and puts a line end after the last line");
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
-    (void)row_chosen("File", "Format on Save", &item);
+    (void)row_chosen("File", "Format On Save", &item);
     cli_check(asked("format-on-save", "on") && s_window.format_on_save &&
                   cli_menus_checked(&(CliMenusCfg){.rows = &item}),
               "format-on-save on shows checked");
     cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
-              "a save with Format on Save on writes a file whose language no formatter formats, tidied");
+              "a save with Format On Save on writes a file whose language no formatter formats, tidied");
     cli_check(asked("format-on-save", "off") && !s_window.format_on_save, "format-on-save off");
     cli_check(asked("trim", "off") && !s_window.trim, "trim off");
     cli_check(asked("final-newline", "off") && !s_window.final_newline, "final-newline off");
@@ -4040,7 +4351,7 @@ static void file_checked(void)
     int trusted = 0;
     cli_check(!cli_trust_answer(&(CliTrustTreeCfg){.tree = s_root, .trusted = &trusted}),
               "the tree has no trust answer yet");
-    cli_check(asked("trust-tree", NULL) && s_window.dialog.displayed && s_window.trust_asked &&
+    cli_check(asked("manage-workspace-trust", NULL) && s_window.dialog.displayed && s_window.trust_asked &&
                   same(s_window.dialog.label[0], "Trust"),
               "trust-tree asks in the dialog");
     s_window.dialog_answer = (GuiDialogChange){GUI_DIALOG_ANSWERED, 0u};
@@ -4366,7 +4677,7 @@ static void view_thread_checked(void)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 
-// Go to Definition opens the declaration's file at its line. Find Usages lists the references by file in the
+// Go to Definition opens the declaration's file at its line. Find All References lists the references by file in the
 // References pane. Rename Symbol opens its box over the name, and Enter renames the name in every file.
 static void symbols_checked(void)
 {
@@ -4374,12 +4685,39 @@ static void symbols_checked(void)
     cursor_put(3ULL, 12ULL);
     cli_check(asked("definition", NULL) && displayed_at("sym/area.c", 1ULL),
               "Go to Definition opens the declaration's file at its line");
+    cursor_put(1ULL, 4ULL);
+    cli_check(asked("peek-call-hierarchy", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0),
+              "Peek Call Hierarchy opens the peek with the callers of the function on the line");
+    key_pressed("Escape");
     cli_check(tab_opened("sym/use.c"), "use.c is displayed again");
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
-    cli_check(asked("usages", NULL) && (cli_references_rows() == 7u) &&
+    cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
                   (s_window.side_menu.displayed == (int)tool_at("references")),
-              "Find Usages lists the references by file in the References pane");
+              "Find All References lists the references by file in the References pane");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-references", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+                  displayed_at("sym/use.c", 3ULL),
+              "Peek References opens the peek over the view and keeps the view where it is");
+    // the peek opens with the reference at the cursor chosen, and the next one is the call on the line after it
+    key_pressed("Down");
+    key_pressed("Enter");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 4ULL),
+              "Down chooses the next reference in the peek, and Enter opens its file at its line");
+    cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the peek");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-references", NULL), "Peek References opens the peek again");
+    key_pressed("Escape");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/use.c", 3ULL),
+              "Escape closes the peek, and the view stays where it is");
+    cursor_put(3ULL, 12ULL);
+    cli_check(asked("peek-definition", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
+                  displayed_at("sym/use.c", 3ULL),
+              "Peek Definition opens the peek over the view");
+    key_pressed("Enter");
+    cli_check(!EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) && displayed_at("sym/area.c", 1ULL),
+              "Enter in the definition's peek opens the declaration's file at its line");
+    cli_check(tab_opened("sym/use.c"), "use.c is displayed again after the definition's peek");
     cursor_put(3ULL, 12ULL);
     cli_check(asked("rename", NULL) && s_window.rename.open && s_window.rename.selected,
               "Rename Symbol opens its box over the name with the name selected");
@@ -4530,12 +4868,12 @@ static void hover_checked(void)
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = GUI_MOVED_INPUT(x + word.width, y));
     cli_check(!s_window.pending, "a pointer moved within the hover's word owes no frame");
-    // Quick Documentation asks the same hover at the cursor, with the pointer away from the text
+    // Show or Focus Hover asks the same hover at the cursor, with the pointer away from the text
     key_pressed("Escape");
     moved(0, 0);
     stepped();
     cursor_put(3ULL, 12ULL);
-    const int asked_doc = asked("quick-doc", NULL);
+    const int asked_doc = asked("show-or-focus-hover", NULL);
     waits = 0u;
     while ((s_window.hover.panel == NULL) && (waits < 200u))
     {
@@ -4543,16 +4881,16 @@ static void hover_checked(void)
         waits += 1u;
     }
     cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
-              "Quick Documentation brings the hover of the word at the cursor");
+              "Show or Focus Hover brings the hover of the word at the cursor");
     key_pressed("Escape");
-    // Parameter Info asks the signature of the call the cursor is in, inside its brackets. The symbols check before it
-    // can rename area to extent, and the bracket then stands two columns on
+    // Trigger Parameter Hints asks the signature of the call the cursor is in, inside its brackets. The symbols check
+    // before it can rename area to extent, and the bracket then stands two columns on
     const int renamed =
         file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n"
                                 "    return w + extent(1);\n}\n");
     cursor_put(3ULL, renamed ? 19ULL : 17ULL);
-    cli_check(asked("parameter-info", NULL) && (cli_servers_panels_signature() != NULL),
-              "Parameter Info shows the signature of the call at the cursor");
+    cli_check(asked("trigger-parameter-hints", NULL) && (cli_servers_panels_signature() != NULL),
+              "Trigger Parameter Hints shows the signature of the call at the cursor");
     key_pressed("Escape");
 }
 
@@ -4689,6 +5027,9 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"themes", themes_checked},
                                        {"theme_image", theme_image_checked},
                                        {"groups", groups_checked},
+                                       {"attach_address", attach_address_checked},
+                                       {"bookmarks", bookmarks_checked},
+                                       {"fold_all", fold_all_checked},
                                        {"side_tabs", side_tabs_checked},
                                        {"reader_menus", reader_menus_checked},
                                        {"sticky_notch", sticky_notch_checked},
@@ -4699,8 +5040,10 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"tool_dock", tool_dock_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
-                                       {"scheme", scheme_checked},
+                                       {"toggle-light-dark-themes", scheme_checked},
                                        {"hide_comments", hide_comments_checked},
+                                       {"word_wrap", word_wrap_checked},
+                                       {"cursors", cursors_checked},
                                        {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},

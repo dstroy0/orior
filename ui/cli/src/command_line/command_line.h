@@ -84,14 +84,15 @@ const char *cli_command_line_tree_name(void);
 // the words that the program started with
 const CliOutcome *cli_command_line_launched(void);
 
-// the parts of the status bar a press can land on: the notice, its Silence and Focus
+// the parts of the status bar a press can land on: the notice, its Silence and Do Not Disturb
 #define CLI_NOTICES_PRESS_NOTICE 1u
 #define CLI_NOTICES_PRESS_SILENCE 2u
 #define CLI_NOTICES_PRESS_FOCUS 3u
 
 // the notices (notices.c), as the page's status bar shows them. A notice that answers a press, or a key that gives a
 // command, within CLI_NOTICES_ANSWERS_MS shows at once. Any other waits for a break in the work, CLI_NOTICES_REST_MS of
-// no input or a save. Focus stops every one until it ends, and a notice whose type the reader put away never shows.
+// no input or a save. Do Not Disturb stops every one until it ends, and a notice whose type the reader put away never
+// shows.
 //
 // A notice shows CLI_NOTICES_DISPLAYED_MS on the status bar, and a failure's CLI_NOTICES_FAILED_MS. A press on it takes
 // it away. A press on Silence beside it puts its type away for good, saved in orior's folder
@@ -129,7 +130,7 @@ void cli_notices_key(const CliNoticesCfg *args);
 void cli_notices_break(void);
 // a press on the status bar's part `part` (notices.c)
 void cli_notices_press(const CliNoticesCfg *args);
-// Focus on or off (notices.c)
+// Do Not Disturb on or off (notices.c)
 void cli_notices_focus(const CliNoticesCfg *args);
 // the type `type` displayed again (notices.c)
 void cli_notices_show_again(const CliNoticesCfg *args);
@@ -145,9 +146,9 @@ void cli_notices_end(void);
 int cli_notice_displayed(const CliNoticesCfg *args);
 // whether the notice that the status bar shows is a failure's
 int cli_notice_failed(void);
-// whether Focus is on
+// whether Do Not Disturb is on
 int cli_notices_focused(void);
-// how many notices wait on Focus
+// how many notices wait on Do Not Disturb
 unsigned int cli_notices_waiting(void);
 // the types of notice put away, one a line, copied into a temporary cell, NULL where none is; and the copy given back
 char *cli_notices_away_alloc(void);

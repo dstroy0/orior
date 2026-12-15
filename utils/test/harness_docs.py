@@ -31,6 +31,11 @@ STE_COPIES = (
     (os.path.join(ROOT, "includes", "embedded_types", "test", "ste_check.py"), True),
 )
 
+# A Markdown file whose path starts with one of these is not the tree's own prose, and the STE check skips it.
+# The Salishan oracle files are gloss files. Each one is a by-hand transcription of a linguistics paper's tables,
+# in that paper's own words. A rewrite to ASD-STE100 would change a quotation. The oracle wraps a .tsv file.
+STE_EXEMPT = ("examples/Salishan/oracles/",)
+
 
 def ste_copies_same():
     """0 where every copy present holds orior's checker byte for byte. 1 where one differs or MMgr's copy is not
@@ -67,7 +72,8 @@ def markdown_files():
         print("ste: git did not list the Markdown files: %s" % listed.stderr.decode("utf-8", "replace").strip())
         return None
     names = sorted(set(one.decode("utf-8") for one in listed.stdout.split(b"\0") if one))
-    return [name for name in names if os.path.isfile(os.path.join(ROOT, name))]
+    return [name for name in names
+            if os.path.isfile(os.path.join(ROOT, name)) and not name.startswith(STE_EXEMPT)]
 
 
 def cmd_ste(a):

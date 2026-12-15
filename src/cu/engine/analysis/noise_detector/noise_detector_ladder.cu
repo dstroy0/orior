@@ -154,22 +154,26 @@ extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned
     {
         // k of order j + 2 is its numerator over n (n - 1) down to n - j - 1
         falling *= NOISE_MOMENT_BLOCK - (unsigned long long)(order + 1u);
-        NoiseLineSums line;
-        noise_line_sums_zero(&line);
+        OriorExactLineSums line;
+        orior_exact_line_sums_zero(&line);
         noise_exact_word(&line.samples, sums->blocks);
         noise_exact_wide(&line.along, &sums->along);
         noise_exact_wide(&line.along_square, &sums->along_square);
         ok = NOISE_DETECTOR_CHECK(noise_exact_signed_wide(&line.measured, &sums->measured[order]) &&
                                       noise_exact_signed_wide(&line.cross, &sums->cross[order]),
-                                  sums, error, ENGINE_ERROR_RESOURCE) &&
-             (noise_line_fit(&line, other_frames, falling, &read.cumulant[order], error) == 0L);
+                                  sums, error, ENGINE_ERROR_RESOURCE);
+        // places that do not span two levels are a request error, and a product past the width a resource error
+        const OriorExactStatus fitted =
+            ok ? orior_exact_line_fit(&line, other_frames, falling, &read.cumulant[order]) : ORIOR_EXACT_OK;
+        ok = ok && NOISE_DETECTOR_CHECK(fitted != ORIOR_EXACT_BY_ZERO, &line, error, ENGINE_ERROR_REQUEST) &&
+             NOISE_DETECTOR_CHECK(fitted == ORIOR_EXACT_OK, &line, error, ENGINE_ERROR_RESOURCE);
     }
     read.blocks = (sums != NULL) ? sums->blocks : 0ULL;
     read.left_out = left_out;
     platform_cell_released(sums, (unsigned int)platform_place_g_engine_owner);
-    const NoiseLine *const second = &read.cumulant[0];
-    const NoiseLine *const third = &read.cumulant[1];
-    const NoiseLine *const fourth = &read.cumulant[2];
+    const OriorExactLine *const second = &read.cumulant[0];
+    const OriorExactLine *const third = &read.cumulant[1];
+    const OriorExactLine *const fourth = &read.cumulant[2];
     if (ok == 0)
     {
         return NOISE_DETECTOR_ERROR;

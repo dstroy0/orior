@@ -280,6 +280,38 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
     }
 }
 
+// The crystal's name of each source type (kcr.h), by EntrySourceType. A type that reads no file names none
+static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_PARQUET + 1] = {
+    0ULL,
+    KREP_PARENT_ZARR,
+    KREP_PARENT_TIFF,
+    KREP_PARENT_HDF5,
+    KREP_PARENT_NPY,
+    KREP_PARENT_NRRD,
+    KREP_PARENT_NIFTI,
+    KREP_PARENT_STACK,
+    KREP_PARENT_DICOM,
+    0ULL,
+    KREP_PARENT_PARQUET};
+
+static_assert(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
+
+// The file that the read took its lanes from, in the crystal's words: what a bridge needs to undo the read
+static void entry_source_parent(const EntrySource *source, const char axes[ENGINE_ARRAY_RANK], int channel_axis,
+                                unsigned int channel, EngineParent *parent)
+{
+    const EngineArrayExtent *const extent = &source->extent;
+    parent->format = ENTRY_SOURCE_PARENTS[source->type];
+    parent->element = KREP_PARENT_ELEMENT(extent->element_bytes, extent->element_type);
+    parent->axes = 0ULL;
+    for (unsigned int axis = 0u; axis < extent->rank; axis += 1u)
+    {
+        parent->axes |= (unsigned long long)(unsigned char)axes[axis] << (8u * axis);
+    }
+    parent->channels = (channel_axis >= 0) ? extent->sizes[channel_axis] : 1ULL;
+    parent->channel = (channel_axis >= 0) ? channel : 0u;
+}
+
 extern "C" long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
                                    unsigned short **volume)
 {
@@ -405,6 +437,10 @@ extern "C" long engine_source_read(const EngineSourceRequest *request, unsigned 
     {
         *request->lane_offset = lane_offset;
     }
+    if (request->parent != NULL)
+    {
+        entry_source_parent(source, axes, channel_axis, request->channel, request->parent);
+    }
     if (ordered && one_channel && (array_extent->element_bytes == 2u))
     {
         unsigned short *const words = (unsigned short *)raw;
@@ -461,6 +497,155 @@ extern "C" long engine_source_read(const EngineSourceRequest *request, unsigned 
     platform_cell_released(source, platform_place_g_program_owner);
     *volume = lanes;
     return 0L;
+}
+
+// The parent's shape from the crystal's words, each of its axes in its own order. A t z y x axis is as long as the
+// lanes' axis of its letter. A c axis is 1 long, since the lanes hold one channel. A lanes' axis that the parent
+// lacks is 1 long. The parent's axes are those that the source read named. Any other shape is thus a broken head
+int entry_parent_shape(const EngineStream *stream, unsigned int *rank, unsigned long long sizes[ENGINE_ARRAY_RANK],
+                       char axes[ENGINE_ARRAY_RANK], int placed[4], EngineError *error)
+{
+    const EngineParent *const parent = &stream->parent;
+    for (unsigned int target = 0u; target < 4u; target += 1u)
+    {
+        placed[target] = -1;
+    }
+    unsigned int count = 0u;
+    int ok = 1;
+    while (ok && (count < ENGINE_ARRAY_RANK) && (((parent->axes >> (8u * count)) & 0xFFULL) != 0ULL))
+    {
+        const char letter = (char)((parent->axes >> (8u * count)) & 0xFFULL);
+        axes[count] = letter;
+        sizes[count] = 1ULL;
+        for (unsigned int target = 0u; target < 4u; target += 1u)
+        {
+            const int named = (letter == "tzyx"[target]);
+            ok = ok && !(named && (placed[target] >= 0));
+            placed[target] = named ? (int)count : placed[target];
+            sizes[count] = named ? stream->extent[target] : sizes[count];
+        }
+        ok = ok && ((letter == 'c') || (letter == 't') || (letter == 'z') || (letter == 'y') || (letter == 'x'));
+        count += 1u;
+    }
+    for (unsigned int target = 0u; target < 4u; target += 1u)
+    {
+        ok = ok && ((placed[target] >= 0) || (stream->extent[target] == 1ULL));
+    }
+    *rank = count;
+    return ENGINE_CHECK(ok && (count != 0u) && (stream->parent.channels == 1ULL), &stream->parent, error,
+                        ENGINE_ERROR_REQUEST);
+}
+
+// The lanes put back as the parent's elements, each its bytes little end first, in the parent's own order: the
+// reverse of engine_source_read. A lane outside the parent's element is a broken crystal, and the call errors
+int entry_parent_elements(const unsigned short *lanes, const EngineStream *stream, unsigned char *out,
+                          unsigned long long capacity, EngineError *error)
+{
+    unsigned int rank = 0u;
+    unsigned long long sizes[ENGINE_ARRAY_RANK];
+    char axes[ENGINE_ARRAY_RANK];
+    int placed[4];
+    if (!entry_parent_shape(stream, &rank, sizes, axes, placed, error))
+    {
+        return 0;
+    }
+    const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(stream->parent.element);
+    const int signed_lanes = (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) == ENGINE_ELEMENT_SIGNED);
+    unsigned long long stride[ENGINE_ARRAY_RANK];
+    unsigned long long elements = 1ULL;
+    for (unsigned int axis = rank; axis > 0u; axis -= 1u)
+    {
+        stride[axis - 1u] = elements;
+        elements *= sizes[axis - 1u];
+    }
+    const unsigned long long mask = (element_bytes == 1u) ? 0xFFULL : 0xFFFFULL;
+    // a signed source's lanes are its words plus 2^15, and an unsigned one's are its words
+    const unsigned long long offset = signed_lanes ? 0x8000ULL : 0ULL;
+    if (!ENGINE_CHECK((elements == entry_lanes(stream->extent)) && ((elements * element_bytes) <= capacity) &&
+                          (stream->lane_offset == offset),
+                      stream, error, ENGINE_ERROR_REQUEST))
+    {
+        return 0;
+    }
+    unsigned long long at = 0ULL;
+    unsigned long long outside = 0ULL;
+    for (unsigned long long time = 0ULL; time < stream->extent[0]; time += 1ULL)
+    {
+        for (unsigned long long depth = 0ULL; depth < stream->extent[1]; depth += 1ULL)
+        {
+            for (unsigned long long row = 0ULL; row < stream->extent[2]; row += 1ULL)
+            {
+                for (unsigned long long column = 0ULL; column < stream->extent[3]; column += 1ULL)
+                {
+                    const unsigned long long where[4] = {time, depth, row, column};
+                    unsigned long long to = 0ULL;
+                    for (unsigned int target = 0u; target < 4u; target += 1u)
+                    {
+                        to += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
+                    }
+                    // The lane less the offset, kept to the element's bits, is the two's complement word of a signed
+                    // element. For an unsigned element it is the word, which must fit the element
+                    const unsigned long long lane = (unsigned long long)lanes[at];
+                    const unsigned long long word = (lane - offset) & mask;
+                    outside += (!signed_lanes && (lane > mask)) ? 1ULL : 0ULL;
+                    out[to * element_bytes] = (unsigned char)(word & 0xFFULL);
+                    if (element_bytes == 2u)
+                    {
+                        out[(to * 2ULL) + 1ULL] = (unsigned char)(word >> 8u);
+                    }
+                    at += 1ULL;
+                }
+            }
+        }
+    }
+    return ENGINE_CHECK(outside == 0ULL, &outside, error, ENGINE_ERROR_LOGIC);
+}
+
+// 1 where the crystal's parent has a bridge that writes it again
+int entry_parent_bridged(const EngineParent *parent)
+{
+    return parent->format == KREP_PARENT_DICOM;
+}
+
+// Each member of the parent written again from its elements and the crystal's side bytes. Where `each` is not NULL,
+// the call hands it each member with its name. Every member's bytes and CRC-32 must be those that the source read
+// gave. A crystal whose parent does not come back byte for byte is broken. The call errors at the first member that
+// differs
+int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
+                         unsigned long long count, EntryMemberEach each, void *context, EngineError *error)
+{
+    const unsigned long long leaves = side->leaves;
+    const unsigned long long pixels = count * KREP_PARENT_ELEMENT_BYTES(parent->element);
+    // the read gave the series slice after slice in the order of the side's leaves, each slice as many bytes as the
+    // next
+    if (!ENGINE_CHECK(entry_parent_bridged(parent) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent, error,
+                      ENGINE_ERROR_REQUEST))
+    {
+        return 0;
+    }
+    const unsigned long long slice_bytes = pixels / leaves;
+    unsigned long long largest = 0ULL;
+    for (unsigned long long leaf = 0ULL; leaf < leaves; leaf += 1ULL)
+    {
+        largest = (side->member_bytes[leaf] > largest) ? side->member_bytes[leaf] : largest;
+    }
+    unsigned char *const member =
+        (unsigned char *)platform_cell_taken((size_t)largest + 1u, platform_place_g_program_owner, 0);
+    int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
+    {
+        const long long written = dicom_member_write(side, leaf, elements + (leaf * slice_bytes), slice_bytes, member,
+                                                     largest, error);
+        ok = (written >= 0LL) &&
+             ENGINE_CHECK(((unsigned long long)written == side->member_bytes[leaf]) &&
+                              (zip_crc32(member, (unsigned long long)written) == side->member_crc[leaf]),
+                          &side->member_crc[leaf], error, ENGINE_ERROR_LOGIC);
+        const unsigned long long name_at = side->name_start[leaf];
+        ok = ok && ((each == NULL) || each(context, side->names + name_at, side->name_start[leaf + 1ULL] - name_at,
+                                           member, (unsigned long long)written));
+    }
+    platform_cell_released(member, platform_place_g_program_owner);
+    return ok;
 }
 
 const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT] = {

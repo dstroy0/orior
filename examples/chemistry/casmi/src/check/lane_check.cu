@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // A parquet file's double columns read as the bytes they are stored as, each byte pair one 16-bit lane: lifted by the
-// tower and coded by compression on the device, decoded and lowered, and the lowered lanes checked against the stored
-// bytes lane for lane. The lowered lanes are then the records a record program reads on the device, two limbs to a
+// tower on the device, coded and decoded by the crystal's code on the host, lowered, and the lowered lanes checked
+// against the stored bytes lane for lane. The lowered lanes are then the records a record program reads on the device, two limbs to a
 // double, with no host step between: the program reads the mantissa, exponent and sign fields in place and writes
 // x = M 2^(E - E_min) on the column's one unit, and the device's records are checked word for word against the host
 // reference and against x worked out apart from the record machine. Each column is positioned two ways, as one line of
@@ -218,37 +218,41 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     EngineStream stream;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream.extent, .src = extent, .bytes = sizeof(stream.extent));
-    CompressionEncodeRequest code;
+    // the crystal's code runs on the host: the coefficients cross out, and the decoded ones cross back in
+    int *const host_coefficients =
+        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 0);
+    CompressionContextEncodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-    code.count = lanes;
+    code.coefficients = host_coefficients;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
     code.chunks = &stream.chunks;
     code.bits = &stream.bits;
     code.offsets = &stream.offsets;
     code.stream = &stream.stream;
     code.error = &error;
     const unsigned long long lift_start = engine_clock_microseconds();
-    int ok = tower_lift(&lift) == 0L;
-    code.device_coefficients = coefficients;
-    code.device_scratch = scratch;
-    ok = ok && (compression_encode(&code) == 0L);
+    int ok = (host_coefficients != NULL) && (tower_lift(&lift) == 0L) &&
+             (platform_device_crossed_out(host_coefficients, coefficients, (size_t)lanes * sizeof(int)) != 0) &&
+             (compression_context_encode(&code) == 0L);
     const unsigned long long coded = engine_clock_microseconds();
     if (!ok)
     {
         lane_error_line(results, "lift and code", &error);
+        platform_cell_released(host_coefficients, platform_place_g_program_owner);
         return 0;
     }
     int *decoded = NULL;
     ok = tower_capacity(extent, &decoded, &error) == 0L;
-    CompressionDecodeRequest decode;
+    CompressionContextDecodeRequest decode;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &decode, .bytes = sizeof(decode), .val = 0);
-    decode.offsets = stream.offsets;
-    decode.chunks = stream.chunks;
     decode.stream = stream.stream;
     decode.bits = stream.bits;
-    decode.count = lanes;
-    decode.device_coefficients = decoded;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = extent, .bytes = sizeof(decode.extent));
+    decode.coefficients = host_coefficients;
     decode.error = &error;
-    ok = ok && (compression_decode(&decode) == 0L);
+    ok = ok && (compression_context_decode(&decode) == 0L) &&
+         (platform_device_crossed_into(decoded, host_coefficients, (size_t)lanes * sizeof(int)) != 0);
+    platform_cell_released(host_coefficients, platform_place_g_program_owner);
     unsigned short *const rebuilt =
         (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);
     unsigned long long mismatches = ~0ULL;
@@ -1658,7 +1662,7 @@ int program_main(int count, char **arguments)
     }
     const unsigned long long widest_lanes = widest * LANE_CHECK_LANES_PER_VALUE;
     const unsigned long long declared = (2ULL * widest_lanes * sizeof(unsigned short)) +
-                                        tower_reserve_bytes(widest_lanes) + compression_reserve_bytes(widest_lanes) +
+                                        tower_reserve_bytes(widest_lanes) +
                                         (widest * 4ULL * sizeof(unsigned int));
     if (sim_job_submit(&results, "lane_check", count, arguments, declared) == 0)
     {

@@ -322,14 +322,28 @@ static void view_fold_visit(const CliFoldEachCfg *args)
 }
 
 // The frame's rows from the line `line` filled into `rows_out`: each line on display from it, past a closed fold's
-// lines. There are `count` rows at max, and none past the text's `max` lines
+// lines. Where the view wraps its lines, each line is a row for each part of it. There are `count` rows at max, and
+// none past the text's `max` lines
 EMBED_INLINE void view_rows_fill(const ViewCtx *args)
 {
     CliViewRows *const displayed = args->rows_out;
+    ViewWrapRow wrapped[CLI_VIEW_WRAP_ROWS];
     for (unsigned long long line = args->line; (displayed->count < args->count) && (line < args->max);)
     {
-        displayed->number[displayed->count] = line;
-        displayed->count += 1ULL;
+        const unsigned int parts = (displayed->from != NULL) ? EMBED_CALL(view_wrap, ViewCtx, .view = args->view,
+                                                                          .line = line, .wrap_out = wrapped)
+                                                             : 1u;
+        for (unsigned int part = 0u; (part < parts) && (displayed->count < args->count); part += 1u)
+        {
+            if (displayed->from != NULL)
+            {
+                displayed->from[displayed->count] = wrapped[part].from;
+                displayed->skip[displayed->count] = wrapped[part].skip;
+                displayed->to[displayed->count] = wrapped[part].to;
+            }
+            displayed->number[displayed->count] = line;
+            displayed->count += 1ULL;
+        }
         const unsigned long long next =
             EMBED_CALL(view_down, ViewCtx, .view_read = args->view_read, .line = line, .count = 1ULL);
         if (next <= line)
@@ -391,10 +405,13 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = one->lines.lengths, .offset = line * sizeof(whole), .dst = &whole, .bytes = sizeof(whole)});
         }
-        const unsigned long long units = (whole < args->width) ? whole : args->width;
+        // a wrapped row holds its line through its own last unit
+        const unsigned long long reach = (displayed->to != NULL) ? displayed->to[at] : args->width;
+        const unsigned long long units = (whole < reach) ? whole : reach;
         // the rows go in from the frame's row `at`, the rows displayed or the sticky rows after them
         CliViewFrameRow *const row = &frame->row[args->at + at];
-        *row = (CliViewFrameRow){line, bytes->at, 0ULL};
+        *row = (CliViewFrameRow){line, bytes->at, 0ULL, (displayed->from != NULL) ? displayed->from[at] : 0ULL,
+                                 (displayed->skip != NULL) ? displayed->skip[at] : 0ULL};
         // the row's units copied out into a cell of the temporary tier and written as UTF-8
         unsigned short *const copied =
             (units != 0ULL) ? g_platform_guard->temporary_buf_alloc(units * sizeof(*copied), g_cli_views_owner) : NULL;
@@ -488,8 +505,8 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
     }
 }
 
-// find's state put in the frame: its query as UTF-8, `count` bytes at max, its choices, and its matches on the
-// frame's rows
+// find's state put in the frame: its query as UTF-8, `count` bytes at max, its replace text, `bytes` bytes at max, its
+// choices, and its matches on the frame's rows
 EMBED_INLINE void view_frame_find(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;
@@ -503,6 +520,19 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
         g_platform_guard->buf_release(units, g_cli_views_owner);
     }
     frame->find.query_length = query_line.at;
+    // the replace text as UTF-8, `replace_bytes` bytes at max, where its field shows
+    VerbaLinea replace_line = {frame->find.replace, args->bytes, 0ULL};
+    unsigned short *const replace_units =
+        view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : NULL;
+    if (replace_units != NULL)
+    {
+        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &replace_line,
+                   .units = replace_units, .count = view->replace_length);
+        g_platform_guard->buf_release(replace_units, g_cli_views_owner);
+    }
+    frame->find.replace_open = view->replace_open;
+    frame->find.replace_length = replace_line.at;
+    frame->find.replace_at = view->replace_at;
     frame->find.focus = view->find_focus;
     frame->find.at = view->find_at;
     frame->find.regex = view->find_regex;
@@ -673,7 +703,9 @@ EMBED_INLINE int view_frame_cell_written(const ViewCtx *args)
                           (unsigned long long)((const unsigned char *)(const void *)frame->match - base),
                           (unsigned long long)((const unsigned char *)(const void *)frame->column_offset - base),
                           (unsigned long long)((const unsigned char *)(const void *)frame->find.query - base),
-                          (unsigned long long)((const unsigned char *)(const void *)frame->bytes - base)};
+                          (unsigned long long)((const unsigned char *)(const void *)frame->find.replace - base),
+                          (unsigned long long)((const unsigned char *)(const void *)frame->bytes - base),
+                          (unsigned long long)((const unsigned char *)(const void *)frame->other - base)};
     return 1;
 }
 
@@ -698,18 +730,28 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // The row numbers and texts that the folds and a paged text's lines read through, and the folds seen, while the
     // frame takes its layout. They lie in a cell of the temporary tier, given back before the frame goes out. There
     // are the rows, and the sticky rows after them
+    // Where the view wraps its lines, each row's start, the cells before it and its end come after those
     const unsigned long long capacity = rows + CLI_VIEW_STICKY_MAX;
+    const int wrapping = EMBED_CALL(view_wrapping, ViewCtx, .view_read = view);
+    const unsigned long long wrap_bytes = wrapping ? capacity * 3ULL * sizeof(unsigned long long) : 0ULL;
     unsigned long long *const number = g_platform_guard->temporary_buf_alloc(
-        capacity * (sizeof(unsigned long long) + sizeof(const char *) + sizeof(CliViewFoldSeen)), g_cli_views_owner);
+        (capacity * (sizeof(unsigned long long) + sizeof(const char *) + sizeof(CliViewFoldSeen))) + wrap_bytes,
+        g_cli_views_owner);
     if (number == NULL)
     {
         return 0ULL;
     }
     const char **const text = (const char **)(void *)(number + capacity);
     CliViewFoldSeen *const seen = (CliViewFoldSeen *)(void *)(text + capacity);
-    CliViewRows displayed = {number, text, 0ULL};
-    EMBED_CALL(view_rows_fill, ViewCtx, .view_read = view, .rows_out = &displayed, .line = from, .count = rows,
-               .max = lines);
+    unsigned long long *const wrap_from = wrapping ? (unsigned long long *)(void *)(seen + capacity) : NULL;
+    CliViewRows displayed = {number,
+                             text,
+                             0ULL,
+                             wrap_from,
+                             wrapping ? wrap_from + capacity : NULL,
+                             wrapping ? wrap_from + (2ULL * capacity) : NULL};
+    EMBED_CALL(view_rows_fill, ViewCtx, .view = view, .view_read = view, .rows_out = &displayed, .line = from,
+               .count = rows, .max = lines);
     const unsigned long long to = (displayed.count != 0ULL) ? displayed.number[displayed.count - 1ULL] + 1ULL : from;
     unsigned long long sticky[CLI_VIEW_STICKY_MAX];
     const unsigned int stickies =
@@ -727,19 +769,36 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // after it. A closer holds the view's columns. Each is three bytes a unit at max. A unit is never narrower than a
     // cell. Thus a row cut at that many units holds every cell the view shows
     const unsigned long long columns = (view->columns != 0u) ? view->columns : CLI_VIEW_UNSIZED_COLUMNS;
+    view->left = wrapping ? 0ULL : view->left;
     const unsigned long long reach = view->left + columns;
     const unsigned long long matches_max = view->find_open ? view->matches : 0ULL;
     const unsigned long long query_bytes = view->find_open ? ((3ULL * view->find_length) + 1ULL) : 1ULL;
-    const unsigned long long text_bytes = (((displayed.count + stickies) * reach) + (folds.count * columns)) * 3ULL;
+    const unsigned long long replace_bytes =
+        (view->find_open && view->replace_open) ? ((3ULL * view->replace_length) + 1ULL) : 1ULL;
+    // a wrapped row holds its line through its own last unit, and the units of the rows on display add up
+    unsigned long long held = displayed.count * reach;
+    if (wrapping)
+    {
+        held = 0ULL;
+        for (unsigned long long at = 0ULL; at < displayed.count; at += 1ULL)
+        {
+            held += displayed.to[at];
+        }
+    }
+    const unsigned long long text_bytes = (held + (stickies * reach) + (folds.count * columns)) * 3ULL;
     // the column widths updated from the rows before the view computes any cell index; one column offset per column
     EMBED_CALL(view_column_width_update, ViewCtx, .view = view, .displayed = &displayed);
     const unsigned long long column_count = (view->table != 0u) ? view->column_count + 1ULL : 0ULL;
+    // the cursors beside the view's own that have a place or a selection on the rows' lines
+    const unsigned int others =
+        EMBED_CALL(view_cursors_frame, ViewCtx, .view_read = view, .first = from, .last = to, .frame = NULL);
     // The view builds the frame in a cell of this call, and then keeps it in its movable cell. It reuses that cell
     // where the frame fits, and takes a larger one where it does not
     const unsigned long long frame_bytes =
         sizeof(CliViewFrame) + ((displayed.count + stickies) * sizeof(CliViewFrameRow)) +
         (folds.count * sizeof(CliViewFrameFold)) + (matches_max * 3ULL * sizeof(unsigned long long)) +
-        (column_count * sizeof(unsigned long long)) + query_bytes + text_bytes;
+        (column_count * sizeof(unsigned long long)) + (others * sizeof(CliViewFrameCursor)) + query_bytes +
+        replace_bytes + text_bytes;
     CliViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_cli_views_owner);
     if (frame == NULL)
     {
@@ -751,8 +810,12 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     frame->fold = (CliViewFrameFold *)(void *)(frame->row + displayed.count + stickies);
     frame->match = (unsigned long long (*)[3])(void *)(frame->fold + folds.count);
     frame->column_offset = (unsigned long long *)(void *)(frame->match + matches_max);
-    frame->find.query = (char *)(void *)(frame->column_offset + column_count);
-    frame->bytes = frame->find.query + query_bytes;
+    frame->other = (CliViewFrameCursor *)(void *)(frame->column_offset + column_count);
+    frame->others =
+        EMBED_CALL(view_cursors_frame, ViewCtx, .view_read = view, .first = from, .last = to, .frame = frame);
+    frame->find.query = (char *)(void *)(frame->other + others);
+    frame->find.replace = frame->find.query + query_bytes;
+    frame->bytes = frame->find.replace + replace_bytes;
     // The table's characters and column offsets. The field at column index `k` begins at the cell offset
     // `column_offset[k]`. That is the sum of the previous offset, the previous column's width and one cell for the
     // delimiter. The offset at the column count is the cell after the last column. A column count is far inside what an
@@ -814,7 +877,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     if (view->find_open)
     {
         EMBED_CALL(view_frame_find, ViewCtx, .view_read = view, .displayed = &displayed, .frame = frame,
-                   .count = query_bytes);
+                   .count = query_bytes, .bytes = replace_bytes);
     }
     // the sticky rows after the rows on display, their lines listed after the rows', and the read of runs takes them
     // too
@@ -951,7 +1014,9 @@ static const CliViewFrame *cli_view_frame_read_run(const CliViewAtCfg *args)
     frame->match = (unsigned long long (*)[3])(void *)(base + layout->match);
     frame->column_offset = (unsigned long long *)(void *)(base + layout->column_offset);
     frame->find.query = (char *)(base + layout->query);
+    frame->find.replace = (char *)(base + layout->replace);
     frame->bytes = (char *)(base + layout->bytes);
+    frame->other = (CliViewFrameCursor *)(void *)(base + layout->other);
     return frame;
 }
 

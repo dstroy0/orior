@@ -46,6 +46,23 @@ extern "C"
 
     long tower_lift(const TowerLiftRequest *request);
 
+    // The lift of tower_lift on the host, with no edge, for a host with no device. `values`, the lattice of `extent`,
+    // lifts in place into its coefficients. `scratch` holds two lines of the longest extent, since the host lifts one
+    // line at a time. The floors go to `*floors`. 0, or TOWER_ERROR where a coefficient passes ENGINE_COEFFICIENT_LIMIT
+    long tower_host_lift(const unsigned long long extent[4], int *values, int *scratch, unsigned int *floors);
+
+    // The lower of tower_lower on the host: the coefficients `values` of `extent` back to their lattice in place
+    long tower_host_lower(const unsigned long long extent[4], int *values, int *scratch);
+
+    // The axes that a floor of `extent` splits, as bits: t 1, z 2, y 4 and x 8. An axis of 2 or more splits
+    unsigned int tower_split(const unsigned long long extent[4]);
+
+    // Where the subband `high` of a floor of `extent` lies in the lifted lattice. `high` names the axes, a part of
+    // `split`, on which the subband is the high half. A split axis holds its low half first, the longer where the
+    // extent is odd. A coder and a count of the coefficients by subband read the subbands by this one placement
+    void tower_subband(const unsigned long long extent[4], unsigned int split, unsigned int high,
+                       unsigned long long origin[4], unsigned long long size[4]);
+
     long tower_capacity(const unsigned long long extent[4], int **coefficients, EngineError *error);
 
     // The device bytes that the tower takes for a lattice of `lanes` values, rounded to the page. That is its one
@@ -133,6 +150,22 @@ extern "C"
         unsigned int rounding;
         unsigned int shift;
     } TowerLiftingStep;
+
+    // Two rulesets past the 5/3, on the host. 9/7-M predicts the highs by four taps, -1, 9, 9 and -1 over 16, and
+    // updates the lows as the 5/3 does. 13/7 predicts as 9/7-M and also updates by four taps over 32
+    extern const TowerLiftingStep TOWER_RULESET_97M[2];
+    extern const TowerLiftingStep TOWER_RULESET_137[2];
+
+    // The lift on the host by `rules`, `rule_count` steps, over at max `floors_max` floors, the finest first. NULL
+    // rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds two lines
+    // of the longest extent. The count of floors that the lift ran goes to `*floors`. 0, or TOWER_ERROR where a
+    // coefficient passes ENGINE_COEFFICIENT_LIMIT, and the lift then stops with the values part done
+    long tower_host_lift_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
+                            unsigned int floors_max, int *values, int *scratch, unsigned int *floors);
+
+    // The lower of tower_host_lift_by, by the same rules over the same floors
+    long tower_host_lower_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
+                             unsigned int floors_max, int *values, int *scratch);
 
     // T and T^-1 as record floors (engine_table.md item 8, A13). The call writes the ruleset over the extent into the
     // program of the caller, one record step at a time. A program runs T, T^-1 or an operation read through T^-1 as

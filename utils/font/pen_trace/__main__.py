@@ -141,6 +141,7 @@ def main():
     one.add_argument("glyphs", nargs="+")
     one.add_argument("--crops", help="the folder of crops, for the print under each glyph")
     one.add_argument("--grid", action="store_true", help="a line each 100 units of the frame of the glyph")
+    one.add_argument("--plain", action="store_true", help="each glyph in black ink as the font draws it")
     args = parser.parse_args()
     if args.step == "capture":
         print(len(capture.capture(args.spec, args.crops, args.procs, args.grids)), "areas")
@@ -202,7 +203,7 @@ def main():
         edits = [raw.split() for raw in open(args.edits, encoding="utf-8") if raw.split()]
         print("\n".join(repair.edit(args.font, edits)))
     else:
-        print(view.view(args.font, args.sheet, args.glyphs, args.crops, args.grid), "glyphs")
+        print(view.view(args.font, args.sheet, args.glyphs, args.crops, args.grid, args.plain), "glyphs")
 
 
 if __name__ == "__main__":

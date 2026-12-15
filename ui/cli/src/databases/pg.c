@@ -255,7 +255,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, args->port, 1u);
     mmgr_line_finish(&named);
-    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address, .purpose = "a PostgreSQL connection",
+    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address, .purpose = cli_message("pg.purpose"),
                     .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);

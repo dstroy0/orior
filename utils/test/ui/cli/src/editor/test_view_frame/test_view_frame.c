@@ -235,7 +235,7 @@ static void main_folded(void)
     cli_document_walk();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Home");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+[");
+    EMBED_CALL(key, CliNameCfg, .name = "fold");
 }
 
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
@@ -626,7 +626,7 @@ void test_undo_restores_the_character_and_the_cursor_after_it(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_reads(0ULL, 1ULL, "int main(void)");
     assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
@@ -634,7 +634,7 @@ void test_undo_restores_the_character_and_the_cursor_after_it(void)
 void test_undo_removes_the_typing_as_one_step(void)
 {
     main_typed();
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_reads(0ULL, 1ULL, "int main");
     assert_at(0ULL, 8ULL, 0ULL, 8ULL);
 }
@@ -723,7 +723,7 @@ void test_undo_restores_the_selection(void)
     key_times("Right", 2u);
     key_times("Shift+Left", 2u);
     typed("\t");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_reads(2ULL, 3ULL, "    return 0;");
     assert_at(2ULL, 0ULL, 2ULL, 2ULL);
 }
@@ -731,7 +731,7 @@ void test_undo_restores_the_selection(void)
 void test_mod_a_selects_the_complete_text(void)
 {
     main_view();
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
     assert_at(4ULL, 0ULL, 0ULL, 0ULL);
 }
 
@@ -964,13 +964,13 @@ void test_mod_f_reads_a_selection_on_one_line_as_the_query_and_f3_seeks_it_with_
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+Right");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+F");
+    EMBED_CALL(key, CliNameCfg, .name = "find");
     EMBED_CALL(key, CliNameCfg, .name = "Alt+W");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Escape");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "F3");
+    EMBED_CALL(key, CliNameCfg, .name = "next-match");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
 }
 
@@ -1008,10 +1008,10 @@ void test_enter_breaks_a_paged_line_and_backspace_joins_it(void)
 void test_mod_j_joins_the_line_to_the_next_with_one_space_and_undo_restores_it(void)
 {
     fresh("a  \n   b\n\nc");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+J");
+    EMBED_CALL(key, CliNameCfg, .name = "join-lines");
     assert_full_text("a b\n\nc");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_full_text("a  \n   b\n\nc");
 }
 
@@ -1027,7 +1027,7 @@ void test_join_lines_joins_the_selections_lines_a_blank_line_adding_nothing(void
 void test_a_blank_line_joined_adds_no_space(void)
 {
     fresh("   \nb");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+J");
+    EMBED_CALL(key, CliNameCfg, .name = "join-lines");
     assert_full_text("b");
 }
 
@@ -1035,7 +1035,7 @@ void test_the_last_line_joins_nothing(void)
 {
     fresh("x\ny");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+J");
+    EMBED_CALL(key, CliNameCfg, .name = "join-lines");
     assert_full_text("x\ny");
 }
 
@@ -1043,7 +1043,7 @@ void test_alt_down_moves_the_line_down_the_cursor_with_it(void)
 {
     fresh("1\n2\n3\n4");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Down");
+    EMBED_CALL(key, CliNameCfg, .name = "move-line-down");
     assert_full_text("1\n3\n2\n4");
     assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
@@ -1052,8 +1052,8 @@ void test_alt_up_moves_the_line_up(void)
 {
     fresh("1\n2\n3\n4");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Down");
-    key_times("Alt+Up", 2u);
+    EMBED_CALL(key, CliNameCfg, .name = "move-line-down");
+    key_times("move-line-up", 2u);
     assert_full_text("2\n1\n3\n4");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
@@ -1062,11 +1062,11 @@ void test_the_first_line_does_not_move_up_and_each_move_is_a_step_of_its_own(voi
 {
     fresh("1\n2\n3\n4");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Down");
-    key_times("Alt+Up", 2u);
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Up");
+    EMBED_CALL(key, CliNameCfg, .name = "move-line-down");
+    key_times("move-line-up", 2u);
+    EMBED_CALL(key, CliNameCfg, .name = "move-line-up");
     assert_full_text("2\n1\n3\n4");
-    key_times("Mod+Z", 3u);
+    key_times("undo", 3u);
     assert_full_text("1\n2\n3\n4");
 }
 
@@ -1083,7 +1083,7 @@ void test_shift_alt_down_copies_the_line_down_the_cursor_on_the_copy(void)
 {
     fresh("1\n2\n3");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Down");
+    EMBED_CALL(key, CliNameCfg, .name = "copy-line-down");
     assert_full_text("1\n2\n2\n3");
     assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
@@ -1092,8 +1092,8 @@ void test_alt_shift_up_copies_the_line_up_the_cursor_staying(void)
 {
     fresh("1\n2\n3");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Down");
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Up");
+    EMBED_CALL(key, CliNameCfg, .name = "copy-line-down");
+    EMBED_CALL(key, CliNameCfg, .name = "copy-line-up");
     assert_full_text("1\n2\n2\n2\n3");
     assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
@@ -1103,7 +1103,7 @@ void test_mod_shift_k_deletes_the_line_the_cursor_preserving_its_column(void)
     fresh("one\ntwo\nthree");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-line");
     assert_full_text("one\nthree");
     assert_at(1ULL, 3ULL, 1ULL, 3ULL);
 }
@@ -1113,9 +1113,9 @@ void test_the_last_line_deleted_removes_the_line_break_before_it(void)
     fresh("one\ntwo\nthree");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-line");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-line");
     assert_full_text("one");
     assert_at(0ULL, 3ULL, 0ULL, 3ULL);
 }
@@ -1123,7 +1123,7 @@ void test_the_last_line_deleted_removes_the_line_break_before_it(void)
 void test_the_only_line_deleted_leaves_the_text_empty(void)
 {
     fresh("one");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-line");
     assert_full_text("");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
@@ -1131,10 +1131,10 @@ void test_the_only_line_deleted_leaves_the_text_empty(void)
 void test_mod_bracket_indents_the_line_and_outdents_it(void)
 {
     fresh("a\n\nb");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+]");
+    EMBED_CALL(key, CliNameCfg, .name = "indent-line");
     assert_full_text("    a\n\nb");
     assert_at(0ULL, 4ULL, 0ULL, 4ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+[");
+    EMBED_CALL(key, CliNameCfg, .name = "outdent-line");
     assert_full_text("a\n\nb");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
@@ -1142,11 +1142,11 @@ void test_mod_bracket_indents_the_line_and_outdents_it(void)
 void test_the_lines_selected_indent_a_blank_one_left(void)
 {
     fresh("a\n\nb");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+]");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    EMBED_CALL(key, CliNameCfg, .name = "indent-line");
     assert_full_text("    a\n\n    b");
     assert_at(2ULL, 5ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+[");
+    EMBED_CALL(key, CliNameCfg, .name = "outdent-line");
     assert_full_text("a\n\nb");
     assert_at(2ULL, 1ULL, 0ULL, 0ULL);
 }
@@ -1154,7 +1154,7 @@ void test_the_lines_selected_indent_a_blank_one_left(void)
 void test_tab_over_lines_indents_and_shift_tab_outdents(void)
 {
     fresh("a\n\nb");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
     EMBED_CALL(key, CliNameCfg, .name = "Tab");
     assert_full_text("    a\n\n    b");
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Tab");
@@ -1171,8 +1171,8 @@ void test_an_outdent_removes_a_tab(void)
 void test_mod_slash_marks_the_filled_lines_at_their_min_indentation(void)
 {
     fresh("  a\n\n    b");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("  // a\n\n  //   b");
     assert_at(2ULL, 8ULL, 0ULL, 0ULL);
 }
@@ -1180,8 +1180,8 @@ void test_mod_slash_marks_the_filled_lines_at_their_min_indentation(void)
 void test_mod_slash_removes_the_marks_and_a_space_after_them(void)
 {
     fresh("  a\n\n    b");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    key_times("Mod+/", 2u);
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    key_times("comment", 2u);
     assert_full_text("  a\n\n    b");
     assert_at(2ULL, 5ULL, 0ULL, 0ULL);
 }
@@ -1189,9 +1189,9 @@ void test_mod_slash_removes_the_marks_and_a_space_after_them(void)
 void test_undo_restores_the_marked_lines_as_one_step(void)
 {
     fresh("  a\n\n    b");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    key_times("Mod+/", 2u);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    key_times("comment", 2u);
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_full_text("  // a\n\n  //   b");
 }
 
@@ -1206,8 +1206,8 @@ void test_the_comment_command_marks_a_cursors_line(void)
 void test_blank_lines_get_no_mark(void)
 {
     fresh("\n\n");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("\n\n");
 }
 
@@ -1215,7 +1215,7 @@ void test_mod_shift_backslash_moves_end_the_bracket_paired_with_the_one_at_the_c
 {
     fresh("f(a[1]) b");
     EMBED_CALL(key, CliNameCfg, .name = "Right");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+\\");
+    EMBED_CALL(key, CliNameCfg, .name = "bracket");
     assert_at(0ULL, 7ULL, 0ULL, 7ULL);
 }
 
@@ -1240,11 +1240,11 @@ void test_expand_selection_grows_through_the_word_the_brackets_and_the_complete_
     key_times("Right", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     assert_at(0ULL, 4ULL, 0ULL, 2ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     assert_at(0ULL, 5ULL, 0ULL, 1ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Right");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     assert_at(0ULL, 5ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     assert_at(0ULL, 5ULL, 0ULL, 0ULL);
 }
 
@@ -1253,15 +1253,15 @@ void test_shrink_selection_steps_back_to_where_the_cursor_was_and_stays(void)
     fresh("f(ab)");
     key_times("Right", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Right");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
     assert_at(0ULL, 5ULL, 0ULL, 1ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Left");
+    EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
     assert_at(0ULL, 4ULL, 0ULL, 2ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Left");
+    EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
     assert_at(0ULL, 3ULL, 0ULL, 3ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Left");
+    EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
     assert_at(0ULL, 3ULL, 0ULL, 3ULL);
 }
 
@@ -1279,7 +1279,7 @@ void test_mod_enter_opens_a_line_below_at_the_lines_indentation(void)
 {
     fresh("  a\nb");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Enter");
+    EMBED_CALL(key, CliNameCfg, .name = "insert-line-below");
     assert_full_text("  a\n  \nb");
     assert_at(1ULL, 2ULL, 1ULL, 2ULL);
 }
@@ -1288,8 +1288,8 @@ void test_mod_shift_enter_opens_a_line_above(void)
 {
     fresh("  a\nb");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Enter");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+Enter");
+    EMBED_CALL(key, CliNameCfg, .name = "insert-line-below");
+    EMBED_CALL(key, CliNameCfg, .name = "insert-line-above");
     assert_full_text("  a\n  \n  \nb");
     assert_at(1ULL, 2ULL, 1ULL, 2ULL);
 }
@@ -1297,11 +1297,11 @@ void test_mod_shift_enter_opens_a_line_above(void)
 void test_mod_l_selects_the_line_again_the_next_the_last_to_its_end(void)
 {
     fresh("a\nb\nc");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+L");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-line-selection");
     assert_at(1ULL, 0ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+L");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-line-selection");
     assert_at(2ULL, 0ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "select-line");
+    EMBED_CALL(key, CliNameCfg, .name = "expand-line-selection");
     assert_at(2ULL, 1ULL, 0ULL, 0ULL);
 }
 
@@ -1309,7 +1309,7 @@ void test_mod_backspace_removes_the_word_before_the_cursor(void)
 {
     fresh("foo bar");
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Backspace");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-word-start");
     assert_full_text("foo ");
     assert_at(0ULL, 4ULL, 0ULL, 4ULL);
 }
@@ -1317,7 +1317,7 @@ void test_mod_backspace_removes_the_word_before_the_cursor(void)
 void test_mod_delete_removes_the_word_after_the_cursor(void)
 {
     fresh("foo ");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Delete");
+    EMBED_CALL(key, CliNameCfg, .name = "delete-word-end");
     assert_full_text(" ");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
@@ -1399,7 +1399,7 @@ void test_upper_case_changes_the_word_at_the_cursor(void)
 void test_lower_case_and_title_case_change_the_selection(void)
 {
     fresh("FOO Bar");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
     EMBED_CALL(key, CliNameCfg, .name = "lower-case");
     assert_full_text("foo bar");
     EMBED_CALL(key, CliNameCfg, .name = "title-case");
@@ -1423,7 +1423,7 @@ void test_a_cursor_on_no_word_changes_nothing(void)
 void test_a_key_that_adds_a_cursor_moves_none(void)
 {
     fresh("0\n1\n2");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Alt+Down");
+    EMBED_CALL(key, CliNameCfg, .name = "cursor-below");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
@@ -1501,7 +1501,7 @@ void test_a_replace_writes_only_the_lines_that_differ_with_the_cursor_before_the
                                 .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(1ULL, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.col);
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(view_edits_s_text);
 }
 

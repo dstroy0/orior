@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_codec_test.cu: the codec of the engine from end to end, with the engine linked into the program. The test
-// writes one seeded sample as a .npy source. The ingest encodes it as one job, seals it, writes the crystal, reads it
-// back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give the samples
-// back, and the bits of a lattice of ints must equal the bits of tower_lift and compression_encode
+// writes one seeded sample as a .npy source. The ingest lifts it, codes it on the host, seals it, writes the crystal,
+// reads it back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give
+// the samples back. The bits of a lattice of ints must equal the bits of the host's tower and the crystal's code
 #include "../../../../../src/cu/engine/analysis/compression/compression.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/engine.h"
@@ -82,48 +82,40 @@ static int codec_test_npy_written(const char *path, const unsigned short *lanes)
     return (platform_file_close(file) == 0) && ok;
 }
 
-// the bits of the lattice of ints by tower_lift and compression_encode, from the memory of the device
-static long codec_test_bits_kernels(const int *values, const unsigned long long extent[4], unsigned long long *bits)
+// The bits of the lattice of ints by the host's tower and the crystal's code. The engine lifts on the device where it
+// has one, and thus the bits agree only where the device's coefficients are the host's
+static long codec_test_bits_host(const int *values, const unsigned long long extent[4], unsigned long long *bits)
 {
-    void *device = NULL;
+    const unsigned int place = platform_place_g_program_owner;
+    int *const coefficients = (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, 0);
+    int *const scratch = (int *)platform_cell_taken((size_t)(2ULL * CODEC_TEST_X) * sizeof(int), place, 0);
     long answer = -1L;
-    if ((platform_device_room_taken((size_t)CODEC_TEST_LANES * sizeof(int), platform_place_g_program_owner, 1,
-                                    (void **)&device)) &&
-        (platform_device_crossed_into(device, values, (size_t)CODEC_TEST_LANES * sizeof(int))))
+    unsigned int floors = 0u;
+    if ((coefficients != NULL) && (scratch != NULL))
     {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = coefficients, .src = values,
+                   .bytes = (size_t)CODEC_TEST_LANES * sizeof(int));
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        const int *coefficients = NULL;
-        unsigned int *scratch = NULL;
-        unsigned int floors = 0u;
-        TowerLiftRequest lift;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &lift, .bytes = sizeof(lift), .val = 0);
-        // Explicit cast reads the memory of the device as the lattice that crossed into it
-        lift.device_values = (const int *)device;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = lift.extent, .src = extent, .bytes = sizeof(lift.extent));
-        lift.coefficients = &coefficients;
-        lift.scratch = &scratch;
-        lift.floors = &floors;
-        lift.error = &error;
         unsigned long long chunks = 0ULL;
         const unsigned long long *offsets = NULL;
         const unsigned int *stream = NULL;
-        CompressionEncodeRequest code;
+        CompressionContextEncodeRequest code;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
-        code.count = CODEC_TEST_LANES;
+        code.coefficients = coefficients;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code.extent, .src = extent, .bytes = sizeof(code.extent));
         code.chunks = &chunks;
         code.bits = bits;
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = &error;
-        if (tower_lift(&lift) == 0L)
+        if (tower_host_lift(extent, coefficients, scratch, &floors) == 0L)
         {
-            code.device_coefficients = coefficients;
-            code.device_scratch = scratch;
-            answer = compression_encode(&code);
+            answer = compression_context_encode(&code);
         }
     }
-    platform_device_given(device, platform_place_g_program_owner);
+    platform_cell_released(scratch, place);
+    platform_cell_released(coefficients, place);
     return answer;
 }
 
@@ -200,18 +192,41 @@ int program_main(int argc, char **argv)
         "the load gives back the samples that went in");
     platform_cell_released(volume, place);
 
+    // The view of the crystal gives back the array of the .npy. The four axes keep their order and the element is u2.
+    // Each sample has its little end first, and so the samples are the bytes of the lanes on the host. A .npy parent
+    // has no bridge yet, and its write errors
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineView view;
+    const int viewed = engine_view_open(set, sample_name, &view, &error) == 0L;
+    failed += codec_test_check(
+        viewed && (view.parent.format == KREP_PARENT_NPY) && (view.rank == 4u) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.axes, .other = "tzyx", .bytes = 4u) == 0) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.sizes, .other = wanted, .bytes = sizeof(wanted)) == 0) &&
+            (view.element_bytes == 2u) && (view.element_type == ENGINE_ELEMENT_UNSIGNED) &&
+            (view.count == CODEC_TEST_LANES) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = view.elements, .other = lanes,
+                        .bytes = (size_t)CODEC_TEST_LANES * sizeof(unsigned short)) == 0),
+        "the view gives the .npy's array back: its axes, its sizes, its element and its samples");
+    if (viewed)
+    {
+        engine_view_release(&view);
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    failed += codec_test_check(engine_parent_write(set, sample_name, source, &error) != 0L,
+                               "the write of a parent whose format has no bridge errors");
+
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     unsigned long long bits = 0ULL;
-    unsigned long long bits_kernels = 1ULL;
+    unsigned long long bits_host = 1ULL;
     failed += codec_test_check((engine_lattice_bits(values, wanted, &bits, &error) == 0L) &&
-                                   (codec_test_bits_kernels(values, wanted, &bits_kernels) == 0L) &&
-                                   (bits == bits_kernels) && (bits != 0ULL),
-                               "the bits of a lattice of ints equal the bits of tower_lift and compression_encode");
+                                   (codec_test_bits_host(values, wanted, &bits_host) == 0L) &&
+                                   (bits == bits_host) && (bits != 0ULL),
+                               "the bits of a lattice of ints equal the host's tower and the crystal's code");
 
     platform_cell_released(values, place);
     platform_cell_released(lanes, place);
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  engine codec test: 5 checks, ");
+    mmgr_line_put(output_line, "  engine codec test: 7 checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

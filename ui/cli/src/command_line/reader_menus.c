@@ -376,14 +376,15 @@ static void reader_read_job(void *context)
     const int parsed = (tokens != NULL) && cfg_json_parse_metadata(job->text, (size_t)job->size, tokens, count, &parse);
     if (!parsed || (tokens[0].type != CFG_JSON_OBJECT))
     {
-        cli_message_put(&(CliMessageCfg){.id = "reader-menus.no-json",
-                                         .out = job->err_msg,
-                                         .names = (const char *const[]){"reason"},
-                                         .values = (const char *const[]){parsed ? "no object" : parse.reason},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"line"},
-                                         .numbers = (const unsigned long long[]){parsed ? 1ULL : parse.line},
-                                         .number_count = 1u});
+        cli_message_put(&(CliMessageCfg){
+            .id = "reader-menus.no-json",
+            .out = job->err_msg,
+            .names = (const char *const[]){"reason"},
+            .values = (const char *const[]){parsed ? cli_message("reader-menus.no-object") : parse.reason},
+            .count = 1u,
+            .number_names = (const char *const[]){"line"},
+            .numbers = (const unsigned long long[]){parsed ? 1ULL : parse.line},
+            .number_count = 1u});
         job->done = 0;
     }
     else

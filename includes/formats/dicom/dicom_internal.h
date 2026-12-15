@@ -100,6 +100,10 @@ int dicom_decimal_align(DicomDecimal *value, long long exponent, EngineError *er
 
 int dicom_slice_key(const DicomDecimal *orientation, DicomSlice *slice, EngineError *error);
 
+// the slice's member parsed: its pixels' place and bytes, and the words of its image. The read and the rebuild of a
+// member (dicom_write.c) both parse it, and so they find its pixels in one place
+int dicom_parse(DicomSlice *slice, EngineError *error);
+
 int dicom_order_slices(const void *left, const void *right);
 
 void dicom_resident_release(void);

@@ -24,7 +24,7 @@
 // the most reports that the far end holds for its step to send
 #define VIEWS_QUEUED_MAX 64u
 // the numbers of an input, eight bytes each
-#define VIEWS_NUMBERS 17u
+#define VIEWS_NUMBERS 18u
 
 // The states of a file that the near end waits on. A caller that names a wait holds it in `VIEW_NAMING`. The mode's
 // thread holds a wait that it fills in `VIEW_FILLING`. A caller that reads a wait out holds it in `VIEW_TAKING`. The
@@ -362,7 +362,8 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
                                                        input->from.col,
                                                        input->to.line,
                                                        input->to.col,
-                                                       text_bytes};
+                                                       text_bytes,
+                                                       (unsigned long long)(long long)input->alt};
     for (unsigned int at = 0u; at < VIEWS_NUMBERS; at += 1u)
     {
         remote_number_put(&field[at * 8u], numbers[at], 8u);
@@ -784,7 +785,8 @@ static void views_input_applied(const char *key, const unsigned char *field, uns
                                 .gutter = (int)(long long)numbers[10],
                                 .wheel_rows = (long long)numbers[11],
                                 .from = {numbers[12], numbers[13]},
-                                .to = {numbers[14], numbers[15]}};
+                                .to = {numbers[14], numbers[15]},
+                                .alt = (int)(long long)numbers[17]};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &input, .err_msg = &err_msg);

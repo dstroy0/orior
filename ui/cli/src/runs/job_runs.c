@@ -13,10 +13,11 @@
 #include "job_runs_internal.h"
 
 #include "../command_line/command_line_internal.h"
+#include "../messages/messages.h"
 #include "embed_atomic.h"
 
 // the sentence that refuses a start with no chosen job
-#define JOB_RUNS_NONE_CHOSEN "Select a job."
+#define JOB_RUNS_NONE_CHOSEN cli_message("job-runs.no-job-chosen")
 
 CliJobRunsStore g_cli_job_runs_store = {.chosen = CLI_CATALOG_NONE, .focus = CLI_JOB_RUNS_FILTER};
 
@@ -756,6 +757,12 @@ int cli_job_runs_live(const CliJobRunsRunCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = store->run[place], .offset = offsetof(CliJobRunsRun, live), .dst = &live, .bytes = sizeof(live)});
     return live;
+}
+
+const char *cli_job_runs_chosen(const CliJobRunsRunCfg *args)
+{
+    (void)args;
+    return g_cli_job_runs_store.chosen_id;
 }
 
 int cli_job_runs_stop(const CliJobRunsRunCfg *args)

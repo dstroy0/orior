@@ -21,6 +21,7 @@
 // - The exceptions and Stepping go into the next start. A value kept compares with the value now.
 // - A watch on a variable goes by its scope. The code of a Python frame is its bytecode.
 // - The values through a run go one to a line
+#include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/debug/debug_pane.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -239,6 +240,15 @@ void setUp(void)
     s_watched_bytes = 0ULL;
     s_bytecode_path[0] = '\0';
     s_bytecode_line = 0u;
+    // the catalog read once, as the window reads it, for the keys that the opening sentence names
+    static int s_catalog_read;
+    if (!s_catalog_read)
+    {
+        char why[512];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        s_catalog_read = EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
+        TEST_ASSERT_TRUE(s_catalog_read);
+    }
     EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
 }
 

@@ -70,7 +70,8 @@ tessera_build()
     TESSERA_OBJECTS=("${SHARED_OBJECTS[@]:0:5}")
     daemon_objects=("${SHARED_OBJECTS[@]:2}")
     local listed=("${SHARED_OBJECTS[@]}")
-    # the client starts the system's daemon through the programs of the platform, which it links
+    # A test that links the record compiler (cycle_compile.cu) starts the C compiler through the programs of the
+    # platform
     shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
     SHARED_OBJECTS=("${listed[@]}")

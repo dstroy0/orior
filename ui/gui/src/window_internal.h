@@ -34,6 +34,7 @@
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/debug/profile_pane.h"
 #include "../../cli/src/deploy/containers_pane.h"
+#include "../../cli/src/editor/bookmarks.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
 #include "../../cli/src/editor/history.h"
@@ -76,6 +77,7 @@
 #include "printform.h"
 #include "quick.h"
 #include "reader_bar.h"
+#include "reference_peek.h"
 #include "reviewview.h"
 #include "run.h"
 #include "runs.h"
@@ -104,7 +106,7 @@
 #define GUI_WINDOW_FUZZY_KEY "fuzzy-files"
 #define GUI_WINDOW_COLUMN_KEY "column-mode"
 #define GUI_WINDOW_SMOOTH_KEY "smooth-scroll"
-#define GUI_WINDOW_WHITESPACE_KEY "whitespace"
+#define GUI_WINDOW_WHITESPACE_KEY "render-whitespace"
 #define GUI_WINDOW_MARGIN_KEY "margin"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
 // the View menu's switches of the keys that follow the pointer and of the wheel's flick, as settings
@@ -114,6 +116,8 @@
 #define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
 // the View menu's switch of the lines of a comment alone, as a setting
 #define GUI_WINDOW_HIDE_COMMENTS_KEY "hide-comments"
+// the View menu's switch of the rows that a line wider than the editor takes, as a setting
+#define GUI_WINDOW_WORD_WRAP_KEY "word-wrap"
 // the View menu's switch of the colors of bracket pairs by their depth, as a setting
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the View menu's switch of the bar's tools, as a setting
@@ -130,8 +134,8 @@
 #define GUI_WINDOW_TOOL_DOCK_KEY "tool-dock."
 // The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
 // the setting that names the theme of each scheme
-#define GUI_WINDOW_SCHEME_KEY "scheme"
-#define GUI_WINDOW_SCHEME_SYSTEM_KEY "scheme-system"
+#define GUI_WINDOW_SCHEME_KEY "toggle-light-dark-themes"
+#define GUI_WINDOW_SCHEME_SYSTEM_KEY "auto-detect-color-scheme"
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
@@ -140,7 +144,7 @@
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting
-#define GUI_WINDOW_AUTOSAVE_AFTER_KEY "auto-save-after"
+#define GUI_WINDOW_AUTOSAVE_AFTER_KEY "auto-save-delay"
 #define GUI_WINDOW_FORMAT_ON_SAVE_KEY "format-on-save"
 #define GUI_WINDOW_TRIM_KEY "trim"
 #define GUI_WINDOW_FINAL_NEWLINE_KEY "final-newline"
@@ -260,6 +264,8 @@ void window_definitions_toggle(const GuiWindowCtx *args);
 int window_table_displayed(const GuiWindowCtx *args);
 float window_on_screen(const GuiWindowCtx *args);
 const char *window_displayed_key(const GuiWindowCtx *args);
+// whether the view over the editor is the diff view or the merge view, which step from change to change
+int window_work_compares(const GuiWindowCtx *args);
 void window_editor_frame_read(const GuiWindowCtx *args);
 const char *window_beside_key(const GuiWindowCtx *args);
 void window_beside_frame_read(const GuiWindowCtx *args);
@@ -354,6 +360,8 @@ int window_containers_is(const GuiWindowCtx *args);
 // a notice
 int window_containers_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
+// Toggle Bookmark and Bookmarks…, the command `name` run (window_runs.c). 1 where `name` is one of them
+int window_bookmarks_run(const GuiWindowCtx *args);
 // The notebook of a tab (window_notebook.c). First whether `name` is one of its commands, and the command run: 1
 // where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
 // notice. Then whether the tab under `key` has changes not saved. Then the model under `key` closed as its tab closes.
@@ -461,7 +469,7 @@ void window_rename_accepted(const GuiWindowCtx *args);
 int window_command_run(const GuiWindowCtx *args);
 int window_command_named(const char *command, const char *const *words, unsigned int count);
 void window_bar_tool_pressed(const GuiWindowCtx *args);
-int window_tool_key(const GuiWindowCtx *args);
+const char *window_command_keys(const GuiWindowCtx *args);
 void window_menu_chosen(const GuiWindowCtx *args);
 void window_quick_chosen(const GuiWindowCtx *args);
 int window_word_number(const GuiWindowCtx *args);

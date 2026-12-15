@@ -108,7 +108,7 @@ static void side_created(char *commit)
     cli_unity_file(s_root, "b.txt", "side\n");
     git_run_result(s_add);
     git_run_result(s_commit);
-    (void)command_run_result("branch-switch", s_main, 1u);
+    (void)command_run_result("branch-checkout", s_main, 1u);
     TEST_ASSERT_TRUE(command_run_result("cherry-pick", NULL, 0u));
     commit[0] = '\0';
     for (unsigned int at = 0u; (at + 1u < 64u) && (s_out[at] > ' '); at += 1u)
@@ -129,11 +129,13 @@ void tearDown(void)
 
 void test_gits_tests_and_transferred_settings_commands_run_at_the_terminal(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "push"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "branch-switch"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "branch-checkout"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "stash-drop"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "test-run"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "sync.undo"));
+    // the Changes and Testing panes' commands run in the window, in the pane
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "push"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "run-tests"));
 }
 
 void test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build(void)
@@ -159,11 +161,11 @@ void test_word_wrap_reports_it_runs_in_a_window(void)
     TEST_ASSERT_EQUAL_STRING("word-wrap runs in a window", s_err_buf);
 }
 
-void test_branch_switch_reports_it_needs_a_branch(void)
+void test_branch_checkout_reports_it_needs_a_branch(void)
 {
     repository_created("at_terminal_refused");
-    TEST_ASSERT_FALSE(command_run_result("branch-switch", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("branch-switch takes a branch", s_err_buf);
+    TEST_ASSERT_FALSE(command_run_result("branch-checkout", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("branch-checkout takes a branch", s_err_buf);
 }
 
 void test_a_new_branch_is_the_one_the_tree_is_on(void)
@@ -181,7 +183,7 @@ void test_a_branch_is_renamed(void)
     static const char *const s_rename[2] = {"made", "named"};
     repository_created("at_terminal_git");
     (void)command_run_result("new-branch", s_created, 1u);
-    (void)command_run_result("branch-switch", s_main, 1u);
+    (void)command_run_result("branch-checkout", s_main, 1u);
     (void)command_run_result("branch-rename", s_rename, 2u);
     TEST_ASSERT_TRUE(branches_contain("named"));
 }
@@ -192,7 +194,7 @@ void test_a_branch_is_deleted(void)
     static const char *const s_main[1] = {"main"};
     repository_created("at_terminal_git");
     (void)command_run_result("new-branch", s_created, 1u);
-    (void)command_run_result("branch-switch", s_main, 1u);
+    (void)command_run_result("branch-checkout", s_main, 1u);
     (void)command_run_result("branch-delete", s_created, 1u);
     TEST_ASSERT_FALSE(branches_contain("made"));
 }
@@ -223,7 +225,7 @@ void test_a_stash_is_listing(void)
     repository_created("at_terminal_stash");
     cli_unity_file(s_root, "a.txt", "two\n");
     (void)command_run_result("stash", s_append, 2u);
-    TEST_ASSERT_TRUE(command_run_result("stashes", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("view-stash", NULL, 0u));
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "stash@{0}", .cap = CLI_POOL_BYTES}));
 }
 
@@ -236,7 +238,7 @@ void test_a_stash_popped_restores_the_change_and_leaves_the_list(void)
     (void)command_run_result("stash", s_append, 2u);
     (void)command_run_result("stash-pop", s_stash, 1u);
     TEST_ASSERT_EQUAL_STRING("two\n", file_text(s_root, "a.txt"));
-    TEST_ASSERT_TRUE(command_run_result("stashes", NULL, 0u));
+    TEST_ASSERT_TRUE(command_run_result("view-stash", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_out);
 }
 

@@ -1,31 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// at_terminal.c: the window's menu commands run at the terminal. That is git's pushes and pulls, and the branches
-// listed, made, switched to, merged, rebased onto, renamed and deleted. A branch whose commits no other branch contains
-// goes only with --force, as the window confirms first. Also the stashes made, listed, applied, popped and dropped.
-// Then the commits of other branches that the open branch does not contain, listed, and one picked. Last, the tree's
-// tests run, and the settings sent, taken in, and the import undone
+// at_terminal.c: the window's menu commands run at the terminal. That is git's branches listed, made, switched to,
+// merged, rebased onto, renamed and deleted. A branch whose commits no other branch contains goes only with --force,
+// as the window confirms first. Also the stashes made, listed, applied, popped and dropped. Then the commits of other
+// branches that the open branch does not contain, listed, and one picked. Last, the tests that the words name run,
+// and the settings sent, taken in, and the import undone
 #include "at_terminal.h"
 #include "../builds/builds.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
 #include "../machine/state.h"
 #include "../messages/messages.h"
-#include "../tests/testing.h"
 #include "../text/text.h"
 #include "commands.h"
-
-// The files of the tree's tests as the call gathers a run of them, each once. That is their paths, each ended by a 0,
-// on a line grown to them up to the max that their bytes are. Also the last path put, and how many the call put
-typedef struct
-{
-    PlatformText line;
-    char last[CLI_PATH_MAX_LEN];
-    unsigned int count;
-} CliTerminalFiles;
-// the max files of tests that one run of the tree's tests gets, and the max bytes of their paths
-#define CLI_AT_TERMINAL_FILES 65536u
-#define CLI_AT_TERMINAL_FILES_TEXT (1u << 22u)
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)
 {
@@ -43,8 +30,6 @@ typedef struct
     char *home;
     const char *root;
     VerbaLinea *out;
-    CliTerminalFiles *found;
-    int cover;
 } AtTerminalCtx;
 // the first word, NULL with what the command takes given where the caller gives none
 EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
@@ -209,57 +194,6 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
     return 0;
 }
 
-// a file of tests put among the files, after the last where it is not that one, up to the max files and their bytes
-static void at_terminal_test_file(const CliTestEachCfg *args)
-{
-    CliTerminalFiles *const found = args->context;
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->test->file, .cap = CLI_POOL_BYTES}) + 1u;
-    if (((found->count > 0u) &&
-         (cellul.eq(&(CatenaFinitaCfg){.src = found->last, .other = args->test->file, .cap = CLI_POOL_BYTES}))) ||
-        (found->count == CLI_AT_TERMINAL_FILES) ||
-        (platform_text_size(&found->line) + size > CLI_AT_TERMINAL_FILES_TEXT))
-    {
-        return;
-    }
-    mmgr_line_put_n(&found->line.line, args->test->file, size);
-    found->last[0] = '\0';
-    if (size <= sizeof(found->last))
-    {
-        memor.cpy(&(MemoriaCfg){.dst = found->last, .src = args->test->file, .bytes = size});
-    }
-    found->count += 1u;
-}
-
-// the tree's tests run over the files that `found` gathered. Their paths go in a cell of their count, given back once
-// the run ends
-EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
-{
-    const char *root = args->root;
-    int cover = args->cover;
-    VerbaLinea *out = args->out;
-    VerbaLinea *err_msg = args->err_msg;
-    const char *const joined = args->found->line.cell;
-    const char **const files =
-        mmgr_line_ok(&args->found->line.line)
-            ? g_platform_guard->temporary_buf_alloc((args->found->count + 1ULL) * sizeof(const char *), g_cli_git_owner)
-            : NULL;
-    if (files == NULL)
-    {
-        mmgr_line_put(err_msg, cli_message("at-terminal.not-enough-memory-test"));
-        return 0;
-    }
-    unsigned long long at = 0ULL;
-    for (unsigned int one = 0u; one < args->found->count; one += 1u)
-    {
-        files[one] = joined + at;
-        at += cellul.len(&(CatenaFinitaCfg){.src = joined + at, .cap = CLI_POOL_BYTES}) + 1u;
-    }
-    const int good = EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = files,
-                                .count = args->found->count, .cover = cover, .out = out, .err_msg = err_msg);
-    g_platform_guard->buf_release(files, g_cli_git_owner);
-    return good;
-}
-
 // The update of every snapshot dependency of the tree's build, Maven's or Gradle's. It runs in the build's folder, and
 // its output goes to the terminal as it comes. 1 where it ended with 0, else 0 with why given
 EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
@@ -299,18 +233,17 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
 
 // The commands of the terminal that act in the tree: its git, its snapshots and its tests. The settings' sync acts in
 // orior's own folder
-static const char *const s_at_terminal_of_tree[20] = {
-    "push",          "pull",         "branches",      "new-branch",
-    "branch-switch", "branch-merge", "branch-rebase", "branch-rename",
-    "branch-delete", "stash",        "stashes",       "stash-apply",
-    "stash-pop",     "stash-drop",   "cherry-pick",   "update-snapshots",
-    "run-tests",     "cover-tests",  "test-run",      "test-cover"};
+#define AT_TERMINAL_OF_TREE 16u
+static const char *const s_at_terminal_of_tree[AT_TERMINAL_OF_TREE] = {
+    "branches", "new-branch", "branch-checkout", "branch-merge", "branch-rebase", "branch-rename", "branch-delete",
+    "stash",    "view-stash", "stash-apply",     "stash-pop",    "stash-drop",    "cherry-pick",   "update-snapshots",
+    "test-run", "test-cover"};
 
 // 1 where `command` is one of s_at_terminal_of_tree
 EMBED_INLINE int at_terminal_of_tree(const AtTerminalCtx *args)
 {
     int of_tree = 0;
-    for (unsigned int at = 0u; (at < 20u) && !of_tree; at += 1u)
+    for (unsigned int at = 0u; (at < AT_TERMINAL_OF_TREE) && !of_tree; at += 1u)
     {
         of_tree = cellul.eq(
             &(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = CLI_POOL_BYTES});
@@ -341,23 +274,15 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     }
     (void)mmgr_line_finish(&words);
     const char *name = NULL;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "push", .cap = CLI_POOL_BYTES}))
-    {
-        return EMBED_CALL(cli_git_root_out_count_err_msg.push, CliGitRootOutCountErrMsgCfg, .root = root, .out = out,
-                          .err_msg = err_msg);
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "pull", .cap = CLI_POOL_BYTES}))
-    {
-        return EMBED_CALL(cli_git_root_out_count_err_msg.pull, CliGitRootOutCountErrMsgCfg, .root = root, .out = out,
-                          .err_msg = err_msg);
-    }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branches", .cap = CLI_POOL_BYTES}))
     {
         EMBED_CALL(at_terminal_branches, AtTerminalCtx, .root = root, .out = out);
         return 1;
     }
-    static const char *const s_acts[4][2] = {
-        {"new-branch", "create"}, {"branch-switch", "switch"}, {"branch-merge", "merge"}, {"branch-rebase", "rebase"}};
+    static const char *const s_acts[4][2] = {{"new-branch", "create"},
+                                             {"branch-checkout", "switch"},
+                                             {"branch-merge", "merge"},
+                                             {"branch-rebase", "rebase"}};
     for (unsigned int act = 0u; act < 4u; act += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_acts[act][0], .cap = CLI_POOL_BYTES}))
@@ -394,7 +319,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         return EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg, .root = root, .act = "push",
                           .name_read = "", .message = s_words, .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "stashes", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "view-stash", .cap = CLI_POOL_BYTES}))
     {
         EMBED_CALL(at_terminal_stashes, AtTerminalCtx, .root = root, .out = out);
         return 1;
@@ -426,24 +351,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     {
         return EMBED_CALL(at_terminal_snapshots, AtTerminalCtx, .root = root, .out = out, .err_msg = err_msg);
     }
-    const int cover =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "cover-tests", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = CLI_POOL_BYTES}));
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "run-tests", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "cover-tests", .cap = CLI_POOL_BYTES})))
-    {
-        static CliTerminalFiles s_found;
-        platform_text_begun(&s_found.line, CLI_AT_TERMINAL_FILES_TEXT + 1ULL, platform_place_g_cli_git_owner,
-                            PLATFORM_TIER_TEMPORARY);
-        s_found.last[0] = '\0';
-        s_found.count = 0u;
-        EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = root, .each = at_terminal_test_file,
-                   .context = &s_found);
-        const int good = EMBED_CALL(at_terminal_files_run, AtTerminalCtx, .root = root, .found = &s_found,
-                                    .cover = cover, .out = out, .err_msg = err_msg);
-        platform_text_ended(&s_found.line);
-        return good;
-    }
+    const int cover = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = CLI_POOL_BYTES});
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-run", .cap = CLI_POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = CLI_POOL_BYTES})))
     {

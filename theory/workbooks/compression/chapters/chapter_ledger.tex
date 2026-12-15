@@ -133,3 +133,778 @@ bent fits & 44b6\_\allowbreak{}12dfb391, 53f95252 & intercepts −11.74 and 21.0
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{2026-12-11}{2026-12-11}}
+
+\section{\texorpdfstring{The context coder kcr against outside codecs, on frame differences}{The context coder kcr against outside codecs, on frame differences}}
+
+The coder is \texttt{includes/\allowbreak{}codecs/\allowbreak{}kcr}. It codes the coefficients of the tower in contexts of their coded neighbors and their parent. Or it predicts each sample from its coded neighbors and codes the residual. A frame takes the shorter of the two, and one byte says which. The samples are luma frames that a video decoder wrote. Thus the differences carry the block structure of that video codec, and they are no sensor's noise.
+
+Each set is 33 frames and their 32 differences, frame t + 1 less frame t. Each codec reads the same differences, offset by 2\textasciicircum{}b into b + 1 bits. Each codec ran on one thread of a Raspberry Pi 5, and no other job ran at the time. The decoder of each codec read each output back, and each matched its input byte for byte.
+
+MB/s is the input's bytes, two a sample, over the wall time, on the nature film. Peak MB is the largest resident set of one encode on the nature film. The scripts are scratch, and they are not in the tree.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2263\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1303\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1283\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1659\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1195\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1195\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1102\linewidth-2\tabcolsep\relax}}
+\toprule
+codec & nature film, 1920 × 1080, 8 bits & drama, 1920 × 1080, 10 bits & animation, 640 × 360, 8 bits & encode MB/s & decode MB/s & peak MB \\
+\midrule
+\endhead
+the engine's Rice code, on the host & 3.1241 & 4.8382 & 2.1884 &  &  &  \\
+kcr, three token models mixed & 2.3134 & 4.3308 & 0.5631 & 6.6 & 11.1 & 18.2 \\
+kcr, one token model & 2.3229 & 4.3470 & 0.5686 & 9.9 & 15.7 & 18.2 \\
+JPEG XL lossless, effort 7 & 2.2672 & 4.3172 & 0.5996 & 2.0 & 16.4 & 325.5 \\
+JPEG XL lossless, effort 9 & 2.2524 & 4.2913 & 0.5936 & 0.6 & 16.4 & 325.5 \\
+HTJ2K, OpenJPH, 5 levels, reversible & 2.7920 & 4.7745 & 0.7819 & 68.4 & 104.3 & 6.6 \\
+FFV1 level 1, range coder, a key frame each 32 & 2.4165 & 4.4939 & 0.6945 & 58.0 & 50.9 & 471.8 \\
+FFV1 level 1, each frame a key frame & 2.4367 & 4.5397 & 0.7707 & 57.3 & 50.7 & 471.7 \\
+zstd --ultra -22 --long=27 & 3.4382 & 6.5588 & 0.9140 & 0.7 & 380.5 & 867.1 \\
+\bottomrule
+\end{longtable}
+}
+
+Bits a pixel, but the last three columns.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2719\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2257\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2800\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2224\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against the engine's Rice code & the three sets & 26\%, 10\% and 74\% fewer bits & measured: most of the coder's share of the gap is the Rice code's; F2 is not measured \\
+kcr against JPEG XL lossless, effort 9 & the two sets of 1920 × 1080 & 2.7\% and 0.9\% more bits; 11.8 and 8.8 times the encode speed; 0.68 and 0.59 times the decode speed & measured: JPEG XL stays ahead on size \\
+kcr against JPEG XL lossless, effort 7 & the same & 2.0\% and 0.3\% more bits; 3.4 and 3.1 times the encode speed & measured \\
+the tower against the predictor & each frame of the three sets & the predictor is shorter on each frame of the nature film and the animation, and the tower on each frame of the drama & measured: the tower takes the frames of the widest noise \\
+each floor of the tower on the animation & 32 differences & 0.626 bits a pixel with no floor, 0.711 with every floor & refuted for flat frames: each floor costs bits there \\
+the mix of three token models & the first 8 differences of each 1080p set; the encode time on the two whole sets & 0.34\% fewer bits on each; 1.50 and 1.60 times the encode time & measured \\
+seven subpredictors where four were & the same & 0.05\% to 0.14\% fewer bits & measured \\
+the weighted predictor's expected error as the context & the same & 0.06\% fewer bits on the nature film, 0.16\% more on the drama & refuted \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The same codecs on photographs}{The same codecs on photographs}}
+
+The gray sets of imagecompression.info/test\_\allowbreak{}images: 15 photographs at 8 bits, 15 at 16 bits and 12 at 16 bits linear, from 3 to 39 megapixels, no differences. Each codec ran as above, on one image at a time.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1088\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1167\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1207\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1181\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1132\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1160\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1039\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1067\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0960\linewidth-2\tabcolsep\relax}}
+\toprule
+set & kcr, mixed & JPEG XL effort 7 & FFV1 level 1 & HTJ2K & zstd -19 & kcr encode MB/s & JPEG XL encode MB/s & kcr peak MB \\
+\midrule
+\endhead
+8 bits & 3.2854 & 3.2319 & 3.2539 & 3.7564 & 4.4292 & 2.7 & 1.4 & 316.2 \\
+16 bits & 10.8936 & 10.9086 & 11.5328 & 11.6549 & 14.1781 & 2.0 & 1.9 & 353.2 \\
+16 bits, linear & 9.1291 & 9.2610 & 9.5667 & 9.8698 & 12.3385 & 2.4 & 1.3 & 345.2 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2095\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2008\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3026\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2871\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against JPEG XL lossless, effort 7, on photographs & the three gray sets & 1.7\% more bits at 8 bits, 0.1\% fewer at 16 bits, 1.4\% fewer at 16 bits linear & measured: the contexts of kcr fit differences and wide samples, and not 8-bit photographs \\
+the build that the 16-bit rows come from & 9 of the 27 photographs at 16 bits & the measured build divided by zero in its weighted predictor on these 9, where every subpredictor's error passed 2\textasciicircum{}15 (UBSan, kcr.c line 899); aarch64 gave 0 and each stream still read back & measured: the 16-bit kcr rows are from the build that the tree holds, which weighs the subpredictors alike there; each other stream of either build is the same byte for byte \\
+the peak memory of kcr & the largest photograph, 7216 × 5412 & 353 MB, about 9 bytes a pixel: the samples, the tower's copy and the two coded outputs & measured: a coder of rows, with no copy of the frame, is not built \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{F2 and F3 on the frame differences, against the Rice code and kcr}{F2 and F3 on the frame differences, against the Rice code and kcr}}
+
+The samples are the same three sets of 32 differences. Each difference is one lattice, lifted as kcr lifts it. The tool takes each bound per difference and adds them. F2 groups the coefficients by floor and by subband, as C0 counts them. F3 groups the values that kcr codes by the context of its first token model.
+
+The tool records each value from the coder itself. Thus the contexts are the shipped ones. “+ counts” adds the bits that state each group's counts, over the values between the group's least and greatest. The log-factorials come from lgammal in quad precision. Thus each bound is within a small part of a bit of the exact integer's length. C0's exact method is still not built.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3856\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1960\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1923\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2262\linewidth-2\tabcolsep\relax}}
+\toprule
+bits a pixel & nature film & drama & animation \\
+\midrule
+\endhead
+H0 of each difference, summed & 4.4707 & 7.1285 & 1.0744 \\
+the Rice code: block 64, escape 24, as the engine has it & 3.1085 & 4.8225 & 2.1725 \\
+the Rice code, the same, each floor's subbands in order & 3.1032 & 4.8233 & 2.1662 \\
+the Rice code at the best of 30 blocks and escapes & 3.1055 (64, 32) & 4.7928 (32, 32) & 1.9991 (16, 32) \\
+F2 by floor & 3.1063 & 4.9951 & 1.0121 \\
+F2 by floor, + counts & 3.1143 & 5.0144 & 1.0545 \\
+F2 by subband & 3.0884 & 4.9568 & 0.9977 \\
+F2 by subband, + counts & 3.1045 & 4.9941 & 1.0809 \\
+kcr, the tower path & 2.4685 & 4.3307 & 0.6847 \\
+F3 in the tower path's first contexts & 2.4522 & 4.3129 & 0.5825 \\
+the same, + counts & 2.5114 & 4.4070 & 0.7282 \\
+kcr, the plane path & 2.3133 & 4.3753 & 0.5625 \\
+F3 in the plane path's first contexts & 2.3123 & 4.3270 & 0.5216 \\
+the same, + counts & 2.3343 & 4.3609 & 0.5984 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2042\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1942\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2787\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3229\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the Rice code against F2 & the three sets & at F2 on the nature film, 3.5\% under F2 by floor on the drama, twice F2 on the animation & measured: on frames with motion, the Rice code is at its class's bound; its own share of the gap is small there \\
+the Rice code's block and escape & 30 settings, the three sets & the best saves 0.1\%, 0.6\% and 8.0\% against 64 and 24 & measured: the constants of the audit are near their best on the 1080p sets; a block of 16 helps the frames of zeros \\
+kcr against F3 in its own contexts & the three sets & each path is under F3 + counts, and within 0.04\% to 1.1\% of F3 on the 1080p sets & measured: kcr's adaptive code is at its contexts' bound; more bits come off only from contexts that know more \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{Contexts that know more, priced before any coder change}{Contexts that know more, priced before any coder change}}
+
+Each candidate key groups the residuals that kcr's plane path codes, and its price is F3 + counts. The tool records each residual and each context from the shipped coder, and a record's index is its pixel. A key that knows more pays for it in counts. Thus a key helps only where its price is under the coder's own key's.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4117\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1880\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1829\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2174\linewidth-2\tabcolsep\relax}}
+\toprule
+key, against the coder's own (class × bucket) & nature film & drama & animation \\
+\midrule
+\endhead
+the coder's own, F3 + counts & 2.3343 & 4.3609 & 0.5984 \\
+bucket × the lengths of the west and north residuals & +1.52\% & +0.81\% & +2.62\% \\
+× on the grid of 8 pixels & +0.12\% & +0.11\% & +0.56\% \\
+× the length of the residual at the same pixel in the difference before & −1.21\% & −0.13\% & −1.78\% \\
+× the sign of the prediction & −0.19\% & +0.17\% & −0.32\% \\
+× the grid × the residual before & −0.96\% & +0.17\% & −1.70\% \\
+× the place in the block of 8 × 8 (64 places) & +2.75\% & +2.96\% & −9.19\% \\
+the bucket alone & +1.09\% & +0.04\% & +0.36\% \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2319\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1695\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2472\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3514\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the place in the block of 8 × 8 & the three sets & −9.19\% on the animation, +2.75\% and +2.96\% on the 1080p sets & refuted as a key for decoded video: the gain is the animation's own pattern, and it costs bits on the others \\
+the residual before, at the same pixel & the three sets & −1.21\%, −0.13\% and −1.78\% & measured: the one key that helps on each set; it is not in the coder \\
+keys from the coder's own neighbors & the three sets & none takes more than 1.8\% & measured: the 2.7\% to JPEG XL on the nature film needs a better predictor or splits that each frame learns, and no key of this list \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{JPEG XL's predictor in kcr}{JPEG XL's predictor in kcr}}
+
+kcr's plane path takes JPEG XL's self-correcting predictor, libjxl's algorithm and lossless16 constants in exact integers. Each frame takes the shortest of three coders: the tower, kcr's weighted predictor and JPEG XL's predictor. The stream also gives each frame the residuals of the frame before, where the plane path coded that frame. Thus the stream's frames each need the frame before them, as FFV1's frames with a key frame each 32 do.
+
+The harness, the inputs and the other codecs' rows are those of the first table of this date. Each output read back byte for byte. The build is the tree's commit 0520a3e34.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2368\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1266\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1532\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1139\linewidth-2\tabcolsep\relax}}
+\toprule
+bits a pixel & nature film & drama & animation & encode MB/s & decode MB/s & peak MB \\
+\midrule
+\endhead
+kcr, the stream, mixed & 2.2429 & 4.2764 & 0.5613 & 3.6 & 8.6 & 170.1 \\
+kcr, each frame alone, mixed & 2.2591 & 4.2955 & 0.5631 & 3.6 & 8.5 & 35.7 \\
+kcr, each frame alone, one token model & 2.2684 & 4.3063 & 0.5686 & 4.8 & 10.9 & 35.7 \\
+kcr before this predictor, each frame alone, mixed & 2.3134 & 4.3308 & 0.5631 & 6.6 & 11.1 & 18.2 \\
+JPEG XL lossless, effort 9 & 2.2524 & 4.2913 & 0.5936 & 0.6 & 16.4 & 325.5 \\
+JPEG XL lossless, effort 7 & 2.2672 & 4.3172 & 0.5996 & 2.0 & 16.4 & 325.5 \\
+\bottomrule
+\end{longtable}
+}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2605\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1405\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1562\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1517\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1481\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1431\linewidth-2\tabcolsep\relax}}
+\toprule
+photographs, bits a pixel & 8 bits & 16 bits & 16 bits, linear & kcr encode MB/s, 8 bits & kcr peak MB \\
+\midrule
+\endhead
+kcr, mixed & 3.2337 & 10.8664 & 9.1190 & 1.5 & 758.2 \\
+kcr, one token model & 3.2483 & 10.8518 & 9.1085 & 2.2 & 757.8 \\
+JPEG XL lossless, effort 7 & 3.2319 & 10.9086 & 9.2610 & 1.4 & 380.4 \\
+FFV1 level 1 & 3.2539 & 11.5328 & 9.5667 & 11.9 & 2229.9 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2265\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2017\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2826\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2892\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+JPEG XL's predictor in kcr, each frame alone & the three sets & 0.30\% and 0.10\% more bits than JPEG XL effort 9 on the 1080p sets, 5.1\% fewer on the animation; 6 times its encode speed and half its decode speed & measured: the predictor took most of the gap; JPEG XL stays ahead by a small part of a percent on frames alone \\
+the residual of the frame before, in the stream & the three sets & 0.42\%, 0.35\% and 5.4\% fewer bits than JPEG XL effort 9 & measured: kcr is ahead of every codec of the table on the frame differences, with each frame then needing the one before \\
+kcr against JPEG XL effort 7 on photographs & the three gray sets & 0.06\% more bits at 8 bits, 0.39\% fewer at 16 bits, 1.5\% fewer at 16 bits linear & measured: the 8-bit gap of 1.7\% is gone; one token model codes the 16-bit sets shorter than three \\
+the cost of the three coders & the nature film and the photographs & the encode speed falls from 6.6 to 3.6 MB/s, and the peak memory doubles, to 758 MB on the largest photograph & measured: each candidate keeps its whole output; a coder that keeps only the shortest so far is not built \\
+a coder that keeps only the shortest output so far, and a stream that reads one frame at a time & the three sets and the three gray sets, the same harness & each output the same byte for byte; the peak falls to 19.2 MB a 1080p frame and 46.6 MB a stream encode, against JPEG XL's 325.5 MB; on photographs to 332.8, 407.2 and 391.8 MB, against JPEG XL's 226.3, 364.4 and 380.4 MB & measured: kcr's memory is a small part of JPEG XL's on frames; on large photographs the samples as ints and the tower's copy hold it above JPEG XL's \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{A microscope's frames: Fluo-N2DL-HeLa}{A microscope's frames: Fluo-N2DL-HeLa}}
+
+The samples are the Cell Tracking Challenge's training set Fluo-N2DL-HeLa, sequence 01, frames 0 to 32: HeLa nuclei under a fluorescence microscope, 1100 × 700, 16 bits a sample. The samples run from 32995 to about 36800. The differences reach 3813, and the harness codes them at 12 bits. These are a sensor's frames, with its shot noise in them, and no video codec touched them. The harness, the settings and the read back are those of the first table of this date.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3318\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1731\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1685\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1581\linewidth-2\tabcolsep\relax}}
+\toprule
+the differences, bits a pixel & bits a pixel & encode MB/s & decode MB/s & peak MB \\
+\midrule
+\endhead
+kcr, each frame alone & 5.5834 & 2.1 & 7.2 & 8.7 \\
+kcr, the stream & 5.5832 & 2.2 & 7.3 & 16.1 \\
+FFV1 level 1, a key frame each 32 & 5.6716 & 27.6 & 23.9 & 205.2 \\
+JPEG XL lossless, effort 9 & 5.6747 & 0.6 & 14.5 & 43.4 \\
+JPEG XL lossless, effort 7 & 5.7120 & 1.7 & 14.2 & 39.5 \\
+FFV1 level 1, each frame a key frame & 5.7540 & 28.0 & 23.4 & 205.2 \\
+the engine's Rice code & 5.8549 &  &  &  \\
+HTJ2K & 6.1708 & 51.9 & 78.0 & 6.2 \\
+zstd --ultra -22 --long=27 & 6.8048 & 0.7 & 217.7 & 744.0 \\
+\bottomrule
+\end{longtable}
+}
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6969\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3031\linewidth-2\tabcolsep\relax}}
+\toprule
+the frames themselves, 1 to 32, bits a pixel & bits a pixel \\
+\midrule
+\endhead
+kcr, each frame alone & 5.0944 \\
+kcr, the stream, each frame with the frame before as the plane path's reference & 5.0943 \\
+JPEG XL lossless, effort 7 & 5.1918 \\
+FFV1 level 1, each frame a key frame & 5.2493 \\
+HTJ2K & 5.6591 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2341\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2094\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2609\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2955\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against every codec of the table, on the differences & the 32 differences & 1.6\% under FFV1 and JPEG XL effort 9, 2.3\% under effort 7, 4.6\% under the Rice code & measured: on a sensor's frames kcr is the shortest; the tower path codes each frame \\
+the noise floor of the differences, F4 by C5, C7 and C8 & the 32 differences, every pixel, 64 bins of level & 5.2144 bits a pixel; the noise is σ² of the x neighbor's difference, a robust spread, per bin & measured, an estimate: kcr is 0.37 bits a pixel above it, 7\% \\
+the frames themselves against their differences & the 32 frames & 5.0944 bits a pixel against 5.5834, 8.8\% fewer; under the differences' own F4 & measured: a difference doubles the noise (C3), as row 4 of the synthetic test says; on a sensor's frames the frames code shorter than their differences \\
+the noise floor of the frames & the same & about 4.71 bits a pixel, half a bit under the differences', since a frame holds σ² and a difference 2σ² & an estimate: kcr is 0.38 bits a pixel above it, 8\% \\
+the tower's floors on the differences & the 32 differences & 1 floor 5.5644, 2 floors 5.5650, 3 floors 5.5739, every floor 5.5832 & measured: noise takes no gain from the deep floors; kcr\_\allowbreak{}tower\_\allowbreak{}limit and the coder tower1 are built from this \\
+the frame before, through the plane path's reference & the frames & the plane path from 5.3174 to 5.2655 with a 3 × 3 mean of the reference; the tower path stays at 5.0944 and codes each frame & measured: the reference helps the plane path, and the tower path is shorter on these frames still \\
+the frame before, through the tower's coarse floors & the frames, the split at each floor from 0 to 6 & the best, from floor 4, 5.0916 against 5.0942 & refuted: the coarse floors of a cell that moves hold little that the frame before knows \\
+the signal level as a context of the tower path, priced as F3 + counts & the frames, 8 bins of level & 0.17\% fewer bits & refuted as a gain worth its tables: the bucket of the neighbors already follows the noise of each level \\
+a second estimate of each probability after the mix, 33 bins a context & the animation and the first 8 differences of each 1080p set & +0.02\%, +0.09\% and −0.14\% & refuted: the mix is already near its contexts' bound \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The tower's wavelet}{The tower's wavelet}}
+
+The tower path lifted by four integer wavelets, each written as lifting steps in the form of the engine's TowerLiftingStep. The 5/3 written as steps gives the built-in 5/3's coefficients value for value. The tower path of kcr alone codes each set, each frame or photograph alone, and each reads back sample for sample.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2721\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1727\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1330\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1563\linewidth-2\tabcolsep\relax}}
+\toprule
+tower path, bits a pixel & 5/3 & Haar, the S transform & 9/7-M & 13/7 & the best against the 5/3 \\
+\midrule
+\endhead
+HeLa, the frames & 5.0942 & 5.3125 & 5.0682 & 5.0576 & −0.72\% \\
+HeLa, the differences & 5.5832 & 5.7834 & 5.5591 & 5.5475 & −0.64\% \\
+the nature film, the first 8 differences & 2.2170 & 2.4546 & 2.1752 & 2.1779 & −1.89\% \\
+the drama, the first 8 differences & 3.9841 & 4.3909 & 3.8803 & 3.8835 & −2.61\% \\
+the gray photographs at 8 bits & 3.3487 & 3.6814 & 3.2907 & 3.2743 & −2.22\% \\
+the gray photographs at 16 bits, linear & 9.1981 & 9.5457 & 9.1891 & 9.1917 & −0.10\% \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2337\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1598\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3936\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+a four-tap prediction in place of the 5/3's two taps & the six sets & 9/7-M or 13/7 is shorter on each, by 0.1\% to 2.6\% & measured: kcr\_\allowbreak{}tower\_\allowbreak{}ruleset gives both; on the drama's differences the tower with 9/7-M is 1.4\% under kcr's plane path with JPEG XL's predictor \\
+Haar, the S transform & the six sets & 3.6\% to 10.7\% more bits than the 5/3 & refuted: the shortest filter loses on noise and on structure alike \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{kcr with the four-tap wavelets in its choice}{kcr with the four-tap wavelets in its choice}}
+
+bench\_\allowbreak{}kcr's select now takes the shortest of four coders a frame: the tower with 9/7-M, the tower with 13/7, kcr's weighted predictor and JPEG XL's predictor. The stream also gives the plane path the frame before as its reference. The harness, the inputs and the other codecs' rows are those of the tables above. Each output reads back byte for byte. The build is the tree's commit b39239d54.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2747\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1631\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1437\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1965\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2219\linewidth-2\tabcolsep\relax}}
+\toprule
+bits a pixel & kcr, each frame alone & kcr, the stream & the same before the wavelets, each frame alone & JPEG XL, the reference row \\
+\midrule
+\endhead
+the nature film, differences & 2.2591 & 2.2429 & 2.2591 & effort 9: 2.2524 \\
+the drama, differences & 4.2016 & 4.2015 & 4.2955 & effort 9: 4.2913 \\
+the animation, differences & 0.5631 & 0.5634 & 0.5631 & effort 9: 0.5936 \\
+HeLa, differences & 5.5476 & 5.5475 & 5.5834 & effort 9: 5.6747 \\
+HeLa, the frames themselves & 5.0578 &  & 5.0944 & effort 7: 5.1918 \\
+gray photographs, 8 bits & 3.1981 &  & 3.2337 & effort 7: 3.2319 \\
+gray photographs, 16 bits & 10.7446 &  & 10.8664 & effort 7: 10.9086 \\
+gray photographs, 16 bits, linear & 9.1002 &  & 9.1190 & effort 7: 9.2610 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2251\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1650\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3264\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2835\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr with the four-tap wavelets, each frame alone & the eight sets & under JPEG XL on each but the nature film: 2.1\% on the drama, 2.2\% on HeLa's differences, 2.6\% on HeLa's frames, 1.0\% to 1.7\% on the photographs; the nature film stays 0.30\% over effort 9 & measured: the 8-bit photographs, 0.06\% over JPEG XL before, are now 1.0\% under \\
+the cost of four coders with four taps & the same & the encode falls to 1.6 MB/s on the drama and 0.8 to 1.0 MB/s on the photographs, against JPEG XL effort 7's 1.4 to 1.9 MB/s there; with one token model 2.5 and 1.4 to 1.7 MB/s & measured: on photographs kcr now encodes slower than JPEG XL effort 7 \\
+the frame before as the plane path's reference, in the stream & the animation & 0.5634 bits a pixel against 0.5613 with the residuals alone & refuted on this set: the weighted predictor with the reference takes the frames there and codes them 0.4\% longer \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{2026-12-12}{2026-12-12}}
+
+\section{\texorpdfstring{The exact counts of HeLa, C0}{The exact counts of HeLa, C0}}
+
+The program is the engine's exact\_\allowbreak{}counts, with F2 by level on the 5/3. It takes each bound as the bit length of n! / prod c\_\allowbreak{}v! less 1, in exact integers.
+
+Each frame of 1 to 91 of each sequence is its own group for F1. Each decomposition level of the engine's lifting transform, the 5/3, is its own group for F2, the root among them. Each group's counts cost C(n + K − 1, K − 1) more. K is the count of values from its least to its greatest. Each count is in bits.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1987\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2052\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1889\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2183\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1889\linewidth-2\tabcolsep\relax}}
+\toprule
+bits, frames 1 to 91 & F1 & F1 counts & F2 by level & F2 counts \\
+\midrule
+\endhead
+sequence 01 & 459,345,216 & 2,827,422 & 374,892,321 & 5,413,938 \\
+sequence 02 & 550,060,404 & 3,163,018 & 420,140,782 & 6,105,668 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1924\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2414\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2532\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3130\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+F1 and F2 in exact integers & the 182 frames, 70,070,000 pixels a sequence & F2 is 84,452,895 and 129,919,622 bits under F1 & measured: the first exact counts of C0; the lifting transform takes that much as a coder that sees each level with no order \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The photon transfer curve of HeLa as exact sums}{The photon transfer curve of HeLa as exact sums}}
+
+The program is exact\_\allowbreak{}counts transfer of commit 17349515f, on frames 0 to 91 of each sequence. Each pixel adds its difference d = b − a, between a frame and the frame before, to the sums of its level, a + b. Each pixel and its x neighbor add e = d − d\_\allowbreak{}x to the sums of their level, the sum of their four samples (C5). Each level keeps its pairs, the sum and the sum of squares, each an exact integer. The table gives the totals over the levels.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1867\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1374\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1922\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1969\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2868\linewidth-2\tabcolsep\relax}}
+\toprule
+exact sums & levels & pairs & sum & sum of squares \\
+\midrule
+\endhead
+sequence 01, d & 6,623 & 70,070,000 & 49,939,250 & 441,681,378,390 \\
+sequence 01, e & 12,288 & 70,006,300 & −12,703 & 42,285,220,139 \\
+sequence 02, d & 7,694 & 70,070,000 & 133,488,536 & 1,863,858,302,558 \\
+sequence 02, e & 15,150 & 70,006,300 & −23,493 & 144,317,063,735 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2285\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1710\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3037\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2968\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the photon transfer curve as exact sums, a level each & 91 pairs of frames a sequence & 6,623 and 7,694 exact levels in time, 12,288 and 15,150 for the neighbors, with no level shared and no fraction & measured: step 2 of the order of work, the input of each category's functional \\
+the neighbor's squares against the time's & the same & 10 times the sum of the squares of e is under the sum of the squares of d in each sequence, where noise alone gives e twice the squares of d & measured: most of what the frame differences hold is common to a pixel and its neighbor; the neighbor's difference removes it (C5) \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{C0 of HeLa by pixel level}{C0 of HeLa by pixel level}}
+
+The program is exact\_\allowbreak{}counts fifth, now named bylevel, on frames 1 to 91 of each sequence. A pixel's level is the exact sum of its samples over those frames, with no class of levels. The samples of all the pixels of one level make one group. C0 by pixel level is the sum of C0 over the groups, with each group's counts. The model is the levels of the pixels: one group over the pixels in raster order, paid once for the 91 frames (C2). Each count is in bits.
+
+This is not F5. F5 is the code length under the category functionals, and the tree holds no functional (the table's order of work, step 3). The grouping by pixel level takes no functional.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1390\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1021\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1649\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1593\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1445\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1182\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1720\linewidth-2\tabcolsep\relax}}
+\toprule
+bits, frames 1 to 91 & levels & C0 by pixel level & its counts & model & model counts & F2 by level, the same frames \\
+\midrule
+\endhead
+sequence 01 & 44,402 & 392,135,909 & 63,168,222 & 9,940,424 & 636,540 & 374,892,321 \\
+sequence 02 & 66,020 & 456,526,478 & 146,661,134 & 11,467,681 & 561,636 & 420,140,782 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1958\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1531\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3068\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3442\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+C0 with each pixel's level as the sum of its samples & the 182 frames & 17,243,588 and 36,385,696 bits over F2 by level, before its counts and the model & measured: a level of one pixel over time holds the fixed pattern and the shot level, and none of the structure of the cells that move; the lifting transform takes that structure, and C0 by this level does not \\
+its counts against F2's & the same & 63,168,222 and 146,661,134 bits over 44,402 and 66,020 levels, against 5,413,938 and 6,105,668 over F2's levels & measured: each level states its own counts, and a group of few pixels pays for its span \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The enumerative code of HeLa, by level}{The enumerative code of HeLa, by level}}
+
+The program is exact\_\allowbreak{}counts code of commit 69f4e3aa3, on frames 1 to 91 of each sequence. Each decomposition level of the 5/3 is one group. A group writes its least value and its span in 64 bits. Then it writes its counts as the rank of their stars and bars, and its arrangement as a rank (C0, C13). Each rank takes exactly the bits of its count.
+
+The program decodes each frame from its bytes and lowers it against its samples. Each count is in bits, but the file's.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2069\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1968\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1535\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2196\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 1 to 91 & ranks & counts & heads & file, bytes \\
+\midrule
+\endhead
+sequence 01 & 374,892,321 & 5,413,938 & 69,888 & 47,547,058 \\
+sequence 02 & 420,140,782 & 6,105,668 & 69,888 & 53,289,585 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2323\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1693\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2874\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3110\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the enumerative code by level & the 182 frames & the ranks take F2 by level to the bit, and the counts F2's counts to the bit; each frame reads back sample for sample & proved: the coder reaches C0's count exactly, with no rounding; a frame of 770,000 samples takes about 120 s \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The row, column and plane sums of HeLa (C18)}{The row, column and plane sums of HeLa (C18)}}
+
+The program is exact\_\allowbreak{}counts transfer, on the 91 frame pairs of frames 0 to 91 of each sequence. Every pixel of a frame pair is a member, with no static set chosen. Thus the structure of the cells is in the sums. Each pair adds d squared, each row's sum of d squared, each column's and the plane's, as exact integers. A of a line is its squared sums less the squares. The pairs counts are K\_\allowbreak{}row = 91 · 700 · 1100 · 1099, K\_\allowbreak{}column = 91 · 1100 · 700 · 699 and K\_\allowbreak{}plane less both.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1555\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2752\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2772\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2920\linewidth-2\tabcolsep\relax}}
+\toprule
+exact sums & A\_\allowbreak{}row & A\_\allowbreak{}column & A\_\allowbreak{}plane − A\_\allowbreak{}row − A\_\allowbreak{}column \\
+\midrule
+\endhead
+sequence 01 & 4,152,788,133,870 & 3,920,740,089,832 & 415,167,875,565,152 \\
+sequence 02 & 17,989,877,253,840 & 16,424,768,309,012 & 966,163,564,719,514 \\
+K & 77,006,930,000 & 48,978,930,000 & 53,827,844,070,000 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1929\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1845\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2212\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4014\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+C18 over every pixel of each frame pair & the 182 frame pairs & each A is positive in each sequence & measured: the rows, the columns and the plane each share a part of the frame differences; with every pixel a member, the cells' structure is in each part \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The fixed pattern and the quantization of HeLa}{The fixed pattern and the quantization of HeLa}}
+
+The program is exact\_\allowbreak{}counts fixed, on frames 0 to 91 of each sequence. Each bit plane counts the pixels whose bit is the same in every frame: set in every frame, or clear in every frame (C10). The step is the greatest common divisor of each value present less the least.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1274\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0620\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0992\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0992\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0997\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0997\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1002\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1002\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1084\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1039\linewidth-2\tabcolsep\relax}}
+\toprule
+pixels of 770,000, set or clear in every frame & bit 5 & bit 6 & bit 7 & bit 8 & bit 9 & bit 10 & bit 11 & bits 12 to 14 & bit 15 \\
+\midrule
+\endhead
+sequence 01 & 3 & 105,749 & 520,442 & 549,131 & 573,325 & 672,390 & 754,425 & 770,000 clear & 770,000 set \\
+sequence 02 & 0 & 38,719 & 74,741 & 102,153 & 183,685 & 359,256 & 693,742 & 770,000 clear & 770,000 set \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1738\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1897\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3014\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3351\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the bits that never flip & the 92 frames of each sequence & no pixel holds a bit 0 to 4 in every frame; bit 15 is set and bits 12 to 14 clear in every pixel & measured: the anchor bits lie from bit 5 up, and the 4 top bits are the same in every sample of both sequences \\
+the step of the values & the same & values 32,995 to 36,863 and 32,978 to 36,863, 3,813 and 3,882 distinct, step 1 & measured: the quantization keeps every unit; no low bit is constant \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The exact counts of the RSNA knee test series}{The exact counts of the RSNA knee test series}}
+
+The program is exact\_\allowbreak{}counts dicom of commit b511c3776. It reads the 15 test series of the RSNA knee set from the competition's zip, through the tree's own zip, inflate and DICOM modules. Each slice is a frame of its own: F1 over its values, and F2 over the levels of its 5/3, each with its counts. A signed series takes its samples signed. Each count is in bits, but the raw bytes.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.0810\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0776\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0900\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1066\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1253\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1437\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1158\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1442\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1158\linewidth-2\tabcolsep\relax}}
+\toprule
+series & slices & rows × columns & sign & raw bytes & F1 & F1 counts & F2 by level & F2 counts \\
+\midrule
+\endhead
+the 15 test series & 557 & 512 × 512 to 960 × 960, one of 640 × 1280 & 5 unsigned, 10 signed & 599,191,552 & 2,302,011,930 & 13,523,243 & 1,355,020,260 & 27,961,679 \\
+the series of 34 × 960 × 960 & 34 & 960 × 960 & unsigned & 62,668,800 & 307,818,817 & 1,016,479 & 185,984,315 & 3,200,817 \\
+the series of 24 × 640 × 640 & 24 & 640 × 640 & signed & 19,660,800 & 110,588,596 & 1,543,964 & 84,194,940 & 2,573,729 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1994\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1569\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3340\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3097\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the raw bytes against the table & the 15 test series & 599,191,552, the table's row; the two single series are the table's 62,668,800 and 19,660,800 & measured: the zip and DICOM modules read the set the table measured \\
+F2 by level with its counts against the stored set & the same & 1,382,981,939 bits, 172,872,743 bytes, 19,147,529 bytes under the 192,020,272 that the table gives the stored set & measured: F2 by level is a count, and no coder has run on the set. The count is 19,147,529 bytes under the stored files, which also hold their hash trees \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The arithmetic code of HeLa, by level}{The arithmetic code of HeLa, by level}}
+
+The program is exact\_\allowbreak{}counts arith of commit c9f415719, on frames 1 to 91 of each sequence. Each decomposition level of the 5/3 is one group, as in the enumerative code. A group writes its least value and its span as two words of 32 bits. Then it writes its counts as stars and bars, and its symbols, each drawn without replacement from the counts left (C0, C13). One range coder of 64 bits codes each frame's groups. The shares of a group multiply to its C0 number, and the coder loses under T units of 2\textasciicircum{}56 at a step of total T.
+
+Each count is in bits, but the file's.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1311\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1679\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1523\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2389\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1465\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1633\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 1 to 91 & C0 by level, counts and heads & code & sum S of the steps' totals & file, bytes & enumerative file, bytes \\
+\midrule
+\endhead
+sequence 01 & 380,376,147 & 380,375,231 & 41,843,132,692,291 & 47,546,959 & 47,547,058 \\
+sequence 02 & 426,316,338 & 426,315,393 & 41,853,877,638,005 & 53,289,476 & 53,289,585 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2085\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1501\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3284\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the arithmetic code by level & the 182 frames & 916 and 945 bits under the sum of C0's bits by group, which rounds each group up; the loss bound S / 2\textasciicircum{}55 is under 1 bit; each frame reads back sample for sample & measured: the code reaches C0's count of F2 by level within the bound, in 47 s and 49 s a sequence on the Pi, where the enumerative code takes about 120 s a frame \\
+the coder against F5 & none & the counts are F2's, and the tree holds no functional & theory: the order of work, step 5, needs step 3's functionals \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The arithmetic code of the RSNA knee test series}{The arithmetic code of the RSNA knee test series}}
+
+The program is exact\_\allowbreak{}counts dicom of commit bb80b2cfd. It reads the 15 test series of the RSNA knee set from the competition's zip through the tree's own zip, inflate and DICOM modules. Each slice is a frame of its own, coded by level as HeLa's frames are, and each slice reads back sample for sample. The code holds the samples alone, with no DICOM header and no hash tree.
+
+Each count is in bits, but the bytes.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1286\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1566\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1864\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1768\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1572\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1943\linewidth-2\tabcolsep\relax}}
+\toprule
+series & raw bytes & F2 by level, counts and heads & code bits & code bytes & the \texttt{.\allowbreak{}kcr} of the table, bytes \\
+\midrule
+\endhead
+the 15 test series & 599,191,552 & 1,383,371,827 & 1,383,366,367 & 172,921,112 & 192,020,272, with hash trees and headers \\
+the series of 34 × 960 × 960 & 62,668,800 & 189,208,996 & 189,208,745 & 23,651,110 & 25,218,496, sealed \\
+the series of 24 × 640 × 640 & 19,660,800 & 86,785,565 & 86,785,312 & 10,848,176 & 11,319,416, sealed \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2240\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1698\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3206\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2857\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the arithmetic code by level & the 557 slices & 5,460 bits under the sum of C0's bits by group; each slice reads back; 428 s on the Pi with the read of the zip & measured: the code reaches F2 by level on the knee set \\
+the code against the stored set & the 15 test series & 172,921,112 bytes against 192,020,272, 19,099,160 under & measured; the stored files also hold their DICOM headers and their hash trees, and the code holds neither \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The line of HeLa's transfer sums over every pixel}{The line of HeLa's transfer sums over every pixel}}
+
+The program is exact\_\allowbreak{}counts transfer of commit 14bcdd945, on the 91 frame pairs of frames 0 to 91 of each sequence. Each table's squares go through exact\_\allowbreak{}types' least-squares line over their exact levels, each level weighted by its pairs. Noise of gain g and read variance R\textasciicircum{}2 gives the time table the slope g and the intercept 2 R\textasciicircum{}2. It gives the neighbor table g and 4 R\textasciicircum{}2.
+
+Each slope and intercept is in thousandths, rounded toward 0. The exact numerators and denominators are in the program's output.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2067\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1538\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2481\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1643\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2271\linewidth-2\tabcolsep\relax}}
+\toprule
+thousandths & time slope & time intercept & neighbor slope & neighbor intercept \\
+\midrule
+\endhead
+sequence 01 & 117,755 & −7,789,917,954 & 4,362 & −577,103,442 \\
+sequence 02 & 116,124 & −7,684,826,104 & 3,356 & −443,697,279 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1897\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1633\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2332\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4138\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the transfer line over every pixel & the 182 frame pairs & slopes far past any gain, and intercepts far below 0 & refuted as the camera's line: every pixel is a member, the cells that move set the line, and the levels sit near 2\textasciicircum{}16 from an offset near 2\textasciicircum{}15. The camera's line needs the static voxels, which noise\_\allowbreak{}detector takes and exact\_\allowbreak{}counts does not \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{The line of HeLa's transfer sums over the static pixels}{The line of HeLa's transfer sums over the static pixels}}
+
+The program is exact\_\allowbreak{}counts transfer of commit 681feab7f, on the same frames. It takes the noise detector's quiet static mask, now in C (noise\_\allowbreak{}detector\_\allowbreak{}static.c). The mask keeps the dimmest quarter of the pixels that change, never touch either end of the lane, and stay quiet. Their pairs alone go through the same line.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2004\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1759\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1586\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2318\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2333\linewidth-2\tabcolsep\relax}}
+\toprule
+frames 0 to 91 & static pixels & means up to & time slope, thousandths & neighbor slope, thousandths \\
+\midrule
+\endhead
+sequence 01 & 194,586 & 33,066 & 50,066 & 3,037 \\
+sequence 02 & 189,297 & 33,075 & 179,110 & 5,946 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2046\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1689\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2376\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3889\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the transfer line over the static pixels & the 182 frame pairs & slopes past any gain, and intercepts far below 0 & refuted as the camera's line: the values start near 32,995, and the static pixels' means reach only 33,066 and 33,075. One dark level holds them all, and no line through one level has a slope. HeLa holds no static pixels across the levels that a transfer line needs \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{kcr on the RSNA knee test series, against F2}{kcr on the RSNA knee test series, against F2}}
+
+The program is exact\_\allowbreak{}counts dicom of commit 6273ec7c8, on the 15 test series. Each slice goes through the arithmetic code of F2's counts and through kcr's context coder. The context coder takes the same 5/3 coefficients with its model mixed, as bench\_\allowbreak{}kcr runs it. Each slice decodes and reads back sample for sample through each coder. Neither code holds a DICOM header or a hash tree.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2499\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2434\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2633\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2434\linewidth-2\tabcolsep\relax}}
+\toprule
+series & raw bytes & arithmetic code of F2, bytes & kcr, bytes \\
+\midrule
+\endhead
+the 15 test series & 599,191,552 & 172,921,112 & 152,320,620 \\
+the series of 34 × 960 × 960 & 62,668,800 & 23,651,110 & 21,014,458 \\
+the series of 24 × 640 × 640 & 19,660,800 & 10,848,176 & 10,251,321 \\
+the series of 160 × 640 × 1280 & 262,144,000 & 40,517,901 & 33,708,537 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1663\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1618\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3585\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3134\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+kcr against F2 & the 557 slices & 20,600,492 bytes under the code that reaches F2, smaller on each of the 15 series; 563 s on the Pi for both coders and the read of the zip & measured: kcr's contexts take what F2's memoryless levels cannot. F2 bounds no context coder, and F3 is the next bound to count \\
+kcr against the stored set & the 15 test series & 152,320,620 bytes against 192,020,272, 39,699,652 under; against the sealed 25,218,496 and 11,319,416 of the two single series, 21,014,458 and 10,251,321 & measured; the stored files also hold their DICOM headers and their hash trees, and kcr's bytes hold neither \\
+\bottomrule
+\end{longtable}
+}
+
+\section{\texorpdfstring{F3 in kcr's contexts on the RSNA knee test series}{F3 in kcr's contexts on the RSNA knee test series}}
+
+The program is exact\_\allowbreak{}counts dicom of commit c1c766c74, on the 15 test series. A context is the class and the bucket of kcr's first token model, 1,280 of them. The walk of kcr\_\allowbreak{}context\_\allowbreak{}walk gives them, and kcr's own coder codes through the same walk. F3 sums each context's C0 bits and the bits of its counts. The sizes of the contexts and a head of 64 bits for each group add to it.
+
+One arithmetic stream codes each slice to that count. The decode puts each value back by the walk, and each slice reads back sample for sample. A group's C0 plus its stars and bars is the length of Laplace's rule, an adaptive count that starts flat. The two ceilings move it by at max 1 bit. Thus this F3 bounds a coder that codes each value of a context as one symbol and learns its counts.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1801\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1994\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2106\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2106\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1994\linewidth-2\tabcolsep\relax}}
+\toprule
+series & raw bytes & arithmetic code of F2, bytes & arithmetic code of F3, bytes & kcr, bytes \\
+\midrule
+\endhead
+the 15 test series & 599,191,552 & 172,921,112 & 160,153,314 & 152,320,620 \\
+the series of 34 × 960 × 960 & 62,668,800 & 23,651,110 & 21,953,118 & 21,014,458 \\
+the series of 24 × 640 × 640 & 19,660,800 & 10,848,176 & 10,761,707 & 10,251,321 \\
+the series of 160 × 640 × 1280 & 262,144,000 & 40,517,901 & 35,042,714 & 33,708,537 \\
+\bottomrule
+\end{longtable}
+}
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3342\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3237\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3422\linewidth-2\tabcolsep\relax}}
+\toprule
+bits of the 15 series & F2 by level & F3 in kcr's contexts \\
+\midrule
+\endhead
+the values' C0 & 1,355,020,260 & 1,172,691,566 \\
+the counts, and for F3 the contexts' sizes & 27,961,679 & 96,460,665 \\
+the heads & 389,888 & 12,249,856 \\
+the code & 1,383,366,367 & 1,281,224,039 \\
+\bottomrule
+\end{longtable}
+}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1552\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1593\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3484\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3372\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+F3 against F2 & the 557 slices & 12,767,798 bytes under the code of F2, smaller on each of the 15 series. C0 falls by 182,328,694 bits, and the counts and the heads rise by 80,358,954 & measured: kcr's contexts take bits that the levels alone do not take \\
+kcr against F3 & the 557 slices & 7,832,694 bytes under the code of F3, smaller on each of the 15 series; 661 s on the Pi for the three codes and the read of the zip & measured: F3 over whole values bounds no coder of kcr's kind. Not measured yet: kcr codes a value as its bit length and its low bits, and near values share counts. It also mixes three models. A bound over kcr's tokens is the next count \\
+\bottomrule
+\end{longtable}
+}

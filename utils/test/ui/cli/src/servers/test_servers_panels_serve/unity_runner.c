@@ -12,7 +12,7 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cursor(void);
+extern void test_trigger_suggest_lists_the_files_words_that_start_with_the_word_before_the_cursor(void);
 extern void test_the_keys_move_the_choice_around_the_list_and_escape_closes_it(void);
 extern void test_enter_writes_the_choice_in_place_of_the_word(void);
 extern void test_the_wheel_scrolls_a_list_longer_than_its_rows(void);
@@ -86,7 +86,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/servers/test_servers_panels_serve/test_servers_panels_serve.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cursor");
+      UnityPrint("  test_trigger_suggest_lists_the_files_words_that_start_with_the_word_before_the_cursor");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_keys_move_the_choice_around_the_list_and_escape_closes_it");
       UNITY_PRINT_EOL();
@@ -102,7 +102,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_panels_serve/test_servers_panels_serve.c");
-  run_test(test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cursor, "test_mod_space_lists_the_files_words_that_start_with_the_word_before_the_cursor", 198);
+  run_test(test_trigger_suggest_lists_the_files_words_that_start_with_the_word_before_the_cursor, "test_trigger_suggest_lists_the_files_words_that_start_with_the_word_before_the_cursor", 198);
   run_test(test_the_keys_move_the_choice_around_the_list_and_escape_closes_it, "test_the_keys_move_the_choice_around_the_list_and_escape_closes_it", 213);
   run_test(test_enter_writes_the_choice_in_place_of_the_word, "test_enter_writes_the_choice_in_place_of_the_word", 235);
   run_test(test_the_wheel_scrolls_a_list_longer_than_its_rows, "test_the_wheel_scrolls_a_list_longer_than_its_rows", 256);

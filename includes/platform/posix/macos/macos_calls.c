@@ -155,6 +155,16 @@ int kernel_flock(int descriptor, int operation)
     return flock(descriptor, operation);
 }
 
+// macOS has no fadvise. The advice is a hint, and a kernel that takes none answers as one that took it
+int kernel_fadvise(int descriptor, kernel_offset at, kernel_offset length, int advice)
+{
+    (void)descriptor;
+    (void)at;
+    (void)length;
+    (void)advice;
+    return 0;
+}
+
 // the facts of a file copied from what stat gives into the fields that the platform reads
 static void macos_facts_copied(const struct stat *found, KernelFacts *facts)
 {

@@ -170,6 +170,9 @@ extern "C"
         unsigned long long roots_differ;
         unsigned long long extent_differ;
         unsigned long long root_rebuilt;
+        // the parent's members that the bridge wrote again from the crystal read back, byte for byte; 0 where the
+        // parent's format has no bridge yet
+        unsigned long long parent_members;
     } EngineSampleRecord;
 
     typedef struct
@@ -203,6 +206,8 @@ extern "C"
         unsigned int channel;
         EngineSideBytes *side;
         unsigned long long *lane_offset;
+        // where it is not NULL, the read names the file that it read in the crystal's words, for a bridge to write
+        EngineParent *parent;
         EngineError *error;
     } EngineSourceRequest;
 
@@ -267,6 +272,33 @@ extern "C"
                           EngineSignum *root, EngineSideBytes *side, EngineError *error);
 
     void engine_side_release(EngineSideBytes *side);
+
+    // A crystal as the array of its parent, as a reader of zarr sees an array. It has the parent's axes in their own
+    // order with their sizes, and its element. Its elements are in C order, each with its little end first. A c axis is
+    // 1 long, since a crystal holds one channel. The side bytes are the crystal's, and the root its sample's
+    typedef struct
+    {
+        EngineParent parent;
+        unsigned int rank;
+        unsigned long long sizes[ENGINE_ARRAY_RANK];
+        char axes[ENGINE_ARRAY_RANK];
+        unsigned int element_bytes;
+        EngineElementType element_type;
+        unsigned long long count;
+        unsigned char *elements;
+        EngineSideBytes side;
+        EngineSignum root;
+    } EngineView;
+
+    // the crystal of a sample of a set read, checked against its seal, rebuilt and put back as its parent's array
+    long engine_view_open(const char *set, const char *sample, EngineView *view, EngineError *error);
+
+    void engine_view_release(EngineView *view);
+
+    // The bridge from a crystal to its parent: each member of the parent written again under `folder` by its name,
+    // byte for byte. The call checks each member's bytes and CRC-32 against the source's before it writes it, and
+    // refuses a name that would leave the folder. A parent whose format has no bridge yet is an error
+    long engine_parent_write(const char *set, const char *sample, const char *folder, EngineError *error);
 
     typedef struct
     {

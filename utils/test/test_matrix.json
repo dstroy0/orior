@@ -57,6 +57,16 @@
         "includes/codecs/pbkdf2"
       ]
     },
+    "dicom_write": {
+      "desc": "The bridge from a crystal to its DICOM parent: each series read with its side bytes and every member written again byte for byte.",
+      "script": "utils/test/includes/formats/dicom/dicom_write_check.sh",
+      "src": [
+        "+<../includes/formats/dicom/*>"
+      ],
+      "tests": [
+        "includes/formats/dicom"
+      ]
+    },
     "ksg": {
       "desc": "A file's seal against what ksg.h specifies.",
       "script": "utils/test/includes/file_defs/ksg/ksg_check.sh",
@@ -1024,6 +1034,17 @@
         "src/cu/engine/analysis/residual"
       ]
     },
+    "exact_counts": {
+      "desc": "Exact counts against multinomials worked apart.",
+      "script": "utils/test/src/cu/engine/analysis/exact_counts/exact_counts_test.sh",
+      "src": [
+        "+<cu/engine/analysis/exact_counts/*>",
+        "+<../includes/exact_types/integers/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/exact_counts"
+      ]
+    },
     "shift_agreement_reserve": {
       "desc": "Shift agreement held.",
       "script": "utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_reserve_test.sh",
@@ -1182,7 +1203,7 @@
       ]
     },
     "engine_codec": {
-      "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the encode and the seal run as jobs of the device, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of tower_lift and compression_encode.",
+      "desc": "The codec of the engine from end to end, with the engine linked into the program. A seeded .npy sample is ingested: the lift and the seal run as jobs of the device, the code runs on the host, and the crystal is written, read back and verified. The proof of the set verifies it again, the load gives the samples back, and the bits of a lattice of ints equal the bits of the host's tower and the crystal's code.",
       "script": "utils/test/src/cu/engine/engine_codec_test.sh",
       "src": [
         "+<cu/engine/engine_listing.cu>",
@@ -1208,18 +1229,6 @@
       ],
       "tests": [
         "src/cu/engine/runtime/obsignatio"
-      ]
-    },
-    "compression_job": {
-      "desc": "The encode and the decode of compression as jobs of the device, their values and streams crossed in through tessera and their answers crossed out. The encode job agrees with compression_encode in its chunks, bits, offsets and every word of its stream, below one chunk, across several chunks and past the escape. The decode job gives back the values that went in, and a count of 0 errors both ways.",
-      "script": "utils/test/src/cu/engine/analysis/compression/compression_job_test.sh",
-      "src": [
-        "+<cu/engine/analysis/compression/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
-        "+<../includes/platform/platform_device.*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/compression"
       ]
     },
     "tower_job": {

@@ -160,14 +160,17 @@ engine_ingest_print(&ingest, stdout);
 For each sample, in the order named, `engine_ingest_set`:
 
 1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
-2. lifts the lanes on the device through the tower (`tower_lift`) and codes the coefficients (`compression_encode`)
-   into the stored stream;
+2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
+   (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
+   stream;
 3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
    and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
    root of the sample over all of them;
 4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
    It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
-5. reads the source again and compares every pixel with the rebuilt lanes.
+5. reads the source again and compares every pixel with the rebuilt lanes;
+6. writes the parent's members again where its format has a bridge (`entry_parent_members`). Each member comes from
+   the rebuilt lanes and the side bytes, and its bytes and CRC-32 must be the source's.
 
 A sample that fails any step has its file removed, and the ingest stops there. The set's root is the keyed signum over
 every sample's root, in the order named, and it exists only when every sample passed. `EngineSampleRecord` says how far
@@ -177,6 +180,17 @@ and the first row, chunks and the first chunk, roots, shape.
 
 The tower can position reversible lookup edges between its floors (`TowerEdge`: a permutation of a coefficient's low bits,
 up to 20 bits), which `tower_lower` undoes in reverse order. The ingest positions none.
+
+**Parent and view.** The head of a crystal names the file that it came from, in the words of `kcr.h`. They give its
+format, its element and its axes in their own order, the size of a c axis and the channel of the lanes. The
+sample root seals these words with the rest of the head. `engine_view_open` gives a crystal back as the array of its
+parent, as a reader of zarr sees an array. The view has the axes, their sizes, the element, and the elements in C
+order with the little end first.
+
+**Bridge.** `engine_parent_write` writes the parent's members again under a folder, byte for byte. It checks each
+member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM has a bridge, and
+`utils/test/includes/formats/dicom/dicom_write_check.sh` holds it to the bytes that went in. The other formats have
+none yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
@@ -345,34 +359,35 @@ writes each chunk as a stage, with the bytes it needs, as JSON to the path the c
 
 # The daemon and device sharing
 
-[runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: starting the daemon, submitting, what each ticket means, the
-job test, Linux, and the service files. In short:
+[runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: the daemon's start, a job's submission, what each ticket means,
+the job test, Linux, and the service files. In short:
 
 - **One daemon for the system.** It gates the host's processors and every GPU, for every user. Every process that
-  wants a device submits a job to it (`tessera_job_submit`) and declares the bytes it needs on top of what it already
-  holds there, its located, which the daemon measures as it asks. The daemon admits jobs while the bytes they have yet
-  to find fit the device's measured headroom. Several can run at once. Its service starts it, no client does, and it
-  exits once it has been idle for its own idle time.
+  wants a device submits a job to it (`tessera_job_submit`). The job declares the bytes it needs on top of what it
+  already holds there, and the daemon measures those bytes when the job asks. The daemon admits jobs while the bytes
+  they must still find fit the device's measured headroom, and several can run at once. Its service starts it, no
+  client does, and it exits when it stays idle for its own idle time.
 - **Each user within that user's own rights.** The daemon reads each client's user from the kernel. A job draws on
   no room of another user's job, and only its own user's peaks judge it. The client checks that the daemon at the
   endpoint is the system's before it sends a frame.
-- **The ticket.** An admitted job runs and is then released (`tessera_job_release`). A job **withheld** (`asked`)
-  declared more than its signum's retained peak: override it (`tessera_job_override`) or wait (`tessera_job_wait`). A job
-  **lost** was reserved past its grace time: write its precalc into `lost_path`, then call `tessera_job_precalc_saved`.
+- **The ticket.** An admitted job runs, and then its client releases it (`tessera_job_release`). A job **withheld**
+  (`asked`) declared more than its signum's kept peak: override it (`tessera_job_override`) or wait
+  (`tessera_job_wait`). A job **lost** kept its reservation past its grace time: write its precalc into `lost_path`,
+  then call `tessera_job_precalc_saved`.
 - **The signum** is the BLAKE3 root of the job's request: the same request gives the same signum. On release, the
-  job's measured peak and run time are retained under its signum.
-- **Sweeps.** The daemon measures each running job every `sweep_microseconds`. A job that holds more than its
-  reservation is grown to match and told. Growth never stops a running job, but nothing new is admitted while the
-  device is overcommitted.
+  daemon keeps the job's measured peak and run time under its signum.
+- **Sweeps.** The daemon measures each running job every `sweep_microseconds`. When a job holds more than its
+  reservation, the daemon grows the reservation to match and tells the job. Growth never stops a running job, but the
+  daemon admits no new job while the device stays overcommitted.
 - **Sealed state.** The history is a 16-byte head, one 80-byte record per owner and signum, and a 32-byte seal
   (obsignatio's keyed BLAKE3). The daemon errors on a history whose seal fails, whose head or length is wrong, or that
   has no seal. Every ticket in lost and found ends with a seal line.
 - **The frame** between client and daemon is 128 bytes (`TESSERA_FRAME_BYTES`).
 
 **The reservation, as the code is.** The working tree reserves each job the larger of its declaration and its
-signum's retained peak (`tessera_ledger_wants`, `runtime/daemon/tessera_ledger.c`). Admission, the head's shadow, the backfill's
+signum's kept peak (`tessera_ledger_wants`, `runtime/daemon/tessera_ledger.c`). Admission, the head's shadow, the backfill's
 spare and the reservation all use that figure. Doug's stated rule is different: "We reserve what they ask for and then
-if it cost less we remember that for next time". The max rule is not approved and waits on a decision.
+if it cost less we remember that for next time". The max rule has no approval, and it waits on a decision.
 
 ## Where it runs
 
@@ -391,7 +406,7 @@ machine has no native Linux NVIDIA driver.
 
 Every sim that uses the device submits one job (`src/sims/cu/sim_job.cu`) before its first device allocation, and
 `sim_close` releases it. The signum is over the sim's name and arguments. The declaration is the buffers the sim names
-for itself. The daemon is the system's. With `TESSERA_OVERRIDE` set to any value, a declaration over the retained peak is admitted. `povm_state` and `ka_psi`
+for itself. The daemon is the system's. With `TESSERA_OVERRIDE` set to any value, the daemon admits a declaration over the kept peak. `povm_state` and `ka_psi`
 never touch the device, and they submit nothing.
 
 ## Every file and its steps
@@ -409,7 +424,7 @@ never touch the device, and they submit nothing.
 | `runtime/obsignatio/obsignatio.h`, `runtime/obsignatio/obsignatio_*.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |
 | `includes/codecs/crc/crc.h`, `codecs/crc/crc_key.h` | 2, 3: the CRC-64 checks the seal is replacing (stage B) |
 | `includes/file_defs/krep/krep.h`, `includes/file_defs/krep/krep_*.cu` | 2, 3: frames the crystal, its seal and the other engine files |
-| `analysis/compression/compression.{cu,h}`, `analysis/tower/tower.h`, `analysis/tower/tower_*.cu` | 3: the tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are slices of one device pool. Compression's chunk bits, chunk offsets and scan scratch are slices of a second pool, and its stream, sized by the values once they are measured, is a pool of its own. `tower_reserve_bytes` and `compression_reserve_bytes` give a lattice's pool bytes before any device work, which the driver declares |
+| `analysis/compression/compression.h`, `analysis/compression/compression_context.c`, `analysis/compression/kcr_*.c`, `analysis/tower/tower.h`, `analysis/tower/tower_host.c`, `analysis/tower/tower_*.cu` | 3: the crystal's code is the context coder, plain C on the host, and the tower lifts on the device or in `tower_host.c`, one step shared by both (`tower_lifting.h`). A part with no device compresses and rebuilds a lattice with no CUDA. The tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are slices of one device pool. `tower_reserve_bytes` gives a lattice's pool bytes before any device work, which the driver declares. The context code takes no device memory |
 | `runtime/device_pool/device_pool.{cu,h}` | 1–6: a job's device buffers as slices of one allocation. A plan positions each slice at the running sum rounded up to 256 bytes, and the pool is that sum rounded up to the 2 MiB page once. The bytes a job declares are then known before any device work. Takes run in the plan's order, a take past the pool errors, and a return gives every slice back |
 | `analysis/residual/residual.{cu,h}`, `analysis/residual_survey/residual_survey.{cu,h}`, `analysis/unit_sweep/unit_sweep.{cu,h}` | 4 |
 | `analysis/entropy_history/entropy_history.{cu,h}` | 4 |
