@@ -6,10 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "svg.h"
-
-// the blanks round a value
-static const char s_blanks[] = " \t\r\n";
+#include "svg_internal.h"
 
 // the named colors of CSS in the order of their names
 const Reddo2dSvgNamed g_reddo2d_svg_named[REDDO2D_SVG_NAMED] = {
@@ -164,21 +161,6 @@ const Reddo2dSvgNamed g_reddo2d_svg_named[REDDO2D_SVG_NAMED] = {
     {"yellowgreen", 0xff9acd32u},
 };
 
-// the piece without the blanks at its ends
-static Reddo2dXmlPiece svg_color_trimmed(const char *text, Reddo2dXmlPiece piece)
-{
-    const unsigned int front = (piece.length == 0u)
-                                   ? 0u
-                                   : (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + piece.at,
-                                                              .cap = piece.length, .other = s_blanks);
-    const unsigned int back =
-        (front == piece.length)
-            ? 0u
-            : (unsigned int)EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text + piece.at + front,
-                                       .cap = piece.length - front, .other = s_blanks);
-    return (Reddo2dXmlPiece){.at = piece.at + front, .length = piece.length - front - back};
-}
-
 // The piece folded to small letters into `key` of REDDO2D_SVG_NAME_BYTES, 0 after its end: 1, or 0 where it does
 // not fit. Each byte folds on its own
 static int svg_color_key(const char *text, Reddo2dXmlPiece piece, char *key)
@@ -314,7 +296,7 @@ static unsigned int svg_color_function(const char *text, Reddo2dXmlPiece piece, 
 unsigned int reddo2d_svg_color(const Reddo2dSvgValueCfg *args)
 {
     const char *const text = args->text;
-    const Reddo2dXmlPiece piece = svg_color_trimmed(text, args->piece);
+    const Reddo2dXmlPiece piece = svg_trimmed(text, args->piece);
     if (piece.length == 0u)
     {
         return REDDO2D_UNKNOWN;
@@ -369,7 +351,7 @@ static unsigned int svg_color_plain_paint(const char *text, Reddo2dXmlPiece piec
 unsigned int reddo2d_svg_paint(const Reddo2dSvgValueCfg *args)
 {
     const char *const text = args->text;
-    const Reddo2dXmlPiece piece = svg_color_trimmed(text, args->piece);
+    const Reddo2dXmlPiece piece = svg_trimmed(text, args->piece);
     Reddo2dSvgPaint paint;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &paint, .val = 0, .bytes = sizeof(paint));
     const int url = (piece.length > 5u) &&
@@ -386,13 +368,13 @@ unsigned int reddo2d_svg_paint(const Reddo2dSvgValueCfg *args)
         // the close bracket lies inside the piece
         const unsigned int close_at = (close != NULL) ? (unsigned int)(close - text) : 0u;
         const Reddo2dXmlPiece inside =
-            svg_color_trimmed(text, (Reddo2dXmlPiece){.at = piece.at + 4u, .length = close_at - (piece.at + 4u)});
+            svg_trimmed(text, (Reddo2dXmlPiece){.at = piece.at + 4u, .length = close_at - (piece.at + 4u)});
         if ((close == NULL) || (inside.length < 2u) || (text[inside.at] != '#'))
         {
             return REDDO2D_UNKNOWN;
         }
         paint.url = (Reddo2dXmlPiece){.at = inside.at + 1u, .length = inside.length - 1u};
-        const Reddo2dXmlPiece rest = svg_color_trimmed(
+        const Reddo2dXmlPiece rest = svg_trimmed(
             text, (Reddo2dXmlPiece){.at = close_at + 1u, .length = (piece.at + piece.length) - close_at - 1u});
         Reddo2dSvgPaint fallback;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &fallback, .val = 0, .bytes = sizeof(fallback));

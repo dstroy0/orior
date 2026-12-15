@@ -1,15 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // svg.h: the art of reddo2d as SVG. The read of the XML gives the elements (xml.h). This header gives the read of the
-// values of their attributes and of their style: colors, paints, transforms, lists of numbers, and lengths.
+// values of their attributes and of their style: colors, paints, transforms, lists of numbers, and lengths. It also
+// gives the cascade of the style of each element.
 //
 // A value is a piece of the text of the file, which the caller holds. The byte after a piece must be a byte that no
 // number holds, as a quote, a `;` or a `}` is. A read refuses a number that runs past its piece (svg_color.c,
-// svg_value.c)
+// svg_value.c, svg_sheet.c, svg_style.c, svg_property.c)
 #ifndef REDDO2D_SVG_H
 #define REDDO2D_SVG_H
 #include "../vector/vector.h"
 #include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
 #include "xml.h"
 
@@ -104,6 +106,115 @@ EMBED_TABLE_STORAGE Reddo2dSvgValueNs reddo2d_svg_value EMBED_UNUSED = {
     .multiplied = reddo2d_svg_multiplied,
     .numbers = reddo2d_svg_numbers,
     .length = reddo2d_svg_length,
+};
+
+// ---- style ----
+
+typedef struct Reddo2dSvgStyleCfg Reddo2dSvgStyleCfg;
+
+// the classes of one selector at most
+#define REDDO2D_SVG_CLASSES 4u
+
+// the anchors of a text: its start, its middle or its end at its place
+#define REDDO2D_SVG_ANCHOR_START 0u
+#define REDDO2D_SVG_ANCHOR_MIDDLE 1u
+#define REDDO2D_SVG_ANCHOR_END 2u
+
+// A rule of a `<style>` sheet with one selector. It holds the type of the element, empty for any type, and its id and
+// classes, each empty where the selector names none. Then the weight of the selector, and the place of the rule in the
+// sheet. Last comes the text of its declarations between its brackets
+typedef struct
+{
+    Reddo2dXmlPiece type;
+    Reddo2dXmlPiece id;
+    Reddo2dXmlPiece classes[REDDO2D_SVG_CLASSES];
+    unsigned int class_count;
+    unsigned int weight;
+    unsigned int order;
+    Reddo2dXmlPiece declarations;
+} Reddo2dSvgRule;
+
+// The style of a node after the cascade. A url of a clip, a mask, a filter or a marker is the id that it names, empty
+// for none. The stop and flood colors are paints of a color or of currentColor. `shown` is 0 for `display: none`, and
+// `visible` is 0 for `visibility: hidden` or `collapse`
+typedef struct
+{
+    Reddo2dSvgPaint fill;
+    Reddo2dSvgPaint stroke;
+    Reddo2dSvgPaint stop_color;
+    Reddo2dSvgPaint flood_color;
+    embed_u32 color;
+    float opacity;
+    float fill_opacity;
+    float stroke_opacity;
+    float stop_opacity;
+    float flood_opacity;
+    float stroke_width;
+    float miter_limit;
+    float dash_offset;
+    float dashes[VECTOR_DASHES];
+    unsigned int dash_count;
+    unsigned int cap;
+    unsigned int join;
+    unsigned int fill_rule;
+    unsigned int clip_rule;
+    unsigned int shown;
+    unsigned int visible;
+    float font_size;
+    unsigned int font_weight;
+    unsigned int font_italic;
+    unsigned int text_anchor;
+    Reddo2dXmlPiece font_family;
+    Reddo2dXmlPiece clip_path;
+    Reddo2dXmlPiece mask;
+    Reddo2dXmlPiece filter;
+    Reddo2dXmlPiece marker_start;
+    Reddo2dXmlPiece marker_mid;
+    Reddo2dXmlPiece marker_end;
+} Reddo2dSvgStyle;
+
+// The most rules that the `<style>` elements of `xml_read` can hold, one for each selector, into `count_out`
+void reddo2d_svg_rules_counted(const Reddo2dSvgStyleCfg *args);
+// The rules of the `<style>` elements of `xml_read` into `rules`, `rules_room` at most, and their count into
+// `count_out`. They go in the order of their weight, then of their place, through a cell from `owner`. A rule at a
+// keyword of the sheet, as `@media` is, goes by. The answer is REDDO2D_READ, or one of these refusals at the line in
+// `line_out`:
+// - REDDO2D_UNKNOWN for a selector with a part past a type, a class and an id, as a space or a `>` is.
+// - REDDO2D_BLOCK for a rule or a comment that does not close.
+// - REDDO2D_TABLE_FULL where the table has no room, and REDDO2D_NO_CELL where the pool has no cell for the sort.
+unsigned int reddo2d_svg_sheet_read(const Reddo2dSvgStyleCfg *args);
+// The style of each node of `xml_read` into `styles`, one for each node, after the cascade of the sheet's
+// `rules_read`. A node takes its presentation attributes, then the rules it matches, then its `style` attribute. A
+// property that inherits takes the value of the parent where the node gives none. A % of a stroke is of `reference`.
+// A property that SVG does not hold goes by. The answer is REDDO2D_READ, or a refusal of a value at the line in
+// `line_out`: REDDO2D_UNKNOWN, REDDO2D_NUMBER, REDDO2D_WORD_COUNT, or REDDO2D_RANGE
+unsigned int reddo2d_svg_styled(const Reddo2dSvgStyleCfg *args);
+
+struct Reddo2dSvgStyleCfg
+{
+    const Reddo2dXml *xml_read;
+    unsigned int *count_out;
+    Reddo2dSvgRule *rules;
+    unsigned int rules_room;
+    const Reddo2dSvgRule *rules_read;
+    unsigned int rules_count;
+    const CellOwner *owner;
+    Reddo2dSvgStyle *styles;
+    float reference;
+    unsigned int *line_out;
+};
+
+typedef struct
+{
+    void (*rules_counted)(const Reddo2dSvgStyleCfg *args);
+    unsigned int (*sheet_read)(const Reddo2dSvgStyleCfg *args);
+    unsigned int (*styled)(const Reddo2dSvgStyleCfg *args);
+} Reddo2dSvgStyleNs;
+EMBED_TABLE_LAYOUT(Reddo2dSvgStyleNs, rules_counted, sheet_read, styled);
+EMBED_TABLE_STORAGE Reddo2dSvgStyleNs reddo2d_svg_style EMBED_UNUSED = {
+    .rules_counted = reddo2d_svg_rules_counted,
+    .sheet_read = reddo2d_svg_sheet_read,
+    .styled = reddo2d_svg_styled,
 };
 
 #endif
