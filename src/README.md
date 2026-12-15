@@ -149,7 +149,8 @@ It also reads uncompressed samples of 9 to 15 bits, packed high bit first.
 - **Elements.** The read takes 8-bit and 16-bit integers. A float errors. The read offsets a signed element by 2^15 exactly, and
   `lane_offset` returns 0x8000.
 - **Side bytes.** Everything the source holds besides the voxels comes back in `EngineSideBytes`: each member's name,
-  bytes, CRC and length, and where its pixels lie.
+  bytes, CRC and length, and where its pixels lie. They go into the crystal's construction set (`.kcs`), not the
+  crystal.
 
 `engine_source_lanes` gives a sample's lane count from its shape alone and reads no voxel. `engine_source_samples`
 lists a source directory's samples, sorted.
@@ -170,15 +171,16 @@ engine_ingest_print(&ingest, stdout);
 
 For each sample, in the order named, `engine_ingest_set`:
 
-1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
+1. reads the source (`engine_source_read`), its side bytes among it;
 2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
    (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
    stream;
 3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
-   and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
+   and a leaf per stored chunk. Then the stream, the construction set's side bytes, and its members. Last, the
    root of the sample over all of them;
-4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
-   It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
+4. writes the crystal (`krep_crystal_write`) and, where the parent has members, its construction set beside it
+   (`krep_construction_write`). It reads both back, and checks each chunk and root against the seal. It then lowers
+   the crystal (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
 5. reads the source again and compares every pixel with the rebuilt lanes;
 6. writes the parent's members again where its format has a bridge (`entry_parent_members`). Each member comes from
    the rebuilt lanes and the side bytes, and its bytes and CRC-32 must be the source's.
@@ -204,13 +206,13 @@ have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
 `utils/test/includes/formats/fits/fits_read_check.sh` and `utils/test/includes/formats/tiff/tiff_bridge_check.sh` hold
 them to the bytes that went in.
 
-A FITS crystal keeps the file less its image as side bytes, its other units whole among them. A TIFF crystal keeps the
-file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
+The construction set of a FITS file keeps the file less its image as side bytes, its other units whole among them.
+That of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
 uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
 keeps no side bytes, and nor does one whose chunks share bytes.
 
-A crystal without side bytes has no bridge, and neither do the other formats. Their write errors. A crystal holds one
+A crystal with no construction set has no bridge, and neither do the other formats. Their write errors. A crystal holds one
 channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
@@ -278,7 +280,8 @@ leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, b
 
 | file | written by | holds |
 |---|---|---|
-| `<sample>.kcr` | `engine_ingest_set` | the crystal: the stored stream, the side bytes and the seal |
+| `<sample>.kcr` | `engine_ingest_set` | the crystal: the stored stream and the seal |
+| `<sample>.kcs` | `engine_ingest_set` | the parent's construction set, where it has members: their tables and names, and the side bytes as the reader kept them. The crystal's seal roots both |
 | `<sample>.oapx` | `engine_entropy_set` | the entropy history: windows of `ENGINE_HISTORY_WINDOW` (11) transitions per voxel, and the cloud, windows × windows |
 | `<sample>.bapx` | `engine_bodies_write` | the body table: `ENGINE_BODY_WORDS` (11) words per body (peak, mass, 3 sums, 6 moments), where each frame starts, and a CRC-64 over the words |
 
@@ -440,7 +443,6 @@ never touch the device, and they submit nothing.
 | `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
 | `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
 | `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
-| `codecs/deflate/deflate.h`, `codecs/deflate/deflate_*.c` | 1, 3: packs the side bytes the crystal stores |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
 | `runtime/obsignatio/obsignatio.h`, `runtime/obsignatio/obsignatio_*.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |

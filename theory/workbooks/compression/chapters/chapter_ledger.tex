@@ -1192,4 +1192,44 @@ Now the crystal holds the samples, its seal and the count of the parent's member
 
 The HTC 10 DNG gives a crystal of 10,865,392 bytes and a construction set of 48,334 bytes, and comes back byte for byte. \texttt{arto -\allowbreak{}t} refuses the pair in five states. Its construction set is absent, or one byte short, or another crystal's. One side byte differs, or one word of a member table does. \texttt{arto -\allowbreak{}d} writes nothing in each case. An ingest over an old pair takes the old set away.
 
-\texttt{tiff\_\allowbreak{}bridge\_\allowbreak{}check} (128), \texttt{tiff\_\allowbreak{}subfile\_\allowbreak{}check} (11), \texttt{dicom\_\allowbreak{}write\_\allowbreak{}check} (50), \texttt{fits\_\allowbreak{}read\_\allowbreak{}check} (74), \texttt{ljpeg\_\allowbreak{}check} (67) and the seal's own test (1,008 cases) pass. Not yet rerun on the pair: the 45 DNGs, the 444 TIFFs, the DICOM and FITS corpora, and the engine's builds, which need nvcc. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
+\texttt{tiff\_\allowbreak{}bridge\_\allowbreak{}check} (128), \texttt{tiff\_\allowbreak{}subfile\_\allowbreak{}check} (11), \texttt{dicom\_\allowbreak{}write\_\allowbreak{}check} (50), \texttt{fits\_\allowbreak{}read\_\allowbreak{}check} (74), \texttt{ljpeg\_\allowbreak{}check} (67) and the seal's own test (1,008 cases) pass. The four corpora ran again on the pair. No verdict changed, and no file differs.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1979\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1874\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1770\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2084\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2293\linewidth-2\tabcolsep\relax}}
+\toprule
+corpus & files & same & refused & unbridged \\
+\midrule
+\endhead
+DNG & 45 & 40 & 5 & 0 \\
+TIFF & 444 & 114 & 305 & 24 \\
+DICOM & 30 & 28 & 2 & 0 \\
+FITS & 110 & 54 & 56 & 0 \\
+\bottomrule
+\end{longtable}
+}
+
+The FITS refusals are files whose crystal is not smaller than the source: floats and compressed tables. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
+
+\section{\texorpdfstring{The whole file as one lattice (R8)}{The whole file as one lattice (R8)}}
+
+The question was what happens when the whole file, container and all, goes through the tower and the context coder. A scratch driver put each file in a lattice of 2,880 lanes a row for FITS and 4,096 for the DNG. It coded two forms of each: one lane a byte, and one lane a big-endian 16-bit word.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1661\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1724\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1666\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1673\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1673\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1602\linewidth-2\tabcolsep\relax}}
+\toprule
+file & source & crystal and set & one lane a byte & one lane a word & xz -9 \\
+\midrule
+\endhead
+NICMOS mosaic FITS, 32-bit floats & 1,198,080 & 1,071,224 & 776,983 & 832,143 & 473,804 \\
+WFPC2 FITS, refused & 699,840 & none & 696,780 & 699,605 & 584,272 \\
+Autel 16-bit DNG & 24,130,901 & 12,203,636 & 23,202,716 & 24,498,115 & 10,613,100 \\
+JWST NIRCam uncal FITS & 100,716,480 & 45,561,862 & 95,658,593 & 73,528,838 & 78,718,348 \\
+\bottomrule
+\end{longtable}
+}
+
+The container bytes do not lift. Headers, tag tables and float words have no neighbor that a 5/3 lift predicts, and the coder spends about a byte on each. The samples lose their lattice, because a file row is not an image row. On the DNG the byte form costs 1.9 times the crystal. The JWST word form beats xz only because 99.9 percent of that file is 16-bit samples on 2,880-byte rows. It still costs 1.6 times the crystal.
+
+Where the crystal loses, as on the NICMOS floats, xz wins with a model of IEEE floats, which the tower lacks. The container goes to the construction set and the samples go to the tower. A float coder is the open work. The driver, on the JWST file, took 679 MB: four bytes a lane for the whole file beside the coder's two.
