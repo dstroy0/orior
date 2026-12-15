@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// system_test.c: the system body's check, on Windows: a window opened and the messages a check posts to its queue
-// passed on as the window's events, a key with the modifiers posted before it named as the page's editor names it, a
-// character posted typed as text and a key pressed with control typing none, Alt+F4 the system's close and no key, the
-// pointer's press and release at their pixel, and the wheel; on another system the check has no window to open and
-// checks nothing
+// system_test.c: the check of the system body on Windows. The check opens a window and posts messages to its queue.
+// The window gives them on as its events. A key with the modifiers before it gets the name that the editor of the page
+// gives it. A character comes as text, and a key with the control key down types no text. Alt+F4 closes the window as
+// the system closes it, and comes as no key.
+//
+// The press and the release of the pointer come at their pixel, and the wheel turns. On another system the check has no
+// window to open, and checks nothing
 #include "../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../../includes/window/system.h"
 #include "../cli/cli_check.h"
@@ -13,7 +15,7 @@
 #define UNICODE
 #include <windows.h>
 
-// what the window was passed: the keys, the texts and the pointer's events, each the last and how many
+// what the window gave on: the keys, the texts and the pointer's events, each the last and how many
 typedef struct
 {
     unsigned int keys;
@@ -219,8 +221,8 @@ int program_main(int word_count, char **words)
     cli_check((transferred.keys == 5u) && same(transferred.key, "ContextMenu"),
               "the menu key goes by the name a browser gives it");
 
-    // Alt+F4 is the system's, as a browser leaves it to the system: it asks the window to close and is passed on as no
-    // key
+    // Alt+F4 belongs to the system, as a browser leaves it to the system. It asks the window to close, and it comes as
+    // no key
     PostMessageW(window, WM_SYSKEYDOWN, VK_F4, (LPARAM)KF_ALTDOWN << 16);
     PostMessageW(window, WM_SYSKEYUP, VK_F4, (LPARAM)KF_ALTDOWN << 16);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
@@ -234,8 +236,8 @@ int program_main(int word_count, char **words)
                   (transferred.y == 60),
               "the pointer's press and release come at their pixel");
 
-    // the right button's press comes as its press, and its release as the system's gesture for a menu at its pixel, a
-    // browser on this system opening one as the button is let go
+    // The press of the right button comes as its press. Its release comes as the gesture of the system for a menu at its
+    // pixel. A browser on this system opens a menu at the release of the button
     PostMessageW(window, WM_RBUTTONDOWN, 0, (70 << 16) | 40);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     cli_check((transferred.pointers == 3u) && (transferred.pointer == GUI_INPUT_DOWN) &&
@@ -247,8 +249,8 @@ int program_main(int word_count, char **words)
                   (transferred.y == 72),
               "its release asks for a menu at its pixel");
 
-    // the right button on the bar the system moves the window by comes as it does on the client, at the client's pixel,
-    // and opens no window menu of the system's: the page's bar answers it with no menu
+    // The right button on the bar that moves the window comes as it does on the client, at the pixel of the client. It
+    // opens no window menu of the system. The bar of the page answers it with no menu
     POINT on_bar = {30, 20};
     ClientToScreen(window, &on_bar);
     PostMessageW(window, WM_NCRBUTTONDOWN, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
@@ -262,12 +264,12 @@ int program_main(int word_count, char **words)
                   (transferred.y == 20),
               "its release asks for a menu at its client pixel");
 
-    // the keys gone to another window come as a blur, as a page's window is blurred
+    // the keys gone to another window come as a blur, as a browser gives a blur to a page
     const unsigned int blurs_before = transferred.blurs;
     SendMessageW(window, WM_KILLFOCUS, 0, 0);
     cli_check(transferred.blurs == (blurs_before + 1u), "the keys gone to another window come as the window blurred");
 
-    // the pointer gone from the client is told only where it is off the window altogether
+    // the window tells that the pointer left the client only where the pointer is off the whole window
     POINT cursor;
     RECT frame;
     const int cursor_read = GetCursorPos(&cursor) && GetWindowRect(window, &frame);
