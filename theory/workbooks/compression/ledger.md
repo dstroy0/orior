@@ -548,3 +548,13 @@ The same copy codes the even bits again under five models, the coder check of th
 | the even bits under the frame's exact counts: by length and depth, by depth alone | HeLa; bp2; at | HeLa 4,478,211 and 4,479,582 bytes against 4,507,391. bp2 850,800 and 850,891 against 855,604. at 289,605 and 289,538 against 290,198 | refuted: the even bits as irreducible noise. A coder shortens them on all three sets, by 29,180, 4,804 and 660 bytes. At depth 2 under the leading one HeLa holds 11,462,631 ones in 25,531,119 bits, bp2 2,033,905 in 4,526,630, and at 577,079 in 1,244,536. A magnitude of noise is likelier small than large, and its bits below the lead lean to zero |
 
 The even bits are no cut for the `.knf`. They hold 4,507,391 bytes of HeLa's 45,650,810, and the table's F4 for HeLa puts most of the stream at the floor. The cut of R6 thus runs through the whole value: its length, its mantissa and its sign at the voxel's level on the transfer line.
+
+The even bits then go into kcr's own stream under the frame's counts, by length and depth, in place of even odds. A scratch copy of kcr_range.c does it, and bench_kcr times it against kcr on HeLa's 92 frames, two rounds each. Each decode equals the input.
+
+The exact division of orior's integers (`orior_exact_divide_exact`, by the 2-adic inverse of the odd part) gives a quotient only where the remainder is zero. The odds (2 n0 + 1) / (2 n + 2) seldom divide evenly. The second copy thus takes no divide at all. It halves both counts at 4,096 and reads 2^47 / (n + 1) from a table: one product and a shift.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the even bits by the frame's counts, a divide for each bit | HeLa, 92 frames | 45,621,464 bytes against 45,650,810. Encode 14.42 s in both rounds against 14.09 and 14.13 s; decode 14.68 and 14.69 s against 14.19 and 14.22 s | measured: 29,346 bytes fewer and slower each way |
+| the even bits by counts halved at 4,096, the odds by a table of reciprocals, no divide | HeLa, 92 frames | 45,617,322 bytes. Encode 14.43 s in both rounds against 14.09 and 14.11 s; decode 14.70 and 14.69 s against 14.21 and 14.20 s | measured: 33,488 bytes fewer, and the same time as the divide |
+| the decodes under perf stat | HeLa, 92 frames | kcr 33,912,930,744 cycles, 91,798,707,284 instructions, 270,971,086 branch misses. The divide 34,966,737,252, 94,557,487,892 and 291,964,438. The table 35,088,749,694, 94,791,571,984 and 287,726,046 | refuted: the divide as the cost. The model of the even bits costs about 2,760,000,000 instructions and 21,000,000 branch misses. With no model their odds are a constant, and the coder's product reduces to a shift |
