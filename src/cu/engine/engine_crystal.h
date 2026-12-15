@@ -173,9 +173,6 @@ extern "C"
     typedef int (*EntryMemberEach)(void *context, const char *name, unsigned long long name_length,
                                    const unsigned char *bytes, unsigned long long count);
 
-    // the members the bridge writes: a leaf each, or one for a FITS file whose leaves are its units
-    unsigned long long entry_parent_member_count(const EngineParent *parent, const EngineSideBytes *side);
-
     // `count` is the parent's elements, one channel of them
     int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
                              unsigned long long count, EntryMemberEach each, void *context, EngineError *error);

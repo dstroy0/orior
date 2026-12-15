@@ -15,9 +15,6 @@
 // stays in the side bytes whole. A unit of no data reads as its header, a table as its rows of bytes, and random
 // groups as a row per group.
 //
-// Image units of one shape stack along t, a leaf each, and the bridge writes the file from every leaf. One file
-// stacks two plain units around one of another shape, and one stacks a tile-compressed unit with a plain one.
-//
 //     utils/test/includes/formats/fits/fits_read_check.sh
 #include "../../../../../includes/codecs/hcompress/hcompress.h"
 #include "../../../../../includes/codecs/plio/plio.h"
@@ -30,7 +27,7 @@
 
 #define CHECK_BLOCK 2880u
 #define CHECK_FILE_BYTES (CHECK_BLOCK * 8u)
-#define CHECK_ELEMENTS_MAX 120u
+#define CHECK_ELEMENTS_MAX 60u
 
 // one image unit: its element, its axes as the file counts them (NAXIS1 first) and the BZERO card it carries
 typedef struct
@@ -76,8 +73,6 @@ static unsigned int s_passed;
 static unsigned int s_failed;
 // the side bytes a tile-compressed file must leave, 0 for a plain image: the file less its image
 static unsigned long long s_side_expected;
-// the leaves the side bytes must hold: one, or one a unit where units stack
-static unsigned long long s_leaves_expected = 1ULL;
 
 static void check_line(const char *name, const char *what, int passed)
 {
@@ -148,42 +143,20 @@ static unsigned long long check_mask(const CheckImage *image)
     return (image->bits == 64u) ? 0xFFFFFFFFFFFFFFFFULL : ((1ULL << image->bits) - 1ULL);
 }
 
-// The element words from `first`: the four ends of the range first, then a draw from `seed` that crosses the top bit
-// and fills every byte
-static void check_draw_into(const CheckImage *image, unsigned long long first, unsigned long long seed)
+// The element words: the four ends of the range first, then a draw that crosses the top bit and fills every byte
+static void check_draw(const CheckImage *image)
 {
     const unsigned long long mask = check_mask(image);
     const unsigned long long top = 1ULL << (image->bits - 1u);
     const unsigned long long ends[4] = {0ULL, top - 1ULL, top, mask};
     for (unsigned long long at = 0ULL; at < check_count(image); at += 1ULL)
     {
-        s_words[first + at] = (at < 4ULL) ? ends[at] : (((at * 0x9E3779B97F4A7C15ULL) + seed) & mask);
+        s_words[at] = (at < 4ULL) ? ends[at] : (((at * 0x9E3779B97F4A7C15ULL) + 7919ULL) & mask);
     }
 }
 
-static void check_draw(const CheckImage *image)
-{
-    check_draw_into(image, 0ULL, 7919ULL);
-}
-
-// the image's data from the words at `first`, each stored as the file keeps it, then the fill to the block
-static void put_data(const CheckImage *image, unsigned long long first)
-{
-    const unsigned long long flip = (image->flip != 0u) ? (1ULL << (image->bits - 1u)) : 0ULL;
-    for (unsigned long long at = 0ULL; at < check_count(image); at += 1ULL)
-    {
-        const unsigned long long stored = s_words[first + at] ^ flip;
-        for (unsigned int byte = image->bits / 8u; byte > 0u; byte -= 1u)
-        {
-            s_file[s_at] = (unsigned char)((stored >> (8u * (byte - 1u))) & 0xFFULL);
-            s_at += 1ULL;
-        }
-    }
-    put_fill(0u);
-}
-
-// The image's header, the extension's when `extension` is 1
-static void put_header(const CheckImage *image, unsigned int extension)
+// The image's header, the extension's when `extension` is 1, then its data, each word stored as the file keeps it
+static void put_image(const CheckImage *image, unsigned int extension)
 {
     if (extension != 0u)
     {
@@ -222,14 +195,18 @@ static void put_header(const CheckImage *image, unsigned int extension)
     }
     put_card("OBJECT", "'check'");
     put_end();
-}
-
-// the image's header and its data, drawn afresh
-static void put_image(const CheckImage *image, unsigned int extension)
-{
-    put_header(image, extension);
     check_draw(image);
-    put_data(image, 0ULL);
+    const unsigned long long flip = (image->flip != 0u) ? (1ULL << (image->bits - 1u)) : 0ULL;
+    for (unsigned long long at = 0ULL; at < check_count(image); at += 1ULL)
+    {
+        const unsigned long long stored = s_words[at] ^ flip;
+        for (unsigned int byte = image->bits / 8u; byte > 0u; byte -= 1u)
+        {
+            s_file[s_at] = (unsigned char)((stored >> (8u * (byte - 1u))) & 0xFFULL);
+            s_at += 1ULL;
+        }
+    }
+    put_fill(0u);
 }
 
 static long long check_read(const EngineFileRange *range)
@@ -301,10 +278,10 @@ static void check_bridge(const char *name, const char *path, const char *member,
     const long long got = fits_read(&read);
     const unsigned long long expected =
         (s_side_expected != 0ULL) ? s_side_expected : (s_at - (unsigned long long)((got > 0LL) ? got : 0LL));
-    check_line(name, "the read with side bytes gives a leaf a unit, the file less its images",
-               (got > 0LL) && (side.leaves == s_leaves_expected) && (side.member_bytes != NULL) &&
-                   (side.member_bytes[0] == s_at) && (side.byte_start[side.leaves] == expected));
-    if ((got <= 0LL) || (side.leaves != s_leaves_expected))
+    check_line(name, "the read with side bytes gives one leaf, the file less its image",
+               (got > 0LL) && (side.leaves == 1ULL) && (side.member_bytes != NULL) && (side.member_bytes[0] == s_at) &&
+                   (side.byte_start[1] == expected));
+    if ((got <= 0LL) || (side.leaves != 1ULL))
     {
         return;
     }
@@ -754,127 +731,6 @@ static void check_headers(const char *folder)
     check_refused("headers", "a member past the last unit is refused", path, "2");
 }
 
-// 1 where the extent stacks `units` of the image along t before its axes
-static unsigned int check_stacked_extent(const CheckImage *image, unsigned long long units,
-                                         const EngineArrayExtent *extent)
-{
-    EngineArrayExtent inner = *extent;
-    for (unsigned int axis = 1u; axis < extent->rank; axis += 1u)
-    {
-        inner.sizes[axis - 1u] = extent->sizes[axis];
-        inner.axes[axis - 1u] = extent->axes[axis];
-    }
-    inner.rank = extent->rank - 1u;
-    return ((extent->rank == (image->naxis + 1u)) && (extent->sizes[0] == units) && (extent->axes[0] == 't') &&
-            check_extent(image, &inner))
-               ? 1u
-               : 0u;
-}
-
-// A primary of no data, then three image extensions: two of one shape around one of another. The two stack along t
-// in the reader's own choice, the other stays a unit alone, and the bridge writes the file from both leaves
-static void check_stacked(const char *folder)
-{
-    char path[512];
-    const CheckImage *const image = &s_images[0];
-    const CheckImage *const other = &s_images[3];
-    const unsigned long long count = check_count(image);
-    s_at = 0ULL;
-    put_card("SIMPLE", "T");
-    put_number("BITPIX", 8ULL);
-    put_number("NAXIS", 0ULL);
-    put_card("EXTEND", "T");
-    put_end();
-    check_draw_into(image, 0ULL, 7919ULL);
-    check_draw_into(image, count, 104729ULL);
-    check_draw_into(other, 2ULL * count, 1299709ULL);
-    put_header(image, 1u);
-    put_data(image, 0ULL);
-    put_header(other, 1u);
-    put_data(other, 2ULL * count);
-    put_header(image, 1u);
-    put_data(image, count);
-    if (!check_written(folder, "stacked", s_at, path, sizeof(path)))
-    {
-        check_line("stacked", "the file was not written", 0);
-        return;
-    }
-    EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe = {path, NULL, &s_tools, &extent, &error};
-    const int described = (fits_describe(&describe) == 0L);
-    check_line("stacked", "the describe stacks the two units of one shape along t",
-               described && check_stacked_extent(image, 2ULL, &extent));
-    if (!described)
-    {
-        return;
-    }
-    const unsigned int width = image->bits / 8u;
-    const EngineArrayRead read = {path, NULL, &s_tools, &extent, 0ULL, 2ULL, s_out, sizeof(s_out), NULL, &error};
-    check_line("stacked", "the read gives the first unit's elements, then the second's",
-               (fits_read(&read) == (long long)(2ULL * count * width)) && check_elements(image, 0ULL, 2ULL * count));
-    const EngineArrayRead second = {path, NULL, &s_tools, &extent, 1ULL, 2ULL, s_out, sizeof(s_out), NULL, &error};
-    check_line("stacked", "the second unit reads alone as t 1",
-               (fits_read(&second) == (long long)(count * width)) && check_elements(image, count, count));
-    s_leaves_expected = 2ULL;
-    check_bridge("stacked", path, NULL, &extent);
-    s_leaves_expected = 1ULL;
-    // a member named stands alone, whatever stacks with it
-    check_image(image, "stacked", path, "1");
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe_other = {path, "2", &s_tools, &extent, &error};
-    const EngineArrayRead read_other = {path, "2",  &s_tools,      &extent, 0ULL, other->sizes[1],
-                                        s_out, sizeof(s_out), NULL, &error};
-    check_line("stacked", "the unit of another shape reads alone by its member",
-               (fits_describe(&describe_other) == 0L) && check_extent(other, &extent) &&
-                   (fits_read(&read_other) == (long long)check_count(other)) &&
-                   check_elements(other, 2ULL * count, check_count(other)));
-}
-
-// The Rice tile-compressed file with a plain image extension of the same shape after it. The two stack, the tiles'
-// record leads the first leaf, and the bridge writes the tiles again and the plain run again
-static void check_stacked_tiled(const char *folder)
-{
-    char path[512];
-    const CheckTiled *const tiled = &s_tiled[0];
-    const CheckImage *const image = tiled->image;
-    const unsigned long long count = check_count(image);
-    unsigned long long tile_bytes[CHECK_TILES];
-    put_tiled(tiled, tile_bytes);
-    check_draw_into(image, count, 104729ULL);
-    put_header(image, 1u);
-    put_data(image, count);
-    if (!check_written(folder, "stacked_tiled", s_at, path, sizeof(path)))
-    {
-        check_line("stacked_tiled", "the file was not written", 0);
-        return;
-    }
-    EngineError error;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    EngineArrayExtent extent;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
-    const EngineDescribeRequest describe = {path, NULL, &s_tools, &extent, &error};
-    const int described = (fits_describe(&describe) == 0L);
-    check_line("stacked_tiled", "the describe stacks the tiled unit and the plain one along t",
-               described && check_stacked_extent(image, 2ULL, &extent));
-    if (!described)
-    {
-        return;
-    }
-    const unsigned int width = image->bits / 8u;
-    const EngineArrayRead read = {path, NULL, &s_tools, &extent, 0ULL, 2ULL, s_out, sizeof(s_out), NULL, &error};
-    check_line("stacked_tiled", "the read gives the tiles' elements, then the plain unit's",
-               (fits_read(&read) == (long long)(2ULL * count * width)) && check_elements(image, 0ULL, 2ULL * count));
-    // the side bytes: a kind byte a tile, then the file less the tiles and less the plain run
-    s_side_expected = CHECK_TILES + s_at - tile_bytes[0] - tile_bytes[1] - tile_bytes[2] - (count * width);
-    s_leaves_expected = 2ULL;
-    check_bridge("stacked_tiled", path, NULL, &extent);
-    s_leaves_expected = 1ULL;
-    s_side_expected = 0ULL;
-}
-
 int program_main(int count, char **words)
 {
     if (count != 2)
@@ -892,8 +748,6 @@ int program_main(int count, char **words)
     check_tiled(words[1]);
     check_groups(words[1]);
     check_headers(words[1]);
-    check_stacked(words[1]);
-    check_stacked_tiled(words[1]);
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  fits_read_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);
