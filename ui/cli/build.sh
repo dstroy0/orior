@@ -196,6 +196,10 @@ for source in "$TOP/includes/codecs/inflate"/*.c; do
     SOURCES+=("$source")
 done
 SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/codecs/zip/zip_crc.c")
+# the deflate that the pages of an atlas of reddo2d go through as PNG files
+for source in "$TOP/includes/codecs/deflate"/*.c; do
+    SOURCES+=("$source")
+done
 # the exact integers that the palette places its colors with
 for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
     SOURCES+=("$source")
