@@ -69,7 +69,7 @@ void msq_pool_worker(void *argument)
     MsqPool *const pool = (MsqPool *)argument;
     MsqReader reader;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = sizeof(reader), .val = 0);
-    reader.output_room = 8ULL << 20u;
+    reader.output_room = pool->output_room;
     reader.output = (char *)platform_cell_taken((size_t)reader.output_room, platform_place_g_program_owner, 0);
     if (reader.output == NULL)
     {

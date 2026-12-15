@@ -140,28 +140,25 @@ static const char *cubin_run_listener_cause(void)
     return NULL;
 }
 
-// The probe instruction `low` `high` of a launch that faulted the part, added to CUBIN_RUN_FAULTS of the run with the
-// cause that the BAR0 driver received. The call passes it as critical, so that it is on disk before the carrier goes
-// on. It also blocks it from the part in this process at once
+char s_faulted_path[CUBIN_RUN_INPUT_NAME];
+
+// The probe instruction `low` `high` of a launch that faulted the part goes into the faulted table as a line. The line
+// also holds the cause that the BAR0 driver received. The call passes it as critical, so that it is on disk before the
+// carrier goes on. It also blocks it from the part in this process at once
 static void cubin_run_faulted_stored(unsigned long long low, unsigned long long high, const char *cause)
 {
-    const unsigned char *bytes = NULL;
-    unsigned long long size = 0ULL;
-    static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea text = {s_text_bytes, sizeof(s_text_bytes), 0ULL};
-    if (qry_member_blob(CUBIN_RUN_FAULTS, &bytes, &size, NULL))
+    // two words of 16 digits, two spaces, the longest cause and the newline
+    char added_bytes[64];
+    VerbaLinea added = mmgr_line_over(added_bytes, sizeof(added_bytes));
+    mmgr_line_hex(&added, low, 16u);
+    mmgr_line_put(&added, " ");
+    mmgr_line_hex(&added, high, 16u);
+    mmgr_line_put(&added, " ");
+    mmgr_line_put(&added, (cause != NULL) ? cause : "-");
+    mmgr_line_put(&added, "\n");
+    if ((s_faulted_path[0] != '\0') && mmgr_line_ok(&added))
     {
-        mmgr_line_put_n(&text, (const char *)bytes, size);
-    }
-    mmgr_line_hex(&text, (unsigned long long)(low), 16u);
-    mmgr_line_put(&text, " ");
-    mmgr_line_hex(&text, (unsigned long long)(high), 16u);
-    mmgr_line_put(&text, " ");
-    mmgr_line_put(&text, (cause != NULL) ? cause : "-");
-    mmgr_line_put(&text, "\n");
-    if (mmgr_line_ok(&text))
-    {
-        qry_member_append(CUBIN_RUN_FAULTS, text.out, text.at, QRY_CRITICAL);
+        qry_member_added(s_faulted_path, added.out, added.at, QRY_CRITICAL);
     }
     char line[48];
     {
@@ -306,24 +303,25 @@ void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *co
     }
 }
 
-// One question carried. Its code at `code_path` goes in the container of `pattern_size` bytes in s_pattern. Its kernel
-// is `kernel`, which declares `registers`, over the cases at `cases_path`. The launch is as `shape` specifies where
-// `shaped` is not 0, and the call times it over `launches` where that is not 0. Its line goes to `answers_path`.
+// One question carried. Its code, the record `code` named `code_path`, goes in the container of `pattern_size` bytes
+// in s_pattern. `query_key` keys its rows. Its kernel is `kernel`, which declares `registers`, over the cases of the
+// record `cases`. The launch is as `shape` specifies where `shaped` is not 0, and the call times it over `launches`
+// where that is not 0. Its line goes to `answers_path`.
 //
 // The return is 0 where the call wrote a line. It is 1 where the line is the refusal of a launch by the driver or the
 // part, and the context then answers no other question. It is 2 where the call did not reach the inputs, the machine
 // or the driver
 int cubin_run_question(const char *kernel, unsigned long long pattern_size, const char *code_path,
-                       unsigned int registers, const char *cases_path, const char *answers_path,
-                       unsigned int probe_place, unsigned int launches, CubinRunShape shape, int shaped)
+                       const QryRecord *code, unsigned long long query_key, unsigned int registers,
+                       const QryRecord *cases, const char *answers_path, unsigned int probe_place,
+                       unsigned int launches, CubinRunShape shape, int shaped)
 {
     VerbaLinea *const answers = &s_answers_line;
     answers->at = 0u;
     s_part_registers = CUBIN_RUN_REGISTERS_UNREAD;
     const unsigned long long input_began = cubin_run_host_now();
-    const unsigned long long query_key = cubin_run_query_key(code_path);
-    const unsigned long long code_size = cubin_run_input(code_path, s_code, sizeof(s_code));
-    const int cased = (code_size != 0ULL) && cubin_run_cases(cases_path);
+    const unsigned long long code_size = cubin_run_code_read(code);
+    const int cased = (code_size != 0ULL) && cubin_run_cases_read(cases);
     s_clocks.input += cubin_run_host_now() - input_began;
     if ((pattern_size == 0ULL) || !cased)
     {
@@ -365,6 +363,8 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
     written.registers = registers;
     written.exit_count = cubin_exits_find(s_code, code_size, sass_exit_encoding(&s_machine), s_exits, CUBIN_RUN_EXITS);
     written.exits = s_exits;
+    const unsigned long long write_began = cubin_run_host_now();
+    s_clocks.gate_word += write_began - gate_began;
     unsigned long long size = 0ULL;
     if (!cubin_write(&written, s_container, sizeof(s_container), &size))
     {
@@ -373,19 +373,26 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
     }
     // the host reads the code before the driver sees it. The call answers code that breaks a rule of cubin_safe
     // without the part. The count that the kernel of this question allots bounds its register fields (rule 6)
+    const unsigned long long rules_began = cubin_run_host_now();
+    s_clocks.gate_write += rules_began - write_began;
     unsigned long long at = 0ULL;
     const unsigned int verdict = cubin_safe_image(&s_machine, s_container, size, registers, &at);
     const unsigned long long row_began = cubin_run_host_now();
+    s_clocks.gate_rules += row_began - rules_began;
     s_clocks.gate += row_began - gate_began;
     cubin_run_verdict_row(query_key, verdict, at, s_dry);
     s_clocks.passed += cubin_run_host_now() - row_began;
+    // a pop that asks for the object of the vendor alone writes no dry record, because the cross reads only the code
     if (s_dry)
     {
         if (s_facets & CUBIN_FACET_VENDOR)
         {
-            cubin_run_container_out(answers_path, s_container, size);
+            cubin_run_code_out(answers_path, s_code, code_size);
         }
-        cubin_run_dry_written(code_size, registers, launches, &shape, verdict, at);
+        if (s_facets != CUBIN_FACET_VENDOR)
+        {
+            cubin_run_dry_written(code_size, registers, launches, &shape, verdict, at);
+        }
     }
     if (verdict != CUBIN_SAFE)
     {
@@ -518,8 +525,8 @@ int cubin_run_question(const char *kernel, unsigned long long pattern_size, cons
 }
 
 // the gated list named `name`, loaded into the gate from its blob in the run. With it comes every encoding that
-// faulted the part, from CUBIN_RUN_FAULTS of the run where the run holds one. The return is 1, or 0 where either did
-// not read
+// faulted the part, from the faulted table where the words name one. The run takes the table from the disk the first
+// time, and holds every addition after that. The return is 1, or 0 where either did not read
 int cubin_run_verdict_load(const char *name)
 {
     const unsigned char *bytes = NULL;
@@ -528,6 +535,6 @@ int cubin_run_verdict_load(const char *name)
     {
         return 0;
     }
-    return !qry_member_blob(CUBIN_RUN_FAULTS, &bytes, &size, NULL) ||
-           cubin_safe_verdict_added((const char *)bytes, size);
+    return (s_faulted_path[0] == '\0') ||
+           (qry_member_file_blob(s_faulted_path, &bytes, &size) && cubin_safe_verdict_added((const char *)bytes, size));
 }

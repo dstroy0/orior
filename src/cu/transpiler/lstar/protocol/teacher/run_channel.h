@@ -25,6 +25,11 @@
 // process, and times each timed one over its own launches. A part that refuses a question ends that process. Its end is
 // the answer to that question, and the channel goes on to the next in a process of its own.
 //
+// The carrier of the rounds follows them (`--follow <list>` put after its words). The channel starts it with the first
+// round, and it stays between the rounds. After each round, it passes the record QRY_ROUND_CARRIED to the run
+// (qry_member.h). The channel then passes the next round. A fault, a panic or a question carried alone ends the
+// carrier. The channel ends it when it closes, with the record QRY_ROUND_END, and the next round starts a new one.
+//
 // A part whose bus needs no driver for its addresses is the same channel with a shorter carrier, and the interface does
 // not move.
 
@@ -152,9 +157,9 @@ typedef struct
 //
 // Every round that a live channel carries passes the airlock first, and nothing goes to the part before the vendor's
 // reader reads it. The words after the carrier's may open one:
-//   - `--pop <words>`, the carrier with the part taken out, which passes the container of each question
+//   - `--pop <words>`, the carrier with the part taken out, which passes the code of each question
 //     (`--list <list>` put after its words).
-//   - `--cross <words>`, the vendor's reader over the containers (the list put after its first word). It passes the
+//   - `--cross <words>`, the vendor's reader over the codes (the list put after its first word). It passes the
 //     gated list that the carrier reads by its `--gated <name>`.
 //
 // Before the channel carries each round, it passes its list as airlock.txt, with the answers of each question named

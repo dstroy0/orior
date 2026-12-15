@@ -137,7 +137,21 @@ void run_channel_panic_written(unsigned int questions, unsigned long long round,
                                unsigned int answered, const char *carrying);
 int run_channel_listed(const char *line, size_t length);
 int run_channel_write(const RunQuestion *question, const char *code_name, const char *cases_name);
-void run_channel_read(RunQuestion *question, const char *answers_name, unsigned long long after);
+void run_channel_read(RunQuestion *question, const QryRecord *answer);
+// The span of the lines of each question of `list`, a list of the airlock of `size` bytes, from `first` to `count`.
+// A line of a question starts with its stem (RUN_AIRLOCK_ANSWERS, then the stem of its answers) and a space. The span
+// of the question at `at` goes from s_spans_from[at] to s_spans_to[at], and holds lines of other questions where the
+// list mixes them. A question with no line gets an empty span. The call walks the list once
+void run_channel_spans(const unsigned char *list, unsigned long long size, unsigned int first, unsigned int count,
+                       int alone);
+extern unsigned long long s_spans_from[RUN_QUESTIONS_MAX];
+extern unsigned long long s_spans_to[RUN_QUESTIONS_MAX];
+// The latest record of each question of the round from `first` to `count` that did not fault. Each record is at the
+// place `from` or past it. It goes into s_round_records at the place of the question. Its name is `prefix`, then the
+// name of its answers (run_channel_named). The call reads the run once (qry_member_latest_named)
+void run_channel_round_read(unsigned int first, unsigned int count, int alone, const char *prefix,
+                            unsigned long long from);
+extern const QryRecord *s_round_records[RUN_QUESTIONS_MAX];
 void run_channel_dry_written(RunQuestion *question);
 void run_channel_identity(const RunQuestion *question, KqrIdentity *identity);
 int run_channel_recorded(RunQuestion *question);
@@ -162,6 +176,10 @@ void run_channel_output_passed(const InterfaceAnswer *answer);
 void run_channel_traced(RunQuestion *const *questions, unsigned int count, const char *how);
 int run_channel_carried(RunQuestion *question);
 unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned int count);
+// The carrier that follows the rounds ends: the call passes QRY_ROUND_END and waits for its end. The wait is at max
+// the limit of the last round that it carried. Then the call ends it, and passes its output to the run. Where no
+// carrier follows, the call does nothing
+void run_channel_follower_ended(void);
 // the host's clock in nanoseconds, read only against itself
 unsigned long long run_channel_now(void);
 

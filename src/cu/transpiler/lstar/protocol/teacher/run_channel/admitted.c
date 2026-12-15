@@ -27,6 +27,10 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
     {
         return 0u;
     }
+    // the pop's answers of the round, each passed after the airlock began, from one walk of the run. Then the lines of
+    // each question on the read list, from one walk of the list
+    run_channel_round_read(first, count, alone, RUN_AIRLOCK_ANSWERS, s_channel.airlock_began);
+    run_channel_spans(read, size, first, count, alone);
     unsigned int admitted = 0u;
     for (unsigned int at = first; at < count; at += 1u)
     {
@@ -34,7 +38,6 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         char cases_name[RUN_NAME_MAX_LEN];
         char answers_name[RUN_NAME_MAX_LEN];
         char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
-        char popped[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
         run_channel_named(at, alone, code_name, cases_name, answers_name);
         VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
         mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
@@ -42,19 +45,14 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
                           EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
         mmgr_line_finish(&stem_line);
-        VerbaLinea popped_line = {popped, sizeof(popped), 0ULL};
-        mmgr_line_put(&popped_line, RUN_AIRLOCK_ANSWERS);
-        mmgr_line_put(&popped_line, answers_name);
-        mmgr_line_finish(&popped_line);
         // the pop's answer, the gate's verdict with the part taken out: its first line
-        const unsigned char *answer = NULL;
-        unsigned long long answer_size = 0ULL;
-        unsigned long long answer_sequence = 0ULL;
-        if (!qry_member_blob(popped, &answer, &answer_size, &answer_sequence) ||
-            (answer_sequence < s_channel.airlock_began))
+        const QryRecord *const popped = s_round_records[at];
+        if (popped == NULL)
         {
             continue;
         }
+        const unsigned char *const answer = QRY_RECORD_BLOB(popped);
+        const unsigned long long answer_size = popped->blob_length;
         char verdict[160];
         VerbaLinea verdict_line = {verdict, sizeof(verdict), 0ULL};
         mmgr_line_put_max(&verdict_line, (const char *)answer, (answer_size < 159ULL) ? answer_size : 159ULL);
@@ -70,7 +68,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         const size_t stem_length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stem, .cap = PLATFORM_TEXT_TO_TERMINATOR);
         unsigned int clear = 0u;
-        for (unsigned long long walk = 0ULL; walk < size;)
+        for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
         {
             const char *const line = (const char *)(read + walk);
             const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,
@@ -144,7 +142,7 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
         unsigned int ruled = 0u;
         OverseerRuling ruling;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &ruling, .bytes = sizeof(ruling), .val = 0);
-        for (unsigned long long walk = 0ULL; walk < size;)
+        for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
         {
             const char *const line = (const char *)(read + walk);
             const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,

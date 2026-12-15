@@ -99,7 +99,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u) && (set.count == 3u),
                "the three classes read");
     unsigned long long low = 0ULL;

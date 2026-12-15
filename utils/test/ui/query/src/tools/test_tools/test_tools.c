@@ -315,34 +315,166 @@ void test_a_binary_older_than_its_sources_is_stale(void)
                                 .tool = tool, .binary = binary));
 }
 
-void test_an_object_newer_than_its_source_and_every_header_is_fresh(void)
+// The header scan reads the folder of each source of a tool, the carrier's `cubin_run` folder among them
+void test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 5ULL));
+    const QueryTool *const tool =
+        EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = "orior_cubin_run");
+    TEST_ASSERT_NOT_NULL(tool);
+    char header[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+               .relative = "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/cubin_run_internal.h",
+               .joined = header);
+    unsigned long long header_time = 0ULL;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = header, .seconds = &header_time));
+    unsigned int c = 0u;
+    unsigned int cxx = 0u;
+    unsigned int tools = 0u;
+    EMBED_CALL(query_tools_root_tool_c_internal.every_source, QueryToolsRootToolCCtx, .root = s_root, .tool = tool,
+               .c = &c, .cxx = &cxx, .tools = &tools);
+    const unsigned long long newest =
+        EMBED_CALL(query_tools_root_tool_sources_internal.newest_header_get, QueryToolsRootToolSourcesCtx,
+                   .root = s_root, .tool = tool, .sources = g_query_c_sources.path, .count = c);
+    QueryPaths *const lists[3] = {&g_query_c_sources, &g_query_cxx_sources, &g_query_tool_sources};
+    for (unsigned int list = 0u; list < 3u; list += 1u)
+    {
+        g_platform_guard->buf_release(lists[list]->path, g_query_owner);
+        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+    }
+    TEST_ASSERT_GREATER_THAN_UINT(0u, c);
+    TEST_ASSERT_TRUE(newest >= header_time);
 }
 
-void test_a_header_newer_than_the_object_compiles_it_again(void)
+void test_an_object_newer_than_its_source_and_every_file_it_depends_on_is_fresh(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
+                                .source = 10ULL, .object_known = 1, .object = 20ULL, .depends_known = 1,
+                                .depends = 5ULL));
+}
+
+void test_a_file_it_depends_on_newer_than_the_object_compiles_it_again(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 30ULL));
+                                 .source = 10ULL, .object_known = 1, .object = 20ULL, .depends_known = 1,
+                                 .depends = 30ULL));
 }
 
 void test_a_source_newer_than_the_object_compiles_it_again(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 30ULL, .object_known = 1, .object = 20ULL, .newest_header = 0ULL));
+                                 .source = 30ULL, .object_known = 1, .object = 20ULL, .depends_known = 1,
+                                 .depends = 0ULL));
 }
 
 void test_a_missing_object_is_compiled(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 10ULL, .object_known = 0, .object = 0ULL, .newest_header = 0ULL));
+                                 .source = 10ULL, .object_known = 0, .object = 0ULL, .depends_known = 1,
+                                 .depends = 0ULL));
 }
 
-void test_an_object_with_no_newer_header_is_fresh(void)
+void test_an_object_without_its_dependency_file_is_compiled(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 0ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
+                                 .source = 10ULL, .object_known = 1, .object = 20ULL, .depends_known = 0,
+                                 .depends = 0ULL));
+}
+
+// The folder of the dependency cases made empty, its path into `folder`. It holds the header `a.h` at the time 100 and
+// the header `b.h` in the folder `with space` at the time 200
+static void depends_folder_made(char *folder)
+{
+    char path[QUERY_PATH_MAX_LEN];
+    char spaced[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/depends",
+               .joined = folder);
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "with space", .joined = spaced);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = spaced));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "a.h", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = "", .size = 0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = path,
+                                .seconds_value = 100ULL));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = spaced, .relative = "b.h", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = "", .size = 0ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = path,
+                                .seconds_value = 200ULL));
+}
+
+// The dependency file of the object `x.o` in `folder` written as `text`, and its object's path into `object`. Each `%`
+// of the text is the folder
+static void depends_written(const char *folder, const char *text, char *object)
+{
+    char written[4u * QUERY_PATH_MAX_LEN];
+    VerbaLinea line = {written, sizeof(written), 0ULL};
+    const char *at = text;
+    const char *mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES, .byte = '%'});
+    while (mark != NULL)
+    {
+        mmgr_line_put_n(&line, at, (unsigned long long)(mark - at));
+        mmgr_line_put(&line, folder);
+        at = mark + 1;
+        mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES, .byte = '%'});
+    }
+    mmgr_line_put(&line, at);
+    const unsigned long long bytes = mmgr_line_finish(&line);
+    TEST_ASSERT_NOT_EQUAL(0ULL, bytes);
+    char path[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o.d", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = written, .size = bytes));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o", .joined = object);
+}
+
+// The C compiler's form: the target and a colon, then one file a line, each line but the last ended by a backslash
+void test_the_dependency_file_of_the_c_compiler_gives_the_newest_file(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char object[QUERY_PATH_MAX_LEN];
+    depends_folder_made(folder);
+    depends_written(folder, "%/x.o: \\\r\n  %/a.h \\\r\n  %/with\\ space/b.h\r\n", object);
+    unsigned long long newest = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                                .object = object, .newest = &newest));
+    TEST_ASSERT_EQUAL_UINT64(200ULL, newest);
+}
+
+// nvcc's form: the target, a space and a colon, the files after it, and a space in a folder name escaped
+void test_the_dependency_file_of_nvcc_gives_the_newest_file(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char object[QUERY_PATH_MAX_LEN];
+    depends_folder_made(folder);
+    depends_written(folder, "%/x.o : %/with\\ space/b.h \\\n    %/a.h\n", object);
+    unsigned long long newest = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                                .object = object, .newest = &newest));
+    TEST_ASSERT_EQUAL_UINT64(200ULL, newest);
+}
+
+void test_a_dependency_file_that_names_a_file_not_there_is_not_read(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char object[QUERY_PATH_MAX_LEN];
+    depends_folder_made(folder);
+    depends_written(folder, "%/x.o: %/a.h %/gone.h\n", object);
+    unsigned long long newest = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                                 .object = object, .newest = &newest));
+}
+
+void test_an_object_with_no_dependency_file_is_not_read(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char object[QUERY_PATH_MAX_LEN];
+    depends_folder_made(folder);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o", .joined = object);
+    unsigned long long newest = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                                 .object = object, .newest = &newest));
 }
 
 void test_a_missing_compiler_is_reported_and_nothing_is_built(void)
@@ -375,4 +507,49 @@ void test_a_built_tool_is_not_stale(void)
     TEST_ASSERT_NOT_NULL(tool);
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = s_root,
                                  .tool = tool, .binary = binary));
+}
+
+// Each compile writes the dependency file of its object beside it, and the build reads each of them the next time. The
+// test removes the binary first. Then the build runs whatever objects the folder has
+void test_a_built_tool_keeps_a_dependency_file_beside_each_object(void)
+{
+    char binary[QUERY_PATH_MAX_LEN];
+    char name[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = WRITER_TOOL, .binary = name,
+               .capacity = sizeof(name));
+    char out[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = name, .joined = binary);
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = binary);
+    writer_built(binary, sizeof(binary));
+    const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = WRITER_TOOL);
+    TEST_ASSERT_NOT_NULL(tool);
+    char objects[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+               .relative = "build/query_test/tools/objects/" WRITER_TOOL, .joined = objects);
+    unsigned int c = 0u;
+    unsigned int cxx = 0u;
+    unsigned int tools = 0u;
+    EMBED_CALL(query_tools_root_tool_c_internal.every_source, QueryToolsRootToolCCtx, .root = s_root, .tool = tool,
+               .c = &c, .cxx = &cxx, .tools = &tools);
+    unsigned int read = 0u;
+    for (unsigned int at = 0u; at < c; at += 1u)
+    {
+        char object[QUERY_PATH_MAX_LEN];
+        EMBED_CALL(query_tools_root_objects_internal.object_get, QueryToolsRootObjectsCtx, .root = s_root,
+                   .objects = objects, .source_text = g_query_c_sources.path[at], .object_capacity = object);
+        unsigned long long newest = 0ULL;
+        read += EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                           .object = object, .newest = &newest)
+                    ? 1u
+                    : 0u;
+    }
+    QueryPaths *const lists[3] = {&g_query_c_sources, &g_query_cxx_sources, &g_query_tool_sources};
+    for (unsigned int list = 0u; list < 3u; list += 1u)
+    {
+        g_platform_guard->buf_release(lists[list]->path, g_query_owner);
+        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+    }
+    TEST_ASSERT_GREATER_THAN_UINT(0u, c);
+    TEST_ASSERT_EQUAL_UINT(c, read);
 }

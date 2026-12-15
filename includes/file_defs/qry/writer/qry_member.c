@@ -338,6 +338,76 @@ int qry_member_latest(const char *name, const QryRecord **record, unsigned long 
     return 0;
 }
 
+// the order of two names of qry_member_latest_named, their bytes with the zeros after each end
+static int qry_member_named_order(const void *left, const void *right)
+{
+    const embed_iword order =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QryNamed *)left)->name,
+                   .other = ((const QryNamed *)right)->name, .bytes = sizeof(((const QryNamed *)left)->name));
+    return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
+}
+
+unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigned int count, unsigned long long from,
+                                     const QryRecord **records, unsigned long long *places)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        records[named[at].at] = NULL;
+    }
+    // what this thread passed taken into the run first, so that the latest is what this thread last wrote
+    qry_member_settled();
+    QryShared *const run = qry_member_run();
+    if ((run == NULL) || (count == 0u) ||
+        !EMBED_CALL(memor.sort, MemoriaCfg, .dst = named, .scratch = scratch, .count = count, .bytes = sizeof(QryNamed),
+                    .order = qry_member_named_order))
+    {
+        return 0u;
+    }
+    unsigned int found = 0u;
+    for (unsigned long long at = qry_member_scheduled(run); (at > from) && (found < count); at -= 1ULL)
+    {
+        const QryRecord *const record =
+            (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at - 1ULL]);
+        if (record->name_length > QRY_NAMED_MAX_LEN)
+        {
+            continue;
+        }
+        QryNamed key;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = key.name, .bytes = sizeof(key.name), .val = 0);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key.name, .src = QRY_RECORD_NAME(record),
+                   .bytes = record->name_length);
+        // the first name of the sorted names that does not come before the name of the record
+        unsigned int low = 0u;
+        unsigned int high = count;
+        while (low < high)
+        {
+            const unsigned int middle = low + ((high - low) / 2u);
+            if (qry_member_named_order(&named[middle], &key) < 0)
+            {
+                low = middle + 1u;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        // each entry of the name gets the record, the latest, where the walk did not find one for it before
+        for (; (low < count) && (qry_member_named_order(&named[low], &key) == 0); low += 1u)
+        {
+            if (records[named[low].at] == NULL)
+            {
+                records[named[low].at] = record;
+                if (places != NULL)
+                {
+                    places[named[low].at] = at - 1ULL;
+                }
+                found += 1u;
+            }
+        }
+    }
+    return found;
+}
+
 int qry_member_file(const char *path, const QryRecord **record)
 {
     // a file that the run takes in fits half a ring, as each record does. The code appends it from its mapped bytes
@@ -627,7 +697,7 @@ static int qry_member_file_joined(const char *path, const char *name, size_t len
     return 1;
 }
 
-unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size)
+unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size, unsigned int priority)
 {
     if (qry_member_run() == NULL)
     {
@@ -640,7 +710,7 @@ unsigned long long qry_member_added(const char *path, const void *bytes, unsigne
             qry_member_marked(QRY_ADDED, name,
                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                               marked))
-               ? qry_member_append(marked, bytes, size, QRY_ORDINARY)
+               ? qry_member_append(marked, bytes, size, priority)
                : 0ULL;
 }
 
@@ -911,9 +981,4 @@ unsigned long long qry_member_file_read(const char *path, unsigned char *bytes, 
 int qry_writer_file_removed(const char *path)
 {
     return platform_file_removed(path);
-}
-
-void qry_writer_paused(void)
-{
-    platform_paused(1ULL);
 }

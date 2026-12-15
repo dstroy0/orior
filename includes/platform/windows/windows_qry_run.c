@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_qry_run.c: the run on Windows. The shared memory is a named section, reserved whole, that gets memory as
-// the run uses it. The .qry is a file handle, the one clock the performance counter, and the pause a sleep
+// the run uses it. The .qry is a file handle, the one clock the performance counter, and the pause a wait on a timer
+// of high resolution
 #include "../../file_defs/qry/writer/qry_writer_internal.h"
 #include "../platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -200,6 +201,28 @@ unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long lon
 void qry_writer_raised(void)
 {
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+}
+
+// The timer that the writer waits on between its turns. A timer of high resolution ends at its time. A sleep ends at
+// the next step of the system timer, 15.6 ms apart, and each member that waits for the writer waits that long. The
+// writer keeps its timer until the process ends
+static _Thread_local HANDLE t_pause_timer;
+
+void qry_writer_paused(void)
+{
+    if (t_pause_timer == NULL)
+    {
+        t_pause_timer =
+            CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_MODIFY_STATE | SYNCHRONIZE);
+    }
+    // the wait is 1 ms in units of 100 ns, negative for a time from now
+    LARGE_INTEGER due;
+    due.QuadPart = -10000LL;
+    if ((t_pause_timer == NULL) || !SetWaitableTimerEx(t_pause_timer, &due, 0, NULL, NULL, NULL, 0u) ||
+        (WaitForSingleObject(t_pause_timer, INFINITE) != WAIT_OBJECT_0))
+    {
+        platform_paused(1ULL);
+    }
 }
 
 // A process that the system names no longer, or whose handle has its signal, ended. A process that the writer cannot

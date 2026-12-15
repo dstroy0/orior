@@ -23,6 +23,8 @@
 // The mark of each case that the `fault` carrier answers before the fault, and the mark after it
 #define OVERSEER_CARRIER_MARK_BEFORE 1ULL
 #define OVERSEER_CARRIER_MARK_AFTER 2ULL
+// The mark of each case that the `follow` carrier answers, in each round that it carries
+#define OVERSEER_CARRIER_MARK_FOLLOWED 3ULL
 
 // The answer of the `keyed` pop to each question: the block of the gate's key rule (run_channel.h, RUN_GATE_KEY_RULE)
 #define OVERSEER_CARRIER_KEYED                                                                                         \

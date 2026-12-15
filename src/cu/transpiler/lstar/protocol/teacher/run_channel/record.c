@@ -216,12 +216,19 @@ void run_channel_list_line(unsigned int place, char *line)
 
 // The round that goes to the carrier next, the list of the channel, added as critical as questions.txt. It is on disk
 // before the carrier starts, so that a launch that faults the part leaves the record of what the carrier got. The
-// return is the place that the schedule of the run then holds, and every answer of the round lies at it or past it.
-// It is 0 where the call could not put the list on disk, and then the round does not go to the carrier
+// return is the place after the list in the schedule of the run. Every answer of the round lies at it or past it.
+// It is 0 where the call could not put the list on disk, and then the round does not go to the carrier.
+//
+// The place comes from the list itself and not from the count of the schedule. A carrier that follows can answer
+// before this thread reads that count, and the count then lies past its answers
 unsigned long long run_channel_round_passed(void)
 {
-    return qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_CRITICAL) ? qry_member_settled()
-                                                                                                 : 0ULL;
+    const QryRecord *list = NULL;
+    unsigned long long place = 0ULL;
+    return (qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_CRITICAL) &&
+            qry_member_latest("questions.txt", &list, &place))
+               ? (place + 1ULL)
+               : 0ULL;
 }
 
 char s_airlock_output[RUN_CARRIER_OUTPUT];

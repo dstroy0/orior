@@ -231,48 +231,6 @@ int msq_memory(const char *body)
     return 0;
 }
 
-// the first executable section of the container `bytes`, its code: 1, or 0 where it is no ELF or contains none
-int msq_container_code(const MsqBytes *container, MsqBytes *code)
-{
-    const unsigned char *const data = container->bytes;
-    const unsigned long long size = container->size;
-    if ((size < 0x40ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = data,
-                                        .other = "\x7f"
-                                                 "ELF",
-                                        .bytes = 4u) != 0))
-    {
-        return 0;
-    }
-    unsigned long long section_offset = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &section_offset, .src = data + 0x28u, .bytes = 8u);
-    unsigned short entry_size = 0u;
-    unsigned short entries = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entry_size, .src = data + 0x3Au, .bytes = 2u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entries, .src = data + 0x3Cu, .bytes = 2u);
-    for (unsigned int index = 0u; index < entries; index += 1u)
-    {
-        const unsigned long long header = section_offset + ((unsigned long long)index * entry_size);
-        if ((header + 0x28ULL) > size)
-        {
-            return 0;
-        }
-        unsigned long long flags = 0ULL;
-        unsigned long long offset = 0ULL;
-        unsigned long long length = 0ULL;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &flags, .src = data + header + 0x08u, .bytes = 8u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &offset, .src = data + header + 0x18u, .bytes = 8u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &length, .src = data + header + 0x20u, .bytes = 8u);
-        if (((flags & MSQ_EXECUTABLE) != 0ULL) && (length != 0ULL))
-        {
-            // the section as far as the container contains it
-            code->bytes = data + ((offset < size) ? offset : size);
-            code->size = (offset < size) ? (((offset + length) <= size) ? length : (size - offset)) : 0ULL;
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static unsigned long long msq_bytes_hash(const MsqBytes *item)
 {
     unsigned long long hash = 0xcbf29ce484222325ULL;

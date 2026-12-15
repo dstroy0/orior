@@ -12,6 +12,9 @@
 #include "overseer_internal.h"
 #include "verba_scribo/verba_scribo.h"
 
+// the count of the stored lessons that the run holds as its latest OVERSEER_LESSONS
+static unsigned int s_lessons_in_run;
+
 // the lesson of `cause` at `carrier` that applies `located`, stored once. The return is 1 where it is new
 static int overseer_lesson_stored(unsigned int cause, const char *carrier, const char *located)
 {
@@ -230,10 +233,6 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
             overseer_text_added(ruling, " ");
             overseer_text_added(ruling, tally->carrier);
         }
-        if (ruling->taught)
-        {
-            overseer_lessons_passed(run);
-        }
     }
     overseer_account(run, identity, "overseer", ruling->text);
     // the conference as a row of the table of conferences of the run. The row holds the `ruling`, its accounts
@@ -314,7 +313,6 @@ int overseer_admission(const QryShared *run, const char *identity, const char *e
                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR))};
             who_words(WHO_HERE, lesson);
             qry_member_append(OVERSEER_LESSONS_TABLE, lesson, sizeof(lesson), QRY_ORDINARY);
-            overseer_lessons_passed(run);
         }
         overseer_text_added(ruling, "; admitted: the probe encoding ");
         overseer_text_added(ruling, encoding);
@@ -424,6 +422,7 @@ unsigned int overseer_lessons_read(const QryShared *run)
             read += (unsigned int)overseer_lesson_stored(overseer_cause_read(cause), carrier, located);
         }
     }
+    s_lessons_in_run = s_lesson_count;
     return read;
 }
 
@@ -433,7 +432,8 @@ int overseer_lessons_passed(const QryShared *run)
     {
         return 0;
     }
-    if (s_lesson_count == 0u)
+    // the run holds every lesson up to s_lessons_in_run, and the store adds a lesson only after them
+    if (s_lesson_count == s_lessons_in_run)
     {
         return 1;
     }
@@ -451,10 +451,17 @@ int overseer_lessons_passed(const QryShared *run)
         mmgr_line_put(&text, lesson->located);
         mmgr_line_ch(&text, '\n');
     }
-    return mmgr_line_ok(&text) && (qry_member_append(OVERSEER_LESSONS, text.out, text.at, QRY_ORDINARY) != 0);
+    const int passed =
+        mmgr_line_ok(&text) && (qry_member_append(OVERSEER_LESSONS, text.out, text.at, QRY_ORDINARY) != 0);
+    if (passed)
+    {
+        s_lessons_in_run = s_lesson_count;
+    }
+    return passed;
 }
 
 void overseer_lessons_cleared(void)
 {
     s_lesson_count = 0u;
+    s_lessons_in_run = 0u;
 }

@@ -102,14 +102,16 @@ typedef struct
     char machine[QUERY_PATH_MAX_LEN];
     char costs[QUERY_PATH_MAX_LEN];
     char record[QUERY_PATH_MAX_LEN];
+    char faulted[QUERY_PATH_MAX_LEN];
     char layout[QUERY_PATH_MAX_LEN];
     char mnemonics[QUERY_PATH_MAX_LEN];
     char fields[QUERY_PATH_MAX_LEN];
 } QueryFiles;
 
 void query_files_get(const QueryLoopsRootCfg *args);
-// the carrier's words for a live pass, added to `words`. That is the gated list that it will not reach the part
-// without, and the lessons that the conferences taught where `lessons`. Also the airlock, the pop and the cross
+// the carrier's words for a live pass, added to `words`. The carrier will not reach the part without the faulted table
+// of the part and the gated list. The words also give the lessons that the conferences taught where `lessons`. Also
+// the airlock, the pop and the cross
 void query_transport_words(const QueryLoopsWordsWordsTransportCfg *args);
 // the base source through the vendor's compiler, what it printed passed as `nvcc.txt`, its container as
 // `base_nvcc.cubin` and its listing as `base_nvcc.sass`
@@ -218,6 +220,7 @@ struct QueryLoopsWordsWordsTransportCfg
     const char *nvdisasm;
     const char *machine;
     const char *layout;
+    const char *faulted;
     int lessons;
 };
 

@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tools_build.c: a stale tool built into a folder. Every source gives an object under `<out>/objects/<name>`. The call
-// compiles it where the object is not there, or is older than its source or the newest header that the tool reads. The
-// compilers run all at once, and the call links every object. The call reports a compiler that is not there before it
-// compiles anything.
+// tools_build.c: a stale tool built into a folder. Every source gives an object under `<out>/objects/<name>`, and its
+// compile writes the dependency file `<object>.d` beside it. An object compiles where it or its dependency file is
+// not there, or where its source or a listed file is newer. The compilers run all at once.
+//
+// The link runs where the binary is not there or an object is newer than it. The device link does the same for the
+// cubin. The call reports a compiler that is not there before it compiles.
 //
 // The stamp of the objects is `compiled.stamp` in their folder. It holds the compilers and every word of the compile
 // and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every
@@ -13,15 +15,18 @@
 #include "../query_loops.h"
 #include "tools_internal.h"
 
-// the max include folders that a tool names, MMgr's among them. Also the max words that one compile gets: the compiler,
-// its flags, MMgr's settings, the includes, and the source and object
+// the max include folders that a tool names, MMgr's among them. Also the max words of one compile: the compiler, its
+// flags, MMgr's settings, the includes, the source, the object and the dependency words
 #define QUERY_INCLUDES_MAX 32u
-#define QUERY_COMPILE_WORDS (8u + 4u + QUERY_INCLUDES_MAX + 8u)
-// One compile: the compiler, its words, the program first and NULL after the last, and the source they compile
+#define QUERY_DEPENDS_WORDS 3u
+#define QUERY_COMPILE_WORDS (8u + 4u + QUERY_INCLUDES_MAX + 8u + QUERY_DEPENDS_WORDS)
+// One compile: the compiler, its words, the program first and NULL after the last, and the source they compile. Then
+// the path of the dependency file that it writes beside its object
 typedef struct
 {
     const char *words[QUERY_COMPILE_WORDS];
     const char *source;
+    char depends[QUERY_PATH_MAX_LEN];
 } QueryCompile;
 
 // the max of what a compiler or the linker printed that the call keeps to explain why a build failed. Also the bytes of
@@ -93,9 +98,63 @@ typedef struct
     const char *const *pass;
     const char *phase;
     const char *objects;
-    unsigned long long newest;
     char *cubin;
+    const QueryPaths *paths;
+    unsigned int first;
+    const char *depends_word;
+    unsigned int word_at;
 } ToolsBuildCtx;
+
+// The dependency words of `compile` from its word `word_at`, and the NULL after them. The words are `depends_word`,
+// `-MF` and the path `<object>.d`. The C compilers take -MMD, which lists the tree's own headers. The CUDA compiler
+// takes -MD, which lists the system's headers too
+EMBED_INLINE void query_depends_words(const ToolsBuildCtx *args)
+{
+    QueryCompile *const compile = args->compile;
+    VerbaLinea line = {compile->depends, sizeof(compile->depends), 0ULL};
+    mmgr_line_put(&line, args->object);
+    mmgr_line_put(&line, ".d");
+    (void)mmgr_line_finish(&line);
+    compile->words[args->word_at] = args->depends_word;
+    compile->words[args->word_at + 1u] = "-MF";
+    compile->words[args->word_at + 2u] = compile->depends;
+    compile->words[args->word_at + 3u] = NULL;
+}
+
+// 1 where an object `object` is fresh against its source `source`, as query_fresh judges it
+EMBED_INLINE int query_object_fresh(const ToolsBuildCtx *args)
+{
+    unsigned long long source_time = 0ULL;
+    unsigned long long object_time = 0ULL;
+    unsigned long long depends_time = 0ULL;
+    const int source_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = args->source,
+                                        .seconds = &source_time);
+    const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = args->object,
+                                        .seconds = &object_time);
+    const int depends_known =
+        object_known && EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
+                                   .object = args->object, .newest = &depends_time);
+    return EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = source_known,
+                      .source = source_time, .object_known = object_known, .object = object_time,
+                      .depends_known = depends_known, .depends = depends_time);
+}
+
+// 1 where the link must run: `binary` is not there, or an object of `paths` from `first` to before `count` is not
+// there or is newer than it. Each object that the call compiled is newer than it
+EMBED_INLINE int query_link_needed(const ToolsBuildCtx *args)
+{
+    unsigned long long built = 0ULL;
+    int needed =
+        !EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = args->binary, .seconds = &built);
+    for (unsigned int at = args->first; !needed && (at < args->count); at += 1u)
+    {
+        unsigned long long seconds = 0ULL;
+        needed = !EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = args->paths->path[at],
+                             .seconds = &seconds) ||
+                 (seconds > built);
+    }
+    return needed;
+}
 
 // each of the NULL-ended `words` put on `line`, one a line
 EMBED_INLINE void query_stamp_words(const ToolsBuildCtx *args)
@@ -234,13 +293,14 @@ EMBED_INLINE void query_compile_add(const ToolsBuildCtx *args)
     args->compile->words[word_text++] = source;
     args->compile->words[word_text++] = "-o";
     args->compile->words[word_text++] = args->object;
-    args->compile->words[word_text] = NULL;
+    EMBED_CALL(query_depends_words, ToolsBuildCtx, .compile = args->compile, .object = args->object,
+               .depends_word = "-MMD", .word_at = word_text);
     args->compile->source = source;
 }
 
 // The compile of `source` into `object` by nvcc, added to the compiles at `compile`. It takes nvcc's host words, the
 // words of `pass`, the architecture where the pass is the device pass, MMgr's settings and the includes. Then `phase`,
-// `-c` or `-dc`, the source and the object
+// `-c` or `-dc`, the source and the object, and the dependency words
 EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
 {
     unsigned int word_text = 0u;
@@ -261,8 +321,9 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
     {
         args->compile->words[word_text++] = g_query_mmgr_settings[setting];
     }
-    for (unsigned int include = 0u; (include < args->includes) && (word_text < (QUERY_COMPILE_WORDS - 5u));
-         include += 1u)
+    // the includes leave room for the phase, the source, `-o`, the object, the dependency words and the NULL
+    for (unsigned int include = 0u;
+         (include < args->includes) && (word_text < (QUERY_COMPILE_WORDS - 5u - QUERY_DEPENDS_WORDS)); include += 1u)
     {
         args->compile->words[word_text++] = s_includes[include];
     }
@@ -270,7 +331,8 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
     args->compile->words[word_text++] = args->source;
     args->compile->words[word_text++] = "-o";
     args->compile->words[word_text++] = args->object;
-    args->compile->words[word_text] = NULL;
+    EMBED_CALL(query_depends_words, ToolsBuildCtx, .compile = args->compile, .object = args->object,
+               .depends_word = "-MD", .word_at = word_text);
     args->compile->source = args->source;
 }
 
@@ -402,8 +464,10 @@ EMBED_INLINE int query_device_stale(const ToolsBuildCtx *args)
 // The device build of `tool` after the host compiles of its C sources, as exact_types_device_program builds it. The
 // host pass of nvcc compiles each .cu file of the tool into an object, first in s_device_objects, for the link. The
 // device pass compiles each .cu file and each source of MMgr's line and the cellblock for the architecture of the part.
-// Then the device link of the device objects writes the cubin beside `binary`. Each object compiles where `every`, or
-// where it is not fresh against its source and `newest`. 1, or 0 with why
+// Then the device link of the device objects writes the cubin beside `binary`. 1, or 0 with why
+//
+// Each object compiles where `every`, or where query_object_fresh finds it stale. The device link runs where `every`,
+// or where query_link_needed finds the cubin older than a device object
 EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
 {
     const unsigned int sources = s_device_sources.count;
@@ -456,16 +520,7 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
                 (void)mmgr_line_finish(&device);
             }
             s_device_objects.count += 1u;
-            unsigned long long source_time = 0ULL;
-            unsigned long long object_time = 0ULL;
-            const int source_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = source,
-                                                .seconds = &source_time);
-            const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = object,
-                                                .seconds = &object_time);
-            if (args->every ||
-                !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
-                            .source_known = source_known, .source = source_time, .object_known = object_known,
-                            .object = object_time, .newest_header = args->newest))
+            if (args->every || !EMBED_CALL(query_object_fresh, ToolsBuildCtx, .source = source, .object = object))
             {
                 EMBED_CALL(query_device_compile_add, ToolsBuildCtx, .compile = &compile_list[compiles],
                            .pass = (list == 0u) ? s_device_host_pass : s_device_pass,
@@ -483,6 +538,13 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
     }
     static char s_cubin[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_device_cubin, ToolsBuildCtx, .binary = args->binary, .cubin = s_cubin);
+    // the device link only where the cubin is not there or a device object is newer than it
+    if (!args->every && !EMBED_CALL(query_link_needed, ToolsBuildCtx, .binary = s_cubin, .paths = &s_device_objects,
+                                    .first = sources, .count = s_device_objects.count))
+    {
+        g_platform_guard->buf_release(cell, g_query_owner);
+        return 1;
+    }
     unsigned int word_text = 0u;
     link[word_text++] = s_nvcc;
     for (unsigned int at = 0u; at < s_nvcc_host.count; at += 1u)
@@ -681,14 +743,6 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     char (*const lists[3])[QUERY_PATH_MAX_LEN] = {g_query_c_sources.path, g_query_cxx_sources.path,
                                                   g_query_tool_sources.path};
     const unsigned int counts[3] = {c, cxx, tools};
-    unsigned long long newest = 0ULL;
-    for (unsigned int list = 0u; list < 3u; list += 1u)
-    {
-        const unsigned long long seconds =
-            EMBED_CALL(query_tools_root_tool_sources_internal.newest_header_get, QueryToolsRootToolSourcesCtx,
-                       .root = root, .tool = tool, .sources = lists[list], .count = counts[list]);
-        newest = (seconds > newest) ? seconds : newest;
-    }
     // the call takes the objects' capacity for every source before it names one, as each compile reserves its object's
     // place
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &g_query_objects,
@@ -753,16 +807,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
             EMBED_CALL(query_tools_root_objects_internal.object_get, QueryToolsRootObjectsCtx, .root = root,
                        .objects = objects, .source_text = source, .object_capacity = object);
             g_query_objects.count += 1u;
-            unsigned long long source_time = 0ULL;
-            unsigned long long object_time = 0ULL;
-            const int source_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = source,
-                                                .seconds = &source_time);
-            const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = object,
-                                                .seconds = &object_time);
-            if (args->every ||
-                !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
-                            .source_known = source_known, .source = source_time, .object_known = object_known,
-                            .object = object_time, .newest_header = newest))
+            if (args->every || !EMBED_CALL(query_object_fresh, ToolsBuildCtx, .source = source, .object = object))
             {
                 EMBED_CALL(query_compile_add, ToolsBuildCtx, .compile = &compile_list[compiles],
                            .compiler = (list == 0u) ? args->c_compiler : args->cxx_compiler,
@@ -780,11 +825,22 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         ((tool->device != NULL) &&
          !EMBED_CALL(query_device_built, ToolsBuildCtx, .root = root, .programs = args->programs, .tool = tool,
                      .binary = args->binary, .objects = objects, .includes = includes, .every = args->every,
-                     .newest = newest, .err_msg = args->err_msg)))
+                     .err_msg = args->err_msg)))
     {
         query_device_released();
         g_platform_guard->buf_release(cell, g_query_owner);
         return 0;
+    }
+    // the link only where the binary is not there, or an object of the tool or a host object of its .cu files is newer
+    if (!args->every &&
+        !EMBED_CALL(query_link_needed, ToolsBuildCtx, .binary = args->binary, .paths = &g_query_objects, .first = 0u,
+                    .count = objected) &&
+        !EMBED_CALL(query_link_needed, ToolsBuildCtx, .binary = args->binary, .paths = &s_device_objects, .first = 0u,
+                    .count = s_device_sources.count))
+    {
+        query_device_released();
+        g_platform_guard->buf_release(cell, g_query_owner);
+        return 1;
     }
     unsigned int word_text = 0u;
     link[word_text++] = with_cxx ? args->cxx_compiler : args->c_compiler;

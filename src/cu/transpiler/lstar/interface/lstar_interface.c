@@ -54,11 +54,24 @@ static int interface_pipe_taken(unsigned long long pipe, InterfaceAnswer *answer
     return ended;
 }
 
-// The probe started in a job or a group of its own, its output the file or a pipe and its input empty. It then runs to
-// its end or its limit, and the interface reads the pipe as the probe writes it. 0 where a wait read the probe's end.
-// -1 where the system made no output file or pipe, or no wait read the probe's end
-static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *answer, EngineError *error)
+long interface_probe_begun(const InterfaceProbe *probe, InterfaceRunning *running, InterfaceAnswer *answer,
+                           EngineError *error)
 {
+    running->started = 0;
+    running->total = 0ULL;
+    answer->ending = INTERFACE_ENDING_NOT_STARTED;
+    answer->code = 0ULL;
+    answer->fault = INTERFACE_FAULT_NONE;
+    answer->output_bytes = 0ULL;
+    answer->microseconds = 0ULL;
+    if ((answer->output != NULL) && (answer->output_capacity != 0ULL))
+    {
+        answer->output[0] = '\0';
+    }
+    if (!INTERFACE_CHECK((probe->command != NULL) && (probe->command[0] != NULL), probe, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
     char why[ENGINE_PATH_CAPACITY];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     PlatformRefusal refusal = {0u, 0ULL};
@@ -73,9 +86,8 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
                                  .refusal = &refusal};
     // Each end that a start makes is close-on-exec at its make on Linux, or on the list of the child on Windows. So
     // no start of another thread takes it, and two starts need no order
-    const unsigned long long began = interface_now();
-    PlatformProgram program;
-    const int made = platform_program_started(&start, &program);
+    running->began = interface_now();
+    const int made = platform_program_started(&start, &running->program);
     if (!made)
     {
         const void *const named = (probe->output_path != NULL) ? (const void *)probe->output_path : (const void *)probe;
@@ -87,41 +99,57 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
         answer->code = refusal.code;
         return 0L;
     }
-    unsigned long long total = 0ULL;
-    int drained = program.out == 0ULL;
-    int out_of_time = 0;
-    while (!out_of_time && !platform_program_ended_within(&program, INTERFACE_POLL_MICROSECONDS))
+    running->drained = running->program.out == 0ULL;
+    running->started = 1;
+    return 0L;
+}
+
+int interface_probe_polled(InterfaceRunning *running, InterfaceAnswer *answer, unsigned long long microseconds)
+{
+    if (!running->started)
     {
-        drained = drained || interface_pipe_taken(program.out, answer, &total);
-        out_of_time = (probe->limit_microseconds != 0ULL) && ((interface_now() - began) >= probe->limit_microseconds);
+        return 1;
+    }
+    const int ended = platform_program_ended_within(&running->program, microseconds);
+    running->drained = running->drained || interface_pipe_taken(running->program.out, answer, &running->total);
+    return ended;
+}
+
+long interface_probe_ended(InterfaceRunning *running, InterfaceAnswer *answer, int out_of_time, EngineError *error)
+{
+    if (!running->started)
+    {
+        return 0L;
     }
     if (out_of_time)
     {
-        platform_program_group_killed(&program);
+        platform_program_group_killed(&running->program);
     }
     PlatformEnding ending = {0, 0ULL};
-    const int waited = platform_program_ending(&program, &ending);
-    answer->microseconds = interface_now() - began;
+    const int waited = platform_program_ending(&running->program, &ending);
+    answer->microseconds = interface_now() - running->began;
     // every process that the probe started and left ends with it
-    platform_program_group_killed(&program);
+    platform_program_group_killed(&running->program);
     // The loop reads the rest of the pipe to its end, once every process with its write end ended. The loop leaves a
     // process outside the job or the group that still holds it after INTERFACE_DRAIN_MILLISECONDS, with the read so far
     // kept
-    if (program.out != 0ULL)
+    if (running->program.out != 0ULL)
     {
         const unsigned long long drained_from = interface_now();
-        while (!drained && ((interface_now() - drained_from) < (INTERFACE_DRAIN_MILLISECONDS * INTERFACE_THOUSAND)))
+        while (!running->drained &&
+               ((interface_now() - drained_from) < (INTERFACE_DRAIN_MILLISECONDS * INTERFACE_THOUSAND)))
         {
-            drained = interface_pipe_taken(program.out, answer, &total);
-            if (!drained)
+            running->drained = interface_pipe_taken(running->program.out, answer, &running->total);
+            if (!running->drained)
             {
                 platform_paused((unsigned int)(INTERFACE_POLL_MICROSECONDS / INTERFACE_THOUSAND));
             }
         }
-        interface_output_ended(answer, total);
+        interface_output_ended(answer, running->total);
     }
-    platform_program_closed(&program);
-    if (!INTERFACE_CHECK(waited, probe->output_path, error, ENGINE_ERROR_RESOURCE))
+    platform_program_closed(&running->program);
+    running->started = 0;
+    if (!INTERFACE_CHECK(waited, running, error, ENGINE_ERROR_RESOURCE))
     {
         return -1L;
     }
@@ -132,6 +160,29 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
         answer->fault = INTERFACE_FAULT_NONE;
     }
     return 0L;
+}
+
+// The probe started (interface_probe_begun), then run to its end or its limit, with the pipe read as the probe writes
+// it. The return is 0 where a wait read the end of the probe. It is also 0 where the probe did not start. It is -1
+// where the system made no output file or pipe, or no wait read the end of the probe
+static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *answer, EngineError *error)
+{
+    InterfaceRunning running;
+    if (interface_probe_begun(probe, &running, answer, error) != 0L)
+    {
+        return -1L;
+    }
+    if (!running.started)
+    {
+        return 0L;
+    }
+    int out_of_time = 0;
+    while (!out_of_time && !interface_probe_polled(&running, answer, INTERFACE_POLL_MICROSECONDS))
+    {
+        out_of_time =
+            (probe->limit_microseconds != 0ULL) && ((interface_now() - running.began) >= probe->limit_microseconds);
+    }
+    return interface_probe_ended(&running, answer, out_of_time, error);
 }
 
 // the probe's output file read back: its length whole, and as much of it as the answer's capacity holds. 0, or -1 where
@@ -159,19 +210,6 @@ static long interface_output_file_read(const InterfaceProbe *probe, InterfaceAns
 
 long interface_probe_run(const InterfaceProbe *probe, InterfaceAnswer *answer, EngineError *error)
 {
-    answer->ending = INTERFACE_ENDING_NOT_STARTED;
-    answer->code = 0ULL;
-    answer->fault = INTERFACE_FAULT_NONE;
-    answer->output_bytes = 0ULL;
-    answer->microseconds = 0ULL;
-    if ((answer->output != NULL) && (answer->output_capacity != 0ULL))
-    {
-        answer->output[0] = '\0';
-    }
-    if (!INTERFACE_CHECK((probe->command != NULL) && (probe->command[0] != NULL), probe, error, ENGINE_ERROR_REQUEST))
-    {
-        return -1L;
-    }
     if (interface_probe_start(probe, answer, error) != 0L)
     {
         return -1L;

@@ -49,6 +49,13 @@ int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const voi
     return 1;
 }
 
+// the room for what the vendor prints of a raw run of `bytes`: MSQ_PRINTED_INSTRUCTION for each instruction, and
+// MSQ_PRINTED_HEAD
+unsigned long long msq_printed_room(unsigned long long bytes)
+{
+    return ((bytes / 16ULL) * MSQ_PRINTED_INSTRUCTION) + MSQ_PRINTED_HEAD;
+}
+
 // `count` runs at `runs`, read by the vendor as one raw run. The call writes them into the stream of the reader of the
 // .qry (qry_member_streamed). It points the disassembler at that stream, and runs it over it. It stores everything that
 // it printed in the output of the reader, and hands it to the run as the trace of the cross.

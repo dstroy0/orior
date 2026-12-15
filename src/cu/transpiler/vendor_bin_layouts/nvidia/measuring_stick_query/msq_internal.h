@@ -26,14 +26,18 @@ static const char *const s_control[] = {"BRA",   "BRX",   "JMP",  "JMX",      "C
                                         "BSYNC", "BREAK", "BMOV", "WARPSYNC", "YIELD",  "BAR",   "DEPBAR", "NANOSLEEP",
                                         "BPT",   "RTT",   "KILL", "RPCMOV",   "RETIRE", "PMTRIG"};
 
-// an executable section of an ELF, by the flag its header carries
-#define MSQ_EXECUTABLE 0x4ULL
-
 // the max registers a reading names, past the max a kernel allots and the widest operand past it
 #define MSQ_REGISTERS 512u
 
 // the max registers a kernel allots a thread, R254 the highest a field names short of RZ
 #define MSQ_ALLOTTED_MAX 255u
+
+// the bytes that the vendor prints for one instruction of a raw run, one line with its offset and its text. A line
+// of the vendor is at max 84 bytes. A reading that prints more grows its room (msq_read)
+#define MSQ_PRINTED_INSTRUCTION 256ULL
+
+// the bytes that the vendor prints around the instructions of a raw run: its header lines and the message of a stop
+#define MSQ_PRINTED_HEAD 4096ULL
 
 static const char s_illegal_why[] = "the vendor reads an illegal instruction our gate's key passed";
 
@@ -174,12 +178,13 @@ typedef struct
 // a reader of its own. `aside` lists them by their place in `pieces`, every one put before a thread starts, and a
 // thread takes the next by `next`. What each reads goes where the program stores the reading of its type. That of a
 // probe encoding goes into `readings`, that of a frame into `frame_read`, and the addressed registers of a tail into
-// `addressed`
+// `addressed`. `output_room` is the room of each reader's output, the room for the largest piece set aside
 typedef struct
 {
     const MsqPiece *pieces;
     const size_t *aside;
     size_t aside_count;
+    unsigned long long output_room;
     embed_atomic_usize next;
     MsqReading *readings;
     MsqFrame *frame_read;
@@ -218,6 +223,7 @@ extern embed_atomic_u64 s_vendor_nanoseconds;
 
 unsigned long long msq_now(void);
 int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const void *bytes, size_t size);
+unsigned long long msq_printed_room(unsigned long long bytes);
 int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count);
 // the bytes that the vendor's listing reads as spaces, the set that msq_space tests
 #define MSQ_SPACES " \t\n\r\v\f"
@@ -232,7 +238,6 @@ size_t msq_first_word(const char *text, size_t *start);
 int msq_register_reached(const char *body, unsigned int registers, unsigned long long *reached);
 void msq_registers_written(const char *body, MsqRegisters *set);
 int msq_memory(const char *body);
-int msq_container_code(const MsqBytes *container, MsqBytes *code);
 int msq_distinct_made(MsqDistinct *set, size_t max);
 size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item);
 void msq_distinct_free(MsqDistinct *set);

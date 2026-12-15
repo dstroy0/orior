@@ -209,9 +209,22 @@ static void print_given(const QueryTextCtx *args)
     called(args->text);
 }
 
+// the words of the carrier's run, each after a space
+static char s_carrier_words[512];
+
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
 {
     const int carrier = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "cubin_run.txt", .cap = 64u});
+    if (carrier)
+    {
+        VerbaLinea line = {s_carrier_words, sizeof(s_carrier_words), 0ULL};
+        for (const char *const *word = args->words; *word != NULL; word += 1)
+        {
+            mmgr_line_ch(&line, ' ');
+            mmgr_line_put(&line, *word);
+        }
+        (void)mmgr_line_finish(&line);
+    }
     *args->code = carrier ? s_carrier_code : s_cross_code;
     return !refused(args->name, args->err_msg);
 }
@@ -354,6 +367,16 @@ void test_a_run_joined_crosses_its_own_questions_and_names_its_report(void)
                                 "feedback is its blob gated.txt"));
     TEST_ASSERT_TRUE(called_any("a live run runs those encodings with: orior_cubin_run --gated gated.txt ..."));
     TEST_ASSERT_TRUE(called_any(" end"));
+}
+
+void test_the_carrier_gives_the_cross_the_code_of_each_question_and_no_dry_record(void)
+{
+    s_joined = 1;
+    TEST_ASSERT_EQUAL_INT(0, cross(NULL, 0u));
+    CLI_TEST_ASSERT_CONTAINS(" orior_cubin_run --dry --diff-output-against-vendor ", s_carrier_words);
+    CLI_TEST_ASSERT_CONTAINS(" --list questions.txt", s_carrier_words);
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_carrier_words, .cap = sizeof(s_carrier_words), .other = "--full", .other_cap = sizeof("--full")}));
 }
 
 void test_a_new_run_carries_each_code_and_cases_that_the_latest_list_names(void)

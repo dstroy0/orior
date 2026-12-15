@@ -562,9 +562,10 @@ static __device__ inline PlatformDeviceGrid platform_device_this_grid(void)
 #define PLATFORM_DEVICE_JOB_KERNEL(threads_, name_, ...) extern "C" void name_(__VA_ARGS__);
 #endif
 
-// The restrict of a parameter of a kernel. The device pass reads it, and the host pass declares the kernel with
-// none
-#if defined(__CUDACC__)
+// The restrict of a parameter of a kernel. Only the device pass reads it. The host side of nvcc keeps a restrict in
+// the type of the kernel, and a launch then finds no PlatformDeviceKernelLaunch for that type. Thus the host side of
+// nvcc and the host pass declare the kernel with none
+#if defined(__CUDA_ARCH__)
 #define PLATFORM_DEVICE_RESTRICT __restrict__
 #else
 #define PLATFORM_DEVICE_RESTRICT

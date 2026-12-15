@@ -183,8 +183,10 @@ int program_main(int count, char **words)
                    "large: and reads back whole as the run stores it");
         // the disk's file, which the additions go after
         check_that(platform_file_written(added, "base\n", 5ULL), "added: the disk holds the file the run adds to");
-        check_that((qry_member_added(added, "one\n", 4ULL) != 0ULL) && (qry_member_added(added, "two\n", 4ULL) != 0ULL),
-                   "added: two additions go into the run");
+        // the second addition waits until it is on disk, as a fault of the part does (cubin_run_faulted_stored)
+        check_that((qry_member_added(added, "one\n", 4ULL, QRY_ORDINARY) != 0ULL) &&
+                       (qry_member_added(added, "two\n", 4ULL, QRY_CRITICAL) != 0ULL),
+                   "added: an ordinary addition and a critical one go into the run");
         check_that(file_reads(added, "base\none\ntwo\n"), "added: the file reads as the disk's, then each addition");
         char named[1024];
         char joined[1024];
@@ -192,9 +194,9 @@ int program_main(int count, char **words)
                        qry_member_top_path(named, joined, sizeof(joined)) && file_reads(joined, "base\none\ntwo\n"),
                    "top: the path of a name from the top of the tree reads the file of the run");
         check_that(!qry_member_top_path(named, joined, 4u), "top: a path past its room is refused");
-        check_that((qry_member_added(replaced, "lost\n", 5ULL) != 0ULL) &&
+        check_that((qry_member_added(replaced, "lost\n", 5ULL, QRY_ORDINARY) != 0ULL) &&
                        (qry_member_written(replaced, "whole\n", 6ULL) != 0ULL) &&
-                       (qry_member_added(replaced, "after\n", 6ULL) != 0ULL),
+                       (qry_member_added(replaced, "after\n", 6ULL, QRY_ORDINARY) != 0ULL),
                    "replaced: an addition, a whole write and an addition go into the run");
         check_that(file_reads(replaced, "whole\nafter\n"), "replaced: the file reads as the whole write and after");
         // bytes for a program that reads only a path: the stream holds them, and no record of the run holds them

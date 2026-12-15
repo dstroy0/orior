@@ -229,6 +229,26 @@ static void untied_checked(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
 }
 
+// A working set of four forms: turned with no run, turned with a run, discovered, and classified with no run. The list
+// of the turns pass takes the first only, after the forms that it holds
+static void runless_checked(void)
+{
+    static KhwAnswered *s_runless[KHW_FORMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 4u * sizeof(s_named[0]), .val = 0);
+    s_named[0].phase = KHW_PHASE_TURNED;
+    s_named[1].phase = KHW_PHASE_TURNED;
+    s_named[1].runs = 1u;
+    s_named[2].phase = KHW_PHASE_DISCOVERED;
+    s_named[3].phase = KHW_PHASE_CLASSIFIED;
+    s_names = 4u;
+    s_runless[0] = &s_named[2];
+    check_that((khw_forms_runless(s_runless, 1u) == 2u) && (s_runless[0] == &s_named[2]) &&
+                   (s_runless[1] == &s_named[0]),
+               "runless: the turned form with no run goes in after the list, and no other");
+    s_names = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 4u * sizeof(s_named[0]), .val = 0);
+}
+
 // Two questions over the cases of the union, the low word and the high word of the answer. Where `relation` is a wide
 // relation, the host's 64-bit answer of it answers each case. Else each question answers the word that the kernel
 // loaded into the register of its half, as a form that writes no register leaves it
@@ -853,6 +873,7 @@ int program_main(int argc, char **argv)
     window_checked();
     wide_cases_checked();
     untied_checked();
+    runless_checked();
     wide_checked();
     wide_frame_checked();
     seeded_checked();

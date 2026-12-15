@@ -394,10 +394,10 @@ static int khw_learn_run(int count, char **word)
         {
             // every discovered form turned at once, in shared rounds, with its register-runs left for the cross-check
             // after. A discover set its relation and the order in which it reads its words. The turns need these, and
-            // read them back from the working set
+            // read them back from the working set. The void comparison forms and the turned forms with no run go too
             static KhwAnswered *s_forms[KHW_FORMS];
-            const unsigned int voided =
-                khw_comparisons_void(s_forms, khw_forms_in_phase(KHW_PHASE_DISCOVERED, s_forms));
+            const unsigned int voided = khw_forms_runless(
+                s_forms, khw_comparisons_void(s_forms, khw_forms_in_phase(KHW_PHASE_DISCOVERED, s_forms)));
             unsigned long long stages = 0ULL;
             for (unsigned int at = 0u; at < voided; at += 1u)
             {

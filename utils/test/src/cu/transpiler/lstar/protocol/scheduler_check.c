@@ -19,8 +19,15 @@
 //              A clean refusal closes the line and stops nothing. The conference finds the instruction the cause,
 //              and the carrier ended clean.
 //
+//   followed   One process carries two rounds. It answers a round, waits for the next, and ends as the channel
+//              closes (overseer_carrier follow).
+//
 //   faulted    A process faults the part after it answered some questions. The channel lets go of those answers,
 //              and a new process carries those questions again (overseer_carrier fault).
+//
+//   fault stop A process faults the part on an address after it answered some questions. The decision on the fault
+//              stops the run. The channel lets go of those answers, and R stores none of them (overseer_carrier
+//              fault_address).
 //
 //     scheduler_check <folder> [<overseer_carrier>]
 //
@@ -57,6 +64,8 @@ static void check_that(int passed, const char *what)
 #define CHECK_QUESTIONS 300u
 // the questions of the round that the faulting carrier carries
 #define CHECK_FAULTED 8u
+// the first question of the two rounds that the carrier that follows carries, each round CHECK_FAULTED questions
+#define CHECK_FOLLOWED_AT 200u
 
 // the records `name` of the run counted: each is one line
 static unsigned int check_records_counted(const char *name)
@@ -260,6 +269,38 @@ int program_main(int count, char **words)
     // those questions again. The faulted question keeps its refusal, and a process after it carries the rest
     if (count == 3)
     {
+        // the carrier that follows its list: one process carries two rounds. It answers a round and waits for the
+        // next, and the close of the channel ends it
+        run_channel_close();
+        const char *const following[] = {words[2], "follow", "--gated", "gated.txt", NULL};
+        check_that(run_channel_open(following, 1000000ULL) == 1, "the following carrier's channel opens");
+        const unsigned int follow_starts = check_records_counted("carrier_started");
+        const unsigned int follow_ends = check_records_counted("carrier_ended");
+        unsigned int settled_once[CHECK_FAULTED];
+        for (unsigned int at = 0u; at < CHECK_FAULTED; at += 1u)
+        {
+            settled_once[at] = 1u;
+        }
+        RunQuestion *const *const followed = question + CHECK_FOLLOWED_AT;
+        const unsigned int first_carried = scheduler_round(followed, settled_once, CHECK_FAULTED);
+        const unsigned int second_carried = scheduler_round(followed + CHECK_FAULTED, settled_once, CHECK_FAULTED);
+        check_that((first_carried == CHECK_FAULTED) && (second_carried == CHECK_FAULTED),
+                   "the carrier that follows answers each question of both rounds");
+        unsigned int marked = 0u;
+        for (unsigned int at = 0u; at < (2u * CHECK_FAULTED); at += 1u)
+        {
+            marked += ((followed[at]->outcome == RUN_ANSWERED) &&
+                       (followed[at]->answered[0] == OVERSEER_CARRIER_MARK_FOLLOWED))
+                          ? 1u
+                          : 0u;
+        }
+        check_that(marked == (2u * CHECK_FAULTED),
+                   "each answer of both rounds is the answer of the carrier that follows");
+        check_that(check_records_counted("carrier_started") == (follow_starts + 1u), "one process carries both rounds");
+        check_that(check_records_counted("carrier_ended") == follow_ends, "the process waits between the rounds");
+        run_channel_close();
+        check_that(check_records_counted("carrier_ended") == (follow_ends + 1u),
+                   "the close of the channel ends the process that follows");
         run_channel_close();
         const char *const faulting[] = {words[2], "fault", "--gated", "gated.txt", NULL};
         check_that(run_channel_open(faulting, 1000000ULL) == 1, "the faulting carrier's channel opens");
@@ -286,7 +327,34 @@ int program_main(int count, char **words)
         check_that(carried == (CHECK_FAULTED - 1u), "the round counts each question answered once");
         check_that(pool[2u + OVERSEER_CARRIER_FAULT_AT].outcome == RUN_ILLEGAL,
                    "the faulted question keeps the part's refusal");
-        check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens after the fault");
+        // a fault that stops the run: the accounts read the cause as an address and as the instruction. The
+        // conference does not find a clean refusal, and its decision stops the run. The context of the process can be
+        // corrupt before its fault shows. Thus the channel lets go of each answer that the process gave before the
+        // fault. R stores none of them, and a later run carries them again
+        run_channel_close();
+        const char *const stopping[] = {words[2], "fault_address", "--gated", "gated.txt", NULL};
+        check_that(run_channel_open(stopping, 1000000ULL) == 1, "the carrier that faults on an address opens");
+        RunQuestion *const *const stopped_round = question + 2u + CHECK_FAULTED;
+        const unsigned int answered_before_stop = scheduler_round(stopped_round, even, CHECK_FAULTED);
+        run_channel_close();
+        check_that(run_channel_panic_ruled(), "a fault on an address stops the run");
+        unsigned int let_go = 0u;
+        for (unsigned int at = 0u; at < OVERSEER_CARRIER_FAULT_AT; at += 1u)
+        {
+            const RunQuestion *const before_fault = stopped_round[at];
+            let_go += ((before_fault->outcome == RUN_NO_CHANNEL) &&
+                       (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = before_fault->refused,
+                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "stopped",
+                                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL))
+                          ? 1u
+                          : 0u;
+        }
+        check_that(let_go == OVERSEER_CARRIER_FAULT_AT,
+                   "each answer that the process gave before the fault that stopped the run is let go");
+        check_that(answered_before_stop == 0u, "the round that the fault stopped counts no question answered");
+        check_that(stopped_round[OVERSEER_CARRIER_FAULT_AT]->outcome == RUN_ILLEGAL,
+                   "the question that stopped the run keeps the part's refusal");
+        check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens after the stop");
     }
     // a panic no conference received an account of, on a question of its own: the line stays open and the run stops
     qry_member_append("panic.txt", (const unsigned char *)"faulted", 7ULL, QRY_PANIC);

@@ -140,6 +140,9 @@ int khw_round_room(unsigned int questions, unsigned int cases);
 // the round emptied: no question and no row in it. The next pooled question goes at the first place and the first row
 void khw_round_emptied(void);
 void khw_round_carried(void);
+// 1 where each question of s_pool from `at`, `count` of them, reached the part, and 0 where one came back
+// RUN_NO_CHANNEL. A halt or a stop of the run gives that outcome to each question after it (run_channel.h)
+int khw_round_reached(unsigned int at, unsigned int count);
 unsigned int khw_anchor_cases(unsigned int anchor, int swapped, unsigned int word[][2], unsigned int *plain,
                               unsigned int *signed_read);
 unsigned int khw_candidate_answer(const KhwCandidate *candidate, const unsigned int *word);
@@ -203,6 +206,7 @@ unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
 // `forms` holds already does not go in again. The return is the count with them
 unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
 unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
+unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count);
 void khw_plan_passed(const char *pass, unsigned long long questions);
 unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count);
 // the turn cases that the program turns `form` over: one, or for a predicate form each of khw_predicate_case
@@ -251,7 +255,10 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover);
 // The questions of a ladder form carry one case, read at 0. The questions of a frame form carry FRAME_READ_AT + 1 cases
 // of its word pair, read at FRAME_READ_AT. That is the thread whose lane and block differ from each other and from 0.
 // The program turns a predicate form over each of its turn cases (khw_predicate_case), and `turning` is the turn case
-// that this stage carries
+// that this stage carries.
+//
+// `phase` is the phase of the form when the pass staged it. A form keeps that phase where a round of its stage does not
+// reach the part. `listed` is the place of the form in the list of the pass
 typedef struct
 {
     KhwAnswered *form;
@@ -262,6 +269,8 @@ typedef struct
     unsigned int count;
     unsigned int read_at;
     unsigned int turning;
+    unsigned int phase;
+    unsigned int listed;
 } KhwStaged;
 
 int khw_turning_case(KhwAnswered *form, KhwStaged *stage);

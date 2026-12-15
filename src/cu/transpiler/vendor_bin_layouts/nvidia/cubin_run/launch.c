@@ -303,11 +303,11 @@ int s_dry = 0;
 // against the vendor's own disassembler, which scaffolding compiles the same C through
 unsigned int s_facets = 0u;
 
-// The container as it would reach the part, `size` bytes of it, passed as the blob of the run named as `answers_path`
-// with .cubin for its extension. It is the object of the --diff-output-against-vendor facet, for scaffolding to read
-// against the own disassembler of the vendor. It is the container after the safety word, passed whatever the verdict
-// of the gate. The call also passes a question that the gate blocked
-void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size)
+// The code as it would reach the part, `size` bytes of it, passed as the blob of the run named as `answers_path` with
+// .code for its extension. It is the object of the --diff-output-against-vendor facet, for the cross to read against
+// the own disassembler of the vendor. It is the code after the safety word, the code section of the container, passed
+// whatever the verdict of the gate. The call also passes a question that the gate blocked
+void cubin_run_code_out(const char *answers_path, const unsigned char *code, unsigned long long size)
 {
     char path[CUBIN_RUN_LINE];
     const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = answers_path,
@@ -318,10 +318,10 @@ void cubin_run_container_out(const char *answers_path, const unsigned char *cont
     {
         VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
         mmgr_line_put_max(&buffer_line, answers_path, (size_t)(stem));
-        mmgr_line_put(&buffer_line, ".cubin");
+        mmgr_line_put(&buffer_line, ".code");
         (void)mmgr_line_finish(&buffer_line);
     }
-    qry_member_append(path, container, size, QRY_ORDINARY);
+    qry_member_append(path, code, size, QRY_ORDINARY);
 }
 
 // What a dry run would pass the part, a record for each question. It has the shape of the question, the verdict of the
@@ -365,11 +365,22 @@ void cubin_run_dry_written(unsigned long long code_size, unsigned int registers,
     }
     mmgr_line_put(dry, (s_case_count > 64u) ? " ..." : "");
     mmgr_line_put(dry, "\n");
+    // the base, read from the run once a process, or the code of this question where the run holds none
     static unsigned char s_base[CUBIN_RUN_BYTES];
-    const unsigned long long base_size = cubin_run_input(base_path, s_base, sizeof(s_base));
-    if (base_size == 0ULL)
+    static unsigned long long s_base_size = 0ULL;
+    static int s_base_read = 0;
+    if (!s_base_read)
+    {
+        s_base_size = cubin_run_input(base_path, s_base, sizeof(s_base));
+        s_base_read = 1;
+    }
+    // the question that makes the base writes every place, and each later question differs from it
+    const unsigned long long base_size = s_base_size;
+    if ((s_base_size == 0ULL) && (code_size != 0ULL) && (code_size <= sizeof(s_base)))
     {
         qry_member_append(base_path, s_code, code_size, QRY_ORDINARY);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_base, .src = s_code, .bytes = (size_t)code_size);
+        s_base_size = code_size;
     }
     for (unsigned long long place = 0ULL; (place + 16ULL) <= code_size; place += 16ULL)
     {

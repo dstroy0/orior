@@ -27,7 +27,7 @@ extern void test_no_words_are_refused(void);
 extern void test_each_pass_is_read_and_a_pass_with_other_words_is_refused(void);
 extern void test_rounds_past_a_number_or_past_its_room_are_refused(void);
 extern void test_a_runs_lines_are_those_that_are_not_blank(void);
-extern void test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer(void);
+extern void test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer(void);
 extern void test_the_teachers_words_name_the_part_its_files_and_the_writer(void);
 extern void test_the_gates_verdicts_are_counted_and_printed_in_their_order(void);
 extern void test_a_verdict_past_its_room_is_cut_at_127_bytes(void);
@@ -139,7 +139,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_runs_lines_are_those_that_are_not_blank");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer");
+      UnityPrint("  test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_teachers_words_name_the_part_its_files_and_the_writer");
       UNITY_PRINT_EOL();
@@ -177,13 +177,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_pass_is_read_and_a_pass_with_other_words_is_refused, "test_each_pass_is_read_and_a_pass_with_other_words_is_refused", 158);
   run_test(test_rounds_past_a_number_or_past_its_room_are_refused, "test_rounds_past_a_number_or_past_its_room_are_refused", 172);
   run_test(test_a_runs_lines_are_those_that_are_not_blank, "test_a_runs_lines_are_those_that_are_not_blank", 355);
-  run_test(test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer, "test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer", 375);
-  run_test(test_the_teachers_words_name_the_part_its_files_and_the_writer, "test_the_teachers_words_name_the_part_its_files_and_the_writer", 397);
-  run_test(test_the_gates_verdicts_are_counted_and_printed_in_their_order, "test_the_gates_verdicts_are_counted_and_printed_in_their_order", 419);
-  run_test(test_a_verdict_past_its_room_is_cut_at_127_bytes, "test_a_verdict_past_its_room_is_cut_at_127_bytes", 435);
-  run_test(test_no_dry_listing_prints_nothing, "test_no_dry_listing_prints_nothing", 451);
-  run_test(test_verdicts_past_the_lists_room_are_not_counted, "test_verdicts_past_the_lists_room_are_not_counted", 458);
-  run_test(test_the_bar0_driver_runs_where_the_controller_says_running, "test_the_bar0_driver_runs_where_the_controller_says_running", 480);
+  run_test(test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer, "test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer", 375);
+  run_test(test_the_teachers_words_name_the_part_its_files_and_the_writer, "test_the_teachers_words_name_the_part_its_files_and_the_writer", 398);
+  run_test(test_the_gates_verdicts_are_counted_and_printed_in_their_order, "test_the_gates_verdicts_are_counted_and_printed_in_their_order", 420);
+  run_test(test_a_verdict_past_its_room_is_cut_at_127_bytes, "test_a_verdict_past_its_room_is_cut_at_127_bytes", 436);
+  run_test(test_no_dry_listing_prints_nothing, "test_no_dry_listing_prints_nothing", 452);
+  run_test(test_verdicts_past_the_lists_room_are_not_counted, "test_verdicts_past_the_lists_room_are_not_counted", 459);
+  run_test(test_the_bar0_driver_runs_where_the_controller_says_running, "test_the_bar0_driver_runs_where_the_controller_says_running", 481);
 
   return UNITY_END();
 }

@@ -500,9 +500,11 @@ void khw_plan_passed(const char *pass, unsigned long long questions)
 // in its place once they are
 void khw_round_carried(void)
 {
-    // a stopped run carries no round. The call reports it once, and the channel stops every round after it with that
-    // reason
+    // A stopped run carries no round, and a halted run carries no round while its line is open. The call reports each
+    // once. The channel stops every round after it with that reason
     static int s_stop_traced = 0;
+    static int s_halt_traced = 0;
+    const unsigned long long on_line = qry_member_panicked();
     if (run_channel_panic_ruled() && !s_stop_traced)
     {
         s_stop_traced = 1;
@@ -514,11 +516,34 @@ void khw_round_carried(void)
             platform_line_out_ended();
         }
     }
+    else if ((on_line != 0ULL) && !run_channel_panic_ruled() && !s_halt_traced)
+    {
+        s_halt_traced = 1;
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the run is halted: a panic is on the line at sequence ");
+            mmgr_line_decimal(output_line, on_line, 0u);
+            mmgr_line_put(output_line, ", no round after it reaches the part, and the pass ends with what the rounds "
+                                       "before it left");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+    }
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
     scheduler_round(s_pool_question, s_pool_settles, s_pooled);
     s_query_count += s_pooled;
     khw_round_printed(s_pooled, before);
+}
+
+int khw_round_reached(unsigned int at, unsigned int count)
+{
+    int reached = 1;
+    for (unsigned int question = at; (question < (at + count)) && (question < s_pooled); question += 1u)
+    {
+        reached = reached && (s_pool[question].outcome != RUN_NO_CHANNEL);
+    }
+    return reached;
 }
 
 // the cases of `anchor` the host computes both readings of, their words into `word` in the order `swapped` specifies,

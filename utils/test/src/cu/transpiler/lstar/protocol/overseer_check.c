@@ -397,7 +397,21 @@ int program_main(int count, char **words)
                "lessons: a context is blocked at its carrier, and a dissent teaches nothing");
     check_that(!overseer_blocks("IADD3 R0, R1, R2, R3", "5", why, sizeof(why)),
                "lessons: another writing of the form is not blocked");
+    const unsigned char *lessons_text = NULL;
+    unsigned long long lessons_size = 0ULL;
+    qry_member_settled();
+    check_that(!qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, NULL),
+               "lessons: a ruling that teaches one passes no lessons to the run");
     check_that(overseer_lessons_passed(run) == 1, "lessons: passed to the run");
+    unsigned long long lessons_passed_at = 0ULL;
+    unsigned long long lessons_again_at = 0ULL;
+    qry_member_settled();
+    const int lessons_found = qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, &lessons_passed_at);
+    check_that(overseer_lessons_passed(run) == 1, "lessons: passed again with none new");
+    qry_member_settled();
+    check_that(lessons_found && qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, &lessons_again_at) &&
+                   (lessons_again_at == lessons_passed_at),
+               "lessons: a pass with none new puts nothing in the run");
     overseer_lessons_cleared();
     check_that(!overseer_blocks("BRA 0x40", "3", why, sizeof(why)), "lessons: let go, none blocks");
     check_that(overseer_lessons_read(run) == 4u, "lessons: the four taught read back from the run");
@@ -610,9 +624,11 @@ int program_main(int count, char **words)
     // encoding
     if (count == 7)
     {
-        const char *const real[] = {words[1], "refuse", "--gated",    "gated.txt", "--pop",   words[2],
-                                    "--dry",  "--full", words[3],     words[4],    "--cross", words[5],
-                                    words[6], "SM86",   "airlock.md", "gated.txt", NULL};
+        const char *const real[] = {words[1], "refuse", "--gated",    "gated.txt",
+                                    "--pop",  words[2], "--dry",      "--diff-output-against-vendor",
+                                    words[3], words[4], "--cross",    words[5],
+                                    words[6], "SM86",   "airlock.md", "gated.txt",
+                                    NULL};
         check_that(run_channel_open(real, 60000000ULL) == 1, "airlock: the channel opens on the real pop and cross");
         // EXIT, then a NOP: what the vendor reads clean
         static const unsigned char s_clean[32] = {0x4du, 0x79u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
@@ -625,6 +641,17 @@ int program_main(int count, char **words)
         check_that(check_latest_contains(run, "airlock_cross.txt", "questions read: 1") &&
                        check_latest_empty(run, "gated.txt"),
                    "airlock: the vendor read it and gates nothing");
+        const unsigned char *handed = NULL;
+        unsigned long long handed_size = 0ULL;
+        check_that(qry_member_blob("airlock_answers.code", &handed, &handed_size, NULL) &&
+                       (handed_size == sizeof(s_clean)) &&
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = handed,
+                                   .other = "\x7f"
+                                            "ELF",
+                                   .bytes = 4u) != 0),
+                   "airlock: the pop hands the cross the code alone, and no container");
+        check_that(!qry_member_blob("dry.txt", &handed, &handed_size, NULL),
+                   "airlock: the pop writes no dry record of the question");
         unsigned long long rule[4];
         unsigned long long gated_counts[4];
         unsigned long long carried[4];

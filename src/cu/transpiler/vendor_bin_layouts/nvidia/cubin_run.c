@@ -9,10 +9,18 @@
 // blob as it carries it. A part that refuses one then takes the process with it. Every answer before it is already
 // written, and the channel carries the questions after it again.
 //
+// With --follow, the carrier carries the list as with --list, and then passes the record QRY_ROUND_CARRIED to the run
+// (qry_member.h). It stays, and reads the run for the next record of the list. That record is the next round. Each
+// round, it loads the gated list and the lessons again.
+//
+// The record QRY_ROUND_END, or a writer that stops, ends it. A round that faulted the part or hung ends it as with
+// --list. Thus one process, and one job of the part, carry every round.
+//
 //     orior_cubin_run <machine file> <layout> <code> <registers> <cases> <answers> <probe>
 //                     [<launches> [<threads> <blocks>]]
 //     orior_cubin_run <machine file> <layout> --list <list>      a line a question: <code> <registers> <cases>
 //                                                                <answers> <probe> [<launches>]
+//     orior_cubin_run <machine file> <layout> --follow <list>    each round of the list
 //     orior_cubin_run --dry <machine file> <layout> ...          either of the above, with the part taken out
 //
 // The carrier runs only where a writer of the run runs, the .qry that QRY names (qry_member.h). Every input named, the
@@ -31,10 +39,9 @@
 //   - `--query`: the query object. That is every place of the code, read back as our reader names it. It covers more
 //     than the places that differ from the first question of the run.
 //   - `--gate-check`: the safety word in place, and cubin_safe's verdict on what it then contains.
-//   - `--diff-output-against-vendor`: the container after the safety word as it would reach the part, named as the
-//     answers with .cubin. Scaffolding reads it against the vendor's own disassembler, beside the same C compiled
-//     through the vendor's compiler. Our gate judges by operation key, and only the vendor's reader knows a whole
-//     encoding illegal.
+//   - `--diff-output-against-vendor`: the code after the safety word as it would reach the part, named as the answers
+//     with .code. The cross reads it against the vendor's own disassembler. Our gate judges by operation key, and only
+//     the vendor's reader knows a whole encoding illegal. With this facet alone, the carrier writes no dry.txt.
 //
 // The code is the machine code of the question, sixteen bytes an instruction. The container rows of the layout define
 // the container (cubin_write.h), and the carrier puts the code, the registers and the exits in it. The cases are one a
@@ -82,11 +89,12 @@
 //
 //     timed <launches> <nanoseconds> <least> <max>
 //
-// As a list ends, the carrier reports where its time went, in one line of its own output:
-// `carrier: <questions> questions; input, gate, load, memory, launch, telemetry, passed`. That gives the seconds that
-// each stage took, summed over the list (CubinRunClocks). The carrier allots the memory of the part for a launch, and
-// the events that it runs between, once for the process. It keeps them at the largest that a question requires, and
-// gives the module of a question back as it answers it.
+// As a list or a round ends, the carrier reports where its time went, in one line of its own output. A carrier that
+// follows puts the same line in the blob of QRY_ROUND_CARRIED. The line is:
+// `carrier: <questions> questions; input, gate (word, write, rules), load, memory, launch, telemetry, passed`. That
+// gives the seconds that each stage took, summed over the list (CubinRunClocks). The carrier allots the memory of the
+// part for a launch, and the events that it runs between, once for the process. It keeps them at the largest that a
+// question requires, and gives the module of a question back as it answers it.
 //
 // Each question that the gate reads is a row of the table of verdicts of the run, put past every rule or gated. Each
 // launch is a row of its table of launches. Each row has its query as its key, the sequence of the code blob of the
@@ -95,12 +103,192 @@
 // The carrier reaches the driver by name and by its own entry points, and compiles nothing against the toolchain of its
 // vendor. Exit 0 where a line went out. Exit 2 where no writer of the run runs, or where the inputs, the machine or the
 // driver were out of reach.
-#include "../../../../../includes/parsers/line_read.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run/cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the names of the gated list and of the lessons, empty where the words name none
+static char s_gated_name[CUBIN_RUN_INPUT_NAME];
+static char s_lessons_name[CUBIN_RUN_INPUT_NAME];
+
+// the bounds of the line that reports where the time of a round went
+#define CUBIN_RUN_CLOCKS_LINE 320u
+
+// the lessons `name`, the blob of them in the run, loaded into the gate. A run with no such blob admits none. The
+// return is 1, or 0 where the blob did not read
+static int cubin_run_lessons_load(const char *name)
+{
+    const unsigned char *lessons = NULL;
+    unsigned long long lessons_size = 0ULL;
+    return !qry_member_blob(name, &lessons, &lessons_size, NULL) ||
+           cubin_safe_admitted_read((const char *)lessons, lessons_size);
+}
+
+// `name` kept in `kept`, which has room for CUBIN_RUN_INPUT_NAME. The return is 1, or 0 with the reason printed where
+// it does not fit
+static int cubin_run_name_kept(char *kept, const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (length >= CUBIN_RUN_INPUT_NAME)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "the name ");
+        mmgr_line_put(&engine_note.line, name);
+        mmgr_line_put(&engine_note.line, " is longer than a name that the carrier keeps");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = name, .bytes = length + 1u);
+    return 1;
+}
+
+// the gated list and the lessons that the words named, loaded again from their latest blobs in the run. The return is
+// 1, or 0 with the reason printed where one did not read
+static int cubin_run_inputs_loaded(void)
+{
+    const int gated = (s_gated_name[0] == '\0') || cubin_run_verdict_load(s_gated_name);
+    const int lessons = (s_lessons_name[0] == '\0') || cubin_run_lessons_load(s_lessons_name);
+    if (!gated || !lessons)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, gated ? "the lessons " : "the gated list ");
+        mmgr_line_put(&engine_note.line, gated ? s_lessons_name : s_gated_name);
+        mmgr_line_put(&engine_note.line, " did not read");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
+    return gated && lessons;
+}
+
+// The questions of the list `list_name`, carried in this process, and their count added to `*questions`. Each line of
+// the list is one question of no shape of its own. The line is `<code> <registers> <cases> <answers> <probe>
+// [<launches>]`. The carrier times it over its launches where it gives a count that is not 0. It answers each to its
+// own blob as it carries it. Each timed question's time is its own.
+//
+// A launch that the driver or the part refuses leaves a context that answers no other question. The questions after it
+// stay unanswered. The channel carries them in a process of their own.
+//
+// One walk of the run finds the code and the cases of every line before the first question goes. The return is what
+// the last question carried returned, or 2 with the reason printed where the list did not read
+static int cubin_run_list_carried(const char *kernel, unsigned long long pattern_size, const char *list_name,
+                                  unsigned int *questions)
+{
+    const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u};
+    const unsigned long long list_began = cubin_run_host_now();
+    const int list_read = cubin_run_list_read(list_name);
+    s_clocks.input += cubin_run_host_now() - list_began;
+    CubinRunLines list;
+    if (!list_read || !cubin_run_lines_open(&list, list_name))
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "the list did not read");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 2;
+    }
+    char line[4u * CUBIN_RUN_LINE];
+    int carried = 0;
+    unsigned int line_at = 0u;
+    // a launch that faulted the part or hung ends the round: nothing launches after it in this process. No one answers
+    // the questions left, and the teacher puts them again once the conference rules
+    while ((carried == 0) && !s_launch_timed_out && cubin_run_line(&list, line, sizeof(line)))
+    {
+        static CubinRunListLine s_parsed;
+        if (!cubin_run_list_line(line, &s_parsed))
+        {
+            continue;
+        }
+        const QryRecord *code = NULL;
+        const QryRecord *cases = NULL;
+        unsigned long long query_key = 0ULL;
+        cubin_run_list_inputs(line_at, &code, &query_key, &cases);
+        carried = cubin_run_question(kernel, pattern_size, s_parsed.code_path, code, query_key, s_parsed.registers,
+                                     cases, s_parsed.answers_path, s_parsed.place, s_parsed.launches, unshaped, 0);
+        line_at += 1u;
+    }
+    cubin_run_lines_close(&list);
+    *questions += line_at;
+    return carried;
+}
+
+// The account of where the time of the carrier went over the round, a stage a clock, summed over every question. The
+// call writes it into `text`, which has room for CUBIN_RUN_CLOCKS_LINE, and into the output of the carrier. Then it
+// sets the clocks to 0 for the next round. The return is the bytes of the line
+static unsigned long long cubin_run_clocks_written(unsigned int questions, char *text)
+{
+    VerbaLinea clocks_line = mmgr_line_over(text, CUBIN_RUN_CLOCKS_LINE);
+    mmgr_line_put(&clocks_line, "carrier: ");
+    mmgr_line_decimal(&clocks_line, questions, 1u);
+    mmgr_line_put(&clocks_line, " questions; input ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.input / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, gate ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.gate / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s (word ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.gate_word / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, write ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.gate_write / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, rules ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.gate_rules / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s), load ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.load / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, memory ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.memory / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, launch ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.launch / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, telemetry ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.telemetry / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s, passed ");
+    mmgr_line_fixed(&clocks_line, (double)((double)s_clocks.passed / 1000000000.0), 3u, 0u, EMBED_FALSE);
+    mmgr_line_put(&clocks_line, " s");
+    mmgr_line_ch(&clocks_line, '\n');
+    const unsigned long long length = mmgr_line_finish(&clocks_line);
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, text);
+    platform_line_out_ended();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_clocks, .bytes = sizeof(s_clocks), .val = 0);
+    return length;
+}
+
+// 1 where the name of `record` is `name`
+static int cubin_run_record_named(const QryRecord *record, const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (record->name_length == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = name, .bytes = length) == 0);
+}
+
+// The wait of a carrier that follows (--follow) for its next round. The call reads the run from the place `at` on. A
+// record named `list_name` is the next round, and the return is 1. The record QRY_ROUND_END, or a writer that stops,
+// ends the carrier, and the return is 0
+static int cubin_run_round_followed(const char *list_name, unsigned long long at)
+{
+    for (;;)
+    {
+        const QryRecord *record = NULL;
+        while (qry_member_read(&at, &record))
+        {
+            if (cubin_run_record_named(record, list_name))
+            {
+                return 1;
+            }
+            if (cubin_run_record_named(record, QRY_ROUND_END))
+            {
+                return 0;
+            }
+        }
+        if (!qry_member_viewed_writing(s_run))
+        {
+            return 0;
+        }
+        platform_paused(1u);
+    }
+}
 
 int program_main(int count, char **words)
 {
@@ -143,7 +331,7 @@ int program_main(int count, char **words)
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "--gated", .ci = EMBED_FALSE))
         {
-            if ((count < 3) || !cubin_run_verdict_load(words[2]))
+            if ((count < 3) || !cubin_run_name_kept(s_gated_name, words[2]) || !cubin_run_verdict_load(words[2]))
             {
                 {
                     EngineNote engine_note;
@@ -161,13 +349,32 @@ int program_main(int count, char **words)
             count -= 2;
             continue;
         }
+        // --faulted <path> names the faulted table of the part, a file of the tree. It comes before --gated, which
+        // loads the table with the gated list. A live run needs it, and each fault goes in as an addition to it
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "--faulted", .ci = EMBED_FALSE))
+        {
+            if ((count < 3) || !cubin_run_name_kept(s_faulted_path, words[2]))
+            {
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "--faulted names no table that the carrier keeps");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
+                return 2;
+            }
+            words[2] = words[0];
+            words += 2;
+            count -= 2;
+            continue;
+        }
         // --lessons <file> takes the lessons that a conference taught, the blob of them in the run. Every encoding that
         // a lesson admits goes past rule 3 (cubin_safe_admitted_read). A run with no such blob admits none
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .other = "--lessons", .ci = EMBED_FALSE))
         {
-            const unsigned char *lessons = NULL;
-            unsigned long long lessons_size = 0ULL;
             if (count < 3)
             {
                 {
@@ -179,8 +386,11 @@ int program_main(int count, char **words)
                 }
                 return 2;
             }
-            if (qry_member_blob(words[2], &lessons, &lessons_size, NULL) &&
-                !cubin_safe_admitted_read((const char *)lessons, lessons_size))
+            if (!cubin_run_name_kept(s_lessons_name, words[2]))
+            {
+                return 2;
+            }
+            if (!cubin_run_lessons_load(words[2]))
             {
                 {
                     EngineNote engine_note;
@@ -226,9 +436,13 @@ int program_main(int count, char **words)
         words += 1;
         count -= 1;
     }
-    const int listed =
+    const int followed =
         (count == 5) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[3], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                    .other = "--list", .ci = EMBED_FALSE));
+                                    .other = "--follow", .ci = EMBED_FALSE));
+    const int listed =
+        followed ||
+        ((count == 5) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[3], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = "--list", .ci = EMBED_FALSE)));
     if (!listed && (count != 8) && (count != 9) && (count != 11))
     {
         {
@@ -237,8 +451,21 @@ int program_main(int count, char **words)
             mmgr_line_put(
                 &engine_note.line,
                 "orior_cubin_run <machine file> <layout> <code> <registers> <cases> <answers> <probe> [<launches> "
-                "[<threads> <blocks>]]\norior_cubin_run <machine file> <layout> --list <list>\norior_cubin_run [--dry "
-                "[--full|--query|--gate-check|--diff-output-against-vendor]...] [--gated <file>] <machine file> ...");
+                "[<threads> <blocks>]]\norior_cubin_run <machine file> <layout> --list|--follow <list>\n"
+                "orior_cubin_run [--dry [--full|--query|--gate-check|--diff-output-against-vendor]...] [--faulted "
+                "<path>] [--gated <file>] [--lessons <file>] <machine file> ...");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        return 2;
+    }
+    // a live run blocks each encoding that faulted the part before, and keeps each new fault in the table
+    if (!s_dry && (s_faulted_path[0] == '\0'))
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "a live run needs the faulted table of the part (--faulted <path>)");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -262,8 +489,12 @@ int program_main(int count, char **words)
     sass_encoding_places_built(&s_machine);
     // the vendor's instruction set for the part, where the tables step pulled it, for the gate's rule 13
     cubin_safe_tables_read(s_machine.part);
-    // the clock the part named beside the machine file, where it names one and the listener answers
-    cubin_run_clock_open(words[1]);
+    // the clock the part named beside the machine file, where it names one and the listener answers. A dry run takes
+    // the part out, and opens nothing of it
+    if (!s_dry)
+    {
+        cubin_run_clock_open(words[1]);
+    }
     const CubinRunShape unshaped = {CUBIN_RUN_THREADS, 1u};
     if (!listed)
     {
@@ -278,80 +509,38 @@ int program_main(int count, char **words)
                                      (count == 11) ? (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                               .src = words[10], .end = NULL, .base = 10)
                                                    : 1u};
+        unsigned long long query_key = 0ULL;
+        unsigned long long cases_place = 0ULL;
+        const QryRecord *const code = cubin_run_latest(words[3], &query_key);
+        const QryRecord *const cases = cubin_run_latest(words[5], &cases_place);
         const int carried = cubin_run_question(
-            kernel, pattern_size, words[3],
+            kernel, pattern_size, words[3], code, query_key,
             (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = words[4], .end = NULL, .base = 10),
-            words[5], words[6], place, launches, (count == 11) ? shape : unshaped, count == 11);
+            cases, words[6], place, launches, (count == 11) ? shape : unshaped, count == 11);
         cubin_run_job_released();
         return (carried == 2) ? 2 : 0;
     }
-    // Each line of the list is one question of no shape of its own:
-    // `<code> <registers> <cases> <answers> <probe> [<launches>]`. The carrier times it over its launches where it
-    // gives a count that is not 0. It carries all of them in this one process, and answers each to its own blob as it
-    // carries it. Each timed question's time is its own. A launch that the driver or the part refuses leaves a context
-    // that answers no other question. The questions after it stay unanswered, for the channel to carry in a process of
-    // their own
-    CubinRunLines list;
-    if (!cubin_run_lines_open(&list, words[4]))
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "the list did not read");
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        return 2;
-    }
-    char line[4u * CUBIN_RUN_LINE];
+    // The list carried in this process. With --follow, the carrier then passes QRY_ROUND_CARRIED, and waits in the
+    // run for the next record of the list. That is the next round, and the carrier carries it in this same process,
+    // with the gated list and the lessons loaded again. A round that faulted the part or hung ends the process, as
+    // with --list
+    char clocks_text[CUBIN_RUN_CLOCKS_LINE];
     int carried = 0;
-    unsigned int questions = 0u;
-    // a launch that faulted the part or hung ends the round: nothing launches after it in this process. No one answers
-    // the questions left, and the teacher puts them again once the conference rules
-    while ((carried == 0) && !s_launch_timed_out && cubin_run_line(&list, line, sizeof(line)))
+    int next = 1;
+    while (next)
     {
-        char code_path[CUBIN_RUN_LINE];
-        char cases_path[CUBIN_RUN_LINE];
-        char answers_path[CUBIN_RUN_LINE];
-        unsigned int registers = 0u;
-        unsigned int place = 0u;
-        unsigned int launches = 0u;
-        const char *at = line;
-        if (!line_word(&at, code_path, sizeof(code_path)) || !line_unsigned(&at, &registers) ||
-            !line_word(&at, cases_path, sizeof(cases_path)) || !line_word(&at, answers_path, sizeof(answers_path)) ||
-            !line_unsigned(&at, &place))
+        unsigned long long list_place = 0ULL;
+        (void)cubin_run_latest(words[4], &list_place);
+        unsigned int questions = 0u;
+        carried = cubin_run_list_carried(kernel, pattern_size, words[4], &questions);
+        const unsigned long long clocks_length = cubin_run_clocks_written(questions, clocks_text);
+        next = followed && (carried == 0) && !s_launch_timed_out;
+        if (next)
         {
-            continue;
+            (void)qry_member_append(QRY_ROUND_CARRIED, clocks_text, clocks_length, QRY_ORDINARY);
+            next = cubin_run_round_followed(words[4], list_place + 1ULL) && cubin_run_inputs_loaded();
+            carried = next ? 0 : carried;
         }
-        // the launches follow where the list names them
-        line_unsigned(&at, &launches);
-        carried = cubin_run_question(kernel, pattern_size, code_path, registers, cases_path, answers_path, place,
-                                     launches, unshaped, 0);
-        questions += 1u;
-    }
-    cubin_run_lines_close(&list);
-    // the carrier's account of where its time went over the list, a stage a clock, summed over every question
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "carrier: ");
-        mmgr_line_decimal(output_line, questions, 1u);
-        mmgr_line_put(output_line, " questions; input ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.input / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, gate ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.gate / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, load ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.load / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, memory ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.memory / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, launch ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.launch / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, telemetry ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.telemetry / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s, passed ");
-        mmgr_line_fixed(output_line, (double)((double)s_clocks.passed / 1000000000.0), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " s");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
     }
     cubin_run_job_released();
     return (carried == 2) ? 2 : 0;

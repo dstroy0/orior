@@ -177,8 +177,8 @@ int cubin_safe_verdict_read(const char *bytes, unsigned long long size);
 
 // The encodings of `size` bytes at `bytes`, a line `<low> <high>` each, added to the verdict already loaded and listed
 // off the part with it. These are the encodings that faulted the part in a run before, which it never forgets
-// (cubin_run.c, faulted.txt). 1, or 0 where it did not fit memory. Then nothing loads, and the gate blocks every code
-// from the part
+// (cubin_run.c, the faulted table of the part). 1, or 0 where it did not fit memory. Then nothing loads, and the gate
+// blocks every code from the part
 int cubin_safe_verdict_added(const char *bytes, unsigned long long size);
 
 // 1 once a verdict is in, however many encodings it listed: the airlock that a live run passes through. A path that

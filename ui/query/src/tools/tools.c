@@ -45,6 +45,8 @@ typedef struct
     const char *path;
     const char *folder;
     char *folder_out;
+    const char *text;
+    unsigned long long size;
 } ToolsCtx;
 // the base name `name` ends in `.extension`
 EMBED_INLINE int query_extension_is(const ToolsCtx *args)
@@ -314,11 +316,127 @@ unsigned long long query_newest_header_get(const QueryToolsRootToolSourcesCtx *a
     return newest;
 }
 
-// 1 where an object is: it is there, and neither its source nor the newest header its tool reads is newer
+// The bytes that end a word of a dependency file, and those that end a piece of a word. A backslash before a space
+// escapes the space. A backslash before the end of a line joins the lines. Any other backslash is a folder's separator
+static const char s_depends_space[] = " \t\r\n";
+static const char s_depends_piece_end[] = " \t\r\n\\";
+
+// The path of the dependency file of `object` into `path`, sized for QUERY_PATH_MAX_LEN: the object's path and `.d`.
+// The compiles write it there (tools_build.c). 1, or 0 where the path does not fit
+EMBED_INLINE int query_depends_path(const ToolsCtx *args)
+{
+    VerbaLinea line = {args->folder_out, QUERY_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, args->path);
+    mmgr_line_put(&line, ".d");
+    return mmgr_line_finish(&line) != 0ULL;
+}
+
+// The place past the colon that ends the target of the dependency file `text` of `size` bytes, or `size` where it has
+// none. A colon that a byte other than a space follows is a drive's, as in `D:/`
+EMBED_INLINE unsigned long long query_depends_target_end(const ToolsCtx *args)
+{
+    const char *const text = args->text;
+    const unsigned long long size = args->size;
+    unsigned long long at = 0ULL;
+    while (at < size)
+    {
+        const char *const colon =
+            (const char *)memor.chr(&(MemoriaCfg){.src = text + at, .val = ':', .bytes = (size_t)(size - at)});
+        if (colon == NULL)
+        {
+            return size;
+        }
+        // Explicit cast takes the place of the colon in the text, inside its size
+        at = (unsigned long long)(colon - text) + 1ULL;
+        if ((at == size) ||
+            (cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = 1u, .other = s_depends_space}) == 1u))
+        {
+            return at;
+        }
+    }
+    return size;
+}
+
+int query_depends_newest(const QueryToolsObjectNewestCtx *args)
+{
+    *args->newest = 0ULL;
+    char path[QUERY_PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    if (!EMBED_CALL(query_depends_path, ToolsCtx, .path = args->object, .folder_out = path) ||
+        !platform_file_size(path, &size) || (size == 0ULL))
+    {
+        return 0;
+    }
+    // the file whole in one cell of its size, which the call gives back before it returns
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_query_owner);
+    unsigned long long held = 0ULL;
+    if ((text == NULL) || !platform_file_read(path, text, size, &held) || (held != size))
+    {
+        g_platform_guard->buf_release(text, g_query_owner);
+        return 0;
+    }
+    text[size] = '\0';
+    int whole = 1;
+    unsigned long long at = EMBED_CALL(query_depends_target_end, ToolsCtx, .text = text, .size = size);
+    if (at == size)
+    {
+        whole = 0;
+    }
+    while (whole && (at < size))
+    {
+        at += cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = (size_t)(size - at), .other = s_depends_space});
+        // one word of the file put whole into `path`: its pieces, with each escaped space and separator between them
+        VerbaLinea word = {path, sizeof(path), 0ULL};
+        int ended = 0;
+        while (!ended && (at < size))
+        {
+            const size_t piece = cellul.span_not(
+                &(CatenaFinitaCfg){.src = text + at, .cap = (size_t)(size - at), .other = s_depends_piece_end});
+            mmgr_line_put_n(&word, text + at, piece);
+            at += piece;
+            ended = (at == size) || (text[at] != '\\');
+            if (ended)
+            {
+                continue;
+            }
+            const char after = ((at + 1ULL) < size) ? text[at + 1ULL] : '\n';
+            if (after == ' ')
+            {
+                mmgr_line_ch(&word, ' ');
+                at += 2ULL;
+            }
+            else if ((after == '\r') || (after == '\n'))
+            {
+                at += 1ULL;
+                ended = 1;
+            }
+            else
+            {
+                mmgr_line_ch(&word, '\\');
+                at += 1ULL;
+            }
+        }
+        // A word that is a lone backslash joins two lines and names no file. A file that is not there, or a path
+        // that does not fit, leaves the object to compile again
+        if (word.at == 0ULL)
+        {
+            continue;
+        }
+        unsigned long long seconds = 0ULL;
+        whole = (mmgr_line_finish(&word) != 0ULL) &&
+                EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = path, .seconds = &seconds);
+        *args->newest = (whole && (seconds > *args->newest)) ? seconds : *args->newest;
+    }
+    g_platform_guard->buf_release(text, g_query_owner);
+    return whole;
+}
+
+// 1 where an object is fresh. The object and its dependency file are there. Its source and each listed file are not
+// newer than it
 int query_fresh(const QueryToolsSourceKnownCtx *args)
 {
-    return args->object_known && args->source_known && (args->source <= args->object) &&
-           (args->newest_header <= args->object);
+    return args->object_known && args->source_known && args->depends_known && (args->source <= args->object) &&
+           (args->depends <= args->object);
 }
 
 // 1 where `binary` is absent or older than a source of `tool`. Also where it is older than a header of a folder that

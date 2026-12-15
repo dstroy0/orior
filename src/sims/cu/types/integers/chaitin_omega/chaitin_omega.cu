@@ -284,7 +284,7 @@ static int omega_ledger_write(const char *path, const OmegaCounts *counts, unsig
         mmgr_line_decimal(&ledger_line, results->bits_champion[length], 1u);
         mmgr_line_put(&ledger_line, "\n");
     }
-    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at) != 0ULL);
+    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at, QRY_ORDINARY) != 0ULL);
 }
 
 // Every closed term through L bits run on the device as jobs. The host settles each launch's passed back terms while

@@ -511,6 +511,29 @@ int program_main(int count, char **words)
                    (s_final_machine.form[0].high == 0x000fc80003f05100ULL) &&
                    (s_final_machine.form[1].high == 0x000fda0007f02670ULL),
                "final: the form of the pass goes in beside the form of the machine file");
+    // The joined form at another encoding, with no tied run at 74. It prints the same text, and thus it is the same
+    // form. The stored form keeps the encoding that came first, and the runs of that encoding
+    const HandRun other_runs[6] = {{24u, 27u, 0u, KHW_TYPE_REGISTER},
+                                   {32u, 34u, 1u, KHW_TYPE_REGISTER},
+                                   {77u, 78u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                   {81u, 83u, 2u, KHW_TYPE_PREDICATE},
+                                   {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                   {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED}};
+    KhwForm other;
+    hand_form(&other, "ladder.same", 0x000000070007720cULL, 0x000fc80007f02670ULL, other_runs, 6u);
+    char other_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&other, other_text, sizeof(other_text));
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = other_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                          .other = text, .ci = EMBED_FALSE) &&
+                   khw_form_store(&s_final_machine, &other, other_text) && (s_final_machine.forms == 2u) &&
+                   (s_final_machine.form[1].high == 0x000fda0007f02670ULL) && (s_final_machine.form[1].runs == 7u) &&
+                   (s_final_machine.form[1].run[2].first == 74u),
+               "final: a form at another encoding keeps the encoding that came first and the runs of that encoding");
+    // The same form at its own encoding again, with the runs of the other. The runs are those of the later answer
+    other.high = 0x000fda0007f02670ULL;
+    check_that(khw_form_store(&s_final_machine, &other, other_text) && (s_final_machine.forms == 2u) &&
+                   (s_final_machine.form[1].runs == 6u) && (s_final_machine.form[1].run[2].first == 77u),
+               "final: a form at its own encoding again takes the runs of the later answer");
     check_that(khw_machine_begun(&s_final_machine, NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),

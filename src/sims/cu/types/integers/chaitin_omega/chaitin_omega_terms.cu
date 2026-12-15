@@ -439,7 +439,7 @@ const char *omega_text_read(const char *path, size_t *length)
     {
         // a line end that does not go in leaves the cut line. The next job's line then joins it, and the reader skips
         // that line as it skips any cut line
-        (void)qry_member_added(path, "\n", 1ULL);
+        (void)qry_member_added(path, "\n", 1ULL, QRY_ORDINARY);
     }
     // a ledger that the process holds in one cell has a size that a size_t counts
     *length = (size_t)size;

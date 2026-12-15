@@ -14,6 +14,10 @@
 //   class of    An encoding belongs to the first class whose opcode field reads as its opcode. It belongs to none
 //               where no opcode field does.
 //
+//   opcodes     The set keeps the opcode of each class with an opcode field. Classes can lay out their opcodes in
+//               other bits, and two classes can have one opcode. The class of an encoding is then the first in the
+//               text.
+//
 //   qualifiers  The reader reads the slash operands of a FORMAT after its opcode, with their lists, defaults and
 //               operands. An encoding writes the name of each value that is not the default. The value comes from
 //               the field of the operand or from the first row of a table. Else the one choice of its list gives it.
@@ -399,6 +403,63 @@ static const char s_encoded_text[] =
                       "BITS_8_124_122_109_105_opex=TABLES_opex_0(batch_t,usched_info);\n"
                       "\n";
 
+// Four classes. The first lays out its opcode in bits 23 to 20, and the second and the third in bit 91 and bits 11 to
+// 0. The second and the third have one opcode. The fourth has no opcode field
+static const char s_opcode_layouts[] = "CLASS \"high__R\"\n"
+                                       "OPCODES\n"
+                                       "        HIGH =  0b0011;\n"
+                                       "\n"
+                                       "ENCODING\n"
+                                       "BITS_4_23_20_opcode=Opcode;\n"
+                                       "\n"
+                                       "CLASS \"first__R\"\n"
+                                       "OPCODES\n"
+                                       "        FIRST =  0b101;\n"
+                                       "\n"
+                                       "ENCODING\n"
+                                       "BITS_13_91_91_11_0_opcode=Opcode;\n"
+                                       "\n"
+                                       "CLASS \"second__R\"\n"
+                                       "OPCODES\n"
+                                       "        SECOND =  0b101;\n"
+                                       "\n"
+                                       "ENCODING\n"
+                                       "BITS_13_91_91_11_0_opcode=Opcode;\n"
+                                       "\n"
+                                       "CLASS \"none__R\"\n"
+                                       "OPCODES\n"
+                                       "        NONE =  0b101;\n"
+                                       "\n"
+                                       "ENCODING\n"
+                                       "BITS_3_14_12_Pg=Pg;\n"
+                                       "\n";
+
+// the class of an encoding where the classes lay out their opcodes in two ways, and where two classes have one opcode
+static void opcodes_checked(void)
+{
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    const int read = tables_set_read(&set, (const unsigned char *)s_opcode_layouts, sizeof(s_opcode_layouts) - 1u);
+    check_that(read && (set.count == 4u) && (set.opcodes == 3u),
+               "opcodes: the set keeps the opcode of each class with an opcode field, three of four");
+    const TablesClass *const high = tables_class_named(&set, "high__R");
+    const TablesClass *const first = tables_class_named(&set, "first__R");
+    unsigned long long low = 0x5ULL;
+    unsigned long long high_word = 0ULL;
+    check_that((first != NULL) && (tables_class_of(&set, low, high_word) == first),
+               "opcodes: of two classes with one opcode, an encoding is the first's in the order of the text");
+    low = 0x5ULL | (0x3ULL << 20u);
+    check_that((high != NULL) && (tables_class_of(&set, low, high_word) == high),
+               "opcodes: an encoding that two layouts read as opcodes is the class first in the order of the text");
+    low = 0x3ULL << 20u;
+    check_that(tables_class_of(&set, low, high_word) == high,
+               "opcodes: a class that lays out its opcode in other bits is found by its own layout");
+    low = 0x6ULL;
+    check_that(tables_class_of(&set, low, high_word) == NULL,
+               "opcodes: an encoding that no layout reads as an opcode of a class is no class's");
+    tables_set_freed(&set);
+    check_that((set.opcode == NULL) && (set.opcodes == 0u), "opcodes: the set freed keeps no opcode");
+}
+
 // 1 where `text` is the text `other`
 static int text_is(const char *text, const char *other)
 {
@@ -409,7 +470,7 @@ static int text_is(const char *text, const char *other)
 // the encodings that the reader builds of the vendor's LDC, and the encodings it refuses
 static void encoded_checked(void)
 {
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     const int read = tables_set_read(&set, (const unsigned char *)s_encoded_text, sizeof(s_encoded_text) - 1u);
     check_that(read, "encoded: the text reads, a line of more than 1024 bytes and a list name of 97 bytes too");
     const TablesClass *const ldc = tables_class_named(&set, "ldc__RaRZ");
@@ -467,7 +528,7 @@ static void encoded_checked(void)
     check_that(tables_wide_parameter_seeded(&set, &low, &high, &failed) && (low == 0x00005800ff067b82ULL) &&
                    (high == 0x000fc00000000a00ULL),
                "encoded: the seed of a wide parameter is LDC.64 R6, c[0x0][0x160], its size the choice of 8 bytes");
-    const TablesSet empty = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    const TablesSet empty = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(!tables_wide_parameter_seeded(&empty, &low, &high, &failed) && text_is(failed, "ldc__RaRZ") &&
                    (low == 0x00005800ff067b82ULL),
                "encoded: a set with no class of the seed gives no seed, named by the class, the words as they were");
@@ -478,7 +539,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u), "classes: the text reads");
     check_that(set.count == 4u, "classes: four classes read, the alternate one of them");
     const TablesClass *const mov = &set.class_[0];
@@ -698,7 +759,7 @@ int program_main(int argc, char **argv)
                    (set.row == NULL) && (set.rows == 0u),
                "classes: the set freed contains nothing");
 
-    TablesSet past = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    TablesSet past = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(!tables_set_read(&past, (const unsigned char *)s_past_bound, sizeof(s_past_bound) - 1u) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "FORMAT PREDICATE", .ci = EMBED_FALSE)),
@@ -712,7 +773,7 @@ int program_main(int argc, char **argv)
                "refused: a choice past the bound of a name refuses the text, and the set keeps no choice and no row");
     tables_set_freed(&past);
     {
-        TablesSet many = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+        TablesSet many = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
         const int read =
             tables_set_read(&many, (const unsigned char *)s_conditions_many, sizeof(s_conditions_many) - 1u);
         const TablesClass *const moved = read ? tables_class_named(&many, "mov__R") : NULL;
@@ -749,7 +810,7 @@ int program_main(int argc, char **argv)
         tables_set_freed(&past);
     }
     {
-        TablesSet wide = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+        TablesSet wide = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
         const int read = tables_set_read(&wide, (const unsigned char *)s_wide_class, sizeof(s_wide_class) - 1u);
         const TablesClass *const atom = read ? tables_class_named(&wide, "atom__R") : NULL;
         const TablesField *const sb = (atom != NULL) ? tables_field_named(atom, "Sb") : NULL;
@@ -776,6 +837,7 @@ int program_main(int argc, char **argv)
         tables_set_freed(&wide);
     }
     encoded_checked();
+    opcodes_checked();
 
     {
         VerbaLinea *const output_line = platform_line_out();

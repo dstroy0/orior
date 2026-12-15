@@ -220,7 +220,7 @@ static int seed_table_written(const char *path)
 {
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
     // a file that the process holds in one cell has a size that a size_t counts
     if (!qry_member_file_blob(path, &text, &size) || !tables_set_read(&set, text, (size_t)size) || (set.count == 0u))
     {

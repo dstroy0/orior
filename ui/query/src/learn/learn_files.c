@@ -72,6 +72,8 @@ void query_files_get(const QueryLoopsRootCfg *args)
                .extension = "ksc", .path = args->files->costs);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_TABLE, .stem = args->part,
                .extension = "kqr", .path = args->files->record);
+    EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_TABLE, .stem = args->part,
+               .extension = "faulted.txt", .path = args->files->faulted);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_NVIDIA, .stem = "elf64_nvidia.tsv",
                .extension = NULL, .path = args->files->layout);
     EMBED_CALL(query_join, LearnFilesCtx, .root = args->root, .folder = QUERY_NVIDIA, .stem = "mnemonic_nvidia.tsv",
@@ -84,6 +86,10 @@ void query_transport_words(const QueryLoopsWordsWordsTransportCfg *args)
 {
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
                .words_words_pointer = args->words_words_pointer, .word_text = args->transport);
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+               .words_words_pointer = args->words_words_pointer, .word_text = "--faulted");
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+               .words_words_pointer = args->words_words_pointer, .word_text = args->faulted);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
                .words_words_pointer = args->words_words_pointer, .word_text = "--gated");
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
@@ -106,7 +112,11 @@ void query_transport_words(const QueryLoopsWordsWordsTransportCfg *args)
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
                .words_words_pointer = args->words_words_pointer, .word_text = "--dry");
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
-               .words_words_pointer = args->words_words_pointer, .word_text = "--full");
+               .words_words_pointer = args->words_words_pointer, .word_text = "--diff-output-against-vendor");
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+               .words_words_pointer = args->words_words_pointer, .word_text = "--faulted");
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
+               .words_words_pointer = args->words_words_pointer, .word_text = args->faulted);
     if (args->lessons)
     {
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,

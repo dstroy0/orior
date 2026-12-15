@@ -23,6 +23,7 @@ form global_load_constant_word to address offset = LD {to}, [{address}.64], {off
 form record_store_word offset from = ST [{record}.64], {from}, {offset}\n
 form return = EXIT\n
 form exit_if where = @{where} EXIT\n
+form wide_mul_word_add to left right added = IMAD.WIDE.U32 {sign_base}, {to}, {left}, {right}, {body}, {added}\n
 nop program_note steps major minor compiler_major compiler_minor block
 nop lane_open
 nop lane_body

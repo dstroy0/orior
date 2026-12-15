@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cross.c: the cross alone (measuring_stick_query.c). The call carries the latest listed questions into a run of their
-// own from the latest run that contains them. The carrier pops each question's container with the part taken out. Then
+// own from the latest run that contains them. The carrier pops each question's code with the part taken out. Then
 // the cross reads over them against the vendor's disassembler. It reaches no part
 #include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
@@ -167,8 +167,10 @@ EMBED_INLINE int query_forms_carried(const CrossCtx *args)
 // `code`. 1, or 0 with why given into `err_msg`
 EMBED_INLINE int query_cross_steps(const CrossCtx *args)
 {
-    const char *const carried[9] = {s_transport,     "--dry", "--full", s_files.machine, s_files.layout, "--list",
-                                    "questions.txt", NULL,    NULL};
+    // the carrier writes the code of each question alone for the cross, and no dry record that nothing here reads
+    const char *const carried[9] = {s_transport,     "--dry",        "--diff-output-against-vendor",
+                                    s_files.machine, s_files.layout, "--list",
+                                    "questions.txt", NULL,           NULL};
     int whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_dispatch, QueryLoopsContextErrMsgNameRunCfg,
                            .context = args->context, .run = &s_here, .name = "cubin_run.txt", .words = carried,
                            .code = args->code, .err_msg = args->err_msg);

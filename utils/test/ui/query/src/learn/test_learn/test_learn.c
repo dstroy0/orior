@@ -372,23 +372,24 @@ static int files_added(int lessons)
                       .context = &s_context, .run_out = &s_run, .lessons = lessons);
 }
 
-void test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer(void)
+void test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer(void)
 {
     char expected[3 * QUERY_PATH_MAX_LEN];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms_work.txt ");
     mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms.txt faulted.txt");
+    mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms.txt");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(files_added(0));
-    TEST_ASSERT_EQUAL_UINT(3u, s_carried_count);
+    TEST_ASSERT_EQUAL_UINT(2u, s_carried_count);
     TEST_ASSERT_EQUAL_STRING(expected, s_carried);
     TEST_ASSERT_TRUE(called_any(" with-crystal relay"));
     s_crystal = 0;
     TEST_ASSERT_TRUE(files_added(1));
-    TEST_ASSERT_EQUAL_UINT(4u, s_carried_count);
-    CLI_TEST_ASSERT_CONTAINS(" faulted.txt overseer.txt", s_carried);
+    TEST_ASSERT_EQUAL_UINT(3u, s_carried_count);
+    CLI_TEST_ASSERT_CONTAINS("/forms.txt overseer.txt", s_carried);
+    CLI_TEST_ASSERT_NOT_CONTAINS("faulted", s_carried);
     TEST_ASSERT_TRUE(called_any(" no-crystal relay"));
     s_refused = "relay";
     TEST_ASSERT_FALSE(files_added(1));

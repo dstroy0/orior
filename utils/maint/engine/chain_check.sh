@@ -17,6 +17,9 @@
 #     table of texts to its number, passed once.
 #   - `qry_files_check` holds the files that one record does not hold to how the run reads them and places them. These
 #     are a file larger than half a ring and the additions to a file.
+#   - `qry_named_check` holds the latest record of each of many names, read in one walk of the run, to what
+#     qry_member_latest gives for each name.
+#   - `qry_settled_check` holds the mean wait of a member for the run's writer to 4 ms, where the writer pauses 1 ms.
 #   - `kdecode_check` holds orior_kdecode's select over a run's tables to what the run holds. It does this on the run
 #     that the checks above wrote.
 #   - `ksc_check` holds the .ksc's reader and writer to what its users read of it. A question's rows go again under a
@@ -41,6 +44,9 @@
 #     of a form in the part's .khw give the bits where the guarded read writes P0 and PT.
 #   - `frame_round_check` holds the frame round of a pass that does not discover, in a run of its own. The check's
 #     carrier answers a lane place and a block place, and the round keeps both as forms.
+#   - `halted_round_check` holds the fields of a frame form on a carrier that halts the run. The carrier halts once
+#     before the turns and once before the register rounds, each in a run of its own. The form keeps the phase and
+#     the runs that the rounds before the halt left.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -164,6 +170,8 @@ chain_programs()
     chain_program standing_check "$CHECKS/lstar/parser/standing_check.c" "$PROTOCOL/khw_learn/standing.c" "${CHAIN_BASE[@]}"
     chain_program relation_check "$CHECKS/lstar/parser/relation_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
     chain_program frame_round_check "$CHECKS/lstar/parser/frame_round_check.c" "${CHAIN_TEACHER[@]}" "${CHAIN_FORMATS[@]}"
+    chain_program halted_round_check "$CHECKS/lstar/parser/halted_round_check.c" "${CHAIN_TEACHER[@]}" \
+        "${CHAIN_FORMATS[@]}"
     chain_program machine_kept_check "$CHECKS/lstar/parser/machine_kept_check.c" \
         "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${CHAIN_FORMATS[@]}"
     chain_program tables_funnel_check "$CHECKS/vendor_bin_layouts/nvidia/tables_funnel_check.c" "$NVIDIA/tables/funnel.c" \
@@ -186,6 +194,8 @@ chain_programs()
     done
     chain_program qry_rows_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c" "${CHAIN_FORMATS[@]}"
     chain_program qry_files_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_files_check.c" "${CHAIN_FORMATS[@]}"
+    chain_program qry_named_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_named_check.c" "${CHAIN_FORMATS[@]}"
+    chain_program qry_settled_check "$TOP/utils/test/src/cu/types/file_defs/qry/qry_settled_check.c" "${CHAIN_FORMATS[@]}"
     chain_program frame_check "$CHECKS/lstar/protocol/frame_check.c" "$TOP/includes/file_defs/krs/krs_write/head.c" \
         "$TOP/includes/file_defs/krs/krs_write/fixed.c" "$TOP/includes/file_defs/krs/krs_write/frame_forms.c" \
         "$TOP/includes/file_defs/krs/krs_write/krs_write_words.c" "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" \
@@ -317,6 +327,8 @@ fi
         "$OUT/who_check" "$OUT" &&
         "$OUT/qry_rows_check" &&
         "$OUT/qry_files_check" "$OUT" &&
+        "$OUT/qry_named_check" &&
+        "$OUT/qry_settled_check" &&
         "$OUT/frame_check" "$OUT" &&
         "$OUT/krf_check" "$OUT" &&
         "$OUT/ksc_check" "$OUT" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.ksc" &&
@@ -364,6 +376,19 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
     command -v cygpath > /dev/null && FRAME_CARRIER="$(cygpath -m "$FRAME_CARRIER")"
     "$OUT/frame_round_check" "$FRAME_CARRIER"
 ) || exit 1
+# the halted round's check, once for each of its starts, each in a run of its own ended with the subshell
+for HALT_STARTS in 1 2; do
+    (
+        source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
+        qry_writer_built "$OUT"
+        unset QRY
+        run_started "$OUT/halted_round_runs_$HALT_STARTS"
+        HALT_CARRIER="$OUT/overseer_carrier"
+        [ -f "$HALT_CARRIER.exe" ] && HALT_CARRIER="$HALT_CARRIER.exe"
+        command -v cygpath > /dev/null && HALT_CARRIER="$(cygpath -m "$HALT_CARRIER")"
+        "$OUT/halted_round_check" "$HALT_CARRIER" "$HALT_STARTS"
+    ) || exit 1
+done
 # the overseer's check in a run of its own, whose writer takes the round the teacher passes critical, ended with the
 # subshell
 (

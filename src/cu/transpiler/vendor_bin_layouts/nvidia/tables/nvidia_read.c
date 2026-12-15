@@ -1015,6 +1015,30 @@ static int tables_row_order(const void *left, const void *right)
     return (table != 0) ? table : ((one->result < other->result) ? -1 : ((one->result > other->result) ? 1 : 0));
 }
 
+// The order of two opcodes: the runs of their fields, then the opcode, then the place of the class. The opcodes whose
+// fields have the same runs are one layout, and one run of the sorted opcodes
+static int tables_opcode_order(const void *left, const void *right)
+{
+    const TablesOpcode *const one = (const TablesOpcode *)left;
+    const TablesOpcode *const other = (const TablesOpcode *)right;
+    if (one->field->runs != other->field->runs)
+    {
+        return (one->field->runs < other->field->runs) ? -1 : 1;
+    }
+    // the sign of the first difference of the runs, which a TablesBits array of TABLES_FIELD_RUNS bounds
+    const int layout = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->field->run, .other = other->field->run,
+                                       .bytes = one->field->runs * sizeof(TablesBits));
+    if (layout != 0)
+    {
+        return layout;
+    }
+    if (one->value != other->value)
+    {
+        return (one->value < other->value) ? -1 : 1;
+    }
+    return (one->place < other->place) ? -1 : ((one->place > other->place) ? 1 : 0);
+}
+
 // The choices and the rows that the operands and fields of the classes of `set` need, out of the lines of `lines`
 // before the first class. The call counts them, takes one persistent cell for each kind, fills it and sorts it once.
 // The set holds them for as long as it holds its classes. The names that the classes give are on a temporary cell that
@@ -1303,6 +1327,46 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
     return tables_qualifiers_kept(set, &head);
 }
 
+// The opcodes of the classes of `set` that have an opcode field. The call takes one persistent cell at the count of the
+// classes, fills it, and sorts it once by tables_opcode_order. Then it gives each opcode the end of its layout. The set
+// holds the cell for as long as it holds its classes. 1, or 0 where there was no memory
+static int tables_opcodes_kept(TablesSet *set)
+{
+    set->opcode = (TablesOpcode *)tables_cell(set->count, sizeof(TablesOpcode), PLATFORM_TIER_PERSISTENT);
+    if (set->opcode == NULL)
+    {
+        return 0;
+    }
+    for (unsigned int place = 0u; place < set->count; place += 1u)
+    {
+        const TablesField *const field = tables_field_named(&set->class_[place], "opcode");
+        if (field != NULL)
+        {
+            set->opcode[set->opcodes].field = field;
+            set->opcode[set->opcodes].value = set->class_[place].opcode;
+            set->opcode[set->opcodes].place = place;
+            set->opcodes += 1u;
+        }
+    }
+    if (!tables_sorted(set->opcode, set->opcodes, sizeof(TablesOpcode), tables_opcode_order))
+    {
+        return 0;
+    }
+    // the last opcode of a layout ends it, and each opcode before it in the layout takes the same end
+    unsigned int end = set->opcodes;
+    for (unsigned int each = set->opcodes; each != 0u; each -= 1u)
+    {
+        TablesOpcode *const opcode = &set->opcode[each - 1u];
+        const int layout_ends =
+            (each == set->opcodes) || (opcode->field->runs != set->opcode[each].field->runs) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = opcode->field->run, .other = set->opcode[each].field->run,
+                        .bytes = opcode->field->runs * sizeof(TablesBits)) != 0);
+        end = layout_ends ? each : end;
+        opcode->layout_end = end;
+    }
+    return 1;
+}
+
 int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
 {
     // one line cell for the whole read, at the longest line of the text and its terminator. The read gives it back
@@ -1318,7 +1382,9 @@ int tables_set_read(TablesSet *set, const unsigned char *text, size_t size)
     const TablesLines lines = {text, size, line, (size_t)room};
     const int read = tables_set_lines_read(set, &lines);
     platform_cell_released(line, platform_place_g_program_owner);
-    return read;
+    // A refused read keeps the opcodes of the classes that it read. Then tables_class_of finds those classes
+    const int kept = tables_opcodes_kept(set);
+    return read && kept;
 }
 
 void tables_set_freed(TablesSet *set)
@@ -1328,6 +1394,9 @@ void tables_set_freed(TablesSet *set)
     platform_cell_released(set->row, platform_place_g_program_owner);
     platform_cell_released(set->condition, platform_place_g_program_owner);
     platform_cell_released(set->field, platform_place_g_program_owner);
+    platform_cell_released(set->opcode, platform_place_g_program_owner);
+    set->opcode = NULL;
+    set->opcodes = 0u;
     set->condition = NULL;
     set->conditions = 0u;
     set->field = NULL;
@@ -1972,18 +2041,37 @@ int tables_class_legal(const TablesSet *set, const TablesClass *class_, unsigned
     return 1;
 }
 
+// For each layout, the call reads the opcode of the encoding and searches the layout's opcodes for the first equal one.
+// The first equal one has the lowest place, and the lowest place of all layouts is the first class in the text
 const TablesClass *tables_class_of(const TablesSet *set, unsigned long long low, unsigned long long high)
 {
-    for (unsigned int at = 0u; at < set->count; at += 1u)
+    unsigned int first = set->count;
+    unsigned int layout = 0u;
+    while (layout < set->opcodes)
     {
-        const TablesClass *const class_ = &set->class_[at];
-        const TablesField *const opcode = tables_field_named(class_, "opcode");
-        if ((opcode != NULL) && (tables_field_read(opcode, low, high) == class_->opcode))
+        const TablesOpcode *const head = &set->opcode[layout];
+        const TablesOpcode key = {head->field, tables_field_read(head->field, low, high), 0u, 0u};
+        unsigned int below = layout;
+        unsigned int above = head->layout_end;
+        while (below < above)
         {
-            return class_;
+            const unsigned int middle = below + ((above - below) / 2u);
+            if (tables_opcode_order(&set->opcode[middle], &key) < 0)
+            {
+                below = middle + 1u;
+            }
+            else
+            {
+                above = middle;
+            }
         }
+        if ((below < head->layout_end) && (set->opcode[below].value == key.value) && (set->opcode[below].place < first))
+        {
+            first = set->opcode[below].place;
+        }
+        layout = head->layout_end;
     }
-    return NULL;
+    return (first < set->count) ? &set->class_[first] : NULL;
 }
 
 const TablesClass *tables_class_named(const TablesSet *set, const char *name)
