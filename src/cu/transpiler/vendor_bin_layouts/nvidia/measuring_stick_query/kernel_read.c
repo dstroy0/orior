@@ -10,19 +10,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
 
-// 1 where the vendor's output reports it found an illegal instruction
+// 1 where the output of a read reports that it found an illegal instruction
 int msq_illegal_found(const char *text, size_t length)
 {
     static const char s_illegal_marker[] = "Illegal instruction found";
-    const size_t marker_length = sizeof(s_illegal_marker) - 1u;
-    for (size_t at = 0u; (at + marker_length) <= length; at += 1u)
-    {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = s_illegal_marker, .bytes = marker_length) == 0)
-        {
-            return 1;
-        }
-    }
-    return 0;
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length, .other = s_illegal_marker,
+                      .other_len = sizeof(s_illegal_marker) - 1u) != NULL;
 }
 
 static void msq_register_add(MsqRegisters *set, unsigned long long number)
@@ -36,7 +29,7 @@ static void msq_register_add(MsqRegisters *set, unsigned long long number)
 // The general registers that the line `raw` reads an address from, added to `set`. Each is a `[` that opens no constant
 // bank, one not after `]`, `c` or `C`, then space, then `R<number>`. Then the register after it, where it reads `.64`.
 // The return is 1 where the line is an EXIT with no guard, the end of what the call reads
-static int msq_addresses_added(const char *raw, MsqRegisters *set)
+int msq_addresses_added(const char *raw, MsqRegisters *set)
 {
     // each open bracket, reached from the one before it
     for (size_t at =
@@ -231,66 +224,124 @@ int msq_memory(const char *body)
     return 0;
 }
 
-static unsigned long long msq_bytes_hash(const MsqBytes *item)
+// a run put in a set: its bytes, and its place in the order of the puts
+typedef struct
 {
-    unsigned long long hash = 0xcbf29ce484222325ULL;
-    for (unsigned long long at = 0ULL; at < item->size; at += 1ULL)
+    MsqBytes item;
+    size_t order;
+} MsqDistinctPut;
+
+// the order of two puts: by their size, then by their bytes, then by the order of the puts
+static int msq_distinct_order(const void *left, const void *right)
+{
+    const MsqDistinctPut *const one = (const MsqDistinctPut *)left;
+    const MsqDistinctPut *const other = (const MsqDistinctPut *)right;
+    if (one->item.size != other->item.size)
     {
-        hash = (hash ^ item->bytes[at]) * 0x100000001b3ULL;
+        return (one->item.size < other->item.size) ? -1 : 1;
     }
-    return hash;
+    // a run is at max a container's code, which a size_t counts
+    const int bytes = (one->item.size == 0ULL)
+                          ? 0
+                          : EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->item.bytes, .other = other->item.bytes,
+                                       .bytes = (size_t)one->item.size);
+    if (bytes != 0)
+    {
+        return bytes;
+    }
+    return (one->order < other->order) ? -1 : ((one->order > other->order) ? 1 : 0);
 }
 
-// the set made ready for as many as `max` distinct runs: 1, or 0 where the system gives no memory
+// the set made ready for as many as `max` puts: 1, or 0 where the system gives no memory
 int msq_distinct_made(MsqDistinct *set, size_t max)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
-    size_t slots = 64u;
-    while (slots < (2u * max))
-    {
-        slots *= 2u;
-    }
-    set->slots = (size_t *)platform_cell_taken(slots * sizeof(size_t), platform_place_g_program_owner, 0);
     set->items = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner, 0);
-    if ((set->slots == NULL) || (set->items == NULL))
+    set->put = (MsqBytes *)platform_cell_taken((max + 1u) * sizeof(MsqBytes), platform_place_g_program_owner, 0);
+    set->index = (size_t **)platform_cell_taken((max + 1u) * sizeof(size_t *), platform_place_g_program_owner, 0);
+    set->room = max;
+    return (set->items != NULL) && (set->put != NULL) && (set->index != NULL);
+}
+
+// `item` put in the set. msq_distinct_sorted writes its index to `index`. A put past the room of the set is not kept,
+// and the sort then refuses
+void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index)
+{
+    if (set->put_count < set->room)
+    {
+        set->put[set->put_count] = *item;
+        set->index[set->put_count] = index;
+    }
+    set->put_count += 1u;
+}
+
+// The puts of the set, sorted once by their bytes. Each run of equal puts is one distinct item, and the first put of
+// it gives its place. The items go in the order of their first puts, and each put gets the index of its item. The
+// return is 1. It is 0 where the puts passed the room of the set, or the system gives no memory
+int msq_distinct_sorted(MsqDistinct *set)
+{
+    const size_t count = set->put_count;
+    if (count > set->room)
     {
         return 0;
     }
-    for (size_t at = 0u; at < slots; at += 1u)
+    if (count == 0u)
     {
-        set->slots[at] = (size_t)-1;
+        return 1;
     }
-    set->slot_count = slots;
-    set->room = max + 1u;
-    return 1;
-}
-
-// the index of `item` in the set, added where it is not there
-size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item)
-{
-    const size_t slot_mask = set->slot_count - 1u;
-    for (size_t probe = (size_t)msq_bytes_hash(item) & slot_mask;; probe = (probe + 1u) & slot_mask)
+    MsqDistinctPut *const sorted = (MsqDistinctPut *)platform_cell_taken(
+        count * sizeof(MsqDistinctPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    MsqDistinctPut *const spare = (MsqDistinctPut *)platform_cell_taken(
+        count * sizeof(MsqDistinctPut), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    size_t *const first =
+        (size_t *)platform_cell_taken(count * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int met = (sorted != NULL) && (spare != NULL) && (first != NULL);
+    if (met)
     {
-        const size_t stored = set->slots[probe];
-        if (stored == (size_t)-1)
+        for (size_t order = 0u; order < count; order += 1u)
         {
-            set->slots[probe] = set->count;
-            set->items[set->count] = *item;
-            set->count += 1u;
-            return set->count - 1u;
+            sorted[order] = (MsqDistinctPut){set->put[order], order};
         }
-        if ((set->items[stored].size == item->size) &&
-            ((item->size == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = set->items[stored].bytes,
-                                                 .other = item->bytes, .bytes = (size_t)item->size) == 0)))
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = sorted, .bytes = sizeof(MsqDistinctPut), .scratch = spare,
+                         .count = count, .order = msq_distinct_order);
+        // each put names the first put of its run, the least in the order since the order breaks ties
+        size_t lead = sorted[0].order;
+        for (size_t at = 0u; at < count; at += 1u)
         {
-            return stored;
+            const int same =
+                (at != 0u) && (sorted[at].item.size == sorted[at - 1u].item.size) &&
+                ((sorted[at].item.size == 0ULL) ||
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = sorted[at].item.bytes, .other = sorted[at - 1u].item.bytes,
+                             .bytes = (size_t)sorted[at].item.size) == 0));
+            lead = same ? lead : sorted[at].order;
+            first[sorted[at].order] = lead;
+        }
+        // The orders run from 0 to count. A first put takes the next index as the walk meets it, and every later put
+        // of its run takes that index after it
+        for (size_t order = 0u; order < count; order += 1u)
+        {
+            if (first[order] == order)
+            {
+                set->items[set->count] = set->put[order];
+                *set->index[order] = set->count;
+                set->count += 1u;
+            }
+            else
+            {
+                *set->index[order] = *set->index[first[order]];
+            }
         }
     }
+    platform_cell_released(first, platform_place_g_program_owner);
+    platform_cell_released(spare, platform_place_g_program_owner);
+    platform_cell_released(sorted, platform_place_g_program_owner);
+    return met;
 }
 
 void msq_distinct_free(MsqDistinct *set)
 {
+    platform_cell_released(set->index, platform_place_g_program_owner);
+    platform_cell_released(set->put, platform_place_g_program_owner);
     platform_cell_released(set->items, platform_place_g_program_owner);
-    platform_cell_released(set->slots, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = set, .bytes = sizeof(*set), .val = 0);
 }

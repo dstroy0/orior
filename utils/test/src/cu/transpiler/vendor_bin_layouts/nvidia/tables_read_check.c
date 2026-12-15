@@ -628,12 +628,14 @@ int program_main(int argc, char **argv)
                                .other = " -", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "described: an encoding no class reads is named -");
 
-    // the conditions: the move's one on its register's range, and the load's two on its registers. The reader passes
-    // over the one under ILLEGAL_INSTR_ENCODING_ERROR, which is no condition on the registers
-    check_that((mov->conditions == 1u) && (ldc->conditions == 2u) &&
+    // the conditions: the move's one on its register's range, and the load's three. The load's first two are on its
+    // registers. Its third, under ILLEGAL_INSTR_ENCODING_ERROR, is on the encoding, and the reader marks it so
+    check_that((mov->conditions == 1u) && (ldc->conditions == 3u) && !set.condition[ldc->condition_first].encoding &&
+                   !set.condition[ldc->condition_first + 1u].encoding &&
+                   set.condition[ldc->condition_first + 2u].encoding &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ldc->size_list, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "SZ_U8_S8_U16_S16_32_64", .ci = EMBED_FALSE)),
-               "conditions: the register conditions of each class are stored, under their list's name");
+               "conditions: the conditions of each class are stored, the encoding's marked, under their list's name");
     const char *failed = NULL;
     unsigned long long odd_low = read_low;
     unsigned long long odd_high = read_high;
