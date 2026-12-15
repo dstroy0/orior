@@ -143,17 +143,12 @@ static void layer_masked(const SvgPaint *paint, embed_u32 *pixels, const embed_u
     }
 }
 
-// Whether the attribute `name` of the element `node` asks for the box of the target, into `in_box`: 1 for
-// objectBoundingBox, 0 for userSpaceOnUse, and `first` for none. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for
-// another word
+// Whether the attribute `name` of the element `node` asks for the box of the target, into `in_box`, `first` for none.
+// The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a word that units do not hold
 static unsigned int layer_units(const Reddo2dXml *xml, unsigned int node, const char *name, unsigned int first,
                                 unsigned int *in_box)
 {
-    const Reddo2dXmlPiece word = svg_trimmed(xml->text, svg_attribute(xml, node, name).value);
-    const int user = svg_is(xml->text, word, "userSpaceOnUse");
-    const int box = svg_is(xml->text, word, "objectBoundingBox");
-    *in_box = (word.length == 0u) ? first : (box ? 1u : 0u);
-    return ((word.length == 0u) || user || box) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    return svg_units_read(xml->text, svg_attribute(xml, node, name).value, first, in_box);
 }
 
 // the transform that maps the units of a box, 0 to 1 on each side, into the box x, y, width and height

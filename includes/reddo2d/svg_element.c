@@ -177,18 +177,14 @@ static unsigned int element_align(const char *bytes)
     return least ? 0u : (middle ? 1u : (most ? 2u : REDDO2D_NONE));
 }
 
-// The map of the viewBox `box` into a viewport `width` by `height`, as preserveAspectRatio gives it, after the
-// transform of the element. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a word that it has no place for
-static unsigned int element_box_mapped(const SvgStep *step, float width, float height, const float *box)
+unsigned int svg_view_box_mapped(const char *text, Reddo2dXmlPiece aspect, float width, float height, const float *box,
+                                 VectorTransform *map)
 {
-    const char *const text = step->walk->xml->text;
-    const SvgAttribute attribute = svg_attribute(step->walk->xml, step->walk->node, "preserveAspectRatio");
-    Reddo2dXmlPiece rest = svg_trimmed(text, attribute.value);
+    Reddo2dXmlPiece rest = svg_trimmed(text, aspect);
     unsigned int align_x = 1u;
     unsigned int align_y = 1u;
     unsigned int each = 0u;
     unsigned int slice = 0u;
-    step->walk->refused_at = rest.at;
     for (unsigned int word_at = 0u; rest.length != 0u; word_at += 1u)
     {
         const unsigned int length = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + rest.at,
@@ -219,10 +215,21 @@ static unsigned int element_box_mapped(const SvgStep *step, float width, float h
     // the alignment takes 0, a half or all of the space that the box leaves
     const float move_x = ((float)align_x * (width - (box[2] * scale_x)) / 2.0f) - (box[0] * scale_x);
     const float move_y = ((float)align_y * (height - (box[3] * scale_y)) / 2.0f) - (box[1] * scale_y);
-    EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = step->open->transform,
-               .then = (VectorTransform){.scale_x = scale_x, .scale_y = scale_y, .move_x = move_x, .move_y = move_y},
-               .transform_out = &step->open->transform);
+    *map = (VectorTransform){.scale_x = scale_x, .scale_y = scale_y, .move_x = move_x, .move_y = move_y};
     return REDDO2D_READ;
+}
+
+// The map of the viewBox `box` into a viewport `width` by `height`, as preserveAspectRatio gives it, after the
+// transform of the element. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a word that it has no place for
+static unsigned int element_box_mapped(const SvgStep *step, float width, float height, const float *box)
+{
+    const SvgAttribute attribute = svg_attribute(step->walk->xml, step->walk->node, "preserveAspectRatio");
+    VectorTransform map = SVG_IDENTITY;
+    step->walk->refused_at = svg_trimmed(step->walk->xml->text, attribute.value).at;
+    const unsigned int answer = svg_view_box_mapped(step->walk->xml->text, attribute.value, width, height, box, &map);
+    EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = step->open->transform, .then = map,
+               .transform_out = &step->open->transform);
+    return answer;
 }
 
 // The viewport of an `svg` or a `symbol`: its place, its size and its viewBox. The top `svg` takes the size of its

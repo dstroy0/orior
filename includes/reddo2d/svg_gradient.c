@@ -55,12 +55,7 @@ static unsigned int gradient_chain_found(const SvgGradientCtx *args, GradientCha
         chain->radial = (chain->count == 0u) ? (radial ? 1u : 0u) : chain->radial;
         chain->nodes[chain->count] = node;
         chain->count += 1u;
-        const SvgAttribute plain = svg_attribute(xml, node, "href");
-        const SvgAttribute href = (plain.found == 1u) ? plain : svg_attribute(xml, node, "xlink:href");
-        const Reddo2dXmlPiece value = svg_trimmed(xml->text, href.value);
-        node = ((value.length > 1u) && (xml->text[value.at] == '#'))
-                   ? svg_id_found(document->ids, document->ids_count, xml->text + value.at + 1u, value.length - 1u)
-                   : REDDO2D_NONE;
+        node = svg_href_next(document, node);
     }
     return (chain->count == 0u) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
 }

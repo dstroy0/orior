@@ -297,10 +297,26 @@ static unsigned int document_walked(SvgWalk *walk)
     return (answer == REDDO2D_READ) ? document_resources_walked(walk) : answer;
 }
 
+unsigned int svg_href_next(const Reddo2dSvgDocument *document, unsigned int node)
+{
+    const Reddo2dXml *const xml = document->xml;
+    const SvgAttribute plain = svg_attribute(xml, node, "href");
+    const SvgAttribute href = (plain.found == 1u) ? plain : svg_attribute(xml, node, "xlink:href");
+    const Reddo2dXmlPiece value = svg_trimmed(xml->text, href.value);
+    return ((value.length > 1u) && (xml->text[value.at] == '#'))
+               ? svg_id_found(document->ids, document->ids_count, xml->text + value.at + 1u, value.length - 1u)
+               : REDDO2D_NONE;
+}
+
 unsigned int svg_resource_found(const Reddo2dSvgDocument *document, Reddo2dXmlPiece url, unsigned int kind)
 {
     const unsigned int node =
         svg_id_found(document->ids, document->ids_count, document->xml->text + url.at, url.length);
+    return svg_resource_of(document, node, kind);
+}
+
+unsigned int svg_resource_of(const Reddo2dSvgDocument *document, unsigned int node, unsigned int kind)
+{
     unsigned int low = 0u;
     unsigned int high = (node == REDDO2D_NONE) ? 0u : document->resources_count;
     while (low < high)

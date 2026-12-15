@@ -5,6 +5,7 @@
 // property. The SVG read's own sources alone include this (svg_color.c, svg_sheet.c, svg_style.c, svg_property.c)
 #ifndef REDDO2D_SVG_INTERNAL_H
 #define REDDO2D_SVG_INTERNAL_H
+#include "../arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "svg.h"
@@ -179,6 +180,28 @@ EMBED_INLINE unsigned int svg_inverted(const VectorTransform *transform, VectorT
 // The resource of `kind` that the url names, by a binary search on the elements of the resources (svg_document.c). It
 // is REDDO2D_NONE where the url names no element or an element of another kind
 unsigned int svg_resource_found(const Reddo2dSvgDocument *document, Reddo2dXmlPiece url, unsigned int kind);
+// the resource of `kind` whose element is `node`, REDDO2D_NONE for none
+unsigned int svg_resource_of(const Reddo2dSvgDocument *document, unsigned int node, unsigned int kind);
+// the element that the href of the element `node` names as #id, REDDO2D_NONE for none
+unsigned int svg_href_next(const Reddo2dSvgDocument *document, unsigned int node);
+
+// Whether the units word in `value` asks for the box of a shape, into `in_box`: 1 for objectBoundingBox, 0 for
+// userSpaceOnUse, and `first` for none. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for another word
+EMBED_INLINE unsigned int svg_units_read(const char *text, Reddo2dXmlPiece value, unsigned int first,
+                                         unsigned int *in_box)
+{
+    const Reddo2dXmlPiece word = svg_trimmed(text, value);
+    const int user = svg_is(text, word, "userSpaceOnUse");
+    const int box = svg_is(text, word, "objectBoundingBox");
+    *in_box = (word.length == 0u) ? first : (box ? 1u : 0u);
+    return ((word.length == 0u) || user || box) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+}
+
+// The map of the viewBox `box`, x, y, width and height, into a viewport `width` by `height` into `map`, as the words of
+// preserveAspectRatio in `aspect` give it (svg_element.c). The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a word
+// that it has no place for
+unsigned int svg_view_box_mapped(const char *text, Reddo2dXmlPiece aspect, float width, float height, const float *box,
+                                 VectorTransform *map);
 
 // The order of the terminated `word` against the piece of `text`, as the order of their bytes. It is below 0 where the
 // word comes first, and 0 where they are the same. It is above 0 where the piece comes first
@@ -441,6 +464,52 @@ unsigned int svg_paint_layer_opened(SvgPaint *paint, unsigned int layer);
 unsigned int svg_paint_layer_closed(SvgPaint *paint);
 // each pixel of `pixels` outside the box x, y, width and height, through `to_pixels`, cleared, and each at its edge cut
 void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, VectorTransform to_pixels);
+
+// A pattern ready to paint. Its tile of pixels, multiplied by their alpha, is in a cell of the temporary tier, NULL
+// where the pattern paints nothing. Then come the size of the tile, and the transform from the pixels of the paint to
+// the tile
+typedef struct
+{
+    embed_u32 *tile;
+    unsigned int width;
+    unsigned int height;
+    VectorTransform inverse;
+} SvgPattern;
+
+// A pattern to make. It holds the paint, the shape, the id that its paint names, and the box of the shape in its units.
+// Then come the transform from those units to the pixels of the paint, and the pattern that the call makes
+typedef struct
+{
+    SvgPaint *paint;
+    const Reddo2dSvgShape *shape;
+    Reddo2dXmlPiece url;
+    const float *box;
+    VectorTransform to_pixels;
+    SvgPattern *pattern;
+} SvgPatternCtx;
+
+// The pattern that the url names, with its tile painted, for the shape (svg_pattern.c). The caller gives the cell of
+// the tile back. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where the url names no pattern, or a refusal
+unsigned int svg_pattern_made(const SvgPatternCtx *args);
+// the pixel of the tile under the middle of the pixel x, y of the paint
+EMBED_INLINE embed_u32 svg_pattern_color(const SvgPattern *pattern, float x, float y)
+{
+    const VectorTransform *const inverse = &pattern->inverse;
+    const float pixel_x = x + 0.5f;
+    const float pixel_y = y + 0.5f;
+    const float across = (inverse->scale_x * pixel_x) + (inverse->skew_x * pixel_y) + inverse->move_x;
+    const float down = (inverse->skew_y * pixel_x) + (inverse->scale_y * pixel_y) + inverse->move_y;
+    const float width = (float)pattern->width;
+    const float height = (float)pattern->height;
+    const float tile_x = across - (width * arith_floor_f32(across / width));
+    const float tile_y = down - (height * arith_floor_f32(down / height));
+    // a place inside the tile, a whole step past its last pixel at most
+    const unsigned int column = (unsigned int)tile_x;
+    const unsigned int row = (unsigned int)tile_y;
+    const unsigned int place_x = (column < pattern->width) ? column : (pattern->width - 1u);
+    const unsigned int place_y = (row < pattern->height) ? row : (pattern->height - 1u);
+    return pattern->tile[(place_y * pattern->width) + place_x];
+}
 
 struct SvgPropertyCfg
 {

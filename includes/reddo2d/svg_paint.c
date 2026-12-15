@@ -14,12 +14,17 @@
 #include "../platform/platform_pool.h"
 #include "svg_internal.h"
 
-// A source of color: none, one color multiplied by its alpha, or a gradient. Then the share of its alpha, 0 to 1
+// a source of the tile of a pattern, past the kinds of a gradient
+#define PAINT_PATTERN 4u
+
+// A source of color: none, one color multiplied by its alpha, a gradient or a pattern. Then the share of its alpha, 0
+// to 1
 typedef struct
 {
     unsigned int kind;
     embed_u32 color;
     const SvgGradient *gradient;
+    SvgPattern pattern;
     float alpha;
 } PaintSource;
 
@@ -74,10 +79,11 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
             const float cover = paint->cover[(down * width) + across];
             // a share of a cover from 0 to 1 is a byte from 0 to 255
             const embed_u32 share = (embed_u32)((cover * source->alpha * 255.0f) + 0.5f);
-            const embed_u32 color =
-                ((share == 0u) || (source->kind == SVG_GRADIENT_SOLID))
-                    ? source->color
-                    : svg_gradient_color(source->gradient, (float)((unsigned int)box[0] + across), (float)y);
+            const float x = (float)((unsigned int)box[0] + across);
+            const embed_u32 color = ((share == 0u) || (source->kind == SVG_GRADIENT_SOLID)) ? source->color
+                                    : (source->kind == PAINT_PATTERN)
+                                        ? svg_pattern_color(&source->pattern, x, (float)y)
+                                        : svg_gradient_color(source->gradient, x, (float)y);
             paint->row[across] = (share == 0u) ? 0u : svg_pixel_scaled(color, share);
         }
         EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg,
@@ -86,8 +92,9 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
     }
 }
 
-// The source of the paint `paint_read` of the shape. A url takes its gradient, or the paint after it where it names
-// none. The answer is REDDO2D_READ, or the refusal of a value of the gradient
+// The source of the paint `paint_read` of the shape. A url takes its gradient or its pattern, or the paint after it
+// where it names neither. The tile of a pattern is a cell that the caller gives back. The answer is REDDO2D_READ, or
+// the refusal of the gradient or the pattern
 static unsigned int paint_source_made(SvgPaint *paint, const Reddo2dSvgShape *shape, const Reddo2dSvgPaint *paint_read,
                                       const float *box, VectorTransform to_pixels, PaintSource *source)
 {
@@ -101,12 +108,24 @@ static unsigned int paint_source_made(SvgPaint *paint, const Reddo2dSvgShape *sh
                                .box = box,
                                .to_pixels = to_pixels,
                                .gradient = &paint->work->gradient};
-        const unsigned int answer = svg_gradient_made(&made);
+        unsigned int answer = svg_gradient_made(&made);
         if (answer == REDDO2D_READ)
         {
             source->kind = paint->work->gradient.kind;
             source->color = paint->work->gradient.colors[0];
             source->gradient = &paint->work->gradient;
+            return REDDO2D_READ;
+        }
+        const SvgPatternCtx tiled = {.paint = paint,
+                                     .shape = shape,
+                                     .url = paint_read->url,
+                                     .box = box,
+                                     .to_pixels = to_pixels,
+                                     .pattern = &source->pattern};
+        answer = (answer == REDDO2D_NAME_UNKNOWN) ? svg_pattern_made(&tiled) : answer;
+        if (answer == REDDO2D_READ)
+        {
+            source->kind = (source->pattern.tile != NULL) ? PAINT_PATTERN : SVG_GRADIENT_NONE;
             return REDDO2D_READ;
         }
         if (answer != REDDO2D_NAME_UNKNOWN)
@@ -190,9 +209,14 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
             answer = (parts[part] == 1u) ? paint_part(paint, shape, part, &source, to_pixels, pixels) : answer;
             continue;
         }
+        // the source comes before the outline, as the tile of a pattern paints through the work of the paint
         answer = paint_source_made(paint, shape, (part == 1u) ? &style->stroke : &style->fill, box, to_pixels, &source);
         source.alpha = ((part == 1u) ? style->stroke_opacity : style->fill_opacity) * style->opacity;
         answer = (answer == REDDO2D_READ) ? paint_part(paint, shape, part, &source, to_pixels, pixels) : answer;
+        if (source.kind == PAINT_PATTERN)
+        {
+            g_platform_guard->buf_release(source.pattern.tile, paint->owner);
+        }
     }
     return answer;
 }

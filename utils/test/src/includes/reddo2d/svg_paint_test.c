@@ -9,7 +9,8 @@
 // at its shape, and so is a clip inside itself.
 //
 // A clip keeps what lies inside its shapes, at their clip rule, in the units of its element or of its box. A mask keeps
-// what lies under its light, or under its alpha, inside its box
+// what lies under its light, or under its alpha, inside its box. A pattern repeats its tile, in the units of the shape
+// or of its box, through its href, its viewBox and patternTransform
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/svg.h"
 #include "../../ui/cli/cli_check.h"
@@ -303,6 +304,47 @@ static void masks_checked(void)
               "a mask hides what lies outside its box");
 }
 
+static void patterns_checked(void)
+{
+    cli_check((painted("<svg width=\"20\" height=\"20\"><pattern id=\"p\" width=\"10\" height=\"10\" "
+                       "patternUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\" fill=\"red\"/></pattern>"
+                       "<rect width=\"20\" height=\"20\" fill=\"url(#p)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (s_document.shapes_drawn == 1u) && (pixel(2u, 2u) == 0xffff0000u) && (pixel(7u, 7u) == 0u) &&
+                  (pixel(12u, 12u) == 0xffff0000u) && (pixel(12u, 2u) == 0xffff0000u) && (pixel(17u, 2u) == 0u),
+              "a pattern repeats its tile across the shape");
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><pattern id=\"p\" width=\"0.5\" height=\"0.5\"><rect width=\"5\" "
+                 "height=\"5\" fill=\"blue\"/></pattern><rect width=\"20\" height=\"20\" fill=\"url(#p)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            (pixel(2u, 2u) == 0xff0000ffu) && (pixel(7u, 7u) == 0u) && (pixel(12u, 12u) == 0xff0000ffu),
+        "a tile in the box of the shape");
+    cli_check(
+        (painted("<svg width=\"20\" height=\"20\"><pattern id=\"a\" width=\"10\" height=\"10\" "
+                 "patternUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\" fill=\"lime\"/></pattern>"
+                 "<pattern id=\"p\" href=\"#a\" x=\"5\"/><rect width=\"20\" height=\"20\" fill=\"url(#p)\"/></svg>",
+                 0u, 1.0f) == REDDO2D_READ) &&
+            (pixel(7u, 2u) == 0xff00ff00u) && (pixel(2u, 2u) == 0u),
+        "a pattern takes its children and its attributes through its href");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><pattern id=\"p\" width=\"10\" height=\"10\" "
+                       "patternUnits=\"userSpaceOnUse\" viewBox=\"0 0 1 1\"><rect width=\"0.5\" height=\"0.5\" "
+                       "fill=\"red\"/></pattern><rect width=\"20\" height=\"20\" fill=\"url(#p)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(2u, 2u) == 0xffff0000u) && (pixel(7u, 2u) == 0u),
+              "a viewBox maps the children of a pattern into its tile");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><pattern id=\"p\" width=\"10\" height=\"10\" "
+                       "patternUnits=\"userSpaceOnUse\" patternTransform=\"translate(5 0)\"><rect width=\"5\" "
+                       "height=\"5\" fill=\"red\"/></pattern><rect width=\"20\" height=\"20\" fill=\"url(#p)\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(7u, 2u) == 0xffff0000u) && (pixel(2u, 2u) == 0u),
+              "patternTransform moves the tiles");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><pattern id=\"p\" width=\"10\" height=\"10\"/>"
+                       "<rect width=\"20\" height=\"20\" fill=\"url(#p) red\"/></svg>",
+                       0u, 1.0f) == REDDO2D_READ) &&
+                  (pixel(2u, 2u) == 0u),
+              "a pattern with no children paints nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -314,5 +356,6 @@ int program_main(int word_count, char **words)
     refusals_checked();
     clips_checked();
     masks_checked();
+    patterns_checked();
     return cli_on_check();
 }
