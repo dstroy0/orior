@@ -1035,3 +1035,18 @@ the column terms alone & the same & 32,919 bytes of terms, 67,960 of them nonzer
 \bottomrule
 \end{longtable}
 }
+
+The same program then takes a fixed image out of every frame before its terms, paid once (C2). For DSNU (row 18) a static pixel loses its rounded mean over the frames less the static pixels' rounded mean, and other pixels lose nothing. For the mean image every pixel loses its rounded mean over the frames. kcr prices the image as one frame. Each decode equals what kcr coded.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2186\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1636\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3068\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3111\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles \\
+\midrule
+\endhead
+the static pixels' fixed pattern (DSNU), no terms & HeLa, 92 frames & kcr 45,787,049 bytes on the frames and 88,423 on the image: 45,875,472 against 45,650,810 & refuted: 224,662 bytes over. A static mean over 92 frames still holds a share of the noise \\
+each pixel's mean image, no terms & the same & kcr 45,784,916 bytes on the frames and 238,748 on the image: 46,023,664 & refuted: 372,854 bytes over. The mean holds the cells that move, and each frame takes it out where they are not \\
+\bottomrule
+\end{longtable}
+}

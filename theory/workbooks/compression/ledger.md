@@ -585,3 +585,10 @@ The terms go through a range coder by the exact counts of their kind. kcr codes 
 | the plane term alone | the same | 46 bytes of terms, and kcr 45,650,810 | refuted: kcr takes the same bytes for a frame less a constant |
 | the row terms alone | the same | 23,999 bytes of terms, 47,147 of them nonzero, and kcr 45,661,643 | refuted: 34,832 bytes over |
 | the column terms alone | the same | 32,919 bytes of terms, 67,960 of them nonzero, and kcr 45,713,329 | refuted: 95,438 bytes over |
+
+The same program then takes a fixed image out of every frame before its terms, paid once (C2). For DSNU (row 18) a static pixel loses its rounded mean over the frames less the static pixels' rounded mean, and other pixels lose nothing. For the mean image every pixel loses its rounded mean over the frames. kcr prices the image as one frame. Each decode equals what kcr coded.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the static pixels' fixed pattern (DSNU), no terms | HeLa, 92 frames | kcr 45,787,049 bytes on the frames and 88,423 on the image: 45,875,472 against 45,650,810 | refuted: 224,662 bytes over. A static mean over 92 frames still holds a share of the noise |
+| each pixel's mean image, no terms | the same | kcr 45,784,916 bytes on the frames and 238,748 on the image: 46,023,664 | refuted: 372,854 bytes over. The mean holds the cells that move, and each frame takes it out where they are not |
