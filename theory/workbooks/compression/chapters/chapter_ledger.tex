@@ -992,3 +992,25 @@ the decodes under perf stat & HeLa, 92 frames & kcr 33,912,930,744 cycles, 91,79
 \bottomrule
 \end{longtable}
 }
+
+\section{\texorpdfstring{The noise floor of HeLa in exact integers (arto, R6)}{The noise floor of HeLa in exact integers (arto, R6)}}
+
+A scratch program, ptl, reads HeLa sequence 01 two frames at a time, with no C library. Take a voxel v, its x neighbor w and frames t and t + 1. It forms d = x[t+1][v] - x[t][v], d\_\allowbreak{}x the same at w, and dd = d - d\_\allowbreak{}x (C5). The bin is the sum of the four samples less 128,000, in steps of 64. Each bin keeps the exact sums of dd, dd\textasciicircum{}2, d d\_\allowbreak{}x, d\textasciicircum{}2 and d\_\allowbreak{}x\textasciicircum{}2, and the exact median of |dd| (C6, C8).
+
+ptl also codes each dd as kcr binarizes a value: its bit length in unary, each bit under the leading one, and the sign. Each decision takes the exact counts of its bin and its place. The range coder counts the bytes it would write.
+
+For white Gaussian noise of variance σ², dd holds four draws and has variance 4σ². The double difference is then the noise doubled, and its code takes one bit a voxel more than the noise. Structure left in dd only adds bits. Thus 8 times the bytes of dd, less one bit a voxel, bounds the floor from above.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1145\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1448\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2159\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1833\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1837\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1579\linewidth-2\tabcolsep\relax}}
+\toprule
+what & samples & result & settles &  &  \\
+\midrule
+\endhead
+the sums by level & HeLa, 91 pairs of frames, 70,006,300 voxels & 63,501,695 voxels sit in the six background bins 63 to 68. There Σdd² / n runs from 2,058,435 / 18,306 to 3,971,081,197 / 27,236,437 and climbs with the level, and the median of & dd & is 7 to 9. Over the cells it climbs further, and the median reaches 82 by bin 184. In bin 66 Σ d d\_\allowbreak{}x is 3,169,486,678 against Σ d\textasciicircum{}2 of 4,984,652,225 & measured: the frame difference carries a part common to neighbors, which dd takes out (C5, C6). The noise grows with the level, as the transfer line has it (C7) \\
+dd coded by the exact counts of its bin & the same & 50,758,071 bytes. 8 times that, less 70,006,300, is 336,058,268 bits & measured &  &  \\
+the floor against kcr & HeLa, 92 frames, 70,840,000 voxels & the bound at kcr's voxels: 336,058,268 x 70,840,000 / 70,006,300 bits, which is 42,507,545 bytes. kcr takes 45,650,810 & measured, an upper bound: kcr sits at least 3,143,265 bytes above the floor of these frames. The floor holds at most 42,507,545 of kcr's bytes, and nearly all of it is the background's &  &  \\
+\bottomrule
+\end{longtable}
+}

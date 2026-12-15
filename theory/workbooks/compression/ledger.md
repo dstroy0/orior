@@ -558,3 +558,17 @@ The exact division of orior's integers (`orior_exact_divide_exact`, by the 2-adi
 | the even bits by the frame's counts, a divide for each bit | HeLa, 92 frames | 45,621,464 bytes against 45,650,810. Encode 14.42 s in both rounds against 14.09 and 14.13 s; decode 14.68 and 14.69 s against 14.19 and 14.22 s | measured: 29,346 bytes fewer and slower each way |
 | the even bits by counts halved at 4,096, the odds by a table of reciprocals, no divide | HeLa, 92 frames | 45,617,322 bytes. Encode 14.43 s in both rounds against 14.09 and 14.11 s; decode 14.70 and 14.69 s against 14.21 and 14.20 s | measured: 33,488 bytes fewer, and the same time as the divide |
 | the decodes under perf stat | HeLa, 92 frames | kcr 33,912,930,744 cycles, 91,798,707,284 instructions, 270,971,086 branch misses. The divide 34,966,737,252, 94,557,487,892 and 291,964,438. The table 35,088,749,694, 94,791,571,984 and 287,726,046 | refuted: the divide as the cost. The model of the even bits costs about 2,760,000,000 instructions and 21,000,000 branch misses. With no model their odds are a constant, and the coder's product reduces to a shift |
+
+## The noise floor of HeLa in exact integers (arto, R6)
+
+A scratch program, ptl, reads HeLa sequence 01 two frames at a time, with no C library. Take a voxel v, its x neighbor w and frames t and t + 1. It forms d = x[t+1][v] - x[t][v], d_x the same at w, and dd = d - d_x (C5). The bin is the sum of the four samples less 128,000, in steps of 64. Each bin keeps the exact sums of dd, dd^2, d d_x, d^2 and d_x^2, and the exact median of |dd| (C6, C8).
+
+ptl also codes each dd as kcr binarizes a value: its bit length in unary, each bit under the leading one, and the sign. Each decision takes the exact counts of its bin and its place. The range coder counts the bytes it would write.
+
+For white Gaussian noise of variance σ², dd holds four draws and has variance 4σ². The double difference is then the noise doubled, and its code takes one bit a voxel more than the noise. Structure left in dd only adds bits. Thus 8 times the bytes of dd, less one bit a voxel, bounds the floor from above.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the sums by level | HeLa, 91 pairs of frames, 70,006,300 voxels | 63,501,695 voxels sit in the six background bins 63 to 68. There Σdd² / n runs from 2,058,435 / 18,306 to 3,971,081,197 / 27,236,437 and climbs with the level, and the median of |dd| is 7 to 9. Over the cells it climbs further, and the median reaches 82 by bin 184. In bin 66 Σ d d_x is 3,169,486,678 against Σ d^2 of 4,984,652,225 | measured: the frame difference carries a part common to neighbors, which dd takes out (C5, C6). The noise grows with the level, as the transfer line has it (C7) |
+| dd coded by the exact counts of its bin | the same | 50,758,071 bytes. 8 times that, less 70,006,300, is 336,058,268 bits | measured |
+| the floor against kcr | HeLa, 92 frames, 70,840,000 voxels | the bound at kcr's voxels: 336,058,268 x 70,840,000 / 70,006,300 bits, which is 42,507,545 bytes. kcr takes 45,650,810 | measured, an upper bound: kcr sits at least 3,143,265 bytes above the floor of these frames. The floor holds at most 42,507,545 of kcr's bytes, and nearly all of it is the background's |
