@@ -8,6 +8,7 @@
 #include "../posix_kernel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "x11_case_tables.h"
 #include "x11_wire.h"
@@ -103,8 +104,6 @@ struct X11Wire
 };
 
 // The calls that one of the x11_wire files makes into another. The file that defines each one describes it
-unsigned int x11_u16(const unsigned char *at);
-embed_u32 x11_u32(const unsigned char *at);
 int x11_i16(const unsigned char *at);
 unsigned int x11_pad(unsigned long long bytes);
 unsigned int x11_length(const char *text, unsigned int max);
