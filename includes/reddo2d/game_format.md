@@ -258,8 +258,13 @@ Then the texts of each instance draw, in the order of the draw of the instances.
 
 The value of a text is one word. `self.<variable>` is a variable of the instance, and it draws as GameMaker writes a
 number: a whole number has no point, and any other number has two figures after its point. Any other word draws as it
-is. A text draws in white, in the font of the `font` line, at whole pixels over the view. Each glyph of a text bakes
-once, as the game starts, into the atlas of the compositor.
+is. A text draws in white, in the font of the `font` line, over the view.
+
+The size and the place of a text are in the pixels of the view. The view shows at the largest whole scale that fits
+the window, and a text draws at the pixels of the window, at its size times that scale. Thus a text stays sharp where
+the view shows each of its pixels as a square. Each glyph of a text bakes once into the atlas of the compositor, as the
+game starts. It bakes again where the window changes its size and the scale changes with it. A text past the edge of
+the view does not draw.
 
 ## The answers
 

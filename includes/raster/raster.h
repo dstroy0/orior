@@ -433,7 +433,11 @@ struct GuiRasterOneCfg
 // The raster `source` put into `target` at the largest whole factor that fits. Each pixel is a square of the factor's
 // side, with no blend. The scaled picture is at the middle of the target, and the bands round it
 // are `clear`. The result is the factor. It is 0 where the source is larger than the target or either has no pixels,
-// and then the target does not change (raster_scaled.c)
+// and then the target does not change.
+//
+// Where `part` is not NULL, the call puts the rectangle `part` of the source alone, cut to the source, at the same
+// factor and place. The bands and the rest of the target do not change. The target rectangle that it wrote goes into
+// `written_out` where that is not NULL, empty where it wrote nothing (raster_scaled.c)
 unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args);
 
 struct GuiRasterScaledCfg
@@ -441,6 +445,8 @@ struct GuiRasterScaledCfg
     GuiRaster *target;
     const GuiRaster *source;
     GuiColor clear;
+    const GuiRect *part;
+    GuiRect *written_out;
 };
 
 typedef struct

@@ -45,7 +45,8 @@
 // that its cell holds. The largest monitor and the clock of the steps come next. Last, it holds the window, the pacer
 // thread and the word that stops the pacer. It also holds the end of the game with the step whose digest differs.
 //
-// The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse
+// The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse. `whole` is 1 where the
+// next wake draws the whole frame: at the start of a run, and after the window changes its size
 typedef struct
 {
     const char *game_file;
@@ -73,6 +74,7 @@ typedef struct
     unsigned long long differs_step;
     embed_atomic_u32 changed;
     unsigned int refused;
+    unsigned int whole;
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers
@@ -85,5 +87,8 @@ void game_paced(void *context);
 // The cells of the play of `game` given back, then the play made again from its files and the world begun again, as
 // a new run. The call says a refusal, and the refusal sets `refused` (main.c)
 void game_restarted(GameCompositor *game);
+// The texts of `game` baked again at the whole scale `scale` of the window. The call says a refusal, and the refusal
+// sets `refused` (main.c)
+void game_rescaled(GameCompositor *game, unsigned int scale);
 
 #endif

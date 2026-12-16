@@ -25,9 +25,11 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_SPRITES 4096u
 #define REDDO2D_SCENE_IMAGES GUI_COMPOSITOR_IMAGES
 
-// The glyphs of the words that the texts of a game draw, all together at most. Then the figures of a value: the ten
-// digits, the sign and the point. Then the face of the glyphs of a game in the atlas, and the color of a text
+// The glyphs of the words that the texts of a game draw, all together at most, and of the texts of one frame. Then the
+// texts of one frame at most. Then the figures of a value: the ten digits, the sign and the point. Then the face of the
+// glyphs of a game in the atlas, and the color of a text
 #define REDDO2D_TEXT_GLYPHS 16384u
+#define REDDO2D_TEXT_RUNS 4096u
 #define REDDO2D_TEXT_FIGURES 12u
 #define REDDO2D_TEXT_FACE 0u
 #define REDDO2D_TEXT_COLOR 0xffffffffu
@@ -66,9 +68,14 @@ typedef struct
 // it holds the order of the draw of the instances, with the room that its sort takes.
 //
 // Last are the texts. A word that a rule draws is a run of glyphs in the atlas of the compositor. Each glyph has its
-// pen from the top left of the text. Each rule holds the first glyph of its run and their count. The figures hold the
-// entry and the advance of each figure of a value. Then come the first rule of the draw of the GUI of the game and the
-// rule after its last
+// pen from the top left of the text, in the pixels of the window. Each rule holds the first glyph of its run and their
+// count. The figures hold the entry and the advance of each figure of a value.
+//
+// Then come the first rule of the draw of the GUI of the game and the rule after its last. The scale of the window that
+// the glyphs baked at comes next.
+//
+// The texts of the last frame follow. They are the glyphs at their places in the window, and the first glyph and the
+// count of each text. Then come the box that they cover and the digest of their glyphs
 typedef struct
 {
     Reddo2dSprite sprites[REDDO2D_SPRITES];
@@ -94,6 +101,14 @@ typedef struct
     embed_i32 text_baseline;
     unsigned int gui_first;
     unsigned int gui_end;
+    unsigned int text_scale;
+    GuiCompositorGlyph laid_glyphs[REDDO2D_TEXT_GLYPHS];
+    unsigned int laid_glyphs_count;
+    unsigned int laid_first[REDDO2D_TEXT_RUNS];
+    unsigned int laid_count[REDDO2D_TEXT_RUNS];
+    unsigned int laid_runs;
+    GuiCompositorRect laid_box;
+    embed_u32 laid_digest;
 } Reddo2dScene;
 
 // The scene of `game_read` made into `scene`, from `atlases`, the atlas of each `atlas` line, and `maps`, the finished
@@ -105,9 +120,10 @@ typedef struct
 // - REDDO2D_UNKNOWN for a tileset of single images, with no image of its own.
 // - REDDO2D_NO_CELL where the pool has no cell for a sort.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
-// The glyphs of the texts of `game_read` baked from the font `program` at its size, each once. They go into the atlas
-// of `compositor`, and the run of each word goes into `scene`. The figures bake where a text draws a variable. The
-// frame of a glyph takes one cell from `owner`, which the call gives back. The answer is REDDO2D_READ, or one of these
+// The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
+// the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of
+// `compositor`, and the run of each word goes into `scene`. The figures bake where a text draws a variable. The frame
+// of a glyph takes one cell from `owner`, which the call gives back. The answer is REDDO2D_READ, or one of these
 // refusals at the line of its rule in `line_out`:
 // - REDDO2D_NAME_UNKNOWN for a character that the font does not hold.
 // - REDDO2D_TABLE_FULL for more glyphs than the atlas or REDDO2D_TEXT_GLYPHS holds.
@@ -115,12 +131,19 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
 unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // The room and the instances of `world_read` recorded into the layers of `surface` of `compositor`, from the far
 // layer to the front layer. Each place is the share `alpha` of the way from its place before the step to its place
-// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip.
-//
-// Then the texts of the draw of the GUI go on the HUD layer, over the view. The rules of the game draw first. Then the
-// rules of each visible instance draw, in the order of the draw of the instances. The answer is the count of the
+// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip. The answer is the count of the
 // commands that the compositor refused, 0 for a whole draw
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args);
+// The texts of the draw of the GUI of `world_read` laid into `scene` at the places of the window. The view shows at the
+// whole scale `scale` with its top left at `left`, `top`, and `clip` is the view in the window. The rules of the game
+// come first. Then the rules of each visible instance come, in the order of the last draw of the instances.
+//
+// Where the glyphs differ from the last frame, `box_out` takes the box of the texts of both frames inside `clip`. Else
+// it takes an empty box. The answer is the count of the texts past REDDO2D_TEXT_RUNS or REDDO2D_TEXT_GLYPHS
+unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args);
+// The texts that the last lay put into `scene` drawn over `raster` in REDDO2D_TEXT_COLOR, inside `clip`. The answer is
+// the count of the texts whose glyphs the atlas of `compositor` does not hold
+unsigned int reddo2d_scene_shown(const Reddo2dSceneCfg *args);
 
 struct Reddo2dSceneCfg
 {
@@ -136,6 +159,12 @@ struct Reddo2dSceneCfg
     embed_i32 alpha;
     const FontProgram *program;
     unsigned int size;
+    unsigned int scale;
+    embed_i32 left;
+    embed_i32 top;
+    GuiRaster *raster;
+    GuiCompositorRect clip;
+    GuiCompositorRect *box_out;
 };
 
 typedef struct
@@ -143,12 +172,16 @@ typedef struct
     unsigned int (*made)(const Reddo2dSceneCfg *args);
     unsigned int (*texts)(const Reddo2dSceneCfg *args);
     unsigned int (*drawn)(const Reddo2dSceneCfg *args);
+    unsigned int (*laid)(const Reddo2dSceneCfg *args);
+    unsigned int (*shown)(const Reddo2dSceneCfg *args);
 } Reddo2dSceneNs;
-EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn);
+EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown);
 EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .made = reddo2d_scene_made,
     .texts = reddo2d_scene_texts,
     .drawn = reddo2d_scene_drawn,
+    .laid = reddo2d_scene_laid,
+    .shown = reddo2d_scene_shown,
 };
 
 #endif

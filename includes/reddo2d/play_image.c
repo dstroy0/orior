@@ -73,6 +73,17 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
     return REDDO2D_READ;
 }
 
+unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args)
+{
+    Reddo2dPlay *const play = args->play;
+    unsigned int line = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
+                   .program = (play->font_read != 0u) ? &play->font : NULL, .size = play->game.font_size,
+                   .scale = args->scale, .compositor = args->compositor, .owner = args->owner, .line_out = &line);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
+}
+
 unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
 {
     Reddo2dPlay *const play = args->play;
@@ -82,10 +93,5 @@ unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
                          .pixels = play->images[image].pixels, .width = play->images[image].width,
                          .height = play->images[image].height);
     }
-    unsigned int line = 0u;
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
-                   .program = (play->font_read != 0u) ? &play->font : NULL, .size = play->game.font_size,
-                   .compositor = args->compositor, .owner = args->owner, .line_out = &line);
-    return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
+    return reddo2d_play_texts(args);
 }

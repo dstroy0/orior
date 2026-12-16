@@ -26,6 +26,7 @@ static unsigned char s_block[1u << 20u];
 static GuiCompositor s_compositor;
 static embed_u32 s_first[TEST_WIDTH * TEST_HEIGHT];
 static embed_u32 s_second[TEST_WIDTH * TEST_HEIGHT];
+static embed_u32 s_straight[TEST_WIDTH * TEST_HEIGHT];
 static embed_u32 s_target[TEST_BLEND_PIXELS];
 static embed_u32 s_scalar[TEST_BLEND_PIXELS];
 static embed_u32 s_source[TEST_BLEND_PIXELS];
@@ -181,6 +182,41 @@ static void glyphs_checked(void)
                                          {GUI_COMPOSITOR_FIXED(16), GUI_COMPOSITOR_FIXED(40), letter}};
     cli_check((ran(run, 2u, TEST_CURSOR) == 0u) && (ran(other, 2u, TEST_CURSOR) == 1u),
               "a run recorded again marks nothing, and a run with another glyph in it marks its tile");
+    GuiRaster made_into = {TEST_WIDTH, TEST_HEIGHT, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    GuiCompositorRect made = {0, 0, 0, 0};
+    damaged(130, 70, 2, 2);
+    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+                     .raster = &made_into, .made_out = &made);
+    cli_check((made.x == 0) && (made.y == 0) && (made.width == 192) && (made.height == 128),
+              "a compose gives the box of the tiles that it made");
+    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+                     .raster = &made_into, .made_out = &made);
+    cli_check((made.width == 0) && (made.height == 0), "a compose that makes no tile gives an empty box");
+
+    for (embed_u32 at = 0u; at < (TEST_WIDTH * TEST_HEIGHT); at += 1u)
+    {
+        s_straight[at] = TEST_BACKDROP;
+    }
+    GuiRaster straight = {TEST_WIDTH, TEST_HEIGHT, s_straight, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const GuiCompositorRect all = {0, 0, TEST_WIDTH, TEST_HEIGHT};
+    cli_check(EMBED_CALL(gui_compositor_atlas.over, GuiCompositorGlyphsCfg, .compositor = &s_compositor,
+                         .color = TEST_CURSOR, .glyphs = other, .count = 2u, .raster = &straight, .clip = all) &&
+                  (pixel(s_straight, 11u, 35u) == pixel(s_first, 11u, 35u)) &&
+                  (pixel(s_straight, 17u, 35u) == pixel(s_first, 17u, 35u)) &&
+                  (pixel(s_straight, 10u, 35u) == TEST_BACKDROP),
+              "a run drawn straight over a raster gives the pixels of the compose");
+    s_straight[(35u * TEST_WIDTH) + 11u] = TEST_BACKDROP;
+    s_straight[(35u * TEST_WIDTH) + 17u] = TEST_BACKDROP;
+    cli_check(EMBED_CALL(gui_compositor_atlas.over, GuiCompositorGlyphsCfg, .compositor = &s_compositor,
+                         .color = TEST_CURSOR, .glyphs = other, .count = 2u, .raster = &straight,
+                         .clip = (GuiCompositorRect){0, 0, 16, TEST_HEIGHT}) &&
+                  (pixel(s_straight, 11u, 35u) == pixel(s_first, 11u, 35u)) &&
+                  (pixel(s_straight, 17u, 35u) == TEST_BACKDROP),
+              "a run drawn straight puts nothing outside its clip");
+    const GuiCompositorGlyph unknown[1] = {{0, 0, s_compositor.limits.glyphs_max}};
+    cli_check(!EMBED_CALL(gui_compositor_atlas.over, GuiCompositorGlyphsCfg, .compositor = &s_compositor,
+                          .color = TEST_CURSOR, .glyphs = unknown, .count = 1u, .raster = &straight, .clip = all),
+              "a run drawn straight refuses an entry that the atlas does not hold");
 
     const GuiCompositorGlyph half_run[1] = {{GUI_COMPOSITOR_FIXED(30), GUI_COMPOSITOR_FIXED(40), hashed}};
     const embed_u32 white = GUI_RGB(0xffu, 0xffu, 0xffu);

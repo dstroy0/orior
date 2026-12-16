@@ -394,8 +394,11 @@ embed_u32 gui_compositor_glyph_find(const GuiCompositorGlyphFindCfg *args);
 // the rectangle `rect` pushed on the surface's clip ring: its tiles are dirty at the next compose
 void gui_compositor_damage(const GuiCompositorDamageCfg *args);
 // the dirty tiles of `surface` made into `raster`, of the size of the surface. The result is how many tiles the call
-// made. Each tile is clean after
+// made. Each tile is clean after. Where `made_out` is not NULL, it takes the box of the tiles made, empty for none
 embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args);
+// The run of `count` glyphs in `color` drawn straight over `raster`, inside `clip` and the raster, as a compose draws a
+// run. No surface records it, and no tile goes dirty. The result is 1, or 0 where an entry is not in the atlas
+int gui_compositor_glyphs_over(const GuiCompositorGlyphsCfg *args);
 // `count` pixels of `source` put over `target`, both multiplied by their alpha. The call does four at a time in a
 // vector where the target has one. The scalar form does one at a time and gives the same pixels
 void gui_compositor_over(const GuiCompositorOverCfg *args);
@@ -571,6 +574,8 @@ struct GuiCompositorGlyphsCfg
     embed_u32 color;
     const GuiCompositorGlyph *glyphs;
     embed_u32 count;
+    GuiRaster *raster;
+    GuiCompositorRect clip;
 };
 
 struct GuiCompositorGlyphRangeCfg
@@ -629,6 +634,7 @@ struct GuiCompositorComposeCfg
     GuiCompositor *compositor;
     embed_u32 surface;
     GuiRaster *raster;
+    GuiCompositorRect *made_out;
 };
 
 struct GuiCompositorOverCfg
@@ -712,12 +718,14 @@ typedef struct
     int (*range)(const GuiCompositorGlyphRangeCfg *args);
     embed_u32 (*bake)(const GuiCompositorGlyphBakeCfg *args);
     embed_u32 (*find)(const GuiCompositorGlyphFindCfg *args);
+    int (*over)(const GuiCompositorGlyphsCfg *args);
 } GuiCompositorAtlasNs;
-EMBED_TABLE_LAYOUT(GuiCompositorAtlasNs, range, bake, find);
+EMBED_TABLE_LAYOUT(GuiCompositorAtlasNs, range, bake, find, over);
 EMBED_TABLE_STORAGE GuiCompositorAtlasNs gui_compositor_atlas EMBED_UNUSED = {
     .range = gui_compositor_glyph_range,
     .bake = gui_compositor_glyph_bake,
     .find = gui_compositor_glyph_find,
+    .over = gui_compositor_glyphs_over,
 };
 
 typedef struct

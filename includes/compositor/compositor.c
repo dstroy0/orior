@@ -25,6 +25,7 @@ typedef struct
     const GuiCompositorCommand *other;
     GuiCompositorCommand *range;
     embed_u64 *bits;
+    const GuiCompositorGlyph *glyphs;
     embed_u32 *target;
     embed_u32 stride;
     embed_u32 color;
@@ -833,8 +834,9 @@ EMBED_INLINE embed_u32 compositor_brightness(embed_u32 color)
     return ((((color >> 16u) & 0xffu) * 54u) + (((color >> 8u) & 0xffu) * 183u) + ((color & 0xffu) * 19u)) >> 8u;
 }
 
-// The run `command` drawn into the target as compositor_fill_draw draws a fill, its part `left` to `right` and `top`
-// to `bottom`. The code first reads the brightness of the ground under that part, a pixel in four each way. The
+// The run `command` of the glyphs `glyphs` drawn into the target as compositor_fill_draw draws a fill, its part `left`
+// to `right` and `top` to `bottom`. The code first reads the brightness of the ground under that part, a pixel in four
+// each way. The
 // nearer it is to that of the text, the more the band lifts the coverage.
 // The coverage of each glyph out of its page then takes the color of the text through the band. The code marks each
 // page that it draws from with the stamp of the compose
@@ -860,10 +862,9 @@ EMBED_INLINE void compositor_run_draw(const CompositorCtx *args)
     const embed_u32 band = (apart >= 192u) ? 0u : (apart >= 128u) ? 1u : (apart >= 64u) ? 2u : 3u;
     const unsigned char *const lift = compositor->contrast[band];
     const embed_u32 side = compositor->limits.atlas_side;
-    const GuiCompositorLayer *const layer = args->layer;
     for (embed_u32 at = 0u; at < command->count; at += 1u)
     {
-        const GuiCompositorGlyph *const glyph = &layer->glyphs_shown[command->image + at];
+        const GuiCompositorGlyph *const glyph = &args->glyphs[at];
         const GuiCompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
         if (!entry->baked || (entry->width == 0u) || (entry->height == 0u))
         {
@@ -942,9 +943,10 @@ EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
         }
         else if (command->type == GUI_COMPOSITOR_GLYPH_RUN)
         {
-            EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = args->compositor, .layer = args->layer,
-                       .command = command, .target = args->target, .stride = args->stride, .rect = args->rect,
-                       .left = left, .top = top, .right = right, .bottom = bottom);
+            EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = args->compositor,
+                       .glyphs = layer->glyphs_shown + command->image, .command = command, .target = args->target,
+                       .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
+                       .bottom = bottom);
         }
         else if (command->type == GUI_COMPOSITOR_REGION)
         {
@@ -1011,6 +1013,11 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
     EMBED_CALL(compositor_ring_fold, CompositorCtx, .surface = surface);
     compositor->stamp += 1u;
     embed_u32 made = 0u;
+    // the box of the tiles made: the least top left and the greatest bottom right
+    embed_u32 made_left = surface->width;
+    embed_u32 made_top = surface->height;
+    embed_u32 made_right = 0u;
+    embed_u32 made_bottom = 0u;
     for (embed_u32 word = 0u; word < surface->words; word += 1u)
     {
         embed_u64 marked = surface->dirty[word];
@@ -1033,6 +1040,10 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
                 ((y + GUI_COMPOSITOR_TILE) > surface->height) ? (surface->height - y) : GUI_COMPOSITOR_TILE;
             // a tile's place and size are below the surface's, far inside an int
             const GuiCompositorRect rect = {(embed_i32)x, (embed_i32)y, (embed_i32)width, (embed_i32)height};
+            made_left = (x < made_left) ? x : made_left;
+            made_top = (y < made_top) ? y : made_top;
+            made_right = ((x + width) > made_right) ? (x + width) : made_right;
+            made_bottom = ((y + height) > made_bottom) ? (y + height) : made_bottom;
             embed_u32 *const target = raster->pixels + ((embed_u64)y * raster->width) + x;
             for (embed_u32 line = 0u; line < height; line += 1u)
             {
@@ -1070,5 +1081,65 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
             surface->layer[at].dirty[word] = 0ULL;
         }
     }
+    if (args->made_out != NULL)
+    {
+        // the box lies inside the surface, far inside an int, and it is empty where the compose made no tile
+        *args->made_out = (made == 0u) ? (GuiCompositorRect){0, 0, 0, 0}
+                                       : (GuiCompositorRect){(embed_i32)made_left, (embed_i32)made_top,
+                                                             (embed_i32)(made_right - made_left),
+                                                             (embed_i32)(made_bottom - made_top)};
+    }
     return made;
+}
+
+int gui_compositor_glyphs_over(const GuiCompositorGlyphsCfg *args)
+{
+    GuiCompositor *const compositor = args->compositor;
+    GuiRaster *const raster = args->raster;
+    if ((raster == NULL) || (raster->pixels == NULL))
+    {
+        return 0;
+    }
+    // the box of the run, cut to the clip and to the raster, whose sides are far inside an int
+    embed_i32 left = (args->clip.x > 0) ? args->clip.x : 0;
+    embed_i32 top = (args->clip.y > 0) ? args->clip.y : 0;
+    embed_i32 right = args->clip.x + args->clip.width - 1;
+    embed_i32 bottom = args->clip.y + args->clip.height - 1;
+    right = (right < ((embed_i32)raster->width - 1)) ? right : ((embed_i32)raster->width - 1);
+    bottom = (bottom < ((embed_i32)raster->height - 1)) ? bottom : ((embed_i32)raster->height - 1);
+    embed_i32 run_left = right + 1;
+    embed_i32 run_top = bottom + 1;
+    embed_i32 run_right = left - 1;
+    embed_i32 run_bottom = top - 1;
+    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    {
+        const GuiCompositorGlyph *const glyph = &args->glyphs[at];
+        if ((glyph->entry >= compositor->limits.glyphs_max) || !compositor->entry[glyph->entry].baked)
+        {
+            return 0;
+        }
+        const GuiCompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
+        const embed_i32 x = GUI_COMPOSITOR_PIXEL(glyph->x) + entry->left;
+        const embed_i32 y = GUI_COMPOSITOR_PIXEL(glyph->y) - entry->top;
+        // a glyph's box is far inside an int
+        run_left = (x < run_left) ? x : run_left;
+        run_top = (y < run_top) ? y : run_top;
+        run_right = ((x + (embed_i32)entry->width - 1) > run_right) ? (x + (embed_i32)entry->width - 1) : run_right;
+        run_bottom =
+            ((y + (embed_i32)entry->height - 1) > run_bottom) ? (y + (embed_i32)entry->height - 1) : run_bottom;
+    }
+    left = (run_left > left) ? run_left : left;
+    top = (run_top > top) ? run_top : top;
+    right = (run_right < right) ? run_right : right;
+    bottom = (run_bottom < bottom) ? run_bottom : bottom;
+    if ((right < left) || (bottom < top))
+    {
+        return 1;
+    }
+    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_GLYPH_RUN, .color = args->color, .count = args->count};
+    EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = compositor, .glyphs = args->glyphs,
+               .command = &command, .target = raster->pixels, .stride = raster->width,
+               .rect = {0, 0, (embed_i32)raster->width, (embed_i32)raster->height}, .left = left, .top = top,
+               .right = right, .bottom = bottom);
+    return 1;
 }

@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_text_test.c: the check of the texts of the draw of the GUI. The read takes a `font` line, the `draw_gui` event
 // and its `draw_text` action, and refuses each misuse. The bake puts each glyph of the texts into the atlas once. The
-// draw records a word, and the value of a variable as GameMaker writes a number, on the HUD layer. A condition, and an
-// instance that is not visible, keep a text from the draw. Last, the bake refuses a character that the font does not
-// hold, and an atlas with no room
+// lay puts a word, and the value of a variable as GameMaker writes a number, at its place in the window. It gives the
+// box of the texts where they change. A condition, and an instance that is not visible, keep a text from the lay.
+//
+// A bake at the scale 2 draws the texts at the pixels of the window. Last, the bake refuses a character that the font
+// does not hold, and an atlas with no room
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/scene.h"
 #include "../../ui/cli/cli_check.h"
@@ -23,7 +25,7 @@ static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 static Reddo2dScene s_scene;
 static FontProgram s_program;
-static GuiColor s_pixels[CHECK_WIDTH * CHECK_HEIGHT];
+static GuiColor s_pixels[CHECK_WIDTH * CHECK_HEIGHT * 4u];
 
 // a font of 8 pixels: the letter I and the figures of a value, each one stroke down its cell
 static const char s_font_text[] = "font check\n"
@@ -83,7 +85,8 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
 }
 
 // The compositor of the check begun with an atlas of `glyphs` glyphs, its surface open. Then the call makes the scene
-// of the game, and the glyphs of its texts bake. The answer is the answer of the bake, with its line into `line`
+// of the game, and the glyphs of its texts bake at the scale 1. The answer is the answer of the bake, with its line
+// into `line`
 static unsigned int baked(embed_u32 glyphs, unsigned int *line)
 {
     const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, glyphs, 64u};
@@ -106,27 +109,37 @@ static unsigned int baked(embed_u32 glyphs, unsigned int *line)
                : answer;
 }
 
-// the world drawn and composed: the commands that the compositor refused
-static unsigned int drawn(void)
+// The world drawn and composed, then its texts laid at the scale `scale` and shown over a raster at that scale. The box
+// of the texts that changed goes into `box`. The answer is the count of the texts and the commands that do not go
+static unsigned int drawn(unsigned int scale, GuiCompositorRect *box)
 {
-    const unsigned int refused_count =
+    unsigned int refused_count =
         EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
                    .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1));
-    GuiRaster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
-                     .raster = &raster);
+    for (unsigned int at = 0u; at < (CHECK_WIDTH * CHECK_HEIGHT * 4u); at += 1u)
+    {
+        s_pixels[at] = CHECK_BLACK;
+    }
+    // a scale of the check is 2 at most, far inside an int
+    const GuiCompositorRect clip = {0, 0, (embed_i32)(CHECK_WIDTH * scale), (embed_i32)(CHECK_HEIGHT * scale)};
+    GuiRaster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    refused_count +=
+        EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
+                   .compositor = &s_compositor, .scale = scale, .left = 0, .top = 0, .clip = clip, .box_out = box);
+    refused_count += EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_scene, .compositor = &s_compositor,
+                                .raster = &raster, .clip = clip);
     return refused_count;
 }
 
-// the pixels of the last compose that are not black, in the box of `width` by `height` at `x`, `y`
-static unsigned int lit_in(unsigned int x, unsigned int y, unsigned int width, unsigned int height)
+// the pixels of the last show that are not black, in the box of `width` by `height` at `x`, `y`, at the scale `scale`
+static unsigned int lit_in(unsigned int scale, unsigned int x, unsigned int y, unsigned int width, unsigned int height)
 {
     unsigned int lit = 0u;
     for (unsigned int row = y; row < (y + height); row += 1u)
     {
         for (unsigned int column = x; column < (x + width); column += 1u)
         {
-            lit += (s_pixels[(row * CHECK_WIDTH) + column] != CHECK_BLACK) ? 1u : 0u;
+            lit += (s_pixels[(row * CHECK_WIDTH * scale) + column] != CHECK_BLACK) ? 1u : 0u;
         }
     }
     return lit;
@@ -180,26 +193,42 @@ static void drawn_checked(void)
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game, .line_out = &line) ==
                   REDDO2D_READ,
               "the world of the check begins");
-    const GuiCompositorLayer *const hud = &s_compositor.surface[0].layer[REDDO2D_LAYER_HUD];
-    cli_check((drawn() == 0u) && (hud->shown_count == 2u) && (hud->glyphs_shown_count == 2u) &&
-                  (hud->shown[0].x == REDDO2D_FIXED(2)) && (hud->shown[0].y == REDDO2D_FIXED(2)) &&
-                  (hud->shown[1].y == REDDO2D_FIXED(12)),
-              "the word of the game draws first, then the score of the hero, each at its place in the view");
-    cli_check((lit_in(2u, 2u, 4u, 8u) != 0u) && (lit_in(20u, 2u, 4u, 8u) == 0u),
+    GuiCompositorRect box = {0, 0, 0, 0};
+    const GuiCompositorGlyph *const laid = s_scene.laid_glyphs;
+    const embed_i32 baseline = s_scene.text_baseline;
+    cli_check((drawn(1u, &box) == 0u) && (s_scene.laid_runs == 2u) && (s_scene.laid_glyphs_count == 2u) &&
+                  (laid[0].x == REDDO2D_FIXED(2)) && (laid[0].y == (REDDO2D_FIXED(2) + baseline)) &&
+                  (laid[1].y == (REDDO2D_FIXED(12) + baseline)),
+              "the word of the game lays first, then the score of the hero, each at its place in the window");
+    cli_check((box.width > 0) && (box.height > 0) && (box.x <= 2) && (box.y <= 2),
+              "the texts of a first frame give the box that they cover");
+    cli_check((lit_in(1u, 2u, 2u, 4u, 8u) != 0u) && (lit_in(1u, 20u, 2u, 4u, 8u) == 0u),
               "a glyph puts its pixels, and a text whose condition does not hold puts none");
+    (void)drawn(1u, &box);
+    cli_check((box.width == 0) && (box.height == 0), "texts that do not change give an empty box");
     s_world.variable[0][0] = REDDO2D_FIXED(3) / 2;
-    (void)drawn();
-    cli_check(hud->glyphs_shown_count == 5u, "a value with a fraction has two figures after its point");
+    (void)drawn(1u, &box);
+    cli_check((s_scene.laid_glyphs_count == 5u) && (box.width > 0),
+              "a value with a fraction has two figures after its point, and its change gives a box");
     s_world.variable[0][0] = REDDO2D_FIXED(-12);
-    (void)drawn();
-    const GuiCompositorGlyph *const figures = &hud->glyphs_shown[1];
-    cli_check((hud->shown_count == 3u) && (figures[0].entry == s_scene.figure_entry[10]) &&
+    (void)drawn(1u, &box);
+    const GuiCompositorGlyph *const figures = &laid[1];
+    cli_check((s_scene.laid_runs == 3u) && (figures[0].entry == s_scene.figure_entry[10]) &&
                   (figures[1].entry == s_scene.figure_entry[1]) && (figures[2].entry == s_scene.figure_entry[2]) &&
                   (figures[1].x == (figures[0].x + s_scene.figure_advance[10])),
-              "a whole value below 0 has its sign and no point, and the condition that holds draws its text");
+              "a whole value below 0 has its sign and no point, and the condition that holds lays its text");
     s_world.flags[0] &= ~REDDO2D_VISIBLE;
-    (void)drawn();
-    cli_check(hud->shown_count == 1u, "an instance that is not visible draws no text");
+    (void)drawn(1u, &box);
+    cli_check(s_scene.laid_runs == 1u, "an instance that is not visible lays no text");
+    cli_check((EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
+                          .program = &s_program, .size = s_game.font_size, .scale = 2u, .compositor = &s_compositor,
+                          .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ) &&
+                  (s_scene.text_scale == 2u) && (s_scene.text_baseline == REDDO2D_FIXED(13)),
+              "the texts bake again at the scale of the window, at their size times the scale");
+    cli_check((drawn(2u, &box) == 0u) && (laid[0].x == REDDO2D_FIXED(4)) &&
+                  (laid[0].y == (REDDO2D_FIXED(4) + REDDO2D_FIXED(13))) && (lit_in(2u, 4u, 4u, 8u, 16u) != 0u) &&
+                  (lit_in(2u, 2u, 2u, 2u, 2u) == 0u),
+              "a text at the scale 2 lays at twice its place and draws at the pixels of the window");
 }
 
 static void refusals_checked(void)

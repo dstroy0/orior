@@ -51,10 +51,13 @@ typedef struct
 // path of the play. It puts its line into the line of the play, 0 where it names no line. A file that does not read is
 // REDDO2D_UNREAD, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
 unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
-// Each image of the scene of `play` given to `compositor` at its handle. Then each glyph of the texts of the game
-// bakes once into the atlas of `compositor`, through one cell from `owner` that the call gives back. The answer is
-// REDDO2D_READ, or a refusal of reddo2d_scene_texts put into the play at the line of its rule
+// Each image of the scene of `play` given to `compositor` at its handle. Then the texts bake as reddo2d_play_texts
+// bakes them
 unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args);
+// Each glyph of the texts of the game baked once into the atlas of `compositor` at the whole scale `scale` of the
+// window. The bake takes one cell from `owner`, and the call gives it back. The answer is REDDO2D_READ, or a refusal of
+// reddo2d_scene_texts put into the play at the line of its rule
+unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args);
 // Each cell of `play` given back to `owner`
 void reddo2d_play_ended(const Reddo2dPlayCfg *args);
 
@@ -65,18 +68,21 @@ struct Reddo2dPlayCfg
     const char *path;
     const CellOwner *owner;
     GuiCompositor *compositor;
+    unsigned int scale;
 };
 
 typedef struct
 {
     unsigned int (*made)(const Reddo2dPlayCfg *args);
     unsigned int (*shown)(const Reddo2dPlayCfg *args);
+    unsigned int (*texts)(const Reddo2dPlayCfg *args);
     void (*ended)(const Reddo2dPlayCfg *args);
 } Reddo2dPlayNs;
-EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, shown, ended);
+EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, shown, texts, ended);
 EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
     .made = reddo2d_play_made,
     .shown = reddo2d_play_shown,
+    .texts = reddo2d_play_texts,
     .ended = reddo2d_play_ended,
 };
 

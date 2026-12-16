@@ -209,6 +209,18 @@ static void scaled_checked(void)
                   (s_target[(5u * 11u) + 9u] == 6u) && (s_target[(4u * 11u) + 10u] == clear) &&
                   (s_target[(6u * 11u) + 5u] == clear),
               "a raster scales by the largest whole factor, at the middle, with clear bands round it");
+    for (unsigned int at = 0u; at < (11u * 7u); at += 1u)
+    {
+        s_target[at] = 0u;
+    }
+    const GuiRect part = {2, 1, 5, 5};
+    GuiRect written = {0, 0, 0, 0};
+    cli_check((EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &target, .source = &source,
+                          .clear = clear, .part = &part, .written_out = &written) == 3u) &&
+                  (written.x == 7) && (written.y == 3) && (written.width == 3) && (written.height == 3) &&
+                  (s_target[(3u * 11u) + 7u] == 6u) && (s_target[(5u * 11u) + 9u] == 6u) &&
+                  (s_target[(3u * 11u) + 6u] == 0u) && (s_target[(2u * 11u) + 7u] == 0u) && (s_target[0] == 0u),
+              "a part of a raster scales alone, cut to the source, and gives the rectangle that it wrote");
     target.width = 2u;
     s_target[0] = 0u;
     cli_check((EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &target, .source = &source,

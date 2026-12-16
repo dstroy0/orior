@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_text.c: the glyphs of the texts of a game, baked once into the atlas of the compositor. A glyph of a `.pen`
-// font is a frame of its program, whole, at the size of the font (font_bake.c). It goes into the atlas at the first
-// place across a pixel, as a text draws at whole pixels. The atlas finds a glyph that a word baked before, so that each
-// glyph bakes once. Each word that a rule draws becomes a run of glyphs, each with its pen from the top left of the
-// text
+// font is a frame of its program, whole (font_bake.c). Its size is the size of the font times the scale of the window.
+// Thus a text draws at the pixels of the window, and a change of the scale bakes the texts again.
+//
+// A glyph goes into the atlas at the first place across a pixel, as a text draws at whole pixels. The atlas finds a
+// glyph that a word baked before, so that each glyph bakes once. Each word that a rule draws becomes a run of glyphs,
+// each with its pen from the top left of the text
 #include "../arith/arith.h"
 #include "../utf8/utf8.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -132,15 +134,19 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args)
     scene->text_glyphs_count = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->text_count, .val = 0, .bytes = sizeof(scene->text_count));
     text_gui_found(scene, game);
+    scene->text_scale = (args->scale != 0u) ? args->scale : 1u;
     if (args->program == NULL)
     {
         return REDDO2D_READ;
     }
     const FontProgram *const program = args->program;
+    // the size of a font is FONT_PROGRAM_PIXELS_MAX at most, and the size at the scale keeps to it too
+    const unsigned int scaled = args->size * scene->text_scale;
+    const unsigned int size = (scaled < FONT_PROGRAM_PIXELS_MAX) ? scaled : FONT_PROGRAM_PIXELS_MAX;
     const unsigned long long room_bytes =
-        EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = program, .pixels = args->size);
+        EMBED_CALL(font_bake_table.frame_bytes, FontBakeCfg, .program = program, .pixels = size);
     // the cover of a frame of two columns follows the room
-    const unsigned long long cover_bytes = (unsigned long long)args->size * 2ULL * FONT_PROGRAM_COLUMN(args->size);
+    const unsigned long long cover_bytes = (unsigned long long)size * 2ULL * FONT_PROGRAM_COLUMN(size);
     unsigned char *const room =
         (unsigned char *)g_platform_guard->temporary_buf_alloc(room_bytes + cover_bytes, args->owner);
     if (room == NULL)
@@ -149,15 +155,14 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args)
         return REDDO2D_NO_CELL;
     }
     // the baseline is from 0 to the em, and the size at most FONT_PROGRAM_PIXELS_MAX, which floats hold whole
-    const TextBake bake = {
-        scene,
-        program,
-        args->size,
-        args->compositor,
-        room,
-        room_bytes,
-        room + room_bytes,
-        (embed_i32)arith_round_f32((float)program->baseline * (float)args->size / (float)program->em)};
+    const TextBake bake = {scene,
+                           program,
+                           size,
+                           args->compositor,
+                           room,
+                           room_bytes,
+                           room + room_bytes,
+                           (embed_i32)arith_round_f32((float)program->baseline * (float)size / (float)program->em)};
     scene->text_baseline = REDDO2D_FIXED(bake.baseline);
     unsigned int answer = REDDO2D_READ;
     unsigned int figures = REDDO2D_NONE;

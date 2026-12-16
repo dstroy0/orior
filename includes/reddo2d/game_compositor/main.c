@@ -68,9 +68,22 @@ static int game_words_read(GameCompositor *game, int word_count, char **words, c
     return read;
 }
 
+// The largest whole scale of the view of `game` in its window, 1 at least. Before the window has a size, it is the
+// scale that fits three quarters of the largest monitor, which the window opens at
+static unsigned int game_scale(const GameCompositor *game)
+{
+    const unsigned int width = game->play.game.view_width;
+    const unsigned int height = game->play.game.view_height;
+    const int sized = game->frame.width != 0u;
+    const unsigned int across = (sized ? game->frame.width : ((game->monitor_width * 3u) / 4u)) / width;
+    const unsigned int down = (sized ? game->frame.height : ((game->monitor_height * 3u) / 4u)) / height;
+    const unsigned int factor = (across < down) ? across : down;
+    return (factor == 0u) ? 1u : factor;
+}
+
 // The compositor of the view begun in a cell of its own, with its surface. Then it takes the images of the play and the
-// glyphs of its texts. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the
-// play's show
+// glyphs of its texts at the scale of the window. No layer of the view records a text, as the texts draw over the
+// window. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the play's show
 static unsigned int game_compositor_begun(GameCompositor *game)
 {
     const unsigned int width = game->play.game.view_width;
@@ -84,7 +97,7 @@ static unsigned int game_compositor_begun(GameCompositor *game)
                                            .atlas_side = GAME_ATLAS_SIDE,
                                            .atlas_pages = GAME_ATLAS_PAGES,
                                            .glyphs_max = GAME_GLYPHS,
-                                           .items_max = REDDO2D_TEXT_GLYPHS};
+                                           .items_max = 1u};
     const embed_u64 bytes = gui_compositor.bytes(&limits);
     game->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, g_game_owner) : NULL;
     const int begun = (game->compositor_block != NULL) &&
@@ -94,7 +107,7 @@ static unsigned int game_compositor_begun(GameCompositor *game)
                                  .surface = 0u, .width = width, .height = height, .clear = GAME_CLEAR,
                                  .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
     return begun ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &game->play, .compositor = &game->compositor,
-                              .owner = g_game_owner)
+                              .owner = g_game_owner, .scale = game_scale(game))
                  : REDDO2D_NO_CELL;
 }
 
@@ -169,6 +182,7 @@ static unsigned int game_begun(GameCompositor *game, const char **path_out, unsi
     {
         game_play_given(game);
     }
+    game->whole = 1u;
     return answer;
 }
 
@@ -180,10 +194,7 @@ static int game_window_opened(GameCompositor *game)
     const unsigned int monitor_height = game->monitor_height;
     const unsigned int width = game->play.game.view_width;
     const unsigned int height = game->play.game.view_height;
-    const unsigned int across = ((monitor_width * 3u) / 4u) / width;
-    const unsigned int down = ((monitor_height * 3u) / 4u) / height;
-    const unsigned int factor = (across < down) ? across : down;
-    const unsigned int scale = (factor == 0u) ? 1u : factor;
+    const unsigned int scale = game_scale(game);
     // a window at three quarters of a monitor at most has sides far below the range of an int
     const CliWindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
                                      (int)((monitor_height - (height * scale)) / 2u), width * scale, height * scale, 0};
@@ -242,21 +253,39 @@ static void game_run(GameCompositor *game)
     EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = game->system);
 }
 
+// the run of `game` given back: the text of its record, then the cells of its play
+static void game_run_given(GameCompositor *game)
+{
+    if (game->replay_mode == GAME_REPLAY_RECORD)
+    {
+        platform_text_ended(&game->replay.text);
+    }
+    game_play_given(game);
+}
+
 void game_restarted(GameCompositor *game)
 {
     if (game->refused == 0u)
     {
-        if (game->replay_mode == GAME_REPLAY_RECORD)
-        {
-            platform_text_ended(&game->replay.text);
-        }
-        game_play_given(game);
+        game_run_given(game);
     }
     const char *path = NULL;
     unsigned int line = 0u;
     const unsigned int answer = game_begun(game, &path, &line);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(path, line, answer) : 0u;
     game_clock_begun(game);
+}
+
+void game_rescaled(GameCompositor *game, unsigned int scale)
+{
+    Reddo2dPlay *const play = &game->play;
+    const unsigned int answer = EMBED_CALL(reddo2d_play.texts, Reddo2dPlayCfg, .play = play,
+                                           .compositor = &game->compositor, .owner = g_game_owner, .scale = scale);
+    game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(play->path, play->line, answer) : 0u;
+    if (game->refused != 0u)
+    {
+        game_run_given(game);
+    }
 }
 
 // the end of a record or of a play again said, and the record written to its file. The answer is the exit of the
