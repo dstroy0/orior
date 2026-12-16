@@ -129,7 +129,10 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 | `outside_room.<object>` | in each step where the mask of an instance is all outside the room |
 | `outside_view.<object>` | in each step where the mask of an instance is all outside the view |
 
-An event of an object runs for each instance of the object and of each object that has it as a parent. A key is the
+An event of an object runs for each instance of the object and of each object that has it as a parent. An object with
+lines of its own for an event runs those lines alone, as GameMaker gives an object the events of its parent. A
+collision runs the lines of the nearest of the object and its parents that has lines for the nearest of the other
+object and its parents. A key is the
 name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A button has its name in the mapping of SDL: `a`,
 `b`, `x`, `y`, `back`, `guide`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `rightshoulder`, `lefttrigger`,
 `righttrigger`, `dpup`, `dpdown`, `dpleft` or `dpright`.

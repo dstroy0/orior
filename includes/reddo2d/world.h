@@ -1,0 +1,175 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// world.h: the world of a game, the instances of its objects as GameMaker runs them. The world keeps a table for each
+// variable of an instance, at REDDO2D_INSTANCES rows, each number in 16.16. A step runs the systems in one order. The
+// alarms come first, then the keys and the pads, and the step events. Then come the motion, the walls, the frames of
+// the sprites, the collisions and the events of the room and the view. Last, the step removes the instances that went,
+// and moves the view.
+//
+// The world reads the game, and it reads nothing else: the caller gives the sprites, the tiles of the room, the keys
+// and the pads. The same inputs give the same steps, and the digest of a step shows it. The record of a world is the
+// caller's, and the world takes no memory of its own (world.c)
+#ifndef REDDO2D_WORLD_H
+#define REDDO2D_WORLD_H
+#include "../physics/physics.h"
+#include "embed_dispatch_layout.h"
+#include "game.h"
+#include "pad.h"
+
+typedef struct Reddo2dWorldCfg Reddo2dWorldCfg;
+
+// The keys that the events of a game can name, and the pairs of a collision in one step. Then the kinds of the
+// events of an object. They are create, destroy, step, the eight alarms, the end of an animation, outside the room
+// and outside the view
+#define REDDO2D_KEYS 64u
+#define REDDO2D_PAIRS 8192u
+#define REDDO2D_WORLD_KINDS 14u
+
+// the bytes of a digest of a world
+#define REDDO2D_DIGEST_BYTES 32u
+
+// The bits of the flags of an instance: it is in the world, it draws, and the solid tiles stop it
+#define REDDO2D_ALIVE 1u
+#define REDDO2D_VISIBLE 2u
+#define REDDO2D_SOLID 4u
+
+// A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
+// frames that one step moves at an image speed of 1, in 16.16. Last, the box of its first frame from its origin, in
+// 16.16, without its right and bottom edges. The caller gives the sprites in the order of their names
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int frames;
+    embed_i32 speed;
+    embed_i32 left;
+    embed_i32 top;
+    embed_i32 right;
+    embed_i32 bottom;
+} Reddo2dSprite;
+
+// The first rule of a run of rules and the rule after its last, empty where both are the same
+typedef struct
+{
+    unsigned short first;
+    unsigned short end;
+} Reddo2dRun;
+
+_Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
+
+// A world. It holds its game, its sprites, and the tiles of its room, NULL where none. Then its instances, a table for
+// each variable, with the count of the instances and the serial of the next. Then the view, the room and the step.
+// Last are the keys, and what the world works out once from its game. That is the objects that each object descends
+// from, and the rules of each kind of each object
+typedef struct
+{
+    const Reddo2dGame *game;
+    const Reddo2dSprite *sprites;
+    unsigned int sprites_count;
+    const PhysicsTiles *tiles;
+    unsigned int count;
+    unsigned int serial;
+    unsigned int refused;
+    unsigned int object[REDDO2D_INSTANCES];
+    unsigned int id[REDDO2D_INSTANCES];
+    unsigned int flags[REDDO2D_INSTANCES];
+    embed_i32 x[REDDO2D_INSTANCES];
+    embed_i32 y[REDDO2D_INSTANCES];
+    embed_i32 xprevious[REDDO2D_INSTANCES];
+    embed_i32 yprevious[REDDO2D_INSTANCES];
+    embed_i32 hspeed[REDDO2D_INSTANCES];
+    embed_i32 vspeed[REDDO2D_INSTANCES];
+    embed_i32 gravity[REDDO2D_INSTANCES];
+    embed_i32 gravity_direction[REDDO2D_INSTANCES];
+    embed_i32 gravity_x[REDDO2D_INSTANCES];
+    embed_i32 gravity_y[REDDO2D_INSTANCES];
+    embed_i32 friction[REDDO2D_INSTANCES];
+    unsigned int sprite[REDDO2D_INSTANCES];
+    unsigned int mask[REDDO2D_INSTANCES];
+    embed_i32 image_index[REDDO2D_INSTANCES];
+    embed_i32 image_speed[REDDO2D_INSTANCES];
+    embed_i32 image_xscale[REDDO2D_INSTANCES];
+    embed_i32 image_yscale[REDDO2D_INSTANCES];
+    embed_i32 image_alpha[REDDO2D_INSTANCES];
+    embed_i32 depth[REDDO2D_INSTANCES];
+    embed_i32 alarm[REDDO2D_ALARMS][REDDO2D_INSTANCES];
+    embed_i32 variable[REDDO2D_VARIABLES][REDDO2D_INSTANCES];
+    embed_i32 view_x;
+    embed_i32 view_y;
+    embed_i32 view_width;
+    embed_i32 view_height;
+    unsigned int view_follow;
+    embed_i32 room_width;
+    embed_i32 room_height;
+    unsigned int room;
+    unsigned int room_next;
+    unsigned int ended;
+    unsigned long long step;
+    unsigned int keys;
+    char key[REDDO2D_KEYS][REDDO2D_CHAIN_BYTES];
+    embed_u64 key_down;
+    embed_u64 key_pressed;
+    embed_u64 key_released;
+    unsigned int number[REDDO2D_OBJECTS];
+    embed_u32 kin[REDDO2D_OBJECTS][REDDO2D_OBJECTS / 32u];
+    Reddo2dRun runs[REDDO2D_OBJECTS][REDDO2D_WORLD_KINDS];
+    unsigned int object_sprite[REDDO2D_OBJECTS];
+    unsigned int object_mask[REDDO2D_OBJECTS];
+    unsigned int rule_sprite[REDDO2D_EVENTS];
+    unsigned int rule_key[REDDO2D_EVENTS];
+    PhysicsBox boxes[REDDO2D_INSTANCES];
+    PhysicsBox boxes_spare[REDDO2D_INSTANCES];
+    PhysicsPair pairs[REDDO2D_PAIRS];
+} Reddo2dWorld;
+
+// The world `world` begun from `game`, its `sprites_count` sprites `sprites`, and the tiles `tiles` of its room. The
+// room is `room_width` by `room_height` pixels, the size of the view where both are 0. The world works out what it
+// needs from the game once. Then each instance of the start comes, with its create event, and then the create
+// event of the game runs. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL for more keys than REDDO2D_KEYS
+unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args);
+// The key `name` down where `down` is 1, else up. The next step sees the press or the release
+void reddo2d_world_keyed(const Reddo2dWorldCfg *args);
+// One step of `world`, with the pads `pads`, NULL where none. The answer is 1 where the game ended, else 0
+unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
+// An instance of `object` at `x` and `y` in 16.16, with its create event. The answer is its row, or REDDO2D_NONE
+// where the table of instances is full, which `refused` counts
+unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
+// the digest of `world_read`, from the instances, the view and the step, into `digest_out`
+void reddo2d_world_digest(const Reddo2dWorldCfg *args);
+
+struct Reddo2dWorldCfg
+{
+    Reddo2dWorld *world;
+    const Reddo2dWorld *world_read;
+    const Reddo2dGame *game;
+    const Reddo2dSprite *sprites;
+    unsigned int sprites_count;
+    const PhysicsTiles *tiles;
+    unsigned int room_width;
+    unsigned int room_height;
+    const char *name;
+    unsigned int down;
+    const Reddo2dPads *pads;
+    unsigned int object;
+    embed_i32 x;
+    embed_i32 y;
+    unsigned char *digest_out;
+};
+
+typedef struct
+{
+    unsigned int (*begun)(const Reddo2dWorldCfg *args);
+    void (*keyed)(const Reddo2dWorldCfg *args);
+    unsigned int (*stepped)(const Reddo2dWorldCfg *args);
+    unsigned int (*created)(const Reddo2dWorldCfg *args);
+    void (*digest)(const Reddo2dWorldCfg *args);
+} Reddo2dWorldNs;
+EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest);
+EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
+    .begun = reddo2d_world_begun,
+    .keyed = reddo2d_world_keyed,
+    .stepped = reddo2d_world_stepped,
+    .created = reddo2d_world_created,
+    .digest = reddo2d_world_digest,
+};
+
+#endif

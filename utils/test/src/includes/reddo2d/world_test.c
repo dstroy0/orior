@@ -1,0 +1,221 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// world_test.c: the check of the world of a game. The instances of the start come with their create events. An alarm
+// runs its event at 0, a key that stays down moves an instance, and the frames of a sprite run its end. A collision
+// takes a value off one instance and destroys the other. Then an event of the game makes a new one, and the view
+// follows the hero inside the room. A button of a pad runs its event.
+//
+// Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
+// solid tiles of a room stop a solid instance and its speed
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo2d/world.h"
+#include "../../ui/cli/cli_check.h"
+
+// the cells of the tables of the games of the check, at the alignment of a double
+#define CHECK_CELL_DOUBLES (1u << 16u)
+static double s_cell[CHECK_CELL_DOUBLES];
+static double s_cell_walls[CHECK_CELL_DOUBLES];
+static Reddo2dGame s_game;
+static Reddo2dGame s_game_walls;
+
+// the worlds of the check: the world of the hero, its twin, another with other keys, and the world of the walls
+static Reddo2dWorld s_world;
+static Reddo2dWorld s_twin;
+static Reddo2dWorld s_other;
+static Reddo2dWorld s_walls;
+
+// the game of the hero
+static const char s_text[] = "game check\n"
+                             "view 100 80\n"
+                             "speed 10\n"
+                             "atlas a a.atlas\n"
+                             "object actor\n"
+                             "object actor.hero sprite_index a.hero\n"
+                             "object rock sprite_index a.rock\n"
+                             "variable actor.hero health 3\n"
+                             "instance actor.hero 20 20\n"
+                             "instance rock 60 20\n"
+                             "create.actor.hero self.alarm.0.set(3)\n"
+                             "alarm.0.actor.hero self.hspeed.set(px 2)\n"
+                             "key.Right.down actor.hero.x.add(px 1)\n"
+                             "collision.actor.hero.rock self.health.add(-1)\n"
+                             "collision.actor.hero.rock other.destroy\n"
+                             "step.actor.hero self.health.below(3) self.vspeed.set(1)\n"
+                             "animation_end.actor.hero self.image_speed.set(0)\n"
+                             "create view.follow(actor.hero)\n"
+                             "step rock.number.below(1) instance.create(rock px 90 20)\n"
+                             "pad.a.pressed actor.hero.y.set(px 5)\n";
+
+// the game of the walls: a solid box that moves right into a wall
+static const char s_walls_text[] = "game walls\n"
+                                   "atlas a a.atlas\n"
+                                   "object box sprite_index a.rock solid true hspeed 3\n"
+                                   "instance box 20 20\n";
+
+// the sprites of the games, in the order of their names: a hero of 4 frames and a rock of 1, each 8 pixels across
+static const Reddo2dSprite s_sprites[2] = {
+    {"a.hero", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4)},
+    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4)},
+};
+
+// a grid of 8 by 8 tiles of 16 pixels with a wall at column 3, by rows and by columns
+static unsigned char s_grid[64];
+static unsigned char s_grid_down[64];
+
+// the length of a terminated text of the check, a few hundred bytes at most
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 16384u);
+}
+
+// the text read into `game` with its tables in `cell` of `bytes`: the answer
+static unsigned int read_of(const char *text, Reddo2dGame *game, double *cell, unsigned long long bytes)
+{
+    Reddo2dGameCounts counts;
+    unsigned int line = 0u;
+    if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > bytes))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = cell, .game = game);
+    return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = game,
+                      .owner = g_cli_view_owner, .line_out = &line);
+}
+
+// the world begun from the game of the hero in a room of 400 by 80 pixels: the answer
+static unsigned int begun(Reddo2dWorld *world)
+{
+    return EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = world, .game = &s_game, .sprites = s_sprites,
+                      .sprites_count = 2u, .room_width = 400u, .room_height = 80u);
+}
+
+// `steps` steps of the world, with the key `Right` down where `down` is 1
+static void stepped(Reddo2dWorld *world, unsigned int steps, unsigned int down)
+{
+    EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = world, .name = "Right", .down = down);
+    for (unsigned int at = 0u; at < steps; at += 1u)
+    {
+        (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = world);
+    }
+}
+
+// the first row of the world whose object is `object`, REDDO2D_NONE where none
+static unsigned int row_of(const Reddo2dWorld *world, const char *object)
+{
+    const unsigned int index =
+        REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = world->game, .name = object));
+    for (unsigned int row = 0u; row < world->count; row += 1u)
+    {
+        if (world->object[row] == index)
+        {
+            return row;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+static void start_checked(void)
+{
+    cli_check(read_of(s_text, &s_game, s_cell, sizeof(s_cell)) == REDDO2D_READ, "the game of the hero reads");
+    cli_check(begun(&s_world) == REDDO2D_READ, "the world begins");
+    const unsigned int hero = row_of(&s_world, "actor.hero");
+    cli_check((s_world.count == 2u) && (hero == 0u) && (s_world.x[hero] == REDDO2D_FIXED(20)) &&
+                  (s_world.alarm[0][hero] == 3) && (s_world.variable[0][hero] == REDDO2D_FIXED(3)) &&
+                  (s_world.sprite[hero] == 0u),
+              "the instances of the start come with their values and their create events");
+    cli_check((s_world.keys == 1u) && (s_world.view_follow == s_world.object[hero]),
+              "the world finds the keys of its rules, and the create event of the game runs");
+}
+
+static void steps_checked(void)
+{
+    stepped(&s_world, 2u, 0u);
+    const unsigned int hero = row_of(&s_world, "actor.hero");
+    cli_check((s_world.alarm[0][hero] == 1) && (s_world.hspeed[hero] == 0), "an alarm counts down each step");
+    stepped(&s_world, 1u, 0u);
+    cli_check((s_world.alarm[0][hero] == -1) && (s_world.hspeed[hero] == REDDO2D_FIXED(2)) &&
+                  (s_world.x[hero] == REDDO2D_FIXED(22)),
+              "an alarm that comes to 0 runs its event before the motion of the step");
+    stepped(&s_world, 1u, 1u);
+    cli_check(s_world.x[hero] == REDDO2D_FIXED(25), "a key held moves an instance, and the motion adds its speed");
+    cli_check((s_world.image_index[hero] == REDDO2D_FIXED(2)) && (s_world.image_speed[hero] == REDDO2D_FIXED(1)),
+              "the frame of a sprite moves by the image speed times the speed of the sprite");
+    stepped(&s_world, 16u, 1u);
+    cli_check(s_world.image_speed[hero] == 0, "the frames of a sprite that pass its end run the end of the animation");
+    const unsigned int rock = row_of(&s_world, "rock");
+    cli_check((s_world.variable[0][hero] == REDDO2D_FIXED(2)) && (s_world.vspeed[hero] == REDDO2D_FIXED(1)),
+              "a collision takes a value off the hero, and its step event sees the value");
+    cli_check((s_world.count == 2u) && (rock == 1u) && (s_world.x[rock] == REDDO2D_FIXED(90)) &&
+                  (s_world.id[rock] == 2u),
+              "the collision destroys the rock, and the step of the game makes a new one after the rows that stay");
+    cli_check(s_world.view_x == (s_world.x[hero] - REDDO2D_FIXED(50)), "the view keeps the hero in its middle");
+    Reddo2dPads pads;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
+    pads.pads[1].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world, .pads = &pads);
+    cli_check(s_world.y[hero] == REDDO2D_FIXED(6), "a press of a button of any pad runs its event");
+}
+
+static void digests_checked(void)
+{
+    (void)begun(&s_world);
+    (void)begun(&s_twin);
+    (void)begun(&s_other);
+    unsigned int same = 1u;
+    unsigned int other = 0u;
+    for (unsigned int step = 0u; step < 30u; step += 1u)
+    {
+        unsigned char one[REDDO2D_DIGEST_BYTES];
+        unsigned char two[REDDO2D_DIGEST_BYTES];
+        unsigned char three[REDDO2D_DIGEST_BYTES];
+        stepped(&s_world, 1u, step % 3u == 0u);
+        stepped(&s_twin, 1u, step % 3u == 0u);
+        stepped(&s_other, 1u, step % 4u == 0u);
+        EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &s_world, .digest_out = one);
+        EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &s_twin, .digest_out = two);
+        EMBED_CALL(reddo2d_world.digest, Reddo2dWorldCfg, .world_read = &s_other, .digest_out = three);
+        same &=
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = two, .bytes = REDDO2D_DIGEST_BYTES) == 0) ? 1u : 0u;
+        other |= (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = three, .bytes = REDDO2D_DIGEST_BYTES) != 0)
+                     ? 1u
+                     : 0u;
+    }
+    cli_check(same == 1u, "two worlds with the same keys give the same digest at each step");
+    cli_check(other == 1u, "a world with other keys gives another digest");
+}
+
+static void walls_checked(void)
+{
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        s_grid[(at * 8u) + 3u] = 1u;
+        s_grid_down[24u + at] = 1u;
+    }
+    const PhysicsTiles tiles = {
+        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = REDDO2D_FIXED(16)};
+    cli_check(read_of(s_walls_text, &s_game_walls, s_cell_walls, sizeof(s_cell_walls)) == REDDO2D_READ,
+              "the game of the walls reads");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_walls, .game = &s_game_walls,
+                         .sprites = s_sprites, .sprites_count = 2u, .tiles = &tiles) == REDDO2D_READ,
+              "the world of the walls begins");
+    for (unsigned int step = 0u; step < 20u; step += 1u)
+    {
+        (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_walls);
+    }
+    cli_check((s_walls.x[0] == REDDO2D_FIXED(44)) && (s_walls.hspeed[0] == 0),
+              "a solid instance stops at the edge of a solid tile, and its speed across stops");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    start_checked();
+    steps_checked();
+    digests_checked();
+    walls_checked();
+    return cli_on_check();
+}

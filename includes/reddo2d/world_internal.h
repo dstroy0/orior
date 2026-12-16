@@ -1,0 +1,48 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// world_internal.h: what the sources of the world share. That is the kind of an event, and the test of the parents of
+// an object. Then it is the read and the write of a variable, the start and the end of an instance, and the runs of
+// the rules. The sources of the world alone include this (world.c, world_variable.c, world_rule.c, world_step.c)
+#ifndef REDDO2D_WORLD_INTERNAL_H
+#define REDDO2D_WORLD_INTERNAL_H
+#include "world.h"
+
+// The kind of the event `event` of an object, with the alarm `detail`, among the REDDO2D_WORLD_KINDS runs of an object.
+// The event must be an event of an object other than a collision
+EMBED_INLINE unsigned int world_kind(unsigned int event, unsigned int detail)
+{
+    return (event < REDDO2D_EVENT_ALARM) ? event
+           : (event == REDDO2D_EVENT_ALARM)
+               ? (REDDO2D_EVENT_ALARM + detail)
+               : (event - REDDO2D_EVENT_ANIMATION_END + REDDO2D_EVENT_ALARM + REDDO2D_ALARMS);
+}
+
+// whether the object `object` is the object `parent`, or descends from it
+EMBED_INLINE int world_kin(const Reddo2dWorld *world, unsigned int object, unsigned int parent)
+{
+    return (world->kin[object][parent / 32u] >> (parent % 32u)) & 1u;
+}
+
+// The first rule of the event `event`, the object `object`, the other object `other` and the detail `detail`, or the
+// rule after the last of them where `after` is 1. A binary search of the sorted rules finds it
+unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsigned int object, unsigned int other,
+                               unsigned int detail, int after);
+// The value of the variable `variable` of the row `row`, in 16.16, and the write of one (world_variable.c). The write
+// of a sprite or a mask takes the place of a sprite in the table of sprites
+embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned int variable);
+void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int variable, embed_i32 value);
+// The row of a new instance of `object` at `x` and `y`, with the values of its object, and no event. The answer is
+// REDDO2D_NONE where the table is full (world.c)
+unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, embed_i32 y);
+// The row `row` gone from the world, with its destroy event. A row that already went stays gone (world.c)
+void world_gone(Reddo2dWorld *world, unsigned int row);
+// The rows that went taken out of the tables, with the order of the rows kept (world.c)
+void world_compacted(Reddo2dWorld *world);
+// The rules of the kind `kind` of the object of the row `row`, run with `row` as `self` (world_rule.c)
+void world_kind_run(Reddo2dWorld *world, unsigned int row, unsigned int kind);
+// The rules of a collision of the row `row` with the row `other`, with `row` as `self` (world_rule.c)
+void world_collision_run(Reddo2dWorld *world, unsigned int row, unsigned int other);
+// The rules of the event `event` of the game, with the pads `pads` for an event of a pad (world_rule.c)
+void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *pads);
+
+#endif
