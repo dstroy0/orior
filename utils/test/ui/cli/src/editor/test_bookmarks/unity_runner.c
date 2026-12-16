@@ -2,15 +2,14 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/editor/latex.h"
-#include "ui/cli/src/editor/latex_internal.h"
+#include "ui/cli/src/editor/bookmarks.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_a_plain_job_name_is_stored(void);
-extern void test_a_name_with_a_space_is_created_preview(void);
-extern void test_a_name_end_ascii_is_created_preview(void);
+extern void test_a_line_turns_bookmarked_and_let_go(void);
+extern void test_bookmarks_hold_their_order(void);
+extern void test_a_path_past_its_bound_and_a_full_list_refuse(void);
 
 
 /*=======Mock Management=====*/
@@ -78,23 +77,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/ui/cli/src/editor/test_latex/test_latex.");
+      UnityPrint("utils/test/ui/cli/src/editor/test_bookmarks/test_bookmarks.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_plain_job_name_is_stored");
+      UnityPrint("  test_a_line_turns_bookmarked_and_let_go");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_name_with_a_space_is_created_preview");
+      UnityPrint("  test_bookmarks_hold_their_order");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_name_end_ascii_is_created_preview");
+      UnityPrint("  test_a_path_past_its_bound_and_a_full_list_refuse");
       UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/ui/cli/src/editor/test_latex/test_latex.c");
-  run_test(test_a_plain_job_name_is_stored, "test_a_plain_job_name_is_stored", 34);
-  run_test(test_a_name_with_a_space_is_created_preview, "test_a_name_with_a_space_is_created_preview", 39);
-  run_test(test_a_name_end_ascii_is_created_preview, "test_a_name_end_ascii_is_created_preview", 44);
+  UnityBegin("utils/test/ui/cli/src/editor/test_bookmarks/test_bookmarks.c");
+  run_test(test_a_line_turns_bookmarked_and_let_go, "test_a_line_turns_bookmarked_and_let_go", 40);
+  run_test(test_bookmarks_hold_their_order, "test_bookmarks_hold_their_order", 52);
+  run_test(test_a_path_past_its_bound_and_a_full_list_refuse, "test_a_path_past_its_bound_and_a_full_list_refuse", 69);
 
   return UNITY_END();
 }

@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks and the print.
-// Also the line history, the workspace's folders, the clone of a repository, the trust and the jobs.
+// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
+// the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
+// jobs.
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
@@ -60,10 +62,14 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "flick-scroll",
                                                   "past-ends",
                                                   GUI_WINDOW_HIDE_COMMENTS_KEY,
-                                                  "whitespace",
+                                                  GUI_WINDOW_WORD_WRAP_KEY,
+                                                  "render-whitespace",
                                                   "auto-collapse",
-                                                  "margin-line",
+                                                  "rulers",
                                                   "focus-follows",
+                                                  "edit-view",
+                                                  "run-view",
+                                                  "debug-view",
                                                   "profile-view",
                                                   "containers-view",
                                                   "database-view",
@@ -316,7 +322,7 @@ int window_view_run(const GuiWindowCtx *args)
                    .value = window->scroll_smooth ? "true" : "false");
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "whitespace"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "render-whitespace"))
     {
         window->editor.whitespace = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
                                                .count = args->count, .on = window->editor.whitespace);
@@ -324,7 +330,7 @@ int window_view_run(const GuiWindowCtx *args)
                    .value = window->editor.whitespace ? "true" : "false");
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "margin-line"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rulers"))
     {
         window->editor.margin_line = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
                                                 .count = args->count, .on = window->editor.margin_line);
@@ -458,6 +464,16 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
         return 1;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_WORD_WRAP_KEY))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_view_word_wrap());
+        cli_view_word_wrap_set(&(CliViewAtCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_WORD_WRAP_KEY, .value = on ? "true" : "false");
+        // the rows on display change, and the views build their frames again
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+        return 1;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "flick-scroll"))
     {
         window->flick_scroll = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
@@ -560,12 +576,13 @@ int window_view_run(const GuiWindowCtx *args)
         }
         return 1;
     }
-    // a tool view: the tool's name is before `-view`
-    char tool[32];
-    VerbaLinea line = {tool, sizeof(tool), 0ULL};
-    mmgr_line_put_n(&line, name, cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 32ULL}) - sizeof("-view") + 1ULL);
-    (void)mmgr_line_finish(&line);
-    const unsigned int at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = tool);
+    // a tool view: the tool whose command is `name`
+    unsigned int at = 0u;
+    while ((at < g_gui_tools_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].command, .other = name, .cap = CLI_LABEL_MAX_LEN}))
+    {
+        at += 1u;
+    }
     if (at == g_gui_tools_count)
     {
         return 0;
@@ -653,7 +670,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
 }
 
 // The breakpoint commands with their `words`, `count` of them. Toggle Breakpoint turns one at the cursor's line. Edit
-// Breakpoint and Add Message Breakpoint set one at a file's line, counted from 1, with its condition, hit count and
+// Breakpoint and Add Logpoint set one at a file's line, counted from 1, with its condition, hit count and
 // message. Remove Breakpoint takes one out. Export and Import Breakpoints write and read their JSON at a file of the
 // tree, breakpoints.json at its top where the words name none. 1 where `name` is one of them
 int window_breakpoint_run(const GuiWindowCtx *args)
@@ -678,7 +695,7 @@ int window_breakpoint_run(const GuiWindowCtx *args)
                           .err_msg = &err_msg) >= 0;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-edit") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
     {
         const char *stop = NULL;
@@ -693,7 +710,7 @@ int window_breakpoint_run(const GuiWindowCtx *args)
         }
         // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
         const unsigned int at = (unsigned int)(line - 1ULL);
-        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-message");
+        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint");
         if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
         {
             // a line with no breakpoint has none to take out, and that is no failure
@@ -759,7 +776,8 @@ EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
 // The session that the JSON object `value` starts. The session stops at the tree's breakpoints and the Debug pane's
 // exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows. The session's
 // number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session did not start.
-// The request's JSON is in a cell of the temporary tier for this call alone
+// The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for Restart, except
+// where `on` says that the session attaches below one that the reader began
 int window_debug_begin(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -822,6 +840,11 @@ int window_debug_begin(const GuiWindowCtx *args)
     {
         started[(out.at < sizeof(started)) ? out.at : (sizeof(started) - 1u)] = '\0';
         *args->row_out = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
+    }
+    if (!args->on)
+    {
+        EMBED_CALL(cli_debug_pane_bar.started, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                   .start = args->value);
     }
     EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_FRAMES);
     return 1;
@@ -963,7 +986,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
     // the 160 bytes hold the object's 60 and two numbers of 20 digits at most
     if (mmgr_line_finish(&object) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL);
+        (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL,
+                         .on = 1);
     }
 }
 
@@ -1076,12 +1100,58 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
            EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
 }
 
+// Attach to Address: the words are host:port, then the folder of the tree on that machine. The session attaches to the
+// debugger that listens at the address. The text after the last colon is the port where it is all digits, else the
+// start has no port and the session says so. With no words, the box asks for them. 1, or 0 where the session did not
+// start
+EMBED_INLINE int window_attach_address(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "attach-address");
+    }
+    const char *const address = args->words[0];
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = address, .cap = CLI_PATH_MAX_LEN});
+    const char *const colon = cellul.chr_last(&(CatenaFinitaCfg){.src = address, .cap = length, .byte = ':'});
+    // the host is the text before the last colon, or the whole text where it has no colon
+    const embed_word host_length = (colon != NULL) ? (embed_word)(colon - address) : length;
+    const char *const port = (colon != NULL) ? (colon + 1) : "";
+    const embed_word port_length = length - host_length - ((colon != NULL) ? 1u : 0u);
+    // a port of the protocol has five digits at most
+    const int port_given =
+        (port_length != 0u) && (port_length <= 5u) &&
+        (cellul.span(&(CatenaFinitaCfg){.src = port, .cap = port_length, .other = "0123456789"}) == port_length);
+    char start[64u + (CLI_PATH_MAX_LEN * 2u)];
+    VerbaLinea object = {start, sizeof(start), 0ULL};
+    mmgr_line_put(&object, "{\"type\":\"address\",\"host\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = address,
+               .length = host_length);
+    if (port_given)
+    {
+        mmgr_line_put(&object, ",\"port\":");
+        mmgr_line_put_n(&object, port, port_length);
+    }
+    if (args->count > 1u)
+    {
+        mmgr_line_put(&object, ",\"remote\":");
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object,
+                   .text = args->words[1],
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->words[1], .cap = CLI_PATH_MAX_LEN}));
+    }
+    mmgr_line_ch(&object, '}');
+    return (mmgr_line_finish(&object) != 0ULL) &&
+           EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+}
+
 // whether `name` is one of the Run menu's sessions or the Debug pane's commands that window_debug_run takes
 int window_debug_is(const GuiWindowCtx *args)
 {
-    static const char *const s_sessions[] = {"debug", "record", "debug-mixed", "test-debug", "attach-process"};
+    static const char *const s_sessions[] = {"debug",          "record",        "debug-mixed", "test-debug",
+                                             "attach-process", "attach-address"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_sessions,
                       .count = sizeof(s_sessions) / sizeof(s_sessions[0])) ||
+           (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = args->name) < CLI_DEBUG_STEPS) ||
            EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = args->name);
 }
 
@@ -1125,6 +1195,47 @@ int window_debug_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_attach_process, GuiWindowCtx, .window = window, .words = args->words,
                          .count = args->count);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "attach-address"))
+    {
+        ran = EMBED_CALL(window_attach_address, GuiWindowCtx, .window = window, .words = args->words,
+                         .count = args->count);
+    }
+    else if (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = name) == CLI_DEBUG_STEP_RESTART)
+    {
+        // Restart stops the session followed, then begins the start that the pane keeps again. With no start kept,
+        // the step gives the reason to the console
+        CliDebugBarItem item;
+        const int enabled =
+            EMBED_CALL(cli_debug_pane_bar.item, CliDebugPaneBarCfg, .at = CLI_DEBUG_STEP_RESTART, .item = &item) &&
+            item.enabled;
+        if (!enabled)
+        {
+            ran = EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                             .name = name);
+            EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_CONSOLE);
+        }
+        else
+        {
+            char start[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea kept = {start, sizeof(start), 0ULL};
+            mmgr_line_put(&kept, EMBED_CALL(cli_debug_pane_bar.start, CliDebugPaneBarCfg, .root = NULL));
+            (void)mmgr_line_finish(&kept);
+            // Stop acts only on a session that the pane follows
+            (void)EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .root = cli_command_line_root(),
+                             .at = CLI_DEBUG_STEP_STOP);
+            ran = EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+        }
+    }
+    else if (EMBED_CALL(cli_debug_pane_bar.named, CliDebugPaneBarCfg, .name = name) < CLI_DEBUG_STEPS)
+    {
+        // a step of the Debug pane's bar, or the reason that it cannot act now in the pane's console
+        ran =
+            EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = cli_command_line_root(), .name = name);
+        if (!ran)
+        {
+            EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_CONSOLE);
+        }
+    }
     else if (EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = name))
     {
         if (args->count < EMBED_CALL(cli_debug_pane_commands.least, CliDebugPaneCommandCfg, .name = name))
@@ -1132,7 +1243,7 @@ int window_debug_run(const GuiWindowCtx *args)
             window->pending = 1;
             return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
         }
-        // Show Bytecode or Instructions with no session reads the cursor's line of the file on display
+        // Open Disassembly View with no session reads the cursor's line of the file on display
         char path[CLI_PATH_MAX_LEN];
         unsigned long long row = 0ULL;
         const int placed =
@@ -1235,6 +1346,61 @@ int window_marks_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// Toggle Bookmark turns the bookmark of the displayed file's cursor line. Bookmarks… lists every bookmarked line of
+// the tree in a menu at the editor's top, a row each, which opens its file at the line. 1 where `name` is one of them
+int window_bookmarks_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmark"))
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        // a line of a file is far inside what an unsigned int counts
+        if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path,
+                       .row_out = &row) &&
+            (EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = path, .line = (unsigned int)row,
+                        .err_msg = &err_msg) < 0))
+        {
+            (void)mmgr_line_finish(&err_msg);
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+        return 1;
+    }
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmarks"))
+    {
+        return 0;
+    }
+    if (cli_bookmarks_count() == 0u)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("bookmarks.none"), .failed = 0});
+        return 1;
+    }
+    cli_menus_own_begin();
+    unsigned int line = 0u;
+    for (unsigned int at = 0u;
+         EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = at, .path_out = path, .line_out = &line); at += 1u)
+    {
+        // the row's label and its word are the path, a colon and the line from 1, which the open reads as its place
+        char place[CLI_PATH_MAX_LEN + 16u];
+        VerbaLinea placed = {place, sizeof(place), 0ULL};
+        mmgr_line_put(&placed, path);
+        mmgr_line_ch(&placed, ':');
+        mmgr_line_decimal(&placed, (unsigned long long)line + 1ULL, 1u);
+        (void)mmgr_line_finish(&placed);
+        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){place, "file-open", "", place, "", "", 0, 0, 0, 0, 0u}});
+    }
+    cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                      .count = cli_menus_own_count(),
+                                      .place = CLI_MENU_PLACE_POINT,
+                                      .x = window->frame.editor.x,
+                                      .y = window->frame.editor.y});
+    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+    return 1;
+}
+
 // Print and Print Here for the displayed file. Print opens the print's form over the editor, its path the file's own
 // with .pdf after it where the form has none. Print Here prints with the form's settings, and a notice tells where the
 // PDF went or why it failed. 1 where `name` is one of them
@@ -1278,22 +1444,72 @@ int window_print_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// Export as PDF for the displayed TeX file. Its PDF goes beside it, with .pdf in place of the file's ending, and a
+// notice tells where the PDF went or why it failed. 1 where `name` is the command
+int window_export_run(const GuiWindowCtx *args)
+{
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "export-as-pdf"))
+    {
+        return 0;
+    }
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
+                                     .value_out = path, .row_out = &row))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
+        return 1;
+    }
+    // the file's ending starts at the last dot after the last slash, and a name with no dot keeps all of it
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '/'});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '.'});
+    const size_t stem = ((dot != NULL) && ((slash == NULL) || (dot > slash)))
+                            ? (size_t)(dot - path)
+                            : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
+    char whole[CLI_PATH_MAX_LEN];
+    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
+    mmgr_line_put(&pdf, (cli_command_line_root() != NULL) ? cli_command_line_root() : "");
+    mmgr_line_ch(&pdf, '/');
+    (void)mmgr_line_put_n(&pdf, path, stem);
+    mmgr_line_put(&pdf, ".pdf");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int written = 0;
+    if (mmgr_line_finish(&pdf) == 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-write",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
+    }
+    else
+    {
+        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .title = path,
+                             .err_msg = &err_msg);
+    }
+    (void)mmgr_line_finish(&err_msg);
+    cli_notice_post(&(CliNoticesCfg){.text = written ? whole : why, .failed = !written});
+    return 1;
+}
+
 // whether `name` is a command that the quick open reads, each with the box it opens
 int window_quick_is(const GuiWindowCtx *args)
 {
-    static const char *const s_quick_commands[] = {"palette",           "file",        "symbol", "line", "symbol-tree",
-                                                   "search-everywhere", "recent-files"};
+    static const char *const s_quick_commands[] = {
+        "palette", "file", "symbol", "line", "symbol-in-workspace", "quick-open", "quick-open-recent"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_quick_commands,
                       .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
-// Line History's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
+// Git Blame's history of the displayed view's file, NULL while the switch is off. It is a cell of the persistent
 // tier, unzeroed, because it lives across frames while the switch is on, and no caller holds it. Then the key of the
 // view the history is for, empty where the next step reads it again
 CliLineHistory *g_window_line_history;
 char g_window_line_history_key[CLI_NAME_MAX_LEN];
 
-// Line History turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
+// Git Blame turned `on` or off. Off gives the history's cells back. On takes the history's cell, and the next step
 // fills it. 1, or 0 where the cellblock cannot meet the cell
 int window_line_history_set(const GuiWindowCtx *args)
 {
@@ -1330,7 +1546,7 @@ typedef struct
     int read;
 } WindowLineHistoryRead;
 
-// The view's whole text, as the editor holds it, read by git into Line History's history. A file that git cannot read
+// The view's whole text, as the editor holds it, read by git into Git Blame's history. A file that git cannot read
 // has none, and a notice tells why
 static void window_line_history_text(const CliEachTextLengthCfg *args)
 {
@@ -1380,7 +1596,7 @@ void window_margin_step(const GuiWindowCtx *args)
     args->window->pending = 1;
 }
 
-// Line History's history read again where the displayed view is not the one it is for
+// Git Blame's history read again where the displayed view is not the one it is for
 void window_line_history_step(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1416,13 +1632,14 @@ void window_line_history_step(const GuiWindowCtx *args)
 // page of a zip's names
 int window_file_is(const GuiWindowCtx *args)
 {
-    static const char *const s_file_commands[] = {
-        "create-file", "create-folder",      "create-repository", "open-file",
-        "open-folder", "open-folder-window", "create-project",    "retain-template",
-        "trust-tree",  "auto-save",          "auto-save-after",   "format-on-save",
-        "trim",        "final-newline",      "reload-plugins",    "environment",
-        "open-remote", "open-repository",    "add-file",          "add-folder",
-        "file-remove", "open-workspace",     "file-names"};
+    static const char *const s_file_commands[] = {"create-file",    "create-folder",   "create-repository",
+                                                  "open-file",      "open-folder",     "open-folder-window",
+                                                  "create-project", "retain-template", "manage-workspace-trust",
+                                                  "auto-save",      "auto-save-delay", "format-on-save",
+                                                  "trim",           "final-newline",   "reload-plugins",
+                                                  "environment",    "open-remote",     "open-repository",
+                                                  "add-file",       "add-folder",      "file-remove",
+                                                  "open-workspace", "file-names"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
                       .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
 }
@@ -2011,12 +2228,15 @@ void window_plugin_opened(const GuiWindowCtx *args)
 // the Run pane's row commands run here: whether `name` is one
 int window_jobs_is(const GuiWindowCtx *args)
 {
-    static const char *const s_jobs_commands[] = {"job-start",   "job-stop",        "job-edit",         "job-copy-path",
-                                                  "output-copy", "output-copy-all", "output-select-all"};
+    static const char *const s_jobs_commands[] = {
+        "stop",          "job-start",   "job-stop",        "job-edit",
+        "job-copy-path", "output-copy", "output-copy-all", "output-select-all"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_jobs_commands,
                       .count = sizeof(s_jobs_commands) / sizeof(s_jobs_commands[0]));
 }
 
+// The Run menu's Stop stops the displayed run where it goes on.
+//
 // A job's commands with its id as the first of `words`, `count` of them. Start chooses the job, saves the tabs and
 // starts it. Stop chooses it and stops its run. Edit opens the job's file, and Copy path copies the file's path.
 //
@@ -2027,6 +2247,10 @@ int window_jobs_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "stop"))
+    {
+        return EMBED_CALL(cli_job_runs_run.stop, CliJobRunsRunCfg, .root = cli_command_line_root());
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-select-all"))
     {
         cli_job_runs_select_all();
@@ -2090,8 +2314,13 @@ int window_jobs_run(const GuiWindowCtx *args)
     const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
     char path[CLI_PATH_MAX_LEN];
     path[0] = '\0';
+    // the job already chosen keeps its form, the values typed in it among them
+    const int chosen_already =
+        cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_job_runs_run.chosen, CliJobRunsRunCfg, .root = NULL),
+                                     .other = first,
+                                     .cap = CLI_PATH_MAX_LEN});
     if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path,
-                    .chosen_stays = copy_path))
+                    .chosen_stays = copy_path || chosen_already))
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("jobs.unknown-id"), .failed = 1});
         return 0;

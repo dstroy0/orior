@@ -109,6 +109,10 @@ struct GuiSystem
     // whether a modal window that this one owns is open: then this one takes no input
     int blocked;
     int modal;
+    // The modifier flags down at the last change of them. Then 1 while a shift key is down with no other modifier. A
+    // key or a button after it ends the tap
+    unsigned long flags_down;
+    int shift_alone;
     // whether the window has the focus, whether it fills its screen, and its frame before it did
     int focused;
     int maximized;
@@ -369,9 +373,15 @@ EMBED_INLINE GuiInput system_at(const SystemMacCtx *args)
     return (GuiInput){.x = (int)(in_view.x * scale), .y = (int)(in_view.y * scale)};
 }
 
-// an input given to the window, where no modal window that it owns takes the input from it
+// An input given to the window, where no modal window that it owns takes the input from it. A key, a press of a button
+// or a turn of the wheel ends a tap of the shift key
 EMBED_INLINE void system_input(const SystemMacCtx *args)
 {
+    if ((args->input->type == GUI_INPUT_KEY) || (args->input->type == GUI_INPUT_DOWN) ||
+        (args->input->type == GUI_INPUT_WHEEL))
+    {
+        args->system->shift_alone = 0;
+    }
     if (!args->system->blocked)
     {
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
@@ -605,7 +615,12 @@ static void system_view_key(id self, SEL command, id event)
         mmgr_line_put(&line, (mods & GUI_MOD_SHIFT) ? "Shift+" : "");
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_KEY_INPUT(whole), .system = system);
+        // the system marks a key that comes again while the reader holds it down
+        EMBED_CALL(
+            system_input, SystemMacCtx,
+            .input =
+                &(GuiInput){.type = GUI_INPUT_KEY, .name = whole, .repeated = system_bool(event, "isARepeat") ? 1 : 0},
+            .system = system);
     }
     const id typed = system_send(event, "characters");
     if ((mods & GUI_MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
@@ -624,12 +639,33 @@ static void system_view_key(id self, SEL command, id event)
     }
 }
 
-// a key let go, or a change of a modifier key alone: the window reads neither
+// a key let go, which the window does not read
 static void system_view_nothing(id self, SEL command, id event)
 {
     (void)self;
     (void)command;
     (void)event;
+}
+
+// A change of the modifier keys alone. A shift key down with no modifier down before starts a tap. A shift key up that
+// ends a tap goes to the window as the key `Shift`, as Shift Shift names two taps
+static void system_view_flags(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    const unsigned long flags = system_unsigned(event, "modifierFlags") &
+                                (SYSTEM_FLAG_SHIFT | SYSTEM_FLAG_CONTROL | SYSTEM_FLAG_OPTION | SYSTEM_FLAG_COMMAND);
+    const int tapped = system->shift_alone && (flags == 0UL);
+    system->shift_alone = (flags == SYSTEM_FLAG_SHIFT) && (system->flags_down == 0UL);
+    system->flags_down = flags;
+    if (tapped)
+    {
+        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_KEY_INPUT("Shift"), .system = system);
+    }
 }
 
 // The pointer's motion given to the window. While the window reads raw input and has the focus, the motion goes as a
@@ -900,6 +936,7 @@ EMBED_INLINE void system_focus(const SystemMacCtx *args)
         return;
     }
     system->focused = args->down;
+    system->shift_alone = 0;
     EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
     EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                .input = &(GuiInput){.type = args->down ? GUI_INPUT_FOCUS : GUI_INPUT_BLUR});
@@ -993,7 +1030,7 @@ static void system_begin(void)
     system_method(s_view_class, "resetCursorRects", (IMP)system_view_cursor_rects, "v@:");
     system_method(s_view_class, "keyDown:", (IMP)system_view_key, "v@:@");
     system_method(s_view_class, "keyUp:", (IMP)system_view_nothing, "v@:@");
-    system_method(s_view_class, "flagsChanged:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "flagsChanged:", (IMP)system_view_flags, "v@:@");
     system_method(s_view_class, "mouseDown:", (IMP)system_view_left_down, "v@:@");
     system_method(s_view_class, "mouseDragged:", (IMP)system_view_left_dragged, "v@:@");
     system_method(s_view_class, "mouseUp:", (IMP)system_view_left_up, "v@:@");

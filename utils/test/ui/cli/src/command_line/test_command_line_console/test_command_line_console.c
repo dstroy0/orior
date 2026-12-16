@@ -723,8 +723,9 @@ void test_a_reason_or_a_word_past_its_room_prints_an_empty_line(void)
 
 void test_each_command_that_passes_its_words_on_ends_with_its_part_s_code(void)
 {
-    static const char *const commands[] = {"search", "plugins",  "new-plugin", "toolchains",   "clone",
-                                           "format", "run-file", "validate",   "disasm-verify"};
+    static const char *const commands[] = {
+        "search",   "plugins",      "new-plugin", "toolchains", "clone", "format", "run-without-debugging",
+        "validate", "disasm-verify"};
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(7, console(commands[at], NULL, 0u), commands[at]);
@@ -807,21 +808,21 @@ void test_the_dev_container_comes_up_and_prints_docker_and_its_address(void)
 
 void test_the_report_page_opens_with_its_category_and_title(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, console("report", (const char *const[]){"crash", "it", "broke"}, 3u));
+    TEST_ASSERT_EQUAL_INT(0, console("report-issue", (const char *const[]){"crash", "it", "broke"}, 3u));
     TEST_ASSERT_EQUAL_STRING("it broke", s_page_title);
     TEST_ASSERT_TRUE(s_page_rooted);
     TEST_ASSERT_EQUAL_STRING("https://page\n", s_out_text);
     s_category_known = 0;
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(0, console("report", (const char *const[]){"it", "broke"}, 2u));
+    TEST_ASSERT_EQUAL_INT(0, console("report-issue", (const char *const[]){"it", "broke"}, 2u));
     TEST_ASSERT_EQUAL_STRING("it broke", s_page_title);
     TEST_ASSERT_FALSE(s_page_rooted);
-    TEST_ASSERT_EQUAL_INT(0, console("report", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(0, console("report-issue", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("", s_page_title);
     s_page_opens = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, console("report", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, console("report-issue", NULL, 0u));
     s_refused_size = sizeof(CliConsoleReportPageCell);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, console("report", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, console("report-issue", NULL, 0u));
 }
 
 void test_the_far_host_and_serve_run_on_the_tree_that_they_name(void)

@@ -565,11 +565,17 @@ void cli_item_read(const CommandsCtx *args)
     args->item->label = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "label");
     args->item->command = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "command");
     args->item->keys = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "keys");
-    // the reader's own keys over the list's. Where the item is one of a cell of items, they are a copy of the own keys'
-    // text in the items' cell's tail. Else they are in the one row's keys
+    // The reader's own keys over the list's, its second keys among them. Where the item is one of a cell of items, they
+    // are a copy of the own keys' text in the items' cell's tail. Else they are in the one row's keys
     const unsigned long long keys_at =
         (s_keys_own.count != 0u) ? EMBED_CALL(commands_own_keys_at, CommandsCtx, .command = args->item->command)
                                  : CLI_TEXT_NONE;
+    args->item->also = (keys_at != CLI_TEXT_NONE)
+                           ? ""
+                           : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also");
+    args->item->also_needs = (keys_at != CLI_TEXT_NONE)
+                                 ? ""
+                                 : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also_needs");
     if ((keys_at != CLI_TEXT_NONE) && (args->keys_tail != NULL))
     {
         args->item->keys = args->keys_tail + keys_at;

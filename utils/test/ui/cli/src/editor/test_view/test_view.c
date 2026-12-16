@@ -626,11 +626,57 @@ void test_end_finds_the_lines_end_through_the_pages(void)
     paged_closed();
 }
 
-void test_mod_slash_wraps_the_selection_in_a_languages_block_marks(void)
+void test_the_keys_of_a_command_sent_to_the_view_run_nothing_as_the_catalog_gives_it_the_id(void)
 {
     fresh_named("x y", "check/view.html");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
+    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    assert_full_text("x y");
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
+}
+
+void test_replace_all_puts_the_replace_text_over_every_match_and_undo_takes_it_back_in_one_step(void)
+{
+    fresh("foo bar foo\nfoo");
+    EMBED_CALL(key, CliNameCfg, .name = "replace");
+    typed("foo");
+    // Tab moves the keys from the query to the replace field
+    EMBED_CALL(key, CliNameCfg, .name = "Tab");
+    typed("x");
+    EMBED_CALL(key, CliNameCfg, .name = "replace-all");
+    assert_full_text("x bar x\nx");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
+    assert_full_text("foo bar foo\nfoo");
+}
+
+void test_replace_one_selects_a_match_then_replaces_it_and_selects_the_next(void)
+{
+    fresh("foo bar foo\nfoo");
+    EMBED_CALL(key, CliNameCfg, .name = "replace");
+    typed("foo");
+    EMBED_CALL(key, CliNameCfg, .name = "Tab");
+    typed("ab");
+    // Enter in the replace field is Replace One. The selection is no match, so it only selects the next
+    EMBED_CALL(key, CliNameCfg, .name = "Enter");
+    assert_full_text("foo bar foo\nfoo");
+    assert_at(0ULL, 11ULL, 0ULL, 8ULL);
+    EMBED_CALL(key, CliNameCfg, .name = "replace-one");
+    assert_full_text("foo bar ab\nfoo");
+    assert_at(1ULL, 3ULL, 1ULL, 0ULL);
+    // with the query holding text, Replace gives the keys to the replace field, and Find to the query
+    EMBED_CALL(key, CliNameCfg, .name = "find");
+    typed("d");
+    EMBED_CALL(key, CliNameCfg, .name = "replace");
+    EMBED_CALL(key, CliNameCfg, .name = "replace-all");
+    assert_full_text("foo bar ab\nfoo");
+}
+
+void test_comment_wraps_the_selection_in_a_languages_block_marks(void)
+{
+    fresh_named("x y", "check/view.html");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("<!-- x y -->");
     assert_at(0ULL, 8ULL, 0ULL, 5ULL);
 }
@@ -638,13 +684,13 @@ void test_mod_slash_wraps_the_selection_in_a_languages_block_marks(void)
 void test_comment_over_a_wrapped_selection_removes_the_marks_and_the_space_inside_each(void)
 {
     fresh_named("x y", "check/view.html");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
+    EMBED_CALL(key, CliNameCfg, .name = "comment");
+    EMBED_CALL(key, CliNameCfg, .name = "select-all");
     EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("x y");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
+    EMBED_CALL(key, CliNameCfg, .name = "undo");
     assert_full_text("<!-- x y -->");
 }
 
@@ -791,7 +837,7 @@ void test_a_tidy_takes_the_blanks_off_the_lines_ends_and_puts_a_line_end_after_t
     reopened(s_untidy, sizeof(s_untidy) - 1u);
     tidied(1, 1);
     text_is("alpha\nbeta\ngamma\n");
-    keyed("Mod+Z");
+    keyed("undo");
     text_is(s_untidy);
 }
 

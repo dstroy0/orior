@@ -19,13 +19,19 @@ extern void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_hol
 extern void test_a_missing_binary_is_stale(void);
 extern void test_a_binary_newer_than_every_source_is_not_stale(void);
 extern void test_a_binary_older_than_its_sources_is_stale(void);
-extern void test_an_object_newer_than_its_source_and_every_header_is_fresh(void);
-extern void test_a_header_newer_than_the_object_compiles_it_again(void);
+extern void test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources(void);
+extern void test_an_object_newer_than_its_source_and_every_file_it_depends_on_is_fresh(void);
+extern void test_a_file_it_depends_on_newer_than_the_object_compiles_it_again(void);
 extern void test_a_source_newer_than_the_object_compiles_it_again(void);
 extern void test_a_missing_object_is_compiled(void);
-extern void test_an_object_with_no_newer_header_is_fresh(void);
+extern void test_an_object_without_its_dependency_file_is_compiled(void);
+extern void test_the_dependency_file_of_the_c_compiler_gives_the_newest_file(void);
+extern void test_the_dependency_file_of_nvcc_gives_the_newest_file(void);
+extern void test_a_dependency_file_that_names_a_file_not_there_is_not_read(void);
+extern void test_an_object_with_no_dependency_file_is_not_read(void);
 extern void test_a_missing_compiler_is_reported_and_nothing_is_built(void);
 extern void test_a_built_tool_is_not_stale(void);
+extern void test_a_built_tool_keeps_a_dependency_file_beside_each_object(void);
 
 
 /*=======Mock Management=====*/
@@ -113,19 +119,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_binary_older_than_its_sources_is_stale");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_an_object_newer_than_its_source_and_every_header_is_fresh");
+      UnityPrint("  test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_header_newer_than_the_object_compiles_it_again");
+      UnityPrint("  test_an_object_newer_than_its_source_and_every_file_it_depends_on_is_fresh");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_it_depends_on_newer_than_the_object_compiles_it_again");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_source_newer_than_the_object_compiles_it_again");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_missing_object_is_compiled");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_an_object_with_no_newer_header_is_fresh");
+      UnityPrint("  test_an_object_without_its_dependency_file_is_compiled");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dependency_file_of_the_c_compiler_gives_the_newest_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dependency_file_of_nvcc_gives_the_newest_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dependency_file_that_names_a_file_not_there_is_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_object_with_no_dependency_file_is_not_read");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_missing_compiler_is_reported_and_nothing_is_built");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_built_tool_is_not_stale");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_built_tool_keeps_a_dependency_file_beside_each_object");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -142,13 +160,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_missing_binary_is_stale, "test_a_missing_binary_is_stale", 288);
   run_test(test_a_binary_newer_than_every_source_is_not_stale, "test_a_binary_newer_than_every_source_is_not_stale", 296);
   run_test(test_a_binary_older_than_its_sources_is_stale, "test_a_binary_older_than_its_sources_is_stale", 306);
-  run_test(test_an_object_newer_than_its_source_and_every_header_is_fresh, "test_an_object_newer_than_its_source_and_every_header_is_fresh", 318);
-  run_test(test_a_header_newer_than_the_object_compiles_it_again, "test_a_header_newer_than_the_object_compiles_it_again", 324);
-  run_test(test_a_source_newer_than_the_object_compiles_it_again, "test_a_source_newer_than_the_object_compiles_it_again", 330);
-  run_test(test_a_missing_object_is_compiled, "test_a_missing_object_is_compiled", 336);
-  run_test(test_an_object_with_no_newer_header_is_fresh, "test_an_object_with_no_newer_header_is_fresh", 342);
-  run_test(test_a_missing_compiler_is_reported_and_nothing_is_built, "test_a_missing_compiler_is_reported_and_nothing_is_built", 348);
-  run_test(test_a_built_tool_is_not_stale, "test_a_built_tool_is_not_stale", 370);
+  run_test(test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources, "test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources", 319);
+  run_test(test_an_object_newer_than_its_source_and_every_file_it_depends_on_is_fresh, "test_an_object_newer_than_its_source_and_every_file_it_depends_on_is_fresh", 349);
+  run_test(test_a_file_it_depends_on_newer_than_the_object_compiles_it_again, "test_a_file_it_depends_on_newer_than_the_object_compiles_it_again", 356);
+  run_test(test_a_source_newer_than_the_object_compiles_it_again, "test_a_source_newer_than_the_object_compiles_it_again", 363);
+  run_test(test_a_missing_object_is_compiled, "test_a_missing_object_is_compiled", 370);
+  run_test(test_an_object_without_its_dependency_file_is_compiled, "test_an_object_without_its_dependency_file_is_compiled", 377);
+  run_test(test_the_dependency_file_of_the_c_compiler_gives_the_newest_file, "test_the_dependency_file_of_the_c_compiler_gives_the_newest_file", 433);
+  run_test(test_the_dependency_file_of_nvcc_gives_the_newest_file, "test_the_dependency_file_of_nvcc_gives_the_newest_file", 446);
+  run_test(test_a_dependency_file_that_names_a_file_not_there_is_not_read, "test_a_dependency_file_that_names_a_file_not_there_is_not_read", 458);
+  run_test(test_an_object_with_no_dependency_file_is_not_read, "test_an_object_with_no_dependency_file_is_not_read", 469);
+  run_test(test_a_missing_compiler_is_reported_and_nothing_is_built, "test_a_missing_compiler_is_reported_and_nothing_is_built", 480);
+  run_test(test_a_built_tool_is_not_stale, "test_a_built_tool_is_not_stale", 502);
+  run_test(test_a_built_tool_keeps_a_dependency_file_beside_each_object, "test_a_built_tool_keeps_a_dependency_file_beside_each_object", 514);
 
   return UNITY_END();
 }

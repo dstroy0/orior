@@ -207,7 +207,8 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
 int window_notebook_is(const GuiWindowCtx *args)
 {
     return EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "tab-open-as") ||
-           cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "notebook-", .cap = CLI_NAME_MAX_LEN});
+           EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "notebook-kernel") ||
+           EMBED_CALL(cli_notebook_edit_menu.named, CliNotebookEditMenuCfg, .menu_word = args->name);
 }
 
 // The notebook's command `name` with its `words`, `count` of them. Open As opens a tab as text or as a notebook. A row

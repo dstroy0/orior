@@ -22,10 +22,9 @@
 //     orior_measuring_stick_query <question list> <nvdisasm> <architecture> <report> <gated> [<refusals> [<read>]]
 //
 // Every name but that of the disassembler is a blob of the run, in the .qry that QRY names (qry_member.h). The blobs
-// are the list, the code of each question, and the container that the carrier popped for it as `<answers stem>.cubin`.
+// are the list, the code of each question, and the code that the carrier popped for it as `<answers stem>.code`.
 // The list has one question to a line as `<code> <registers> <cases> <answers> <probe> [<launches>]` (run_channel.h).
-// Every container is the kernel that the system accepted, with the code of the question in it. The program reads the
-// code of each, as the part would get it, out of the code section of the container.
+// The popped code is the code of the question as the part would get it, after the safety word of the carrier.
 //
 // The vendor reads a raw run of encodings (nvdisasm --binary <architecture>) only from the path of a file. Thus the
 // program passes each run to the writer of the run as a stream of the .qry (qry_streamed). It points the vendor at that
@@ -161,12 +160,11 @@ int program_main(int count, char **words)
         {
             continue;
         }
-        char container_name[300];
-        msq_extension_put(answers_name, ".cubin", container_name, sizeof(container_name));
-        MsqBytes container;
+        char popped_name[300];
+        msq_extension_put(answers_name, ".code", popped_name, sizeof(popped_name));
         MsqQuestion *const question = &questions[question_count];
-        if (!qry_member_blob(container_name, &container.bytes, &container.size, NULL) ||
-            !msq_container_code(&container, &question->code))
+        if (!qry_member_blob(popped_name, &question->code.bytes, &question->code.size, NULL) ||
+            (question->code.size == 0ULL))
         {
             continue;
         }
@@ -303,9 +301,15 @@ int program_main(int count, char **words)
     {
         run_pieces[piece].state = msq_vendor_reads(&run_pieces[piece].bytes) ? MSQ_PIECE_READ : MSQ_PIECE_UNREAD;
     }
+    // the accumulated run's output room, the room for every piece that the run reads
+    unsigned long long accumulated_bytes = 0ULL;
+    for (size_t piece = 0u; whole && (piece < piece_count); piece += 1u)
+    {
+        accumulated_bytes += (run_pieces[piece].state == MSQ_PIECE_READ) ? run_pieces[piece].bytes.size : 0ULL;
+    }
     MsqReader reader;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = sizeof(reader), .val = 0);
-    reader.output_room = 8ULL << 20u;
+    reader.output_room = msq_printed_room(accumulated_bytes);
     reader.output =
         whole ? (char *)platform_cell_taken((size_t)reader.output_room, platform_place_g_program_owner, 0) : NULL;
     // the accumulated run's listing, which every reading and frame of it points into until the cross ends
@@ -317,12 +321,15 @@ int program_main(int count, char **words)
         msq_pieces_cut(&accumulated, run_pieces, piece_count, readings, frame_read, addressed);
     }
     size_t aside_count = 0u;
+    unsigned long long largest_aside = 0ULL;
     for (size_t piece = 0u; whole && (piece < piece_count); piece += 1u)
     {
         if (run_pieces[piece].state != MSQ_PIECE_READ)
         {
             aside[aside_count] = piece;
             aside_count += 1u;
+            largest_aside =
+                (run_pieces[piece].bytes.size > largest_aside) ? run_pieces[piece].bytes.size : largest_aside;
         }
     }
     // the pieces set aside, each read alone, on a reader thread for each up to the host's processors
@@ -331,6 +338,7 @@ int program_main(int count, char **words)
     pool.pieces = run_pieces;
     pool.aside = aside;
     pool.aside_count = aside_count;
+    pool.output_room = msq_printed_room(largest_aside);
     pool.readings = readings;
     pool.frame_read = frame_read;
     pool.addressed = addressed;

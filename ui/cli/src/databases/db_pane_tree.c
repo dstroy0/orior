@@ -846,6 +846,13 @@ static int cli_db_pane_command_run(const CliDbPaneTreeCfg *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     const char *const first_word = (args->count != 0u) ? args->words[0] : NULL;
+    // an action of the head by its command. db-choose with no word chooses the next connection
+    const unsigned int action = EMBED_CALL(cli_db_pane_head.action_named, CliDbPaneHeadCfg, .name = args->name);
+    if ((action != 0u) && ((action != CLI_DB_PANE_PICK) || (first_word == NULL)))
+    {
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = action, .root = args->root);
+        return 1;
+    }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "db-choose", .cap = 32ULL}))
     {
         CliDbConnection connection;

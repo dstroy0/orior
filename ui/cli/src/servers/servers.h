@@ -311,9 +311,11 @@ int cli_servers_edits_write(const CliServersEditsCfg *args);
 void cli_servers_edits_wait(const CliEachEventJsonSizeCfg *args);
 int cli_servers_edits_take(const CliServersEditsCfg *args);
 // the hover asked for at the cursor of the view displayed, as the pointer asks for it at its cell. Then the signature
-// of the call that the cursor is in, asked for and shown
+// of the call that the cursor is in, asked for and shown. Then the completions at the cursor, asked for and shown with
+// no word typed before them
 void cli_servers_panels_caret_hover(void);
 void cli_servers_panels_signature_show(void);
+void cli_servers_panels_completion_show(void);
 int cli_servers_panels_completion(const CliServersPanelsCfg *args);
 int cli_servers_panels_completion_row(const CliServersPanelsCfg *args);
 const CliSignaturePanel *cli_servers_panels_signature(void);

@@ -175,7 +175,7 @@ static int counter_asked(const char *name, const char *value)
     return plugin_asked("counter", name, value);
 }
 
-// the notices at rest: Focus off, and the notice that the status bar shows taken away
+// the notices at rest: Do Not Disturb off, and the notice that the status bar shows taken away
 static void notices_rested(void)
 {
     cli_notices_focus(&(CliNoticesCfg){.on = 0});

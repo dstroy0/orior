@@ -68,6 +68,21 @@ static void reported(unsigned int type, unsigned long long run, const char *job,
                .text = text, .has_code = type == CLI_JOB_RUNS_ENDED);
 }
 
+// The command `name` with its `count` `words` that the pane hands to the window, run as the window runs it. Start of
+// a job keeps the chosen job's form and starts it, and Stop stops the displayed run
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    if ((count != 0u) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "job-start", .cap = 16ULL}))
+    {
+        return EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = words[0], .path_out = NULL,
+                          .chosen_stays = 1) &&
+               EMBED_CALL(cli_job_runs_run.start, CliJobRunsRunCfg, .root = ".");
+    }
+    return cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "stop", .cap = 16ULL}) &&
+           EMBED_CALL(cli_job_runs_run.stop, CliJobRunsRunCfg, .root = ".");
+}
+
 // whether any pixel of `rect` differs from `ground`
 static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
 {
@@ -222,7 +237,8 @@ int program_main(int word_count, char **words)
     }
     (void)EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape");
     const unsigned int rows_before = EMBED_CALL(cli_job_runs_row.rows, CliJobRunsRowCfg, .row_at = 0u);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_RUN_START, .root = ".");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_RUN_START, .root = ".",
+               .command_run = command_ran);
     unsigned long long refused = 0ULL;
     (void)EMBED_CALL(cli_job_runs_run.refusal, CliJobRunsRunCfg, .length_out = &refused);
     (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
@@ -236,7 +252,8 @@ int program_main(int word_count, char **words)
                                           .pane = &(GuiPaneCfg){.table = table, .frame = &frame}, .x = GUI_RUN_REFUSAL);
     cli_check(rect_reddened(&raster, (GuiRect){region.x, rows_top - scaled_refusal, region.width, scaled_refusal}),
               "the refusal is drawn under the buttons in the error color");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_RUN_STOP, .root = ".");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_RUN_STOP, .root = ".",
+               .command_run = command_ran);
     cli_check(!EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = ".") &&
                   (EMBED_CALL(cli_job_runs_row.rows, CliJobRunsRowCfg, .row_at = 0u) == rows_before),
               "Stop with no run going does nothing");

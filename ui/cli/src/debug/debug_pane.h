@@ -262,12 +262,23 @@ int cli_debug_pane_item(const CliDebugPaneBarCfg *args);
 int cli_debug_pane_run(const CliDebugPaneBarCfg *args);
 // the status line into `status_out`
 void cli_debug_pane_status(const CliDebugPaneBarCfg *args);
+// the place among the steps of the step whose command ID is `name`, CLI_DEBUG_STEPS where none is
+unsigned int cli_debug_pane_named(const CliDebugPaneBarCfg *args);
+// The step whose command ID is `name` run for the tree at `root`. Where the step cannot act now, the reason goes to the
+// console as an error line. 1 where it ran
+int cli_debug_pane_step_run(const CliDebugPaneBarCfg *args);
+// the JSON object `start` that a session began with, kept for Restart
+void cli_debug_pane_started(const CliDebugPaneBarCfg *args);
+// the start kept for Restart, empty where none is
+const char *cli_debug_pane_start(const CliDebugPaneBarCfg *args);
 struct CliDebugPaneBarCfg
 {
     const char *root;
     unsigned int at;
     CliDebugBarItem *item;
     CliDebugPaneStatus *status_out;
+    const char *name;
+    const char *start;
 };
 
 typedef struct
@@ -275,12 +286,20 @@ typedef struct
     int (*item)(const CliDebugPaneBarCfg *args);
     int (*run)(const CliDebugPaneBarCfg *args);
     void (*status)(const CliDebugPaneBarCfg *args);
+    unsigned int (*named)(const CliDebugPaneBarCfg *args);
+    int (*step_run)(const CliDebugPaneBarCfg *args);
+    void (*started)(const CliDebugPaneBarCfg *args);
+    const char *(*start)(const CliDebugPaneBarCfg *args);
 } CliDebugPaneBarNs;
-EMBED_TABLE_LAYOUT(CliDebugPaneBarNs, item, run, status);
+EMBED_TABLE_LAYOUT(CliDebugPaneBarNs, item, run, status, named, step_run, started, start);
 EMBED_TABLE_STORAGE CliDebugPaneBarNs cli_debug_pane_bar EMBED_UNUSED = {
     .item = cli_debug_pane_item,
     .run = cli_debug_pane_run,
     .status = cli_debug_pane_status,
+    .named = cli_debug_pane_named,
+    .step_run = cli_debug_pane_step_run,
+    .started = cli_debug_pane_started,
+    .start = cli_debug_pane_start,
 };
 
 // the field of the view on the screen, into `field_out`
@@ -314,7 +333,7 @@ EMBED_TABLE_STORAGE CliDebugPaneInputNs cli_debug_pane_input EMBED_UNUSED = {
 };
 
 // The pane's own commands (debug_pane_commands.c). Whether `name` is one, and the least words that it takes. Then the
-// command `name` run with `count` words for the tree at `root`. With no session, Show Bytecode or Instructions reads
+// command `name` run with `count` words for the tree at `root`. With no session, Open Disassembly View reads
 // the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not NULL. It writes what it
 // did to the console: 1, or 0 where it refused, with the reason on the console
 int cli_debug_pane_command_is(const CliDebugPaneCommandCfg *args);

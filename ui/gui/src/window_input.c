@@ -132,6 +132,17 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_CHANGE_PEEK:
         EMBED_CALL(window_change_peek_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         return;
+    case CLI_HIT_REFERENCE_PEEK: {
+        // the chosen result opened in the editor where the press opens it
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0, 0};
+        if (EMBED_CALL(gui_reference_peek.press, GuiReferencePeekCfg, .action = hit->level, .row = hit->index,
+                       .open_out = &open) == GUI_REFERENCE_PEEK_OPEN)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path, .place = &open.place);
+        }
+        window->pending = 1;
+        return;
+    }
     case CLI_HIT_STATUS_CRUMB:
         // what is beside the crumb opened as a menu at the crumb
         if (EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = hit->index, .root = cli_command_line_root()))
@@ -345,13 +356,15 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             window->pending = 1;
             break;
         }
+        // Alt down with the press adds a cursor there, where the press comes with its input
         const CliViewInput pointed = {.type = CLI_VIEW_POINTER,
                                       .pointer = CLI_VIEW_POINTER_DOWN,
                                       .row = hit->row,
                                       .column = hit->column,
                                       .clicks = window->clicks,
                                       .shift = args->on,
-                                      .gutter = hit->hit == CLI_HIT_GUTTER};
+                                      .gutter = hit->hit == CLI_HIT_GUTTER,
+                                      .alt = (args->input != NULL) && ((args->input->mods & GUI_MOD_ALT) != 0u)};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
         break;
     }
@@ -573,6 +586,39 @@ EMBED_INLINE void window_terminal_drag(const GuiWindowCtx *args)
         cli_terminal_tabs_height(&(CliTerminalTabsCfg){.height = (unsigned int)height});
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
+}
+
+// The preview's share of the editor's width for its left edge dragged to x, in thousandths of the editor and the
+// preview together. The frame keeps each side its least width. The editor and the preview take their new sizes at once
+EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const GuiFrame *const frame = &window->frame;
+    const int right = frame->preview.x + frame->preview.width;
+    const int whole = right - frame->editor.x;
+    if (whole <= 0)
+    {
+        return;
+    }
+    const int asked = (int)(((long long)(right - args->x) * 1000LL) / (long long)whole);
+    const int bounded = (asked < 999) ? asked : 999;
+    const int share = (bounded > 1) ? bounded : 1;
+    if (share == frame->preview_share)
+    {
+        return;
+    }
+    window->frame.preview_share = share;
+    // the share is between 1 and 999, which an unsigned int holds
+    EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)share, .save = 0);
+    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &window->frame,
+               .displayed = frame->preview_mode);
+    if (window->stage != NULL)
+    {
+        window->stages_stale = 1;
+        EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+    window->pending = 1;
 }
 
 // The file as a grid of lines by cells, and the editor's view a window on it. Along one of its scrollbars, down or
@@ -963,6 +1009,11 @@ static void window_press(const GuiInputHandlerCfg *args)
         window->terminal_height = 0u;
         return;
     }
+    if (EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
+    {
+        window->preview_gripped = 1;
+        return;
+    }
     // A press in the top band while the claim retains the bar away shows the bar at once, with no rest and no slide.
     // The press then goes to the bar's title under it, and not to the editor under the band. The bar displayed is lower
     // than the band, and the window reads the press at the middle of the titles' row
@@ -1072,7 +1123,7 @@ static void window_press(const GuiInputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_pressed, GuiWindowCtx, .window = window, .hit = &pressed,
-               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input));
+               .on = EMBED_CALL(window_shift, GuiWindowCtx, .input = input), .input = input);
 }
 
 // The tip for the button the pointer at x, y is on, read from `hit`. A tool's label and keys go over its button, and a
@@ -1094,14 +1145,14 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     {
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
         label = cli_message(g_gui_tools[hit->index].label);
-        keys = g_gui_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_tools[hit->index].command);
         anchor = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = frame, .at = hit->index);
         beside = 1;
     }
     else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < GUI_TOP_MENU_TOOLS))
     {
         label = cli_message(g_gui_top_menu_tools[hit->index].label);
-        keys = g_gui_top_menu_tools[hit->index].keys;
+        keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_gui_top_menu_tools[hit->index].name);
         anchor = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = hit->index);
     }
     else if (hit->hit == CLI_HIT_READER_TOOL)
@@ -1128,14 +1179,17 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         anchor = EMBED_CALL(gui_wordmark_frame.logo_square, GuiWordmarkFrameCfg, .frame = frame,
                             .now_ms = cli_clock_milliseconds());
     }
-    else if (hit->hit == CLI_HIT_TERMINAL_NEW)
+    else if ((hit->hit == CLI_HIT_TERMINAL_NEW) || (hit->hit == CLI_HIT_TERMINAL_SPLIT))
     {
-        label = "New Terminal";
-        keys = "Ctrl+Shift+`";
-    }
-    else if (hit->hit == CLI_HIT_TERMINAL_SPLIT)
-    {
-        label = "Split Terminal";
+        // the label and keys of the catalog row of the button's command
+        CliItem item;
+        if (cli_menus_named(&(CliMenusCfg){.name = (hit->hit == CLI_HIT_TERMINAL_NEW) ? CLI_TERMINAL_NEW_COMMAND
+                                                                                      : CLI_TERMINAL_SPLIT_COMMAND,
+                                           .item = &item}))
+        {
+            label = cli_message(item.label);
+            keys = item.keys;
+        }
     }
     else if (hit->hit == CLI_HIT_TERMINAL_TAB_CLOSE)
     {
@@ -1198,6 +1252,11 @@ static void window_move(const GuiInputHandlerCfg *args)
     if (window->terminal_gripped)
     {
         EMBED_CALL(window_terminal_drag, GuiWindowCtx, .window = window, .y = args->input->y);
+        return;
+    }
+    if (window->preview_gripped)
+    {
+        EMBED_CALL(window_preview_drag, GuiWindowCtx, .window = window, .x = args->input->x);
         return;
     }
     // a drag that began in a terminal's pane goes on with its choice in it, the pointer clamped to its rows and columns
@@ -1416,6 +1475,12 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
+    // the share that the drag of the preview's edge left is saved once, at the release
+    if (window->preview_gripped)
+    {
+        window->preview_gripped = 0;
+        EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)window->frame.preview_share, .save = 1);
+    }
     if (window->terminal_dragged != 0u)
     {
         GuiWindowHit released = {CLI_HIT_TERMINAL, 0u, window->terminal_dragged - 1u, 0ULL, 0ULL};
@@ -1513,6 +1578,14 @@ EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
 static void window_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
+    // the text of the last key is gone where a key comes, and this key can end a chord
+    window->chord_ended = 0;
+    // While a chord's first stroke waits, the system repeats only that stroke as the reader holds it. The chord waits
+    // on
+    if (args->input->repeated && (window->chord[0] != '\0'))
+    {
+        return;
+    }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     cli_notices_key(&(CliNoticesCfg){.name = args->input->name, .editing = window->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
@@ -1529,6 +1602,8 @@ static void window_key(const GuiInputHandlerCfg *args)
 static void window_blur(const GuiInputHandlerCfg *args)
 {
     args->window->blurred = 1;
+    // a chord's first stroke waits no longer
+    args->window->chord[0] = '\0';
     args->window->pending = 1;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
@@ -1595,14 +1670,14 @@ EMBED_INLINE int window_strip_menu(const GuiWindowCtx *args)
 }
 
 // The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,
-// Find Usages, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy and
-// Paste. Then a line, and Select All, Find, Replace and Go to Line. Then a line, and Save and the Command Palette.
-// Returns 1, or 0 where no view is on display
+// Find All References, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy
+// and Paste. Then a line, and Select All, Find, Replace and Go to Line/Column. Then a line, and Save and the Command
+// Palette. Returns 1, or 0 where no view is on display
 int window_editor_menu(const GuiWindowCtx *args)
 {
     static const char *const s_items[] = {"definition",
                                           "peek-definition",
-                                          "usages",
+                                          "find-all-references",
                                           "rename",
                                           "all-occurrences",
                                           "quick-fix",
@@ -1728,9 +1803,10 @@ static void window_text(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
     cli_notices_input();
-    // while the name's pane is no view takes the text
-    if (window->wordmark.exists)
+    // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
+    if (window->wordmark.exists || window->chord_ended)
     {
+        window->chord_ended = 0;
         return;
     }
     // The quick open and the rename box take all text while one is open. The box of the far tree and the box of a

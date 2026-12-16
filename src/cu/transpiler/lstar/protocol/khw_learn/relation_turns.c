@@ -122,10 +122,21 @@ static void khw_turns_pooled(const KhwStaged *stage)
 // is the base of the stage.
 //
 // For a predicate form, the turns over a turn case after its first (`turning` above 0) join the
-// bits of the runs that its earlier cases turned
-static void khw_turns_read(const KhwStaged *stage)
+// bits of the runs that its earlier cases turned.
+//
+// A turn that did not reach the part shows no bit. A form can have a turn of this stage that did not reach the part.
+// Or an earlier stage of the form did not reach it, and then `unreached` is the form. In each case the form goes back
+// to the phase it had when the pass staged it. A discovered form keeps no run, and a later pass turns it again. The
+// return is 1, or 0 where the call read no turn
+static int khw_turns_read(const KhwStaged *stage, const KhwAnswered *unreached)
 {
     KhwAnswered *const form = stage->form;
+    if ((form == unreached) || !khw_round_reached(stage->at, KHW_TURNS))
+    {
+        form->phase = stage->phase;
+        form->runs = (stage->phase == KHW_PHASE_DISCOVERED) ? 0u : form->runs;
+        return 0;
+    }
     int turned[KHW_TURN_LAST + 1u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
     for (unsigned int run = 0u; (stage->turning != 0u) && (form->phase == KHW_PHASE_TURNED) && (run < form->runs);
@@ -149,6 +160,7 @@ static void khw_turns_read(const KhwStaged *stage)
     const unsigned int fields = khw_fields_listed(field_first, field_bits, KHW_FIELDS);
     khw_runs_gathered(turned, fields, field_first, field_bits, form);
     form->phase = KHW_PHASE_TURNED;
+    return 1;
 }
 
 // The turns of `form` over `word`, put and carried as a round of their own. What came back stays in s_pool, one
@@ -193,6 +205,23 @@ unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count)
         KhwAnswered *const form = &s_named[at];
         if ((form->phase == KHW_PHASE_VOID) && (form->frame == (unsigned int)FRAME_RELATION_COUNT) &&
             ladder_predicate(form->anchor))
+        {
+            forms[count] = form;
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+// The turned forms of the working set with no run, added to `forms` after its `count`. Such a form has turns that
+// showed no bit, or turns that did not reach the part. The registers pass queries nothing of a form with no run. Thus
+// the call puts it in each turns pass again. The return is the count with them
+unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count)
+{
+    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
+    {
+        KhwAnswered *const form = &s_named[at];
+        if ((form->phase == KHW_PHASE_TURNED) && (form->runs == 0u))
         {
             forms[count] = form;
             count += 1u;
@@ -304,6 +333,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
             KhwStaged stage;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage, .bytes = sizeof(stage), .val = 0);
             stage.turning = turning;
+            stage.phase = forms[at]->phase;
             if (((turning != 0u) && !predicate) || !khw_turning_case(forms[at], &stage))
             {
                 break;
@@ -327,8 +357,10 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
         khw_round_emptied();
     }
     // the turns, as many stages to a round as its rows hold. The call reads the stages of a form in the order that it
-    // staged them
+    // staged them. The stages of a form are next to each other. Thus a stage that did not reach the part names its
+    // form for the stages after it, across the rounds
     unsigned int first = 0u;
+    const KhwAnswered *unreached = NULL;
     for (unsigned int at = 0u; at < on; at += 1u)
     {
         if (!khw_round_room(KHW_TURNS, s_staged[at].count))
@@ -336,7 +368,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
             khw_round_carried();
             for (unsigned int read = first; read < at; read += 1u)
             {
-                khw_turns_read(&s_staged[read]);
+                unreached = khw_turns_read(&s_staged[read], unreached) ? unreached : s_staged[read].form;
             }
             first = at;
             khw_round_emptied();
@@ -349,7 +381,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
         khw_round_carried();
         for (unsigned int read = first; read < on; read += 1u)
         {
-            khw_turns_read(&s_staged[read]);
+            unreached = khw_turns_read(&s_staged[read], unreached) ? unreached : s_staged[read].form;
         }
         khw_round_emptied();
     }

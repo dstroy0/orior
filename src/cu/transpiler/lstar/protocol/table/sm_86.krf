@@ -96,3 +96,5 @@ removed krs query56-20261119T195611 replaced form test_signed_word_le where left
 removed krs query56-20261119T195611 replaced form test_signed_word_ge where left right = ISETP.LE.AND {right}, {left}, R2, {where}, PT\n
 removed krs query56-20261119T195611 replaced form global_load_constant_word to address offset = LD {to}, [{address}.64], {offset}, R0\n
 removed krs query56-20261119T195611 replaced form record_store_word offset from = ST [R4.64], {from}, {offset}\n
+who 06dc02310000000000012bbff574c958
+removed krs query4-20261215T020341 replaced form wide_mul_word_add to left right added = IMAD.WIDE.U32 {sign_base}, {to}, {left}, {right}, {body}, {added}\n

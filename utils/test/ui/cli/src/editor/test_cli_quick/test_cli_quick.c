@@ -9,10 +9,10 @@
 // test_quick.c: the quick open: a leading > lists the commands, the ones run last first with nothing after it and the
 // best match first with a query, at max CLI_QUICK_MAX; a leading : answers the line sentence clamped to the displayed
 // view's lines, and a sentence with no view; @ lists the displayed view's declarations with type and line, and # the
-// tree's with path and line; Search Everywhere answers at max CLI_QUICK_EACH of each type under headings, a type with
+// tree's with path and line; Quick Open answers at max CLI_QUICK_EACH of each type under headings, a type with
 // no rows located with no heading; a step passes over a heading; the keys edit the typed text and move its caret;
 // `path:line:column` opens the path at the place counted from 0; the keys of a command open the box as the command
-// does; the double Shift opens Search Everywhere; and the rows asked again while the tree is read retain the chosen row
+// does; the double Shift opens Quick Open; and the rows asked again while the tree is read retain the chosen row
 // chosen where it is stationary
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/command_line/commands.h"
@@ -154,7 +154,7 @@ void test_a_query_after_the_greater_marks_the_characters_it_matched(void)
 {
     opened("palette", 0, "go to line");
     const CliQuickRow first = row_at(0u);
-    TEST_ASSERT_TRUE(text_is(first.label, first.label_length, "Go: Go to Line…"));
+    TEST_ASSERT_TRUE(text_is(first.label, first.label_length, "Go: Go to Line/Column…"));
     TEST_ASSERT_EQUAL_UINT(0u, first.detail_length);
     TEST_ASSERT_TRUE(text_is(first.keys, first.keys_length, "Ctrl+G"));
     TEST_ASSERT_TRUE(first.label_mark_count >= 1u);
@@ -237,7 +237,7 @@ void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
     const char *const paths[1] = {"decl.c"};
     EMBED_CALL(cli_symbols_root.tree_branches_walk, CliSymbolsRootCfg, .root = s_tree, .paths = paths, .count = 1u);
-    opened("symbol-tree", 0, "gamma");
+    opened("symbol-in-workspace", 0, "gamma");
     const CliQuickRow row = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_ROW_SYMBOL, row.type);
     TEST_ASSERT_TRUE(text_is(row.label, row.label_length, "gamma_value"));
@@ -246,7 +246,7 @@ void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.choose, CliQuickCfg, .at = 0u, .choice_out = &choice));
     TEST_ASSERT_EQUAL_STRING("decl.c", choice.path);
     TEST_ASSERT_EQUAL_UINT64(0ULL, choice.place.line);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "symbol-tree", .root = NULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "symbol-in-workspace", .root = NULL));
     const CliQuickRow none = row_at(0u);
     TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a project to go to its symbols."));
 }
@@ -278,7 +278,7 @@ void test_a_path_with_line_and_column_opens_the_place_counted_from_0(void)
 
 void test_search_everywhere_answers_each_type_under_its_heading(void)
 {
-    opened("search-everywhere", 1, NULL);
+    opened("quick-open", 1, NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_EVERYWHERE, view.mode);
     TEST_ASSERT_TRUE(
@@ -310,7 +310,7 @@ void test_search_everywhere_answers_each_type_under_its_heading(void)
 
 void test_a_step_passes_over_a_heading_and_stops_at_the_first(void)
 {
-    opened("search-everywhere", 1, NULL);
+    opened("quick-open", 1, NULL);
     const CliQuickView view = viewed();
     TEST_ASSERT_EQUAL_UINT(1u, view.chosen);
     EMBED_CALL(cli_quick.step, CliQuickCfg, .by = -1);

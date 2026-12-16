@@ -132,6 +132,12 @@ void qry_writer_raised(void)
     // the code raises nothing. The writer runs at the level that it started at
 }
 
+// the sleep of the kernel layer ends at its time, and the writer sleeps 1 ms between its turns
+void qry_writer_paused(void)
+{
+    platform_paused(1ULL);
+}
+
 // A process no signal reaches ended. One the writer may not signal, or one ended and not yet waited on by its
 // parent, runs as far as the writer can tell
 int qry_writer_process_ended(unsigned long long process)

@@ -7,8 +7,8 @@
 // Its cases come from the first suite test_notices.
 //
 // test_notices.c: the notices: one answering a command displayed at once for five seconds, a failure fifteen in its
-// first line, one answering nothing waiting for the keys to rest or a break, Focus stopping every one until it ends,
-// and Silence putting a type away until it is displayed again
+// first line, one answering nothing waiting for the keys to rest or a break, Do Not Disturb stopping every one until it
+// ends, and Silence putting a type away until it is displayed again
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -37,7 +37,7 @@ static void key_pressed(const char *name)
     cli_notices_key(&(CliNoticesCfg){.name = name, .editing = 1});
 }
 
-// the notices at rest: Focus off, the timers whose time came taken, and the notice displayed taken away
+// the notices at rest: Do Not Disturb off, the timers whose time came taken, and the notice displayed taken away
 static void notices_rested(void)
 {
     cli_notices_focus(&(CliNoticesCfg){.on = 0});
@@ -117,16 +117,17 @@ void test_focus_stops_every_notice_until_it_ends(void)
     notices_rested();
     cli_notices_focus(&(CliNoticesCfg){.on = 1});
     key_pressed("Ctrl+S");
-    cli_notice_post(&(CliNoticesCfg){.text = "Stopped by Focus.", .failed = 0});
+    cli_notice_post(&(CliNoticesCfg){.text = "Stopped by Do Not Disturb.", .failed = 0});
     TEST_ASSERT_FALSE_MESSAGE(cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}),
-                              "Focus stops a notice that answers a command");
+                              "Do Not Disturb stops a notice that answers a command");
     TEST_ASSERT_TRUE(cli_notices_focused());
     TEST_ASSERT_EQUAL_UINT(1u, cli_notices_waiting());
     cli_notices_break();
-    TEST_ASSERT_FALSE_MESSAGE(cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}), "a break does not end Focus");
+    TEST_ASSERT_FALSE_MESSAGE(cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}),
+                              "a break does not end Do Not Disturb");
     cli_notices_press(&(CliNoticesCfg){.part = CLI_NOTICES_PRESS_FOCUS});
-    TEST_ASSERT_FALSE_MESSAGE(cli_notices_focused(), "a press on Focus ends it");
-    TEST_ASSERT_TRUE(showing("Stopped by Focus."));
+    TEST_ASSERT_FALSE_MESSAGE(cli_notices_focused(), "a press on Do Not Disturb ends it");
+    TEST_ASSERT_TRUE(showing("Stopped by Do Not Disturb."));
     TEST_ASSERT_EQUAL_UINT(0u, cli_notices_waiting());
     notices_rested();
 }

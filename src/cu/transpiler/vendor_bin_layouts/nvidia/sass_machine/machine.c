@@ -163,13 +163,25 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
             return 1;
         }
     }
-    if (machine->forms == SASS_MACHINE_FORMS)
+    // A form at this encoding that answers this relation is the same question. The later answer replaces it at its
+    // place. Otherwise the instruction goes in a new form after the others
+    unsigned int place_taken = machine->forms;
+    for (unsigned int number = 0u; (number < machine->forms) && (place_taken == machine->forms); number += 1u)
+    {
+        const SassForm *const form = &machine->form[number];
+        place_taken = ((form->low == low) && (form->high == high) && (form->relation[0] != '\0') &&
+                       (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = form->relation,
+                                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = relation, .ci = EMBED_FALSE)))
+                          ? number
+                          : place_taken;
+    }
+    if (place_taken == SASS_MACHINE_FORMS)
     {
         machine->refused += 1u;
         *taken = NULL;
         return 0;
     }
-    SassForm *const form = &machine->form[machine->forms];
+    SassForm *const form = &machine->form[place_taken];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = form, .bytes = sizeof(*form), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = form->operation, .src = parts.operation, .bytes = sizeof(form->operation));
     form->operands = parts.operands;
@@ -185,7 +197,7 @@ int sass_machine_take_related(SassMachine *machine, const char *text, unsigned l
         mmgr_line_put(&buffer_line, text);
         (void)mmgr_line_finish(&buffer_line);
     }
-    machine->forms += 1u;
+    machine->forms += (place_taken == machine->forms) ? 1u : 0u;
     *taken = form;
     return 1;
 }

@@ -86,6 +86,7 @@ struct QueryPairsPartDryCtx
     const char *nvdisasm;
     const char *machine;
     const char *layout;
+    const char *faulted;
 };
 
 struct QueryPairsContextErrMsgRunCtx

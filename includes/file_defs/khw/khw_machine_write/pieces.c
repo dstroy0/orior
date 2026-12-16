@@ -561,13 +561,21 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
 }
 
 // `form` stored in `machine` as a form under `text`, with the runs the part answered for its operands. 1, or 0 where
-// the machine is full
+// the machine is full.
+//
+// Two encodings that print the same text are one form. The assembler builds the form from the encoding that came
+// first (sass_machine.h). The runs of the form must be the runs of that encoding. The call stores the runs of `form`
+// only where the machine has no such form yet, or holds it at the encoding of `form`. Otherwise it changes nothing
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
 {
     SassForm *stored = NULL;
     if (!sass_machine_take_related(machine, text, form->low, form->high, form->relation, &stored) || (stored == NULL))
     {
         return 0;
+    }
+    if ((stored->low != form->low) || (stored->high != form->high))
+    {
+        return 1;
     }
     // the name of the relation fits the room of the form, and the code cuts a longer name to it
     {

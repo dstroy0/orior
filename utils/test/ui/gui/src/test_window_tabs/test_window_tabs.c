@@ -7,6 +7,7 @@
 // The window of the case is zeros, and no part of it draws. The file on display and its language are stand-ins that
 // the case sets. The menus' items are records of the case
 #include "ui/cli/src/command_line/commands.h"
+#include "ui/cli/src/editor/document_changes.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -56,20 +57,54 @@ static int language_given(const CliPluginsLanguagesPathCfg *args)
 
 static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
-// the source compiled here, with the case's window, file on display and languages
+// the key of the view on display, NULL for none, and the count of its changes against the last commit
+static const char *s_displayed_key;
+static unsigned int s_change_count;
+
+static const char *displayed_key_given(const GuiWindowCtx *args)
+{
+    (void)args;
+    return s_displayed_key;
+}
+
+static int changes_given(const CliChangeCfg *args)
+{
+    *args->count_out = s_change_count;
+    return s_change_count != 0u;
+}
+
+static const CliDocumentChangeNs s_test_changes = {.find = changes_given};
+
+// no view of the case has an edit it did not save
+static int tab_changed_given(const GuiWindowCtx *args)
+{
+    (void)args;
+    return 0;
+}
+
+// the source compiled here, with the case's window, file on display, languages and changes
 #define g_window s_test_window
 #define window_displayed_place displayed_place_given
+#define window_displayed_key displayed_key_given
+#define window_tab_changed tab_changed_given
 #define cli_plugins_languages_path s_test_languages
+#define cli_document_change s_test_changes
 #include "ui/gui/src/window_tabs.c"
 #undef g_window
 #undef window_displayed_place
+#undef window_displayed_key
+#undef window_tab_changed
 #undef cli_plugins_languages_path
+#undef cli_document_change
 
 void setUp(void)
 {
     cli_unity_begun();
+    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
     s_test_window = &s_window;
     s_displayed_path = NULL;
+    s_displayed_key = NULL;
+    s_change_count = 0u;
 }
 
 void tearDown(void)
@@ -117,6 +152,60 @@ void test_an_item_that_needs_a_language_is_off_where_no_file_or_no_window_shows(
     s_displayed_path = "notes.txt";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_path = "api/a.http";
+    s_test_window = NULL;
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+}
+
+void test_an_item_that_needs_a_file_is_on_where_a_file_shows(void)
+{
+    const CliItem item = item_needing("text");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    s_displayed_path = "notes.txt";
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    s_test_window = NULL;
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+}
+
+void test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes(void)
+{
+    const CliItem item = item_needing("changes");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    s_displayed_key = "notes.txt";
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    s_change_count = 2u;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+}
+
+void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor(void)
+{
+    const CliItem item = item_needing("changes");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    g_window_work.open = &gui_diffview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = &gui_mergeview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = NULL;
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+}
+
+void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor(void)
+{
+    const CliItem item = item_needing("compares");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    g_window_work.open = &gui_diffview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = &gui_mergeview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = NULL;
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+}
+
+void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void)
+{
+    const CliItem item = item_needing("macro");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    s_window.macro_length = 1ULL;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
     s_test_window = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }

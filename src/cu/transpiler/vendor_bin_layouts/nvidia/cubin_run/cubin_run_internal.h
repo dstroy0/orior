@@ -60,10 +60,15 @@
 
 #define CUBIN_RUN_LAUNCHES "launches"
 
-// the probe instructions of launches that faulted the part, each a line `<low> <high> <cause>`. The cause is what the
-// listener received, or `-`. The gate blocks each from the part from then on, in this run and in every run that it
-// goes into (cubin_safe_verdict_added)
-#define CUBIN_RUN_FAULTS "faulted.txt"
+// the longest name of the gated list, of the lessons or of the faulted table. The carrier keeps each to load it again
+// each round
+#define CUBIN_RUN_INPUT_NAME 256u
+
+// The path of the faulted table of the part, which `--faulted` names. The table holds the probe instructions of
+// launches that faulted the part, each a line `<low> <high> <cause>`. The cause is what the listener received, or `-`.
+// The gate blocks each from the part from then on (cubin_safe_verdict_added). The table is a file of the tree, and
+// each fault goes in as an addition to it. The path is empty where the words name none
+extern char s_faulted_path[CUBIN_RUN_INPUT_NAME];
 
 #define CUBIN_RUN_ANSWERED 0u
 
@@ -99,6 +104,20 @@ typedef struct
     unsigned long long size;
     unsigned long long at;
 } CubinRunLines;
+
+// the max lines of a list, a question each, as many as a round of the run channel puts (RUN_QUESTIONS_MAX)
+#define CUBIN_RUN_LIST_MAX 65536u
+
+// a line of a list, `<code> <registers> <cases> <answers> <probe> [<launches>]`
+typedef struct
+{
+    char code_path[CUBIN_RUN_LINE];
+    char cases_path[CUBIN_RUN_LINE];
+    char answers_path[CUBIN_RUN_LINE];
+    unsigned int registers;
+    unsigned int place;
+    unsigned int launches;
+} CubinRunListLine;
 
 // the event type that the program registers and reads the Xid critical errors under
 #define CUBIN_RUN_XID 0x0000000000000008ULL
@@ -165,7 +184,8 @@ extern unsigned int s_facets;
 // every question, and reports them as the list ends. The stages are these:
 //
 // - the inputs read
-// - the container written, and read by the gate
+// - the container written, and read by the gate. The gate's clock is the sum of three parts. The first is the safety
+//   word with the exits found. The second is the container written. The third is the rules of cubin_safe_image
 // - the module loaded, and its function found
 // - the memory allotted, filled, read back and given back
 // - the launch between its events
@@ -175,6 +195,9 @@ typedef struct
 {
     unsigned long long input;
     unsigned long long gate;
+    unsigned long long gate_word;
+    unsigned long long gate_write;
+    unsigned long long gate_rules;
     unsigned long long load;
     unsigned long long memory;
     unsigned long long launch;
@@ -201,7 +224,18 @@ void cubin_run_clock_close(void);
 unsigned long long cubin_run_cases_address(void);
 
 unsigned long long cubin_run_input(const char *name, unsigned char *bytes, unsigned long long room);
-unsigned long long cubin_run_query_key(const char *code_path);
+unsigned long long cubin_run_code_read(const QryRecord *code);
+const QryRecord *cubin_run_latest(const char *name, unsigned long long *place);
+// The list `name` read, each line parsed (cubin_run_list_line). One walk of the run finds the latest record of the code
+// and the cases that each line names (qry_member_latest_named). The return is 1,
+// or 0 where the list does not read, holds more than CUBIN_RUN_LIST_MAX lines, or names a blob past QRY_NAMED_MAX_LEN
+int cubin_run_list_read(const char *name);
+// the code of the line `line` of the list, the key of its query and its cases, as cubin_run_list_read found them.
+// Each record is NULL where the run holds none
+void cubin_run_list_inputs(unsigned int line, const QryRecord **code, unsigned long long *query_key,
+                           const QryRecord **cases);
+// the line `line` of a list parsed into `parsed`: 1, or 0 where it is not a line of a question
+int cubin_run_list_line(const char *line, CubinRunListLine *parsed);
 void cubin_run_verdict_row(unsigned long long query_key, unsigned int verdict, unsigned long long at, int dry);
 void cubin_run_launch_row(unsigned long long query_key, unsigned int outcome, unsigned int launches,
                           unsigned long long nanoseconds, unsigned long long least, unsigned long long max,
@@ -209,7 +243,7 @@ void cubin_run_launch_row(unsigned long long query_key, unsigned int outcome, un
 int cubin_run_lines_open(CubinRunLines *lines, const char *name);
 int cubin_run_line(CubinRunLines *lines, char *line, size_t room);
 void cubin_run_lines_close(CubinRunLines *lines);
-int cubin_run_cases(const char *name);
+int cubin_run_cases_read(const QryRecord *cases);
 int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int priority, int carried);
 int cubin_run_telemetry_open(void);
 void cubin_run_telemetry_drain(void);
@@ -222,7 +256,7 @@ void cubin_run_job_released(void);
 
 CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
                                 unsigned long long *nanoseconds);
-void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
+void cubin_run_code_out(const char *answers_path, const unsigned char *code, unsigned long long size);
 void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,
                            const CubinRunShape *shape, unsigned int verdict, unsigned long long at);
 void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *code_path, unsigned long long code_size,
@@ -230,8 +264,9 @@ void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *co
                                const CubinRunShape *shape, const char *status_name, CubinRunStatus status,
                                unsigned int verdict, unsigned long long at);
 int cubin_run_question(const char *kernel, unsigned long long pattern_size, const char *code_path,
-                       unsigned int registers, const char *cases_path, const char *answers_path, unsigned int place,
-                       unsigned int launches, CubinRunShape shape, int shaped);
+                       const QryRecord *code, unsigned long long query_key, unsigned int registers,
+                       const QryRecord *cases, const char *answers_path, unsigned int place, unsigned int launches,
+                       CubinRunShape shape, int shaped);
 int cubin_run_verdict_load(const char *name);
 
 #endif

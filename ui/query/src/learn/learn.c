@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn.c: the part passes (khw_learn.c, run_channel.h). A part pass is one live run whose every round goes through the
-// airlock before the part. In the airlock, the carrier, with the part taken out, pops each question's container, and
+// airlock before the part. In the airlock, the carrier, with the part taken out, pops each question's code, and
 // the cross reads them against the vendor's disassembler. The call fixes a round where a count of registers fixes it.
 //
 // `discover` seeds the kernel's own form into the working set the first time. After that, it widens a round of the
@@ -142,12 +142,12 @@ int query_learn_files_add(const QueryLearnErrMsgCtx *args)
     mmgr_line_put(&forms_line, work);
     mmgr_line_put(&forms_line, "/forms.txt");
     mmgr_line_finish(&forms_line);
-    const char *const files[4] = {forms_work, forms, "faulted.txt", "overseer.txt"};
+    const char *const files[3] = {forms_work, forms, "overseer.txt"};
     char crystal[QUERY_PATH_MAX_LEN];
     const int has_crystal = EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx,
                                        .root = context->root, .program = crystal, .capacity = sizeof(crystal));
     return EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = run, .folder = folder,
-                      .files = files, .count = args->lessons ? 4u : 3u, .crystal = has_crystal ? crystal : NULL,
+                      .files = files, .count = args->lessons ? 3u : 2u, .crystal = has_crystal ? crystal : NULL,
                       .err_msg = err_msg);
 }
 

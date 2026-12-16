@@ -85,14 +85,24 @@ static void khw_registers_read(KhwAnswered *form, unsigned int at, const KhwStag
     khw_ladder_registers_read(form, at, stage);
 }
 
-// the forms of `s_staged` from `first` to `staged`, read from the round carried, each as `stage_number` reads it. The
+// The forms of `s_staged` from `first` to `staged`, read from the round carried, each as `stage_number` reads it. The
+// questions of a form start at its place in the round. They end at the place of the next form, or at the end.
+//
+// The call does not read a form with a question that did not reach the part. It marks the form in `unreached` at its
+// place in the list of the pass. Thus the form keeps its phase, and a later stage of the pass does not query it. The
 // return is the count whose phase then reads as classified
 static unsigned int khw_staged_read(KhwStaged *staged_forms, unsigned int first, unsigned int staged,
-                                    unsigned int stage_number)
+                                    unsigned int stage_number, unsigned char *unreached)
 {
     unsigned int classified = 0u;
     for (unsigned int read = first; read < staged; read += 1u)
     {
+        const unsigned int end = ((read + 1u) < staged) ? staged_forms[read + 1u].at : s_pooled;
+        if (!khw_round_reached(staged_forms[read].at, end - staged_forms[read].at))
+        {
+            unreached[staged_forms[read].listed] = 1u;
+            continue;
+        }
         khw_registers_read(staged_forms[read].form, staged_forms[read].at, &staged_forms[read], stage_number);
         classified += (staged_forms[read].form->phase == KHW_PHASE_CLASSIFIED) ? 1u : 0u;
     }
@@ -101,11 +111,35 @@ static unsigned int khw_staged_read(KhwStaged *staged_forms, unsigned int first,
 
 // the questions that a stage queries of `form`, pooled into `staged` where it is not NULL. For the first stage of a
 // frame form, they are two for each field of the form at the probe place. The field goes whole to the register of the
-// index, and to that of the record. Otherwise they are the settings of each run for the stage, with the run set to
-// each. The return is the count
+// index, and to that of the record. A wide product form sets each whole register field of khw_wide_fields to each
+// setting of the stage. Otherwise they are the settings of each
+// run for the stage, with the run set to each. The return is the count
 static unsigned int khw_stage_pooled(const KhwAnswered *form, unsigned int stage, const KhwStaged *staged)
 {
     unsigned int pooled = 0u;
+    if (khw_form_is_wide(form) && !khw_form_is_wide_frame(form))
+    {
+        unsigned int first[KHW_RUNS];
+        unsigned int bits[KHW_RUNS];
+        unsigned int settings[KHW_SETTINGS];
+        const unsigned int fields = khw_wide_fields(form, first, bits);
+        const unsigned int probes = khw_run_settings(form, stage, 0u, settings);
+        for (unsigned int field = 0u; field < fields; field += 1u)
+        {
+            for (unsigned int setting = 0u; setting < probes; setting += 1u)
+            {
+                unsigned long long low = form->low;
+                unsigned long long high = form->high;
+                khw_run_write(&low, &high, first[field], first[field] + bits[field] - 1u, settings[setting]);
+                if (staged != NULL)
+                {
+                    khw_staged_pooled(staged, low, high);
+                }
+                pooled += 1u;
+            }
+        }
+        return pooled;
+    }
     if ((form->frame != (unsigned int)FRAME_RELATION_COUNT) && (stage == 0u))
     {
         unsigned int first[KHW_RUNS];
@@ -296,6 +330,9 @@ static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int coun
 unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
 {
     static KhwStaged s_staged[KHW_FORMS];
+    // each form of the list with a question that did not reach the part, at its place in the list
+    static unsigned char s_unreached[KHW_FORMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_unreached, .bytes = sizeof(s_unreached), .val = 0);
     unsigned int classified = 0u;
     for (unsigned int stage_number = 0u; stage_number < KHW_STAGES; stage_number += 1u)
     {
@@ -305,6 +342,11 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
         {
             KhwStaged *const stage = &s_staged[staged];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
+            stage->listed = at;
+            if (s_unreached[at] != 0u)
+            {
+                continue;
+            }
             // a wide frame form queries nothing in the first stage. Its address comes from the kept form, because a
             // 64-bit access through the index or the record register is not always at a multiple of 8
             if ((stage_number == 0u) && khw_form_is_wide_frame(forms[at]))
@@ -328,7 +370,7 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
             if (!khw_round_room(pooled, stage->count))
             {
                 khw_round_carried();
-                classified += khw_staged_read(s_staged, first, staged, stage_number);
+                classified += khw_staged_read(s_staged, first, staged, stage_number, s_unreached);
                 first = staged;
                 khw_round_emptied();
             }
@@ -342,7 +384,7 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
             {
                 khw_round_carried();
             }
-            classified += khw_staged_read(s_staged, first, staged, stage_number);
+            classified += khw_staged_read(s_staged, first, staged, stage_number, s_unreached);
             khw_round_emptied();
         }
     }

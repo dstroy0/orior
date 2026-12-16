@@ -6,8 +6,9 @@
 //
 // Its cases come from the first suite test_query_pairs.
 //
-// test_query_pairs.c: the pairs' modes: the part's name for the vendor's reader, the modes and their targets, the dry
-// carrier's flags first as the carrier reads them, the kernel passed before the frame and the pairs, and the words read
+// test_query_pairs.c: the pairs' modes. The cases hold the part's name for the vendor's reader, and the modes and their
+// targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
+// pairs. The pairs read their words
 #include "includes/file_defs/kernel_blob/kernel_blob.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/messages/messages.h"

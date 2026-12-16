@@ -12,6 +12,10 @@
 #define RUN_START cli_message("run-pane.start")
 #define RUN_STOP cli_message("run-pane.stop")
 
+// the command IDs that Start and Stop run
+#define RUN_START_COMMAND "job-start"
+#define RUN_STOP_COMMAND "stop"
+
 typedef struct
 {
     const GuiPaneCfg *pane;
@@ -162,15 +166,21 @@ static void run_action(const GuiPaneCfg *args)
             args->pane->keys = 1;
         }
         return;
-    case GUI_RUN_START:
-        if (args->save_all != NULL)
+    case GUI_RUN_START: {
+        // Start runs as the command that starts the chosen job by its id, through the window
+        const char *const chosen[1] = {EMBED_CALL(cli_job_runs_run.chosen, CliJobRunsRunCfg, .root = args->root)};
+        if ((args->command_run != NULL) && (chosen[0][0] != '\0'))
         {
-            args->save_all(args->context);
+            (void)args->command_run(args->context, RUN_START_COMMAND, chosen, 1u);
         }
-        (void)EMBED_CALL(cli_job_runs_run.start, CliJobRunsRunCfg, .root = args->root);
         return;
+    }
     case GUI_RUN_STOP:
-        (void)EMBED_CALL(cli_job_runs_run.stop, CliJobRunsRunCfg, .root = args->root);
+        // Stop runs as the Run menu's Stop, through the window
+        if (args->command_run != NULL)
+        {
+            (void)args->command_run(args->context, RUN_STOP_COMMAND, NULL, 0u);
+        }
         return;
     default:
         return;

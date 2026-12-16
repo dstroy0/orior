@@ -60,8 +60,9 @@ typedef struct
     const CarcerMovableEntry *before;
     const CarcerMovableEntry *after;
 } CliViewEditRetained;
-// A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Last, where
-// the cursor and the anchor were before it and after it
+// A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Then where
+// the cursor and the anchor were before it and after it. Last, where the view held more cursors, the cell of those
+// cursors before the step and then after it, with how many of each, NULL where it held one alone
 typedef struct
 {
     const CarcerMovableEntry *first;
@@ -73,7 +74,28 @@ typedef struct
     CliPosition anchor_before;
     CliPosition cursor_after;
     CliPosition anchor_after;
+    const CarcerMovableEntry *cursors;
+    unsigned int cursors_before;
+    unsigned int cursors_after;
 } CliViewStep;
+// One cursor of a view: its place and its anchor, then the cells it keeps as it moves up and down, and whether it keeps
+// them
+typedef struct
+{
+    CliPosition cursor;
+    CliPosition anchor;
+    unsigned long long goal;
+    int goal_saved;
+} CliViewCursor;
+// The cursors that an edit of the view carries while the view runs one input at each of its cursors: the list, how
+// many, and the edits written in the run. Last, whether the first of them began a step. NULL and 0 where no run is on
+typedef struct
+{
+    CliViewCursor *cursor;
+    unsigned int count;
+    unsigned int edits;
+    int begun;
+} ViewCarried;
 // A fold closed: the line it opens on, displayed, and the last line it hides
 typedef struct
 {
@@ -81,7 +103,7 @@ typedef struct
     unsigned long long last;
 } CliViewFold;
 // The places of a frame's lists from the frame's start: the rows, the folds, the matches and the column offsets. Last,
-// find's query, and the bytes of the rows' text and the closers
+// find's query and replace text, and the bytes of the rows' text and the closers
 typedef struct
 {
     unsigned long long row;
@@ -89,7 +111,9 @@ typedef struct
     unsigned long long match;
     unsigned long long column_offset;
     unsigned long long query;
+    unsigned long long replace;
     unsigned long long bytes;
+    unsigned long long other;
 } ViewFrameLayout;
 
 // A view. It holds the key of its text, and the path of its file, which names its language. Then the whole path the
@@ -156,6 +180,12 @@ typedef struct
     int find_case;
     int find_word;
     int find_stale;
+    // the replace field of find's bar: whether it shows, and its text in a movable cell taken once at
+    // CLI_VIEW_FIND_UNITS units. Then its length and where its cursor is, in units
+    int replace_open;
+    const CarcerMovableEntry *replace_text;
+    unsigned long long replace_length;
+    unsigned long long replace_at;
     const CarcerMovableEntry *match;
     unsigned long long matches;
     long long current;
@@ -168,6 +198,12 @@ typedef struct
     CliPosition anchor;
     unsigned long long goal;
     int goal_saved;
+    // the cursors beside the view's own in the order they came, in a movable cell taken once at CLI_VIEW_CURSORS, and
+    // how many
+    const CarcerMovableEntry *others;
+    unsigned int others_count;
+    // whether Add Next Occurrence seeks whole words with case, as it does after it selected the words at the cursors
+    int occurrences_word;
     // the cells that the cursor stands past its line's end while the cursor may go past the ends, 0 in the text
     unsigned long long past;
     CliPosition grown[CLI_VIEW_GROWN][2];
@@ -209,13 +245,28 @@ typedef struct
     char group[CLI_VIEW_GROUP];
     int folded;
 } CliView;
-// The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how many
+// The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
+// many. Where the view wraps its lines, each row's unit column of its line that it starts at, the cells before that,
+// and the unit column that it ends before. Those three are NULL where it does not
 typedef struct
 {
     unsigned long long *number;
     const char **text;
     unsigned long long count;
+    unsigned long long *from;
+    unsigned long long *skip;
+    unsigned long long *to;
 } CliViewRows;
+// One row of a line that the view wraps: the unit column it starts at, the cells of the line before it, and the unit
+// column it ends before
+typedef struct
+{
+    unsigned long long from;
+    unsigned long long skip;
+    unsigned long long to;
+} ViewWrapRow;
+// the rows that one line wraps to at max. The last of them holds the rest of a line that needs more
+#define CLI_VIEW_WRAP_ROWS 256u
 // A fold of the text that opens on one of a frame's rows: its first line, and the last it hides. Last, whether it
 // shows the line it closes on
 typedef struct
@@ -267,7 +318,7 @@ typedef struct
     int quoted;
 } ViewCellPosition;
 typedef struct ViewPairRead ViewPairRead;
-typedef struct
+typedef struct ViewCtx
 {
     ViewCellPosition *position;
     const char *key;
@@ -310,6 +361,7 @@ typedef struct
     unsigned long long from_u64;
     unsigned long long to_u64;
     int forward;
+    int replace;
     int mod;
     int shift;
     int alt;
@@ -394,6 +446,10 @@ typedef struct
     unsigned int states;
     unsigned long long reach;
     unsigned long long *capacity_pointer;
+    ViewWrapRow *wrap_out;
+    int (*run)(const struct ViewCtx *args);
+    CliViewCursor *cursors;
+    const CliDocNeedle *needle;
 } ViewCtx;
 // The matches as a search finds them, in a temporary cell of the max. Each is a line, a from and a to column, and then
 // how many
@@ -414,8 +470,10 @@ extern const CarcerMovableEntry *g_views;
 extern int g_view_sticky;
 extern int g_view_past_ends;
 extern int g_view_comments_hidden;
+extern int g_view_word_wrap;
 extern const CliViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
+extern ViewCarried g_view_carried;
 
 // The calls that one file makes into another. The file that defines each one describes it
 void cli_view_run(void (*run)(void *context), void *context);
@@ -442,6 +500,13 @@ unsigned int view_tab(const ViewCtx *args);
 unsigned long long view_column_width(const ViewCtx *args);
 unsigned long long view_cell_get(const ViewCtx *args);
 unsigned long long view_col_at(const ViewCtx *args);
+// Whether the view `view` wraps its lines: Word Wrap is on, the view knows its columns, and its text is not paged.
+// Then the rows that the line `line` wraps to, into `wrap_out`, CLI_VIEW_WRAP_ROWS of them at max. A row ends after the
+// last blank that fits it, else before the first unit that does not fit. Where the view does not wrap, the one row is
+// the whole line. Returns how many, 1 at the least. Then the place among them of the row that holds the column `col`
+int view_wrapping(const ViewCtx *args);
+unsigned int view_wrap(const ViewCtx *args);
+unsigned int view_wrap_row_of(const ViewCtx *args);
 void view_column_width_update(const ViewCtx *args);
 void view_column_measure_all(const ViewCtx *args);
 const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args);
@@ -465,9 +530,21 @@ void view_query_append(const ViewCtx *args);
 unsigned short *view_query_copy(const ViewCtx *args);
 unsigned long long (*view_matches_copy(const ViewCtx *args))[3];
 void view_search(const ViewCtx *args);
+// The places of the needle `needle` in the text of the view `view_read` into `found`, a paged text's through the
+// pages, CLI_VIEW_MATCHES at max. Returns 1, or 0 where no cell is there for the search
+int view_matches_find(const ViewCtx *args);
+// The find command `name`: find opens the bar, or gives it the keys where it is open. Replace opens the bar with its
+// replace field. Next Match and Previous Match seek the query again, or open the bar where it has no query. Replace One
+// puts the replace text over the current match, where the selection is that match, and seeks the next. Replace All
+// puts it over every match as one step. Each returns 1, or 0 with why in `err_msg` where an edit fails. Then a key that
+// find's open bar takes: 1 where it was find's
+int view_find_run(const ViewCtx *args);
 int view_find_key(const ViewCtx *args);
 int view_fold(const ViewCtx *args);
 int view_unfolded(const ViewCtx *args);
+// Fold All closes every fold of the text, and Unfold All opens every closed fold (view_lines.c)
+int view_folds_all(const ViewCtx *args);
+void view_folds_none(const ViewCtx *args);
 unsigned long long view_span_bytes(const ViewCtx *args);
 CliPosition view_position_end(const ViewCtx *args);
 CliViewEdit *view_edit_cell(const ViewCtx *args);
@@ -500,5 +577,37 @@ int view_input_taken(const ViewCtx *args);
 int view_pair(const ViewCtx *args);
 void view_pair_answers_taken(void);
 int view_word_span(const ViewCtx *args);
+// The cursors of a view (view_cursors.c). First, the cursors of the run, or those beside the view's own, moved through
+// the edit `made_read`. Then the input `input` run by `run` at each cursor: 1, or 0 with why given where it fails.
+// Then the cursors that overlap made one. Then the cursors beside the view's own let go.
+//
+// Then a cursor added a line up from each cursor, or where `forward` a line down. Then the next place of the
+// selection's text added as a selection, and every place of it selected. Each returns 1, or 0 with why given. Then a
+// press with Alt at `place`: it adds a cursor there, or takes out the cursor there. It returns 1, or 0 where no cell is
+// there.
+//
+// Then the cursors of the step's cell `entry` put back: those before the step, or where `after` those after it. Last,
+// the cursors beside the view's own on the lines from `first` to `last`, written into `frame` where it is not NULL.
+// It returns how many
+void view_cursors_carry(const ViewCtx *args);
+int view_cursors_each(const ViewCtx *args);
+void view_cursors_merged(const ViewCtx *args);
+void view_cursors_none(const ViewCtx *args);
+int view_cursors_add(const ViewCtx *args);
+int view_occurrence_next(const ViewCtx *args);
+int view_occurrences_all(const ViewCtx *args);
+// The `length` bytes of `text` put over each match of find, the last first, as one step. The cursors go with the
+// edits. Returns 1, or 0 with why in `err_msg` where an edit or a cell fails
+int view_matches_replace(const ViewCtx *args);
+int view_cursor_pointed(const ViewCtx *args);
+// The cursor number `at_u32` put with its anchor at `anchor` and its place at `cursor`, each no further than the text.
+// Cursor 0 is the view's own. A number one past the last adds a cursor. Returns 1, or 0 where the number is past that
+int view_cursor_placed(const ViewCtx *args);
+// The cursors of the view `view` copied into a temporary cell in the order that view_cursors_each runs them, the order
+// of the starts of their selections. There are as many as its others and its own. Returns the cell, or NULL where no
+// cell is there. The caller gives it back
+CliViewCursor *view_cursors_ordered(const ViewCtx *args);
+void view_cursors_step_put(const ViewCtx *args);
+unsigned int view_cursors_frame(const ViewCtx *args);
 
 #endif

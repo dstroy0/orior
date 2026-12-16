@@ -157,12 +157,18 @@ const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args);
 // opened new or on the chosen one, or the schema read again. Or a run stopped, or the transaction committed or rolled
 // back
 void cli_db_pane_action(const CliDbPaneHeadCfg *args);
+// the catalog's ID of the command that the action `which` runs, empty where it runs none. The next connection is
+// db-choose with no word
+const char *cli_db_pane_action_command(const CliDbPaneHeadCfg *args);
+// the action whose command the catalog names `name`, or 0 where `name` names no action
+unsigned int cli_db_pane_action_named(const CliDbPaneHeadCfg *args);
 struct CliDbPaneHeadCfg
 {
     unsigned int which;
     unsigned long long *length_out;
     int *enabled_out;
     const char *root;
+    const char *name;
 };
 
 typedef struct
@@ -170,12 +176,16 @@ typedef struct
     unsigned int (*head_rows)(const CliDbPaneHeadCfg *args);
     const char *(*head_tool)(const CliDbPaneHeadCfg *args);
     void (*action)(const CliDbPaneHeadCfg *args);
+    const char *(*action_command)(const CliDbPaneHeadCfg *args);
+    unsigned int (*action_named)(const CliDbPaneHeadCfg *args);
 } CliDbPaneHeadNs;
-EMBED_TABLE_LAYOUT(CliDbPaneHeadNs, head_rows, head_tool, action);
+EMBED_TABLE_LAYOUT(CliDbPaneHeadNs, head_rows, head_tool, action, action_command, action_named);
 EMBED_TABLE_STORAGE CliDbPaneHeadNs cli_db_pane_head EMBED_UNUSED = {
     .head_rows = cli_db_pane_head_rows,
     .head_tool = cli_db_pane_head_tool,
     .action = cli_db_pane_action,
+    .action_command = cli_db_pane_action_command,
+    .action_named = cli_db_pane_action_named,
 };
 
 // the row `at` pressed, on its button `choice` where it has buttons, for the tree at `root`: 1 where the pane takes the
@@ -187,7 +197,7 @@ int cli_db_pane_press(const CliDbPaneTreeCfg *args);
 // foreign table. The pane's own menu holds the connections to choose among
 int cli_db_pane_menu(const CliDbPaneTreeCfg *args);
 // the command `name` with its `count` `words` run for the tree at `root`: 1 where it is the pane's. The commands are
-// db-choose, db-copy-name, db-first-rows and db-read-again
+// db-choose, db-copy-name, db-first-rows and db-read-again, and the head's actions by their commands
 int cli_db_pane_command(const CliDbPaneTreeCfg *args);
 struct CliDbPaneTreeCfg
 {

@@ -59,6 +59,7 @@ typedef struct
     unsigned int *mods;
     unsigned long long *rest;
     int by_command;
+    int by_first;
 } CommandsCtx;
 
 // The state that more than one of the commands files reads. The file that defines each one describes it

@@ -5,13 +5,22 @@
 // head of three rows and its rows.
 //
 // The failed item draws its dot in the error's color, and the other in signal. The head's choices put a panel on
-// display, and a hit on the tabs' row or the actions' row finds its part. A press on a row of no command sends nothing.
+// display, and a hit on the tabs' row or the actions' row finds its part. Open View by its ID shows the panel of its
+// number. A press on a row of no command sends nothing.
 // A press on a field gives the pane the keys, text typed goes into the field, and Escape lets the keys go. The panels'
 // end leaves none
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/scripts/scripts.h"
 #include "../../../../../ui/gui/src/plugin_panels.h"
 #include "../cli/cli_check.h"
+
+// the command `name` that the pane hands to the window with its word, run as the window runs a Plugins command
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    return EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = name,
+                      .text = (count != 0u) ? words[0] : NULL);
+}
 
 // a part of `label` and `command`
 static CliScriptsPanelPart part_made(const char *label, const char *command)
@@ -132,17 +141,28 @@ int program_main(int word_count, char **words)
                         .x = frame.terminal.x + half + 20,
                         .y = head_y + (2 * GUI_PANE_CHOICE)) == GUI_PLUGIN_PANELS_ACTION),
         "the second tab is hit on the tabs' row and the action on the actions' row");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = one_hit);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = one_hit,
+               .command_run = command_ran);
     cli_check((cli_scripts_panels_displayed() == 0u) &&
                   (table->head(&(GuiPaneCfg){.table = table}) == GUI_PANE_CHOICE) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "the first choice puts the first panel on display, of no tabs, actions or rows");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_PLUGIN_PANELS_CHOOSE + 1u);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_PLUGIN_PANELS_CHOOSE + 1u,
+               .command_run = command_ran);
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check((cli_scripts_panels_displayed() == 1u) &&
                   !EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
                   !EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 0u, .source = CLI_SCRIPTS_PRESS_ROW),
               "a press on a row of no command sends nothing and opens nothing");
+    cli_check(EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "0") &&
+                  (cli_scripts_panels_displayed() == 0u) &&
+                  EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "x") &&
+                  (cli_scripts_panels_displayed() == 0u) &&
+                  EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "open-view", .text = "1") &&
+                  (cli_scripts_panels_displayed() == 1u) &&
+                  !EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = "save", .text = "0"),
+              "Open View by its ID shows the panel of its number, a word not a number shows none other, and no other "
+              "ID is a Plugins command");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
 

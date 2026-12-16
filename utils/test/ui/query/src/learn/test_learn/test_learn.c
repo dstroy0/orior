@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_query_learn.
 //
-// test_query_learn.c: the learn's passes and the measuring stick: files are passed with forward slashes, the carrier's
-// words, the steps' words are read, the part's files are beside the bridge, paths given to the vendor are native on
-// Windows and on Linux, and the stick is compiled again only where its text changed
+// test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
+// carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
+// vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/learn_internal.h"
 #include "ui/query/src/query_internal.h"
@@ -28,7 +28,7 @@ static QueryLearnStep s_step;
 
 static char s_error[512];
 
-// the step's `count` words read into s_step: 1, or 0 where they are refused
+// the step's `count` words read into s_step: 1, or 0 where the step's read refuses them
 static int step_read(const char *const *words, unsigned int count)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
@@ -372,23 +372,24 @@ static int files_added(int lessons)
                       .context = &s_context, .run_out = &s_run, .lessons = lessons);
 }
 
-void test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer(void)
+void test_a_pass_carries_its_forms_and_with_its_lessons_the_overseer(void)
 {
     char expected[3 * QUERY_PATH_MAX_LEN];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms_work.txt ");
     mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms.txt faulted.txt");
+    mmgr_line_put(&line, "/" QUERY_LEARN_WORK "/forms.txt");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(files_added(0));
-    TEST_ASSERT_EQUAL_UINT(3u, s_carried_count);
+    TEST_ASSERT_EQUAL_UINT(2u, s_carried_count);
     TEST_ASSERT_EQUAL_STRING(expected, s_carried);
     TEST_ASSERT_TRUE(called_any(" with-crystal relay"));
     s_crystal = 0;
     TEST_ASSERT_TRUE(files_added(1));
-    TEST_ASSERT_EQUAL_UINT(4u, s_carried_count);
-    CLI_TEST_ASSERT_CONTAINS(" faulted.txt overseer.txt", s_carried);
+    TEST_ASSERT_EQUAL_UINT(3u, s_carried_count);
+    CLI_TEST_ASSERT_CONTAINS("/forms.txt overseer.txt", s_carried);
+    CLI_TEST_ASSERT_NOT_CONTAINS("faulted", s_carried);
     TEST_ASSERT_TRUE(called_any(" no-crystal relay"));
     s_refused = "relay";
     TEST_ASSERT_FALSE(files_added(1));

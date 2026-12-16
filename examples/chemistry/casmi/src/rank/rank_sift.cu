@@ -4546,7 +4546,9 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     platform_device_mark_ended(&pairs_out);
     platform_device_mark_ended(&streamed_done);
     platform_device_mark_ended(&carried);
-    ok = ok && (!pinned_taken || platform_device_host_unpinned(pinned));
+    // the pin goes also where a step after it failed, as the cell goes back to the pool below
+    const int unpinned = !pinned_taken || platform_device_host_unpinned(pinned);
+    ok = ok && unpinned;
 
     // Each query's scores sorted by structure, the highest first in a structure, and its row: the RANK_SIFT_NEIGHBORS
     // runs of the highest order. Each candidate's run holds each spectrum of its structure that holds a query peak

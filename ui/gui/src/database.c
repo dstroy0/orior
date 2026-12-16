@@ -114,9 +114,14 @@ static unsigned int database_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
+// an action of the head runs its command through the window, which runs every command
 static void database_action(const GuiPaneCfg *args)
 {
-    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = args->which, .root = args->root);
+    const char *const command = EMBED_CALL(cli_db_pane_head.action_command, CliDbPaneHeadCfg, .which = args->which);
+    if ((command[0] != '\0') && (args->command_run != NULL))
+    {
+        (void)args->command_run(args->context, command, NULL, 0u);
+    }
 }
 
 // The buttons of `row` from the left of `rect`, each its label's width with its padding. Where `which` is a button's

@@ -900,7 +900,10 @@ void cli_profile_pane_stop(const CliProfilePaneCfg *args)
     }
     if (was)
     {
-        EMBED_CALL(profile_status_set, ProfilePaneCtx, .text = "Stopped", .length = 7ULL, .failed = 0);
+        EMBED_CALL(profile_status_set, ProfilePaneCtx, .text = cli_message("profile-pane.stopped"),
+                   .length = cellul.len(
+                       &(CatenaFinitaCfg){.src = cli_message("profile-pane.stopped"), .cap = CLI_ERR_MSG_MAX_LEN}),
+                   .failed = 0);
     }
 }
 

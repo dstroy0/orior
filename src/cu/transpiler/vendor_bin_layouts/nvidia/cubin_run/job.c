@@ -27,9 +27,10 @@ static const unsigned char s_job_name[] = "cubin_run";
 // the job of the process, NULL before its first question and after the release
 static TesseraClient *s_job;
 
-// the note of a job that the daemon did not admit. A refusal gives the bytes that the job needs and the room that
-// the device can give it
-static void cubin_run_job_noted(const TesseraTicket *ticket)
+// The note of a job that the daemon did not admit. A refusal gives the bytes that the job needs and the room that the
+// device can give it. A job over its budget gives the peak of its signum, and whether its grace ended. Any other
+// failure gives the type of the error, its module and its line, and the time that the submit waited
+static void cubin_run_job_noted(const TesseraTicket *ticket, const EngineError *error)
 {
     EngineNote engine_note;
     engine_note_begun(&engine_note);
@@ -40,9 +41,25 @@ static void cubin_run_job_noted(const TesseraTicket *ticket)
         mmgr_line_put(&engine_note.line, " bytes, and the device can give ");
         mmgr_line_decimal(&engine_note.line, ticket->room, 1u);
     }
+    else if (ticket->over_budget != 0u)
+    {
+        mmgr_line_put(&engine_note.line, "the tessera daemon held the job over the peak of its signum, ");
+        mmgr_line_decimal(&engine_note.line, ticket->last_peak, 1u);
+        mmgr_line_put(&engine_note.line, (ticket->lost != 0u) ? " bytes, and its grace ended" : " bytes");
+    }
     else
     {
-        mmgr_line_put(&engine_note.line, "the tessera daemon did not admit the job");
+        mmgr_line_put(&engine_note.line, "the tessera daemon did not admit the job: error ");
+        mmgr_line_decimal(&engine_note.line, (unsigned long long)error->type, 0u);
+        mmgr_line_put(&engine_note.line, " of module ");
+        mmgr_line_decimal(&engine_note.line, (unsigned long long)error->module, 0u);
+        mmgr_line_put(&engine_note.line, " at line ");
+        mmgr_line_decimal(&engine_note.line, (unsigned long long)error->site, 0u);
+        mmgr_line_put(&engine_note.line, ", status ");
+        mmgr_line_decimal_signed(&engine_note.line, (int64_t)error->status);
+        mmgr_line_put(&engine_note.line, ", after ");
+        mmgr_line_decimal(&engine_note.line, ticket->waited, 1u);
+        mmgr_line_put(&engine_note.line, " us");
     }
     mmgr_line_ch(&engine_note.line, '\n');
     engine_note_written(&engine_note);
@@ -65,7 +82,7 @@ int cubin_run_job_admitted(void)
                                             submit.signum.bytes, ENGINE_SIGNUM_BYTES,     &error};
     if (!platform_device_identity_read(&identity) || (obsignatio_signum(&signum) != 0L))
     {
-        cubin_run_job_noted(&ticket);
+        cubin_run_job_noted(&ticket, &error);
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = identity.uuid, .bytes = TESSERA_DEVICE_BYTES);
@@ -94,7 +111,7 @@ int cubin_run_job_admitted(void)
         {
             (void)tessera_job_release(client, &ticket, &error);
         }
-        cubin_run_job_noted(&ticket);
+        cubin_run_job_noted(&ticket, &error);
         return 0;
     }
     s_job = client;

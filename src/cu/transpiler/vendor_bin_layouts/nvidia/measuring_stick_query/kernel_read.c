@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// slot.c: what the query reads of one kernel of the stick. Whether the vendor read an illegal instruction, and each
-// register that the lines of the kernel reach and write. Also the code of the container, and the distinct readings of a
-// run, each once.
+// kernel_read.c: what the query reads of one kernel of the stick. Whether the vendor read an illegal instruction, and
+// each register that the lines of the kernel reach and write. Also the code of the container, and the distinct readings
+// of a run, each once.
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -225,48 +225,6 @@ int msq_memory(const char *body)
     {
         if ((at == 0u) || ((operands[at - 1u] != ']') && (operands[at - 1u] != 'c') && (operands[at - 1u] != 'C')))
         {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// the first executable section of the container `bytes`, its code: 1, or 0 where it is no ELF or contains none
-int msq_container_code(const MsqBytes *container, MsqBytes *code)
-{
-    const unsigned char *const data = container->bytes;
-    const unsigned long long size = container->size;
-    if ((size < 0x40ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = data,
-                                        .other = "\x7f"
-                                                 "ELF",
-                                        .bytes = 4u) != 0))
-    {
-        return 0;
-    }
-    unsigned long long section_offset = 0ULL;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &section_offset, .src = data + 0x28u, .bytes = 8u);
-    unsigned short entry_size = 0u;
-    unsigned short entries = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entry_size, .src = data + 0x3Au, .bytes = 2u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &entries, .src = data + 0x3Cu, .bytes = 2u);
-    for (unsigned int index = 0u; index < entries; index += 1u)
-    {
-        const unsigned long long header = section_offset + ((unsigned long long)index * entry_size);
-        if ((header + 0x28ULL) > size)
-        {
-            return 0;
-        }
-        unsigned long long flags = 0ULL;
-        unsigned long long offset = 0ULL;
-        unsigned long long length = 0ULL;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &flags, .src = data + header + 0x08u, .bytes = 8u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &offset, .src = data + header + 0x18u, .bytes = 8u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &length, .src = data + header + 0x20u, .bytes = 8u);
-        if (((flags & MSQ_EXECUTABLE) != 0ULL) && (length != 0ULL))
-        {
-            // the section as far as the container contains it
-            code->bytes = data + ((offset < size) ? offset : size);
-            code->size = (offset < size) ? (((offset + length) <= size) ? length : (size - offset)) : 0ULL;
             return 1;
         }
     }

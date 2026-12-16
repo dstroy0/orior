@@ -119,7 +119,7 @@ int khw_form_queried(unsigned long long low, unsigned long long high)
 // the bits that the number of a register takes. They come from the last register that, as the part answers, the code
 // of a question can name. The register walk stores it in the .ksc at `ksc` as `run answers <last> register last`
 // (orior_klq_identity). The return is the bits of that number, or 0 where the part did not answer it
-static unsigned int khw_register_bits(const char *ksc)
+unsigned int khw_register_bits(const char *ksc)
 {
     static KscFile s_file;
     static KscRow s_row;

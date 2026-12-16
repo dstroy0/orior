@@ -18,11 +18,10 @@
 #include "db_pane_internal.h"
 #include "embed_types.h"
 
-// the max bytes of the connections' list, and the sentences of the pane with no connection and of one not connected.
-// Also the open mark, and the buttons of the ask before a guarded statement
+// the max bytes of the connections' list, and the sentence of the pane with no connection. Also the open mark, and the
+// buttons of the ask before a guarded statement
 #define PANE_LIST (1ULL << 18u)
 #define PANE_NONE_CHOSEN cli_message("db-pane.no-connection")
-#define PANE_NOT_CONNECTED " is not connected: Connect reads its schema."
 #define PANE_OPEN_MARK " \xE2\x97\x8F"
 
 static const char *const s_run_choices[2] = {"db-pane.run", "db-pane.cancel"};
@@ -274,7 +273,7 @@ unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args)
 static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
-    char words[CLI_NAME_MAX_LEN + sizeof(PANE_NOT_CONNECTED)];
+    char words[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {words, sizeof(words), 0ULL};
     const char *text = args->text;
     if (text == NULL)
@@ -300,8 +299,11 @@ static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
                                     .offset = CLI_DB_PANE_CONNECTION_AT(pane->chosen),
                                     .dst = &connection,
                                     .bytes = sizeof(CliDbConnection)});
-            (void)mmgr_line_put(&line, connection.name);
-            (void)mmgr_line_put(&line, PANE_NOT_CONNECTED);
+            cli_message_put(&(CliMessageCfg){.id = "db-pane.not-connected",
+                                             .out = &line,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){connection.name},
+                                             .count = 1u});
             (void)mmgr_line_finish(&line);
             text = words;
         }

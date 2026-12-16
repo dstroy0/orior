@@ -86,7 +86,7 @@ BLOCKED = {
     "open-remote": "it reaches another machine",
     "profile-remote": "it reaches another machine",
     "attach-address": "it reaches another machine",
-    "report": "it files a report on the bug tracker",
+    "report-issue": "it files a report on the bug tracker",
     "dev-container": "it starts a container",
     "clone": "it fetches a repository over the network",
     "container-run": "it runs a command in a container",

@@ -8,13 +8,14 @@
 // answers: the rows in view with their runs, and the folds among them. Also the cursor, the anchor, and the bracket
 // pair at the cursor.
 //
-// Keys go by the window's names, `Mod+Shift+Left` and the rest, and move, select and edit as the window's editor does.
-// `Mod+Shift+[` and `Mod+Shift+]` close and open the fold at the cursor's line. The language's pairs and quotes close
-// themselves as typed, and a line breaks a step deeper after an opener, as its plugin names them.
+// Keys go by the window's names, `Mod+Shift+Left` and the rest, and move, select and type as the window's editor does.
+// A command of the catalog comes by its id, as `undo` or `fold`, and never by its keys. The language's pairs and quotes
+// close themselves as typed, and a line breaks a step deeper after an opener, as its plugin names them.
 //
-// Find is the view's too. `Mod+F` opens its bar and takes the keys as its query, and `Enter` and `Shift+Enter` select
-// the next match and the one before. `F3` seeks the query again. `Alt+C`, `Alt+W` and `Alt+R` turn its case, whole
-// words and pattern on and off, and `Escape` closes it. A view shows a text read whole or paged (view.c).
+// Find is the view's too. `find` opens its bar and gives it the keys as its query, and `Enter` and `Shift+Enter` select
+// the next match and the one before. `next-match` and `previous-match` seek the query again. `Alt+C`, `Alt+W` and
+// `Alt+R` turn its case, whole words and pattern on and off, and `Escape` closes it. A view shows a text read whole or
+// paged (view.c).
 #ifndef VIEW_H
 #define VIEW_H
 #include "../command_line/rings.h"
@@ -64,6 +65,11 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 #define CLI_VIEW_COLUMN 9u
 // `length` bytes of `text` written over the span from `from` to `to`, in lines and UTF-16 units, as one step
 #define CLI_VIEW_REPLACE 10u
+// The cursor number `row` put with its anchor at `from` and its place at `to`, in lines and UTF-16 units. Cursor 0 is
+// the view's own, and the others follow in the order they came. A number one past the last adds a cursor
+#define CLI_VIEW_CURSOR 11u
+// The cursors a view holds beside its own at max, as many as VS Code's editor.multiCursorLimit gives
+#define CLI_VIEW_CURSORS 10000u
 // The rows a frame holds past the rows the view shows whole. A window that scrolls by pixels shows a part of a row at
 // its top and its foot. Its rows thus run up to two past the whole ones
 #define CLI_VIEW_ROWS_PAST 2u
@@ -82,7 +88,8 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 // the view's top, its column in cells, its count of presses in a row, and Shift. Then a
 // scroll's top line, and the furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last
 // line alone bounds it. Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles
-// the fold at its row. Last, a wheel's rows, positive down the text from the top
+// the fold at its row. Then a wheel's rows, positive down the text from the top. Last, whether Alt is down with a
+// press, which adds a cursor at it
 #define CLI_VIEW_WHEEL_UNBOUND (~0ULL)
 typedef struct
 {
@@ -102,15 +109,19 @@ typedef struct
     long long wheel_rows;
     CliPosition from;
     CliPosition to;
+    int alt;
 } CliViewInput;
 
-// A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Last, its
-// length, cut at the view's columns
+// A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its
+// length, cut at the view's columns. Last, where the view wraps its lines, the unit column of the line that the row
+// starts at and the cells of the line before it. Both are 0 for the first row of a line
 typedef struct
 {
     unsigned long long number;
     unsigned long long text;
     unsigned long long length;
+    unsigned long long from;
+    unsigned long long skip;
 } CliViewFrameRow;
 
 // A fold that opens on a row: that line, the last it hides, and whether it shows the line it closes on. Then whether
@@ -126,9 +137,22 @@ typedef struct
     unsigned long long closer_length;
 } CliViewFrameFold;
 
-// Find as a frame shows it: whether its bar is open and the keys are its own. Then its query, `query_length` bytes,
-// and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole words. Last, how many
-// matches there are and the current one, -1 for none
+// A cursor of the view beside its own, as a frame shows it: its place and its anchor
+typedef struct
+{
+    CliPosition cursor;
+    CliPosition anchor;
+} CliViewFrameCursor;
+
+// The field of find's bar that has the keys: none, the query, or the replace text
+#define CLI_VIEW_FIND_NONE 0
+#define CLI_VIEW_FIND_QUERY 1
+#define CLI_VIEW_FIND_REPLACE 2
+
+// Find as a frame shows it: whether its bar is open, and the field of the bar that has the keys. Then its query,
+// `query_length` bytes, and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole
+// words. Then how many matches there are and the current one, -1 for none. Last, whether the replace field shows, its
+// text, `replace_length` bytes, and where its cursor is in it, in units
 typedef struct
 {
     int open;
@@ -141,6 +165,10 @@ typedef struct
     unsigned long long count;
     long long current;
     char *query;
+    int replace_open;
+    unsigned long long replace_length;
+    unsigned long long replace_at;
+    char *replace;
 } CliViewFind;
 
 // A view's frame: every count and pointer the window draws from, which stays as it is once read. The rows are the
@@ -152,6 +180,10 @@ typedef struct
 // column. Each row holds its line from its start through the view's last column. Thus every column stays the file's
 // own, and the window draws the row moved left by `left` cells. `widest` is the max cells of any line the view showed,
 // the grid's width as the view knows it.
+//
+// Where the view wraps its lines, `left` is 0 and a line takes a row for each part of it that fits the view's columns.
+// Each of those rows holds its line from its start through the row's last unit. The window draws it moved left by the
+// row's `skip` cells.
 //
 // After the `count` rows on display come `stickies` sticky rows, the head lines of the regions the first line under
 // them is inside, outermost first. Each has its text and runs as the rows on display have theirs. The window pins them
@@ -166,7 +198,10 @@ typedef struct
 // A column's width is the max width of its fields, or the width a CLI_VIEW_COLUMN input set. A file that is not a
 // table has `table` 0 and a column count of 0. `colors_serial` is the text's colors serial, read before the rows'
 // runs. A frame with the same serial as an earlier one has the same colors. `cursor_past` is the cells that the cursor
-// stands past its line's end, 0 where it stands in the text
+// stands past its line's end, 0 where it stands in the text.
+//
+// `others` is how many cursors of the view beside its own have a selection or a place on the frame's rows, and
+// `other` lists them
 typedef struct
 {
     unsigned int colors_serial;
@@ -192,6 +227,8 @@ typedef struct
     unsigned int table;
     unsigned int table_quote;
     unsigned int column_count;
+    unsigned int others;
+    CliViewFrameCursor *other;
     CliViewFrameRow *row;
     CliViewFrameFold *fold;
     unsigned long long (*match)[3];
@@ -348,6 +385,10 @@ void cli_view_past_ends_set(const CliViewAtCfg *args);
 // line of a comment and blanks alone leaves the view, as the lines of a closed fold do. The cursor's line stays
 int cli_view_comments_hidden(void);
 void cli_view_comments_hidden_set(const CliViewAtCfg *args);
+// Whether Word Wrap is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a line
+// wider than the view's columns takes more than one row, and the view does not slide across. A paged text does not wrap
+int cli_view_word_wrap(void);
+void cli_view_word_wrap_set(const CliViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
 unsigned long long cli_view_fill(void);
 void cli_view_fill_set(const CliViewAtCfg *args);

@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_query_learn.
 //
-// test_query_learn.c: the learn's passes and the measuring stick: files are passed with forward slashes, the carrier's
-// words, the steps' words are read, the part's files are beside the bridge, paths given to the vendor are native on
-// Windows and on Linux, and the stick is compiled again only where its text changed
+// test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
+// carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
+// vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
@@ -204,6 +204,7 @@ void test_the_parts_files_are_adjacent_the_bridge(void)
     EMBED_CALL(query_loops_root.files_get, QueryLoopsRootCfg, .root = "T", .part = "sm_86", .files = &s_files);
     TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.khw", s_files.machine);
     TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.kqr", s_files.record);
+    TEST_ASSERT_EQUAL_STRING("T/" QUERY_TABLE "/sm_86.faulted.txt", s_files.faulted);
     TEST_ASSERT_EQUAL_STRING("T/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_nvidia.tsv", s_files.fields);
 }
 
@@ -211,18 +212,20 @@ void test_the_transports_words_with_the_lessons(void)
 {
     EMBED_CALL(query_loops_words_words_transport.transport_words, QueryLoopsWordsWordsTransportCfg,
                .words_words_pointer = &s_words, .transport = "C", .cross = "X", .nvdisasm = "N", .machine = "M",
-               .layout = "L", .lessons = 1);
-    TEST_ASSERT_EQUAL_STRING("C --gated gated.txt --lessons overseer.txt M L --pop C --dry --full --lessons "
-                             "overseer.txt M L --cross X N SM86 airlock.md gated.txt",
-                             words_joined());
+               .layout = "L", .faulted = "F", .lessons = 1);
+    TEST_ASSERT_EQUAL_STRING(
+        "C --faulted F --gated gated.txt --lessons overseer.txt M L --pop C --dry --diff-output-against-vendor "
+        "--faulted F --lessons overseer.txt M L --cross X N SM86 airlock.md gated.txt",
+        words_joined());
 }
 
 void test_the_transports_words_without_the_lessons(void)
 {
     EMBED_CALL(query_loops_words_words_transport.transport_words, QueryLoopsWordsWordsTransportCfg,
                .words_words_pointer = &s_words, .transport = "C", .cross = "X", .nvdisasm = "N", .machine = "M",
-               .layout = "L", .lessons = 0);
-    TEST_ASSERT_EQUAL_STRING("C --gated gated.txt M L --pop C --dry --full M L --cross X N SM86 airlock.md gated.txt",
+               .layout = "L", .faulted = "F", .lessons = 0);
+    TEST_ASSERT_EQUAL_STRING("C --faulted F --gated gated.txt M L --pop C --dry --diff-output-against-vendor "
+                             "--faulted F M L --cross X N SM86 airlock.md gated.txt",
                              words_joined());
 }
 

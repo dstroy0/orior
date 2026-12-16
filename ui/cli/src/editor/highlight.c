@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight.c: a grammar read from its JSON into a work state, its patterns, tokens, states and words
 #include "../messages/messages.h"
+#include "../text/sort.h"
 #include "../text/text.h"
 #include "highlight_internal.h"
 
@@ -548,6 +549,58 @@ static void cli_on_expand(const HighlightCtx *args)
     }
 }
 
+// A word of a list as the sort reads it: its text, and the place of its text in the grammar's texts
+typedef struct
+{
+    const char *text;
+    unsigned int place;
+} CliHighlightWord;
+
+// two words in the order of their texts
+static int cli_word_order(const void *one, const void *other)
+{
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliHighlightWord *)one)->text,
+                      .other_pointer = ((const CliHighlightWord *)other)->text);
+}
+
+// The words of `list`, in the order the JSON gives them, put in the order of their texts once. The sort uses a cell
+// of the call, and the copy back keeps each word once. 1, or 0 where the cells cannot meet it
+EMBED_INLINE int cli_words_sorted(const HighlightCtx *args)
+{
+    CliHighlightList *const list = &args->grammar->words[args->value];
+    const unsigned long long bytes = (unsigned long long)list->count * sizeof(CliHighlightWord);
+    if (bytes == 0ULL)
+    {
+        return 1;
+    }
+    CliHighlightWord *const words = g_platform_guard->temporary_buf_alloc(bytes, g_cli_grammars_owner);
+    if (words == NULL)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < list->count; at += 1u)
+    {
+        words[at].place = args->grammar->word_text[list->first + at];
+        words[at].text = args->grammar->text + words[at].place;
+    }
+    EMBED_CALL(cli_sort, CliSortCfg, .base = words, .count = list->count, .size = sizeof(words[0]),
+               .order = cli_word_order);
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; at < list->count; at += 1u)
+    {
+        if ((kept == 0u) || (cli_word_order(&words[kept - 1u], &words[at]) != 0))
+        {
+            words[kept] = words[at];
+            args->grammar->word_text[list->first + kept] = words[at].place;
+            kept += 1u;
+        }
+    }
+    args->grammar->word_count -= list->count - kept;
+    list->count = kept;
+    g_platform_guard->buf_release(words, g_cli_grammars_owner);
+    return 1;
+}
+
 // the words of each member of the grammar that is a list, each once, lower case where the grammar ignores case. They go
 // in order, for a search by halves to find a word
 EMBED_INLINE void cli_words_read(const HighlightCtx *args)
@@ -576,30 +629,15 @@ EMBED_INLINE void cli_words_read(const HighlightCtx *args)
             {
                 continue;
             }
-            const unsigned int text =
+            args->grammar->word_text[list->first + list->count] =
                 EMBED_CALL(cli_text, HighlightCtx, .reading = args->reading, .grammar = args->grammar,
                            .text = word_text, .length = length, .lower = args->grammar->ignore_case);
-            // put in its place among the list's words, none twice
-            unsigned int place = list->count;
-            int order = 1;
-            while ((place > 0u) && (order > 0))
-            {
-                order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
-                                   .one = args->grammar->text + args->grammar->word_text[list->first + place - 1u],
-                                   .other_pointer = args->grammar->text + text);
-                place -= (order > 0) ? 1u : 0u;
-            }
-            if (order == 0)
-            {
-                continue;
-            }
-            for (unsigned int at = list->count; at > place; at -= 1u)
-            {
-                args->grammar->word_text[list->first + at] = args->grammar->word_text[list->first + at - 1u];
-            }
-            args->grammar->word_text[list->first + place] = text;
             list->count += 1u;
             args->grammar->word_count += 1u;
+        }
+        if (!EMBED_CALL(cli_words_sorted, HighlightCtx, .grammar = args->grammar, .value = args->grammar->word_lists))
+        {
+            args->reading->full = 1;
         }
         args->grammar->word_lists += 1u;
     }

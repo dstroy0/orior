@@ -1,20 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // statusbar.c: the status bar's items from its right end, in the order of its layout, each a gap apart. As the bar
-// starts, the lock comes first, then the editor's line, Focus and the memory reading. The crumbs go from its left as
-// the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the bar and
-// draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
+// starts, the lock comes first, then the editor's line, Do Not Disturb and the memory reading. The crumbs go from its
+// left as the crumbs part lays them out, and the notice a gap after them, with Silence beside it. One pass lays out the
+// bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
+#include "../../cli/src/command_line/commands.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "crumbs.h"
 #include "thread.h"
 
-// the ellipsis a notice cut short ends in, Silence and Focus
+// the ellipsis a notice cut short ends in, and the texts of Silence and Do Not Disturb
 static const char s_ellipsis[] = "\xe2\x80\xa6";
-static const char s_silence[] = "Silence";
-static const char s_focus[] = "Focus";
+#define STATUSBAR_SILENCE cli_message("statusbar.silence")
+#define STATUSBAR_FOCUS cli_message("menu.view.do-not-disturb")
 
 void gui_status_memory_text(const GuiStatusbarBytesCfg *args)
 {
@@ -236,8 +237,8 @@ EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
 }
 
 // The item drawn ending at `right`, a gap before it after: the x that the next item ends at. An item that does not show
-// now takes no room. The editor's items show while a file is open, and Focus while it holds the notices. The memory
-// reading shows once a reading came, and the plugins' badges while a plugin sets one
+// now takes no room. The editor's items show while a file is open, and Do Not Disturb while it holds the notices. The
+// memory reading shows once a reading came, and the plugins' badges while a plugin sets one
 EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
 {
     const GuiStatusbarStatusCfg *const cfg = args->cfg;
@@ -305,13 +306,13 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         }
         break;
     case 6u: {
-        // Focus, while it holds the notices, in the signal, with how many wait
+        // Do Not Disturb, while it holds the notices, in the signal, with how many wait
         if (!status->focus)
         {
             return right;
         }
         VerbaLinea focused = {text, sizeof(text), 0ULL};
-        mmgr_line_put(&focused, s_focus);
+        mmgr_line_put(&focused, STATUSBAR_FOCUS);
         if (status->focus_waiting != 0u)
         {
             mmgr_line_put(&focused, ", ");
@@ -383,8 +384,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
                                     .face = GUI_FACE_HEAD, .size = size, .top = bar.y, .pixel_height = bar.height);
     const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_GAP, .scale = scale);
     // the items from the right, in the order of the layout, those that it hides left out. The editor's own show while
-    // a file is open, and Focus while it holds the notices. The memory reading shows once a reading came, and the
-    // plugins' badges while a plugin sets one
+    // a file is open, and Do Not Disturb while it holds the notices. The memory reading shows once a reading came, and
+    // the plugins' badges while a plugin sets one
     static const GuiStatusLayout s_layout_first = GUI_STATUS_LAYOUT_FIRST;
     const GuiStatusLayout *const layout = (args->status->layout != NULL) ? args->status->layout : &s_layout_first;
     float right =
@@ -425,7 +426,8 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
         (float)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_NOTICE_GAP, .scale = scale);
     const float silence =
         EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD,
-                   .size = size, .text = s_silence, .length = sizeof(s_silence) - 1u);
+                   .size = size, .text = STATUSBAR_SILENCE,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = CLI_LABEL_MAX_LEN}));
     const float share = ((float)args->frame->width * (float)GUI_STATUS_NOTICE_SHARE) / 100.0f;
     const float space = (float)capacity.x + (float)capacity.width - x - notice_gap - silence;
     const float max = (share < space) ? share : space;
@@ -453,8 +455,9 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     const GuiColor quiet = args->palette->status_quiet;
     const float silence_start = x;
     x = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = raster, .glyphs = glyphs, .size = size, .x = x,
-                   .baseline = baseline, .text = s_silence, .length = sizeof(s_silence) - 1u, .color = quiet,
-                   .clip = capacity);
+                   .baseline = baseline, .text = STATUSBAR_SILENCE,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = CLI_LABEL_MAX_LEN}),
+                   .color = quiet, .clip = capacity);
     places->silence = (GuiRect){(int)silence_start, bar.y, (int)(x - silence_start + 0.5f), bar.height};
 }
 

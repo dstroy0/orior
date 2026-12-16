@@ -271,6 +271,10 @@ int program_main(int word_count, char **words)
               "a press in the field lands on it");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_GIT_LOG_FIELD, .root = s_root);
     cli_check(pane.keys, "the field pressed takes the keys");
+    cli_check(EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = "repository-picker", .root = s_root) &&
+                  (EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &repos) != NULL) && (repos == 1u) &&
+                  !EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = "save", .root = s_root),
+              "Repository Picker runs by its ID and keeps the one repository, and no other ID is a Git command");
     cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "first", .length = 5ULL,
                          .root = s_root) &&
                   (EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query) == 5ULL) &&

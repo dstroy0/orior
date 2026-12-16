@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/debug/debug_pane.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -91,9 +92,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_pane_bar/test_debug_pane_bar.c");
-  run_test(test_with_no_session_the_views_show_their_notices_and_no_step_acts, "test_with_no_session_the_views_show_their_notices_and_no_step_acts", 309);
-  run_test(test_enter_in_the_console_evaluates_in_the_chosen_frame, "test_enter_in_the_console_evaluates_in_the_chosen_frame", 343);
-  run_test(test_each_step_reaches_its_request, "test_each_step_reaches_its_request", 375);
+  run_test(test_with_no_session_the_views_show_their_notices_and_no_step_acts, "test_with_no_session_the_views_show_their_notices_and_no_step_acts", 319);
+  run_test(test_enter_in_the_console_evaluates_in_the_chosen_frame, "test_enter_in_the_console_evaluates_in_the_chosen_frame", 353);
+  run_test(test_each_step_reaches_its_request, "test_each_step_reaches_its_request", 385);
 
   return UNITY_END();
 }

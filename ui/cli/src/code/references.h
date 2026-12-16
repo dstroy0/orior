@@ -35,6 +35,16 @@ typedef struct
     char text_copied[CLI_REFERENCES_ROW_TEXT];
     char path_copied[CLI_PATH_MAX_LEN];
 } CliReferenceRow;
+// The lines around a place, as a peek shows them: the first line's number from 0 and how many lines there are. Then
+// each line's bytes and its text, cut to CLI_REFERENCES_ROW_TEXT with a zero after it
+#define CLI_REFERENCES_PREVIEW_LINES 9u
+typedef struct
+{
+    unsigned long long first;
+    unsigned int count;
+    unsigned long long length[CLI_REFERENCES_PREVIEW_LINES];
+    char text[CLI_REFERENCES_PREVIEW_LINES][CLI_REFERENCES_ROW_TEXT];
+} CliReferencesPreview;
 typedef struct CliReferencesPlaceCfg CliReferencesPlaceCfg;
 // the declaration that the hover shows first for the word `name` at `line` of the view `key`, on the tree `root`'s file
 // at `path` (servers_panels.c). That is a parameter or a local of the function that the line is in. Else it is the
@@ -53,6 +63,10 @@ int cli_references_callers(const CliReferencesPlaceCfg *args);
 // first. How many it wrote, with the files into `files_out`. 0 where the tree knows no name there or `name` is no name,
 // or -1 with why given
 int cli_references_rename(const CliReferencesPlaceCfg *args);
+// The lines around `line` of the file at `path` of the tree `root`, into `preview_out`. The editor's text is read where
+// it holds one, else the disk's. The line is the middle line, or nearer the top at the start of the file. 1, or 0 where
+// neither holds the file
+int cli_references_preview(const CliReferencesPlaceCfg *args);
 // the row `at`, read or pressed, and the report's bytes
 typedef struct
 {
@@ -63,6 +77,7 @@ typedef struct
 {
     unsigned long long *length_out;
     char *text_out;
+    char *name_out;
 } CliReferencesLengthCfg;
 // how many rows the table has
 unsigned int cli_references_rows(void);
@@ -72,7 +87,9 @@ int cli_references_row(const CliReferencesAtRowCfg *args);
 // reference's, with its file to open at its place
 int cli_references_press(const CliReferencesAtRowCfg *args);
 // the report: the counted references and files with the name, or that the call found none. The call copies it with
-// its zero into `text_out`, CLI_ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Returns `text_out`
+// its zero into `text_out`, CLI_ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Where `name_out` is not NULL,
+// the searched name goes into it with its zero, CLI_NAME_MAX_LEN bytes. For the callers, that is the function that
+// they call. Returns `text_out`
 const char *cli_references_report(const CliReferencesLengthCfg *args);
 // the table released
 void cli_references_end(void);
@@ -90,6 +107,7 @@ struct CliReferencesPlaceCfg
     unsigned long long *line_out;
     unsigned long long *col_out;
     unsigned int *files_out;
+    CliReferencesPreview *preview_out;
     VerbaLinea *err_msg;
 };
 

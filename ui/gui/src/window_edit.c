@@ -753,7 +753,7 @@ EMBED_INLINE int window_history_reverted(const GuiWindowCtx *args)
 
 // The saves of Local History of the file `name` in a menu at the editor's corner, the newest first. The stamps are
 // `stamps`, `count` of them, the oldest first. A row shows the catalog's label of its command, then the save's day and
-// second. The rows of Show Difference come first, then a line, then the rows of Revert to This. Each group holds
+// second. The rows of Compare with File come first, then a line, then the rows of Restore Contents. Each group holds
 // GUI_WINDOW_HISTORY_ROWS rows at most
 #define GUI_WINDOW_HISTORY_ROWS 10u
 EMBED_INLINE void window_history_menu(const GuiWindowCtx *args)
@@ -1400,7 +1400,7 @@ int window_file_run(const GuiWindowCtx *args)
                    .on = 0);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trust-tree"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "manage-workspace-trust"))
     {
         // the trust is a tree's, and a window with no tree has none to trust
         if (cli_command_line_root() == NULL)

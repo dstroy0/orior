@@ -122,9 +122,9 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     mmgr_line_finish(&step_line);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = step_word);
-    const char *const read[7] = {files->machine,   files->costs,  files->record,   files->layout,
-                                 files->mnemonics, files->fields, args->step->base};
-    const unsigned int reads = ((args->step->type == QUERY_LEARN_PASS) && (args->step->base != NULL)) ? 7u : 6u;
+    const char *const read[8] = {files->machine, files->costs,     files->record, files->faulted,
+                                 files->layout,  files->mnemonics, files->fields, args->step->base};
+    const unsigned int reads = ((args->step->type == QUERY_LEARN_PASS) && (args->step->base != NULL)) ? 8u : 7u;
     int whole = EMBED_CALL(query_learn_err_msg_internal.files_add, QueryLearnErrMsgCtx, .context = context,
                            .run_out = &s_run, .lessons = 1, .err_msg = err_msg) &&
                 EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
@@ -177,7 +177,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
                    .word_text = "--");
         EMBED_CALL(query_loops_words_words_transport.transport_words, QueryLoopsWordsWordsTransportCfg,
                    .words_words_pointer = &s_words, .transport = transport, .cross = s_cross, .nvdisasm = s_nvdisasm,
-                   .machine = files->machine, .layout = files->layout, .lessons = 1);
+                   .machine = files->machine, .layout = files->layout, .faulted = files->faulted, .lessons = 1);
         static const char *s_teacher[QUERY_WORDS_MAX + 2u];
         s_teacher[0] = args->teacher;
         memor.cpy(&(MemoriaCfg){.dst = &s_teacher[1],
@@ -304,7 +304,8 @@ EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
     }
     EMBED_CALL(query_loops_words_words_transport.transport_words, QueryLoopsWordsWordsTransportCfg,
                .words_words_pointer = words, .transport = args->transport, .cross = args->cross,
-               .nvdisasm = args->nvdisasm, .machine = args->machine, .layout = args->files->layout, .lessons = 0);
+               .nvdisasm = args->nvdisasm, .machine = args->machine, .layout = args->files->layout,
+               .faulted = args->files->faulted, .lessons = 0);
 }
 
 // the `questions` that a dry pass put, told, and carried by the carrier from their list with the part taken out. The
@@ -433,11 +434,12 @@ EMBED_INLINE int query_learn_offline(const LearnStepsCtx *args)
     {
         return -1;
     }
-    const char *const read[6] = {machine, costs, record, files->layout, files->mnemonics, files->fields};
+    const char *const read[7] = {machine,          costs,        record, files->faulted, files->layout,
+                                 files->mnemonics, files->fields};
     int whole = EMBED_CALL(query_learn_err_msg_internal.files_add, QueryLearnErrMsgCtx, .context = context,
                            .run_out = &s_run, .lessons = 0, .err_msg = err_msg) &&
                 EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
-                           .paths_characters = read, .count = 6u, .err_msg = err_msg);
+                           .paths_characters = read, .count = 7u, .err_msg = err_msg);
     static QueryWords s_words;
     memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
     EMBED_CALL(query_learn_words_words_internal.teacher_words, QueryLearnWordsWordsCtx, .words_words_pointer = &s_words,

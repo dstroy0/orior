@@ -39,8 +39,8 @@ KqrRecord s_record;
 char s_record_path[1024];
 
 // 1 where R holds an answer to the untimed question `question`, and the call then answers it from R, as R stores them.
-// Answers come with the word of every case, and illegal comes as blocked from the part. Censored comes as blocked,
-// where the reader of the vendor blocked it. A query that timed out is no answer
+// Answers come with the word of every case, and illegal comes as blocked from the part. A query that timed out or that
+// R holds censored is no answer
 int run_channel_recorded(RunQuestion *question)
 {
     static KqrQuery s_found;
@@ -50,16 +50,16 @@ int run_channel_recorded(RunQuestion *question)
         return 0;
     }
     run_channel_identity(question, &identity);
-    // a query that the gate blocked under a rule of its own is open, as a timed-out one is. The part never saw it, and
-    // the gate reads it again as its rules are now. A conference can admit one blocked for an unknown key. The verdict
-    // of the vendor on an encoding stays, and a query that it blocked stays blocked
+    // a censored query is open, as a timed-out one is. The part never saw it. The cross reads it again, and the gate
+    // reads it under its current rules. A block of the vendor stands only where the current cross reads it so. A
+    // conference can admit one blocked for an unknown key
     if (!kqr_find(&s_record, &identity, &s_found) || (s_found.answer == KQR_TIMED_OUT) ||
-        ((s_found.answer == KQR_CENSORED) && !run_channel_vendor_gated(s_found.refusal)))
+        (s_found.answer == KQR_CENSORED))
     {
         return 0;
     }
     const int answers = (s_found.answer == KQR_ANSWERS);
-    const int blocked = (s_found.answer == KQR_ILLEGAL) || (s_found.answer == KQR_CENSORED);
+    const int blocked = (s_found.answer == KQR_ILLEGAL);
     question->outcome = answers   ? (unsigned int)RUN_ANSWERED
                         : blocked ? (unsigned int)RUN_GATED
                                   : (unsigned int)RUN_NOTHING;
@@ -216,12 +216,19 @@ void run_channel_list_line(unsigned int place, char *line)
 
 // The round that goes to the carrier next, the list of the channel, added as critical as questions.txt. It is on disk
 // before the carrier starts, so that a launch that faults the part leaves the record of what the carrier got. The
-// return is the place that the schedule of the run then holds, and every answer of the round lies at it or past it.
-// It is 0 where the call could not put the list on disk, and then the round does not go to the carrier
+// return is the place after the list in the schedule of the run. Every answer of the round lies at it or past it.
+// It is 0 where the call could not put the list on disk, and then the round does not go to the carrier.
+//
+// The place comes from the list itself and not from the count of the schedule. A carrier that follows can answer
+// before this thread reads that count, and the count then lies past its answers
 unsigned long long run_channel_round_passed(void)
 {
-    return qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_CRITICAL) ? qry_member_settled()
-                                                                                                 : 0ULL;
+    const QryRecord *list = NULL;
+    unsigned long long place = 0ULL;
+    return (qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_CRITICAL) &&
+            qry_member_latest("questions.txt", &list, &place))
+               ? (place + 1ULL)
+               : 0ULL;
 }
 
 char s_airlock_output[RUN_CARRIER_OUTPUT];

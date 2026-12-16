@@ -159,9 +159,9 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
     char crystal[QUERY_PATH_MAX_LEN];
     const int has_crystal = EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx,
                                        .root = context->root, .program = crystal, .capacity = sizeof(crystal));
-    const char *const carried[3] = {host_answers, overseer, "faulted.txt"};
+    const char *const carried[2] = {host_answers, overseer};
     whole = whole && EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = &s_run,
-                                .folder = run_folder, .files = carried, .count = 3u,
+                                .folder = run_folder, .files = carried, .count = 2u,
                                 .crystal = has_crystal ? crystal : NULL, .err_msg = err_msg);
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;

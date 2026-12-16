@@ -181,8 +181,8 @@ extern "C"
     // the lessons a run carried in, the latest blob OVERSEER_LESSONS of `run`, read: their count
     unsigned int overseer_lessons_read(const QryShared *run);
 
-    // every stored lesson, passed to `run` whole as OVERSEER_LESSONS. Returns 1 where the pass succeeds or no lesson
-    // exists, and 0 where the pass fails
+    // every stored lesson, passed to `run` whole as OVERSEER_LESSONS, where the store has a lesson that the run does
+    // not hold. Returns 1 where the pass succeeds or the run holds every lesson, and 0 where the pass fails
     int overseer_lessons_passed(const QryShared *run);
 
     // a stand-in as written with its lines joined by a space, into `joined`, which has room for

@@ -1296,6 +1296,7 @@ typedef struct
     int (*init)(unsigned int);
     int (*device_get)(int *, int);
     int (*context_retain)(void **, int);
+    int (*context_released)(int);
     int (*context_set)(void *);
     int (*module_load)(void **, const void *);
     int (*function_get)(void **, void *, const char *);
@@ -1356,8 +1357,12 @@ static void *platform_device_entry(void *library, const char *name)
     return platform_library_symbol(library, name);
 }
 
+// the device let go at the close of the platform, defined after the stream of the copy engines
+static void platform_device_closed(void);
+
 // The driver opened by name once, with its entry points taken. The call retains the primary context of the device
-// once, and makes it current for the thread that calls. 1, or 0 where the driver or an entry point is not there
+// once, and makes it current for the thread that calls. It places the hook of the close at the same time. 1, or 0
+// where the driver, an entry point or the room for the hook is not there
 static int platform_device_driver_opened(void)
 {
     if (s_driver_open == 0)
@@ -1376,6 +1381,7 @@ static int platform_device_driver_opened(void)
         *(void **)&s_driver.init = platform_device_entry(library, "cuInit");
         *(void **)&s_driver.device_get = platform_device_entry(library, "cuDeviceGet");
         *(void **)&s_driver.context_retain = platform_device_entry(library, "cuDevicePrimaryCtxRetain");
+        *(void **)&s_driver.context_released = platform_device_entry(library, "cuDevicePrimaryCtxRelease_v2");
         *(void **)&s_driver.context_set = platform_device_entry(library, "cuCtxSetCurrent");
         *(void **)&s_driver.module_load = platform_device_entry(library, "cuModuleLoadData");
         *(void **)&s_driver.function_get = platform_device_entry(library, "cuModuleGetFunction");
@@ -1407,22 +1413,33 @@ static int platform_device_driver_opened(void)
         *(void **)&s_driver.copied_out_async = platform_device_entry(library, "cuMemcpyDtoHAsync_v2");
         const int taken =
             (s_driver.init != NULL) & (s_driver.device_get != NULL) & (s_driver.context_retain != NULL) &
-            (s_driver.context_set != NULL) & (s_driver.module_load != NULL) & (s_driver.function_get != NULL) &
-            (s_driver.module_unload != NULL) & (s_driver.launch != NULL) &
+            (s_driver.context_released != NULL) & (s_driver.context_set != NULL) & (s_driver.module_load != NULL) &
+            (s_driver.function_get != NULL) & (s_driver.module_unload != NULL) & (s_driver.launch != NULL) &
             (s_driver.function_attribute_set != NULL) & (s_driver.function_attribute_get != NULL) &
             (s_driver.blocks_each != NULL) & (s_driver.device_attribute != NULL) & (s_driver.uuid != NULL) &
             (s_driver.luid != NULL) & (s_driver.memory_total != NULL) & (s_driver.context_synchronize != NULL) &
             (s_driver.error_name != NULL) & (s_driver.stream_query != NULL) & (s_driver.limit_get != NULL) &
             (s_driver.limit_set != NULL) & (s_driver.memory_allocated != NULL) & (s_driver.host_registered != NULL) &
             (s_driver.host_device_pointer != NULL) & (s_driver.host_unregistered != NULL) &
-            (s_driver.stream_created != NULL) & (s_driver.event_created != NULL) &
-            (s_driver.event_destroyed != NULL) & (s_driver.event_recorded != NULL) &
-            (s_driver.event_synchronized != NULL) & (s_driver.stream_event_waited != NULL) &
-            (s_driver.copied_into_async != NULL) & (s_driver.copied_out_async != NULL);
+            (s_driver.stream_created != NULL) & (s_driver.event_created != NULL) & (s_driver.event_destroyed != NULL) &
+            (s_driver.event_recorded != NULL) & (s_driver.event_synchronized != NULL) &
+            (s_driver.stream_event_waited != NULL) & (s_driver.copied_into_async != NULL) &
+            (s_driver.copied_out_async != NULL);
         if (!taken || (s_driver.init(0u) != 0) || (s_driver.device_get(&s_driver_device, 0) != 0) ||
             (s_driver.context_retain(&s_driver_context, s_driver_device) != 0))
         {
             platform_device_noted("the driver is not there, or it refused the primary context of device ", 0ULL, "\n");
+            return 0;
+        }
+        // The device lets go of the context at the close, before the pool of the host gives its pages back. Without
+        // the hook, a page that the device maps goes back to the system while the driver holds it. The device then
+        // stays closed
+        if (!platform_at_close(platform_device_closed))
+        {
+            (void)s_driver.context_released(s_driver_device);
+            s_driver_context = NULL;
+            platform_device_noted("the close has no room for the hook of the device, which stays closed: ",
+                                  (unsigned long long)PLATFORM_CLOSE_HOOKS, " hooks\n");
             return 0;
         }
         s_driver_open = 1;
@@ -1588,6 +1605,38 @@ extern "C" int platform_device_host_pinned(void *host, unsigned long long bytes)
 extern "C" int platform_device_host_unpinned(void *host)
 {
     return platform_device_storage_taken() && (s_driver.host_unregistered(host) == 0);
+}
+
+// The hook of the close. platform_close runs it before the pool of the host gives its pages back. The staging region
+// lies in that pool, and the device maps it. The call unregisters the region, then releases the primary context. The
+// driver destroys the context with its last reference, and every registration and mapping of the host with it. That
+// holds also where a launch left an error in the context and the unregister fails.
+//
+// Every handle of the driver that the device kept then goes back to 0. A take after the close opens the driver again
+static void platform_device_closed(void)
+{
+    if (s_driver_open != 0)
+    {
+        (void)s_driver.context_set(s_driver_context);
+        if (s_stage != NULL)
+        {
+            (void)s_driver.host_unregistered(s_stage);
+        }
+        (void)s_driver.context_released(s_driver_device);
+    }
+    s_driver_open = 0;
+    s_driver_context = NULL;
+    s_device_storage_taken = 0;
+    s_device_pool_bytes = 0ULL;
+    s_stage_cell = NULL;
+    s_stage = NULL;
+    s_stage_device = NULL;
+    s_arrivals = 0ULL;
+    s_epoch = 0ULL;
+    s_program_tried = 0;
+    s_program_module = NULL;
+    s_carry_stream = NULL;
+    s_carry_stream_state = 0;
 }
 
 extern "C" int platform_device_mark_begun(PlatformDeviceMark *mark)

@@ -486,11 +486,11 @@ What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each t
    - Editors that still call home with their telemetry off, through experiments, recommendations or plugins. Here, orior sends nothing about the reader. Help, Network… lists each address that it reached, when and what for. `network.jsonl` in orior's own folder keeps the list.
 7. **A plugin catalog.** File, Plugins reads a catalog of plugins that others publish. It is at an address that the reader names on the web or on this machine, kept as a setting. The window lists the plugins that the search finds by name. Each shows what it reads, writes and reaches.
 
-   Install fetches the plugin's package, a JSON file of its files. Its hash and its version must be those that the catalog gives. Install writes it to the reader's plugins folder. Its box sets each plugin on or off, kept in settings.json as `plugins.off`. A tree's settings file sets that as well.
+   Install fetches the plugin's package, a JSON file of its files. Its hash and its version must be those that the catalog gives. Install writes it to the reader's plugins folder.
    - Plugins in a catalog that carry malware, and run with all of the reader's rights. Here, a script plugin's plugin.json says what it reads and writes, as patterns of the tree's files. It also says the hosts that it reaches, through the calls' third form.
      - It runs only once the reader lets it, and Install lets it as the catalog showed it.
      - Each call stays inside what it asked for, and the app refuses a file or a host outside that.
-     - `plugins.allowed` keeps what the reader let each one do. A tree's settings file does not set it.
+     - `plugin_state/<id>.rights.json` keeps what the reader let each one do. A tree's settings file does not set it.
      - An update that asks for more waits for Let It Run.
    - Plugins that update themselves unasked. Here, the app reads nothing from a catalog, and installs nothing, until the reader asks. Only Update updates a plugin.
 8. **Other languages and other scripts.** The window shows in the reader's language where a language file in orior's own folder gives it. The file is `languages/<tag>.json`: each of the window's English texts, with the reader's for it. The setting `language` names the language, chosen in Preferences, or the system gives it.

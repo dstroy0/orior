@@ -9,6 +9,7 @@
 
 typedef struct QueryToolsRootToolCCtx QueryToolsRootToolCCtx;
 typedef struct QueryToolsSourceKnownCtx QueryToolsSourceKnownCtx;
+typedef struct QueryToolsObjectNewestCtx QueryToolsObjectNewestCtx;
 typedef struct QueryToolsRootToolSourcesCtx QueryToolsRootToolSourcesCtx;
 typedef struct QueryToolsRootObjectsCtx QueryToolsRootObjectsCtx;
 typedef struct QueryToolsRootCtx QueryToolsRootCtx;
@@ -77,6 +78,9 @@ unsigned int query_sources(const QueryToolsRootCtx *args);
 void query_every_source(const QueryToolsRootToolCCtx *args);
 void query_every_source_free(void);
 unsigned long long query_newest_header_get(const QueryToolsRootToolSourcesCtx *args);
+// The time of the newest file that the dependency file `<object>.d` lists into `newest`. The compiler writes that file
+// beside the object as it compiles it. 1, or 0 where the file is not there or a file that it lists is not there
+int query_depends_newest(const QueryToolsObjectNewestCtx *args);
 int query_fresh(const QueryToolsSourceKnownCtx *args);
 int query_stale(const QueryToolsRootToolCtx *args);
 void query_object_get(const QueryToolsRootObjectsCtx *args);
@@ -96,7 +100,14 @@ struct QueryToolsSourceKnownCtx
     unsigned long long source;
     int object_known;
     unsigned long long object;
-    unsigned long long newest_header;
+    int depends_known;
+    unsigned long long depends;
+};
+
+struct QueryToolsObjectNewestCtx
+{
+    const char *object;
+    unsigned long long *newest;
 };
 
 struct QueryToolsRootToolSourcesCtx
@@ -177,6 +188,15 @@ typedef struct
 EMBED_TABLE_LAYOUT(QueryToolsSourceKnownNs, fresh);
 EMBED_TABLE_STORAGE QueryToolsSourceKnownNs query_tools_source_known_internal EMBED_UNUSED = {
     .fresh = query_fresh,
+};
+
+typedef struct
+{
+    int (*depends_newest)(const QueryToolsObjectNewestCtx *args);
+} QueryToolsObjectNewestNs;
+EMBED_TABLE_LAYOUT(QueryToolsObjectNewestNs, depends_newest);
+EMBED_TABLE_STORAGE QueryToolsObjectNewestNs query_tools_object_newest_internal EMBED_UNUSED = {
+    .depends_newest = query_depends_newest,
 };
 
 typedef struct

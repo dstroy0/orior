@@ -560,7 +560,7 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
         cli_message_put(&(CliMessageCfg){.id = "scripts-calls.member-too-many",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"member"},
-                                         .values = (const char *const[]){"code pages"},
+                                         .values = (const char *const[]){cli_message("code-page.code-pages")},
                                          .count = 1u});
         return 0u;
     }

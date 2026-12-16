@@ -22,6 +22,16 @@
 typedef struct QryShared QryShared;
 typedef struct QryRing QryRing;
 
+// The longest name that qry_member_latest_named finds. A name of a round of the run channel is far shorter
+#define QRY_NAMED_MAX_LEN 47u
+
+// a name that qry_member_latest_named finds, zeros after its end, and the place of the caller that its record goes to
+typedef struct
+{
+    char name[QRY_NAMED_MAX_LEN + 1u];
+    unsigned int at;
+} QryNamed;
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -36,6 +46,11 @@ extern "C"
 // the name of a panic's record on the line, and of each account a party gives of a question at its conference
 #define QRY_PANIC_CALL "panic"
 #define QRY_CONFERENCE_CALL "conference"
+
+// The record that a carrier that follows its list (--follow) passes after it carried a round, and the record that ends
+// it. A record of the list after the round is the next round. The carrier waits for it, and ends at the end record
+#define QRY_ROUND_CARRIED "round_carried"
+#define QRY_ROUND_END "round_end"
 
     // the shared memory of the run that QRY in the environment names, mapped once a process. The result is NULL where
     // QRY names none, or where its writer made none
@@ -114,6 +129,15 @@ extern "C"
     // not NULL: 1, or 0 where the run contains none
     int qry_member_latest(const char *name, const QryRecord **record, unsigned long long *place);
 
+    // The latest record of each of the `count` names of `named`, at the place `from` of the schedule or past it. Each
+    // goes into `records` at the `at` of its name, and its place into `places` there, where `places` is not NULL. A
+    // name that the run does not hold so gets NULL. The call sorts `named` once, with `scratch` as the room of the
+    // sort, which holds `count` names. It then reads the schedule once, from its end back to `from`, with a binary
+    // search for each record. The result is the count of names that it found
+    unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigned int count,
+                                         unsigned long long from, const QryRecord **records,
+                                         unsigned long long *places);
+
     // the blob of the latest record of `name` where it is, its bytes, and its place where `place` is not NULL: 1,
     // or 0 where the run contains none
     int qry_member_blob(const char *name, const unsigned char **blob, unsigned long long *size,
@@ -179,11 +203,12 @@ extern "C"
     unsigned long long qry_member_stream_handed(const char *name, const char *stream);
 
     // The `size` bytes at `bytes`, at max a record of half a ring, added at the end of the file at `path`. In a run,
-    // the call appends them as a record of an addition to the file (QRY_ADDED). As the run ends, the file in its place
-    // is its latest whole write, or the disk's file. Each addition after that write follows, in the order of the run.
-    // With no run, the bytes go at the end of the disk's file. The result is the time of the write, or 0 where the
-    // bytes did not go in
-    unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size);
+    // the call appends them at `priority` as a record of an addition to the file (QRY_ADDED). As the run ends, the
+    // file in its place is its latest whole write, or the disk's file. Each addition after that write follows, in the
+    // order of the run. With no run, the bytes go at the end of the disk's file. The result is the time of the write,
+    // or 0 where the bytes did not go in
+    unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size,
+                                        unsigned int priority);
 
     // The `size` bytes at `bytes`, written as the file at `path`. In a run, the call appends them as qry_member_filed
     // does. With no run, the call writes the file whole on the disk where it lies. The result is the time of the write,

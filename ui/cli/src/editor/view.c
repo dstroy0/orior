@@ -33,6 +33,8 @@ int g_view_sticky = 1;
 int g_view_past_ends = 0;
 // whether a line of a comment alone leaves the view
 int g_view_comments_hidden = 0;
+// whether a line wider than the view takes more than one row
+int g_view_word_wrap = 0;
 // what watches the views, NULL for none
 const CliViewWatcher *g_view_watcher;
 
@@ -190,19 +192,25 @@ void view_step_edits_released(const ViewCtx *args)
         (void)g_platform_guard->movable_buf_release(edit, g_cli_views_owner);
         edit = retained.after;
     }
+    (void)g_platform_guard->movable_buf_release(step.cursors, g_cli_views_owner);
 }
 
-// a view's cells given back as it closes or opens anew: its steps, folds, query and matches, and its line cell
+// a view's cells given back as it closes or opens anew: its steps, folds, query, replace text and matches, and its line
+// cell
 static void view_cells_released(const ViewCtx *args)
 {
     (void)g_platform_guard->movable_buf_release(args->view->step, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->fold, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->find_query, g_cli_views_owner);
+    (void)g_platform_guard->movable_buf_release(args->view->replace_text, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->match, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->line_units, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->column_width, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->column_set, g_cli_views_owner);
     (void)g_platform_guard->movable_buf_release(args->view->frame, g_cli_views_owner);
+    (void)g_platform_guard->movable_buf_release(args->view->others, g_cli_views_owner);
+    args->view->others = NULL;
+    args->view->others_count = 0u;
     args->view->frame = NULL;
     args->view->frame_bytes = 0ULL;
     args->view->frame_capacity = 0ULL;
@@ -1032,6 +1040,16 @@ int cli_view_comments_hidden(void)
 void cli_view_comments_hidden_set(const CliViewAtCfg *args)
 {
     g_view_comments_hidden = args->on ? 1 : 0;
+}
+
+int cli_view_word_wrap(void)
+{
+    return g_view_word_wrap;
+}
+
+void cli_view_word_wrap_set(const CliViewAtCfg *args)
+{
+    g_view_word_wrap = args->on ? 1 : 0;
 }
 
 // the width Fill Paragraph fills to, in cells; 0 for the view's own columns

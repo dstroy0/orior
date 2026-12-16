@@ -24,7 +24,9 @@
 //            follows. A predicate run with no place before it does not take the tied runs.
 //
 //   Final    The final mode begins from the forms of the machine file as the pass found it. A form of the pass
-//            goes in beside them. Where the pass found no machine file, the machine begins with no form.
+//            goes in beside them. An answer at the encoding and the relation of a found form replaces that form at
+//            its place, though it prints another text. Where the pass found no machine file, the machine begins
+//            with no form.
 //
 //   Gate     The gate's file holds the wide places of the kernel whole. These are the first load to the low
 //            register of the pair, and the store of that register. Their fields come from the frame forms of the
@@ -511,6 +513,56 @@ int program_main(int count, char **words)
                    (s_final_machine.form[0].high == 0x000fc80003f05100ULL) &&
                    (s_final_machine.form[1].high == 0x000fda0007f02670ULL),
                "final: the form of the pass goes in beside the form of the machine file");
+    // The joined form at another encoding, with no tied run at 74. It prints the same text, and thus it is the same
+    // form. The stored form keeps the encoding that came first, and the runs of that encoding
+    const HandRun other_runs[6] = {{24u, 27u, 0u, KHW_TYPE_REGISTER},
+                                   {32u, 34u, 1u, KHW_TYPE_REGISTER},
+                                   {77u, 78u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                   {81u, 83u, 2u, KHW_TYPE_PREDICATE},
+                                   {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                   {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED}};
+    KhwForm other;
+    hand_form(&other, "ladder.same", 0x000000070007720cULL, 0x000fc80007f02670ULL, other_runs, 6u);
+    char other_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&other, other_text, sizeof(other_text));
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = other_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                          .other = text, .ci = EMBED_FALSE) &&
+                   khw_form_store(&s_final_machine, &other, other_text) && (s_final_machine.forms == 2u) &&
+                   (s_final_machine.form[1].high == 0x000fda0007f02670ULL) && (s_final_machine.form[1].runs == 7u) &&
+                   (s_final_machine.form[1].run[2].first == 74u),
+               "final: a form at another encoding keeps the encoding that came first and the runs of that encoding");
+    // The same form at its own encoding again, with the runs of the other. The runs are those of the later answer
+    other.high = 0x000fda0007f02670ULL;
+    check_that(khw_form_store(&s_final_machine, &other, other_text) && (s_final_machine.forms == 2u) &&
+                   (s_final_machine.form[1].runs == 6u) && (s_final_machine.form[1].run[2].first == 77u),
+               "final: a form at its own encoding again takes the runs of the later answer");
+    // The machine file holds a wide form with runs that the register pass masked. The pass answers the same encoding
+    // and relation again with whole register fields, and this answer prints another text
+    static const char s_masked[] =
+        "forms 2\npart sm_86\nform IMAD.WIDE.U32 register,register,register,register,register,register "
+        "0x0000000706067225 0x001fc800078e0006 0:12-14:-;1:15-15:2;8:18-18:-;2:24-26:0;3:32-34:1;4:65-66:-;5:75-75:3 "
+        "wide.product_add 0 IMAD.WIDE.U32 R7, R0, R6, R7, R3, R0\n"
+        "form ISETP.NE.AND register,register,register,predicate,predicate 0x000000070007720c "
+        "0x000fc80003f05100 8:12-14:-;8:15-15:-;0:27-27:0;1:32-32:1;2:75-76:-;8:78-78:-;3:81-83:2;4:87-89:-;8:90-90:- "
+        "ladder.apart 0 ISETP.NE.AND R0, R1, R2, P0, PT\n";
+    const HandRun whole_runs[4] = {{16u, 23u, 2u, KHW_TYPE_REGISTER},
+                                   {24u, 31u, 0u, KHW_TYPE_REGISTER},
+                                   {32u, 39u, 1u, KHW_TYPE_REGISTER},
+                                   {64u, 71u, 3u, KHW_TYPE_REGISTER}};
+    KhwForm whole;
+    hand_form(&whole, "wide.product_add", 0x0000000706067225ULL, 0x001fc800078e0006ULL, whole_runs, 4u);
+    char whole_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&whole, whole_text, sizeof(whole_text));
+    static SassMachine s_answered_machine;
+    check_that(
+        khw_machine_begun(&s_answered_machine, (const unsigned char *)s_masked, sizeof(s_masked) - 1u, "sm_86") &&
+            (s_answered_machine.forms == 2u) && khw_form_store(&s_answered_machine, &whole, whole_text) &&
+            (s_answered_machine.forms == 2u) && (s_answered_machine.form[0].runs == 4u) &&
+            (s_answered_machine.form[0].run[0].first == 16u) && (s_answered_machine.form[0].run[3].last == 71u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_answered_machine.form[0].text,
+                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = whole_text, .ci = EMBED_FALSE)) &&
+            (s_answered_machine.form[1].high == 0x000fc80003f05100ULL),
+        "final: an answer at the encoding and relation of a found form replaces that form at its place");
     check_that(khw_machine_begun(&s_final_machine, NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),

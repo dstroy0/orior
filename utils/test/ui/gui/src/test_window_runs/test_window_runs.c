@@ -173,6 +173,9 @@ static void sessions_given(const CliDebugOutErrMsgIdStepCfg *args)
 static char s_start_type[32];
 static char s_start_language[CLI_NAME_MAX_LEN];
 static char s_start_parent[32];
+static char s_start_host[64];
+static char s_start_port[32];
+static char s_start_remote[64];
 static int s_starts;
 static const char *s_start_why;
 static const char *s_started;
@@ -201,6 +204,9 @@ static int start_given(const CliDebugRootCfg *args)
     member_text(args->json, args->start, "type", s_start_type, sizeof(s_start_type));
     member_text(args->json, args->start, "language", s_start_language, sizeof(s_start_language));
     member_text(args->json, args->start, "parent", s_start_parent, sizeof(s_start_parent));
+    member_text(args->json, args->start, "host", s_start_host, sizeof(s_start_host));
+    member_text(args->json, args->start, "port", s_start_port, sizeof(s_start_port));
+    member_text(args->json, args->start, "remote", s_start_remote, sizeof(s_start_remote));
     called("start");
     if (!s_starts)
     {
@@ -573,6 +579,9 @@ static int s_select_finds;
 static int s_selected;
 static unsigned int s_rows;
 static int s_job_chosen;
+// the id of the job chosen now, and whether the last choose kept the chosen job and its form
+static const char *s_chosen_id;
+static int s_chosen_stays;
 static char s_clipboard[64];
 
 static void select_all_given(void)
@@ -606,6 +615,7 @@ static int line_given(const CliJobRunsRowCfg *args)
 
 static int choose_given(const CliJobRunsRowCfg *args)
 {
+    s_chosen_stays = args->chosen_stays;
     if (s_job_chosen)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = CLI_PATH_MAX_LEN});
@@ -625,6 +635,12 @@ static int job_stop_given(const CliJobRunsRunCfg *args)
     (void)args;
     called("job-stop");
     return 1;
+}
+
+static const char *job_chosen_given(const CliJobRunsRunCfg *args)
+{
+    (void)args;
+    return s_chosen_id;
 }
 
 static int clipboard_write_given(const CliSizeTextCtx *args)
@@ -717,7 +733,8 @@ static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
 static const CliJobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
-static const CliJobRunsRunNs s_test_runs = {.start = job_start_given, .stop = job_stop_given};
+static const CliJobRunsRunNs s_test_runs = {
+    .start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
 static const CliDebugRootNs s_test_debug_root = {.start = start_given};
 static const CliDebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
@@ -877,6 +894,8 @@ void setUp(void)
     s_rows = 0u;
     s_row_lineless = ~0u;
     s_job_chosen = 1;
+    s_chosen_id = "";
+    s_chosen_stays = 0;
     s_clipboard[0] = '\0';
     g_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
@@ -901,6 +920,11 @@ void setUp(void)
     s_start_type[0] = '\0';
     s_start_language[0] = '\0';
     s_start_parent[0] = '\0';
+    s_start_host[0] = '\0';
+    s_start_port[0] = '\0';
+    s_start_remote[0] = '\0';
+    // no bookmark stays from an earlier case, and a list with no tree saves nothing
+    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = NULL);
     s_starts = 0;
     s_start_why = "";
     s_started = "";
@@ -965,8 +989,8 @@ void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void)
 
 void test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting(void)
 {
-    static const char *const s_switches[9] = {"sticky-scroll", "smooth-scroll", "whitespace",
-                                              "margin-line",   "bracket-pairs", "past-ends",
+    static const char *const s_switches[9] = {"sticky-scroll", "smooth-scroll", "render-whitespace",
+                                              "rulers",        "bracket-pairs", "past-ends",
                                               "flick-scroll",  "focus-follows", "auto-collapse"};
     const char *const on[1] = {"on"};
     const char *const off[1] = {"off"};
@@ -1069,10 +1093,10 @@ void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_l
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", edit, 5u));
     TEST_ASSERT_EQUAL_UINT(2u, cli_breakpoints_count());
     const char *const message[3] = {"b.c", "9", "seen"};
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-message", message, 3u));
+    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", message, 3u));
     const char *const bare[2] = {"b.c", "11"};
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", bare, 2u));
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-message", bare, 2u));
+    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", bare, 2u));
     TEST_ASSERT_EQUAL_UINT(4u, cli_breakpoints_count());
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 2u));
     TEST_ASSERT_EQUAL_UINT(3u, cli_breakpoints_count());
@@ -1248,9 +1272,9 @@ void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_f
     TEST_ASSERT_FALSE(window_debug_is(&(GuiWindowCtx){.name = "nowhere"}));
     TEST_ASSERT_EQUAL_INT(0, debug_ran("nowhere", NULL, 0u));
     // too few words: asked for, and a question that does not open
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("show-memory", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(1, debug_ran("view-binary-data", NULL, 0u));
     s_asked = 0;
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("show-memory", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(2, debug_ran("view-binary-data", NULL, 0u));
     // a command with its words, with no file on display and at one
     s_calls[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, debug_ran("stepping", NULL, 0u));
@@ -1258,7 +1282,7 @@ void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_f
     displayed("main.c", 3ULL);
     s_command_runs = 0;
     s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("machine-code", NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(2, debug_ran("open-disassembly-view", NULL, 0u));
     TEST_ASSERT_TRUE(holds(s_calls, " command-at-file"));
 }
 
@@ -1459,6 +1483,88 @@ void test_the_marked_files_list_in_a_menu_and_none_says_so(void)
     cli_menus_close(&(CliMenusCfg){.level = 0u});
 }
 
+// ---- Attach to Address ----
+
+void test_an_attach_to_an_address_starts_at_its_host_and_port_with_the_folder_of_its_tree(void)
+{
+    const char *const words[2] = {"10.0.0.2:5678", "/srv/app"};
+    (void)debug_ran("attach-address", words, 2u);
+    TEST_ASSERT_EQUAL_STRING("address", s_start_type);
+    TEST_ASSERT_EQUAL_STRING("10.0.0.2", s_start_host);
+    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
+    TEST_ASSERT_EQUAL_STRING("/srv/app", s_start_remote);
+    // the host is the text before the last colon, and no folder is no remote
+    const char *const host_six[1] = {"[::1]:5678"};
+    s_start_remote[0] = '\0';
+    (void)debug_ran("attach-address", host_six, 1u);
+    TEST_ASSERT_EQUAL_STRING("[::1]", s_start_host);
+    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
+    TEST_ASSERT_EQUAL_STRING("", s_start_remote);
+}
+
+void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_asks_for_them(void)
+{
+    static const char *const s_portless[4] = {"host", "host:", "host:56a8", "host:567890"};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        s_start_port[0] = '\0';
+        (void)debug_ran("attach-address", &s_portless[at], 1u);
+        TEST_ASSERT_EQUAL_STRING("", s_start_port);
+    }
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(debug_ran("attach-address", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" ask-attach-address", s_calls);
+}
+
+// ---- the bookmarks ----
+
+// the bookmarks' command `name`: what the call returns
+static int bookmarks_ran(const char *name)
+{
+    return window_bookmarks_run(&(GuiWindowCtx){.window = &s_window, .name = name});
+}
+
+void test_a_line_on_display_turns_bookmarked_and_a_refusal_says_why(void)
+{
+    // no file on display bookmarks nothing
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_bookmarks_count());
+    displayed("y.c", 3ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
+    // a full list refuses, and its notice says why
+    for (unsigned int at = 0u; at < CLI_BOOKMARKS_MAX; at += 1u)
+    {
+        (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = NULL);
+    }
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
+    TEST_ASSERT_FALSE(bookmarks_ran("bookmark-no-such"));
+}
+
+void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says_so(void)
+{
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.none"), s_notice);
+    displayed("x.c", 0ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    displayed("x.c", 41ULL);
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
+    TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    // the row's label and its word are the path, a colon and the line from 1, and the row opens the file there
+    CliItem item;
+    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 1u, .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("x.c:42", item.label);
+    TEST_ASSERT_EQUAL_STRING("x.c:42", item.args);
+    TEST_ASSERT_EQUAL_STRING("file-open", item.command);
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+}
+
 // ---- the print ----
 
 // the print's command `name`: what the call returns
@@ -1511,7 +1617,7 @@ void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
 
 // ---- the line history and the margin ----
 
-// Line History turned `on` or off: what the call returns
+// Git Blame turned `on` or off: what the call returns
 static int history_set(int on)
 {
     return window_line_history_set(&(GuiWindowCtx){.window = &s_window, .on = on});
@@ -1534,7 +1640,7 @@ void test_line_history_takes_its_cell_once_and_gives_it_back_when_off(void)
     TEST_ASSERT_NULL(g_window_line_history);
 }
 
-// a step of Line History
+// a step of Git Blame
 static void history_stepped(void)
 {
     window_line_history_step(&(GuiWindowCtx){.window = &s_window});
@@ -2079,6 +2185,13 @@ void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
     TEST_ASSERT_EQUAL_STRING(" ask-output-copy", s_calls);
 }
 
+void test_stop_of_the_run_menu_stops_the_run_on_display(void)
+{
+    TEST_ASSERT_TRUE(window_jobs_is(&(GuiWindowCtx){.name = "stop"}));
+    TEST_ASSERT_TRUE(jobs_ran("stop", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" job-stop", s_calls);
+}
+
 void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
 {
     const char *const id[1] = {"build"};
@@ -2088,6 +2201,11 @@ void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
     TEST_ASSERT_TRUE(jobs_ran("job-stop", id, 1u));
     TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
     TEST_ASSERT_EQUAL_STRING(" open-jobs/build.json job-stop save-all job-start", s_calls);
+    TEST_ASSERT_FALSE(s_chosen_stays);
+    // the job chosen already keeps its form
+    s_chosen_id = "build";
+    TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
+    TEST_ASSERT_TRUE(s_chosen_stays);
     s_job_chosen = 0;
     TEST_ASSERT_FALSE(jobs_ran("job-start", id, 1u));
     TEST_ASSERT_EQUAL_STRING(cli_message("jobs.unknown-id"), s_notice);

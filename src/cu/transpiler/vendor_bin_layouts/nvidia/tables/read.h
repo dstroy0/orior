@@ -132,13 +132,26 @@ extern "C"
         unsigned long long value;
     } TablesGiven;
 
+    // The opcode of one class that has an opcode field. It has the field, the opcode that OPCODES gives, and the place
+    // of the class in its set. `layout_end` is the place after the last entry whose field has the same runs
+    typedef struct
+    {
+        const TablesField *field;
+        unsigned long long value;
+        unsigned int place;
+        unsigned int layout_end;
+    } TablesOpcode;
+
     // The classes of an instruction set. Then the choices of each list that an operand of a class names, in the order
     // of the list and the value. Then the rows of each table that a field of a class writes through. They are in the
     // order of the table and the value that the row gives. Choices of one value, and rows that give one value, keep
     // the order of the text. Where the reader refused the text, the line that passed a bound is in `refused`.
     //
-    // Last are the conditions on the registers of every class and the fields of every class, each in the order of the
-    // text. The conditions of one class are one run, and so are its fields
+    // Then the conditions on the registers of every class and the fields of every class, each in the order of the
+    // text. The conditions of one class are one run, and so are its fields.
+    //
+    // Last are the opcodes of the classes with an opcode field. They are in the order of the runs of the field, then
+    // the opcode, then the place of the class
     typedef struct TablesSetTag
     {
         TablesClass *class_;
@@ -153,13 +166,17 @@ extern "C"
         unsigned int conditions;
         TablesField *field;
         unsigned int fields;
+        TablesOpcode *opcode;
+        unsigned int opcodes;
     } TablesSet;
 
     // Every CLASS of the instruction set `text`, `size` long, read into `set`. The set also gets the choices and the
-    // rows that its operands and fields need, and the conditions of each class on its registers. The return is 1, or
-    // 0 where there was no memory or where a part of the text passed a bound. The parts are a name, a row, a field, a
-    // condition and the operands of a FORMAT. A field whose width is not the width of its runs also passes a bound.
-    // A part past a bound puts its line in `set->refused`, and the set holds what the reader read before
+    // rows that its operands and fields need. It gets the conditions of each class on its registers, and the opcodes
+    // of its classes. The return is 1, or 0 where there was no memory or where a part of the text passed a bound.
+    //
+    // The parts are a name, a row, a field, a condition and the operands of a FORMAT. A field whose width is not the
+    // width of its runs also passes a bound. A part past a bound puts its line in `set->refused`, and the set holds
+    // what the reader read before. The opcodes of a refused text are those of the classes that the set holds
     int tables_set_read(TablesSet *set, const unsigned char *text, size_t size);
 
     void tables_set_freed(TablesSet *set);
@@ -198,7 +215,8 @@ extern "C"
                             unsigned long long value);
 
     // The first class of `set` whose opcode field, read off the encoding `low` and `high`, is its opcode; NULL
-    // where none is
+    // where none is. The call reads the opcode once for each layout of the opcode fields, then searches the opcodes of
+    // the set
     const TablesClass *tables_class_of(const TablesSet *set, unsigned long long low, unsigned long long high);
 
     // The bytes a read of `class_` takes in the encoding `low` and `high`: the choice its size operand's field stores,

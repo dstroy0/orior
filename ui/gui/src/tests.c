@@ -5,6 +5,7 @@
 
 #include "../../../includes/glass/glass.h"
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/commands.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/tests/testing.h"
 #include "../../cli/src/text/text.h"
@@ -13,7 +14,7 @@
 // the share of a disabled action's colors
 #define TESTS_DISABLED_SHARE ((GUI_FIXED_ONE * 45) / 100)
 
-// An action of the bar: its number and its label
+// An action of the bar: its number and the message ID of its label
 typedef struct
 {
     unsigned int which;
@@ -22,10 +23,10 @@ typedef struct
 
 // the bar's actions, left to right, the Parallel choice apart at the right
 static const TestsAction s_actions[] = {
-    {CLI_TESTS_RUN, "Run All"},
-    {CLI_TESTS_RUN_FAILED, "Run Failed"},
-    {CLI_TESTS_COVER, "Coverage"},
-    {CLI_TESTS_STOP, "Stop"},
+    {CLI_TESTS_RUN, "tests.run-all"},
+    {CLI_TESTS_RUN_FAILED, "tests.run-failed"},
+    {CLI_TESTS_COVER, "tests.coverage"},
+    {CLI_TESTS_STOP, "tests.stop"},
 };
 
 typedef struct
@@ -84,7 +85,9 @@ EMBED_INLINE GuiRect tests_action_rect(const TestsCtx *args)
         const int width =
             box + gap +
             (int)(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = pane->glyphs,
-                             .face = GUI_FACE_HEAD, .size = size, .text = "Parallel", .length = 8ULL) +
+                             .face = GUI_FACE_HEAD, .size = size, .text = cli_message("tests.parallel"),
+                             .length = cellul.len(
+                                 &(CatenaFinitaCfg){.src = cli_message("tests.parallel"), .cap = CLI_LABEL_MAX_LEN})) +
                   0.5f);
         return (GuiRect){bar.x + bar.width - pad - width, y, width, height};
     }
@@ -93,8 +96,9 @@ EMBED_INLINE GuiRect tests_action_rect(const TestsCtx *args)
     {
         const int width =
             (int)(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = pane->glyphs,
-                             .face = GUI_FACE_HEAD, .size = size, .text = s_actions[at].label,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = s_actions[at].label, .cap = 16ULL})) +
+                             .face = GUI_FACE_HEAD, .size = size, .text = cli_message(s_actions[at].label),
+                             .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message(s_actions[at].label),
+                                                                     .cap = CLI_LABEL_MAX_LEN})) +
                   0.5f) +
             (2 * pad);
         if (s_actions[at].which == args->which)
@@ -147,14 +151,15 @@ static void tests_head_draw(const GuiPaneCfg *args)
                        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = button, .other = args->clip),
                    .radius = radius, .tint = GUI_FRAME_FADED(args->palette->button, frame->side_share),
                    .grain = GUI_FRAME_FADED(args->palette->grain, frame->side_share), .lip = border, .lip_width = one);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_actions[at].label, .cap = 16ULL});
+        const unsigned long long length =
+            cellul.len(&(CatenaFinitaCfg){.src = cli_message(s_actions[at].label), .cap = CLI_LABEL_MAX_LEN});
         const float width =
             EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                       .face = GUI_FACE_HEAD, .size = size, .text = s_actions[at].label, .length = length);
+                       .face = GUI_FACE_HEAD, .size = size, .text = cli_message(s_actions[at].label), .length = length);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
                          .size = GUI_TESTS_ACTION_SIZE,
-                         .x_f32 = (float)button.x + (((float)button.width - width) / 2.0f), .text = s_actions[at].label,
-                         .length = length, .color = text, .clipped = 1,
+                         .x_f32 = (float)button.x + (((float)button.width - width) / 2.0f),
+                         .text = cli_message(s_actions[at].label), .length = length, .color = text, .clipped = 1,
                          .clip = (GuiRect){args->clip.x, button.y, args->clip.width, button.height});
     }
     const GuiRect parallel = EMBED_CALL(tests_action_rect, TestsCtx, .pane = args, .which = CLI_TESTS_PARALLEL);
@@ -177,7 +182,9 @@ static void tests_head_draw(const GuiPaneCfg *args)
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_TESTS_ACTION_SIZE,
         .x_f32 = (float)(square.x + box +
                          EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_ACTION_GAP)),
-        .text = cli_message("tests.parallel"), .length = 8ULL, .color = args->palette->text_3, .clipped = 1,
+        .text = cli_message("tests.parallel"),
+        .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("tests.parallel"), .cap = CLI_LABEL_MAX_LEN}),
+        .color = args->palette->text_3, .clipped = 1,
         .clip = (GuiRect){args->clip.x, parallel.y, args->clip.width, parallel.height});
     char summary[CLI_TESTS_SUMMARY];
     int failed = 0;
@@ -212,30 +219,19 @@ static unsigned int tests_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// an action taken: a run saves every view first, as the page saves them
+// the catalog's ID of the command that each action runs, by the action's number
+static const char *const s_action_commands[] = {
+    [CLI_TESTS_RUN] = "run-tests",           [CLI_TESTS_RUN_FAILED] = "rerun-failed-tests",
+    [CLI_TESTS_COVER] = "cover-tests",       [CLI_TESTS_STOP] = "cancel-test-run",
+    [CLI_TESTS_PARALLEL] = "parallel-tests",
+};
+
+// an action taken runs its command through the window, which runs every command
 static void tests_action(const GuiPaneCfg *args)
 {
-    switch (args->which)
+    if ((args->which >= CLI_TESTS_RUN) && (args->which <= CLI_TESTS_PARALLEL) && (args->command_run != NULL))
     {
-    case CLI_TESTS_RUN:
-    case CLI_TESTS_RUN_FAILED:
-    case CLI_TESTS_COVER:
-        if (args->save_all != NULL)
-        {
-            args->save_all(args->context);
-        }
-        (void)EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = args->root,
-                         .failed = args->which == CLI_TESTS_RUN_FAILED, .cover = args->which == CLI_TESTS_COVER);
-        break;
-    case CLI_TESTS_STOP:
-        EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
-        break;
-    case CLI_TESTS_PARALLEL:
-        EMBED_CALL(cli_tests_pane.parallel_set, CliTestsPaneCfg,
-                   .on = !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u));
-        break;
-    default:
-        break;
+        (void)args->command_run(args->context, s_action_commands[args->which], NULL, 0u);
     }
 }
 

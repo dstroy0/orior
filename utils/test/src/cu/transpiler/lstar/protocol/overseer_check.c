@@ -1,41 +1,61 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// overseer_check.c: the overseer checked against overseer.h on accounts passed to a run, and the teacher's conference
-// checked on a carrier that reaches no part (overseer_carrier.c)
+// overseer_check.c: the check holds the overseer to overseer.h on the accounts that a run gets. It also holds the
+// teacher's conference on a carrier that reaches no part (overseer_carrier.c).
 //
-//   consensus   two experts that read one cause agree: the ruling names it, the side that brought it on, the
-//               guidance and the lesson, and is passed to the conference as the overseer's account
-//   dissent     two experts that read two causes rule nothing, and the learner goes on as it would
-//   exception   an exception agrees with the cause another expert reads
-//   context     a cause the stand-in does not do is the link's context's, and the stand-in goes on to its next link
-//   roster      an expert the overseer names nowhere joins by handing an account, and its cause is counted
-//   waits       the stand-in brought it on, and the pair is put the other way round already: the relation waits
-//   silent      a conference where no expert reads a cause rules nothing, and a question no party called a
-//               conference of is received by no one
-//   lessons     a lesson blocks its stand-in as written at its carrier, or at every carrier where its encoding is the
-//               cause, and blocks nothing else; the lessons passed to the run are read back whole
-//   teacher     a question the carrier refuses calls a conference containing the teacher's account and the carrier's;
-//               one whose carrier outlasts its time calls one containing the teacher's
-//   airlock     a round reaches the carrier only once the cross read it and passed a gated list after it: a round
-//               the cross did not read, or one with no gated list after it, is carried by nothing, as is every round of
-//               a channel with no airlock whose carrier is passed no gated list. Given the real carrier and cross, a
-//               code the vendor reads clean passes with nothing gated, and an instruction it calls illegal is gated by
-//               its encoding, every reading through the run's streams (run_channel.h, measuring_stick_query.c)
-//   tables      a conference convened is a row of the run's conferences, each account it received a row of its
-//               accounts and its lesson a row of its lessons, each naming the conference by the number of the
-//               question's identity
-//   verdicts    given the real carrier, every question its gate reads is a row of the run's table of verdicts keyed to
-//               its query, gated where a rule broke, its reason a text of the table of texts, and a query read again a
-//               second row of it
-//   check       a question the cross refuses only for a register past the count its kernel allots is put again with the
-//               count that clears it, read again and carried; one refused for what no count clears retains its count;
-//               each refusal and each count given is a line of the teacher's trace
-//   admission   its conference admits a question that the gate blocks for its key unknown, that the cross reads
-//               clear, and that R holds censored under a rule of the gate's own: the part never saw it
+//   consensus   Two experts read one cause and agree. The overseer names the cause, the side that brought it on,
+//               the guidance and the lesson. It gives them to the conference as its account.
+//
+//   dissent     Two experts read two causes, and the overseer rules nothing. The learner goes on as it would.
+//
+//   exception   An exception agrees with the cause that another expert reads.
+//
+//   context     Where the stand-in does not do a cause, the cause is the link's context's. The stand-in goes on to
+//               its next link.
+//
+//   roster      An expert that the overseer names nowhere joins when it hands an account. The overseer counts its
+//               cause.
+//
+//   waits       The stand-in brought it on, and the pair already stands the other way round. The relation waits.
+//
+//   silent      A conference where no expert reads a cause rules nothing. No one receives a question that no party
+//               called a conference of.
+//
+//   lessons     A lesson blocks its stand-in as written at its carrier, or at every carrier where its encoding is the
+//               cause. It blocks nothing else. The check reads back whole the lessons that the run gets.
+//
+//   teacher     A question that the carrier refuses calls a conference that holds the teacher's account and the
+//               carrier's. A question whose carrier outlasts its time calls one that holds the teacher's.
+//
+//   airlock     A round reaches the carrier only once the cross read it and passed a gated list after it. Nothing
+//               carries a round that the cross did not read, or one with no gated list after it. Nothing carries a
+//               round of a channel that has no airlock, where the carrier gets no gated list. With the real carrier
+//               and cross, a code that the vendor reads clean passes with nothing gated. The gate takes an instruction
+//               that the vendor calls illegal by its encoding. Every reading goes through the run's streams
+//               (run_channel.h, measuring_stick_query.c).
+//
+//   tables      A conference that the teacher convenes is a row of the run's conferences. Each account that it
+//               received is a row of its accounts, and its lesson is a row of its lessons. Each row names the
+//               conference by the number of the question's identity.
+//
+//   verdicts    With the real carrier, each question that its gate reads is a row of the run's table of verdicts,
+//               keyed to its query. The row reads gated where a rule broke, and its reason is a text of the table of
+//               texts. A query that the gate reads again is a second row of it.
+//
+//   check       Take a question that the cross refuses only for a register past the count that its kernel allots.
+//               The teacher puts it again with the count that clears it, reads it again and carries it. A question
+//               that the cross refuses for what no count clears retains its count. Each refusal and each count given
+//               is a line of the teacher's trace.
+//
+//   admission   Take a question that the gate blocks for its key unknown, and that the cross reads clear. R holds it
+//               censored under a rule of the gate's own. Its conference admits it, and the part never saw it.
+//
+//   recross     R holds a question censored where the vendor's reader called it illegal. R does not answer it. The
+//               cross reads it again, here clear, and its conference admits it.
 //
 //     overseer_check <overseer_carrier> [<orior_cubin_run> <machine file> <layout> <cross> <nvdisasm>]
 //
-// The check runs in a run whose writer runs, QRY naming it (qry_run.sh): the teacher passes each round critical, and a
+// The check runs in a run whose writer runs, and QRY names it (qry_run.sh). The teacher passes each round critical. A
 // critical hand returns once the writer has it on disk
 #if !defined(_WIN32)
 // setenv and unsetenv are POSIX, outside strict C11
@@ -127,9 +147,9 @@ static int check_latest_contains(QryShared *run, const char *name, const char *t
     return 0;
 }
 
-// The rows of `words` words each of the run's table `table` whose first column, past the who's two words, is
-// `conference`: their count, the last of them copied into `last`, which is sized for `words`, and in `cause_reads` the
-// count of those whose fourth column, an account's cause, is `cause`
+// The rows of the run's table `table`, each of `words` words, whose first column past the who's two words is
+// `conference`. The return is their count. The call copies the last of them into `last`, which has room for `words`.
+// `cause_reads` gets the count of those whose fourth column, an account's cause, is `cause`
 static unsigned int check_rows_of(QryShared *run, const char *table, unsigned int words, unsigned long long conference,
                                   unsigned long long *last, unsigned long long cause, unsigned int *cause_reads)
 {
@@ -171,9 +191,9 @@ static int check_text_stored(QryShared *run, unsigned long long number)
     return found;
 }
 
-// The rows of the run's table of verdicts of the query whose code is the latest blob question.bin, in their order: the
-// rule, gated, carried and reason of each, into `rule`, `gated`, `carried` and `reason`, each of room `room`. Their
-// count
+// The rows of the run's table of verdicts of the query whose code is the latest blob question.bin, in their order. The
+// call puts the rule, gated, carried and reason of each into `rule`, `gated`, `carried` and `reason`. Each has room for
+// `room`. The return is their count
 static unsigned int check_verdicts(QryShared *run, unsigned long long *rule, unsigned long long *gated,
                                    unsigned long long *carried, unsigned long long *reason, unsigned int room)
 {
@@ -213,8 +233,8 @@ static int check_latest_empty(QryShared *run, const char *name)
     return qry_member_blob(name, &bytes, &size, NULL) && (size == 0ULL);
 }
 
-// a question's identity as R stores it (kqr.h): the hash of its code, its registers, its shape and launches, its
-// count of cases and the hash of its cases, into `identity`, which is sized for 96
+// a question's identity as R stores it (kqr.h), into `identity`, which has room for 96. The identity is the hash of its
+// code, its registers, its shape and launches, its count of cases and the hash of its cases
 static void check_identity(const RunQuestion *question, char *identity)
 {
     unsigned long long code = 0xcbf29ce484222325ULL;
@@ -305,8 +325,8 @@ int program_main(int count, char **words)
     check_that(check_conference_contains(run, "check-consensus", "overseer: 7 accounts received"),
                "consensus: the ruling is passed to the conference as the overseer's account");
 
-    // tables: the conference a row of the run's conferences, each account it received a row of its accounts and its
-    // lesson a row of its lessons, each naming the conference by the number of the question's identity
+    // tables: the conference is a row of the run's conferences. Each account that it received is a row of its accounts,
+    // and its lesson is a row of its lessons. Each row names the conference by the number of the question's identity
     const unsigned long long consensus =
         table_text("check-consensus", EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "check-consensus",
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR));
@@ -325,7 +345,7 @@ int program_main(int count, char **words)
                    (last[3] == OVERSEER_CAUSE_ADDRESS) && check_text_stored(run, last[5]),
                "tables: its lesson is a row of the run's lessons, its cause and the stand-in as written");
 
-    // dissent: two causes, no ruling
+    // dissent: two causes, and the overseer rules nothing
     static const char *const s_dissent[] = {
         "proctor", "CUDA_ERROR_ILLEGAL_INSTRUCTION (715); cause instruction", "listener", "Xid 31; cause address",
         "learner", "the pair a c; carrier 12; located IADD3 R0, R1, R2, RZ",  NULL};
@@ -339,7 +359,7 @@ int program_main(int count, char **words)
                    .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL,
         "dissent: the ruling records the dissent, every cause the question's own");
 
-    // exception: an exception agrees with an instruction, and an encoding is blocked at every carrier
+    // exception: an exception agrees with an instruction, and the lesson blocks an encoding at every carrier
     static const char *const s_exception[] = {
         "proctor", "CUDA_ERROR_LAUNCH_FAILED (719); cause exception",        "listener", "Xid 13; cause instruction",
         "learner", "the pair d e; carrier 7; located IMAD.X R1, R2, R3, R4", NULL};
@@ -397,7 +417,21 @@ int program_main(int count, char **words)
                "lessons: a context is blocked at its carrier, and a dissent teaches nothing");
     check_that(!overseer_blocks("IADD3 R0, R1, R2, R3", "5", why, sizeof(why)),
                "lessons: another writing of the form is not blocked");
+    const unsigned char *lessons_text = NULL;
+    unsigned long long lessons_size = 0ULL;
+    qry_member_settled();
+    check_that(!qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, NULL),
+               "lessons: a ruling that teaches one passes no lessons to the run");
     check_that(overseer_lessons_passed(run) == 1, "lessons: passed to the run");
+    unsigned long long lessons_passed_at = 0ULL;
+    unsigned long long lessons_again_at = 0ULL;
+    qry_member_settled();
+    const int lessons_found = qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, &lessons_passed_at);
+    check_that(overseer_lessons_passed(run) == 1, "lessons: passed again with none new");
+    qry_member_settled();
+    check_that(lessons_found && qry_member_blob(OVERSEER_LESSONS, &lessons_text, &lessons_size, &lessons_again_at) &&
+                   (lessons_again_at == lessons_passed_at),
+               "lessons: a pass with none new puts nothing in the run");
     overseer_lessons_cleared();
     check_that(!overseer_blocks("BRA 0x40", "3", why, sizeof(why)), "lessons: let go, none blocks");
     check_that(overseer_lessons_read(run) == 4u, "lessons: the four taught read back from the run");
@@ -452,7 +486,7 @@ int program_main(int count, char **words)
                "trace: the teacher's line for the refused question is in the run");
     run_channel_close();
 
-    // airlock: a round the cross does not read, or reads and passes no gated list after, is carried by nothing
+    // airlock: nothing carries a round that the cross does not read, or reads and passes no gated list after
     static const char *const s_crossings[] = {"unread", "silent"};
     for (unsigned int crossing = 0u; crossing < 2u; crossing += 1u)
     {
@@ -489,8 +523,8 @@ int program_main(int count, char **words)
     check_that(run_channel_open(ungated_words, 10000000ULL) == 0,
                "airlock: one whose carrier reads no gated list does not open");
 
-    // the part's count of registers past what a container declares, which a refusal's clearing count is raised by: 1,
-    // read off a .ksc of the check's own written beside the carrier
+    // the part's count of registers past what a container declares: 1. The count that clears a refusal rises by it. The
+    // check reads it off a .ksc that it writes beside the carrier
     char past_path[1024];
     // the carrier's folder: its path through the last separator of either kind. Explicit cast reads the found byte as
     // an offset into the path
@@ -515,9 +549,9 @@ int program_main(int count, char **words)
     }
     check_that(run_channel_registers_past(past_path) == 1, "check: the channel reads the registers past off it");
 
-    // check: a question the cross refuses only for a register past its count is put again with the count that clears
-    // it and read again, and one refused for what no count clears stays refused, each refusal and each count a line of
-    // the teacher's trace
+    // check: take a question that the cross refuses only for a register past its count. The teacher puts it again with
+    // the count that clears it and reads it again. A question that the cross refuses for what no count clears stays
+    // refused. Each refusal and each count is a line of the teacher's trace
     const char *const counted[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
                                    "pop",    "--cross", words[1],  "registers", "gated.txt", NULL};
     check_that(run_channel_open(counted, 10000000ULL) == 1,
@@ -605,14 +639,44 @@ int program_main(int count, char **words)
     run_channel_close();
     overseer_lessons_cleared();
 
-    // airlock, with the real tools where they are given: the carrier's dry pop and the vendor's cross read the round
-    // through the run's streams, a clean code passes with nothing gated, and an illegal instruction is gated by its
-    // encoding
+    // recross: R holds the question censored where the vendor's reader called it illegal. R does not answer it. The
+    // cross reads it again and reads it clear, and the conference admits it
+    check_that(run_channel_open(keyed, 10000000ULL) == 1,
+               "recross: the channel opens on a pop that blocks by the key rule and a cross that reads clear");
+    s_code[1] = 0xc3u;
+    check_identity(&s_question, identity);
+    record_line = mmgr_line_over(record_text, sizeof(record_text));
+    mmgr_line_put(&record_line, "kqr part\ncycle 1 queue\nquery ");
+    mmgr_line_put(&record_line, identity);
+    mmgr_line_put(&record_line, " censored skipped 12 an encoding the vendor blocked from the part at byte 0\n");
+    check_that(mmgr_line_ok(&record_line) && (qry_member_filed(record_path, record_text, record_line.at) != 0ULL) &&
+                   (run_channel_record(record_path, "part", "check") == 1),
+               "recross: R holds the question censored under the vendor's rule 12");
+    run_channel_put(&s_question);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+        mmgr_line_put(&buffer_line, "teacher: ");
+        mmgr_line_put(&buffer_line, identity);
+        mmgr_line_put(&buffer_line, " checked: admitted by its conference");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    check_that(
+        check_joined_contains(run, "trace", line) &&
+            check_conference_contains(run, identity, "record: contains it censored"),
+        "recross: a vendor's block in R does not answer, the cross reads it again, and the conference admits it");
+    run_channel_close();
+    overseer_lessons_cleared();
+
+    // airlock, with the real tools where the words give them. The carrier's dry pop and the vendor's cross read the
+    // round through the run's streams. A clean code passes with nothing gated. The gate takes an illegal instruction by
+    // its encoding
     if (count == 7)
     {
-        const char *const real[] = {words[1], "refuse", "--gated",    "gated.txt", "--pop",   words[2],
-                                    "--dry",  "--full", words[3],     words[4],    "--cross", words[5],
-                                    words[6], "SM86",   "airlock.md", "gated.txt", NULL};
+        const char *const real[] = {words[1], "refuse", "--gated",    "gated.txt",
+                                    "--pop",  words[2], "--dry",      "--diff-output-against-vendor",
+                                    words[3], words[4], "--cross",    words[5],
+                                    words[6], "SM86",   "airlock.md", "gated.txt",
+                                    NULL};
         check_that(run_channel_open(real, 60000000ULL) == 1, "airlock: the channel opens on the real pop and cross");
         // EXIT, then a NOP: what the vendor reads clean
         static const unsigned char s_clean[32] = {0x4du, 0x79u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
@@ -625,6 +689,17 @@ int program_main(int count, char **words)
         check_that(check_latest_contains(run, "airlock_cross.txt", "questions read: 1") &&
                        check_latest_empty(run, "gated.txt"),
                    "airlock: the vendor read it and gates nothing");
+        const unsigned char *handed = NULL;
+        unsigned long long handed_size = 0ULL;
+        check_that(qry_member_blob("airlock_answers.code", &handed, &handed_size, NULL) &&
+                       (handed_size == sizeof(s_clean)) &&
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = handed,
+                                   .other = "\x7f"
+                                            "ELF",
+                                   .bytes = 4u) != 0),
+                   "airlock: the pop hands the cross the code alone, and no container");
+        check_that(!qry_member_blob("dry.txt", &handed, &handed_size, NULL),
+                   "airlock: the pop writes no dry record of the question");
         unsigned long long rule[4];
         unsigned long long gated_counts[4];
         unsigned long long carried[4];
@@ -666,8 +741,8 @@ int program_main(int count, char **words)
         run_channel_close();
     }
 
-    // teacher, last: a carrier that outlasts its time calls a conference too. Its ending opens the panic line, and no
-    // question is put in the run after it
+    // teacher, last: a carrier that outlasts its time calls a conference too. Its end opens the panic line, and the
+    // teacher puts no question in the run after it
     const char *const hanging[] = {words[1], "hang",    "--gated", "gated.txt", "--pop",     words[1],
                                    "pop",    "--cross", words[1],  "cross",     "gated.txt", NULL};
     check_that(run_channel_open(hanging, 1000000ULL) == 1, "teacher: the channel opens on the hanging carrier");

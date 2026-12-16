@@ -4,16 +4,25 @@
 // whether it can act come from the pane's state. Then what each does: a connection opened, its password asked for where
 // its server refuses the one it has, or closed. Also the form opened, the schema read again, and a run stopped. Last,
 // the transaction committed or rolled back through a run
+#include "../messages/messages.h"
 #include "db_pane_internal.h"
 
-// the sentence the ask for a password is under, and its button
-#define ACT_PASSWORD "The server refused the connection's password:"
+// the sentence the ask for a password is under, and the label of Connect, its button. Then the label of Connect while
+// the connection is open
+#define ACT_PASSWORD cli_message("db-pane-act.password-refused")
+#define ACT_CONNECT "db-pane-act.tool-connect"
+#define ACT_DISCONNECT "db-pane-act.tool-disconnect"
 
-static const char *const s_connect_choices[1] = {"Connect"};
-
-// the tools' labels from the bar's first tool, Connect's while the connection is not open
+// the message IDs of the tools' labels from the bar's first tool, Connect's while the connection is not open
 static const char *const s_tool_label[CLI_DB_PANE_LAST_TOOL - CLI_DB_PANE_FIRST_TOOL + 1u] = {
-    "Connect", "New", "Edit", "Read Again", "Stop Reading", "Stop", "Commit", "Roll Back"};
+    ACT_CONNECT,
+    "db-pane-act.tool-new",
+    "db-pane-act.tool-edit",
+    "db-pane-act.tool-read-again",
+    "db-pane-act.tool-stop-reading",
+    "db-pane-act.tool-stop",
+    "db-pane-act.tool-commit",
+    "db-pane-act.tool-roll-back"};
 
 // the words of a refusal that ask for a password: PostgreSQL's code for one, MySQL's, and the words both servers use
 static const char *const s_refusal_words[4] = {"28P01", "1045", "password", "authentication"};
@@ -116,9 +125,9 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
         *args->length_out = 0ULL;
         return "";
     }
-    const char *const label = ((args->which == CLI_DB_PANE_CONNECT) && open)
-                                  ? "Disconnect"
-                                  : s_tool_label[args->which - CLI_DB_PANE_FIRST_TOOL];
+    const char *const label = cli_message(((args->which == CLI_DB_PANE_CONNECT) && open)
+                                              ? ACT_DISCONNECT
+                                              : s_tool_label[args->which - CLI_DB_PANE_FIRST_TOOL]);
     switch (args->which)
     {
     case CLI_DB_PANE_CONNECT:
@@ -234,9 +243,10 @@ static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
     {
         if (EMBED_CALL(refused_password, DbPaneActCtx, .failure = &failure))
         {
+            const char *const connect[1] = {cli_message(ACT_CONNECT)};
             pane->asking =
                 EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_PASSWORD, .sentence = ACT_PASSWORD,
-                           .choices = s_connect_choices, .count = 1u, .then = password_answered, .context = pane);
+                           .choices = connect, .count = 1u, .then = password_answered, .context = pane);
         }
         EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = failure.message, .failed = 1);
         return 0;
@@ -367,4 +377,37 @@ void cli_db_pane_action(const CliDbPaneHeadCfg *args)
 {
     CliDbPaneActionJob job = {args};
     cli_db_pane_jobs_run(cli_db_pane_action_job, &job);
+}
+
+// the catalog's ID of each action's command, by the action's number. Stop Reading never acts, and it runs none
+static const char *const s_action_commands[CLI_DB_PANE_LAST_TOOL + 1u] = {
+    [CLI_DB_PANE_PICK] = "db-choose",
+    [CLI_DB_PANE_CONNECT] = "db-connect",
+    [CLI_DB_PANE_NEW] = "db-new",
+    [CLI_DB_PANE_EDIT] = "db-edit",
+    [CLI_DB_PANE_READ] = "db-read-connections",
+    [CLI_DB_PANE_STOP_READING] = "",
+    [CLI_DB_PANE_STOP] = "db-stop",
+    [CLI_DB_PANE_COMMIT] = "db-commit",
+    [CLI_DB_PANE_ROLLBACK] = "db-roll-back",
+};
+
+const char *cli_db_pane_action_command(const CliDbPaneHeadCfg *args)
+{
+    return ((args->which >= CLI_DB_PANE_PICK) && (args->which <= CLI_DB_PANE_LAST_TOOL))
+               ? s_action_commands[args->which]
+               : "";
+}
+
+unsigned int cli_db_pane_action_named(const CliDbPaneHeadCfg *args)
+{
+    for (unsigned int which = CLI_DB_PANE_PICK; which <= CLI_DB_PANE_LAST_TOOL; which += 1u)
+    {
+        if ((s_action_commands[which][0] != '\0') &&
+            cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_action_commands[which], .cap = 32ULL}))
+        {
+            return which;
+        }
+    }
+    return 0u;
 }

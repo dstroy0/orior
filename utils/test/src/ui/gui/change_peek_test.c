@@ -173,7 +173,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_change_peek.revert, GuiChangePeekCfg, .key = s_key, .err_msg = &edit_err),
               "the revert's edit is written into the view");
     cli_check(text_is(s_head), "the view's text is the last commit's again");
-    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "Mod+Z"};
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
     (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &undo, .err_msg = &edit_err);
     cli_check(text_is("one\nTWO\nthree\nfour\nfive\n"), "one undo brings the change back");
 

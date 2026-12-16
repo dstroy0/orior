@@ -144,7 +144,7 @@ int omega_engine_ledger_write(const char *path, const OmegaEngineJob *job)
         mmgr_line_decimal(&ledger_line, results->bits_champion[length], 1u);
         mmgr_line_put(&ledger_line, " end\n");
     }
-    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at) != 0ULL);
+    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at, QRY_ORDINARY) != 0ULL);
 }
 
 void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const OmegaSettled *settled,

@@ -5,9 +5,9 @@
 // window's width, a failure's in the fail color. Silence goes beside it, quieter.
 //
 // At its right go its items in the order of its layout, each shown or hidden. As it starts, they are the badges of the
-// script plugins while one sets a badge, and what orior holds in RAM. Then Focus while it holds the notices, with how
-// many wait. Then the editor's line while a file shows: the cursor as line and column, and the selection. Last, the
-// line ends, the encoding, the indentation and the lock (statusbar.c)
+// script plugins while one sets a badge, and what orior holds in RAM. Then Do Not Disturb while it holds the notices,
+// with how many wait. Then the editor's line while a file shows: the cursor as line and column, and the selection.
+// Last, the line ends, the encoding, the indentation and the lock (statusbar.c)
 #ifndef GUI_WINDOW_STATUSBAR_H
 #define GUI_WINDOW_STATUSBAR_H
 #include "../../../includes/window/frame.h"
@@ -39,8 +39,8 @@ typedef struct GuiStatusbarXCfg GuiStatusbarXCfg;
 #define GUI_STATUS_TEXT 64u
 
 // The items at the bar's right, each by its number. They are the lock, the indentation, the encoding and the line ends.
-// Then the selection, the cursor, Focus, the memory reading and the plugins' badges. Their names, as status-show and
-// status-move name them
+// Then the selection, the cursor, Do Not Disturb, the memory reading and the plugins' badges. Their names, as
+// status-show and status-move name them
 #define GUI_STATUS_ITEMS 9u
 extern const char *const g_gui_status_items[GUI_STATUS_ITEMS];
 
@@ -60,9 +60,9 @@ typedef struct
 // carriage return and a newline, and the indentation and its step. The indentation is tabs 1, spaces 0, or -1 where
 // nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came.
 //
-// Then the notice's first line, empty for none, whether it is a failure's, and whether Focus holds the notices and how
-// many wait on it. Then where the items go, NULL for the bar as it starts. Last, the plugins' badges, empty or NULL for
-// none
+// Then the notice's first line, empty for none, whether it is a failure's, and whether Do Not Disturb holds the notices
+// and how many wait on it. Then where the items go, NULL for the bar as it starts. Last, the plugins' badges, empty or
+// NULL for none
 typedef struct
 {
     const char *path;
@@ -83,7 +83,8 @@ typedef struct
     const char *badge;
 } GuiStatus;
 
-// Where the bar's pressable items are: the notice, its Silence and Focus, each an empty rectangle where it shows not
+// Where the bar's pressable items are: the notice, its Silence and Do Not Disturb, each an empty rectangle where it
+// shows not
 typedef struct
 {
     GuiRect notice;

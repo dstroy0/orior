@@ -83,20 +83,20 @@ A file too large to read whole opens at your last line in it, and reads outward 
 | rework lines | Selection holds Join Lines (Ctrl+J), Sort Lines Ascending and Descending, Delete Duplicate Lines, and the case changes. With nothing selected, sorting and duplicates take the whole text and a case change takes the word at the cursor. |
 | comment lines | Ctrl+/ |
 | format the file | Shift+Alt+F, or Edit, Format Document: Black for Python, clang-format for C, C++ and CUDA, rustfmt for Rust, Prettier for JavaScript, CSS, HTML, JSON, Markdown and YAML. Each retains to the project's own pyproject.toml, .clang-format, rustfmt.toml or .prettierrc, and one undo takes it back. |
-| run the file | Ctrl+F5, or Run, Run File: it is saved, then runs in the terminal with its language's toolchain. Python, R, Ruby, JavaScript, the shells and PowerShell run as scripts; MATLAB runs with -batch, or in Octave where MATLAB is not installed; Lean with lean --run, TeX with latexmk, netlists with ngspice or LTspice, VHDL with GHDL; C, C++, CUDA and Rust are compiled to build/run/ and run. |
+| run the file | Ctrl+F5, or Run, Run Without Debugging: it is saved, then runs in the terminal with its language's toolchain. Python, R, Ruby, JavaScript, the shells and PowerShell run as scripts; MATLAB runs with -batch, or in Octave where MATLAB is not installed; Lean with lean --run, TeX with latexmk, netlists with ngspice or LTspice, VHDL with GHDL; C, C++, CUDA and Rust are compiled to build/run/ and run. |
 | fold | the arrow in the gutter; Ctrl+K Ctrl+0 folds everything and Ctrl+K Ctrl+J unfolds it |
 | grow the selection | Shift+Alt+Right takes in the word, then the string or brackets around it, the line and each block out from there; Shift+Alt+Left gives each step back |
-| see a file twice | View, Split Right (Ctrl+\) or Split Down, or a tab's menu: a second editor on the file beside the first or under it, the text the same in both and the cursor and place each its own. The menus act on the one last pressed in. View, Unsplit, the × over it, or closing the file's tab closes it. |
+| see a file twice | View, Split Right (Ctrl+\) or Split Down, or a tab's menu: a second editor on the file beside the first or under it, the text the same in both and the cursor and place each its own. The menus act on the one last pressed in. View, Join All Editor Groups, the × over it, or closing the file's tab closes it. |
 
 In C, C++ and CUDA the editor asks clangd, from File, Toolchains, what the code means; in Rust it asks rust-analyzer, and in Python Pyright. A wavy line marks each error in red and each warning in yellow, and a hover over it says what is wrong. Problems on the tool strip lists them, and F8 and Shift+F8 step to the next and the previous. A hover over a name shows its type and its declaration. Ctrl+Space completes from what the code declares, and F12 or a click with Ctrl pressed goes to a definition.
 
 | to | press |
 | --- | --- |
-| list every place a name is used | Shift+F12 or Alt+F7, Go, Find Usages: the References pane in the side lists them by file, each with its line, and a row opens the file at the name. The tree answers, in every language its grammars read. |
+| list every place a name is used | Shift+F12 or Alt+F7, Go, Find All References: the References pane in the side lists them by file, each with its line, and a row opens the file at the name. The tree answers, in every language its grammars read. |
 | rename it everywhere | F2 or Shift+F6, Edit, Rename Symbol: type the new name over the old and press Enter. Open tabs change where undo takes it back, and files no tab holds are written. |
 | fix what is marked | Ctrl+. or Alt+Enter, Edit, Quick Fix, or the bulb beside a marked line: the fixes and refactorings the server offers there. |
-| see a call's parameters | Ctrl+Shift+Space, Edit, Parameter Info. It opens on its own as ( or , is typed in a call, the parameter the cursor is at in bold. |
-| read a name's documentation | Ctrl+K Ctrl+I or Ctrl+Q, Edit, Quick Documentation |
+| see a call's parameters | Ctrl+Shift+Space, Edit, Trigger Parameter Hints. It opens on its own as ( or , is typed in a call, the parameter the cursor is at in bold. |
+| read a name's documentation | Ctrl+K Ctrl+I or Ctrl+Q, Edit, Show or Focus Hover |
 
 ## Commit, push and pull
 
@@ -140,7 +140,7 @@ Each one shows in the editor as a wave with its hover, and the status bar says w
 
 View turns three aids on and off. Sticky Scroll holds the opening line of each block around the top of the screen. Breadcrumbs shows the folders, the file and the symbols around the cursor, each a click from its target. Bracket Pair Colorization colors each pair of brackets by its depth.
 
-Ctrl+S saves the file displayed and File, Save All saves every one. File, Auto Save saves each file a moment after it changes. File, Format on Save formats each file as Ctrl+S or Save All writes it, though not as Auto Save does. A formatter that fails says why on the status bar, and the save writes the file as it was. A tab with changes not yet saved asks for a second click before it closes. Closing the app with changes open retains them: they come back, still unsaved, the next time the tree opens.
+Ctrl+S saves the file displayed and File, Save All saves every one. File, Auto Save saves each file a moment after it changes. File, Format On Save formats each file as Ctrl+S or Save All writes it, though not as Auto Save does. A formatter that fails says why on the status bar, and the save writes the file as it was. A tab with changes not yet saved asks for a second click before it closes. Closing the app with changes open retains them: they come back, still unsaved, the next time the tree opens.
 
 ## Find your way
 
@@ -148,9 +148,9 @@ Ctrl+S saves the file displayed and File, Save All saves every one. File, Auto S
 
 | to go to | press |
 | --- | --- |
-| anything | Shift twice, Go, Search Everywhere: files, the open file's symbols and commands, each under its heading |
+| anything | Shift twice, Go, Quick Open: files, the open file's symbols and commands, each under its heading |
 | a file | Ctrl+P, then part of its name. `path:line:column` goes to a place in it, and the files opened last come first. |
-| a file opened lately | Ctrl+E, Go, Recent Files |
+| a file opened lately | Ctrl+E, Go, Quick Open Recent |
 | a line marked | Ctrl+F11, Go, Toggle Bookmark, marks the cursor's line with a ribbon in the gutter; Ctrl+Shift+F11, Go, Bookmarks, lists every line marked in the tree, each a press from its place |
 | a command | Ctrl+Shift+P, or `>` in Go to File |
 | a symbol in the file | Ctrl+Shift+O, or `@` in Go to File. The Outline pane lists them all. |
@@ -179,13 +179,13 @@ The strip down the right edge of the minimap marks the whole file at once. The c
 
 The Timeline pane lists the commits that touched the open file. Open shows the file as a commit left it, read only, in a tab of its own.
 
-Local History, under Commit on the tool strip, lists the open file as each save left it, newest first. It also holds the text of the file before the first of them. The app keeps the newest hundred of each file in its own folder, apart from git. A press on one shows it beside the file as it is. Revert to This in its menu puts it back as one edit, which Ctrl+Z takes back.
+Local History, under Commit on the tool strip, lists the open file as each save left it, newest first. It also holds the text of the file before the first of them. The app keeps the newest hundred of each file in its own folder, apart from git. A press on one shows it beside the file as it is. Restore Contents in its menu puts it back as one edit, which Ctrl+Z takes back.
 
 TODO, in the … menu of the Explorer, lists each TODO, FIXME, XXX and HACK in the tree as a whole word, by file. Each line is a press from its place.
 
 ## Settings and themes
 
-File, Preferences (Ctrl+,) holds the zoom and each setting that the menus turn on and off. It also holds Trim Trailing Whitespace and Insert Final Newline on save, the fonts and the colors. Ctrl+=, Ctrl+- and Ctrl+0 zoom in, out and back. View switches between light and dark. View, Follow System Theme takes the scheme from the system, and changes when the system does.
+File, Preferences (Ctrl+,) holds the zoom and each setting that the menus turn on and off. It also holds Trim Trailing Whitespace and Insert Final Newline on save, the fonts and the colors. Ctrl+=, Ctrl+- and Ctrl+0 zoom in, out and back. View switches between light and dark. View, Auto Detect Color Scheme takes the scheme from the system, and changes when the system does.
 
 To make a theme of your own, choose Light or Dark under Color Theme and press New. You can then change each color of the palette, from the editor and the menu bar to the eye, the fuse and the lattice. Search narrows the list, and ↺ puts one color back. Export copies the theme to the clipboard, and Import reads one from it. The app keeps themes between runs, and the chosen one shows from the first frame.
 
@@ -232,7 +232,7 @@ Above the list, Add orior to PATH puts orior's own folder on your PATH, and `ori
 
 ## The terminal
 
-Ctrl+` opens and closes the terminal, and Ctrl+Shift+` starts a new shell. Closing the panel leaves the shell running. Ctrl+C copies where a selection exists and interrupts where none does; Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Its top edge drags to set its height. Open in terminal, on a folder of the tree, starts a shell there.
+Ctrl+` opens and closes the terminal, and Ctrl+Shift+` starts a new shell. Closing the panel leaves the shell running. Ctrl+C copies where a selection exists and interrupts where none does; Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Its top edge drags to set its height. Open in Integrated Terminal, on a folder of the tree, starts a shell there.
 
 ## Keyboard shortcuts
 
@@ -266,7 +266,7 @@ Given no words, `orior` opens the window. Given words, it runs them in the termi
 orior run list [word]                   the jobs, or those whose id, title or about holds the word
 orior run show <job>                    a job's file, values and the commands it runs
 orior run <job> [key=value] [-- words]  run a job; a key given twice gives two values
-orior run run-file <file>               run a file with its language's toolchain
+orior run run-without-debugging <file>  run a file with its language's toolchain
 orior run validate [--json] <file>...   check Lean proofs, lifting the limits Lean stops at
 orior build [job]                       the build jobs, or one of them; each type of job is a word
 orior edit search [--case] [--word] [--regex] <text>
@@ -305,6 +305,6 @@ To complete words as you type, load the script for your shell: `eval "$(orior --
 
 ## When something goes wrong
 
-The app files the errors it meets as issues on dstroy0/orior, and asks once whether to. Help, Automatic Error Reports turns that on or off, and the status bar shows where each report went. Help, Report a Bug opens a form for a report of your own, and `orior help report` does the same from the command line.
+The app files the errors it meets as issues on dstroy0/orior, and asks once whether to. Help, Automatic Error Reports turns that on or off, and the status bar shows where each report went. Help, Report Issue opens a form for a report of your own, and `orior help report` does the same from the command line.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

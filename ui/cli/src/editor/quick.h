@@ -8,7 +8,7 @@
 // - `@` for what the open file declares.
 // - `#` for what any file of the tree declares.
 //
-// Search Everywhere reads the typed text as all of these at once, CLI_QUICK_EACH of each under its heading. They are
+// Quick Open reads the typed text as all of these at once, CLI_QUICK_EACH of each under its heading. They are
 // the files, what the tree declares, and the commands. This file holds the typed text with its caret, the rows, the
 // chosen row and the rows scrolled off the top. The rows are in one cell with their size, each a set of offsets into
 // its text and its marks. The window draws them and passes the input on (cli_quick.c).
@@ -21,7 +21,7 @@
 typedef struct CliQuickCfg CliQuickCfg;
 
 // what the quick open reads: files, commands, a line, what the open file declares, what the tree declares, and all at
-// once for Search Everywhere
+// once for Quick Open
 #define CLI_QUICK_FILES 0u
 #define CLI_QUICK_COMMANDS 1u
 #define CLI_QUICK_LINE 2u
@@ -44,9 +44,9 @@ typedef struct CliQuickCfg CliQuickCfg;
 #define CLI_QUICK_CHOSE_PATH 1u
 #define CLI_QUICK_CHOSE_COMMAND 2u
 
-// the max rows, and the rows of each type that Search Everywhere shows. Also the milliseconds between the asks for the
-// rows again while the call reads the tree. Also the milliseconds that two presses of Shift come within to open Search
-// Everywhere. Last, the max typed bytes, the max marks of one row's label and detail together, and the row `at` that is
+// the max rows, and the rows of each type that Quick Open shows. Also the milliseconds between the asks for the
+// rows again while the call reads the tree. Also the milliseconds that two presses of Shift come within to open Quick
+// Open. Last, the max typed bytes, the max marks of one row's label and detail together, and the row `at` that is
 // for the chosen row
 #define CLI_QUICK_MAX 200u
 #define CLI_QUICK_EACH 8u
@@ -132,7 +132,7 @@ int cli_quick_again(const CliQuickCfg *args);
 // when the call next asks for the rows, 0 for never
 unsigned long long cli_quick_deadline_ms(const CliQuickCfg *args);
 // the key `name` at `now_ms` for the double Shift. Shift a second time within CLI_QUICK_SHIFT_MS of the first, with no
-// other key between, opens Search Everywhere for `root` and `key` with `displayed` rows. 1 where it opened
+// other key between, opens Quick Open for `root` and `key` with `displayed` rows. 1 where it opened
 int cli_quick_shift(const CliQuickCfg *args);
 // the box closed, with its cells released
 void cli_quick_close(const CliQuickCfg *args);

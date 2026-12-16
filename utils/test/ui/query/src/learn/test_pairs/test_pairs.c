@@ -6,8 +6,9 @@
 //
 // Its cases come from the first suite test_query_pairs.
 //
-// test_query_pairs.c: the pairs' modes: the part's name for the vendor's reader, the modes and their targets, the dry
-// carrier's flags first as the carrier reads them, the kernel passed before the frame and the pairs, and the words read
+// test_query_pairs.c: the pairs' modes. The cases hold the part's name for the vendor's reader, and the modes and their
+// targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
+// pairs. The pairs read their words
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
@@ -41,7 +42,8 @@ static void transport_words(int dry)
 {
     memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
     EMBED_CALL(query_pairs_part_dry_internal.words_add, QueryPairsPartDryCtx, .words = &s_words, .transport = "C",
-               .cross = "X", .nvdisasm = "N", .machine = "M", .layout = "L", .part = "sm_86", .dry = dry);
+               .cross = "X", .nvdisasm = "N", .machine = "M", .layout = "L", .faulted = "F", .part = "sm_86",
+               .dry = dry);
 }
 
 // `words` read as a pairs' mode into s_mode: 1, or 0 where the read refuses them
@@ -82,26 +84,27 @@ void test_a_parts_name_with_a_character_after_it(void)
 void test_the_dry_transports_flags_come_first(void)
 {
     transport_words(1);
-    TEST_ASSERT_EQUAL_STRING("C --dry --full --gated gated.txt --lessons overseer.txt M L --pop C --dry --full "
-                             "--lessons overseer.txt M L --cross X N SM86 airlock.md gated.txt",
+    TEST_ASSERT_EQUAL_STRING("C --dry --full --faulted F --gated gated.txt --lessons overseer.txt M L --pop C --dry "
+                             "--diff-output-against-vendor --faulted F --lessons overseer.txt M L --cross X N SM86 "
+                             "airlock.md gated.txt",
                              words_joined(0u, s_out, sizeof(s_out)));
 }
 
 void test_a_live_transport_has_no_dry_flags(void)
 {
     transport_words(0);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg,
-                                .one = words_joined(0u, s_out, sizeof(s_out)),
-                                .other_pointer = "C --gated gated.txt --lessons overseer.txt M L ", .size = 46u));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = words_joined(0u, s_out, sizeof(s_out)),
+                   .other_pointer = "C --faulted F --gated gated.txt --lessons overseer.txt M L ", .size = 58u));
 }
 
 void test_a_live_transports_remaining_words_match_the_dry_ones(void)
 {
     char rest[1024];
     transport_words(1);
-    (void)words_joined(9u, rest, sizeof(rest));
+    (void)words_joined(11u, rest, sizeof(rest));
     transport_words(0);
-    TEST_ASSERT_EQUAL_STRING(rest, words_joined(7u, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_STRING(rest, words_joined(9u, s_out, sizeof(s_out)));
 }
 
 void test_a_pairs_words_are_read(void)
@@ -501,14 +504,14 @@ void test_the_carriers_words_are_not_given_where_a_tool_is_missing(void)
     }
 }
 
-void test_a_run_reads_the_parts_files_the_bridge_the_rulesets_and_the_sticks_manifest(void)
+void test_a_run_reads_the_parts_files_the_faulted_table_the_bridge_the_rulesets_and_the_sticks_manifest(void)
 {
     char path[QUERY_PATH_MAX_LEN];
     QueryRun run;
     memor.set(&(MemoriaCfg){.dst = &run, .val = 0, .bytes = sizeof(run)});
     TEST_ASSERT_TRUE(EMBED_CALL(query_pairs_part_context_internal.configs, QueryPairsPartContextCtx, .part = "sm_86",
                                 .context = &s_context, .err_msg = &s_err, .run_out = &run));
-    TEST_ASSERT_EQUAL_UINT(7u, s_read_count);
+    TEST_ASSERT_EQUAL_UINT(8u, s_read_count);
     TEST_ASSERT_EQUAL_STRING(in_tree(QUERY_TABLE "/sm_86.khw", path), s_read_first);
     TEST_ASSERT_EQUAL_STRING(in_tree(QUERY_PAIRS_STICK "/measuring_stick.tsv", path), s_read_last);
     s_refused = "read";

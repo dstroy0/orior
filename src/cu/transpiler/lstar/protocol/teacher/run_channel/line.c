@@ -29,11 +29,6 @@ int run_channel_key_gated(const char *refused)
     return line_text_order(refused, RUN_GATE_KEY_RULE, (size_t)(sizeof(RUN_GATE_KEY_RULE) - 1u)) == 0;
 }
 
-int run_channel_vendor_gated(const char *refused)
-{
-    return line_text_order(refused, RUN_GATE_VENDOR_RULE, (size_t)(sizeof(RUN_GATE_VENDOR_RULE) - 1u)) == 0;
-}
-
 RunChannel s_channel;
 unsigned int s_registers_past = RUN_REGISTERS_UNANSWERED;
 char s_answer_line[RUN_ANSWER_MAX_LEN];

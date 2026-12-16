@@ -20,6 +20,10 @@ typedef struct CliTerminalTabsPressCfg CliTerminalTabsPressCfg;
 #define CLI_TERMINAL_HIT_SPLIT 5u
 #define CLI_TERMINAL_HIT_PANEL 6u
 
+// the command IDs that the New Terminal and Split buttons run
+#define CLI_TERMINAL_NEW_COMMAND "new"
+#define CLI_TERMINAL_SPLIT_COMMAND "split"
+
 // the rows of the panel's menu
 #define CLI_TERMINAL_MENU_ROWS 7u
 
@@ -59,7 +63,8 @@ typedef struct
 // of them, and the key `name`. Also `length` bytes of text, the wheel of the view `view` by `notches`, its size
 // `columns` by `rows`, and the panel's `height`. Also the view `view` into `out`, and the label of the tab `at` onto
 // `label_out`. Then the wake of the window's thread, and the number of a printed tab. Then whether its command ended,
-// and with what code, and where the number of a new printed tab goes
+// and with what code, and where the number of a new printed tab goes. Last, where the ID of the command that a key
+// runs goes
 typedef struct
 {
     const CliStateEntries *entries;
@@ -82,6 +87,7 @@ typedef struct
     int ended;
     long long code;
     unsigned int *number_out;
+    const char **command_out;
 } CliTerminalTabsCfg;
 // The place read back from `entries`, NULL for none. A shell with no folder of its own starts in the tree's top folder
 // `root`. A print wakes the window's thread through `woken`
@@ -106,7 +112,9 @@ void cli_terminal_tabs_print(const CliTerminalTabsCfg *args);
 int cli_terminal_tabs_checked(const CliTerminalTabsCfg *args);
 // the panel's menu, its CLI_TERMINAL_MENU_ROWS rows, kept as long as the program runs
 const CliItem *cli_terminal_tabs_menu(void);
-// the key `name` taken where the panel takes the keys: 1, or 0 where it goes on to the rest of the window
+// The key `name` taken where the panel takes the keys: 1, or 0 where it goes on to the rest of the window. Where the
+// catalog gives the key to a command of the panel's menu, the ID of that command goes into `command_out` and the call
+// gives 0. Ctrl+C does the same with Copy while the pane holds chosen text
 int cli_terminal_tabs_key(const CliTerminalTabsCfg *args);
 // the text of `length` bytes, typed where the panel takes the keys: 1, or 0 where it does not
 int cli_terminal_tabs_text(const CliTerminalTabsCfg *args);

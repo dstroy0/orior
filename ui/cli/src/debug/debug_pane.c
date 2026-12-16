@@ -6,13 +6,14 @@
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
+#include "../command_line/commands.h"
 #include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
-// the opening sentence, the status line once the followed session ends, and the bytes of a scratch that the code writes
-// a session's answer into
-#define PANE_OPENING "Debug File (Shift+F9) starts the debugger for the file in the editor."
+// the command whose keys the opening sentence names, the status line once the followed session ends, and the bytes of
+// a scratch that the code writes a session's answer into
+#define PANE_OPENING_COMMAND "debug"
 #define PANE_ENDED cli_message("debug-pane.ended")
 #define PANE_ANSWER (1ULL << 20u)
 
@@ -637,8 +638,18 @@ void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
     g_cli_debug_pane.frame_at = 0u;
     g_cli_debug_pane.woken = args->woken;
     g_cli_debug_pane.requests = (args->requests != NULL) ? args->requests : &cli_debug_pane_requests;
-    EMBED_CALL(cli_debug_pane_internal.status_set, CliDebugPaneCtx, .text = PANE_OPENING,
-               .length = sizeof(PANE_OPENING) - 1ULL);
+    // the opening sentence names the keys that the catalog gives Debug File
+    CliItem row;
+    const int listed = cli_menus_named(&(CliMenusCfg){.name = PANE_OPENING_COMMAND, .item = &row});
+    char opening[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea opening_line = {opening, sizeof(opening), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = "debug-pane.opening",
+                                     .out = &opening_line,
+                                     .names = (const char *const[]){"keys"},
+                                     .values = (const char *const[]){(listed && (row.keys != NULL)) ? row.keys : ""},
+                                     .count = 1u});
+    EMBED_CALL(cli_debug_pane_internal.status_set, CliDebugPaneCtx, .text = opening,
+               .length = mmgr_line_finish(&opening_line));
     EMBED_CALL(cli_debug_pane_internal.variables_read, CliDebugPaneCtx, .root = args->root);
     EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
 }

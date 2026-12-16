@@ -16,6 +16,7 @@
 #include "../machine/report.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "preview_latex.h"
 #include "preview_markdown.h"
 
 // a scale's whole, in percent; a line's fraction's whole; and no block
@@ -43,14 +44,16 @@ static const PreviewEnding s_endings[] = {
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
 static const char *const s_mode_words[3] = {"off", "beside", "alone"};
 
-// The preview: its mode, the type of the bound view, and whether it has a view, with its key and its path. Also the
-// text last set out with its bytes, in a movable cell of its own, NULL where it has no bytes. Then the items set out
-// from it, and whether they are for it. Then the width they had and the rectangle's height, in unscaled pixels, and the
-// scroll top. Then the millisecond of the last look at the text, and the view's top last seen. Last, whether the
-// cursor's line showed and which it was, and the marked block, PREVIEW_NONE_AT for none
+// The preview: its mode, its share of the editor's width beside the text in thousandths with 0 for half, the type of
+// the bound view, and whether it has a view, with its key and its path. Also the text last set out with its bytes, in a
+// movable cell of its own, NULL where it has no bytes. Then the items set out from it, and whether they are for it.
+// Then the width they had and the rectangle's height, in unscaled pixels, and the scroll top in the items' unit. Then
+// the millisecond of the last look at the text, and the view's top last seen. Last, whether the cursor's line showed
+// and which it was, and the marked block, PREVIEW_NONE_AT for none
 typedef struct
 {
     unsigned int mode;
+    unsigned int share;
     unsigned int type;
     int bound;
     char key[CLI_PATH_MAX_LEN];
@@ -85,7 +88,28 @@ typedef struct
     const CarcerMovableEntry *cell;
     const CliPreviewItem *item;
     int here;
+    int pixels;
 } PreviewCtx;
+
+// the unscaled pixels that the pages fill across: the rectangle's width less a pad on each side, at least one
+EMBED_INLINE int pages_wide(const PreviewCtx *args)
+{
+    (void)args;
+    const int wide = s_preview.width_px - (2 * CLI_PREVIEW_PAD);
+    return (wide > 0) ? wide : 1;
+}
+
+// `pixels` unscaled pixels of the rectangle in the items' unit. Items with no pages take a pixel as their unit
+EMBED_INLINE int pixels_units(const PreviewCtx *args)
+{
+    if (s_preview.items.pages == 0u)
+    {
+        return args->pixels;
+    }
+    // a rectangle's pixels times a page's width in tenths of a point is far inside a long long
+    return (int)(((long long)args->pixels * (long long)s_preview.items.page_width) /
+                 (long long)EMBED_CALL(pages_wide, PreviewCtx, .pixels = 0));
+}
 
 // the movable cell `cell` released, none where it is NULL
 EMBED_INLINE void cell_released(const PreviewCtx *args)
@@ -113,7 +137,7 @@ EMBED_INLINE void items_released(const PreviewCtx *args)
 // `top_px` no higher than the first item and no lower than the last fills the rectangle
 EMBED_INLINE int top_clamped(const PreviewCtx *args)
 {
-    const int max = s_preview.items.height - s_preview.height_px;
+    const int max = s_preview.items.height - EMBED_CALL(pixels_units, PreviewCtx, .pixels = s_preview.height_px);
     const int lowest = (max > 0) ? max : 0;
     if (args->top_px < 0)
     {
@@ -448,6 +472,17 @@ void cli_preview_begin(const CliPreviewCfg *args)
                              ? mode
                              : s_preview.mode;
     }
+    // a share past a whole is half
+    char share_text[16];
+    const char *const share = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = args->entries, .key = CLI_PREVIEW_SHARE_KEY, .out = share_text, .capacity = sizeof(share_text)});
+    const unsigned long long thousandths =
+        (share == NULL)
+            ? 0ULL
+            : EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = share, .at = 0ULL,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = share, .cap = sizeof(share_text)}), .end = NULL);
+    // the share is below a thousand, which an unsigned int holds
+    s_preview.share = (thousandths < 1000ULL) ? (unsigned int)thousandths : 0u;
 }
 
 unsigned int cli_preview_type(const CliPreviewCfg *args)
@@ -516,6 +551,38 @@ void cli_preview_mode_set(const CliPreviewCfg *args)
     g_platform_guard->buf_release(folder, g_cli_preview_owner);
 }
 
+unsigned int cli_preview_share_get(const CliPreviewCfg *args)
+{
+    (void)args;
+    return s_preview.share;
+}
+
+void cli_preview_share_set(const CliPreviewCfg *args)
+{
+    s_preview.share = (args->share < 1000u) ? args->share : 0u;
+    if (!args->save)
+    {
+        return;
+    }
+    // the folder that the save goes in, the share's digits and the error line, for the save alone
+    char *const folder =
+        g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + 16ULL + CLI_ERR_MSG_MAX_LEN, g_cli_preview_owner);
+    if (folder == NULL)
+    {
+        return;
+    }
+    VerbaLinea digits = {folder + CLI_PATH_MAX_LEN, 16ULL, 0ULL};
+    mmgr_line_decimal(&digits, s_preview.share, 1u);
+    digits.out[digits.at] = '\0';
+    VerbaLinea err_msg = {folder + CLI_PATH_MAX_LEN + 16ULL, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        (void)cli_state_value_save(&(CliStateValueCfg){
+            .folder = folder, .key = CLI_PREVIEW_SHARE_KEY, .value = digits.out, .err_msg = &err_msg});
+    }
+    g_platform_guard->buf_release(folder, g_cli_preview_owner);
+}
+
 int cli_preview_show(const CliPreviewCfg *args)
 {
     char path[CLI_PATH_MAX_LEN];
@@ -577,9 +644,12 @@ static void preview_text_looked(const CliEachTextLengthCfg *args)
     const CarcerMovableEntry *const source =
         (!same && (size != 0ULL)) ? g_platform_guard->movable_buf_alloc(size, g_cli_preview_owner) : NULL;
     CliPreviewItems fresh = {0};
+    const int latex = s_preview.type == CLI_PREVIEW_LATEX;
     if (!same && ((size == 0ULL) || (source != NULL)) &&
-        EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size, .first_line = 0u,
-                   .width_px = looked->width, .items = &fresh))
+        (latex ? EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size,
+                            .first_line = 0u, .items = &fresh)
+               : EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size,
+                            .first_line = 0u, .width_px = looked->width, .items = &fresh)))
     {
         EMBED_CALL(items_released, PreviewCtx, .key = NULL);
         if (source != NULL)
@@ -604,7 +674,8 @@ static void preview_text_looked(const CliEachTextLengthCfg *args)
 int cli_preview_step(const CliPreviewCfg *args)
 {
     int redrawn = EMBED_CALL(cli_preview.show, CliPreviewCfg, .key = args->key);
-    if ((s_preview.mode == CLI_PREVIEW_OFF) || (s_preview.type != CLI_PREVIEW_MARKDOWN) || !s_preview.bound)
+    if ((s_preview.mode == CLI_PREVIEW_OFF) ||
+        ((s_preview.type != CLI_PREVIEW_MARKDOWN) && (s_preview.type != CLI_PREVIEW_LATEX)) || !s_preview.bound)
     {
         return redrawn;
     }
@@ -615,8 +686,11 @@ int cli_preview_step(const CliPreviewCfg *args)
     s_preview.height_px = height;
     if (width != s_preview.width_px)
     {
+        // a text set on pages keeps its layout at any width, and only its zoom moves
         s_preview.width_px = width;
-        s_preview.positioned = 0;
+        s_preview.positioned = s_preview.positioned && (s_preview.items.pages != 0u);
+        s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
+        redrawn = 1;
     }
     if (width <= 0)
     {
@@ -654,7 +728,8 @@ int cli_preview_step(const CliPreviewCfg *args)
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
 {
     (void)args;
-    return ((s_preview.mode != CLI_PREVIEW_OFF) && (s_preview.type == CLI_PREVIEW_MARKDOWN) && s_preview.bound)
+    return ((s_preview.mode != CLI_PREVIEW_OFF) &&
+            ((s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX)) && s_preview.bound)
                ? s_preview.looked_ms + CLI_PREVIEW_LOOK_MS
                : 0ULL;
 }
@@ -724,9 +799,33 @@ int cli_preview_item_extent(const CliPreviewItemCfg *args)
     return s_preview.items.height;
 }
 
+void cli_preview_item_pages(const CliPreviewItemCfg *args)
+{
+    const CliPreviewItems *const items = &s_preview.items;
+    const int paged = items->pages != 0u;
+    *args->pages_out = (CliPreviewPages){.zoom = paged ? EMBED_CALL(pages_wide, PreviewCtx, .pixels = 0) : 1,
+                                         .unit = paged ? items->page_width : 1,
+                                         .pad = paged ? CLI_PREVIEW_PAD : 0,
+                                         .pages = items->pages,
+                                         .page_width = items->page_width,
+                                         .page_height = items->page_height,
+                                         .page_gap = items->page_gap};
+}
+
+unsigned int cli_preview_item_ink(const CliPreviewItemCfg *args)
+{
+    // The ink of each role, in the roles' order: the text, the quiet and the faint text, the signal, a line, the ground
+    // of code, a link, the mark of the cursor's block, and none. A link prints as its text, and a slice as the text
+    static const unsigned int s_inks[CLI_PREVIEW_ROLE_SLICE] = {0x000000u, 0x404040u, 0x808080u, 0xc00000u, 0x000000u,
+                                                                0xf2f2f2u, 0x000000u, 0xc00000u, 0xffffffu};
+    return (args->role < CLI_PREVIEW_ROLE_SLICE) ? s_inks[args->role] : 0x000000u;
+}
+
 int cli_preview_scroll_by(const CliPreviewScrollCfg *args)
 {
-    const int top = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px + args->delta_px);
+    const int top =
+        EMBED_CALL(top_clamped, PreviewCtx,
+                   .top_px = s_preview.top_px + EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->delta_px));
     if (top == s_preview.top_px)
     {
         return 0;
@@ -863,7 +962,10 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
     open->target = CLI_PREVIEW_OPEN_NONE;
     open->top_px = s_preview.top_px;
     const CliPreviewItems *const items = &s_preview.items;
-    const int y = args->y + s_preview.top_px;
+    // the press in the items' unit, the pad left of the pages taken off
+    const int pad = (items->pages != 0u) ? CLI_PREVIEW_PAD : 0;
+    const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
+    const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < items->items;
          at += 1u)
     {
@@ -874,8 +976,7 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
         {
             break;
         }
-        const int inside =
-            (args->x >= item.x) && (args->x < item.x + item.width) && (y >= item.y) && (y < item.y + item.height);
+        const int inside = (x >= item.x) && (x < item.x + item.width) && (y >= item.y) && (y < item.y + item.height);
         if (inside && (item.type == CLI_PREVIEW_ITEM_TEXT) && (item.link_length != 0u))
         {
             // the link's address read into a cell of this call for the follow

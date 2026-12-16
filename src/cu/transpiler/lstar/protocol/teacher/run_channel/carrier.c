@@ -10,6 +10,8 @@
 
 int run_channel_open(const char *const *carrier, unsigned long long limit_microseconds)
 {
+    // a carrier that follows the rounds of the channel before ends with it
+    run_channel_follower_ended();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = sizeof(s_channel), .val = 0);
     // the carrier's words, then the pop's after `--pop` and the cross's after `--cross`, each from 1 to
     // RUN_CARRIER_WORDS
@@ -132,13 +134,45 @@ int run_channel_write(const RunQuestion *question, const char *code_name, const 
     return mmgr_line_ok(&cases) && (qry_member_append(cases_name, s_cases_text, cases.at, QRY_ORDINARY) != 0);
 }
 
-// The blob that the carrier passed for `answers_name` after the round passed as `after`, read into `question`. It is
-// the outcome that its first line names, and the answer of each case where it answered. Where the question has a time,
-// it is the time that the second line gives. That is its launches together, and the least and the max that one took.
+// The answers of the questions of a round, and the names that find them, at the place of each question in the round
+static QryNamed s_round_named[RUN_QUESTIONS_MAX];
+static QryNamed s_round_scratch[RUN_QUESTIONS_MAX];
+const QryRecord *s_round_records[RUN_QUESTIONS_MAX];
+
+void run_channel_round_read(unsigned int first, unsigned int count, int alone, const char *prefix,
+                            unsigned long long from)
+{
+    unsigned int named = 0u;
+    for (unsigned int at = first; at < count; at += 1u)
+    {
+        s_round_records[at] = NULL;
+        if (!alone && (s_faulted[at] != 0u))
+        {
+            continue;
+        }
+        char code_name[RUN_NAME_MAX_LEN];
+        char cases_name[RUN_NAME_MAX_LEN];
+        char answers_name[RUN_NAME_MAX_LEN];
+        run_channel_named(at, alone, code_name, cases_name, answers_name);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_round_named[named], .bytes = sizeof(s_round_named[named]),
+                   .val = 0);
+        VerbaLinea name_line = mmgr_line_over(s_round_named[named].name, sizeof(s_round_named[named].name));
+        mmgr_line_put(&name_line, prefix);
+        mmgr_line_put(&name_line, answers_name);
+        (void)mmgr_line_finish(&name_line);
+        s_round_named[named].at = at;
+        named += 1u;
+    }
+    (void)qry_member_latest_named(s_round_named, s_round_scratch, named, from, s_round_records, NULL);
+}
+
+// The blob `answer` that the carrier passed for a question, read into `question`. It is the outcome that its first line
+// names, and the answer of each case where it answered. Where the question has a time, it is the time that the second
+// line gives. That is its launches together, and the least and the max that one took.
 //
-// A blob of the name from before the round belongs to an older question, and counts as none. A timed question that
-// the carrier gives no time for answered nothing worth a read
-void run_channel_read(RunQuestion *question, const char *answers_name, unsigned long long after)
+// The caller finds the record at the place of the round or past it. A blob of the name from before the round counts as
+// none. A timed question that the carrier gives no time for answered nothing worth a read
+void run_channel_read(RunQuestion *question, const QryRecord *answer)
 {
     question->outcome = RUN_NOTHING;
     question->nanoseconds = 0ULL;
@@ -146,10 +180,9 @@ void run_channel_read(RunQuestion *question, const char *answers_name, unsigned 
     question->max = 0ULL;
     question->clock_address = 0u;
     question->cases_address = 0ULL;
-    const unsigned char *bytes = NULL;
-    unsigned long long size = 0ULL;
-    unsigned long long sequence = 0ULL;
-    if (!qry_member_blob(answers_name, &bytes, &size, &sequence) || (sequence < after) || (size == 0ULL))
+    const unsigned char *const bytes = (answer != NULL) ? QRY_RECORD_BLOB(answer) : NULL;
+    const unsigned long long size = (answer != NULL) ? answer->blob_length : 0ULL;
+    if (size == 0ULL)
     {
         // a question that the carrier ended the round before, after a launch that faulted the part or hung. No one
         // carried it, nothing stored it, and the call puts it again after the conference ruled
@@ -288,6 +321,13 @@ void run_channel_dry_written(RunQuestion *question)
 
 void run_channel_close(void)
 {
+    // the carrier that follows the rounds ends first, so that what it passed is in the run before the lessons
+    run_channel_follower_ended();
+    // the lessons the run does not hold, passed whole, so that the run ends with every lesson that it taught
+    if (s_channel.open && (s_channel.buffer != NULL) && !overseer_lessons_passed(s_channel.buffer))
+    {
+        run_channel_trace_line("run_channel: the lessons could not be passed to the run\n");
+    }
     // the dry run's list, every question it wrote, passed whole
     if (s_channel.open && s_channel.dry && (s_channel.list_size != 0u) &&
         (qry_member_append("questions.txt", s_channel_list, s_channel.list_size, QRY_ORDINARY) == 0))

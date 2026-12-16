@@ -235,8 +235,11 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
 
 // an instruction that the part answered `relation` for, stored in `machine` as a form. It goes in the form of its shape
 // that answers no relation yet or answers `relation`. Where every form of its shape answers another relation, it goes
-// in a form of its own. Two relations of one shape are two forms of the protocol. The form goes through `taken`, and
-// the caller fills its runs. The return is 1, or 0 where the machine is full, counted in machine->refused
+// in a form of its own. Two relations of one shape are two forms of the protocol.
+//
+// A form at the encoding `low` and `high` that answers `relation` is the same question. The instruction replaces it at
+// its place, though its shape is another. The form goes through `taken`, and the caller fills its runs. The return is
+// 1, or 0 where the machine is full, counted in machine->refused
 int sass_machine_take_related(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high,
                               const char *relation, SassForm **taken);
 

@@ -3,14 +3,14 @@
 // debug_pane_commands.c: the Run menu's and the Variables menu's commands that act on the followed session. Each writes
 // what it did, or why it did not, to the console.
 //
-// - Step Back and Run Backward act as the bar's steps do.
-// - Stop on an Exception adds a filter of the adapter's to the set, or takes it out, and sends the set.
+// - Step Back and Reverse act as the bar's steps do.
+// - Toggle Exception Breakpoints adds a filter of the adapter's to the set, or takes it out, and sends the set.
 // - Stepping sets whether a step stays in the reader's own code, and the patterns of the files that it skips. They act
 //   from the next start.
-// - Show Memory writes the bytes at an address, and Stop When Memory Changes stops where they change.
-// - Show Bytecode or Instructions writes the code of the chosen frame, or of a Python file's line with no session.
+// - View Binary Data writes the bytes at an address, and Add Data Breakpoint at Address stops where they change.
+// - Open Disassembly View writes the code of the chosen frame, or of a Python file's line with no session.
 // - Retain Value keeps a variable's value, and Compare with Retained writes it beside the value now.
-// - Stop When It Changes, Show Memory and Values Through the Run act on a variable by its name.
+// - Break on Value Change, View Binary Data and Values Through the Run act on a variable by its name.
 #include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
@@ -28,8 +28,8 @@
 #define COMMANDS_RETAINED 16u
 #define COMMANDS_SKIPS 16u
 
-#define COMMANDS_NONE "Nothing is being debugged."
-#define COMMANDS_RUNNING "The program runs. Pause it first."
+#define COMMANDS_NONE cli_message("debug-pane-commands.nothing-debugged")
+#define COMMANDS_RUNNING cli_message("debug-pane-commands.program-runs")
 
 // A value kept: the variable's name and its value as the adapter wrote it
 typedef struct
@@ -516,7 +516,8 @@ EMBED_INLINE void commands_exceptions_written(const CommandsCtx *args)
     mmgr_line_ch(args->out, ']');
 }
 
-// Stop on an Exception: the filter `name` in the set where `on`, else out of it. The followed session gets the set
+// Toggle Exception Breakpoints: the filter `name` in the set where `on`, else out of it. The followed session gets the
+// set
 EMBED_INLINE int commands_exception(const CommandsCtx *args)
 {
     unsigned int at = 0u;
@@ -704,7 +705,7 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
     return 1;
 }
 
-// Stop When It Changes: a stop where the variable `name` changes, by the scope or variable that holds it
+// Break on Value Change: a stop where the variable `name` changes, by the scope or variable that holds it
 EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
 {
     long long holder = 0LL;
@@ -825,9 +826,18 @@ typedef struct
 } CommandsNamed;
 
 static const CommandsNamed s_named[] = {
-    {"step-back", 0u},        {"reverse-continue", 0u}, {"debug-exception", 1u}, {"stepping", 0u},
-    {"show-memory", 1u},      {"watch-memory", 1u},     {"machine-code", 0u},    {"frame-code", 0u},
-    {"variable-retain", 1u},  {"variable-compare", 1u}, {"variable-watch", 1u},  {"variable-memory", 1u},
+    {"step-back", 0u},
+    {"reverse-continue", 0u},
+    {"toggle-exception-breakpoints", 1u},
+    {"stepping", 0u},
+    {"view-binary-data", 1u},
+    {"add-data-breakpoint-at-address", 1u},
+    {"open-disassembly-view", 0u},
+    {"frame-code", 0u},
+    {"variable-retain", 1u},
+    {"variable-compare", 1u},
+    {"break-on-value-change", 1u},
+    {"variable-memory", 1u},
     {"variable-history", 1u},
 };
 
@@ -872,15 +882,8 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
     switch (at)
     {
     case 0u:
-    case 1u: {
-        const unsigned int step = (at == 0u) ? CLI_DEBUG_STEP_BACK : CLI_DEBUG_STEP_BACKWARD;
-        if (!g_cli_debug_pane.enabled[step])
-        {
-            return EMBED_CALL(commands_refused, CommandsCtx,
-                              .text = cli_message("debug-pane-commands.step-back-run-backward"));
-        }
-        return EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .root = args->root, .at = step);
-    }
+    case 1u:
+        return EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = args->root, .name = name);
     case 2u:
         return EMBED_CALL(commands_exception, CommandsCtx, .name = first,
                           .on = (args->count < 2u) ||

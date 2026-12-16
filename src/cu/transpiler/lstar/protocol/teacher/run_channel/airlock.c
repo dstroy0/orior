@@ -18,7 +18,9 @@ static long long run_channel_airlock_ran(const char *const *command, unsigned lo
     answer.output = s_airlock_output;
     answer.output_capacity = sizeof(s_airlock_output);
     EngineError error = {0};
-    // what this process passed moved into the run before the airlock reads it, and what it passed once it ends
+    // the lessons the run does not hold and what this process passed, moved into the run before the airlock reads
+    // them. What it passed moves in again once it ends
+    (void)overseer_lessons_passed(s_channel.buffer);
     qry_member_settled();
     const long ran = interface_probe_run(&probe, &answer, &error);
     qry_member_rings_settled();
@@ -39,8 +41,8 @@ static long long run_channel_airlock_ran(const char *const *command, unsigned lo
 
 // The airlock that the round on the list of the channel, `questions` of them, passes before the part. The call passes
 // the list as RUN_AIRLOCK_LIST, with the answers of each question named RUN_AIRLOCK_ANSWERS before its own name. Thus
-// what the pop passes is apart from the own answers of the round. The pop runs over it, and gives the container of
-// each question as the part would get it. The cross runs over the containers, and gives the gated list that the
+// what the pop passes is apart from the own answers of the round. The pop runs over it, and gives the code of
+// each question as the part would get it. The cross runs over the codes, and gives the gated list that the
 // carrier reads (--gated).
 //
 // The return is 1 where the pop and the cross ran, and the cross read the round (exit 0, or 1 where it gated some).
@@ -258,6 +260,72 @@ void run_channel_check_traced(const RunQuestion *question, const char *message)
     }
 }
 
+// The span of the lines of each question of a list of the airlock, from its first line to the end of its last line
+unsigned long long s_spans_from[RUN_QUESTIONS_MAX];
+unsigned long long s_spans_to[RUN_QUESTIONS_MAX];
+
+void run_channel_spans(const unsigned char *list, unsigned long long size, unsigned int first, unsigned int count,
+                       int alone)
+{
+    // the stem of a line before the place of its question: the airlock's mark, then the stem of the answers
+    char code_name[RUN_NAME_MAX_LEN];
+    char cases_name[RUN_NAME_MAX_LEN];
+    char answers_name[RUN_NAME_MAX_LEN];
+    char stem[RUN_NAME_MAX_LEN + sizeof(RUN_AIRLOCK_ANSWERS)];
+    run_channel_named(0u, 1, code_name, cases_name, answers_name);
+    VerbaLinea stem_line = {stem, sizeof(stem), 0ULL};
+    mmgr_line_put(&stem_line, RUN_AIRLOCK_ANSWERS);
+    mmgr_line_put_max(&stem_line, answers_name,
+                      EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = answers_name,
+                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "."));
+    const size_t stem_length = (size_t)mmgr_line_finish(&stem_line);
+    for (unsigned int at = first; at < count; at += 1u)
+    {
+        s_spans_from[at] = 0ULL;
+        s_spans_to[at] = 0ULL;
+    }
+    for (unsigned long long walk = 0ULL; walk < size;)
+    {
+        const char *const line = (const char *)(list + walk);
+        const char *const end =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = (size_t)(size - walk), .val = '\n');
+        const size_t length = (end != NULL) ? (size_t)(end - line) : (size_t)(size - walk);
+        const unsigned long long begun = walk;
+        walk += (unsigned long long)length + 1ULL;
+        if ((length <= stem_length) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line, .other = stem, .bytes = stem_length) != 0))
+        {
+            continue;
+        }
+        // the place of the question: none after the stem of a question alone, its decimal place after any other
+        unsigned long long place = first;
+        const char *after = line + stem_length;
+        if (!alone)
+        {
+            char digits[24];
+            const size_t digits_length =
+                (length - stem_length < (sizeof(digits) - 1u)) ? (length - stem_length) : (sizeof(digits) - 1u);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = after, .bytes = digits_length);
+            digits[digits_length] = '\0';
+            const char *digits_end = NULL;
+            place = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits, .end = &digits_end, .base = 10);
+            after += (digits_end != NULL) ? (size_t)(digits_end - digits) : 0u;
+            if ((digits_end == digits) || (place < first) || (place >= count))
+            {
+                continue;
+            }
+        }
+        if ((after >= (line + length)) || (*after != ' '))
+        {
+            continue;
+        }
+        // the test above bounds the place below count, an unsigned int
+        const unsigned int at = (unsigned int)place;
+        s_spans_from[at] = (s_spans_to[at] == 0ULL) ? begun : s_spans_from[at];
+        s_spans_to[at] = (walk < size) ? walk : size;
+    }
+}
+
 // The refusals that the cross of the airlock passed for the round that it read last. The call reads each question of
 // `questions` from `first` to `count` from them, by the stem of its answers, and traces every refusal of a question. A
 // question can have no shape of its own, so that the carrier sizes its blocks. Its only refusals can be for registers
@@ -272,6 +340,8 @@ unsigned int run_channel_raised(RunQuestion *const *questions, unsigned int firs
     {
         return 0u;
     }
+    // the lines of each question, found in one walk of the list
+    run_channel_spans(gated_list, size, first, count, alone);
     unsigned int raised = 0u;
     for (unsigned int at = first; at < count; at += 1u)
     {
@@ -289,7 +359,7 @@ unsigned int run_channel_raised(RunQuestion *const *questions, unsigned int firs
         unsigned int clearing = 0u;
         int gated = 0;
         int cleared = 1;
-        for (unsigned long long walk = 0ULL; walk < size;)
+        for (unsigned long long walk = s_spans_from[at]; walk < s_spans_to[at];)
         {
             const char *const line = (const char *)(gated_list + walk);
             const char *const end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line,

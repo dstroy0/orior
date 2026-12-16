@@ -165,6 +165,65 @@ void test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its
     TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Ctrl+Shift+Alt+F12", .item = &item}));
 }
 
+void test_a_chord_names_its_strokes_one_by_one_and_its_first_stroke_starts_it(void)
+{
+    CliItem item;
+    TEST_ASSERT_TRUE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K V", .name = "Mod+K V"}));
+    TEST_ASSERT_TRUE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K Mod+0"}));
+    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K 0"}));
+    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K V", .name = "Mod+K"}));
+    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K", .name = "Mod+K V"}));
+    TEST_ASSERT_TRUE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+K"}));
+    TEST_ASSERT_FALSE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+K V"}));
+    TEST_ASSERT_FALSE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+Shift+Alt+F12"}));
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Mod+K V", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("open-preview-to-the-side", item.command);
+    TEST_ASSERT_TRUE(cli_menus_chord_first(&(CliMenusCfg){.name = "Shift"}));
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift Shift", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("quick-open", item.command);
+    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift End", .item = &item}));
+}
+
+void test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own(void)
+{
+    CliItem item;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+Mod+Z", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("redo", item.command);
+    TEST_ASSERT_EQUAL_STRING("Ctrl+Shift+Z", item.also);
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("rename", item.command);
+    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "Ctrl+Alt+R"});
+    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "rename", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("", item.also);
+    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "F2"});
+}
+
+// whether a diff view or a merge view is over the editor, as the check sets it
+static int s_compares;
+
+// the window's answer to whether an item is off, of the need of a compare alone: off where no compare is open
+static int compare_disabled(const CliItem *item)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = item->needs, .other = "compares", .cap = 16ULL}) && !s_compares;
+}
+
+void test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there(void)
+{
+    CliItem item;
+    cli_menus_answers(&(CliMenusOpenCfg){.disabled = compare_disabled});
+    s_compares = 0;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("step-into", item.command);
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Alt+F5", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("next-change", item.command);
+    s_compares = 1;
+    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_EQUAL_STRING("next-change", item.command);
+    TEST_ASSERT_EQUAL_STRING("compares", item.also_needs);
+    cli_menus_answers(&(CliMenusOpenCfg){.disabled = NULL});
+}
+
 void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void)
 {
     CliItem item;

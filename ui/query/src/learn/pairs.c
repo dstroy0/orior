@@ -131,6 +131,7 @@ int query_pairs_tools_words(const QueryPairsPartContextDryCtx *args)
         return 0;
     }
     char machine[QUERY_PATH_MAX_LEN];
+    char faulted[QUERY_PATH_MAX_LEN];
     char layout[QUERY_PATH_MAX_LEN];
     char name[QUERY_PATH_MAX_LEN];
     VerbaLinea line = {name, sizeof(name), 0ULL};
@@ -140,11 +141,18 @@ int query_pairs_tools_words(const QueryPairsPartContextDryCtx *args)
     mmgr_line_finish(&line);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context, .under = name,
                .path_out = machine);
+    VerbaLinea faulted_line = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&faulted_line, QUERY_TABLE "/");
+    mmgr_line_put(&faulted_line, args->part);
+    mmgr_line_put(&faulted_line, ".faulted.txt");
+    mmgr_line_finish(&faulted_line);
+    EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context, .under = name,
+               .path_out = faulted);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                .under = QUERY_NVIDIA "/elf64_nvidia.tsv", .path_out = layout);
     EMBED_CALL(query_pairs_part_dry_internal.words_add, QueryPairsPartDryCtx, .words = args->words,
                .transport = s_transport, .cross = s_cross, .nvdisasm = s_nvdisasm, .machine = machine, .layout = layout,
-               .part = args->part, .dry = args->dry);
+               .faulted = faulted, .part = args->part, .dry = args->dry);
     return 1;
 }
 
@@ -154,8 +162,9 @@ void query_pairs_words_add(const QueryPairsPartDryCtx *args)
     char reader[64];
     EMBED_CALL(query_pairs_part_name_internal.part_read, QueryPairsPartNameCtx, .part = args->part, .name = reader,
                .capacity = sizeof(reader));
-    // the carrier's words: its dry flags first where `dry`, as it reads them, then its gated list and its lessons. Then
-    // the machine file and the layout, the pop, dry and full, and the cross with the vendor's reader
+    // the carrier's words: its dry flags first where `dry`, as it reads them, then the faulted table of the part, its
+    // gated list and its lessons. Then the machine file and the layout, the pop, dry with the vendor's object alone,
+    // and the cross with the vendor's reader
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = args->transport);
     if (args->dry)
@@ -165,6 +174,10 @@ void query_pairs_words_add(const QueryPairsPartDryCtx *args)
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                    .word_text = "--full");
     }
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
+               .word_text = "--faulted");
+    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = words,
+               .text = args->faulted);
     static const char *const s_feedback_words[4] = {"--gated", "gated.txt", "--lessons", "overseer.txt"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
@@ -182,7 +195,11 @@ void query_pairs_words_add(const QueryPairsPartDryCtx *args)
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = "--dry");
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
-               .word_text = "--full");
+               .word_text = "--diff-output-against-vendor");
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
+               .word_text = "--faulted");
+    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = words,
+               .text = args->faulted);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = "--lessons");
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
@@ -210,10 +227,10 @@ int query_pairs_configs(const QueryPairsPartContextCtx *args)
     const QueryContext *context = args->context;
     QueryRun *run = args->run_out;
     VerbaLinea *err_msg = args->err_msg;
-    static const char *const s_types[3] = {"khw", "ksc", "kqr"};
-    static char s_paths[7][QUERY_PATH_MAX_LEN];
-    static const char *s_read[7];
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    static const char *const s_types[4] = {"khw", "ksc", "kqr", "faulted.txt"};
+    static char s_paths[8][QUERY_PATH_MAX_LEN];
+    static const char *s_read[8];
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         char name[QUERY_PATH_MAX_LEN];
         VerbaLinea line = {name, sizeof(name), 0ULL};
@@ -226,19 +243,19 @@ int query_pairs_configs(const QueryPairsPartContextCtx *args)
                    .path_out = s_paths[at]);
     }
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
-               .under = QUERY_TABLE "/Lstar.klq", .path_out = s_paths[3]);
+               .under = QUERY_TABLE "/Lstar.klq", .path_out = s_paths[4]);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
-               .under = QUERY_TABLE "/cu.krs", .path_out = s_paths[4]);
+               .under = QUERY_TABLE "/cu.krs", .path_out = s_paths[5]);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
-               .under = QUERY_TABLE "/sass.krs", .path_out = s_paths[5]);
+               .under = QUERY_TABLE "/sass.krs", .path_out = s_paths[6]);
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
-               .under = QUERY_PAIRS_STICK "/measuring_stick.tsv", .path_out = s_paths[6]);
-    for (unsigned int at = 0u; at < 7u; at += 1u)
+               .under = QUERY_PAIRS_STICK "/measuring_stick.tsv", .path_out = s_paths[7]);
+    for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         s_read[at] = s_paths[at];
     }
     return EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = run,
-                      .paths_characters = s_read, .count = 7u, .err_msg = err_msg);
+                      .paths_characters = s_read, .count = 8u, .err_msg = err_msg);
 }
 
 int query_host_answer(const QueryPairsContextCtx *args)

@@ -130,7 +130,7 @@ EMBED_INLINE int console_report_page_with(const CommandLineConsoleCtx *args, Cli
     return 0;
 }
 
-// `imp help report [category] [title]`: the bug report page opened, with what the caller gave filled in
+// `imp help report-issue [category] [title]`: the bug report page opened, with what the caller gave filled in
 EMBED_INLINE int console_report_page(const CommandLineConsoleCtx *args)
 {
     CliConsoleReportPageCell *const cell =
@@ -467,7 +467,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         *code = EMBED_CALL(cli_command_line_words_count_internal.format_files, CliCommandLineWordsCountCtx,
                            .words = words, .count = count);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "run-file", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(
+                 &(CatenaFinitaCfg){.src = args->command, .other = "run-without-debugging", .cap = CLI_POOL_BYTES}))
     {
         *code = EMBED_CALL(cli_command_line_words_count_internal.run_file_words, CliCommandLineWordsCountCtx,
                            .named = named, .words = words, .count = count);
@@ -482,7 +483,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         *code =
             EMBED_CALL(cli_disasm_verify_words_table.words, CliDisasmVerifyWordsCfg, .words = words, .count = count);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "report", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "report-issue", .cap = CLI_POOL_BYTES}))
     {
         *code = EMBED_CALL(console_report_page, CommandLineConsoleCtx, .scratch = args->scratch, .named = named,
                            .words = words, .count = count);

@@ -16,6 +16,9 @@ void cli_font_find(const CliFontFamiliesCfg *args);
 // the monospace fonts that impero draws with: the first found of those that the editor uses and those that each system
 // has
 void cli_font_monospace(const CliFontFamiliesCfg *args);
+// the sans fonts of the window's interface and of the LaTeX preview and its PDF: the first found of those that each
+// system has
+void cli_font_sans(const CliFontFamiliesCfg *args);
 
 struct CliFontFamiliesCfg
 {
@@ -28,11 +31,13 @@ typedef struct
 {
     void (*find)(const CliFontFamiliesCfg *args);
     void (*monospace)(const CliFontFamiliesCfg *args);
+    void (*sans)(const CliFontFamiliesCfg *args);
 } CliFontFamiliesNs;
-EMBED_TABLE_LAYOUT(CliFontFamiliesNs, find, monospace);
+EMBED_TABLE_LAYOUT(CliFontFamiliesNs, find, monospace, sans);
 EMBED_TABLE_STORAGE CliFontFamiliesNs cli_font_families EMBED_UNUSED = {
     .find = cli_font_find,
     .monospace = cli_font_monospace,
+    .sans = cli_font_sans,
 };
 
 #endif

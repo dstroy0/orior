@@ -5,8 +5,8 @@
 // group with 2, the Channels group with 1 and the rows by name; the part refused draws its dot in the error's color and
 // the other in signal; a press on a channel opens its messages under it, the oldest first, and a second closes them;
 // the head's choices change the view the table passes its rows to and Channels returns; the deadline is a second on
-// while in sight and none while not, the step answering 1 only as the layer's stamp moves; and the eight Comms commands
-// run by name, Copy as curl filling the clipboard's text from a view of the check's own file of requests
+// while in sight and none while not, the step answering 1 only as the layer's stamp moves; and the twelve Comms
+// commands run by name, Copy as curl filling the clipboard's text from a view of the check's own file of requests
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/comms/comms.h"
@@ -21,6 +21,19 @@
 // the tree's wake: the check draws no window, and a wake has nothing to do
 static void tree_woken(void)
 {
+}
+
+// the command `name` that the pane hands to the window, run as the window runs a Comms command
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    char clipboard_text[256];
+    char open_text[CLI_PATH_MAX_LEN];
+    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
+    VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
+    int displayed = 0;
+    return EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = name, .words = words, .count = count,
+                      .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed);
 }
 
 static void part_registered(const char *name, const char *grant, char *key)
@@ -169,7 +182,8 @@ int program_main(int word_count, char **words)
     const unsigned int requests_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
                                                  .frame = &frame, .x = frame.terminal.x + quarter + 20, .y = head_y);
     cli_check(requests_hit == CLI_COMMS_CHOOSE + CLI_COMMS_VIEW_REQUESTS, "a press on the second choice is Requests");
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = requests_hit);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = requests_hit,
+               .command_run = command_ran);
     cli_check((EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u) == CLI_COMMS_VIEW_REQUESTS) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) ==
                    EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u)),
@@ -179,13 +193,15 @@ int program_main(int word_count, char **words)
     const unsigned int network_hit =
         EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                    .x = frame.terminal.x + (2 * quarter) + 20, .y = head_y);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = network_hit);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = network_hit,
+               .command_run = command_ran);
     cli_check((EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u) == CLI_COMMS_VIEW_NETWORK) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "Network chosen is the view displayed");
     const unsigned int channels_hit = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane,
                                                  .frame = &frame, .x = frame.terminal.x + 20, .y = head_y);
-    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = channels_hit);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = channels_hit,
+               .command_run = command_ran);
     cli_check((EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u) == CLI_COMMS_VIEW_CHANNELS) &&
                   (table->rows(&(GuiPaneCfg){.table = table}) == 6u),
               "Channels returns with its rows");
@@ -194,7 +210,7 @@ int program_main(int word_count, char **words)
                          .x = frame.terminal.x + frame.terminal.width - 20, .y = again_y) == CLI_COMMS_READ,
               "a press at the right under the choices reads the layer again");
 
-    // the commands: the eight run by name, another not; Copy as curl on a view of a file of requests fills the
+    // the commands: the twelve run by name, another not; Copy as curl on a view of a file of requests fills the
     // clipboard's text with its curl line
     static char s_root[CLI_PATH_MAX_LEN];
     cli_check_folder("comms_tree", s_root);
@@ -214,13 +230,14 @@ int program_main(int word_count, char **words)
               "the check's folder is the tree open");
     why.at = 0ULL;
     cli_check(cli_view_file_open(s_root, "calls.http", 40u, 120u, NULL, &why) >= 0, "a view opens on the file");
-    static const char *const s_names[8] = {"send-request",  "copy-as-curl",       "private-environment",
-                                           "network",       "network-off",        "report",
-                                           "remote-rejoin", "remote-copy-address"};
+    static const char *const s_names[12] = {"send-request",   "copy-as-curl",        "private-environment",
+                                            "network",        "network-off",         "report-issue",
+                                            "remote-rejoin",  "remote-copy-address", "comms-channels",
+                                            "comms-requests", "comms-refresh",       "switch-environment"};
     int every = 1;
     char clipboard_text[4096];
     char open_text[CLI_PATH_MAX_LEN];
-    for (unsigned int at = 0u; at < 8u; at += 1u)
+    for (unsigned int at = 0u; at < 12u; at += 1u)
     {
         VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
         VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
@@ -233,7 +250,7 @@ int program_main(int word_count, char **words)
     int displayed = 0;
     cli_check(every && !EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "save", .clipboard = &clipboard,
                                    .open_out = &open_out, .displayed_out = &displayed),
-              "the eight Comms commands run by name and no other");
+              "the twelve Comms commands run by name and no other");
     cli_check(
         EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "copy-as-curl", .clipboard = &clipboard,
                    .open_out = &open_out, .displayed_out = &displayed) &&

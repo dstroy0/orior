@@ -17,10 +17,21 @@
 //   it a round holds that the channel carries nothing after it (scheduler_check).
 // - `frame`, with a round's list: the carrier answers each question as a part answers a question of the frame. The
 //   encoding at the probe place sets the answer (overseer_carrier.h, frame_round_check).
+// - `frame_halt <starts>`, with a round's list: the first `starts` starts of the run each answer as `frame` does. Each
+//   later start puts a panic on the line as `panic` does, and the line halts the run (halted_round_check).
 // - `fault`, with a round's list: the first start answers the questions of its list before the question
 //   OVERSEER_CARRIER_FAULT_AT, each case with the mark 1. That question gets the refusal of a launch that faulted the
 //   part, put on the line as a panic. Then the carrier ends clean, as cubin_run ends after a fault. Each later start
 //   answers every question of its list, each case with the mark 2 (scheduler_check).
+// - `fault_address`, with a round's list: the carrier answers as `fault` does. The refusal of its fault reads the
+//   cause as an address that the question reached. Thus the conference does not find a clean refusal, and its
+//   decision stops the run (scheduler_check).
+// - `follow`, with a round's list: the carrier gives one record of its start. It answers each question of the round,
+//   each case with the mark 3, and passes QRY_ROUND_CARRIED. It then carries each later list of the run in the same
+//   way. At QRY_ROUND_END, it gives one record of its end and ends clean (scheduler_check).
+//
+// Each mode with a round's list takes `--follow <list>` in place of `--list <list>`. Each mode but `follow` carries the
+// one list and ends.
 //
 // The modes of the cross. The words of the cross start with the round's list:
 //
@@ -43,9 +54,15 @@
 //
 //     overseer_carrier frame [--gated <name>] --list <list>
 //
+//     overseer_carrier frame_halt <starts> [--gated <name>] --list <list>
+//
 //     overseer_carrier fault [--gated <name>] --list <list>
 //
+//     overseer_carrier fault_address [--gated <name>] --list <list>
+//
 //     overseer_carrier keyed --list <list>
+//
+//     overseer_carrier follow [--gated <name>] --follow <list>
 //
 //     overseer_carrier <list> cross|unread|silent|registers|illegal|clear <gated> [<refusals> [<read>]]
 //
@@ -83,6 +100,12 @@
 
 // the record that the carrier of `fault` gives as it faults. A start that finds it is a start after the fault
 #define OVERSEER_CARRIER_FAULTED "carrier_faulted"
+// the record that the carrier of `fault_address` gives as it faults
+#define OVERSEER_CARRIER_FAULTED_ADDRESS "carrier_faulted_address"
+// the record that the carrier of `frame_halt` gives at each start that answers its list
+#define OVERSEER_CARRIER_FRAMED "carrier_framed"
+// the record that the carrier of `follow` gives as it reads the end of its rounds
+#define OVERSEER_CARRIER_ENDED "carrier_ended"
 
 // the refusal and its accounts, as cubin_run reports them after a launch that faulted the part. Each account reads the
 // cause as the question's own instruction
@@ -91,6 +114,15 @@ static const char s_faulted[] =
     "proctor: the launch of question.bin, 32 bytes of code, 16 registers, 32 threads in 1 blocks over 1 cases, 0 "
     "launches timed after it, was refused, the part faulted: the driver's status CUDA_ERROR_ILLEGAL_INSTRUCTION (715); "
     "cause instruction\n"
+    "listener: the part stamped 1 Xid critical errors against the launch, Xid 13; cause instruction\n";
+
+// the refusal and its accounts, as cubin_run reports them after a launch that faulted the part on an address. The
+// proctor reads the cause as an address, and the listener as the instruction
+static const char s_faulted_address[] =
+    "refused CUDA_ERROR_ILLEGAL_ADDRESS the part faulted\n"
+    "proctor: the launch of question.bin, 32 bytes of code, 16 registers, 32 threads in 1 blocks over 1 cases, 0 "
+    "launches timed after it, was refused, the part faulted: the driver's status CUDA_ERROR_ILLEGAL_ADDRESS (700); "
+    "cause address\n"
     "listener: the part stamped 1 Xid critical errors against the launch, Xid 13; cause instruction\n";
 
 // the refusal and its accounts, as the carrier reports them after a launch the part refused
@@ -326,16 +358,94 @@ static int overseer_carrier_framed(const char *list_name)
     return 0;
 }
 
-// The questions of the list `list_name` of the run, carried as `fault` carries them. A start that does not find
-// OVERSEER_CARRIER_FAULTED in the run gives the mark 1 to each question before OVERSEER_CARRIER_FAULT_AT. It gives
-// that question the refusal of a fault as a panic, passes OVERSEER_CARRIER_FAULTED, and stops. A start that finds it
-// answers each question of its list with the mark 2.
+// The questions of the list `list_name` of the run, carried as `frame_halt` carries them. The call counts the records
+// OVERSEER_CARRIER_FRAMED in the run. Where they are fewer than `starts_text` gives, the call answers the list as
+// `frame` does and passes one more record. Otherwise it puts a panic on the line in place of the first answer.
+//
+// The return is 0 where the call answered the list, and 3 where it panicked. It is 1 where it could not do either, and
+// 2 where `starts_text` is not a count
+static int overseer_carrier_frame_halted(const char *starts_text, const char *list_name)
+{
+    static unsigned char s_framed[4096];
+    unsigned int starts = 0u;
+    PlatformFields scanned;
+    if (!(platform_fields_text(&scanned, starts_text) && platform_field_u32(&scanned, &starts)))
+    {
+        return 2;
+    }
+    const unsigned long long size = qry_member_gathered(OVERSEER_CARRIER_FRAMED, s_framed, sizeof(s_framed));
+    if (size == QRY_MEMBER_UNREAD)
+    {
+        return 1;
+    }
+    // each record is one line, and the call jumps from the end of one line to the end of the next
+    unsigned int framed = 0u;
+    for (unsigned long long at = 0ULL; at < size; framed += 1u)
+    {
+        // Explicit cast reads the found place as the bytes of the records
+        const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s_framed + at,
+                                                                           .bytes = (size_t)(size - at), .val = '\n');
+        at = (end != NULL) ? ((unsigned long long)(end - s_framed) + 1ULL) : size;
+    }
+    if (framed < starts)
+    {
+        return ((overseer_carrier_framed(list_name) != 0) ||
+                (qry_member_append(OVERSEER_CARRIER_FRAMED, "framed\n", 7ULL, QRY_ORDINARY) == 0ULL))
+                   ? 1
+                   : 0;
+    }
+    return (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, sizeof(OVERSEER_CARRIER_PANIC) - 1u, QRY_PANIC) ==
+            0ULL)
+               ? 1
+               : 3;
+}
+
+// The answer of one question, its cases the blob `cases_name` of the run: `answered`, then `mark` for each case. The
+// call passes it as the blob `answers_name`. The return is 0, or 1 where it did not have the cases or could not give
+// the answer
+static int overseer_carrier_answered(const char *cases_name, const char *answers_name, unsigned long long mark)
+{
+    static char s_answered_text[16u + (RUN_CASES_MAX * 17u)];
+    const unsigned char *cases = NULL;
+    unsigned long long cases_size = 0ULL;
+    if (!qry_member_blob(cases_name, &cases, &cases_size, NULL))
+    {
+        return 1;
+    }
+    // the cases: one line each
+    unsigned int case_count = 0u;
+    for (unsigned long long case_at = 0ULL; case_at < cases_size;)
+    {
+        // Explicit cast reads the found place as the bytes of the cases
+        const unsigned char *const case_end = (const unsigned char *)EMBED_CALL(
+            memor.chr, MemoriaCfg, .src = cases + case_at, .bytes = (size_t)(cases_size - case_at), .val = '\n');
+        case_at = (case_end != NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
+        case_count += 1u;
+    }
+    VerbaLinea answered_line = mmgr_line_over(s_answered_text, sizeof(s_answered_text));
+    mmgr_line_put(&answered_line, "answered");
+    for (unsigned int thread = 0u; (thread < case_count) && (thread < RUN_CASES_MAX); thread += 1u)
+    {
+        mmgr_line_ch(&answered_line, ' ');
+        mmgr_line_hex(&answered_line, mark, 0u);
+    }
+    mmgr_line_ch(&answered_line, '\n');
+    return (!mmgr_line_ok(&answered_line) ||
+            (qry_member_append(answers_name, s_answered_text, answered_line.at, QRY_ORDINARY) == 0ULL))
+               ? 1
+               : 0;
+}
+
+// The questions of the list `list_name` of the run, carried as `fault` carries them. A start that does not find the
+// record `faulted_name` in the run gives the mark 1 to each question before OVERSEER_CARRIER_FAULT_AT. It gives that
+// question the refusal `refusal` of `refusal_size` bytes as a panic, passes `faulted_name`, and stops. A start that
+// finds the record answers each question of its list with the mark 2.
 //
 // The return is 0 where the call answered as it must. It is 1 where it did not have a blob, or could not give an
 // answer
-static int overseer_carrier_faulting(const char *list_name)
+static int overseer_carrier_faulting(const char *list_name, const char *refusal, unsigned long long refusal_size,
+                                     const char *faulted_name)
 {
-    static char s_answered_text[16u + (RUN_CASES_MAX * 17u)];
     const unsigned char *list = NULL;
     unsigned long long size = 0ULL;
     const unsigned char *faulted = NULL;
@@ -345,7 +455,7 @@ static int overseer_carrier_faulting(const char *list_name)
     {
         return 1;
     }
-    const int after_fault = qry_member_blob(OVERSEER_CARRIER_FAULTED, &faulted, &faulted_size, NULL);
+    const int after_fault = qry_member_blob(faulted_name, &faulted, &faulted_size, NULL);
     const unsigned long long mark = after_fault ? OVERSEER_CARRIER_MARK_AFTER : OVERSEER_CARRIER_MARK_BEFORE;
     unsigned int question = 0u;
     for (unsigned long long at = 0ULL; at < size; question += 1u)
@@ -374,37 +484,12 @@ static int overseer_carrier_faulting(const char *list_name)
         }
         if (!after_fault && (question == OVERSEER_CARRIER_FAULT_AT))
         {
-            return ((qry_member_append(answers_name, s_faulted, sizeof(s_faulted) - 1u, QRY_PANIC) == 0ULL) ||
-                    (qry_member_append(OVERSEER_CARRIER_FAULTED, "faulted\n", 8ULL, QRY_ORDINARY) == 0ULL))
+            return ((qry_member_append(answers_name, refusal, refusal_size, QRY_PANIC) == 0ULL) ||
+                    (qry_member_append(faulted_name, "faulted\n", 8ULL, QRY_ORDINARY) == 0ULL))
                        ? 1
                        : 0;
         }
-        const unsigned char *cases = NULL;
-        unsigned long long cases_size = 0ULL;
-        if (!qry_member_blob(cases_name, &cases, &cases_size, NULL))
-        {
-            return 1;
-        }
-        // the cases: one line each
-        unsigned int case_count = 0u;
-        for (unsigned long long case_at = 0ULL; case_at < cases_size;)
-        {
-            // Explicit cast reads the found place as the bytes of the cases
-            const unsigned char *const case_end = (const unsigned char *)EMBED_CALL(
-                memor.chr, MemoriaCfg, .src = cases + case_at, .bytes = (size_t)(cases_size - case_at), .val = '\n');
-            case_at = (case_end != NULL) ? ((unsigned long long)(case_end - cases) + 1ULL) : cases_size;
-            case_count += 1u;
-        }
-        VerbaLinea answered_line = mmgr_line_over(s_answered_text, sizeof(s_answered_text));
-        mmgr_line_put(&answered_line, "answered");
-        for (unsigned int thread = 0u; (thread < case_count) && (thread < RUN_CASES_MAX); thread += 1u)
-        {
-            mmgr_line_ch(&answered_line, ' ');
-            mmgr_line_hex(&answered_line, mark, 0u);
-        }
-        mmgr_line_ch(&answered_line, '\n');
-        if (!mmgr_line_ok(&answered_line) ||
-            (qry_member_append(answers_name, s_answered_text, answered_line.at, QRY_ORDINARY) == 0ULL))
+        if (overseer_carrier_answered(cases_name, answers_name, mark) != 0)
         {
             return 1;
         }
@@ -412,31 +497,129 @@ static int overseer_carrier_faulting(const char *list_name)
     return 0;
 }
 
+// 1 where the name of `record` is `name`
+static int overseer_carrier_named(const QryRecord *record, const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (record->name_length == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record), .other = name, .bytes = length) == 0);
+}
+
+// The rounds of the list `list_name` of the run, carried as `follow` carries them. The call gives one record of its
+// start. It answers each question of a round with the mark OVERSEER_CARRIER_MARK_FOLLOWED, and then passes
+// QRY_ROUND_CARRIED. The next record of the list is the next round. At QRY_ROUND_END, the call gives one record of its
+// end and stops.
+//
+// The return is 0 where the call answered each round and read the end. It is 1 where it did not have a blob, or could
+// not give an answer
+static int overseer_carrier_following(const char *list_name)
+{
+    QryShared *const run = qry_member_run();
+    const QryRecord *list = NULL;
+    unsigned long long place = 0ULL;
+    if ((run == NULL) || !qry_member_latest(list_name, &list, &place) ||
+        (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL))
+    {
+        return 1;
+    }
+    unsigned long long at = place + 1ULL;
+    while (list != NULL)
+    {
+        const unsigned char *const bytes = QRY_RECORD_BLOB(list);
+        const unsigned long long size = list->blob_length;
+        for (unsigned long long line_at = 0ULL; line_at < size;)
+        {
+            // Explicit cast reads the found place as the bytes of the list
+            const unsigned char *const end = (const unsigned char *)EMBED_CALL(
+                memor.chr, MemoriaCfg, .src = bytes + line_at, .bytes = (size_t)(size - line_at), .val = '\n');
+            const size_t line_length = (end != NULL) ? (size_t)(end - (bytes + line_at)) : (size_t)(size - line_at);
+            char line[512];
+            {
+                VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
+                mmgr_line_put_max(&buffer_line, (const char *)(bytes + line_at), (size_t)((int)line_length));
+                (void)mmgr_line_finish(&buffer_line);
+            }
+            line_at += (unsigned long long)line_length + 1ULL;
+            char code_name[256];
+            char cases_name[256];
+            char answers_name[256];
+            unsigned int registers = 0u;
+            PlatformFields scanned;
+            if (platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u) &&
+                platform_field_u32(&scanned, &registers) && platform_field_word(&scanned, cases_name, 256u) &&
+                platform_field_word(&scanned, answers_name, 256u) &&
+                (overseer_carrier_answered(cases_name, answers_name, OVERSEER_CARRIER_MARK_FOLLOWED) != 0))
+            {
+                return 1;
+            }
+        }
+        if (qry_member_append(QRY_ROUND_CARRIED, "carried\n", 8ULL, QRY_ORDINARY) == 0ULL)
+        {
+            return 1;
+        }
+        // the wait for the next round or the end, a read of the run each millisecond
+        list = NULL;
+        int ended = 0;
+        while ((list == NULL) && !ended && qry_member_viewed_writing(run))
+        {
+            const QryRecord *record = NULL;
+            if (!qry_member_read(&at, &record))
+            {
+                platform_paused(1ULL);
+                continue;
+            }
+            list = overseer_carrier_named(record, list_name) ? record : NULL;
+            ended = overseer_carrier_named(record, QRY_ROUND_END);
+        }
+        if (ended)
+        {
+            return (qry_member_append(OVERSEER_CARRIER_ENDED, "ended\n", 6ULL, QRY_ORDINARY) == 0ULL) ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
+// 1 where the words end with the list of a round, `--list <list>` or `--follow <list>`, after a mode in words[1]
+static int overseer_carrier_listed(int count, char **words, const char *mode)
+{
+    return (count >= 4) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = mode,
+                      .ci = EMBED_FALSE) &&
+           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "--list", .ci = EMBED_FALSE) ||
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "--follow", .ci = EMBED_FALSE));
+}
+
 int program_main(int count, char **words)
 {
-    if ((count >= 4) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "fault",
-                    .ci = EMBED_FALSE)) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                    .other = "--list", .ci = EMBED_FALSE)))
+    if (overseer_carrier_listed(count, words, "follow"))
+    {
+        return overseer_carrier_following(words[count - 1]);
+    }
+    // each mode below carries one list and ends. With --follow, its end ends the round as a carrier that ended does
+    if (overseer_carrier_listed(count, words, "fault"))
     {
         // the fault carrier gates nothing, and it does not read the gated list before the round's list
-        return overseer_carrier_faulting(words[count - 1]);
+        return overseer_carrier_faulting(words[count - 1], s_faulted, sizeof(s_faulted) - 1u, OVERSEER_CARRIER_FAULTED);
     }
-    if ((count >= 4) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "frame",
-                    .ci = EMBED_FALSE)) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                    .other = "--list", .ci = EMBED_FALSE)))
+    if (overseer_carrier_listed(count, words, "fault_address"))
+    {
+        // the carrier gates nothing, and it does not read the gated list before the round's list
+        return overseer_carrier_faulting(words[count - 1], s_faulted_address, sizeof(s_faulted_address) - 1u,
+                                         OVERSEER_CARRIER_FAULTED_ADDRESS);
+    }
+    if (overseer_carrier_listed(count, words, "frame"))
     {
         // the frame carrier gates nothing, and it does not read the gated list before the round's list
         return overseer_carrier_framed(words[count - 1]);
     }
-    if ((count >= 4) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "keyed",
-                    .ci = EMBED_FALSE)) &&
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[count - 2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                    .other = "--list", .ci = EMBED_FALSE)))
+    if (overseer_carrier_listed(count, words, "frame_halt") && (count >= 5))
+    {
+        // the carrier gates nothing, and it does not read the gated list before the round's list
+        return overseer_carrier_frame_halted(words[2], words[count - 1]);
+    }
+    if (overseer_carrier_listed(count, words, "keyed"))
     {
         return overseer_carrier_keyed(words[count - 1], NULL);
     }

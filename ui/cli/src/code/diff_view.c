@@ -17,7 +17,7 @@
 // the boxes' words and the sentence for two texts the diff will not set side by side, as the page shows them
 #define DIFF_VIEW_SPACE_WORDS cli_message("diff-view.ignore-whitespace")
 #define DIFF_VIEW_STRUCTURE_WORDS cli_message("diff-view.compare-structure")
-#define DIFF_VIEW_FAR "The two files are too different to show side by side."
+#define DIFF_VIEW_FAR cli_message("diff-view.too-different")
 
 typedef struct
 {
@@ -537,7 +537,8 @@ static const char *cli_diff_view_empty_run(const CliDiffViewAtRowLengthCfg *args
     const CliDiffView *const view = &g_cli_diff_view;
     if (view->open && view->refused)
     {
-        return diff_view_text_copied(args, DIFF_VIEW_FAR, sizeof(DIFF_VIEW_FAR) - 1ULL);
+        return diff_view_text_copied(args, DIFF_VIEW_FAR,
+                                     cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_FAR, .cap = CLI_POOL_BYTES}));
     }
     if (view->open && (view->changes == 0u))
     {

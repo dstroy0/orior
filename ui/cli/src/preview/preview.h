@@ -40,13 +40,14 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_LATEX 6u
 #define CLI_PREVIEW_REQUESTS 7u
 
-// the modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
-// setting in orior's folder that holds the mode. Last, how often the call looks at the text for a change while the
-// preview shows, in milliseconds
+// The modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
+// setting in orior's folder that holds the mode, and the setting that holds the preview's share of the editor's width
+// beside the text. Last, how often the call looks at the text for a change while the preview shows, in milliseconds
 #define CLI_PREVIEW_OFF 0u
 #define CLI_PREVIEW_BESIDE 1u
 #define CLI_PREVIEW_ALONE 2u
 #define CLI_PREVIEW_MODE_KEY "preview.mode"
+#define CLI_PREVIEW_SHARE_KEY "preview.share"
 #define CLI_PREVIEW_LOOK_MS 200ULL
 
 // the types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
@@ -57,15 +58,23 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_ITEM_SEGMENT 3u
 #define CLI_PREVIEW_ITEM_BLOCK 4u
 
-// the faces that a run uses: the interface's sans and the code face. Also the flags of an item: bold, italic, struck
-// through, underlined, and marked by the cursor's line
+// the faces that a run uses: the interface's sans, the code face, and the math face of the tree. A run of the math face
+// has its baseline at the foot of its rectangle. Also the flags of an item: bold, italic, struck through, underlined,
+// and marked by the cursor's line. A run with the foot flag also has its baseline at the foot of its rectangle
 #define CLI_PREVIEW_FACE_SANS 0u
 #define CLI_PREVIEW_FACE_CODE 1u
+#define CLI_PREVIEW_FACE_MATH 2u
 #define CLI_PREVIEW_BOLD 1u
 #define CLI_PREVIEW_ITALIC 2u
 #define CLI_PREVIEW_STRIKE 4u
 #define CLI_PREVIEW_UNDERLINE 8u
 #define CLI_PREVIEW_HERE 16u
+#define CLI_PREVIEW_FOOT 64u
+
+// The interface face's advance of each printable ASCII character from the space on, and the code face's advance of
+// every character. Both are in thousandths of an em, and a layout measures the runs of those faces with them
+#define CLI_PREVIEW_CODE_ADVANCE 600u
+extern const unsigned short g_cli_preview_advance[95];
 
 // the color roles of an item, which the window maps to its palette: the text, and the text quieter and quieter still.
 // Also the signal, the hairline, the code's ground, a link, the cursor's mark, none, and the first of the eight slices
@@ -127,7 +136,11 @@ typedef struct
 // The items of a preview in their two movable cells: the items' cell and how many items. Also where its first block
 // starts and how many blocks. Then the text's cell and its bytes, and the height that every item fills in unscaled
 // pixels, counted as the call adds items. A cell is NULL where it carries nothing. The item `at_` starts
-// CLI_PREVIEW_ITEM_AT(at_) bytes into the items' cell, and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_)
+// CLI_PREVIEW_ITEM_AT(at_) bytes into the items' cell, and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_).
+//
+// A text set on pages also gives the width and the height of a page, the gap above each page, and how many pages it
+// fills, in its items' unit. Its pages stand in one column, each a gap below the last. A text with no pages has 0
+// pages, and its items' unit is the unscaled pixel
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -137,6 +150,10 @@ typedef struct
     const CarcerMovableEntry *text_cell;
     unsigned int text_bytes;
     int height;
+    int page_width;
+    int page_height;
+    int page_gap;
+    unsigned int pages;
 } CliPreviewItems;
 #define CLI_PREVIEW_ITEM_AT(at_) ((unsigned long long)(at_) * sizeof(CliPreviewItem))
 #define CLI_PREVIEW_BLOCK_AT(items_, at_) ((items_)->block_at + ((unsigned long long)(at_) * sizeof(CliPreviewBlock)))
@@ -155,7 +172,7 @@ typedef struct
     int top_px;
 } CliPreviewOpen;
 
-// the preview begun with the mode saved among `entries`, off where the store holds none
+// the preview begun with the mode and the share saved among `entries`, off and half where the store holds none
 void cli_preview_begin(const CliPreviewCfg *args);
 // the type of preview that the file at `path` has, CLI_PREVIEW_NONE for none
 unsigned int cli_preview_type(const CliPreviewCfg *args);
@@ -164,6 +181,10 @@ unsigned int cli_preview_mode_get(const CliPreviewCfg *args);
 // the mode set for every file, and saved. It is the mode that `word` reads, off, beside or alone, where `word` is not
 // NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already
 void cli_preview_mode_set(const CliPreviewCfg *args);
+// The preview's share of the editor's width beside the text, in thousandths, 0 for half
+unsigned int cli_preview_share_get(const CliPreviewCfg *args);
+// The share set to `share`, in thousandths, 0 for half. The call saves it where `save` is 1
+void cli_preview_share_set(const CliPreviewCfg *args);
 // the view under `key` bound, with its path read from the views. Where the view, its path or its type changed, the call
 // lets the items go and puts the top at 0. 1 where it did. NULL unbinds
 int cli_preview_show(const CliPreviewCfg *args);
@@ -181,6 +202,8 @@ struct CliPreviewCfg
     const char *path;
     unsigned int mode;
     const char *mode_word;
+    unsigned int share;
+    int save;
     unsigned long long now_ms;
     int width_px;
     int height_px;
@@ -193,16 +216,20 @@ typedef struct
     unsigned int (*type)(const CliPreviewCfg *args);
     unsigned int (*mode_get)(const CliPreviewCfg *args);
     void (*mode_set)(const CliPreviewCfg *args);
+    unsigned int (*share_get)(const CliPreviewCfg *args);
+    void (*share_set)(const CliPreviewCfg *args);
     int (*show)(const CliPreviewCfg *args);
     int (*step)(const CliPreviewCfg *args);
     unsigned long long (*deadline_ms)(const CliPreviewCfg *args);
 } CliPreviewNs;
-EMBED_TABLE_LAYOUT(CliPreviewNs, begin, type, mode_get, mode_set, show, step, deadline_ms);
+EMBED_TABLE_LAYOUT(CliPreviewNs, begin, type, mode_get, mode_set, share_get, share_set, show, step, deadline_ms);
 EMBED_TABLE_STORAGE CliPreviewNs cli_preview EMBED_UNUSED = {
     .begin = cli_preview_begin,
     .type = cli_preview_type,
     .mode_get = cli_preview_mode_get,
     .mode_set = cli_preview_mode_set,
+    .share_get = cli_preview_share_get,
+    .share_set = cli_preview_share_set,
     .show = cli_preview_show,
     .step = cli_preview_step,
     .deadline_ms = cli_preview_deadline_ms,
@@ -216,13 +243,36 @@ const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args);
 // the first item that a draw from the top `top_px` starts at: the first item of the outermost block at that top. A
 // binary search over the blocks' tops finds it
 unsigned int cli_preview_item_first(const CliPreviewItemCfg *args);
-// the height that every item fills, in unscaled pixels
+// the height that every item fills, in the items' unit
 int cli_preview_item_extent(const CliPreviewItemCfg *args);
+// The pages of the items into `pages_out`, and the zoom that lays them in the rectangle. Pages fill the rectangle's
+// width less a pad on each side, so an item's unit is `zoom` unscaled pixels over `unit`. Items with no pages take a
+// zoom of 1 over 1 and no pad
+void cli_preview_item_pages(const CliPreviewItemCfg *args);
+// the ink of the role `role` on white paper, as 0xRRGGBB. The pages draw in it, and a file printed from them prints in
+// it
+unsigned int cli_preview_item_ink(const CliPreviewItemCfg *args);
+
+// The pages of the items: the unscaled pixels of the rectangle that an item's unit takes as `zoom` over `unit`, and the
+// pad left of the pages. Then how many pages, and a page's width, its height and the gap above it, in the items' unit
+typedef struct
+{
+    int zoom;
+    int unit;
+    int pad;
+    unsigned int pages;
+    int page_width;
+    int page_height;
+    int page_gap;
+} CliPreviewPages;
+
 struct CliPreviewItemCfg
 {
     unsigned int at;
     int top_px;
     const char **text_out;
+    unsigned int role;
+    CliPreviewPages *pages_out;
 };
 
 typedef struct
@@ -231,20 +281,24 @@ typedef struct
     const CliPreviewItem *(*item)(const CliPreviewItemCfg *args);
     unsigned int (*first)(const CliPreviewItemCfg *args);
     int (*extent)(const CliPreviewItemCfg *args);
+    void (*pages)(const CliPreviewItemCfg *args);
+    unsigned int (*ink)(const CliPreviewItemCfg *args);
 } CliPreviewItemNs;
-EMBED_TABLE_LAYOUT(CliPreviewItemNs, count, item, first, extent);
+EMBED_TABLE_LAYOUT(CliPreviewItemNs, count, item, first, extent, pages, ink);
 EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
     .count = cli_preview_item_count,
     .item = cli_preview_item_row,
     .first = cli_preview_item_first,
     .extent = cli_preview_item_extent,
+    .pages = cli_preview_item_pages,
+    .ink = cli_preview_item_ink,
 };
 
 // the top moved by `delta_px` unscaled pixels, no further up than the first item, and no further down than where the
 // last fills the rectangle. In the beside mode, the call passes the source line at the new top to the view as its
 // scroll. Then it reads the view's top back. Thus the follow leads nothing. 1 where the top moved
 int cli_preview_scroll_by(const CliPreviewScrollCfg *args);
-// the top, in unscaled pixels
+// the top, in the items' unit
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args);
 // the source line at the top `top_px`, between the two blocks that it is between. Its fraction of a line, in 65536ths,
 // goes into `fraction_out` where that is not NULL. A binary search over the blocks finds it

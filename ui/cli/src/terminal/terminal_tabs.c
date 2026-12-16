@@ -1236,41 +1236,13 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
     }
 }
 
-// the panel's menu: Copy, which needs chosen text, Paste, a line, Clear, and New Terminal. Then Split Terminal, on
-// while a shell is beside the one displayed, and Close
-static const CliItem s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
-    {.label = "terminal-menu.copy",
-     .command = "terminal-copy",
-     .keys = "Ctrl+Shift+C",
-     .args = "",
-     .needs = "terminal-chosen",
-     .checks = ""},
-    {.label = "terminal-menu.paste",
-     .command = "terminal-paste",
-     .keys = "Ctrl+Shift+V",
-     .args = "",
-     .needs = "",
-     .checks = ""},
-    {.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1},
-    {.label = "terminal-menu.clear", .command = "clear", .keys = "Ctrl+L", .args = "", .needs = "", .checks = ""},
-    {.label = "terminal-menu.new-terminal",
-     .command = "new",
-     .keys = "Ctrl+Shift+`",
-     .args = "",
-     .needs = "",
-     .checks = ""},
-    {.label = "terminal-menu.split-terminal",
-     .command = "split",
-     .keys = "",
-     .args = "",
-     .needs = "",
-     .checks = "terminal-split"},
-    {.label = "terminal-menu.close",
-     .command = "terminal-close",
-     .keys = "Ctrl+`",
-     .args = "",
-     .needs = "",
-     .checks = ""}};
+// The command IDs of the panel's menu: Copy, Paste, a line, Clear, New Terminal, Split Terminal and Close. An empty
+// ID is the line. The catalog row of each ID gives its label, keys, needs and checks
+static const char *const s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
+    "terminal-copy", "terminal-paste", "", "clear", "new", "split", "terminal-close"};
+
+// the command ID of Copy, which Ctrl+C runs while the pane holds chosen text
+#define TERMINAL_COPY_COMMAND "terminal-copy"
 
 // whether the pane of the tab `tab` holds chosen text: its view's cursor and anchor apart
 EMBED_INLINE int terminal_chosen(const TerminalCtx *args)
@@ -1300,12 +1272,25 @@ int cli_terminal_tabs_checked(const CliTerminalTabsCfg *args)
 
 const CliItem *cli_terminal_tabs_menu(void)
 {
-    // the rows as the menu shows them, each label the text of its catalog ID in the language of the moment
+    // the rows as the menu shows them, each the catalog row of its command, its label the text of its message ID in the
+    // language of the moment. The reader's own keys of a row come in one buffer that the next read writes over, so each
+    // row keeps a copy of its keys
     static CliItem s_shown[CLI_TERMINAL_MENU_ROWS];
+    static char s_shown_keys[CLI_TERMINAL_MENU_ROWS][CLI_LABEL_MAX_LEN];
     for (unsigned int at = 0u; at < CLI_TERMINAL_MENU_ROWS; at += 1u)
     {
-        s_shown[at] = s_terminal_menu[at];
-        s_shown[at].label = s_terminal_menu[at].line ? "" : cli_message(s_terminal_menu[at].label);
+        s_shown[at] =
+            (CliItem){.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1};
+        if ((s_terminal_menu[at][0] != '\0') &&
+            cli_menus_named(&(CliMenusCfg){.name = s_terminal_menu[at], .item = &s_shown[at]}))
+        {
+            s_shown[at].line = 0;
+            s_shown[at].label = cli_message(s_shown[at].label);
+            VerbaLinea keys = {s_shown_keys[at], sizeof(s_shown_keys[at]), 0ULL};
+            mmgr_line_put(&keys, s_shown[at].keys);
+            s_shown_keys[at][mmgr_line_finish(&keys) != 0ULL ? keys.at : 0ULL] = '\0';
+            s_shown[at].keys = s_shown_keys[at];
+        }
     }
     return s_shown;
 }
@@ -1315,6 +1300,18 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     if (!s_terminal.open || !s_terminal.keys)
     {
         return 0;
+    }
+    // a key that the catalog gives to a command of the panel's menu runs that command through the window
+    for (unsigned int row = 0u; row < CLI_TERMINAL_MENU_ROWS; row += 1u)
+    {
+        CliItem item;
+        if ((s_terminal_menu[row][0] != '\0') &&
+            cli_menus_named(&(CliMenusCfg){.name = s_terminal_menu[row], .item = &item}) && (item.keys[0] != '\0') &&
+            cli_menus_keys_name(&(CliMenusCfg){.keys = item.keys, .name = args->name}))
+        {
+            *args->command_out = s_terminal_menu[row];
+            return 0;
+        }
     }
     const char *name = args->name;
     unsigned int mods = 0u;
@@ -1338,21 +1335,12 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     const int shift = (mods & CLI_TERMINAL_MOD_SHIFT) != 0u;
     const int at = terminal_target();
     TerminalTab *const target = (at >= 0) ? s_terminal.tab[at] : NULL;
-    // Ctrl+Shift+V pastes, and Ctrl+Shift+C copies the chosen text. Ctrl+C copies where the view holds chosen text, and
-    // else goes on to the shell as the interrupt
-    if (control && shift && !alt && ((name[0] == 'V') || (name[0] == 'C')) && (name[1] == '\0'))
-    {
-        if (name[0] == 'V')
-        {
-            EMBED_CALL(terminal_paste, TerminalCtx, .bytes = NULL);
-        }
-        (void)((name[0] == 'C') && EMBED_CALL(terminal_copy, TerminalCtx, .tab = target));
-        return 1;
-    }
+    // Ctrl+C runs Copy where the view holds chosen text, and else goes on to the shell as the interrupt
     if (control && !shift && !alt && (name[0] == 'C') && (name[1] == '\0') &&
-        EMBED_CALL(terminal_copy, TerminalCtx, .tab = target))
+        EMBED_CALL(terminal_chosen, TerminalCtx, .tab = target))
     {
-        return 1;
+        *args->command_out = TERMINAL_COPY_COMMAND;
+        return 0;
     }
     char sent[TERMINAL_KEY_BYTES];
     VerbaLinea out = {sent, sizeof(sent), 0ULL};
@@ -1468,10 +1456,12 @@ void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args)
         }
         break;
     case CLI_TERMINAL_HIT_NEW:
-        (void)cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "new", .words = NULL, .count = 0u});
+        (void)cli_terminal_tabs_command(
+            &(CliTerminalTabsCfg){.name = CLI_TERMINAL_NEW_COMMAND, .words = NULL, .count = 0u});
         break;
     case CLI_TERMINAL_HIT_SPLIT:
-        terminal_split();
+        (void)cli_terminal_tabs_command(
+            &(CliTerminalTabsCfg){.name = CLI_TERMINAL_SPLIT_COMMAND, .words = NULL, .count = 0u});
         break;
     default:
         s_terminal.keys = 0;
