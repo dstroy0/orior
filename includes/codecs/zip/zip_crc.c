@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// zip_crc.c: the CRC-32 of zip. It needs no other part of zip, and a program that reads no archive can take it alone
+// zip_crc.c: the CRC-32 of zip and the Adler-32 of zlib. It needs no other part of zip, and a program that reads no
+// archive can take it alone
 #include "zip.h"
 #include "zip_crc_tables.h"
 
@@ -76,4 +77,30 @@ unsigned long long zip_crc32_combined(unsigned long long crc_before, unsigned lo
     // part's. The conditioning of the two parts then cancels as the zip CRC's does
     const unsigned int moved = zip_crc_product(zip_crc_shift(length_after), (unsigned int)(crc_before & 0xFFFFFFFFULL));
     return (unsigned long long)(moved ^ (unsigned int)(crc_after & 0xFFFFFFFFULL));
+}
+
+// the modulus of Adler-32, the largest prime below 65536
+#define ZIP_ADLER_MODULUS 65521ULL
+
+// the most bytes the sums take before they reduce. The high sum stays far below 64 bits after this many
+#define ZIP_ADLER_RUN 1048576ULL
+
+unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long length)
+{
+    unsigned long long low = 1ULL;
+    unsigned long long high = 0ULL;
+    unsigned long long at = 0ULL;
+    while (at < length)
+    {
+        const unsigned long long run_end = ((length - at) > ZIP_ADLER_RUN) ? (at + ZIP_ADLER_RUN) : length;
+        while (at < run_end)
+        {
+            low += bytes[at];
+            high += low;
+            at += 1ULL;
+        }
+        low %= ZIP_ADLER_MODULUS;
+        high %= ZIP_ADLER_MODULUS;
+    }
+    return (high << 16u) | low;
 }

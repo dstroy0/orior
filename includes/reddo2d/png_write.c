@@ -20,13 +20,9 @@ static const unsigned char s_signature[8] = {0x89u, 'P', 'N', 'G', '\r', '\n', 0
 #define PNG_WRITE_IEND 12ULL
 #define PNG_WRITE_AROUND (8ULL + PNG_WRITE_IHDR + PNG_WRITE_FRAME + PNG_WRITE_ZLIB + PNG_WRITE_IEND)
 
-// the bytes of a pixel, the filters of the format, and the modulus of Adler-32
+// the bytes of a pixel and the filters of the format
 #define PNG_WRITE_PIXEL 4u
 #define PNG_WRITE_FILTERS 5u
-#define PNG_WRITE_ADLER 65521u
-
-// the most bytes that Adler-32 adds before its sums pass a 64-bit word
-#define PNG_WRITE_ADLER_RUN 1048576ULL
 
 typedef struct
 {
@@ -51,28 +47,6 @@ static void png_write_crc(unsigned char *chunk, unsigned int length)
 {
     // the CRC of a chunk is 32 bits, the low word of the call
     png_write_word(chunk + 8u + length, (unsigned int)zip_crc32(chunk + 4u, 4ULL + length));
-}
-
-// the Adler-32 sum of `count` bytes at `bytes`
-static unsigned int png_write_adler(const unsigned char *bytes, unsigned long long count)
-{
-    unsigned long long low = 1ULL;
-    unsigned long long high = 0ULL;
-    unsigned long long at = 0ULL;
-    while (at < count)
-    {
-        const unsigned long long run_end = ((count - at) > PNG_WRITE_ADLER_RUN) ? (at + PNG_WRITE_ADLER_RUN) : count;
-        while (at < run_end)
-        {
-            low += bytes[at];
-            high += low;
-            at += 1ULL;
-        }
-        low %= PNG_WRITE_ADLER;
-        high %= PNG_WRITE_ADLER;
-    }
-    // each sum is below the modulus, which 16 bits hold
-    return (unsigned int)((high << 16u) | low);
 }
 
 // The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one
@@ -213,7 +187,8 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     const unsigned long long deflate_room = bound - PNG_WRITE_AROUND;
     const long long packed = deflate_raw_encode(
         &(EngineBytesRequest){.in = rows, .in_bytes = rows_bytes, .out = data + 10u, .out_capacity = deflate_room});
-    const unsigned int adler = png_write_adler(rows, rows_bytes);
+    // Adler-32 is 32 bits, the low word of the call
+    const unsigned int adler = (unsigned int)zip_adler32(rows, rows_bytes);
     g_platform_guard->buf_release(rows, args->owner);
     if (packed == ENGINE_BYTES_ERROR)
     {
