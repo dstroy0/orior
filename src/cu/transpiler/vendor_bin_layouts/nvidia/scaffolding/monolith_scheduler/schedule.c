@@ -167,21 +167,30 @@ int scheduler_cubin(unsigned long long size)
     {
         return 0;
     }
-    const unsigned long long table = scheduler_word(&s_cubin[0x28], 8u);
-    const unsigned int entry = (unsigned int)scheduler_word(&s_cubin[0x3a], 2u);
-    const unsigned int count = (unsigned int)scheduler_word(&s_cubin[0x3c], 2u);
-    const unsigned int names = (unsigned int)scheduler_word(&s_cubin[0x3e], 2u);
+    const unsigned long long table =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_cubin[0x28], .width = MMGR_ENDIAN_64);
+    const unsigned int entry =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_cubin[0x3a], .width = MMGR_ENDIAN_16);
+    const unsigned int count =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_cubin[0x3c], .width = MMGR_ENDIAN_16);
+    const unsigned int names =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_cubin[0x3e], .width = MMGR_ENDIAN_16);
     if ((names >= count) || ((table + ((unsigned long long)entry * count)) > size))
     {
         return 0;
     }
-    const unsigned long long strings = scheduler_word(&s_cubin[table + ((unsigned long long)entry * names) + 0x18], 8u);
+    const unsigned long long strings =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_cubin[table + ((unsigned long long)entry * names) + 0x18],
+                   .width = MMGR_ENDIAN_64);
     for (unsigned int section = 0u; section < count; section += 1u)
     {
         const unsigned char *const header = &s_cubin[table + ((unsigned long long)entry * section)];
-        const unsigned long long label = strings + scheduler_word(header, 4u);
-        const unsigned long long offset = scheduler_word(&header[0x18], 8u);
-        const unsigned long long length = scheduler_word(&header[0x20], 8u);
+        const unsigned long long label =
+            strings + EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header, .width = MMGR_ENDIAN_32);
+        const unsigned long long offset =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &header[0x18], .width = MMGR_ENDIAN_64);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &header[0x20], .width = MMGR_ENDIAN_64);
         if ((label >= size) ||
             (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = (const char *)&s_cubin[label],
                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".text.", .ci = EMBED_FALSE)) ||

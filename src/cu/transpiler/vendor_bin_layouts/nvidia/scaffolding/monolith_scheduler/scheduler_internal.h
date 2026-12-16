@@ -7,6 +7,7 @@
 #define MONOLITH_SCHEDULER_INTERNAL_H
 
 #include "../../sass_assemble.h"
+#include "endian/endian.h"
 
 // the max bytes that a cubin takes, the max instructions that a section holds, and the max operations tracked apart.
 // Then the max registers that an instruction reads, and the farthest that the scheduler looks for a reader past the
@@ -71,7 +72,6 @@ extern unsigned long long s_instructions;
 extern unsigned long long s_unread;
 extern unsigned int s_cubins;
 
-unsigned long long scheduler_word(const unsigned char *bytes, unsigned int width);
 int scheduler_reads_register(const SchedulerInstruction *instruction, unsigned int number);
 void scheduler_instruction(const unsigned char *bytes, unsigned long long address, SchedulerInstruction *instruction);
 int scheduler_cubin(unsigned long long size);

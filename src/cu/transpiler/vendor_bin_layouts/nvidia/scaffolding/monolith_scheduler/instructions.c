@@ -36,16 +36,6 @@ unsigned long long s_instructions;
 unsigned long long s_unread;
 unsigned int s_cubins;
 
-unsigned long long scheduler_word(const unsigned char *bytes, unsigned int width)
-{
-    unsigned long long word = 0ULL;
-    for (unsigned int at = 0u; at < width; at += 1u)
-    {
-        word |= (unsigned long long)bytes[at] << (8u * at);
-    }
-    return word;
-}
-
 // the field of the scheduler that starts at `first`, `bits` wide, of the high word `high`
 static unsigned int scheduler_field(unsigned long long high, unsigned int first, unsigned int bits)
 {
@@ -164,8 +154,9 @@ int scheduler_reads_register(const SchedulerInstruction *instruction, unsigned i
 // the instruction at `bytes` read into `instruction` and counted against its operation
 void scheduler_instruction(const unsigned char *bytes, unsigned long long address, SchedulerInstruction *instruction)
 {
-    const unsigned long long low = scheduler_word(bytes, 8u);
-    const unsigned long long high = scheduler_word(&bytes[8], 8u);
+    const unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes, .width = MMGR_ENDIAN_64);
+    const unsigned long long high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[8], .width = MMGR_ENDIAN_64);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = instruction, .bytes = sizeof(*instruction), .val = 0);
     instruction->stall = scheduler_field(high, SASS_STALL_FIRST, 4u);
     instruction->write_barrier = scheduler_field(high, SASS_WRITE_BARRIER_FIRST, 3u);
