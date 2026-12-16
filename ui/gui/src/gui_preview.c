@@ -40,15 +40,22 @@ EMBED_INLINE float preview_zoom(const PreviewCtx *args)
     return ((float)args->pages->zoom * (float)scale) / ((float)args->pages->unit * (float)GUI_SCALE_ONE);
 }
 
-// `pixels` of the items' unit across, from the rectangle's left, in the frame's pixels: past the pad, at the zoom
-EMBED_INLINE int preview_across(const PreviewCtx *args)
+// `pixels` of the items' unit across, from the rectangle's left, in the frame's pixels: past the pad, at the zoom, with
+// no round
+EMBED_INLINE float preview_across_exact(const PreviewCtx *args)
 {
     const GuiRect rect = args->preview->frame->preview;
-    const float place =
-        (float)EMBED_CALL(preview_scaled, PreviewCtx, .preview = args->preview, .pixels = args->pages->pad) +
-        ((float)args->pixels * EMBED_CALL(preview_zoom, PreviewCtx, .preview = args->preview, .pages = args->pages));
+    return (float)rect.x +
+           (float)EMBED_CALL(preview_scaled, PreviewCtx, .preview = args->preview, .pixels = args->pages->pad) +
+           ((float)args->pixels * EMBED_CALL(preview_zoom, PreviewCtx, .preview = args->preview, .pages = args->pages));
+}
+
+// the place of preview_across_exact at the nearest pixel
+EMBED_INLINE int preview_across(const PreviewCtx *args)
+{
     // a place on the screen is far inside an int
-    return rect.x + (int)arith_round_f32(place);
+    return (int)arith_round_f32(EMBED_CALL(preview_across_exact, PreviewCtx, .preview = args->preview,
+                                           .pages = args->pages, .pixels = args->pixels));
 }
 
 // `pixels` of the items' unit down, under the top `top`, in the frame's pixels from the rectangle's top
@@ -161,12 +168,16 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
         paged ? (unsigned int)((rounded > 0) ? rounded : 1)
               : (unsigned int)EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = (int)item->size);
     const GuiRect place = args->place;
+    // a run on a page starts at its exact place, and the pixel grid moves none of its glyphs
+    const float left = paged ? EMBED_CALL(preview_across_exact, PreviewCtx, .preview = preview, .pages = args->pages,
+                                          .pixels = item->x)
+                             : (float)place.x;
     const int foot = math || ((item->flags & CLI_PREVIEW_FOOT) != 0u);
     const int baseline = foot ? place.y + place.height
                               : EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = preview->glyphs,
                                            .face = face, .size = size, .top = place.y, .pixel_height = place.height);
     (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = preview->raster,
-                     .glyphs = preview->glyphs, .face = face, .size = size, .x_f32 = (float)place.x, .y = baseline,
+                     .glyphs = preview->glyphs, .face = face, .size = size, .x_f32 = left, .y = baseline,
                      .text = args->text, .length = item->length, .color = args->color, .clip = args->clip,
                      .pitch = paged ? pitch : 0.0f);
     const int one = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = 1);
