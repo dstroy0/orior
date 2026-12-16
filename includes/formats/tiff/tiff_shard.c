@@ -16,6 +16,7 @@
 // file's tags from the kept bytes, finds each chunk's part, and never holds the whole file
 #include "../../codecs/zip/zip.h"
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
@@ -73,24 +74,6 @@ struct TiffShardState
     TiffDerived derived;
     unsigned long long derived_parts_at;
 };
-
-static void tiff_word_put(unsigned char *out, unsigned long long value)
-{
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        out[byte] = (unsigned char)((value >> (8u * byte)) & 0xFFULL);
-    }
-}
-
-static unsigned long long tiff_word_get(const unsigned char *in)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-    {
-        value |= (unsigned long long)in[byte] << (8u * byte);
-    }
-    return value;
-}
 
 // 1 where `page` cuts its chunks as `first` does, under the same compression. A grid's tiles hold whole chunks, and so
 // every page must share their shape
@@ -250,15 +233,15 @@ static unsigned int tiff_record_read(const EngineSideBytes *side, unsigned long 
     {
         return 0u;
     }
-    record->side_y = tiff_word_get(head);
-    record->side_x = tiff_word_get(head + 8u);
-    record->array_bytes = tiff_word_get(head + 16u);
-    record->chunk_width = tiff_word_get(head + 24u);
-    record->chunk_height = tiff_word_get(head + 32u);
-    record->chunks_across = tiff_word_get(head + 40u);
-    record->chunks_down = tiff_word_get(head + 48u);
-    record->pages = tiff_word_get(head + 56u);
-    record->working = tiff_word_get(head + 64u);
+    record->side_y = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head, .width = MMGR_ENDIAN_64);
+    record->side_x = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8u, .width = MMGR_ENDIAN_64);
+    record->array_bytes = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 16u, .width = MMGR_ENDIAN_64);
+    record->chunk_width = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 24u, .width = MMGR_ENDIAN_64);
+    record->chunk_height = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 32u, .width = MMGR_ENDIAN_64);
+    record->chunks_across = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 40u, .width = MMGR_ENDIAN_64);
+    record->chunks_down = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 48u, .width = MMGR_ENDIAN_64);
+    record->pages = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 56u, .width = MMGR_ENDIAN_64);
+    record->working = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 64u, .width = MMGR_ENDIAN_64);
     // each chunk has a kind and an element of at least a byte, and so each count stays under the record's bytes
     const unsigned long long room = (bytes - TIFF_GRID_HEAD) / 2ULL;
     const unsigned int sized = (record->chunks_across != 0ULL) && (record->chunks_down != 0ULL) &&
@@ -478,13 +461,20 @@ long tiff_shard_side(const TiffShardRequest *request)
         else if (file->reason == NULL)
         {
             // the tile's sides stay 0 until tiff_grid_cut
-            tiff_word_put(record + 16u, planes * first->height * first->width * element_bytes);
-            tiff_word_put(record + 24u, first->chunk_width);
-            tiff_word_put(record + 32u, first->chunk_height);
-            tiff_word_put(record + 40u, first->chunks_across);
-            tiff_word_put(record + 48u, first->chunks_down);
-            tiff_word_put(record + 56u, planes);
-            tiff_word_put(record + 64u, (read.derived.count != 0u) ? read.derived.working : 0ULL);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 16u,
+                             .val = planes * first->height * first->width * element_bytes, .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 24u, .val = first->chunk_width,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 32u, .val = first->chunk_height,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 40u, .val = first->chunks_across,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 48u, .val = first->chunks_down,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 56u, .val = planes,
+                             .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record + 64u,
+                             .val = (read.derived.count != 0u) ? read.derived.working : 0ULL, .width = MMGR_ENDIAN_64);
             tiff_side_fill(file, &read.scratch, tiff_leaf_name(request->path), record, record_bytes,
                            request->side_bytes);
         }
@@ -521,8 +511,10 @@ long tiff_grid_cut(EngineSideBytes *side, unsigned long long tile_side, EngineEr
     {
         return -1L;
     }
-    tiff_word_put(record.head, down * record.chunk_height);
-    tiff_word_put(record.head + 8u, across * record.chunk_width);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record.head, .val = down * record.chunk_height,
+                     .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = record.head + 8u, .val = across * record.chunk_width,
+                     .width = MMGR_ENDIAN_64);
     return 0L;
 }
 
