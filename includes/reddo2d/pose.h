@@ -41,13 +41,16 @@ typedef struct
 } Reddo2dPoseBone;
 
 // A `slot` of a pose: its tint in red, green, blue and alpha from 0 to 1, its dark color, and whether it has one. Then
-// its attachment in the table of the skeleton, REDDO2D_NONE for none
+// its attachment in the table of the skeleton, REDDO2D_NONE for none. Then comes the deform key of its mesh in the
+// table of keys, REDDO2D_NONE for none. Last is the share of the way to the next key
 typedef struct
 {
     float color[4];
     float dark[3];
     unsigned int has_dark;
     unsigned int attachment;
+    unsigned int deform_key;
+    float deform_share;
 } Reddo2dPoseSlot;
 
 // A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. It holds the place of the root, its
@@ -77,11 +80,16 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
 void reddo2d_pose_world(const Reddo2dPoseCfg *args);
 // The value of the curve of the key `key_read` at `percent`, from 0 to 1 of the step to the next key
 float reddo2d_pose_curved(const Reddo2dPoseCfg *args);
+// The world places of the vertices of the mesh of the `slot` `slot` of `pose_read`, after the world. Each vertex
+// puts x and y into `positions_out`, which has room for `room` numbers. A linked mesh takes the vertices of its parent.
+// The answer is the count of the vertices, or 0 where the attachment is no mesh or the room is too small
+unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args);
 
 struct Reddo2dPoseCfg
 {
     const Reddo2dSkeleton *skeleton_read;
     Reddo2dPose *pose;
+    const Reddo2dPose *pose_read;
     unsigned int skin;
     float x;
     float y;
@@ -89,6 +97,9 @@ struct Reddo2dPoseCfg
     double time;
     const Reddo2dKey *key_read;
     float percent;
+    unsigned int slot;
+    float *positions_out;
+    unsigned int room;
 };
 
 typedef struct
@@ -97,13 +108,15 @@ typedef struct
     void (*animated)(const Reddo2dPoseCfg *args);
     void (*world)(const Reddo2dPoseCfg *args);
     float (*curved)(const Reddo2dPoseCfg *args);
+    unsigned int (*vertices)(const Reddo2dPoseCfg *args);
 } Reddo2dPoseNs;
-EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved);
+EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, vertices);
 EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .setup = reddo2d_pose_setup,
     .animated = reddo2d_pose_animated,
     .world = reddo2d_pose_world,
     .curved = reddo2d_pose_curved,
+    .vertices = reddo2d_pose_vertices,
 };
 
 #endif

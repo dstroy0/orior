@@ -90,6 +90,8 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
         pose_color(slot->value[REDDO2D_SLOT_DARK], put->dark, 3u);
         put->has_dark = ((slot->given & (1u << REDDO2D_SLOT_DARK)) != 0u) ? 1u : 0u;
         put->attachment = pose_attachment_found(pose, at, slot->attachment);
+        put->deform_key = REDDO2D_NONE;
+        put->deform_share = 0.0f;
         pose->order[at] = at;
     }
     PoseOrder orders[REDDO2D_CONSTRAINTS];

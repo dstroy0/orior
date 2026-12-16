@@ -4,6 +4,7 @@
 // order of their time, as the read sorts them. A binary search finds the last key at or before the time. The value
 // goes from that key to the next through the curve of the key, as the timelines of Spine give it. A bone takes its
 // values from its setup pose: a turn, a place and a shear add to it, and a scale multiplies it
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "pose_internal.h"
 
 // the keys of one timeline: the first, and the place after the last
@@ -114,6 +115,23 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsig
     }
 }
 
+// Whether the deform key `key` moves the attachment of `slot`, as DeformTimeline of Spine finds it. The attachment is
+// the mesh of the name of the key, or a linked mesh that takes the deform keys of that mesh
+static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
+{
+    if (slot->attachment == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const Reddo2dAttachment *attachment = &pose->skeleton->attachments[slot->attachment];
+    const int linked =
+        (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0);
+    attachment = linked ? &pose->skeleton->attachments[attachment->parent] : attachment;
+    return (attachment->type == REDDO2D_ATTACHMENT_MESH) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
+                      .cap = REDDO2D_CHAIN_BYTES);
+}
+
 // the key `at` of a timeline of a `slot` put on its `slot` at the share `share`
 static void pose_slot_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsigned int at, float share)
 {
@@ -125,6 +143,14 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsig
     case REDDO2D_TIMELINE_ATTACHMENT:
         slot->attachment = pose_attachment_found(pose, index, key->name);
         break;
+    case REDDO2D_TIMELINE_DEFORM:
+        if (pose_deformed(pose, slot, key))
+        {
+            // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
+            slot->deform_key = (unsigned int)(key - pose->skeleton->keys);
+            slot->deform_share = share;
+        }
+        return;
     case REDDO2D_TIMELINE_RGBA:
     case REDDO2D_TIMELINE_RGBA2:
         pose_color_between(timeline, at, 0u, share, 4u, slot->color);
@@ -250,9 +276,13 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
     {
         const unsigned int line = keys[at].timeline;
         const int whole = (line == REDDO2D_TIMELINE_DRAWORDER) || (line == REDDO2D_TIMELINE_EVENT);
+        const int deform = line == REDDO2D_TIMELINE_DEFORM;
         unsigned int end = at + 1u;
+        // the deform keys of one `slot` make a timeline for each mesh that they name
         while ((end < animation->keys) && (keys[end].timeline == line) &&
-               (whole || (keys[end].target == keys[at].target)))
+               (whole || ((keys[end].target == keys[at].target) &&
+                          ((!deform) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
+                                                   .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES)))))
         {
             end += 1u;
         }
