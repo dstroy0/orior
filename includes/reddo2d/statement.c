@@ -16,6 +16,46 @@ static const char s_hex[] = "0123456789abcdefABCDEF";
 // the bytes of the longest number
 #define STATEMENT_NUMBER_BYTES 32u
 
+StatementLine statement_line(const char *text, unsigned int length, unsigned int at)
+{
+    const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '\n');
+    // the line end lies inside the text
+    const unsigned int stop = (end != NULL) ? (unsigned int)(end - text) : length;
+    const unsigned int front =
+        (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = stop - at, .other = s_blanks);
+    const unsigned int back =
+        ((at + front) == stop) ? 0u
+                               : (unsigned int)EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text + at + front,
+                                                          .cap = stop - at - front, .other = s_blanks);
+    return (StatementLine){.text = text + at + front, .length = stop - at - front - back, .at = at, .next = stop + 1u};
+}
+
+unsigned int statement_sorted(void *records, unsigned int count, unsigned long long size,
+                              int (*order)(const void *left, const void *right), const CellOwner *owner)
+{
+    if (count < 2u)
+    {
+        return 0u;
+    }
+    void *const spare = g_platform_guard->temporary_buf_alloc((unsigned long long)count * size, owner);
+    if (spare == NULL)
+    {
+        return REDDO2D_NONE;
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = records, .bytes = size, .scratch = spare, .count = count,
+                     .order = order);
+    g_platform_guard->buf_release(spare, owner);
+    const unsigned char *const bytes = (const unsigned char *)records;
+    for (unsigned int at = 1u; at < count; at += 1u)
+    {
+        if (order(bytes + ((at - 1u) * size), bytes + (at * size)) == 0)
+        {
+            return at;
+        }
+    }
+    return 0u;
+}
+
 unsigned int statement_words_split(const char *text, unsigned int length, StatementWord *words, unsigned int *count)
 {
     *count = 0u;

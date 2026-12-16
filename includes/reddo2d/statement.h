@@ -7,6 +7,7 @@
 // The sources of the two grammars alone include this (statement.c)
 #ifndef REDDO2D_STATEMENT_H
 #define REDDO2D_STATEMENT_H
+#include "../platform/platform_pool.h"
 #include "reddo2d.h"
 
 // A word of a statement: its bytes in the text of the file, without the quotes of a quoted word
@@ -63,6 +64,21 @@ typedef struct
     unsigned int *text;
 } StatementRecord;
 
+// A line of a text: its bytes without the blanks at its ends, its place, and the place after its line end
+typedef struct
+{
+    const char *text;
+    unsigned int length;
+    unsigned int at;
+    unsigned int next;
+} StatementLine;
+
+// The line that begins at `at` of the `length` bytes at `text`, its line end found by a jump to it
+StatementLine statement_line(const char *text, unsigned int length, unsigned int at);
+// The `count` records of `size` bytes at `records` sorted by `order`, through a cell from `owner`. The answer is the
+// place after the first of two records that the order holds as one, 0 where none, or REDDO2D_NONE with no cell
+unsigned int statement_sorted(void *records, unsigned int count, unsigned long long size,
+                              int (*order)(const void *left, const void *right), const CellOwner *owner);
 // The words of the `length` bytes at `text` into `words`, which holds REDDO2D_WORDS, and their count into `count`. The
 // answer is REDDO2D_READ, REDDO2D_WORD_COUNT past REDDO2D_WORDS, or REDDO2D_UNKNOWN for a quote that does not close
 unsigned int statement_words_split(const char *text, unsigned int length, StatementWord *words, unsigned int *count);

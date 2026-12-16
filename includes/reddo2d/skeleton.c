@@ -12,35 +12,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
-// the blanks at the ends of a line, and the bytes that begin a word
-static const char s_blanks[] = " \t\r";
-
 // the words of the shapes that the count counts, without `path`, which the count counts twice
 static const char *const s_shapes[] = {"line", "quad", "cubic", "dot", "rect", "circle", "ellipse"};
-
-// A line of the text: its bytes without the blanks at its ends, and the place after its line end
-typedef struct
-{
-    const char *text;
-    unsigned int length;
-    unsigned int at;
-    unsigned int next;
-} SkeletonLine;
-
-// The line that begins at `at` of the `length` bytes at `text`, its line end found by a jump to it
-static SkeletonLine skeleton_line(const char *text, unsigned int length, unsigned int at)
-{
-    const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '\n');
-    // the line end lies inside the text
-    const unsigned int stop = (end != NULL) ? (unsigned int)(end - text) : length;
-    const unsigned int front =
-        (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = stop - at, .other = s_blanks);
-    const unsigned int back =
-        ((at + front) == stop) ? 0u
-                               : (unsigned int)EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text + at + front,
-                                                          .cap = stop - at - front, .other = s_blanks);
-    return (SkeletonLine){.text = text + at + front, .length = stop - at - front - back, .at = at, .next = stop + 1u};
-}
 
 // the room of a table at its count, at most its bound
 static unsigned int skeleton_room(unsigned int count, unsigned int bound)
@@ -94,7 +67,7 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .val = 0, .bytes = sizeof(counts));
     for (unsigned int at = 0u; at < args->length;)
     {
-        const SkeletonLine line = skeleton_line(args->text, args->length, at);
+        const StatementLine line = statement_line(args->text, args->length, at);
         StatementWord words[REDDO2D_WORDS];
         unsigned int count = 0u;
         // a line past its bound or its words gives no count, and the read refuses it
@@ -195,7 +168,7 @@ static unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigne
     unsigned int answer = REDDO2D_READ;
     while ((answer == REDDO2D_READ) && (at < to))
     {
-        const SkeletonLine line = skeleton_line(text, to, at);
+        const StatementLine line = statement_line(text, to, at);
         StatementWord words[REDDO2D_WORDS];
         unsigned int count = 0u;
         read->line += 1u;
@@ -316,40 +289,12 @@ static int skeleton_key_order(const void *left, const void *right)
     return timed_first ? ((times != 0) ? times : targets) : ((targets != 0) ? targets : later);
 }
 
-// The `count` records of `size` bytes at `records` sorted by `order`, through a cell from `owner`. The answer is the
-// place after the first of two records that the order holds as one, 0 where none, or REDDO2D_NONE with no cell
-static unsigned int skeleton_sorted(void *records, unsigned int count, unsigned long long size,
-                                    int (*order)(const void *left, const void *right), const CellOwner *owner)
-{
-    if (count < 2u)
-    {
-        return 0u;
-    }
-    void *const spare = g_platform_guard->temporary_buf_alloc((unsigned long long)count * size, owner);
-    if (spare == NULL)
-    {
-        return REDDO2D_NONE;
-    }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = records, .bytes = size, .scratch = spare, .count = count,
-                     .order = order);
-    g_platform_guard->buf_release(spare, owner);
-    const unsigned char *const bytes = (const unsigned char *)records;
-    for (unsigned int at = 1u; at < count; at += 1u)
-    {
-        if (order(bytes + ((at - 1u) * size), bytes + (at * size)) == 0)
-        {
-            return at;
-        }
-    }
-    return 0u;
-}
-
 // The names sorted, and the names of the records found. The answer is REDDO2D_READ, or a refusal at `line_out`
 static unsigned int skeleton_names_sorted(Reddo2dSkeleton *skeleton, const CellOwner *owner, unsigned int *line_out)
 {
     skeleton_names_put(skeleton);
     const unsigned int twice =
-        skeleton_sorted(skeleton->names, skeleton->count.names, sizeof(Reddo2dNameKey), skeleton_name_order, owner);
+        statement_sorted(skeleton->names, skeleton->count.names, sizeof(Reddo2dNameKey), skeleton_name_order, owner);
     if (twice != 0u)
     {
         // the sort can put either of the two first, and the refusal names the later line
@@ -365,8 +310,8 @@ static unsigned int skeleton_names_sorted(Reddo2dSkeleton *skeleton, const CellO
     {
         return answer;
     }
-    const unsigned int same = skeleton_sorted(skeleton->attachments, skeleton->count.attachments,
-                                              sizeof(Reddo2dAttachment), skeleton_attachment_order, owner);
+    const unsigned int same = statement_sorted(skeleton->attachments, skeleton->count.attachments,
+                                               sizeof(Reddo2dAttachment), skeleton_attachment_order, owner);
     if (same != 0u)
     {
         const unsigned int one = (same == REDDO2D_NONE) ? 0u : skeleton->attachments[same - 1u].line;
@@ -385,7 +330,8 @@ static unsigned int skeleton_keys_sorted(Reddo2dSkeleton *skeleton, const CellOw
     {
         const Reddo2dAnimation *const animation = &skeleton->animations[at];
         Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
-        const unsigned int same = skeleton_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner);
+        const unsigned int same =
+            statement_sorted(keys, animation->keys, sizeof(Reddo2dKey), skeleton_key_order, owner);
         if (same == REDDO2D_NONE)
         {
             *line_out = 0u;
