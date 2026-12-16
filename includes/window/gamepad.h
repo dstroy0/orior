@@ -136,6 +136,9 @@ unsigned int gui_gamepad_mappings_read(const GuiGamepadCfg *args);
 // The mapping of the device `vendor`, `product` and `version` among the `count` sorted `mappings_read`. A mapping of
 // version 0 serves each version that no mapping has, as SDL finds one. NULL where none serves
 const GuiGamepadMapping *gui_gamepad_mapping_found(const GuiGamepadCfg *args);
+// The button of the standard pad whose name in the mapping of SDL is the `length` bytes at `text`, such as `a` or
+// `dpleft`. The answer is the button, or GUI_GAMEPAD_BUTTONS for a name of an axis or of no field
+unsigned int gui_gamepad_button_found(const GuiGamepadCfg *args);
 // the raw state `raw` taken through `mapping` to the standard pad in `state_out`
 void gui_gamepad_mapped(const GuiGamepadCfg *args);
 // Each control of the pad `pad` whose value changed from `before` to `state`, given to `each` with `context` as an
@@ -174,15 +177,17 @@ typedef struct
     unsigned int (*counted)(const GuiGamepadCfg *args);
     unsigned int (*read)(const GuiGamepadCfg *args);
     const GuiGamepadMapping *(*found)(const GuiGamepadCfg *args);
+    unsigned int (*button)(const GuiGamepadCfg *args);
     void (*mapped)(const GuiGamepadCfg *args);
     void (*changed)(const GuiGamepadCfg *args);
 } GuiGamepadNs;
-EMBED_TABLE_LAYOUT(GuiGamepadNs, mapping_read, counted, read, found, mapped, changed);
+EMBED_TABLE_LAYOUT(GuiGamepadNs, mapping_read, counted, read, found, button, mapped, changed);
 EMBED_TABLE_STORAGE GuiGamepadNs gui_gamepad EMBED_UNUSED = {
     .mapping_read = gui_gamepad_mapping_read,
     .counted = gui_gamepad_mappings_counted,
     .read = gui_gamepad_mappings_read,
     .found = gui_gamepad_mapping_found,
+    .button = gui_gamepad_button_found,
     .mapped = gui_gamepad_mapped,
     .changed = gui_gamepad_changed,
 };

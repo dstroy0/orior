@@ -1,0 +1,190 @@
+# The game
+
+A game is a text file in UTF-8 with the extension `.game`. It holds the logic of one game: its view, its atlases and its
+maps, its objects and their variables, the instances at its start, and its events. The words are the words of
+GameMaker, and its maps are the maps of Tiled. A dot chain names each object, as a chain names each bone of a skeleton.
+The read (`game.c`) checks each statement and refuses the whole file at the first fault. A refusal gives a reason and
+the number of the line. No part of a refused file stays.
+
+```text
+game demo
+view 480 270
+speed 60
+atlas hero hero.atlas
+map level1 level1.tmx
+object actor depth 0 gravity 0.5
+object hero.player sprite_index hero.idle
+variable hero.player health 3
+object enemy sprite_index hero.enemy
+instance hero.player 40 200
+create.hero.player self.alarm.0.set(s 2)
+key.Left.down hero.player.x.add(px -2)
+key.Left.pressed hero.player.sprite_index.set(hero.walk)
+key.Left.pressed hero.player.image_xscale.set(-1)
+pad.dpleft.down hero.player.x.add(px -2)
+collision.hero.player.enemy self.health.add(-1)
+step.hero.player self.health.below(1) self.destroy
+animation_end.hero.player self.sprite_index.set(hero.idle)
+create view.follow(hero.player)
+```
+
+## Lines and words
+
+A line splits into words as a line of a skeleton does (`skeleton_format.md`). A line with no words, and a line whose
+first word begins with `;`, hold no statement. A number is decimal, with `-` before it where it is below 0, and with `.`
+before its fraction. A truth is `true` or `false`.
+
+## Places, speeds and turns
+
+A place is in pixels, with x to the right and y down. A speed is in pixels for each step. A turn is in degrees, and a
+turn above 0 goes counterclockwise on the screen, as GameMaker turns: 0 is right, 90 is up and 270 is down.
+
+The world holds each number in 16.16, the fixed point of reddo2d. Thus a number of the file is from -32768 to 32767,
+and the world keeps its fraction to 1/65536.
+
+## The bounds
+
+| Bound | Value |
+|---|---|
+| bytes of a file | 64 MiB |
+| bytes of a line | 1023 |
+| words of a statement | 32 |
+| bytes of a name or a chain | 63 |
+| words in the brackets of a chain | 8 |
+| objects | 256 |
+| variables of an object, with those of its parents | 8 |
+| events | 2048 |
+| conditions of an event | 4 |
+| instances | 4096 |
+| atlases and maps | 64 |
+
+## The head
+
+The first statement is `game` and a name. These statements can follow it at the top.
+
+| Statement | Meaning | Value where it is absent |
+|---|---|---|
+| `view <width> <height>` | the size of the view in pixels, from 1 to 4096 | 320 180 |
+| `speed <steps>` | the steps of each second, from 1 to 240 | 60 |
+| `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
+| `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
+
+A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
+room the size of its view.
+
+A sprite is `<atlas>.<region>`: the region of that name in the atlas. A sprite of a skeleton is the name of one of its
+animations, and its frames are the index of each region of the animation.
+
+## Objects
+
+`object <chain>` and the keys of the object. The parent of an object is the object of the longest front of its chain,
+as GameMaker gives an object its parent. An object comes after its parent. A key that an object leaves out takes the
+value of its parent, and of the default where it has no parent.
+
+| Key | Value | Default |
+|---|---|---|
+| `sprite_index` | a sprite | none |
+| `mask_index` | a sprite, whose first frame gives the box of a collision | the sprite |
+| `depth` | the order of the draw: a greater depth draws first | 0 |
+| `visible` | a truth | `true` |
+| `solid` | a truth: the solid tiles of the room stop the instance | `false` |
+| `image_speed` | the frames of the sprite that each step moves, times the speed of the sprite | 1 |
+| `image_xscale`, `image_yscale` | 1, or -1 to mirror the sprite | 1 |
+| `image_alpha` | the opacity, from 0 to 1 | 1 |
+| `hspeed`, `vspeed` | the speed across and down | 0 |
+| `gravity` | the speed that each step adds | 0 |
+| `gravity_direction` | the turn of the gravity | 270 |
+| `friction` | the speed that each step takes off | 0 |
+
+An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room` or `game`.
+
+## Variables
+
+`variable <object> <name> <value>` gives each instance of the object, and of each object that has it as a parent, the
+variable `<name>` at the value. An object that names a variable of its parent gives it a new value. A variable must not
+have the name of a variable that the world keeps.
+
+## Instances
+
+`instance <object> <x> <y>` puts an instance of the object at the place when the game starts, in the room where the
+game starts. The object layers of a map put more.
+
+## Events
+
+An event is a line: the chain of the event, then its conditions, then its action. The action runs where each condition
+holds. The lines of one event run in the order of the file, as the actions of a GameMaker event do.
+
+| Event | When it runs |
+|---|---|
+| `create` | once, when the game starts |
+| `create.<object>` | when an instance of the object comes |
+| `destroy.<object>` | when an instance of the object goes |
+| `step` | once in each step |
+| `step.<object>` | in each step, for each instance of the object |
+| `alarm.<n>.<object>` | when the alarm `<n>` of an instance, from 0 to 7, comes to 0 |
+| `collision.<object>.<other>` | in each step, for each instance of the object whose mask touches the mask of an instance of the other |
+| `key.<key>.pressed`, `.released`, `.down` | in the step where the key goes down, in the step where it comes up, and in each step while it is down |
+| `pad.<button>.pressed`, `.released`, `.down` | the same for a button of any pad |
+| `animation_end.<object>` | when the sprite of an instance passes its last frame |
+| `outside_room.<object>` | in each step where the mask of an instance is all outside the room |
+| `outside_view.<object>` | in each step where the mask of an instance is all outside the view |
+
+An event of an object runs for each instance of the object and of each object that has it as a parent. A key is the
+name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A button has its name in the mapping of SDL: `a`,
+`b`, `x`, `y`, `back`, `guide`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `rightshoulder`, `lefttrigger`,
+`righttrigger`, `dpup`, `dpdown`, `dpleft` or `dpright`.
+
+## Who an action moves
+
+`self` is the instance of the event. `other` is the instance that the masks of a collision touch. In an event of an
+object, the name of the object is `self`, and in a collision the name of the other object is `other`.
+
+In `create`, `step`, `key` and `pad`, a line whose action names an object runs for each instance of the object, as
+`self`. Another object in an action moves each instance of that object. A condition names `self`, `other`, or the
+count of the instances of an object.
+
+## Actions and conditions
+
+An action or a condition is a chain: who it moves, a dot, the verb, and the values in brackets.
+
+| Verb | Meaning |
+|---|---|
+| `<variable>.set(<value>)` | the variable takes the value |
+| `<variable>.add(<value>)` | the value adds to the variable |
+| `alarm.<n>.set(<steps>)` | the alarm counts down from the steps; `s` or `ms` before a time |
+| `destroy` | the instance goes |
+| `<variable>.below(<value>)`, `.above`, `.equal` | a condition: the variable is below, above or equal to the value |
+| `number.below(<value>)`, `.above`, `.equal` | a condition of an object: the count of its instances |
+
+The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
+`gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
+`visible`, `sprite_index` and `mask_index`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A
+place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
+
+These actions name no instance.
+
+| Action | Meaning |
+|---|---|
+| `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
+| `view.follow(<object>)` | the view follows the first instance of the object |
+| `view.set(px <x> <y>)` | the view moves its top left corner to the place |
+| `room.goto(<map>)` | the game goes to the room of the map |
+| `game.end` | the game ends |
+
+## The answers
+
+| Answer | Reason |
+|---|---|
+| `REDDO2D_READ` | the file reads whole |
+| `REDDO2D_NO_CELL` | the pool has no cell for the sort |
+| `REDDO2D_TOO_LARGE` | the file passes 64 MiB |
+| `REDDO2D_NOT_TEXT` | the file holds a 0 byte |
+| `REDDO2D_NO_HEAD` | a statement comes before `game` |
+| `REDDO2D_UNKNOWN` | a statement, a key, an event, a verb or a word has no meaning here |
+| `REDDO2D_WORD_COUNT` | a statement, a key or a chain has too many or too few words |
+| `REDDO2D_NUMBER` | a word is not a number or a truth |
+| `REDDO2D_RANGE` | a number is past its range |
+| `REDDO2D_TEXT_LONG` | a line, a name or a chain passes its bound |
+| `REDDO2D_TWICE` | a name comes twice |
+| `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or an object comes before its parent |
+| `REDDO2D_TABLE_FULL` | the records of a table pass its bound |

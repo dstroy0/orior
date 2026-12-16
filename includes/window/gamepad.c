@@ -79,6 +79,12 @@ static const GamepadField *gamepad_field_found(const char *text, unsigned int le
     return NULL;
 }
 
+unsigned int gui_gamepad_button_found(const GuiGamepadCfg *args)
+{
+    const GamepadField *const field = gamepad_field_found(args->text, args->length);
+    return ((field == NULL) || (field->axis != 0u)) ? GUI_GAMEPAD_BUTTONS : field->place;
+}
+
 // The 16 bits of the GUID at the digit `at`, low byte first, as SDL writes them
 static unsigned int gamepad_guid_word(const char *guid, unsigned int at)
 {
