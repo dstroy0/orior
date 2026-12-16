@@ -36,6 +36,7 @@
 #include "../../../../../ui/cli/src/machine/trust.h"
 #include "../../../../../ui/cli/src/messages/messages.h"
 #include "../../../../../ui/cli/src/plugins/templates.h"
+#include "../../../../../ui/cli/src/preview/preview.h"
 #include "../../../../../ui/cli/src/runs/job_runs.h"
 #include "../../../../../ui/cli/src/servers/servers.h"
 #include "../../../../../ui/cli/src/servers/servers_panels_internal.h"
@@ -2699,6 +2700,13 @@ static void fold_all_checked(void)
     cli_check(tab_opened("folded.c"), "the file to fold opens");
     cli_check(asked("fold-all", NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
     cli_check(asked("unfold-all", NULL) && (folds_closed() == 0u), "Unfold All opens them");
+    // the keys of two strokes run the same commands
+    key_pressed("Mod+K");
+    key_pressed("Mod+0");
+    cli_check(folds_closed() != 0u, "Ctrl+K Ctrl+0 runs Fold All");
+    key_pressed("Mod+K");
+    key_pressed("Mod+J");
+    cli_check(folds_closed() == 0u, "Ctrl+K Ctrl+J runs Unfold All");
 }
 
 // Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
@@ -2712,8 +2720,8 @@ static void attach_address_checked(void)
     cli_check(noticed &&
                   cellul.has(&(CatenaFinitaCfg){
                       .src = notice, .cap = CLI_POOL_BYTES, .other = "attach-address", .other_cap = 15u}) &&
-                  cellul.has(&(CatenaFinitaCfg){
-                      .src = notice, .cap = CLI_POOL_BYTES, .other = "host:port", .other_cap = 10u}),
+                  cellul.has(
+                      &(CatenaFinitaCfg){.src = notice, .cap = CLI_POOL_BYTES, .other = "host:port", .other_cap = 10u}),
               "the notice names attach-address and its host:port");
 }
 
@@ -3302,6 +3310,58 @@ static void cursors_checked(void)
                       (editor_frame()->other[0].cursor.line == 1ULL),
                   (way == 0u) ? "next-occurrence" : ((way == 1u) ? "Mod+D" : "Add Next Occurrence"));
     }
+    // A chord's first stroke waits for the next, and the two run the chord's command. The text of its last stroke
+    // types nothing
+    key_pressed("Escape");
+    const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
+    key_pressed("Mod+K");
+    cli_check((s_window.chord[0] != '\0') &&
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) == preview_was),
+              "Ctrl+K waits for the next stroke of its chord");
+    key_pressed("V");
+    typed("v");
+    cli_check((s_window.chord[0] == '\0') &&
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != preview_was),
+              "Ctrl+K V runs Open Preview to the Side");
+    key_pressed("Mod+K");
+    key_pressed("V");
+    cli_check(EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) == preview_was,
+              "Ctrl+K V again turns the preview back");
+    key_pressed("Mod+K");
+    key_pressed("Mod+Shift+Alt+F12");
+    cli_check(s_window.chord[0] == '\0', "a chord that names no command does nothing and waits no longer");
+    // Ctrl+K Ctrl+V names no command, and Ctrl+V of it does not paste
+    key_pressed("Mod+K");
+    key_pressed("Mod+V");
+    cli_check(s_window.chord[0] == '\0', "Ctrl+K Ctrl+V waits no longer");
+    // Ctrl+K held down comes again as the system repeats it, and the chord waits on through each repeat
+    key_pressed("Mod+K");
+    for (unsigned int again = 0u; again < 3u; again += 1u)
+    {
+        EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+                   .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = "Mod+K", .repeat = 1u});
+        stepped();
+    }
+    cli_check(
+        cellul.eq(&(CatenaFinitaCfg){
+            .src = s_window.chord, .cap = sizeof(s_window.chord), .other = "Mod+K", .other_cap = sizeof("Mod+K")}),
+        "Ctrl+K held down waits on for the next stroke");
+    key_pressed("Mod+V");
+    cli_check(s_window.chord[0] == '\0', "Ctrl+K held, then Ctrl+V, waits no longer");
+    // two taps of the shift key open Quick Open. A tap and then another key goes on as that key
+    key_pressed("Shift");
+    key_pressed("Shift");
+    CliQuickView quick;
+    cli_quick_view(&(CliQuickCfg){.view_out = &quick});
+    cli_check(quick.open, "Shift Shift opens Quick Open");
+    key_pressed("Escape");
+    cursor_put(0ULL, 0ULL);
+    key_pressed("Shift");
+    key_pressed("End");
+    cli_check((s_window.chord[0] == '\0') && (editor_frame() != NULL) && (editor_frame()->cursor.col == 5ULL),
+              "a tap of the shift key and then End moves to the end of the line");
+    (void)asked("save", NULL);
+    cli_check(file_reads("ways.txt", "foo x\nfoo y\nfoo z\n"), "the strokes of a chord type nothing");
     key_pressed("Escape");
     cursor_put(0ULL, 0ULL);
     const CliViewFrame *placed = NULL;
@@ -4882,6 +4942,20 @@ static void hover_checked(void)
     }
     cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
               "Show or Focus Hover brings the hover of the word at the cursor");
+    key_pressed("Escape");
+    // its keys of two strokes, Ctrl+K Ctrl+I, ask the same hover
+    cli_check(s_window.hover.panel == NULL, "Escape closes the hover");
+    cursor_put(3ULL, 12ULL);
+    key_pressed("Mod+K");
+    key_pressed("Mod+I");
+    waits = 0u;
+    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    {
+        stepped_for(50ULL);
+        waits += 1u;
+    }
+    cli_check((s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+              "Ctrl+K Ctrl+I brings the hover of the word at the cursor");
     key_pressed("Escape");
     // Trigger Parameter Hints asks the signature of the call the cursor is in, inside its brackets. The symbols check
     // before it can rename area to extent, and the bracket then stands two columns on

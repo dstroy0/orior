@@ -188,6 +188,18 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
+void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor(void)
+{
+    const CliItem item = item_needing("compares");
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+    g_window_work.open = &gui_diffview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = &gui_mergeview_table;
+    TEST_ASSERT_FALSE(window_item_disabled(&item));
+    g_window_work.open = NULL;
+    TEST_ASSERT_TRUE(window_item_disabled(&item));
+}
+
 void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void)
 {
     const CliItem item = item_needing("macro");

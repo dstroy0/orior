@@ -205,6 +205,9 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
                           !platform_device_crossed_out(host_coefficients, coefficients, volume->lanes * sizeof(int)),
                           "coefficients read");
     const unsigned int *stream = NULL;
+    // the stream lies in these cells until the decode reads it back
+    CompressionCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     if (ok)
     {
         unsigned long long chunks = 0ULL;
@@ -218,6 +221,8 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = &error;
+        code.planes = 1u;
+        code.cells = &cells;
         ok = (compression_context_encode(&code) == 0L) && (error.type == ENGINE_ERROR_NONE);
         sim_check(results, ok, "the crystal's code coded the crystal");
     }
@@ -239,6 +244,7 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = volume->extent, .bytes = sizeof(decode.extent));
         decode.coefficients = host_coefficients;
         decode.error = &error;
+        decode.planes = 1u;
         ok = (compression_context_decode(&decode) == 0L) && (error.type == ENGINE_ERROR_NONE) &&
              sim_status_check(results,
                               !platform_device_crossed_into(device_buffer, host_coefficients,
@@ -246,6 +252,7 @@ int root_crystal_trip(SimResults *results, RootVolume *volume, const TowerEdge *
                               "crystal write");
         sim_check(results, ok, "the crystal's code read the crystal back");
     }
+    compression_cells_release(&cells);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);
     unsigned long long mismatches = 1ULL;
     if (ok)

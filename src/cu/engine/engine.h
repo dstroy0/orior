@@ -157,6 +157,8 @@ extern "C"
         unsigned long long sealed;
         unsigned long long floors;
         unsigned long long crystal_bytes;
+        // the bytes of the crystal's construction set, 0 where it has none (kcs.h)
+        unsigned long long construction_bytes;
         unsigned long long raw_bytes;
         unsigned long long extent[4];
         EngineSignum root;

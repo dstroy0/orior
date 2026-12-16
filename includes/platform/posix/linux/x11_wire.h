@@ -162,13 +162,15 @@ typedef struct
     X11Id visual_32;
 } X11Screen;
 
-// One event, decoded. `code` has the top bit taken off. The fields that the code of the event does not carry are 0.
-// `record` points at the whole record of the event, `record_length` bytes. For a generic event, `body` points at the
-// bytes after the first 32 of the record, `body_length` of them [BORROWS: valid until the next call on the connection]
+// One event, decoded. `code` has the top bit taken off, and `time` is the server's time of an input event, in
+// milliseconds. The fields that the code of the event does not carry are 0. `record` points at the whole record of the
+// event, `record_length` bytes. For a generic event, `body` points at the bytes after the first 32 of the record,
+// `body_length` of them [BORROWS: valid until the next call on the connection]
 typedef struct
 {
     unsigned int code;
     unsigned int detail;
+    embed_u32 time;
     X11Id window;
     X11Id atom;
     int root_x;
@@ -318,6 +320,9 @@ X11Id x11_get_selection_owner(X11Wire *wire, X11Id selection);
 // a ClientMessage of format 32 about `window` of `type` with `data`, sent to `destination` for `mask`
 void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id window, X11Id type,
                         const embed_u32 data[5]);
+// The 32 bytes of `event` sent to `destination` for `mask`, with no propagation. Where `mask` is 0, the server gives the
+// event to the client that made `destination`
+void x11_send_event(X11Wire *wire, X11Id destination, embed_u32 mask, const unsigned char event[32]);
 // the pointer grabbed to `window` with its events of `mask`, confined to `confine`: the status of the grab, or -1
 int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int mask, X11Id confine);
 void x11_ungrab_pointer(X11Wire *wire);

@@ -84,12 +84,14 @@ Files with the same first part belong together, whatever that first part is. `pa
 
 **`.kcr`, the crystal**, holds these sections from front to back:
 
-1. the head (12 words);
-2. the seal (6 roots, every lane node, every chunk leaf);
+1. the head (14 words);
+2. the seal (4 roots, every lane node, every chunk leaf);
 3. the offsets and the stream;
-4. the compressed side bytes;
-5. the member tables and names;
-6. EOF.
+4. EOF.
+
+What rebuilds the source file around the samples lives beside the crystal in its construction set, `.kcs`. That is
+the member tables and names, then the side bytes as the reader kept them. The crystal's seal holds a root over each
+part. The pair thus verifies as one, and the crystal's samples verify alone. A source with no members writes no `.kcs`.
 
 The engine checks each file that it writes with a read back. It checks pixels voxel by voxel against a second read of the source, and each part against its seal. An integer lift always reverses exactly.
 

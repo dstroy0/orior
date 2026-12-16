@@ -28,6 +28,23 @@
 #define GUI_SEARCH_LEAD 30ULL
 #define GUI_SEARCH_LEAD_PAST 40ULL
 
+// The command of the Search pane that the catalog names `name`: a choice beside the field turns, or the set moves on,
+// and the tree is searched again. Returns 1, or 0 where `name` is no command of the pane
+int gui_search_command_run(const GuiPaneCfg *args);
+// the ID of the command that the pane's choice or set `which` runs, empty where it runs no command
+const char *gui_search_command(const GuiPaneCfg *args);
+
+typedef struct
+{
+    int (*run)(const GuiPaneCfg *args);
+    const char *(*command)(const GuiPaneCfg *args);
+} GuiSearchCommandNs;
+EMBED_TABLE_LAYOUT(GuiSearchCommandNs, run, command);
+EMBED_TABLE_STORAGE GuiSearchCommandNs gui_search_command_table EMBED_UNUSED = {
+    .run = gui_search_command_run,
+    .command = gui_search_command,
+};
+
 // the Search tool's pane table
 extern const GuiPaneTable gui_search_table;
 

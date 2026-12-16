@@ -77,11 +77,11 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep
          )
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate ../includes/codecs/deflate
         ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc ../includes/formats/tiff ../includes/formats/hdf5
-        ../includes/codecs/zip ../includes/formats/dicom ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
-        ../includes/formats/parquet)
+        ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
+        ../includes/formats/parquet ../includes/formats/fits)
 MODULES+=("${INGEST[@]}")
 MODULE_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc")
-MODULE_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,files,zarr,source,listing,seal,report,history}.cu)
+MODULE_SOURCES=("$ENGINE/../../cu/engine"/engine_{record,residual,report,history,device}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
     MODULE_INCLUDES+=(-I "$folder")
@@ -100,13 +100,14 @@ MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/analysis/noise_detector cu/engine/analysis/tower \
-                cu/engine/analysis/compression \
+                cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields \
                 ../includes/exact_types/integerfloats/decimal_double ../includes/exact_types/integers/exact_record \
                 "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
+PORTABLE_SOURCES+=("$ENGINE/../../cu/engine"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer/qry_member.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")

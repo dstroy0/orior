@@ -602,11 +602,28 @@ BUTTON_MESSAGES = {"left": (WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON), "right": 
                    "middle": (0x0207, 0x0208, 0x0010)}
 
 
-def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
+def pointer_sent(handle, x, y, down, up, moved=(), button="left", held=()):
     """A press of `button`, left, right or middle, at x, y of the window's client, posted to its queue where `down`.
-    Then the moves `moved` with the button down, and the release where `up`."""
+    Then the moves `moved` with the button down, and the release where `up`. The modifiers `held`, as Shift, go down
+    before the press and up after the release, as a person holds them through a click."""
     import time
 
+    modifiers = [MODIFIER_OF[name] for name in held]
+    if modifiers:
+        thread = user32.GetWindowThreadProcessId(handle, None)
+        mine, attached = _keyboard_state(thread, modifiers)
+        for modifier in modifiers:
+            message, low = _key_message(modifier, modifier == VK_LWIN, True, False)
+            user32.PostMessageW(handle, message, modifier, low)
+        time.sleep(0.02)
+        try:
+            pointer_sent(handle, x, y, down, up, moved, button)
+            time.sleep(0.03)
+        finally:
+            _modifiers_up(handle, thread, modifiers, False)
+            time.sleep(0.02)
+            _keyboard_left(mine, thread, attached)
+        return
     pressed, released, down_bit = BUTTON_MESSAGES[button]
     place = (y << 16) | (x & 0xFFFF)
     if down:
@@ -730,7 +747,7 @@ def _modifiers_up(handle, thread, modifiers, alt):
             user32.PostMessageW(target, message, modifier, low)
 
 
-def keys_sent(handle, names):
+def keys_sent(handle, names, repeats=0):
     """The keys `names` pressed in the window as the keyboard presses them. Each is a chord that the window names, as
     Mod+Shift+Z, F5 or Right. It can also be a virtual key by its number, as 0x5B, or one character that the layout
     types.
@@ -738,6 +755,8 @@ def keys_sent(handle, names):
     The modifiers go down first. The key goes down and up with its scan code, as the keyboard sends it. The
     modifiers go up after it. The window's thread reads the same keys down while it translates the key into its
     character. A character that no key types goes as the character itself, and so does one that needs Ctrl or Alt.
+    Each key goes down `repeats` times more before it goes up, each marked down before, as the system repeats a key
+    held down.
 
     Everything goes to the window's own queue. The window needs no focus, and nothing reaches another window."""
     import time
@@ -758,6 +777,9 @@ def keys_sent(handle, names):
         user32.PostMessageW(handle, message, key[0], low)
         # the window translates the key while its thread reads it down
         time.sleep(0.03)
+        for _ in range(repeats):
+            user32.PostMessageW(handle, message, key[0], low | KEY_WAS_DOWN)
+            time.sleep(0.03)
         message, low = _key_message(key[0], key[1], False, alt)
         user32.PostMessageW(handle, message, key[0], low)
         _modifiers_up(handle, thread, modifiers, alt)

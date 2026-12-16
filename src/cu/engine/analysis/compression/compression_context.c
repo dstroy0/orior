@@ -3,7 +3,8 @@
 // compression_context.c: the crystal's code. The context coder of kcr_context.c codes the coefficients of the
 // engine's tower, lifted over every floor, on the host with its model mixed. The coder adapts one model over the
 // whole lattice, and thus it codes on one thread. The bytes go out as the limbs of the stream, least byte first, into
-// host cells that this file keeps until its next encode. A chunk is a span of the stream that the seal hashes.
+// the caller's host cells. The file keeps no state, and two threads code two lattices at once, each into cells of its
+// own. A chunk is a span of the stream that the seal hashes.
 //
 // The file is C and reads no device. A program codes and decodes a crystal's stream with this file, the coder and the
 // host's tower, and with no other part of the engine
@@ -14,48 +15,36 @@
 
 #define COMPRESSION_CONTEXT_PLACE platform_place_g_program_owner
 
-// The host cells of the last encode's answer, which the caller reads until the next encode, and their rooms
-typedef struct
-{
-    unsigned long long *offsets;
-    unsigned int *stream;
-    unsigned long long offsets_room;
-    unsigned long long stream_room;
-} CompressionContextCtx;
-
-static CompressionContextCtx s_compression_context;
-
 // Room for `chunks` offsets and `limbs` + 1 words of the stream: the cells grow and never shrink until the release. 1,
 // or 0 with the error set
-static int compression_context_room(unsigned long long chunks, unsigned long long limbs, EngineError *error)
+static int compression_context_room(CompressionCells *cells, unsigned long long chunks, unsigned long long limbs,
+                                    EngineError *error)
 {
-    CompressionContextCtx *const ctx = &s_compression_context;
-    if ((chunks + 1ULL) > ctx->offsets_room)
+    if ((chunks + 1ULL) > cells->offsets_room)
     {
-        platform_cell_released(ctx->offsets, COMPRESSION_CONTEXT_PLACE);
-        ctx->offsets = (unsigned long long *)platform_cell_taken((size_t)(chunks + 1ULL) * sizeof(unsigned long long),
-                                                                 COMPRESSION_CONTEXT_PLACE, 0);
-        ctx->offsets_room = (ctx->offsets != 0) ? (chunks + 1ULL) : 0ULL;
+        platform_cell_released(cells->offsets, COMPRESSION_CONTEXT_PLACE);
+        cells->offsets = (unsigned long long *)platform_cell_taken((size_t)(chunks + 1ULL) * sizeof(unsigned long long),
+                                                                   COMPRESSION_CONTEXT_PLACE, 0);
+        cells->offsets_room = (cells->offsets != 0) ? (chunks + 1ULL) : 0ULL;
     }
-    if ((limbs + 1ULL) > ctx->stream_room)
+    if ((limbs + 1ULL) > cells->stream_room)
     {
-        platform_cell_released(ctx->stream, COMPRESSION_CONTEXT_PLACE);
-        ctx->stream = (unsigned int *)platform_cell_taken((size_t)(limbs + 1ULL) * sizeof(unsigned int),
-                                                          COMPRESSION_CONTEXT_PLACE, 0);
-        ctx->stream_room = (ctx->stream != 0) ? (limbs + 1ULL) : 0ULL;
+        platform_cell_released(cells->stream, COMPRESSION_CONTEXT_PLACE);
+        cells->stream = (unsigned int *)platform_cell_taken((size_t)(limbs + 1ULL) * sizeof(unsigned int),
+                                                            COMPRESSION_CONTEXT_PLACE, 0);
+        cells->stream_room = (cells->stream != 0) ? (limbs + 1ULL) : 0ULL;
     }
-    return COMPRESSION_CHECK((ctx->offsets != 0) && (ctx->stream != 0), ctx, error, ENGINE_ERROR_RESOURCE);
+    return COMPRESSION_CHECK((cells->offsets != 0) && (cells->stream != 0), cells, error, ENGINE_ERROR_RESOURCE);
 }
 
-void compression_context_release(void)
+void compression_cells_release(CompressionCells *cells)
 {
-    CompressionContextCtx *const ctx = &s_compression_context;
-    platform_cell_released(ctx->offsets, COMPRESSION_CONTEXT_PLACE);
-    platform_cell_released(ctx->stream, COMPRESSION_CONTEXT_PLACE);
-    ctx->offsets = 0;
-    ctx->stream = 0;
-    ctx->offsets_room = 0ULL;
-    ctx->stream_room = 0ULL;
+    platform_cell_released(cells->offsets, COMPRESSION_CONTEXT_PLACE);
+    platform_cell_released(cells->stream, COMPRESSION_CONTEXT_PLACE);
+    cells->offsets = 0;
+    cells->stream = 0;
+    cells->offsets_room = 0ULL;
+    cells->stream_room = 0ULL;
 }
 
 // The room of the first encode, in bytes a value. The coefficients of 16-bit samples code under it, and an encode
@@ -80,6 +69,33 @@ static unsigned long long compression_context_lanes(const unsigned long long ext
     return lanes;
 }
 
+int compression_plane_extent(const unsigned long long extent[4], unsigned int planes, unsigned long long plane[4])
+{
+    if ((planes == 0u) || ((extent[0] % planes) != 0ULL))
+    {
+        return 0;
+    }
+    plane[0] = extent[0] / planes;
+    plane[1] = extent[1];
+    plane[2] = extent[2];
+    plane[3] = extent[3];
+    return 1;
+}
+
+// Each plane's tower coded in turn in one range, with a model of its own. A word's high plane and its low plane hold
+// values of other kinds. A model that one taught would mislead the other
+static void compression_context_planes_coded(const unsigned long long plane[4], unsigned int planes, int *coefficients,
+                                             KcrModel *model, KcrRange *range)
+{
+    const unsigned long long plane_lanes = compression_context_lanes(plane);
+    const KcrContextSource source = {0};
+    for (unsigned int at = 0u; at < planes; at += 1u)
+    {
+        kcr_model_reset(model, 1u);
+        kcr_context_code(plane, TOWER_FLOORS_MAX, coefficients + (at * plane_lanes), &source, model, range);
+    }
+}
+
 long compression_context_encode(const CompressionContextEncodeRequest *request)
 {
     if ((request == 0) || (request->error == 0))
@@ -88,8 +104,10 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
     }
     EngineError *const error = request->error;
     const unsigned long long lanes = compression_context_lanes(request->extent);
+    unsigned long long plane[4];
     if (!COMPRESSION_CHECK((request->coefficients != 0) && (request->chunks != 0) && (request->bits != 0) &&
-                               (request->offsets != 0) && (request->stream != 0) && (lanes != 0ULL),
+                               (request->offsets != 0) && (request->stream != 0) && (request->cells != 0) &&
+                               (lanes != 0ULL) && compression_plane_extent(request->extent, request->planes, plane),
                            request, error, ENGINE_ERROR_REQUEST))
     {
         return COMPRESSION_ERROR;
@@ -110,11 +128,9 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
         ok = COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            const KcrContextSource source = {0};
             KcrRange range;
-            kcr_model_reset(model, 1u);
             kcr_range_start(&range, KCR_ROLE_ENCODE, bytes, capacity);
-            kcr_context_code(request->extent, TOWER_FLOORS_MAX, request->coefficients, &source, model, &range);
+            compression_context_planes_coded(plane, request->planes, request->coefficients, model, &range);
             length = kcr_range_finish(&range);
             coded = (range.overflow == 0);
         }
@@ -123,9 +139,9 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
     const unsigned long long bits = 8ULL * length;
     const unsigned long long chunks = (bits + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
     const unsigned long long limbs = (bits + 31ULL) / 32ULL;
-    ok = ok && compression_context_room(chunks, limbs, error);
-    unsigned long long *const offsets = s_compression_context.offsets;
-    unsigned int *const stream = s_compression_context.stream;
+    ok = ok && compression_context_room(request->cells, chunks, limbs, error);
+    unsigned long long *const offsets = request->cells->offsets;
+    unsigned int *const stream = request->cells->stream;
     for (unsigned long long chunk = 0ULL; ok && (chunk < chunks); chunk += 1ULL)
     {
         offsets[chunk] = chunk * COMPRESSION_CONTEXT_CHUNK_BITS;
@@ -162,8 +178,10 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
     EngineError *const error = request->error;
     const unsigned long long lanes = compression_context_lanes(request->extent);
     const unsigned long long length = request->bits / 8ULL;
+    unsigned long long plane[4];
     if (!COMPRESSION_CHECK((request->coefficients != 0) && ((request->stream != 0) || (length == 0ULL)) &&
-                               (lanes != 0ULL) && ((request->bits % 8ULL) == 0ULL),
+                               (lanes != 0ULL) && ((request->bits % 8ULL) == 0ULL) &&
+                               compression_plane_extent(request->extent, request->planes, plane),
                            request, error, ENGINE_ERROR_REQUEST))
     {
         return COMPRESSION_ERROR;
@@ -184,11 +202,9 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
         {
             request->coefficients[at] = 0;
         }
-        const KcrContextSource source = {0};
         KcrRange range;
-        kcr_model_reset(model, 1u);
         kcr_range_start(&range, KCR_ROLE_DECODE, bytes, length);
-        kcr_context_code(request->extent, TOWER_FLOORS_MAX, request->coefficients, &source, model, &range);
+        compression_context_planes_coded(plane, request->planes, request->coefficients, model, &range);
     }
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
     platform_cell_released(model, COMPRESSION_CONTEXT_PLACE);

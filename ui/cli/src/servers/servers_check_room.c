@@ -82,7 +82,7 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
     // with the ring full, the call refuses the file. The threads that fill the queue do so in jobs of the queue ring.
     // Thus the ticket read here matches the one taken below, and a checker only makes room
     const embed_u32 ticket = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &ring->ticket);
-    if (!cli_ticket_room(&ring->ring, ticket))
+    if (!ticket_order_room(&ring->ring, ticket))
     {
         return 0;
     }
@@ -106,7 +106,7 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = job, .offset = sizeof(head) + size + 1u, .src = args->waiting->id, .bytes = named});
     (void)EMBED_ATOMIC_ADD_32(&ring->ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)job;
     embed_u64 seen = 0u;

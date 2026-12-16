@@ -81,9 +81,7 @@ extern "C"
         OBSIGNATIO_LEVEL_SET = 9,
         OBSIGNATIO_LEVEL_FILE = 10,
         OBSIGNATIO_LEVEL_UNIVERSAL = 11,
-        OBSIGNATIO_LEVEL_SIDE_STORED = 12,
-        OBSIGNATIO_LEVEL_SIDE_INFLATED = 13,
-        OBSIGNATIO_LEVELS = 14
+        OBSIGNATIO_LEVELS = 12
     } ObsignatioLevel;
 
     const char *obsignatio_level_context(ObsignatioLevel level);
@@ -143,6 +141,13 @@ extern "C"
     } ObsignatioBitsJobRequest;
 
     long obsignatio_bits_job(const ObsignatioBitsJobRequest *request);
+
+    // The same two seals on the host, for a part with no device. Each message is one digest of the host. Its signum
+    // equals the job's, because the job halves the chaining words pair by pair into the tree of the digest's stack.
+    // Every part has them
+    long obsignatio_lanes_host(const ObsignatioLanesJobRequest *request);
+
+    long obsignatio_bits_host(const ObsignatioBitsJobRequest *request);
 
 #ifdef __cplusplus
 }

@@ -396,10 +396,6 @@ static inline const char *obsignatio_context_of(ObsignatioLevel level)
         return OBSIGNATIO_CONTEXT_PREFIX "file";
     case OBSIGNATIO_LEVEL_UNIVERSAL:
         return OBSIGNATIO_CONTEXT_PREFIX "universal";
-    case OBSIGNATIO_LEVEL_SIDE_STORED:
-        return OBSIGNATIO_CONTEXT_PREFIX "side stored";
-    case OBSIGNATIO_LEVEL_SIDE_INFLATED:
-        return OBSIGNATIO_CONTEXT_PREFIX "side inflated";
     default:
         return NULL;
     }
@@ -419,6 +415,153 @@ static inline int obsignatio_host_level_key(ObsignatioLevel level, unsigned char
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = context, .cap = PLATFORM_TEXT_TO_TERMINATOR),
                            key, OBSIGNATIO_KEY_BYTES);
     return 1;
+}
+
+// the body of obsignatio_signum: the request checked, then the digest on the host
+static inline long obsignatio_host_signum(const ObsignatioSignumRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL))
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    EngineError *const error = request->error;
+    if (OBSIGNATIO_CHECK(((request->bytes != NULL) || (request->count == 0ULL)) &&
+                             ((request->out != NULL) || (request->out_bytes == 0ULL)) &&
+                             obsignatio_mode_valid(request->mode, request->key),
+                         request, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    obsignatio_host_digest(request->key, request->mode, request->bytes, request->count, request->out,
+                           request->out_bytes);
+    return 0L;
+}
+
+// the body of obsignatio_level_key: a level's key, with a level that has no context an error
+static inline long obsignatio_host_key(ObsignatioLevel level, unsigned char *key, EngineError *error)
+{
+    if (error == NULL)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    if (OBSIGNATIO_CHECK((obsignatio_context_of(level) != NULL) && (key != NULL), key, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    return obsignatio_host_level_key(level, key) ? 0L : OBSIGNATIO_ERROR;
+}
+
+// The host's half of the seal lives here beside the digest. C and C++ callers thus run one body each, and every
+// build of the seal keeps its one set of sources. The externs of obsignatio_hash.cu and obsignatio_seal.cu call these, and
+// the crystal's C seal (engine_seal.c) calls them directly
+
+// the signa of the lanes' nodes: the rows, the planes, the volumes and one for the lanes, or 0 for an empty extent
+static inline unsigned long long obsignatio_host_lanes_nodes(const unsigned long long *extent)
+{
+    if ((extent == NULL) || (extent[0] == 0ULL) || (extent[1] == 0ULL) || (extent[2] == 0ULL) || (extent[3] == 0ULL))
+    {
+        return 0ULL;
+    }
+    const unsigned long long volumes = extent[0];
+    const unsigned long long planes = volumes * extent[1];
+    const unsigned long long rows = planes * extent[2];
+    return rows + planes + volumes + 1ULL;
+}
+
+// `messages` messages of `length` bytes, `stride` apart, each sealed on the host with `key` into `signa`
+static inline void obsignatio_host_many(const unsigned char *bytes, unsigned long long messages,
+                                        unsigned long long length, unsigned long long stride, const unsigned char *key,
+                                        unsigned char *signa)
+{
+    for (unsigned long long message = 0ULL; message < messages; message += 1ULL)
+    {
+        obsignatio_host_digest(key, OBSIGNATIO_MODE_KEYED, &bytes[message * stride], length,
+                               &signa[message * OBSIGNATIO_SIGNUM_BYTES], OBSIGNATIO_SIGNUM_BYTES);
+    }
+}
+
+static inline long obsignatio_host_lanes(const ObsignatioLanesJobRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL))
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    EngineError *const error = request->error;
+    if (OBSIGNATIO_CHECK((request->lanes != NULL) && (request->nodes != NULL) &&
+                             (obsignatio_host_lanes_nodes(request->extent) != 0ULL),
+                         request, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    unsigned char keys[OBSIGNATIO_EXTENT_AXES][OBSIGNATIO_KEY_BYTES];
+    const int keyed = obsignatio_host_level_key(OBSIGNATIO_LEVEL_ROW, keys[0]) &&
+                      obsignatio_host_level_key(OBSIGNATIO_LEVEL_PLANE, keys[1]) &&
+                      obsignatio_host_level_key(OBSIGNATIO_LEVEL_VOLUME, keys[2]) &&
+                      obsignatio_host_level_key(OBSIGNATIO_LEVEL_LANES, keys[3]);
+    if (OBSIGNATIO_CHECK(keyed, request, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    const unsigned long long *const extent = request->extent;
+    const unsigned long long volumes = extent[0];
+    const unsigned long long planes = volumes * extent[1];
+    const unsigned long long rows = planes * extent[2];
+    const unsigned long long row_bytes = extent[3] * sizeof(unsigned short);
+    unsigned char *const row_nodes = request->nodes;
+    unsigned char *const plane_nodes = &row_nodes[rows * OBSIGNATIO_SIGNUM_BYTES];
+    unsigned char *const volume_nodes = &plane_nodes[planes * OBSIGNATIO_SIGNUM_BYTES];
+    unsigned char *const lanes_node = &volume_nodes[volumes * OBSIGNATIO_SIGNUM_BYTES];
+    // Every host the engine runs on is little-endian, as the device is. The lanes' bytes are thus their little-endian
+    // u16 form, which the job seals
+    const unsigned char *const lane_bytes = (const unsigned char *)request->lanes;
+    obsignatio_host_many(lane_bytes, rows, row_bytes, row_bytes, keys[0], row_nodes);
+    obsignatio_host_many(row_nodes, planes, extent[2] * OBSIGNATIO_SIGNUM_BYTES, extent[2] * OBSIGNATIO_SIGNUM_BYTES,
+                         keys[1], plane_nodes);
+    obsignatio_host_many(plane_nodes, volumes, extent[1] * OBSIGNATIO_SIGNUM_BYTES,
+                         extent[1] * OBSIGNATIO_SIGNUM_BYTES, keys[2], volume_nodes);
+    obsignatio_host_many(volume_nodes, 1ULL, volumes * OBSIGNATIO_SIGNUM_BYTES, volumes * OBSIGNATIO_SIGNUM_BYTES,
+                         keys[3], lanes_node);
+    return 0L;
+}
+
+static inline long obsignatio_host_bits(const ObsignatioBitsJobRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL))
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    EngineError *const error = request->error;
+    if (OBSIGNATIO_CHECK(((request->messages == 0ULL) || ((request->offsets != NULL) && (request->signa != NULL) &&
+                                                          ((request->limbs != NULL) || (request->bits == 0ULL)))) &&
+                             obsignatio_mode_valid(request->mode, request->key),
+                         request, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    // each offset lies within its message and the stream, as the job checks before it seals
+    int broken = 0;
+    for (unsigned long long message = 0ULL; message < request->messages; message += 1ULL)
+    {
+        const unsigned long long end =
+            ((message + 1ULL) < request->messages) ? request->offsets[message + 1ULL] : request->bits;
+        broken = broken || (request->offsets[message] > end) || (end > request->bits);
+    }
+    if (OBSIGNATIO_CHECK(broken == 0, request->offsets, error) == 0)
+    {
+        return OBSIGNATIO_ERROR;
+    }
+    const ObsignatioKey key = obsignatio_key_load(request->key);
+    for (unsigned long long message = 0ULL; message < request->messages; message += 1ULL)
+    {
+        const unsigned long long end =
+            ((message + 1ULL) < request->messages) ? request->offsets[message + 1ULL] : request->bits;
+        const unsigned long long length = end - request->offsets[message];
+        const ObsignatioSource source = {NULL, request->limbs, request->offsets[message], length,
+                                         OBSIGNATIO_LENGTH_BYTES + ((length + 7ULL) / 8ULL)};
+        obsignatio_digest(key.words, request->mode, &source, &request->signa[message * OBSIGNATIO_SIGNUM_BYTES],
+                          OBSIGNATIO_SIGNUM_BYTES);
+    }
+    return 0L;
 }
 
 #if defined(__cplusplus)

@@ -1,0 +1,922 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// tiff_shard.c: a TIFF array over the memory budget as a grid of tiles in a shard, and its bridge. The bridge writes
+// the file one tile at a time
+//
+// A tile is a block of whole chunks on every page. The construction set holds the file less its chunks, as a whole
+// read's does (tiff_bridge.c). It holds a part for each chunk too, with the grid's record ahead of them. The parts and
+// the record's chunks lie in the file's own order, page after page. No part of the construction set thus depends on
+// the grid.
+//
+// The ingest builds the construction set first and cuts the grid from the rest of the budget. The bridge parses the
+// file's tags from the kept bytes, finds each chunk's part, and never holds the whole file
+#include "../../codecs/zip/zip.h"
+#include "../../platform/platform.h"
+#include "memoria_operor/memoria_operor.h"
+#include "tiff_internal.h"
+
+// A chunk the bridge wrote: its place in the file, its bytes and their CRC-32. The end folds the CRC-32 of each in
+// the file's order
+typedef struct
+{
+    unsigned long long offset;
+    unsigned long long bytes;
+    unsigned long long crc;
+} TiffPiece;
+
+// The record of a grid leaf, its head read: the tile's sides, the array's bytes and the chunks' shape. `kinds` and
+// `values` hold each chunk's kind and first element, page after page
+typedef struct
+{
+    unsigned long long side_y;
+    unsigned long long side_x;
+    unsigned long long array_bytes;
+    unsigned long long chunk_width;
+    unsigned long long chunk_height;
+    unsigned long long chunks_across;
+    unsigned long long chunks_down;
+    unsigned long long pages;
+    unsigned long long chunks;
+    unsigned long long element_bytes;
+    unsigned char *head;
+    const unsigned char *kinds;
+    const unsigned char *values;
+} TiffRecord;
+
+struct TiffShardState
+{
+    TiffFile file;
+    TiffPage first;
+    TiffLayout layout;
+    TiffChain chain;
+    TiffScratch scratch;
+    TiffHole *holes;
+    unsigned long long hole_count;
+    unsigned long long held;
+    const unsigned char *kept;
+    unsigned char *out;
+    unsigned long long out_capacity;
+    TiffPiece *pieces;
+    unsigned long long piece_count;
+    unsigned long long piece_capacity;
+    // each chunk's part, by its place in the record's order, and each tile's kind and first element
+    unsigned long long *part_at;
+    unsigned char *tile_kinds;
+    unsigned char *tile_values;
+};
+
+static void tiff_word_put(unsigned char *out, unsigned long long value)
+{
+    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
+    {
+        out[byte] = (unsigned char)((value >> (8u * byte)) & 0xFFULL);
+    }
+}
+
+static unsigned long long tiff_word_get(const unsigned char *in)
+{
+    unsigned long long value = 0ULL;
+    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
+    {
+        value |= (unsigned long long)in[byte] << (8u * byte);
+    }
+    return value;
+}
+
+// 1 where `page` cuts its chunks as `first` does, under the same compression. A grid's tiles hold whole chunks, and so
+// every page must share their shape
+static unsigned int tiff_chunks_alike(const TiffPage *first, const TiffPage *page)
+{
+    return tiff_page_same(first, page) && (page->chunk_width == first->chunk_width) &&
+           (page->chunk_height == first->chunk_height) && (page->compression == first->compression) &&
+           (page->predictor == first->predictor) && (page->bits == first->bits);
+}
+
+// The file's pages: the first in `first`, the IFD of each in `chain`, and the layout of the array. `*alike` takes 1
+// where every page cuts its chunks as the first does
+static int tiff_shard_pages(TiffFile *file, TiffPage *first, TiffChain *chain, TiffLayout *layout, unsigned int *alike)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = first, .bytes = sizeof(*first), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
+    *alike = 1u;
+    for (unsigned long long offset = file->first_ifd; (file->reason == NULL) && (offset != 0ULL);)
+    {
+        TiffPage page;
+        tiff_chain_add(file, chain, offset);
+        tiff_page(file, offset, &page);
+        if (file->reason != NULL)
+        {
+            break;
+        }
+        if (chain->count == 1ULL)
+        {
+            *first = page;
+        }
+        else if (!tiff_page_same(first, &page))
+        {
+            return tiff_fail(file, "the pages differ in width, height or sample type");
+        }
+        *alike = (*alike != 0u) && tiff_chunks_alike(first, &page);
+        offset = page.next;
+    }
+    char *const text = tiff_description(file, &first->description);
+    tiff_layout(file, first, text, chain->count, 1u, layout);
+    platform_cell_released(text, platform_place_g_program_owner);
+    return file->reason == NULL;
+}
+
+// the pages of the array: the product of the layout's leading axes, 1 for a single page
+static unsigned long long tiff_planes_count(const TiffLayout *layout)
+{
+    unsigned long long planes = 1ULL;
+    for (unsigned int axis = 0u; axis < layout->leading; axis += 1u)
+    {
+        planes *= layout->extent[axis];
+    }
+    return planes;
+}
+
+// The grid of tiles of `side_y` rows and `side_x` columns over the array of `first` and `layout`. Each side is whole
+// chunks, within the chunks the page holds. A side from a damaged record may be any word, and the bound keeps
+// the count of tiles from wrapping
+static unsigned int tiff_grid_shape(const TiffPage *first, const TiffLayout *layout, unsigned long long side_y,
+                                    unsigned long long side_x, TiffGrid *grid)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = grid, .bytes = sizeof(*grid), .val = 0);
+    if ((first->chunk_width == 0ULL) || (first->chunk_height == 0ULL) || (side_y == 0ULL) || (side_x == 0ULL) ||
+        ((side_y % first->chunk_height) != 0ULL) || ((side_x % first->chunk_width) != 0ULL) ||
+        ((side_y / first->chunk_height) > first->chunks_down) || ((side_x / first->chunk_width) > first->chunks_across))
+    {
+        return 0u;
+    }
+    grid->side_y = side_y;
+    grid->side_x = side_x;
+    grid->outer = tiff_planes_count(layout);
+    grid->rows = first->height;
+    grid->columns = first->width;
+    grid->tiles_y = (first->height + side_y - 1ULL) / side_y;
+    grid->tiles_x = (first->width + side_x - 1ULL) / side_x;
+    tiff_extent(first, layout, &grid->extent);
+    return 1u;
+}
+
+// The place of `tile` in its grid: its first row and column, and its rows and columns
+static void tiff_tile_place(const TiffGrid *grid, unsigned long long tile, unsigned long long *row,
+                            unsigned long long *column, unsigned long long *rows, unsigned long long *columns)
+{
+    *row = (tile / grid->tiles_x) * grid->side_y;
+    *column = (tile % grid->tiles_x) * grid->side_x;
+    *rows = ((grid->rows - *row) < grid->side_y) ? (grid->rows - *row) : grid->side_y;
+    *columns = ((grid->columns - *column) < grid->side_x) ? (grid->columns - *column) : grid->side_x;
+}
+
+// One chunk of a tile on one page: its index in the page's table and its rows and columns inside the image. The
+// last two give where they start in the tile
+typedef struct
+{
+    unsigned long long index;
+    unsigned long long rows;
+    unsigned long long columns;
+    unsigned long long tile_row;
+    unsigned long long tile_column;
+} TiffTileChunk;
+
+// the rows and columns inside the image of the chunk at `index` on `page`
+static void tiff_chunk_inside(const TiffPage *page, unsigned long long index, unsigned long long *rows,
+                              unsigned long long *columns)
+{
+    const unsigned long long top = (index / page->chunks_across) * page->chunk_height;
+    const unsigned long long left = (index % page->chunks_across) * page->chunk_width;
+    *rows = ((page->height - top) < page->chunk_height) ? (page->height - top) : page->chunk_height;
+    *columns = ((page->width - left) < page->chunk_width) ? (page->width - left) : page->chunk_width;
+}
+
+// The `at`-th chunk of the tile at `row` and `column`, `columns` wide, on `page`, row of chunks after row
+static void tiff_tile_chunk(const TiffPage *page, unsigned long long row, unsigned long long column,
+                            unsigned long long columns, unsigned long long at, TiffTileChunk *walk)
+{
+    const unsigned long long across = (columns + page->chunk_width - 1ULL) / page->chunk_width;
+    const unsigned long long down = (row / page->chunk_height) + (at / across);
+    const unsigned long long over = (column / page->chunk_width) + (at % across);
+    walk->index = (down * page->chunks_across) + over;
+    tiff_chunk_inside(page, walk->index, &walk->rows, &walk->columns);
+    walk->tile_row = (down * page->chunk_height) - row;
+    walk->tile_column = (over * page->chunk_width) - column;
+}
+
+// the count of chunks of a tile of `rows` by `columns` on `page`
+static unsigned long long tiff_tile_chunks(const TiffPage *page, unsigned long long rows, unsigned long long columns)
+{
+    return ((rows + page->chunk_height - 1ULL) / page->chunk_height) *
+           ((columns + page->chunk_width - 1ULL) / page->chunk_width);
+}
+
+// The page of `plane` parsed, checked against the first, with its table of chunks. The caller lets the table go
+static int tiff_plane_opened(TiffFile *file, const TiffShardState *state, unsigned long long plane, TiffPage *page,
+                             unsigned long long **offsets, unsigned long long **counts)
+{
+    *offsets = NULL;
+    *counts = NULL;
+    tiff_page(file, state->chain.offsets[tiff_plane_page(&state->layout, plane)], page);
+    if ((file->reason == NULL) && !tiff_chunks_alike(&state->first, page))
+    {
+        return tiff_fail(file, "the pages differ in their chunks");
+    }
+    return tiff_page_chunks(file, page, offsets, counts);
+}
+
+// The record's head read from the grid leaf `leaf`, its counts checked against its bytes. 0 for any other leaf
+static unsigned int tiff_record_read(const EngineSideBytes *side, unsigned long long leaf, TiffRecord *record)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
+    if ((side == NULL) || (leaf >= side->leaves) || (side->pixel_stored == NULL) ||
+        ((side->pixel_stored[leaf] & TIFF_STORED_GRID) == 0ULL))
+    {
+        return 0u;
+    }
+    const unsigned long long bytes = side->pixel_stored[leaf] & ~TIFF_STORED_GRID;
+    const unsigned long long length = side->byte_start[leaf + 1ULL] - side->byte_start[leaf];
+    unsigned char *const head = side->bytes + side->byte_start[leaf];
+    if ((bytes > length) || (bytes < TIFF_GRID_HEAD))
+    {
+        return 0u;
+    }
+    record->side_y = tiff_word_get(head);
+    record->side_x = tiff_word_get(head + 8u);
+    record->array_bytes = tiff_word_get(head + 16u);
+    record->chunk_width = tiff_word_get(head + 24u);
+    record->chunk_height = tiff_word_get(head + 32u);
+    record->chunks_across = tiff_word_get(head + 40u);
+    record->chunks_down = tiff_word_get(head + 48u);
+    record->pages = tiff_word_get(head + 56u);
+    // each chunk has a kind and an element of at least a byte, and so each count stays under the record's bytes
+    const unsigned long long room = (bytes - TIFF_GRID_HEAD) / 2ULL;
+    const unsigned int sized = (record->chunks_across != 0ULL) && (record->chunks_down != 0ULL) &&
+                               (record->pages != 0ULL) && (record->chunks_across <= room) &&
+                               (record->chunks_down <= (room / record->chunks_across)) &&
+                               (record->pages <= (room / (record->chunks_across * record->chunks_down)));
+    record->chunks = sized ? (record->pages * record->chunks_across * record->chunks_down) : 0ULL;
+    const unsigned long long rest = sized ? (bytes - TIFF_GRID_HEAD - record->chunks) : 0ULL;
+    record->element_bytes = sized ? (rest / record->chunks) : 0ULL;
+    if (!sized || ((rest % record->chunks) != 0ULL) || (record->element_bytes == 0ULL) ||
+        (record->element_bytes > 8ULL) || (record->chunk_width == 0ULL) || (record->chunk_height == 0ULL))
+    {
+        return 0u;
+    }
+    record->head = head;
+    record->kinds = head + TIFF_GRID_HEAD;
+    record->values = record->kinds + record->chunks;
+    return 1u;
+}
+
+// the tiles of the record's grid along y and x, from its sides in whole chunks, and 0 before tiff_grid_cut
+static void tiff_record_tiles(const TiffRecord *record, unsigned long long *tiles_y, unsigned long long *tiles_x)
+{
+    const unsigned long long down = record->side_y / record->chunk_height;
+    const unsigned long long across = record->side_x / record->chunk_width;
+    const unsigned int cut = (down != 0ULL) && (across != 0ULL) && ((record->side_y % record->chunk_height) == 0ULL) &&
+                             ((record->side_x % record->chunk_width) == 0ULL) && (down <= record->chunks_down) &&
+                             (across <= record->chunks_across);
+    *tiles_y = cut ? ((record->chunks_down + down - 1ULL) / down) : 0ULL;
+    *tiles_x = cut ? ((record->chunks_across + across - 1ULL) / across) : 0ULL;
+}
+
+// 1 where `tile` of the record's cut grid holds one value throughout: every chunk of it on every page holds one, and
+// the same. `*value` takes the first chunk's element
+static unsigned int tiff_record_constant(const TiffRecord *record, unsigned long long tiles_x, unsigned long long tile,
+                                         const unsigned char **value)
+{
+    const unsigned long long down = record->side_y / record->chunk_height;
+    const unsigned long long across = record->side_x / record->chunk_width;
+    const unsigned long long first_down = (tile / tiles_x) * down;
+    const unsigned long long first_over = (tile % tiles_x) * across;
+    const unsigned long long end_down =
+        ((first_down + down) < record->chunks_down) ? (first_down + down) : record->chunks_down;
+    const unsigned long long end_over =
+        ((first_over + across) < record->chunks_across) ? (first_over + across) : record->chunks_across;
+    const unsigned long long per_page = record->chunks_across * record->chunks_down;
+    const unsigned long long element_bytes = record->element_bytes;
+    *value = &record->values[((first_down * record->chunks_across) + first_over) * element_bytes];
+    unsigned int constant = 1u;
+    for (unsigned long long page = 0ULL; constant && (page < record->pages); page += 1ULL)
+    {
+        for (unsigned long long line = first_down; constant && (line < end_down); line += 1ULL)
+        {
+            for (unsigned long long over = first_over; constant && (over < end_over); over += 1ULL)
+            {
+                const unsigned long long chunk = (page * per_page) + (line * record->chunks_across) + over;
+                const unsigned char *const element = &record->values[chunk * element_bytes];
+                constant = (record->kinds[chunk] == TIFF_GRID_CONSTANT) &&
+                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = element, .other = *value,
+                                       .bytes = (size_t)element_bytes) == 0);
+            }
+        }
+    }
+    return constant;
+}
+
+// The grid a budget of `side` squared samples a page gives the chunks of `first`. A tile takes as many chunks across
+// as the side holds, one at the least. It takes as many rows of chunks as the rest of the square holds. `*down`
+// and `*across` take the tile's chunks, 0 where not one row of chunks fits
+static void tiff_grid_fitted(unsigned long long chunk_width, unsigned long long chunk_height,
+                             unsigned long long chunks_across, unsigned long long chunks_down, unsigned long long side,
+                             unsigned long long *down, unsigned long long *across)
+{
+    const unsigned long long room = side * side;
+    const unsigned long long fit = side / chunk_width;
+    *across = (fit == 0ULL) ? 1ULL : ((fit < chunks_across) ? fit : chunks_across);
+    const unsigned long long row_samples = *across * chunk_width;
+    // a row of chunks over the room is no tile at all, and the division below stays within it
+    const unsigned long long chunk_rows =
+        (row_samples <= (room / chunk_height)) ? (room / (row_samples * chunk_height)) : 0ULL;
+    *down = (chunk_rows < chunks_down) ? chunk_rows : chunks_down;
+}
+
+// The chunks of the page of `plane` read and decoded one at a time, in the page's order. Each chunk's part goes to the
+// scratch, and its kind and first element to `kinds` and `values` at its place in the record's order
+static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned long long plane, unsigned char *kinds,
+                              unsigned char *values)
+{
+    TiffPage page;
+    unsigned long long *offsets = NULL;
+    unsigned long long *counts = NULL;
+    tiff_plane_opened(file, read, plane, &page, &offsets, &counts);
+    const unsigned long long per_page = page.chunks_across * page.chunks_down;
+    const unsigned long long element_bytes = page.element_bytes;
+    for (unsigned long long index = 0ULL; (file->reason == NULL) && (index < per_page); index += 1ULL)
+    {
+        unsigned long long rows = 0ULL;
+        unsigned long long columns = 0ULL;
+        tiff_chunk_inside(&page, index, &rows, &columns);
+        if (!tiff_chunk_decode(file, &page, &read->scratch, offsets[index], counts[index], rows) ||
+            !tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns))
+        {
+            break;
+        }
+        const unsigned long long chunk = (plane * per_page) + index;
+        unsigned char *const value = &values[chunk * element_bytes];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = read->scratch.chunk, .bytes = (size_t)element_bytes);
+        unsigned int constant = 1u;
+        for (unsigned long long line = 0ULL; constant && (line < rows); line += 1ULL)
+        {
+            const unsigned char *const source = &read->scratch.chunk[line * page.chunk_width * element_bytes];
+            for (unsigned long long at = 0ULL; constant && (at < (columns * element_bytes)); at += 1ULL)
+            {
+                constant = source[at] == value[at % element_bytes];
+            }
+        }
+        kinds[chunk] = (unsigned char)(constant ? TIFF_GRID_CONSTANT : TIFF_GRID_CRYSTAL);
+    }
+    platform_cell_released(offsets, platform_place_g_program_owner);
+    platform_cell_released(counts, platform_place_g_program_owner);
+    return file->reason == NULL;
+}
+
+// the bridge's cells let go: the parse, the scratch, the holes, the chunk it writes, its pieces and its tables
+static void tiff_state_released(TiffShardState *state)
+{
+    if (state == NULL)
+    {
+        return;
+    }
+    platform_cell_released(state->chain.offsets, platform_place_g_program_owner);
+    tiff_scratch_release(&state->scratch);
+    platform_cell_released(state->holes, platform_place_g_program_owner);
+    platform_cell_released(state->out, platform_place_g_program_owner);
+    platform_cell_released(state->pieces, platform_place_g_program_owner);
+    platform_cell_released(state->part_at, platform_place_g_program_owner);
+    platform_cell_released(state->tile_kinds, platform_place_g_program_owner);
+    platform_cell_released(state->tile_values, platform_place_g_program_owner);
+    platform_cell_released(state, platform_place_g_program_owner);
+}
+
+long tiff_shard_side(const TiffShardRequest *request)
+{
+    if ((request == NULL) || (request->error == NULL) || (request->gridded == NULL))
+    {
+        return -1L;
+    }
+    EngineError *const error = request->error;
+    *request->gridded = 0;
+    if (!TIFF_CHECK((request->path != NULL) && (request->tools != NULL), request, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    // the read's cells share the bridge's record, which the walks of a page take
+    TiffShardState read;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    TiffFile *const file = &read.file;
+    unsigned int alike = 0u;
+    tiff_open(file, request->path, NULL, request->tools);
+    tiff_shard_pages(file, &read.first, &read.chain, &read.layout, &alike);
+    // Only chunks the bridge writes again take a grid, and only where every page cuts them alike. One tile must also
+    // hold less than the whole array
+    const TiffPage *const first = &read.first;
+    const unsigned int bridged = (first->compression == 1ULL) || (first->compression == 7ULL);
+    unsigned long long down = 0ULL;
+    unsigned long long across = 0ULL;
+    if ((file->reason == NULL) && bridged && alike && (first->chunk_width != 0ULL) && (first->chunk_height != 0ULL))
+    {
+        tiff_grid_fitted(first->chunk_width, first->chunk_height, first->chunks_across, first->chunks_down,
+                         request->side, &down, &across);
+    }
+    const unsigned int fitted = (down != 0ULL) && ((down < first->chunks_down) || (across < first->chunks_across));
+    *request->gridded = (int)fitted;
+    unsigned char *record = NULL;
+    if (fitted && (request->side_bytes != NULL))
+    {
+        const unsigned long long planes = tiff_planes_count(&read.layout);
+        const unsigned long long chunks = planes * first->chunks_across * first->chunks_down;
+        const unsigned long long element_bytes = first->element_bytes;
+        const unsigned long long record_bytes = TIFF_GRID_HEAD + (chunks * (1ULL + element_bytes));
+        record =
+            (unsigned char *)platform_cell_cleared((size_t)record_bytes + 1u, 1u, platform_place_g_program_owner, 0);
+        if (record == NULL)
+        {
+            tiff_fail(file, "out of memory");
+        }
+        // The scan decodes each chunk once, in the file's own order, and keeps its part, its kind and first element
+        read.scratch.record = 1u;
+        for (unsigned long long plane = 0ULL; (file->reason == NULL) && (plane < planes); plane += 1ULL)
+        {
+            tiff_plane_scanned(file, &read, plane, record + TIFF_GRID_HEAD, record + TIFF_GRID_HEAD + chunks);
+        }
+        if (file->reason == NULL)
+        {
+            // the tile's sides stay 0 until tiff_grid_cut
+            tiff_word_put(record + 16u, planes * first->height * first->width * element_bytes);
+            tiff_word_put(record + 24u, first->chunk_width);
+            tiff_word_put(record + 32u, first->chunk_height);
+            tiff_word_put(record + 40u, first->chunks_across);
+            tiff_word_put(record + 48u, first->chunks_down);
+            tiff_word_put(record + 56u, planes);
+            tiff_side_fill(file, &read.scratch, tiff_leaf_name(request->path), record, record_bytes,
+                           request->side_bytes);
+        }
+        // chunks that share bytes leave no side bytes, and a grid without its bridge is no grid
+        if ((file->reason == NULL) && (request->side_bytes->leaves != 1ULL))
+        {
+            tiff_fail(file, "the file's chunks share bytes, and its grid has no bridge");
+        }
+    }
+    platform_cell_released(record, platform_place_g_program_owner);
+    platform_cell_released(read.chain.offsets, platform_place_g_program_owner);
+    tiff_scratch_release(&read.scratch);
+    if (file->reason != NULL)
+    {
+        *request->gridded = 0;
+        tiff_report(file);
+    }
+    return TIFF_CHECK(file->reason == NULL, request->path, error, ENGINE_ERROR_REQUEST) ? 0L : -1L;
+}
+
+long tiff_grid_cut(EngineSideBytes *side, unsigned long long tile_side, EngineError *error)
+{
+    TiffRecord record;
+    if ((error == NULL) || !TIFF_CHECK(tiff_record_read(side, 0ULL, &record), side, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    unsigned long long down = 0ULL;
+    unsigned long long across = 0ULL;
+    tiff_grid_fitted(record.chunk_width, record.chunk_height, record.chunks_across, record.chunks_down, tile_side,
+                     &down, &across);
+    if (!TIFF_CHECK(down != 0ULL, side, error, ENGINE_ERROR_RESOURCE))
+    {
+        return -1L;
+    }
+    tiff_word_put(record.head, down * record.chunk_height);
+    tiff_word_put(record.head + 8u, across * record.chunk_width);
+    return 0L;
+}
+
+unsigned long long tiff_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf)
+{
+    TiffRecord record;
+    unsigned long long tiles_y = 0ULL;
+    unsigned long long tiles_x = 0ULL;
+    if (tiff_record_read(side, leaf, &record))
+    {
+        tiff_record_tiles(&record, &tiles_y, &tiles_x);
+    }
+    unsigned long long crystals = 0ULL;
+    for (unsigned long long tile = 0ULL; tile < (tiles_y * tiles_x); tile += 1ULL)
+    {
+        const unsigned char *value = NULL;
+        crystals += tiff_record_constant(&record, tiles_x, tile, &value) ? 0ULL : 1ULL;
+    }
+    return crystals;
+}
+
+void tiff_grid_tile_extent(const TiffGrid *grid, unsigned long long tile, EngineArrayExtent *extent,
+                           unsigned long long *bytes)
+{
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    tiff_tile_place(grid, tile, &row, &column, &rows, &columns);
+    *extent = grid->extent;
+    extent->sizes[extent->rank - 2u] = rows;
+    extent->sizes[extent->rank - 1u] = columns;
+    *bytes = grid->outer * rows * columns * grid->extent.element_bytes;
+}
+
+long tiff_grid_tile_read(const TiffGrid *grid, const char *path, const EngineIngestTools *tools,
+                         unsigned long long tile, unsigned char *out, EngineError *error)
+{
+    if ((error == NULL) || !TIFF_CHECK((grid != NULL) && (path != NULL) && (tools != NULL) && (out != NULL) &&
+                                           (tile < (grid->tiles_y * grid->tiles_x)),
+                                       grid, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    TiffShardState read;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    TiffFile *const file = &read.file;
+    unsigned int alike = 0u;
+    tiff_open(file, path, NULL, tools);
+    tiff_shard_pages(file, &read.first, &read.chain, &read.layout, &alike);
+    TiffGrid parsed;
+    if ((file->reason == NULL) &&
+        (!alike || !tiff_grid_shape(&read.first, &read.layout, grid->side_y, grid->side_x, &parsed) ||
+         (parsed.outer != grid->outer) || (parsed.rows != grid->rows) || (parsed.columns != grid->columns) ||
+         (parsed.extent.element_bytes != grid->extent.element_bytes)))
+    {
+        tiff_fail(file, "the file is not the one its grid was cut from");
+    }
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    tiff_tile_place(grid, tile, &row, &column, &rows, &columns);
+    const unsigned long long element_bytes = grid->extent.element_bytes;
+    for (unsigned long long plane = 0ULL; (file->reason == NULL) && (plane < grid->outer); plane += 1ULL)
+    {
+        TiffPage page;
+        unsigned long long *offsets = NULL;
+        unsigned long long *counts = NULL;
+        tiff_plane_opened(file, &read, plane, &page, &offsets, &counts);
+        const unsigned long long chunks = (file->reason == NULL) ? tiff_tile_chunks(&page, rows, columns) : 0ULL;
+        for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < chunks); at += 1ULL)
+        {
+            TiffTileChunk chunk;
+            tiff_tile_chunk(&page, row, column, columns, at, &chunk);
+            if (!tiff_chunk_decode(file, &page, &read.scratch, offsets[chunk.index], counts[chunk.index], chunk.rows))
+            {
+                break;
+            }
+            for (unsigned long long line = 0ULL; line < chunk.rows; line += 1ULL)
+            {
+                const unsigned long long place =
+                    (((plane * rows) + chunk.tile_row + line) * columns) + chunk.tile_column;
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[place * element_bytes],
+                           .src = &read.scratch.chunk[line * page.chunk_width * element_bytes],
+                           .bytes = (size_t)(chunk.columns * element_bytes));
+            }
+        }
+        platform_cell_released(offsets, platform_place_g_program_owner);
+        platform_cell_released(counts, platform_place_g_program_owner);
+    }
+    platform_cell_released(read.chain.offsets, platform_place_g_program_owner);
+    tiff_scratch_release(&read.scratch);
+    if (file->reason != NULL)
+    {
+        tiff_report(file);
+    }
+    return TIFF_CHECK(file->reason == NULL, path, error, ENGINE_ERROR_REQUEST) ? 0L : -1L;
+}
+
+// Each chunk's part found by a walk of the parts in the record's order, page after page, its place into `part_at`
+static int tiff_parts_found(TiffShardState *state, unsigned long long planes)
+{
+    TiffFile *const file = &state->file;
+    const TiffPage *const first = &state->first;
+    const unsigned long long per_page = first->chunks_across * first->chunks_down;
+    unsigned long long at = state->scratch.parts_in_at;
+    for (unsigned long long chunk = 0ULL; (file->reason == NULL) && (chunk < (planes * per_page)); chunk += 1ULL)
+    {
+        unsigned long long rows = 0ULL;
+        unsigned long long columns = 0ULL;
+        tiff_chunk_inside(first, chunk % per_page, &rows, &columns);
+        state->part_at[chunk] = at;
+        tiff_part_skipped(file, first, state->scratch.parts_in, state->scratch.parts_in_bytes, &at, rows, columns);
+    }
+    if ((file->reason == NULL) && (at != state->scratch.parts_in_bytes))
+    {
+        tiff_fail(file, "the side bytes hold more parts than the file has chunks");
+    }
+    return file->reason == NULL;
+}
+
+// The grid of the writer from the record: its shape checked against the pages, and each tile's kind and first element
+static int tiff_writer_grid(TiffShardWriter *writer, const TiffRecord *record)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    TiffGrid *const grid = &writer->grid;
+    const TiffPage *const first = &state->first;
+    const unsigned int shaped = tiff_grid_shape(first, &state->layout, record->side_y, record->side_x, grid);
+    unsigned long long tiles_y = 0ULL;
+    unsigned long long tiles_x = 0ULL;
+    tiff_record_tiles(record, &tiles_y, &tiles_x);
+    if (!shaped || (tiles_y != grid->tiles_y) || (tiles_x != grid->tiles_x) || (record->pages != grid->outer) ||
+        (record->chunk_width != first->chunk_width) || (record->chunk_height != first->chunk_height) ||
+        (record->chunks_across != first->chunks_across) || (record->chunks_down != first->chunks_down) ||
+        (record->element_bytes != first->element_bytes) ||
+        (record->array_bytes != (grid->outer * grid->rows * grid->columns * record->element_bytes)))
+    {
+        return tiff_fail(file, "the grid's record does not match the file's pages");
+    }
+    const unsigned long long tiles = tiles_y * tiles_x;
+    state->tile_kinds =
+        (unsigned char *)platform_cell_cleared((size_t)tiles + 1u, 1u, platform_place_g_program_owner, 0);
+    state->tile_values = (unsigned char *)platform_cell_cleared((size_t)(tiles * record->element_bytes) + 1u, 1u,
+                                                                platform_place_g_program_owner, 0);
+    if ((state->tile_kinds == NULL) || (state->tile_values == NULL))
+    {
+        return tiff_fail(file, "out of memory");
+    }
+    for (unsigned long long tile = 0ULL; tile < tiles; tile += 1ULL)
+    {
+        const unsigned char *value = NULL;
+        const unsigned int constant = tiff_record_constant(record, tiles_x, tile, &value);
+        state->tile_kinds[tile] = (unsigned char)(constant ? TIFF_GRID_CONSTANT : TIFF_GRID_CRYSTAL);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &state->tile_values[tile * record->element_bytes], .src = value,
+                   .bytes = (size_t)record->element_bytes);
+    }
+    grid->kinds = state->tile_kinds;
+    grid->values = state->tile_values;
+    return file->reason == NULL;
+}
+
+long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, TiffShardSink sink, void *context,
+                      EngineError *error)
+{
+    if ((writer == NULL) || (error == NULL))
+    {
+        return -1L;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
+    TiffRecord record;
+    const unsigned int read = (side != NULL) && (side->leaves == 1ULL) && tiff_record_read(side, 0ULL, &record);
+    TiffShardState *const state =
+        read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState), platform_place_g_program_owner, 0)
+             : NULL;
+    if (!TIFF_CHECK(state != NULL, side, error, read ? ENGINE_ERROR_RESOURCE : ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    writer->state = state;
+    const unsigned long long record_bytes = side->pixel_stored[0] & ~TIFF_STORED_GRID;
+    const unsigned char *const bytes = side->bytes + side->byte_start[0];
+    const unsigned long long whole = side->member_bytes[0];
+    const unsigned long long length = side->byte_start[1] - side->byte_start[0];
+    TiffFile laid;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &laid, .bytes = sizeof(laid), .val = 0);
+    unsigned long long at = record_bytes;
+    tiff_holes_read(&laid, bytes, length, whole, &at, &state->holes, &state->hole_count, &state->held);
+    const unsigned long long kept_bytes = whole - state->held;
+    if ((laid.reason == NULL) && (kept_bytes > (length - at)))
+    {
+        tiff_fail(&laid, "the side bytes hold fewer bytes than the file less its chunks");
+    }
+    TiffFile *const file = &state->file;
+    unsigned int alike = 0u;
+    if (laid.reason == NULL)
+    {
+        state->kept = bytes + at;
+        tiff_open_kept(file, state->kept, state->holes, state->hole_count, state->held, whole);
+        tiff_shard_pages(file, &state->first, &state->chain, &state->layout, &alike);
+        if ((file->reason == NULL) && !alike)
+        {
+            tiff_fail(file, "the pages differ in their chunks");
+        }
+        tiff_writer_grid(writer, &record);
+        // a piece for each chunk of every page, which the tiles write in turn, and each chunk's part
+        const unsigned long long chunks = record.chunks;
+        state->pieces = (TiffPiece *)platform_cell_cleared((size_t)chunks + 1u, sizeof(TiffPiece),
+                                                           platform_place_g_program_owner, 0);
+        state->part_at = (unsigned long long *)platform_cell_cleared((size_t)chunks + 1u, sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner, 0);
+        if ((file->reason == NULL) && ((state->pieces == NULL) || (state->part_at == NULL)))
+        {
+            tiff_fail(file, "out of memory");
+        }
+        state->piece_capacity = chunks;
+        state->scratch.write = 1u;
+        state->scratch.parts_in = bytes;
+        state->scratch.parts_in_at = at + kept_bytes;
+        state->scratch.parts_in_bytes = length;
+        if (file->reason == NULL)
+        {
+            tiff_parts_found(state, record.pages);
+        }
+        laid.reason = file->reason;
+    }
+    if (laid.reason != NULL)
+    {
+        tiff_report(&laid);
+        tiff_shard_released(writer);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
+        return TIFF_CHECK(0, side, error, ENGINE_ERROR_LOGIC) ? 0L : -1L;
+    }
+    writer->side = side;
+    writer->sink = sink;
+    writer->context = context;
+    return 0L;
+}
+
+// The chunks of the writer's tile on the page of `plane`, each coded again from the tile's elements or its one value.
+// Each goes to the sink and stays as a piece
+static int tiff_tile_written(TiffShardWriter *writer, unsigned long long plane, const unsigned char *elements)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    const TiffGrid *const grid = &writer->grid;
+    const unsigned long long tile = writer->tile;
+    TiffPage page;
+    unsigned long long *offsets = NULL;
+    unsigned long long *counts = NULL;
+    tiff_plane_opened(file, state, plane, &page, &offsets, &counts);
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    tiff_tile_place(grid, tile, &row, &column, &rows, &columns);
+    const unsigned long long element_bytes = page.element_bytes;
+    const unsigned long long per_page = page.chunks_across * page.chunks_down;
+    const unsigned char *const value = &grid->values[tile * element_bytes];
+    const unsigned long long chunks = (file->reason == NULL) ? tiff_tile_chunks(&page, rows, columns) : 0ULL;
+    for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < chunks); at += 1ULL)
+    {
+        TiffTileChunk chunk;
+        tiff_tile_chunk(&page, row, column, columns, at, &chunk);
+        const unsigned long long bytes = counts[chunk.index];
+        if (!tiff_reserve(file, &state->scratch.chunk, &state->scratch.chunk_capacity,
+                          page.chunk_width * page.chunk_height * element_bytes) ||
+            !tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL))
+        {
+            break;
+        }
+        for (unsigned long long line = 0ULL; line < chunk.rows; line += 1ULL)
+        {
+            unsigned char *const target = &state->scratch.chunk[line * page.chunk_width * element_bytes];
+            if (elements != NULL)
+            {
+                const unsigned long long place =
+                    (((plane * rows) + chunk.tile_row + line) * columns) + chunk.tile_column;
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = &elements[place * element_bytes],
+                           .bytes = (size_t)(chunk.columns * element_bytes));
+                continue;
+            }
+            for (unsigned long long sample = 0ULL; sample < chunk.columns; sample += 1ULL)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &target[sample * element_bytes], .src = value,
+                           .bytes = (size_t)element_bytes);
+            }
+        }
+        state->scratch.parts_in_at = state->part_at[(plane * per_page) + chunk.index];
+        if (!tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, chunk.rows, chunk.columns))
+        {
+            break;
+        }
+        if (state->piece_count >= state->piece_capacity)
+        {
+            tiff_fail(file, "the tiles write more chunks than the file holds");
+            break;
+        }
+        state->pieces[state->piece_count] = (TiffPiece){offsets[chunk.index], bytes, zip_crc32(state->out, bytes)};
+        state->piece_count += 1ULL;
+        if ((writer->sink != NULL) && !writer->sink(writer->context, offsets[chunk.index], state->out, bytes))
+        {
+            tiff_fail(file, "the sink refused a chunk");
+        }
+    }
+    platform_cell_released(offsets, platform_place_g_program_owner);
+    platform_cell_released(counts, platform_place_g_program_owner);
+    return file->reason == NULL;
+}
+
+long tiff_shard_tile(TiffShardWriter *writer, const unsigned char *elements, unsigned long long elements_bytes,
+                     EngineError *error)
+{
+    if ((writer == NULL) || (error == NULL))
+    {
+        return -1L;
+    }
+    const TiffGrid *const grid = &writer->grid;
+    const unsigned long long tile = writer->tile;
+    const unsigned int known = (writer->state != NULL) && (tile < (grid->tiles_y * grid->tiles_x));
+    const unsigned int constant = known && (grid->kinds[tile] == TIFF_GRID_CONSTANT);
+    EngineArrayExtent extent;
+    unsigned long long bytes = 0ULL;
+    if (known)
+    {
+        tiff_grid_tile_extent(grid, tile, &extent, &bytes);
+    }
+    if (!TIFF_CHECK(known && (constant ? (elements == NULL) : ((elements != NULL) && (elements_bytes == bytes))),
+                    writer, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    TiffFile *const file = &writer->state->file;
+    for (unsigned long long plane = 0ULL; (file->reason == NULL) && (plane < grid->outer); plane += 1ULL)
+    {
+        tiff_tile_written(writer, plane, elements);
+    }
+    writer->tile += 1ULL;
+    if (file->reason != NULL)
+    {
+        tiff_report(file);
+    }
+    return TIFF_CHECK(file->reason == NULL, writer, error, ENGINE_ERROR_LOGIC) ? 0L : -1L;
+}
+
+void tiff_shard_released(TiffShardWriter *writer)
+{
+    if (writer != NULL)
+    {
+        tiff_state_released(writer->state);
+        writer->state = NULL;
+    }
+}
+
+static int tiff_piece_order(const void *left, const void *right)
+{
+    const unsigned long long left_offset = ((const TiffPiece *)left)->offset;
+    const unsigned long long right_offset = ((const TiffPiece *)right)->offset;
+    return (left_offset < right_offset) ? -1 : ((left_offset > right_offset) ? 1 : 0);
+}
+
+long long tiff_shard_ended(TiffShardWriter *writer, EngineError *error)
+{
+    if ((writer == NULL) || (error == NULL) || !TIFF_CHECK(writer->state != NULL, writer, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1LL;
+    }
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    const unsigned long long whole = file->file_bytes;
+    // every tile written, and a chunk for each hole
+    if ((writer->tile != (writer->grid.tiles_y * writer->grid.tiles_x)) || (state->piece_count != state->hole_count))
+    {
+        tiff_fail(file, "the tiles did not write every chunk of the file");
+    }
+    TiffPiece *const merge =
+        (file->reason == NULL)
+            ? (TiffPiece *)platform_cell_taken((size_t)(state->piece_count + 1ULL) * sizeof(TiffPiece),
+                                               platform_place_g_program_owner, 0)
+            : NULL;
+    if ((file->reason == NULL) && (merge == NULL))
+    {
+        tiff_fail(file, "out of memory");
+    }
+    if (file->reason == NULL)
+    {
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = state->pieces, .scratch = merge,
+                         .count = (size_t)state->piece_count, .bytes = sizeof(TiffPiece), .order = &tiff_piece_order);
+    }
+    platform_cell_released(merge, platform_place_g_program_owner);
+    // The bytes outside the chunks go to the sink in the gaps between them. The CRC-32 folds each gap's and each
+    // chunk's in the file's order
+    unsigned long long crc = 0ULL;
+    unsigned long long at = 0ULL;
+    for (unsigned long long hole = 0ULL; (file->reason == NULL) && (hole <= state->hole_count); hole += 1ULL)
+    {
+        const unsigned int last = hole == state->hole_count;
+        const unsigned long long gap_end = last ? whole : state->holes[hole].offset;
+        const unsigned long long held = last ? state->held : state->holes[hole].held_before;
+        const unsigned char *const gap = state->kept + (at - held);
+        crc = zip_crc32_continue(crc, gap, gap_end - at);
+        if ((writer->sink != NULL) && (gap_end > at) && !writer->sink(writer->context, at, gap, gap_end - at))
+        {
+            tiff_fail(file, "the sink refused the bytes outside the chunks");
+            break;
+        }
+        if (last)
+        {
+            at = whole;
+            break;
+        }
+        const TiffPiece *const piece = &state->pieces[hole];
+        if ((piece->offset != state->holes[hole].offset) || (piece->bytes != state->holes[hole].bytes))
+        {
+            tiff_fail(file, "a chunk the tiles wrote is not the hole its place names");
+            break;
+        }
+        crc = zip_crc32_combined(crc, piece->crc, piece->bytes);
+        at = piece->offset + piece->bytes;
+    }
+    if ((file->reason == NULL) && ((at != whole) || (crc != writer->side->member_crc[0])))
+    {
+        tiff_fail(file, "the file written again fails its CRC-32");
+    }
+    if (file->reason != NULL)
+    {
+        tiff_report(file);
+    }
+    const int ok = file->reason == NULL;
+    tiff_shard_released(writer);
+    return TIFF_CHECK(ok, writer, error, ENGINE_ERROR_LOGIC) ? (long long)whole : -1LL;
+}

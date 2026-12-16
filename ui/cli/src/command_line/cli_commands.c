@@ -573,6 +573,9 @@ void cli_item_read(const CommandsCtx *args)
     args->item->also = (keys_at != CLI_TEXT_NONE)
                            ? ""
                            : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also");
+    args->item->also_needs = (keys_at != CLI_TEXT_NONE)
+                                 ? ""
+                                 : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also_needs");
     if ((keys_at != CLI_TEXT_NONE) && (args->keys_tail != NULL))
     {
         args->item->keys = args->keys_tail + keys_at;

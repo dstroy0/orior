@@ -649,6 +649,80 @@ void test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_it
     CLI_TEST_ASSERT_CONTAINS("12 identifier|", s_line_runs[7]);
 }
 
+void test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state(void)
+{
+    char key[CLI_NAME_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE_MESSAGE(
+        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "tex", .key = key, .err_msg = &err_msg),
+        why);
+    // the lines of a document colored in turn, each from the state the one before it ends in
+    static const char *const s_document[] = {
+        "\\section{Spec}",
+        "\\def\\x#1{\\relax}",
+        "\\textbf{a} $x^2$",
+        "\\begin{verbatim}",
+        "\\end{itemize} $",
+        "\\end{verbatim}",
+        "\\verb|\\x$|",
+        "\\ExplSyntaxOn",
+        "\\tl_set:Nn \\l_tmpa_tl {x}",
+        "\\ExplSyntaxOff",
+        "\\begin{equation}\\alpha",
+        "\\end{equation}",
+        "\\begin{itemize}\\begin{foo}",
+    };
+    static const char *const s_ended[] = {
+        "root",
+        "root",
+        "root",
+        "root/verbatim_verbatim",
+        "root/verbatim_verbatim",
+        "root",
+        "root",
+        "root/expl",
+        "root/expl",
+        "root",
+        "root/math_environment",
+        "root",
+        "root",
+    };
+    static char s_state_retained[256] = "root";
+    static char s_line_runs[13][1u << 12u];
+    for (unsigned int at = 0u; at < 13u; at += 1u)
+    {
+        const char *const runs = line_colored(key, s_document[at], s_state_retained);
+        memor.cpy(&(MemoriaCfg){.dst = s_line_runs[at], .src = runs, .bytes = CLI_UNITY_LENGTH(runs) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = s_state_retained, .src = s_state, .bytes = CLI_UNITY_LENGTH(s_state) + 1u});
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(s_ended[at], s_state, s_document[at]);
+    }
+    // a sectioning command and its title
+    TEST_ASSERT_EQUAL_STRING_LEN("0 keyword|", s_line_runs[0], 10u);
+    CLI_TEST_ASSERT_CONTAINS("|9 declaration.heading", s_line_runs[0]);
+    // a TeX primitive, a name that no spec list holds, and a parameter
+    TEST_ASSERT_EQUAL_STRING_LEN("0 keyword|", s_line_runs[1], 10u);
+    CLI_TEST_ASSERT_CONTAINS("|4 identifier", s_line_runs[1]);
+    CLI_TEST_ASSERT_CONTAINS("|6 variable", s_line_runs[1]);
+    CLI_TEST_ASSERT_CONTAINS("|9 keyword", s_line_runs[1]);
+    // a LaTeX command and inline math
+    TEST_ASSERT_EQUAL_STRING_LEN("0 predefined|", s_line_runs[2], 13u);
+    CLI_TEST_ASSERT_CONTAINS("|11 number", s_line_runs[2]);
+    CLI_TEST_ASSERT_CONTAINS("|13 operator", s_line_runs[2]);
+    // verbatim text holds no command and no math
+    TEST_ASSERT_EQUAL_STRING("0 string", s_line_runs[4]);
+    // \verb and its delimiter
+    CLI_TEST_ASSERT_CONTAINS("|5 delimiter|6 string|9 delimiter", s_line_runs[6]);
+    // an expl3 function and an expl3 variable
+    TEST_ASSERT_EQUAL_STRING_LEN("0 identifier.call|", s_line_runs[8], 18u);
+    CLI_TEST_ASSERT_CONTAINS("|11 variable", s_line_runs[8]);
+    // a math symbol in a math environment
+    CLI_TEST_ASSERT_CONTAINS("|16 predefined", s_line_runs[10]);
+    // an environment of the spec and one that it does not name
+    CLI_TEST_ASSERT_CONTAINS("|7 type", s_line_runs[12]);
+    CLI_TEST_ASSERT_CONTAINS("|22 identifier", s_line_runs[12]);
+}
+
 void test_a_pattern_not_read_here_is_refused(void)
 {
     static const char s_bad[] = "{\"tokenizer\": {\"root\": [[{\"pattern\": \"(?<=a)b\"}, \"x\"]]}}";

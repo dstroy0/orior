@@ -88,7 +88,7 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
 {
     const unsigned int place = platform_place_g_program_owner;
     int *const coefficients = (int *)platform_cell_taken((size_t)CODEC_TEST_LANES * sizeof(int), place, 0);
-    int *const scratch = (int *)platform_cell_taken((size_t)(2ULL * CODEC_TEST_X) * sizeof(int), place, 0);
+    int *const scratch = (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int), place, 0);
     long answer = -1L;
     unsigned int floors = 0u;
     if ((coefficients != NULL) && (scratch != NULL))
@@ -109,10 +109,16 @@ static long codec_test_bits_host(const int *values, const unsigned long long ext
         code.offsets = &offsets;
         code.stream = &stream;
         code.error = &error;
+        code.planes = 1u;
+        // the test keeps the bits alone, and so the stream's cells go back at once
+        CompressionCells cells;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        code.cells = &cells;
         if (tower_host_lift(extent, coefficients, scratch, &floors) == 0L)
         {
             answer = compression_context_encode(&code);
         }
+        compression_cells_release(&cells);
     }
     platform_cell_released(scratch, place);
     platform_cell_released(coefficients, place);

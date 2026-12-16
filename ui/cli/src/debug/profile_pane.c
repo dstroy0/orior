@@ -668,13 +668,13 @@ static void profile_emitted(const CliEachJsonSizeCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_event_wake);
-        if (cli_ticket_room(&s_events, ticket))
+        if (ticket_order_room(&s_events, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_event_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
@@ -693,7 +693,7 @@ static void profile_emitted(const CliEachJsonSizeCfg *args)
 static const CarcerMovableEntry *profile_event_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_events, s_event_taken, &stamp))
+    if (!ticket_order_pushed(&s_events, s_event_taken, &stamp))
     {
         return NULL;
     }
@@ -776,7 +776,7 @@ unsigned long long cli_profile_pane_deadline_ms(const CliProfilePaneCfg *args)
 {
     // a report that waits at the next ticket that the step pops
     embed_word stamp = 0u;
-    return cli_ticket_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
+    return ticket_order_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
 }
 
 unsigned int cli_profile_pane_rows(const CliProfilePaneCfg *args)

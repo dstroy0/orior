@@ -47,9 +47,9 @@ int program_main(int argc, char **argv);
 // this constant, and every other program takes the default of the platform
 extern const unsigned long long g_program_pool_bytes;
 // The bytes of the pool that the program asks for as it starts, before the pool is there. A program defines this call
-// where a setting of its own sizes its pool. The call then takes no cell. Every other program takes
-// g_program_pool_bytes
-unsigned long long program_pool_bytes(void);
+// where a setting of its own or a word of its command line sizes its pool. It reads the `count` words of `words`, the
+// words that program_main then takes, and takes no cell. Every other program takes g_program_pool_bytes
+unsigned long long program_pool_bytes(int count, char **words);
 
 // the process stage, which main runs. The pool of `bytes`, at least
 // PLATFORM_POOL_BYTES_LEAST, goes over pages from the system, with the regions of the temporary tier beside it. The
@@ -313,6 +313,11 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
 
 // `count` bytes of `data` written to the file at `path`, which the call makes or replaces: 1 where every byte went
 int platform_file_written(const char *path, const void *data, unsigned long long count);
+
+// `count` bytes of `data` written into the file at `path`, which is there already, from its byte `at` on. The file
+// keeps its other bytes, and grows where the write runs past its end. A writer that puts pieces of a file in an order
+// of its own thus holds one piece at a time. 1 where every byte went
+int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count);
 
 // `count` bytes of `data` written after the end of the file at `path`, which is there already. The return is 1 where
 // every byte went, and 0 where no file is there or a write failed

@@ -38,6 +38,8 @@
 #define GUI_WINDOW_AUTOSAVE_DEFAULT_MS 1000ULL
 // the max bytes a macro's record holds
 #define GUI_WINDOW_MACRO_BYTES 8192u
+// the max bytes of a key's name, as the system names a key, its terminator among them
+#define GUI_WINDOW_CHORD 48u
 #include "../../../includes/window/sides.h"
 #include "stages.h"
 #include "thread.h"
@@ -208,6 +210,10 @@ typedef struct GuiWindow
     char words_given[CLI_NAME_MAX_LEN];
     // 1 while a menu's or the quick open's choice runs, which a person made. Only such a run opens the box
     int words_asking;
+    // The first keys of a chord, as Ctrl+K of Ctrl+K V, which wait for the next keys. Empty for none. Then 1 where the
+    // last keys ended a chord, and the window drops the text that those keys type
+    char chord[GUI_WINDOW_CHORD];
+    int chord_ended;
     GuiTip tip;
     GuiTerminal terminal;
     CliHoverPanel hover_panel;
@@ -440,6 +446,7 @@ typedef struct GuiWindow
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
     int terminal_gripped;
+    int preview_gripped;
     unsigned int terminal_height;
     GuiWindowHit moved;
     int dragging;

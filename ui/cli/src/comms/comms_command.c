@@ -9,6 +9,7 @@
 #include "../plugins/plugins.h"
 #include "../requests/requests.h"
 #include "../text/json_tree.h"
+#include "../text/text.h"
 #include "comms_internal.h"
 
 // what a command chooses: the view it shows, or none
@@ -42,7 +43,33 @@ static const CommsCommand s_commands[] = {
     {"remote-rejoin", COMMAND_NO_VIEW},
     {"remote-copy-address", COMMAND_NO_VIEW},
     {"input", COMMAND_NO_VIEW},
+    {"comms-channels", CLI_COMMS_VIEW_CHANNELS},
+    {"comms-requests", CLI_COMMS_VIEW_REQUESTS},
+    {"comms-refresh", COMMAND_NO_VIEW},
+    {"switch-environment", COMMAND_NO_VIEW},
 };
+
+// The environment of the Requests view that the word `<number>` names, 0 for none and 1 for the first. A word that is
+// not a number, or a number past the last environment, chooses nothing
+EMBED_INLINE void command_environment(const CliCommsCommandCfg *args)
+{
+    if (args->count == 0u)
+    {
+        return;
+    }
+    const char *const word = args->words[0];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long number =
+        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+    if ((size == 0ULL) || (end != size) || (number > (unsigned long long)(0xffffffffu - CLI_REQUESTS_CHOICE_ENV)))
+    {
+        return;
+    }
+    // the number is less than an unsigned int counts past the first environment's choice, and the pane refuses a
+    // number past its last environment
+    EMBED_CALL(cli_requests_pane.env, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_ENV + (unsigned int)number);
+}
 
 // The input of the fonts that sends the macros of text entry. Its word turns on the input of that name, or `off` turns
 // it off. A notice says the input that is on. With no word, the notice also names the inputs of the loaded fonts
@@ -149,14 +176,16 @@ int cli_comms_command_run(const CliCommsCommandCfg *args)
         return 0;
     }
     const CommsCommand *const command = &s_commands[found];
+    const char *const root = cli_command_line_root();
+    // a view chosen, or the layer listed again, reads the layer at once
     if (command->view != COMMAND_NO_VIEW)
     {
         EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = command->view);
+        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = root, .displayed = 1, .force = 1);
         *args->displayed_out = 1;
     }
     CommsShown displayed = {NULL, NULL, 0ULL};
     const int on_view = EMBED_CALL(command_displayed, CommsCommandCtx, .displayed_out = &displayed);
-    const char *const root = cli_command_line_root();
     switch (found)
     {
     case 0u:
@@ -189,6 +218,13 @@ int cli_comms_command_run(const CliCommsCommandCfg *args)
     }
     case 8u:
         EMBED_CALL(command_input, CliCommsCommandCfg, .words = args->words, .count = args->count);
+        return 1;
+    case 11u:
+        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = root, .displayed = 1, .force = 1);
+        *args->displayed_out = 1;
+        return 1;
+    case 12u:
+        EMBED_CALL(command_environment, CliCommsCommandCfg, .words = args->words, .count = args->count);
         return 1;
     default:
         return 1;

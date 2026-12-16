@@ -40,7 +40,7 @@ The engine's folders are under `c/engine/`, with the device code of each under t
 What the engine reads, writes and computes with is outside `c/engine/`:
 
 - `c/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
-  the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
+  fits, the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
   frames every file the engine writes, and the other file types are in `includes/file_defs/`.
 - `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
 - `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
@@ -125,9 +125,38 @@ The set, body, entropy and frame entries also retain the first error they raise 
 
 `engine_source_find(source, sample, …)` looks for `<source>/<sample>` with each suffix in turn: `.ome.zarr`, `.zarr`,
 `.n5`, `.ome.tiff`, `.ome.tif`, `.tiff`, `.tif`, `.hdf5`, `.h5`, `.ims`, `.npz`, `.npy`, `.nhdr`, `.nrrd`, `.nii.gz`,
-`.nii`, `.hdr`, `.stack`. When `source` is a file, it is an archive, and the sample names a member of it. The readers
-are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom` and `stack`, and the codecs they call are
-`codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`.
+`.nii`, `.hdr`, `.stack`, `.fits`, `.fit`, `.fts`. When `source` is a file, it is an archive, and the sample names a
+member of it. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom`, `fits` and
+`stack`, and the codecs they call are `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`, `rice`, `plio`,
+`hcompress`.
+
+In a FITS file the member is the place of a header and data unit, 0 the primary. Without one, the reader takes the
+first image unit, else the first unit of data, else the first header. It reads every BITPIX: 8, 16, 32 and 64-bit
+integers and 32 and 64-bit floats. A BZERO of half the range flips the sign, and any other BZERO or BSCALE leaves the
+stored integers as they are. It reads a tile-compressed image too (Sect. 10.1), a binary table of tiles in Rice,
+PLIO, H-compress, gzip or raw words, through `codecs/rice`, `codecs/plio`, `codecs/hcompress` and `codecs/inflate`.
+
+Every unit of a FITS file has a lattice. Random groups are a row per group, its parameters then its elements. A
+table, or any other unit of data, is its rows of bytes, and its heap stays in the side bytes. A unit of no data is
+its header, rows of 80 bytes.
+
+Bytes after the last unit that form no unit are special records (Sect. 3.5), and the side bytes keep them. The
+reader refuses a file whose first unit does not read.
+
+An element wider than two bytes goes into the lattice as planes of 16-bit words along t, the most significant
+word first. A 32-bit element gives two planes and a 64-bit one four. A signed element shifts its top plane alone by
+half the range. The crystal keeps the element's true width and type, and the bridge puts the planes back together.
+Each plane is a tower of its own, and the coder codes the planes in turn, each with a new model. A lift across a
+high word and a low word would cost bytes, as the two are no neighbors.
+
+`codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
+replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it
+(transfer syntaxes 1.2.840.10008.1.2.4.57 and .70). Its bridge writes the member back byte for byte.
+
+The TIFF reader reads lossless JPEG strips and tiles (Compression 7) through it too, as DNG files keep their raw
+images. A DNG file of a version under 1.1.0.0 codes difference category 16 with 16 extra bits, and the reader follows
+its version. The reader takes a DNG raw image from the SubIFD of a preview, and steps over an IFD with no ImageWidth.
+It also reads uncompressed samples of 9 to 15 bits, packed high bit first.
 
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
 
@@ -138,7 +167,8 @@ are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom` and `
 - **Elements.** The read takes 8-bit and 16-bit integers. A float errors. The read offsets a signed element by 2^15 exactly, and
   `lane_offset` returns 0x8000.
 - **Side bytes.** Everything the source holds besides the voxels comes back in `EngineSideBytes`: each member's name,
-  bytes, CRC and length, and where its pixels lie.
+  bytes, CRC and length, and where its pixels lie. They go into the crystal's construction set (`.kcs`), not the
+  crystal.
 
 `engine_source_lanes` gives a sample's lane count from its shape alone and reads no voxel. `engine_source_samples`
 lists a source directory's samples, sorted.
@@ -159,15 +189,16 @@ engine_ingest_print(&ingest, stdout);
 
 For each sample, in the order named, `engine_ingest_set`:
 
-1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
+1. reads the source (`engine_source_read`), its side bytes among it;
 2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
    (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
    stream;
 3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
-   and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
+   and a leaf per stored chunk. Then the stream, the construction set's side bytes, and its members. Last, the
    root of the sample over all of them;
-4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
-   It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
+4. writes the crystal (`krep_crystal_write`) and, where the parent has members, its construction set beside it
+   (`krep_construction_write`). It reads both back, and checks each chunk and root against the seal. It then lowers
+   the crystal (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
 5. reads the source again and compares every pixel with the rebuilt lanes;
 6. writes the parent's members again where its format has a bridge (`entry_parent_members`). Each member comes from
    the rebuilt lanes and the side bytes, and its bytes and CRC-32 must be the source's.
@@ -188,9 +219,59 @@ parent, as a reader of zarr sees an array. The view has the axes, their sizes, t
 order with the little end first.
 
 **Bridge.** `engine_parent_write` writes the parent's members again under a folder, byte for byte. It checks each
-member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM has a bridge, and
-`utils/test/includes/formats/dicom/dicom_write_check.sh` holds it to the bytes that went in. The other formats have
-none yet, and their write errors. A crystal holds one channel, and a parent with more channels has no bridge.
+member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM, FITS and TIFF
+have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
+`utils/test/includes/formats/fits/fits_read_check.sh` and `utils/test/includes/formats/tiff/tiff_bridge_check.sh` hold
+them to the bytes that went in.
+
+The construction set of a FITS file keeps the file less its image as side bytes, its other units whole among them.
+For a tile-compressed image it keeps one byte a tile, then the file less every tile the coder writes again from its
+elements. A tile of raw words goes too, since the words are the elements. A tile the coder would not write so, a gzip
+tile or a quantized H-compress tile among them, stays in the side bytes whole. The bridge reads the tiles' descriptors from the rebuilt table and codes each tile again into its place.
+
+A FITS file of two or more images goes into a shard (`.ksh`, `ksh.h`), a lattice for each image. A lift across
+images of other scenes costs bytes and gains none. arto writes the shard through `entry_shard_ingest`. The shard
+holds a crystal for each image in the file's order, then one construction set. That set holds the file less every
+image, with a leaf and a tile record for each image. Each crystal's seal holds the set's roots.
+
+A start tag, the part's kind and its bytes, opens each part, and an end tag stops the shard. The ingest puts each
+crystal on the disk once it checks. The bridge (`fits_shard_begun`, `fits_shard_leaf`, `fits_shard_ended`) writes
+the file one span at a time and checks its CRC-32 over the spans. Both hold one image at a time.
+
+`entry_shard_filed` reads the shard back, checks each crystal against its seal, and streams the file to the disk. It
+finds the parts from their tags alone (`krep_shard_indexed`) and reads each part from the disk as it reaches it. A
+run keeps each of its files whole, and so holds no shard yet.
+
+arto's `-M` sets its memory, as the bytes of its pool. The platform's entry hands the command line to
+`program_pool_bytes`, and arto's definition of it gives the platform a pool of those bytes. The pool refuses a take
+past them.
+
+A crystal takes 16 bytes a lane (`ENTRY_TILE_LANE_BYTES`). An image whose crystal does not fit `-M` goes into the shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget. The
+construction set holds a grid record for the image: its side, a kind for each tile, and each tile's first element. A
+tile of one value throughout is constant and has no crystal. The record gives its value back.
+
+The ingest reads each tile from the file by its rows (`fits_grid_tile_read`), in bands of whole rows. The decode
+writes each row of a tile at its place in the file (`fits_shard_tile`, `platform_file_written_at`). It keeps a
+CRC-32 for each row piece and folds them in file order (`zip_crc32_combined`). The whole file must then match the
+CRC-32 that the ingest recorded. Neither side holds more than one tile and its band of rows.
+
+The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
+the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
+uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
+keeps no side bytes, and nor does one whose chunks share bytes.
+
+A TIFF whose crystal does not fit `-M` goes into a shard too, as a grid of tiles. A tile holds whole chunks on every
+page. Only uncompressed and lossless JPEG chunks take a grid, and every page must cut its chunks alike. The ingest
+builds the construction set first, and the run holds its bytes to the end. The grid then takes the rest of the lanes
+under `-M` (`tiff_shard_side`, `tiff_grid_cut`). A budget with no room for one row of chunks refuses the file.
+
+The grid record keeps a kind and a first element for each chunk, in the file's order. A tile of one value throughout
+has no crystal. The bridge (`tiff_shard_begun`, `tiff_shard_tile`, `tiff_shard_ended`) parses the tags from the kept
+bytes. It codes each chunk of a tile again into its place and folds the chunks' CRC-32 values in file order. The
+shard's head names the parent's format, since a grid of constant tiles holds no crystal to name it.
+
+A crystal with no construction set has no bridge, and neither do the other formats. Their write errors. A crystal holds one
+channel, and a parent with more channels has no bridge.
 
 **Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
@@ -257,7 +338,8 @@ leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, b
 
 | file | written by | holds |
 |---|---|---|
-| `<sample>.kcr` | `engine_ingest_set` | the crystal: the stored stream, the side bytes and the seal |
+| `<sample>.kcr` | `engine_ingest_set` | the crystal: the stored stream and the seal |
+| `<sample>.kcs` | `engine_ingest_set` | the parent's construction set, where it has members: their tables and names, and the side bytes as the reader kept them. The crystal's seal roots both |
 | `<sample>.oapx` | `engine_entropy_set` | the entropy history: windows of `ENGINE_HISTORY_WINDOW` (11) transitions per voxel, and the cloud, windows × windows |
 | `<sample>.bapx` | `engine_bodies_write` | the body table: `ENGINE_BODY_WORDS` (11) words per body (peak, mass, 3 sums, 6 moments), where each frame starts, and a CRC-64 over the words |
 
@@ -416,9 +498,9 @@ never touch the device, and they submit nothing.
 | `engine_*.cu`, `engine.h`, `engine_config.h` | 1–6: the entries and the shared types |
 | `CMakeLists.txt` | builds the exact integer, the sift, the renderer, their arms and the repository's `utils/bench/`; the CUDA arms join wherever a CUDA compiler is found, and `bench_lattice` wherever the C compiler has C99 `_Complex`, which MSVC's does not |
 | `formats/stack/stack.{cu,h}` | 1 |
-| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
-| `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c` | 1: the codecs the readers call |
-| `codecs/deflate/deflate.h`, `codecs/deflate/deflate_*.c` | 1, 3: packs the side bytes the crystal stores |
+| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/fits/fits_internal.h`, `formats/fits/fits_tiles.c`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
+| `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c`, `codecs/rice/rice.{c,h}`, `codecs/plio/plio.{c,h}`, `codecs/hcompress/hcompress.{c,h}` | 1: the codecs the readers call. Rice, PLIO and H-compress write the FITS tile streams as cfitsio writes them |
+| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
 | `runtime/obsignatio/obsignatio.h`, `runtime/obsignatio/obsignatio_*.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |

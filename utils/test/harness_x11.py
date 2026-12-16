@@ -577,7 +577,7 @@ def _pressed(window, keycodes_and_bits, keycode, state_before):
     x.synced()
 
 
-def keys_sent(handle, names):
+def keys_sent(handle, names, repeats=0):
     """The keys `names` pressed in the window as the keyboard presses them. Each is a chord that the window names, as
     Mod+Shift+Z, F5 or Right. It can also be a Windows virtual key by its number, as 0x5B, or one character.
 
@@ -586,6 +586,8 @@ def keys_sent(handle, names):
     chord whose key no keyboard key holds.
 
     Each event goes to the window's own queue. The window needs no focus, and nothing reaches another window."""
+    if repeats:
+        raise SystemExit("the repeats of a key held down go to the window on Windows alone")
     _per, table, bits = _keyboard()
     for name in names:
         modifiers, keysym = _chord(name)
@@ -735,9 +737,11 @@ def _pointer_event(kind, window, x, y, state, button=0):
     return struct.pack("<BBHIIIIhhhhHBx", kind, button, 0, 0, d.root, window, 0, root_x, root_y, x, y, state, 1)
 
 
-def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
+def pointer_sent(handle, x, y, down, up, moved=(), button="left", held=()):
     """A press of `button`, left, right or middle, at x, y of the window, sent to its queue where `down`. Then the moves
     `moved` with the button down, and the release where `up`."""
+    if held:
+        raise SystemExit("modifiers held through a click go to the window on Windows alone")
     d = _x()
     number, held = BUTTONS[button]
     if down:

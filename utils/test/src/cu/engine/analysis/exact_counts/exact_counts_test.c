@@ -332,6 +332,35 @@ int program_main(int argc, char **argv)
         s_failed += 1u;
         test_say("  FAIL the group 1, 1, 2, 3\n");
     }
+    // Laplace's code of three contexts: 1 one in 3 takes 4! / (1! 2!) = 12, 0 in 2 takes 3! / (0! 2!) = 3, and an
+    // empty context 1. The product 36 is under 2^6
+    const unsigned long long decisions[3] = {3ULL, 2ULL, 0ULL};
+    const unsigned long long hits[3] = {1ULL, 0ULL, 0ULL};
+    s_checks += 1u;
+    if (!exact_counts_laplace_bits(counts, decisions, hits, 3ULL, &bits) || (bits != 6ULL))
+    {
+        s_failed += 1u;
+        test_say("  FAIL Laplace's code of 1 in 3 and 0 in 2\n");
+    }
+    // one context of 50 ones in 99 is 100! / (50! 49! 1!), the multinomial's count of the same parts
+    const unsigned long long wide_n[1] = {99ULL};
+    const unsigned long long wide_k[1] = {50ULL};
+    const unsigned long long wide_parts[3] = {50ULL, 49ULL, 1ULL};
+    unsigned long long expected = 0ULL;
+    s_checks += 1u;
+    if (!exact_counts_laplace_bits(counts, wide_n, wide_k, 1ULL, &bits) ||
+        !exact_counts_multinomial_bits(counts, 100ULL, wide_parts, 3ULL, &expected) || (bits != expected))
+    {
+        s_failed += 1u;
+        test_say("  FAIL Laplace's code of 50 in 99 against its multinomial\n");
+    }
+    // more ones than decisions is no context, and the call refuses it
+    s_checks += 1u;
+    if (exact_counts_laplace_bits(counts, wide_k, wide_n, 1ULL, &bits))
+    {
+        s_failed += 1u;
+        test_say("  FAIL 99 ones in 50 decisions taken as a context\n");
+    }
     exact_counts_close(counts);
     // Two frames of 3 x 1, 10 12 15 then 13 12 11. Each pixel's level is its two samples' sum: 23, 24 and 26, with
     // differences 3, 0 and -4. Each neighbor pair's level is its four samples' sum: 47 and 50, with e = 3 - 0 and

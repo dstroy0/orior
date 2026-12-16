@@ -477,13 +477,13 @@ void cli_job_runs_reported(const CliJobRunsReportCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_room);
-        if (cli_ticket_room(&s_reports, ticket))
+        if (ticket_order_room(&s_reports, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_room, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the entry of the pass, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 seen_word = 0u;
@@ -504,7 +504,7 @@ EMBED_INLINE char *report_popped(const JobRunsCtx *args)
 {
     JobRunsReport *const report = args->popped;
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_reports, s_taken, &stamp))
+    if (!ticket_order_pushed(&s_reports, s_taken, &stamp))
     {
         return NULL;
     }

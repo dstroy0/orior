@@ -5,7 +5,8 @@
 // case choice flipped searches at once and drops the line of another case; a file's row pressed closes its lines and
 // opens them again; the query erased lists nothing, one that is found nowhere reports so, and Enter searches without
 // the rest; the pane's table draws the field, the choices and the rows, a press on the field takes the keys, which
-// typed text then reaches and Escape lets go, and a line's row pressed opens the file at the match
+// typed text then reaches and Escape lets go, the whole word choice runs its command by its ID, and a line's row
+// pressed opens the file at the match
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../ui/cli/src/text/text.h"
@@ -30,6 +31,15 @@ static void file_written(const char *root, const char *relative, const char *tex
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
               relative);
+}
+
+// the command `name` that the pane hands to the window, run as the window runs a Search command
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    (void)words;
+    (void)count;
+    return EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = name);
 }
 
 // the row `at`, into `row`: whether it is of `type` with the name or text `text`
@@ -184,6 +194,21 @@ int program_main(int word_count, char **words)
               "a press at the field's right end lands on the structural search choice");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_FIELD, .root = s_root);
     cli_check(pane.keys, "the field pressed takes the keys");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_WORD, .root = s_root,
+               .command_run = command_ran);
+    cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD),
+              "the whole word choice pressed runs Toggle Match Whole Word, and the choice is on");
+    cli_check(EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "toggle-match-whole-word") &&
+                  !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_WORD) &&
+                  !EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "save"),
+              "Toggle Match Whole Word by its ID turns the choice off, and no other ID is a Search command");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_SHAPE, .root = s_root,
+               .command_run = command_ran);
+    cli_check(EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
+                  EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "toggle-structural-search") &&
+                  !EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE) &&
+                  EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = "next-scope"),
+              "the structural search choice runs Toggle Structural Search, and Next Scope runs by its ID");
     cli_check(
         EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = " beta", .length = 5ULL,
                    .root = s_root) &&

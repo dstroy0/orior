@@ -474,10 +474,11 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The commands of the Changes and Problems panes, which their tools run too. A Changes command runs in the pane's
-// own code: a commit saves every view first, and a roll back reads the open views of its files again. Check the
-// Project starts the check of the tree, or stops the check that runs. The Sessions menu's Pull is a console row, and
-// it runs as that row. 1 where `name` is one of them, else 0
+// The commands of the Changes, Problems, Search, Git and Plugins panes, which their tools run too. A Changes command
+// runs in the pane's own code: a commit saves every view first, and a roll back reads the open views of its files
+// again. Check the Project starts the check of the tree, or stops the check that runs. A Search choice turns, and the
+// Git choice of repository moves on. A Plugins command takes its first word as the number of a panel, a tab or an
+// action. The Sessions menu's Pull is a console row, and it runs as that row. 1 where `name` is one of them, else 0
 EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -492,7 +493,11 @@ EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
         return 0;
     }
     if (!EMBED_CALL(gui_changes_command_table.run, GuiPaneCfg, .name = args->name, .root = cli_command_line_root(),
-                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window))
+                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window) &&
+        !EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = args->name) &&
+        !EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = args->name, .root = cli_command_line_root()) &&
+        !EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = args->name,
+                    .text = (args->count != 0u) ? args->words[0] : NULL))
     {
         return 0;
     }
@@ -1193,9 +1198,10 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
     }
-    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
+    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name) ||
+             EMBED_CALL(window_export_run, GuiWindowCtx, .window = window, .name = name))
     {
-        // a print command ran
+        // a print or an export command ran
         window->pending = 1;
     }
     else if (EMBED_CALL(window_debug_is, GuiWindowCtx, .name = name))
@@ -1397,8 +1403,9 @@ int window_command_run(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "menus-and-toolbar"))
     {
-        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as the
-        // reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the front
+        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as
+        // the reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the
+        // front
         char path[CLI_PATH_MAX_LEN];
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};

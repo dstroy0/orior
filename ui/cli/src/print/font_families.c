@@ -173,3 +173,16 @@ void cli_font_monospace(const CliFontFamiliesCfg *args)
         {"Courier New.ttf", "Courier New Bold.ttf", "Courier New Italic.ttf", "Courier New Bold Italic.ttf"}};
     EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 8u, .paths = args->paths);
 }
+
+void cli_font_sans(const CliFontFamiliesCfg *args)
+{
+    static const char *const s_families[6][4] = {
+        {"segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf"},
+        {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSans-BoldOblique.ttf"},
+        {"NotoSans-Regular.ttf", "NotoSans-Bold.ttf", "NotoSans-Italic.ttf", "NotoSans-BoldItalic.ttf"},
+        {"LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "LiberationSans-Italic.ttf",
+         "LiberationSans-BoldItalic.ttf"},
+        {"Helvetica.ttc", "", "", ""},
+        {"arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"}};
+    EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 6u, .paths = args->paths);
+}

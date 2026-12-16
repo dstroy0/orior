@@ -13,7 +13,7 @@
 #include "../../cli/src/machine/overseer.h"
 #include "../../cli/src/messages/messages.h"
 #include "../../cli/src/scripts/scripts.h"
-#include "system.h"
+#include "../../../includes/window/system.h"
 
 // the window's size where the store has none, in the system's pixels
 #define GUI_FIRST_WIDTH 1440u
@@ -56,8 +56,14 @@ static void main_sized(const GuiEachWidthHeightScaleCfg *args)
                                         .sizing = args->sizing});
 }
 
+// An input of the system put on the ring of the view. The editor reads a key by its whole name, with its modifiers, as
+// GUI_INPUT_KEY gives it. Thus a key pressed or let go by its bare name does not go on the ring
 static void main_input(const GuiEachInputCfg *args)
 {
+    if ((args->input->type == GUI_INPUT_KEY_PRESSED) || (args->input->type == GUI_INPUT_KEY_RELEASED))
+    {
+        return;
+    }
     const CliViewEvent event = {
         .type = CLI_VIEW_EVENT_INPUT, .surface = *(const unsigned int *)args->context, .input = *args->input};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
@@ -399,8 +405,10 @@ static void main_err(const MainCtx *args)
 }
 
 // the window's pool at the budget that its setting asks for, View's Memory Budget
-unsigned long long program_pool_bytes(void)
+unsigned long long program_pool_bytes(int count, char **words)
 {
+    (void)count;
+    (void)words;
     return cli_pool_budget_bytes();
 }
 

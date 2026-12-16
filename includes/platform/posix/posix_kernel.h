@@ -655,6 +655,7 @@ int kernel_poll(KernelWait *waits, unsigned int count, int milliseconds);
 #define KERNEL_IN_NONBLOCK 04000
 #define KERNEL_IN_CLOEXEC 02000000
 #define KERNEL_IN_MODIFY 0x00000002U
+#define KERNEL_IN_ATTRIB 0x00000004U
 #define KERNEL_IN_CLOSE_WRITE 0x00000008U
 #define KERNEL_IN_MOVED_FROM 0x00000040U
 #define KERNEL_IN_MOVED_TO 0x00000080U

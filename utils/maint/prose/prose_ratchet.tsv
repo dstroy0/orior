@@ -877,7 +877,6 @@ utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c	2
 utils/test/src/cu/engine/runtime/daemon/tessera_test.cu	5
 utils/test/src/cu/engine/runtime/daemon/tessera_test.sh	1
 utils/test/src/cu/engine/runtime/device_pool/device_pool_test.cu	11
-utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.cu	3
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh	2
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_properties.cu	2
 utils/test/src/cu/engine/runtime/obsignatio/obsignatio_test_streams.cu	2
@@ -1060,8 +1059,6 @@ utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
 utils/test/src/ui/gui/glass_test.c	5
 utils/test/src/ui/gui/ground_bench.c	3
-utils/test/src/ui/gui/icons_test.c	5
-utils/test/src/ui/gui/input_event_test.c	2
 utils/test/src/ui/gui/menubar_test.c	8
 utils/test/src/ui/gui/minimap_test.c	3
 utils/test/src/ui/gui/pane_test.c	6
@@ -1076,7 +1073,6 @@ utils/test/src/ui/gui/sides_test.c	7
 utils/test/src/ui/gui/stages_test.c	1
 utils/test/src/ui/gui/structure_test.c	1
 utils/test/src/ui/gui/suggest_test.c	1
-utils/test/src/ui/gui/system_test.c	10
 utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/test_clock.h	1
 utils/test/src/ui/gui/tests_test.c	1
@@ -1171,8 +1167,6 @@ utils/test/ui/cli/src/editor/test_files_cells/test_files_cells.c	7
 utils/test/ui/cli/src/editor/test_files_read/test_files_read.c	3
 utils/test/ui/cli/src/editor/test_files_seen/test_files_seen.c	7
 utils/test/ui/cli/src/editor/test_history/test_history.c	4
-utils/test/ui/cli/src/editor/test_latex/test_latex.c	7
-utils/test/ui/cli/src/editor/test_latex_text/test_latex_text.c	6
 utils/test/ui/cli/src/editor/test_vim/test_vim.c	1
 utils/test/ui/cli/src/machine/test_cores/test_cores.c	2
 utils/test/ui/cli/src/machine/test_file_cell/test_file_cell.c	7

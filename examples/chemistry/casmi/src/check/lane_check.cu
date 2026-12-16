@@ -230,6 +230,11 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     code.offsets = &stream.offsets;
     code.stream = &stream.stream;
     code.error = &error;
+    code.planes = 1u;
+    // the stream lies in these cells until the decode reads it back
+    CompressionCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    code.cells = &cells;
     const unsigned long long lift_start = engine_clock_microseconds();
     int ok = (host_coefficients != NULL) && (tower_lift(&lift) == 0L) &&
              (platform_device_crossed_out(host_coefficients, coefficients, (size_t)lanes * sizeof(int)) != 0) &&
@@ -238,6 +243,7 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     if (!ok)
     {
         lane_error_line(results, "lift and code", &error);
+        compression_cells_release(&cells);
         platform_cell_released(host_coefficients, platform_place_g_program_owner);
         return 0;
     }
@@ -250,8 +256,10 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = decode.extent, .src = extent, .bytes = sizeof(decode.extent));
     decode.coefficients = host_coefficients;
     decode.error = &error;
+    decode.planes = 1u;
     ok = ok && (compression_context_decode(&decode) == 0L) &&
          (platform_device_crossed_into(decoded, host_coefficients, (size_t)lanes * sizeof(int)) != 0);
+    compression_cells_release(&cells);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);
     unsigned short *const rebuilt =
         (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);

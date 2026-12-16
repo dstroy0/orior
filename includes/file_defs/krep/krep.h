@@ -81,23 +81,84 @@ extern "C"
     {
         const char *path;
         EngineStream *stream;
-        EngineSideSection *section;
         EngineSeal *seal;
         EngineError *error;
     } KrepCrystalRequest;
 
-    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSideSection *section,
-                                          const EngineSeal *seal);
+    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal);
 
     int krep_crystal_write(const KrepCrystalRequest *request);
 
     int krep_crystal_read(const KrepCrystalRequest *request);
 
+    // The crystal of `stream` and `seal` written through `line`, as krep_crystal_write puts it in its file. A shard
+    // holds such bytes as one of its parts. 1, or 0 with the error set
+    int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal, EngineError *error);
+
+    // The crystal in the bytes of `read` from its next read, which must end at the end of them. A part of a shard is
+    // such bytes. 1, or 0 with the error set and the stream and seal released
+    int krep_crystal_parse(KrepFileRead *read, EngineStream *stream, EngineSeal *seal, EngineError *error);
+
     int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root, EngineError *error);
 
     void krep_crystal_release(EngineStream *stream);
 
-    void krep_side_release(EngineSideSection *section);
+    // The path of the construction set beside the crystal at `crystal` into `out`. That is the crystal's path with
+    // ".kcs" for ".kcr", or with ".kcs" after it where it has no ".kcr" (kcs.h). 1, or 0 where `capacity` holds too
+    // few bytes
+    int krep_construction_path(char *out, size_t capacity, const char *crystal);
+
+    unsigned long long krep_construction_bytes(const EngineSideBytes *side);
+
+    // The parent's construction set of `side` written at `path`: 1, or 0 with the error set. `side` has leaves
+    int krep_construction_write(const char *path, const EngineSideBytes *side, EngineError *error);
+
+    // The parent's construction set at `path` read into `side`, which the read clears first. It must hold `leaves`
+    // members, as the crystal's head counts them. 1, or 0 with the error set and `side` released
+    int krep_construction_read(const char *path, unsigned long long leaves, EngineSideBytes *side, EngineError *error);
+
+    // The construction set of `side` written through `line`, as krep_construction_write puts it in its file
+    int krep_construction_put(VerbaLinea *line, const EngineSideBytes *side, EngineError *error);
+
+    // The count of leaves the construction set in the bytes of `read` holds, from its head. The read stays where it
+    // was. A shard's set gives its own count this way, since a tiled image has more crystals than leaves
+    int krep_construction_counted(const KrepFileRead *read, unsigned long long *leaves, EngineError *error);
+
+    // The construction set in the bytes of `read`, as krep_construction_read reads its file
+    int krep_construction_parse(KrepFileRead *read, unsigned long long leaves, EngineSideBytes *side,
+                                EngineError *error);
+
+    // One part of a shard: its kind (ksh.h) and its bytes, a whole crystal or construction set
+    typedef struct
+    {
+        unsigned long long kind;
+        const unsigned char *bytes; // [BORROWS] the caller's bytes on a write; NULL on an index.
+        unsigned long long count;
+        unsigned long long at; // where the part's bytes start in the file, on an index.
+    } KrepShardPart;
+
+    // A shard begun at `path`: its head, its format and its parent's format (KrepParent), with no part yet. 1, or
+    // 0 with the error set
+    int krep_shard_begun(const char *path, unsigned int parent, EngineError *error);
+
+    // `part` after the parts before it, its start tag first: its kind and its bytes. 1, or 0 with the error set
+    int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError *error);
+
+    // the shard's end tag after its last part, which stops the shard. 1, or 0 with the error set
+    int krep_shard_ended(const char *path, EngineError *error);
+
+    // The parts of the shard at `path`, found from its head and its tags alone, each read by its place in the file. A
+    // reader then holds one part at a time and never the whole shard. `*count` takes the count of parts, and `parts`
+    // takes up to `capacity` of them: NULL and 0 count them alone. `*parent` takes the parent's format where
+    // `parent` is not NULL. The end tag must end the file. 1, or 0 with the error set
+    int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *parts, unsigned long long capacity,
+                           unsigned long long *count, EngineError *error);
+
+    // the bytes of `part`, from krep_shard_indexed, read into `out`, which has room for its count. 1, or 0 with the
+    // error set
+    int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned char *out, EngineError *error);
+
+    void krep_side_release(EngineSideBytes *side);
 
     void krep_seal_release(EngineSeal *seal);
 

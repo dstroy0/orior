@@ -1507,21 +1507,68 @@ static const char *commands_mods_read(const CommandsCtx *args)
     return name;
 }
 
-static int cli_menus_keys_name_run(const CliMenusCfg *args)
+// Whether the `bytes` of the stroke `text` name the `length` bytes of the stroke `name`. A stroke is one press, its
+// modifiers and its key
+static int commands_stroke_is(const CommandsCtx *args)
 {
     unsigned int keys_mods = 0u;
     unsigned long long keys_rest = 0ULL;
-    const char *const keys_key =
-        EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->keys,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->keys, .cap = CLI_LABEL_MAX_LEN}),
-                   .mods = &keys_mods, .rest = &keys_rest);
+    const char *const keys_key = EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->text, .length = args->bytes,
+                                            .mods = &keys_mods, .rest = &keys_rest);
     unsigned int mods = 0u;
     unsigned long long rest = 0ULL;
-    const char *const key = EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->name,
-                                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = 64ULL}),
+    const char *const key = EMBED_CALL(commands_mods_read, CommandsCtx, .name = args->name, .length = args->length,
                                        .mods = &mods, .rest = &rest);
     return (keys_rest != 0ULL) && (keys_rest == rest) && (keys_mods == mods) &&
            (memor.cmp(&(MemoriaCfg){.src = keys_key, .other = key, .bytes = rest}) == 0);
+}
+
+// the bytes of the first stroke of `left` bytes at `text`, up to its space, all of them where no space comes
+static unsigned long long commands_stroke_bytes(const char *text, unsigned long long left)
+{
+    const char *const space = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = (size_t)left, .byte = ' '});
+    // a space found lies inside the text
+    return (space != NULL) ? (unsigned long long)(space - text) : left;
+}
+
+// The keys of a chord are strokes after spaces, as Ctrl+K V. `keys` names `name` where each stroke names its stroke
+// and the two have as many
+static int cli_menus_keys_name_run(const CliMenusCfg *args)
+{
+    const char *keys = args->keys;
+    const char *name = args->name;
+    unsigned long long keys_left = cellul.len(&(CatenaFinitaCfg){.src = keys, .cap = CLI_LABEL_MAX_LEN});
+    unsigned long long name_left = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64ULL});
+    while (1)
+    {
+        const unsigned long long keys_stroke = commands_stroke_bytes(keys, keys_left);
+        const unsigned long long name_stroke = commands_stroke_bytes(name, name_left);
+        if (!EMBED_CALL(commands_stroke_is, CommandsCtx, .text = keys, .bytes = keys_stroke, .name = name,
+                        .length = name_stroke))
+        {
+            return 0;
+        }
+        const int keys_more = keys_stroke < keys_left;
+        const int name_more = name_stroke < name_left;
+        if (!keys_more || !name_more)
+        {
+            return keys_more == name_more;
+        }
+        keys += keys_stroke + 1ULL;
+        keys_left -= keys_stroke + 1ULL;
+        name += name_stroke + 1ULL;
+        name_left -= name_stroke + 1ULL;
+    }
+}
+
+// Whether the keys `keys` are a chord whose first stroke names the one stroke `name`
+static int commands_chord_first(const char *keys, const char *name)
+{
+    const unsigned long long keys_left = cellul.len(&(CatenaFinitaCfg){.src = keys, .cap = CLI_LABEL_MAX_LEN});
+    const unsigned long long keys_stroke = commands_stroke_bytes(keys, keys_left);
+    return (keys_stroke < keys_left) &&
+           EMBED_CALL(commands_stroke_is, CommandsCtx, .text = keys, .bytes = keys_stroke, .name = name,
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64ULL}));
 }
 
 // One cli_menus_keys_name as a job: what the caller asks, and what the job gives back
@@ -1544,9 +1591,22 @@ int cli_menus_keys_name(const CliMenusCfg *args)
     return job.out;
 }
 
-// the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
-// has the keys `name` or its second keys are `name`, and the reader can choose it. Where `by_command` is 1, the item's
-// command is `name`. Returns 1, or 0 where none is
+// Whether the reader can choose `item` by its second keys: it is on, and what the second keys need on top is there
+EMBED_INLINE int commands_also_on(const CommandsCtx *args)
+{
+    if ((s_menus_open.disabled == NULL) || (args->item->also_needs == NULL) || (args->item->also_needs[0] == '\0'))
+    {
+        return 1;
+    }
+    CliItem needed = *args->item;
+    needed.needs = args->item->also_needs;
+    return !s_menus_open.disabled(&needed);
+}
+
+// The item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
+// has the keys `name`, or its second keys are `name` and what they need on top is there. The reader can choose it.
+// Where `by_command` is 1, the item's command is `name`. Where `by_first` is 1, the item's keys or its second keys
+// are a chord whose first stroke is `name`. Returns 1, or 0 where none is
 static int commands_flat_keyed(const CommandsCtx *args)
 {
     unsigned int at = args->list + 1u;
@@ -1559,14 +1619,21 @@ static int commands_flat_keyed(const CommandsCtx *args)
             if (command != 0u)
             {
                 EMBED_CALL(cli_item_read, CommandsCtx, .at = at, .item = args->item);
+                const int first = args->by_first &&
+                                  ((commands_chord_first(args->item->keys, args->name)) ||
+                                   (commands_chord_first(args->item->also, args->name) &&
+                                    EMBED_CALL(commands_also_on, CommandsCtx, .item = args->item))) &&
+                                  ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
                 const int matched =
-                    args->by_command
+                    args->by_first ? first
+                    : args->by_command
                         ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL})
                         : (((args->item->keys[0] != '\0') &&
                             cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name})) ||
                            ((args->item->also[0] != '\0') &&
-                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->also, .name = args->name}))) &&
-                          ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
+                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->also, .name = args->name}) &&
+                            EMBED_CALL(commands_also_on, CommandsCtx, .item = args->item))) &&
+                              ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
                 if (matched)
                 {
                     return 1;
@@ -1574,7 +1641,7 @@ static int commands_flat_keyed(const CommandsCtx *args)
             }
             else if ((nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY) &&
                      EMBED_CALL(commands_flat_keyed, CommandsCtx, .list = nested, .name = args->name,
-                                .by_command = args->by_command, .item = args->item))
+                                .by_command = args->by_command, .by_first = args->by_first, .item = args->item))
             {
                 return 1;
             }
@@ -1615,6 +1682,27 @@ int cli_menus_keyed(const CliMenusCfg *args)
 {
     CliMenusKeyedJob job = {args, 0};
     cli_job_ring_run(&g_commands_menus_jobs, cli_menus_keyed_job, &job);
+    return job.out;
+}
+
+// whether a chord of an item of any menu that the reader can choose starts with the stroke `name`
+static void cli_menus_chord_first_job(void *context)
+{
+    CliMenusKeyedJob *const job = context;
+    CliItem item;
+    job->out = 0;
+    for (unsigned int menu = 0u; (menu < g_commands_menus) && !job->out; menu += 1u)
+    {
+        const unsigned int list = cli_menu_list(&(CliMenusCfg){.menu = menu});
+        job->out = (list != 0u) && EMBED_CALL(commands_flat_keyed, CommandsCtx, .list = list, .name = job->args->name,
+                                              .by_first = 1, .item = &item);
+    }
+}
+
+int cli_menus_chord_first(const CliMenusCfg *args)
+{
+    CliMenusKeyedJob job = {args, 0};
+    cli_job_ring_run(&g_commands_menus_jobs, cli_menus_chord_first_job, &job);
     return job.out;
 }
 

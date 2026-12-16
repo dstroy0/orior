@@ -1,0 +1,400 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// svg_paint.c: the paint of the shapes of an SVG document into a raster. Each shape gives its outline in its units
+// (svg_outline.c), and the outline of its stroke from that (vector_stroke.c). A transform moves both into the pixels
+// of the raster, and a fill gives the cover of each. Each row of a cover takes the color of its paint times the cover.
+// The compositor puts the row over the layer under it (compositor.c).
+//
+// Each pixel of a layer holds its color times its alpha, in a cell of the temporary tier. The paint starts on a clear
+// layer, and a layer of the document opens a clear layer over it (svg_layer.c). At the end the first layer goes over
+// the raster, and a pixel that no shape covers keeps its value. A clip paints each shape of its run in white at its
+// clip rule, with no stroke
+#include "../arith/arith.h"
+#include "../compositor/compositor.h"
+#include "../platform/platform_pool.h"
+#include "svg_internal.h"
+
+// a source of the tile of a pattern, past the kinds of a gradient
+#define PAINT_PATTERN 4u
+
+// A source of color: none, one color multiplied by its alpha, a gradient or a pattern. Then the share of its alpha, 0
+// to 1
+typedef struct
+{
+    unsigned int kind;
+    embed_u32 color;
+    const SvgGradient *gradient;
+    SvgPattern pattern;
+    float alpha;
+} PaintSource;
+
+unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsigned int rule, int *box)
+{
+    float bounds[4];
+    svg_outline_box(outline, bounds);
+    const float left = arith_max_f32(arith_floor_f32(bounds[0]), (float)paint->left);
+    const float top = arith_max_f32(arith_floor_f32(bounds[1]), (float)paint->top);
+    const float right = arith_min_f32(arith_ceil_f32(bounds[0] + bounds[2]), (float)paint->right);
+    const float bottom = arith_min_f32(arith_ceil_f32(bounds[1] + bounds[3]), (float)paint->bottom);
+    if ((outline->points_count < 3u) || (right <= left) || (bottom <= top))
+    {
+        return 0u;
+    }
+    // the box lies inside the pixels of the paint, whose sides an int holds
+    box[0] = (int)left;
+    box[1] = (int)top;
+    box[2] = (int)right - box[0];
+    box[3] = (int)bottom - box[1];
+    for (unsigned int at = 0u; at < outline->points_count; at += 1u)
+    {
+        outline->points[at].x -= left;
+        outline->points[at].y -= top;
+    }
+    // the sides of the box are above 0
+    const unsigned int width = (unsigned int)box[2];
+    const unsigned int height = (unsigned int)box[3];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = paint->cover, .val = 0, .bytes = (size_t)width * height * sizeof(float));
+    EMBED_CALL(vector_cover.fill, VectorCfg, .outline_read = outline, .rule = rule, .cover = paint->cover,
+               .width = width, .height = height, .counts = paint->counts, .crossings = paint->work->crossings,
+               .scratch = paint->work->scratch);
+    return 1u;
+}
+
+// the cover of `outline` painted by `source` over the layer at the top of the stack
+static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int rule, const PaintSource *source)
+{
+    int box[4];
+    if ((source->kind == SVG_GRADIENT_NONE) || (svg_paint_cover_made(paint, outline, rule, box) == 0u))
+    {
+        return;
+    }
+    embed_u32 *const layer = paint->stack[paint->depth];
+    // the box lies inside the pixels of the paint: its places are not negative
+    const unsigned int width = (unsigned int)box[2];
+    for (unsigned int down = 0u; down < (unsigned int)box[3]; down += 1u)
+    {
+        const unsigned int y = (unsigned int)box[1] + down;
+        for (unsigned int across = 0u; across < width; across += 1u)
+        {
+            const float cover = paint->cover[(down * width) + across];
+            // a share of a cover from 0 to 1 is a byte from 0 to 255
+            const embed_u32 share = (embed_u32)((cover * source->alpha * 255.0f) + 0.5f);
+            const float x = (float)((unsigned int)box[0] + across);
+            const embed_u32 color = ((share == 0u) || (source->kind == SVG_GRADIENT_SOLID)) ? source->color
+                                    : (source->kind == PAINT_PATTERN)
+                                        ? svg_pattern_color(&source->pattern, x, (float)y)
+                                        : svg_gradient_color(source->gradient, x, (float)y);
+            paint->row[across] = (share == 0u) ? 0u : svg_pixel_scaled(color, share);
+        }
+        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg,
+                   .target = layer + ((size_t)y * paint->width) + (unsigned int)box[0], .source = paint->row,
+                   .count = width);
+    }
+}
+
+// The source of the paint `paint_read` of the shape. A url takes its gradient or its pattern, or the paint after it
+// where it names neither. The tile of a pattern is a cell that the caller gives back. The answer is REDDO2D_READ, or
+// the refusal of the gradient or the pattern
+static unsigned int paint_source_made(SvgPaint *paint, const Reddo2dSvgShape *shape, const Reddo2dSvgPaint *paint_read,
+                                      const float *box, VectorTransform to_pixels, PaintSource *source)
+{
+    unsigned int kind = paint_read->kind;
+    source->kind = SVG_GRADIENT_SOLID;
+    if (kind == REDDO2D_SVG_PAINT_URL)
+    {
+        SvgGradientCtx made = {.document = paint->document,
+                               .shape = shape,
+                               .url = paint_read->url,
+                               .box = box,
+                               .to_pixels = to_pixels,
+                               .gradient = &paint->work->gradient};
+        unsigned int answer = svg_gradient_made(&made);
+        if (answer == REDDO2D_READ)
+        {
+            source->kind = paint->work->gradient.kind;
+            source->color = paint->work->gradient.colors[0];
+            source->gradient = &paint->work->gradient;
+            return REDDO2D_READ;
+        }
+        const SvgPatternCtx tiled = {.paint = paint,
+                                     .shape = shape,
+                                     .url = paint_read->url,
+                                     .box = box,
+                                     .to_pixels = to_pixels,
+                                     .pattern = &source->pattern};
+        answer = (answer == REDDO2D_NAME_UNKNOWN) ? svg_pattern_made(&tiled) : answer;
+        if (answer == REDDO2D_READ)
+        {
+            source->kind = (source->pattern.tile != NULL) ? PAINT_PATTERN : SVG_GRADIENT_NONE;
+            return REDDO2D_READ;
+        }
+        if (answer != REDDO2D_NAME_UNKNOWN)
+        {
+            return answer;
+        }
+        kind = paint_read->fallback;
+    }
+    source->kind = (kind == REDDO2D_SVG_PAINT_NONE) ? SVG_GRADIENT_NONE : SVG_GRADIENT_SOLID;
+    source->color = svg_premultiplied((kind == REDDO2D_SVG_PAINT_CURRENT) ? shape->style.color : paint_read->color);
+    return REDDO2D_READ;
+}
+
+// The paint of the fill of the shape by `source`, or of its stroke where `stroke` is 1, through `to_pixels` at `pixels`
+// pixels a unit. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL for an outline past its room
+static unsigned int paint_part(SvgPaint *paint, const Reddo2dSvgShape *shape, unsigned int stroke,
+                               const PaintSource *source, VectorTransform to_pixels, float pixels)
+{
+    const Reddo2dSvgStyle *const style = &shape->style;
+    VectorOutline outline = svg_work_outline(paint->work, 0u);
+    VectorOutline line = svg_work_outline(paint->work, 1u);
+    const SvgOutlineCtx made = {
+        .document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels, .text = &paint->text};
+    unsigned int answer = svg_outline_made(&made);
+    if ((answer == REDDO2D_READ) && (stroke == 1u))
+    {
+        const unsigned int stroked =
+            EMBED_CALL(vector_outline.stroke, VectorCfg, .outline_read = &outline, .outline = &line,
+                       .line_width = style->stroke_width, .cap = style->cap, .join = style->join,
+                       .miter_limit = style->miter_limit, .dashes = style->dashes, .dash_count = style->dash_count,
+                       .dash_offset = style->dash_offset, .pixels = pixels);
+        answer = (stroked == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
+    }
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    VectorOutline *const drawn = (stroke == 1u) ? &line : &outline;
+    const unsigned int rule =
+        (stroke == 1u) ? VECTOR_NONZERO : ((paint->clip == 1u) ? style->clip_rule : style->fill_rule);
+    EMBED_CALL(vector_outline.transform, VectorCfg, .outline = drawn, .transform = to_pixels);
+    paint_covered(paint, drawn, rule, source);
+    return REDDO2D_READ;
+}
+
+// The image of the shape painted at its opacity, the box where it lies filled from its tile. The answer is
+// REDDO2D_READ, or the refusal of the image
+static unsigned int paint_image(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels, float pixels)
+{
+    PaintSource source = {.kind = PAINT_PATTERN, .alpha = shape->style.opacity};
+    float box[4];
+    unsigned int answer = svg_image_made(paint, shape, to_pixels, &source.pattern, box);
+    if ((answer != REDDO2D_READ) || (source.pattern.tile == NULL))
+    {
+        return answer;
+    }
+    Reddo2dSvgShape filled = *shape;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filled.numbers, .src = box, .bytes = sizeof(box));
+    filled.style.fill_rule = VECTOR_NONZERO;
+    answer = paint_part(paint, &filled, 0u, &source, to_pixels, pixels);
+    g_platform_guard->buf_release(source.pattern.tile, paint->owner);
+    return answer;
+}
+
+// The shape `at` painted: its fill, then its stroke, each from its source. An image fills its box from its tile, and a
+// clip takes no image. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL for an outline past its room, or the refusal of a
+// value of a gradient or of an image
+static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
+{
+    const Reddo2dSvgShape *const shape = &paint->document->shapes[at];
+    const Reddo2dSvgStyle *const style = &shape->style;
+    if ((style->visible == 0u) || ((shape->kind == REDDO2D_SVG_IMAGE) && (paint->clip == 1u)))
+    {
+        return REDDO2D_READ;
+    }
+    VectorTransform to_pixels = SVG_IDENTITY;
+    EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = paint->transform, .then = shape->transform,
+               .transform_out = &to_pixels);
+    const float determinant = (to_pixels.scale_x * to_pixels.scale_y) - (to_pixels.skew_x * to_pixels.skew_y);
+    const float pixels = (float)arith_root((double)((determinant < 0.0f) ? -determinant : determinant));
+    if (shape->kind == REDDO2D_SVG_IMAGE)
+    {
+        return paint_image(paint, shape, to_pixels, pixels);
+    }
+    const unsigned int clip = paint->clip;
+    const unsigned int parts[2] = {
+        (((clip == 1u) || (style->fill.kind != REDDO2D_SVG_PAINT_NONE)) && (shape->kind != REDDO2D_SVG_LINE)) ? 1u : 0u,
+        ((clip == 0u) && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke_width > 0.0f)) ? 1u : 0u};
+    const unsigned int urls =
+        (style->fill.kind == REDDO2D_SVG_PAINT_URL) || (style->stroke.kind == REDDO2D_SVG_PAINT_URL);
+    float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    unsigned int answer = REDDO2D_READ;
+    if ((urls == 1u) && (clip == 0u))
+    {
+        // a url takes the box of the fill of the shape in its units
+        VectorOutline outline = svg_work_outline(paint->work, 0u);
+        const SvgOutlineCtx made = {
+            .document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels, .text = &paint->text};
+        answer = svg_outline_made(&made);
+        svg_outline_box(&outline, box);
+    }
+    for (unsigned int part = 0u; (part < 2u) && (answer == REDDO2D_READ); part += 1u)
+    {
+        PaintSource source = {.kind = SVG_GRADIENT_SOLID, .color = 0xffffffffu, .alpha = 1.0f};
+        if ((parts[part] == 0u) || (clip == 1u))
+        {
+            answer = (parts[part] == 1u) ? paint_part(paint, shape, part, &source, to_pixels, pixels) : answer;
+            continue;
+        }
+        // the source comes before the outline, as the tile of a pattern paints through the work of the paint
+        answer = paint_source_made(paint, shape, (part == 1u) ? &style->stroke : &style->fill, box, to_pixels, &source);
+        source.alpha = ((part == 1u) ? style->stroke_opacity : style->fill_opacity) * style->opacity;
+        answer = (answer == REDDO2D_READ) ? paint_part(paint, shape, part, &source, to_pixels, pixels) : answer;
+        if (source.kind == PAINT_PATTERN)
+        {
+            g_platform_guard->buf_release(source.pattern.tile, paint->owner);
+        }
+    }
+    // the markers paint after the fill and the stroke, and a clip and a text take none of them
+    return ((answer == REDDO2D_READ) && (clip == 0u) && (shape->kind != REDDO2D_SVG_TEXT))
+               ? svg_markers_painted(paint, shape, to_pixels)
+               : answer;
+}
+
+unsigned int svg_paint_run(SvgPaint *paint)
+{
+    const Reddo2dSvgDocument *const document = paint->document;
+    unsigned int layer = paint->first_layer;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = paint->first_shape; (at < paint->end_shape) && (answer == REDDO2D_READ); at += 1u)
+    {
+        while ((answer == REDDO2D_READ) && (paint->depth > 0u) &&
+               (at >= (document->layers[paint->stack_layers[paint->depth]].first_shape +
+                       document->layers[paint->stack_layers[paint->depth]].shapes)))
+        {
+            answer = svg_paint_layer_closed(paint);
+        }
+        // a layer that begins before the run, or ends past it, belongs to what holds the run and does not open
+        while ((answer == REDDO2D_READ) && (layer < document->layers_count) &&
+               (document->layers[layer].first_shape <= at))
+        {
+            const Reddo2dSvgLayer *const open = &document->layers[layer];
+            const unsigned int inside = (open->first_shape == at) && (open->shapes != 0u) &&
+                                        ((open->first_shape + open->shapes) <= paint->end_shape);
+            answer = (inside == 1u) ? svg_paint_layer_opened(paint, layer) : REDDO2D_READ;
+            paint->refused_shape = at;
+            layer += 1u;
+        }
+        if (answer == REDDO2D_READ)
+        {
+            answer = paint_shape(paint, at);
+            paint->refused_shape = at;
+        }
+    }
+    while (paint->depth > 0u)
+    {
+        if (answer == REDDO2D_READ)
+        {
+            answer = svg_paint_layer_closed(paint);
+            continue;
+        }
+        g_platform_guard->buf_release(paint->stack[paint->depth], paint->owner);
+        paint->depth -= 1u;
+    }
+    return answer;
+}
+
+void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner)
+{
+    *inner = *outer;
+    inner->nesting = outer->nesting + 1u;
+    inner->depth = 0u;
+    inner->stack[0] = NULL;
+    inner->stack_layers[0] = REDDO2D_NONE;
+    inner->clip = 0u;
+}
+
+// the first layer of the paint put over the raster, each pixel that it covers multiplied by its alpha and back
+static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster)
+{
+    const embed_u32 *const pixels = paint->stack[0];
+    // the part that the paint writes lies inside the raster: its places are not negative
+    const unsigned int width = (unsigned int)(paint->right - paint->left);
+    for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
+    {
+        const size_t start = ((size_t)y * raster->width) + (unsigned int)paint->left;
+        for (unsigned int x = 0u; x < width; x += 1u)
+        {
+            paint->row[x] = svg_premultiplied(raster->pixels[start + x]);
+        }
+        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = paint->row, .source = pixels + start,
+                   .count = width);
+        for (unsigned int x = 0u; x < width; x += 1u)
+        {
+            const embed_u32 had = paint->row[x];
+            const embed_u32 alpha = had >> 24u;
+            // a pixel that the paint does not cover keeps its value, and a clear pixel has no channel to divide
+            if (((pixels[start + x] >> 24u) == 0u) || (alpha == 0u))
+            {
+                continue;
+            }
+            embed_u32 straight = had & 0xff000000u;
+            for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
+            {
+                const embed_u32 channel = ((((had >> shift) & 0xffu) * 255u) + (alpha / 2u)) / alpha;
+                straight |= ((channel > 255u) ? 255u : channel) << shift;
+            }
+            raster->pixels[start + x] = straight;
+        }
+    }
+}
+
+unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
+{
+    GuiRaster *const raster = args->raster;
+    *args->shape_out = args->first_shape;
+    const GuiRect clip = raster->clip;
+    const int clipped = (clip.width > 0) && (clip.height > 0);
+    // the sides of a raster are far inside what an int holds
+    SvgPaint paint = {.document = args->document_read,
+                      .owner = args->owner,
+                      .transform = args->transform,
+                      .first_shape = args->first_shape,
+                      .end_shape = args->first_shape + args->shapes,
+                      .images = args->images,
+                      .text = {.programs = args->programs,
+                               .programs_count = args->programs_count,
+                               .face = args->face,
+                               .owner = args->owner},
+                      .width = raster->width,
+                      .height = raster->height,
+                      .left = clipped ? ((clip.x > 0) ? clip.x : 0) : 0,
+                      .top = clipped ? ((clip.y > 0) ? clip.y : 0) : 0,
+                      .right = (int)raster->width,
+                      .bottom = (int)raster->height,
+                      .stack_layers = {REDDO2D_NONE}};
+    paint.right = (clipped && ((clip.x + clip.width) < paint.right)) ? (clip.x + clip.width) : paint.right;
+    paint.bottom = (clipped && ((clip.y + clip.height) < paint.bottom)) ? (clip.y + clip.height) : paint.bottom;
+    if ((paint.right <= paint.left) || (paint.bottom <= paint.top) || (args->shapes == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    const CellOwner *const owner = args->owner;
+    paint.work = g_platform_guard->temporary_buf_alloc(sizeof(SvgPaintWork), owner);
+    paint.cover =
+        (paint.work != NULL)
+            ? g_platform_guard->temporary_buf_alloc((size_t)raster->width * raster->height * sizeof(float), owner)
+            : NULL;
+    paint.row = (paint.cover != NULL)
+                    ? g_platform_guard->temporary_buf_alloc((size_t)raster->width * (sizeof(embed_u32) + 1u), owner)
+                    : NULL;
+    paint.counts = (paint.row != NULL) ? (unsigned char *)(paint.row + raster->width) : NULL;
+    // the first layer is the ground of the paint, and the stack starts at it
+    paint.stack[0] = (paint.row != NULL) ? svg_layer_cell(&paint) : NULL;
+    unsigned int answer = (paint.stack[0] != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
+    answer = (answer == REDDO2D_READ) ? svg_text_placed(&paint.text, paint.document, &paint.refused_shape) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_paint_run(&paint) : answer;
+    *args->shape_out = (answer == REDDO2D_READ) ? args->first_shape : paint.refused_shape;
+    if (answer == REDDO2D_READ)
+    {
+        paint_raster_put(&paint, raster);
+    }
+    void *const cells[5] = {paint.text.places, paint.stack[0], paint.row, paint.cover, paint.work};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        if (cells[at] != NULL)
+        {
+            g_platform_guard->buf_release(cells[at], owner);
+        }
+    }
+    return answer;
+}

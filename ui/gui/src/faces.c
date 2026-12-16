@@ -6,15 +6,8 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/print/font_families.h"
 
-// the families that the call looks for the interface face and the reading face among, in the order of preference
-static const char *const s_sans[6][4] = {
-    {"segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf"},
-    {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSans-BoldOblique.ttf"},
-    {"NotoSans-Regular.ttf", "NotoSans-Bold.ttf", "NotoSans-Italic.ttf", "NotoSans-BoldItalic.ttf"},
-    {"LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "LiberationSans-Italic.ttf",
-     "LiberationSans-BoldItalic.ttf"},
-    {"Helvetica.ttc", "", "", ""},
-    {"arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"}};
+// the families that the call looks for the reading face among, in the order of preference. The interface face comes
+// from the sans fonts that the CLI finds, the same files that the LaTeX preview and its PDF measure and draw with
 static const char *const s_serif[6][4] = {
     {"georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf"},
     {"DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf", "DejaVuSerif-Italic.ttf", "DejaVuSerif-BoldItalic.ttf"},
@@ -28,6 +21,9 @@ static const char *const s_serif[6][4] = {
 static const char *const s_symbol[3][4] = {
     {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
 
+// the math face's file, from the tree's top
+#define GUI_MATH_FACE_PATH "ui/fonts/orior_math.ttf"
+
 // each face's path, looked for once; a face the system has none of retains an empty path
 static char s_path[GUI_FACES][CLI_PATH_MAX_LEN];
 static int s_looked[GUI_FACES];
@@ -37,8 +33,9 @@ typedef struct
     unsigned int face;
 } FacesCtx;
 
-// the path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold among the
-// sans families. The reading face is among the serif families, and the symbol face among its own
+// the path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold, italic
+// and bold italic among the sans families. The reading face is among the serif families, and the symbol face among its
+// own. The math face is in the tree
 static const char *faces_path(const FacesCtx *args)
 {
     if (args->face >= GUI_FACES)
@@ -57,14 +54,19 @@ static const char *faces_path(const FacesCtx *args)
                 s_looked[code] = 1;
             }
         }
-        else if ((args->face == GUI_FACE_HEAD) || (args->face == GUI_FACE_HEAD_BOLD))
+        else if ((args->face == GUI_FACE_HEAD) || (args->face == GUI_FACE_HEAD_BOLD) ||
+                 (args->face == GUI_FACE_HEAD_ITALIC) || (args->face == GUI_FACE_HEAD_BOLD_ITALIC))
         {
-            EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_sans,
-                       .count = sizeof(s_sans) / sizeof(s_sans[0]), .paths = paths);
-            memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_HEAD], .src = paths[0], .bytes = sizeof(paths[0])});
-            memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_HEAD_BOLD], .src = paths[1], .bytes = sizeof(paths[1])});
-            s_looked[GUI_FACE_HEAD] = 1;
-            s_looked[GUI_FACE_HEAD_BOLD] = 1;
+            // the family's regular, bold, italic and bold italic files, in the order of its row
+            static const unsigned int s_styled[4] = {GUI_FACE_HEAD, GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD_ITALIC,
+                                                     GUI_FACE_HEAD_BOLD_ITALIC};
+            EMBED_CALL(cli_font_families.sans, CliFontFamiliesCfg, .paths = paths);
+            for (unsigned int style = 0u; style < 4u; style += 1u)
+            {
+                memor.cpy(
+                    &(MemoriaCfg){.dst = s_path[s_styled[style]], .src = paths[style], .bytes = sizeof(paths[0])});
+                s_looked[s_styled[style]] = 1;
+            }
         }
         else if (args->face == GUI_FACE_TEXT)
         {
@@ -72,6 +74,20 @@ static const char *faces_path(const FacesCtx *args)
                        .count = sizeof(s_serif) / sizeof(s_serif[0]), .paths = paths);
             memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_TEXT], .src = paths[0], .bytes = sizeof(paths[0])});
             s_looked[GUI_FACE_TEXT] = 1;
+        }
+        else if (args->face == GUI_FACE_MATH)
+        {
+            // the math face is a file of the tree, the same on every system
+            char tree[CLI_PATH_MAX_LEN];
+            char why[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            s_path[GUI_FACE_MATH][0] = '\0';
+            if (EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = tree))
+            {
+                EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .err_msg = &err_msg,
+                           .relative = GUI_MATH_FACE_PATH, .joined = s_path[GUI_FACE_MATH]);
+            }
+            s_looked[GUI_FACE_MATH] = 1;
         }
         else
         {

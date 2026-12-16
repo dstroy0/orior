@@ -131,7 +131,7 @@ static void check_checker(void *context)
             const unsigned int ready = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_ready);
             CheckSinkCopy reporting = {{0}, 0};
             check_run(check_sink_job, &reporting);
-            if (cli_ticket_pushed(&ring->ring, ticket, &stamp) && reporting.has_sink)
+            if (ticket_order_pushed(&ring->ring, ticket, &stamp) && reporting.has_sink)
             {
                 break;
             }

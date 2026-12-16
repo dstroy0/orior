@@ -73,12 +73,12 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep cu/engine/analysis
          cu/engine/analysis/period ../includes/exact_types/integers/exact_record)
 INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
         ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
-        ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom
+        ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
         ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti
-        ../includes/formats/parquet)
+        ../includes/formats/parquet ../includes/formats/fits)
 MODULES+=("${INGEST[@]}")
 INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
-SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,files,zarr,source,listing,seal,report,history}.cu)
+SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history,device}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"
     [ -d "$folder" ] || { echo "  build failed: no $module"; exit 1; }
@@ -101,12 +101,13 @@ PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement cu/engine/nbody/max_tree \
                 cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
                 cu/engine/analysis/noise_detector cu/engine/analysis/tower \
-                cu/engine/analysis/compression \
+                cu/engine/analysis/compression ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 ../includes/exact_types/integers/exact_record "${INGEST[@]}"; do
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
+PORTABLE_SOURCES+=("$ENGINE"/engine_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in

@@ -1026,13 +1026,13 @@ void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_prints_room);
-        if (cli_ticket_room(&s_prints, ticket))
+        if (ticket_order_room(&s_prints, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_prints_room, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word the place holds
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 seen_word = 0u;
@@ -1052,7 +1052,7 @@ void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
 static char *terminal_print_popped(TerminalPrint *print)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_prints, s_prints_taken, &stamp))
+    if (!ticket_order_pushed(&s_prints, s_prints_taken, &stamp))
     {
         return NULL;
     }
@@ -1272,9 +1272,9 @@ int cli_terminal_tabs_checked(const CliTerminalTabsCfg *args)
 
 const CliItem *cli_terminal_tabs_menu(void)
 {
-    // the rows as the menu shows them, each the catalog row of its command, its label the text of its message ID in the
-    // language of the moment. The reader's own keys of a row come in one buffer that the next read writes over, so each
-    // row keeps a copy of its keys
+    // the rows as the menu shows them, each the catalog row of its command. Its label is the text of its message ID in
+    // the language of the moment. The reader's own keys of a row come in one buffer that the next read writes over.
+    // Each row thus keeps a copy of its keys
     static CliItem s_shown[CLI_TERMINAL_MENU_ROWS];
     static char s_shown_keys[CLI_TERMINAL_MENU_ROWS][CLI_LABEL_MAX_LEN];
     for (unsigned int at = 0u; at < CLI_TERMINAL_MENU_ROWS; at += 1u)

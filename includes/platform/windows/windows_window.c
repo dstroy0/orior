@@ -15,7 +15,8 @@
 #define _UNICODE
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/messages/messages.h"
-#include "../../../ui/gui/src/system.h"
+#include "../../window/system.h"
+#include "windows_pad.h"
 
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -66,6 +67,8 @@ struct GuiSystem
     int closed;
     unsigned short high_surrogate;
     unsigned int mods;
+    // the modifier that went down with no other modifier down, and with no key or button since. 0 for none
+    unsigned int mods_alone;
     unsigned int frame_ms;
     SystemDevice device;
     int device_tried;
@@ -124,7 +127,9 @@ typedef struct
     GuiSystem *system;
     const GuiSystem *system_read;
     WPARAM key;
+    int repeated;
     int down;
+    int repeat;
     char *name;
     unsigned long long capacity;
     WPARAM unit;
@@ -536,7 +541,21 @@ EMBED_INLINE int system_modifier_key(const SystemWindowsCtx *args)
     {
         return 0;
     }
+    // A modifier that comes down alone and goes up with no key or button between is a tap. A tap of the shift key
+    // goes to the window as the key `Shift`, as Shift Shift names two taps. A modifier that stays down repeats, and
+    // stays alone
+    if (args->down && ((args->system->mods & bit) == 0u))
+    {
+        args->system->mods_alone = (args->system->mods == 0u) ? bit : 0u;
+    }
+    const int tapped = !args->down && (args->system->mods_alone == GUI_MOD_SHIFT) && (bit == GUI_MOD_SHIFT);
+    args->system->mods_alone = args->down ? args->system->mods_alone : 0u;
     args->system->mods = args->down ? (args->system->mods | bit) : (args->system->mods & ~bit);
+    if (tapped)
+    {
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                   .input = GUI_KEY_INPUT("Shift"));
+    }
     return 1;
 }
 
@@ -583,7 +602,8 @@ EMBED_INLINE int system_key_by_name(const SystemWindowsCtx *args)
     return 0;
 }
 
-// a key press passed to the window, the modifier keys down written before its name
+// a key press passed to the window, the modifier keys down written before its name. `repeated` is 1 where the reader
+// holds the key down and the system sends it again
 EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
 {
     char own[32];
@@ -600,7 +620,38 @@ EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
     mmgr_line_put(&line, own);
     (void)mmgr_line_finish(&line);
     EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-               .input = GUI_KEY_INPUT(named));
+               // a repeat is 0 or 1
+               .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = named, .repeat = (unsigned int)args->repeated});
+}
+
+// A key pressed, `down` 1, or let go, `down` 0, given to the window by the bare name of the key. A modifier key goes
+// as `Shift`, `Control` or `Alt`. A key that has no name goes nowhere. `repeat` is 1 for a press that the system sends
+// again while the key stays down
+EMBED_INLINE void system_key_moved(const SystemWindowsCtx *args)
+{
+    char own[32];
+    const char *bare = own;
+    if ((args->key == VK_SHIFT) || (args->key == VK_LSHIFT) || (args->key == VK_RSHIFT))
+    {
+        bare = "Shift";
+    }
+    else if ((args->key == VK_CONTROL) || (args->key == VK_LCONTROL) || (args->key == VK_RCONTROL))
+    {
+        bare = "Control";
+    }
+    else if ((args->key == VK_MENU) || (args->key == VK_LMENU) || (args->key == VK_RMENU))
+    {
+        bare = "Alt";
+    }
+    else if (!EMBED_CALL(system_key_by_name, SystemWindowsCtx, .key = args->key, .name = own, .capacity = sizeof(own)))
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
+    // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
+    const GuiInput *const input =
+        args->down ? GUI_KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat) : GUI_KEY_RELEASED_INPUT(bare, mods);
+    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
 }
 
 // a typed character that the window gets as UTF-8, with a surrogate pair joined across its two messages. A control
@@ -966,12 +1017,15 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_LBUTTONDOWN:
+        // a press of a button with the shift key down extends a selection, and the shift key is no tap
+        system->mods_alone = 0u;
         SetCapture(window);
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = GUI_DOWN_INPUT(GET_X_LPARAM(low), GET_Y_LPARAM(low),
                                            EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)));
         return 0;
     case WM_MBUTTONDOWN:
+        system->mods_alone = 0u;
         // the capture brings the middle button's release and the moves before it in from outside the window
         SetCapture(window);
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
@@ -995,6 +1049,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONDOWN:
+        system->mods_alone = 0u;
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_DOWN,
                                         .x = GET_X_LPARAM(low),
@@ -1052,13 +1107,28 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                    .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
         return 0;
     case WM_KILLFOCUS:
+        system->mods_alone = 0u;
         system->mods = 0u;
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_BLUR});
         return 0;
     case WM_INPUT:
-        EMBED_CALL(system_raw_read, SystemWindowsCtx, .system_read = system, .raw = (HRAWINPUT)low);
+        // a raw input of the HID is a pad's, and any other is the mouse's
+        if (!EMBED_CALL(windows_pads_read, WindowsPadsCfg, .raw = (HRAWINPUT)low))
+        {
+            EMBED_CALL(system_raw_read, SystemWindowsCtx, .system_read = system, .raw = (HRAWINPUT)low);
+        }
         return DefWindowProcW(window, message, pixel_width, low);
+    case WM_INPUT_DEVICE_CHANGE:
+        EMBED_CALL(windows_pads_changed, WindowsPadsCfg, .change = pixel_width, .device = (HANDLE)low);
+        return 0;
+    case WM_TIMER:
+        if (pixel_width != WINDOWS_PADS_TIMER)
+        {
+            return DefWindowProcW(window, message, pixel_width, low);
+        }
+        EMBED_CALL(windows_pads_polled, WindowsPadsCfg, .window = window);
+        return 0;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
         // Alt+F4 belongs to the system, as a browser leaves it to the system. The system closes the window as it closes
@@ -1067,19 +1137,31 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             return DefWindowProcW(window, message, pixel_width, low);
         }
+        // Bit 30 of the message is the state of the key before it. A key down already is a press that the system
+        // sends again. Explicit cast reads the bits of the message with no sign
+        EMBED_CALL(system_key_moved, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 1,
+                   .repeat = ((((unsigned long long)low) >> 30u) & 1ULL) != 0ULL);
         if (!EMBED_CALL(system_modifier_key, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 1))
         {
-            EMBED_CALL(system_key_press, SystemWindowsCtx, .system = system, .key = pixel_width);
+            // a key that is no modifier ends the tap of a modifier
+            system->mods_alone = 0u;
+            // Bit 30 of the message is the key's state before it: 1 where the system repeats a key that stays down.
+            // Explicit cast reads the bits of the message as unsigned
+            EMBED_CALL(system_key_press, SystemWindowsCtx, .system = system, .key = pixel_width,
+                       .repeated = (((unsigned long long)low >> 30u) & 1ULL) != 0ULL);
         }
         return 0;
     case WM_KEYUP:
     case WM_SYSKEYUP:
         (void)EMBED_CALL(system_modifier_key, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 0);
+        EMBED_CALL(system_key_moved, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 0);
         return 0;
     case WM_CHAR:
         EMBED_CALL(system_char_type, SystemWindowsCtx, .system = system, .unit = pixel_width);
         return 0;
     case WM_MOUSEWHEEL: {
+        // a turn of the wheel with the shift key down scrolls, and the shift key is no tap
+        system->mods_alone = 0u;
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // A notch is WHEEL_DELTA, positive away from the user, which scrolls up. A touchpad and a free wheel send
@@ -1093,6 +1175,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return 0;
     }
     case WM_MOUSEHWHEEL: {
+        system->mods_alone = 0u;
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // the sideways wheel, positive to the right; it turns no rows
@@ -1344,8 +1427,27 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
     return (void *)args->system_read->window;
 }
 
+// an input of a pad given to the window `context` as its other inputs go
+static void system_pad_input(void *context, const GuiInput *input)
+{
+    const GuiSystem *const system = (const GuiSystem *)context;
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+}
+
+int gui_system_pads(const GuiSystemPadsCfg *args)
+{
+    if (!args->on)
+    {
+        EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
+        return 0;
+    }
+    return EMBED_CALL(windows_pads_on, WindowsPadsCfg, .window = args->system->window, .each = system_pad_input,
+                      .context = args->system, .pads = args);
+}
+
 void gui_system_close(const GuiSystemCfg *args)
 {
+    EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
     EMBED_CALL(system_device_release, SystemWindowsCtx, .device = &args->system->device);
     // The owner of a modal window takes input again before the modal window goes. Thus the system gives it the focus
     if (args->system->modal_owner != NULL)
@@ -1621,8 +1723,9 @@ void gui_system_act(const GuiSystemCfg *args)
         const LONG_PTR kept =
             GetWindowLongPtrW(args->system->window, GWL_STYLE) & (LONG_PTR)(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
         const LONG_PTR style =
-            args->system->decorated ? (LONG_PTR)WS_OVERLAPPEDWINDOW
-                                    : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+            args->system->decorated
+                ? (LONG_PTR)WS_OVERLAPPEDWINDOW
+                : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
         SetWindowLongPtrW(args->system->window, GWL_STYLE, style | kept);
         SetWindowPos(args->system->window, NULL, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);

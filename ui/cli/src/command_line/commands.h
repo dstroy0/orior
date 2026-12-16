@@ -61,12 +61,14 @@ typedef struct
     unsigned int list;
     // The label of the words that the command asks for, and an example of them. Each is empty where it asks for none,
     // and NULL in a row that a part builds. Then the kind of code action that the command asks the language server
-    // for, as the protocol names it, empty where it asks for none. Last, the second keys that run it in the window. They
-    // are empty where it has none or the reader sets keys of their own, and NULL in a row that a part builds
+    // for, as the protocol names it, empty where it asks for none. Then the second keys that run it in the window. They
+    // are empty where it has none or the reader sets keys of their own, and NULL in a row that a part builds. Last,
+    // what the second keys need on top of `needs`, as `needs` names it, empty where they need no more
     const char *input;
     const char *hint;
     const char *action;
     const char *also;
+    const char *also_needs;
 } CliItem;
 
 // the menus open at once at max, and a pointer's rest on a row before its items open or a sibling's close. Also the
@@ -259,11 +261,15 @@ void cli_menus_row_move(const CliMenusCfg *args);
 int cli_menus_key(const CliMenusCfg *args);
 // the rest's end, taken where it came: 1 where a menu opened or closed (cli_commands.c)
 int cli_menus_rest(void);
-// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order (cli_commands.c)
+// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order. Each stroke of a
+// chord, after a space, names its own stroke (cli_commands.c)
 int cli_menus_keys_name(const CliMenusCfg *args);
 // the item of any menu whose keys are `name` and that the reader can choose, into `item`: 1, or 0 where none is
 // (cli_commands.c)
 int cli_menus_keyed(const CliMenusCfg *args);
+// whether the stroke `name` starts a chord of an item of any menu that the reader can choose, as Ctrl+K starts Ctrl+K V
+// (cli_commands.c)
+int cli_menus_chord_first(const CliMenusCfg *args);
 // the item of any menu whose command is `name`, into `item`: 1, or 0 where none is (cli_commands.c)
 int cli_menus_named(const CliMenusCfg *args);
 

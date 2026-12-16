@@ -30,6 +30,13 @@ typedef struct GuiCompositorSurfaceCfg GuiCompositorSurfaceCfg;
 typedef struct GuiCompositorLayerCfg GuiCompositorLayerCfg;
 typedef struct GuiCompositorFillCfg GuiCompositorFillCfg;
 typedef struct GuiCompositorPutCfg GuiCompositorPutCfg;
+typedef struct GuiCompositorRegionCfg GuiCompositorRegionCfg;
+typedef struct GuiCompositorBlendCfg GuiCompositorBlendCfg;
+typedef struct GuiCompositorLightsCfg GuiCompositorLightsCfg;
+typedef struct GuiCompositorLightRowCfg GuiCompositorLightRowCfg;
+typedef struct GuiCompositorNormalsCfg GuiCompositorNormalsCfg;
+typedef struct GuiCompositorBlurCfg GuiCompositorBlurCfg;
+typedef struct GuiCompositorShadowCfg GuiCompositorShadowCfg;
 typedef struct GuiCompositorReplayCfg GuiCompositorReplayCfg;
 typedef struct GuiCompositorDamageCfg GuiCompositorDamageCfg;
 typedef struct GuiCompositorComposeCfg GuiCompositorComposeCfg;
@@ -54,7 +61,9 @@ typedef struct GuiCompositorGlyphFindCfg GuiCompositorGlyphFindCfg;
 #define GUI_COMPOSITOR_TILE 64u
 #define GUI_COMPOSITOR_TILE_SHIFT 6u
 #define GUI_COMPOSITOR_SURFACES 4u
+#ifndef GUI_COMPOSITOR_IMAGES
 #define GUI_COMPOSITOR_IMAGES 32u
+#endif
 #define GUI_COMPOSITOR_FIXED_SHIFT 16
 #define GUI_COMPOSITOR_FIXED(pixels_) ((embed_i32)(pixels_) * (embed_i32)65536)
 #define GUI_COMPOSITOR_PIXEL(fixed_) ((fixed_) >> GUI_COMPOSITOR_FIXED_SHIFT)
@@ -62,10 +71,57 @@ typedef struct GuiCompositorGlyphFindCfg GuiCompositorGlyphFindCfg;
 _Static_assert((1u << GUI_COMPOSITOR_TILE_SHIFT) == GUI_COMPOSITOR_TILE, "the tile shift divides by the tile's side");
 
 // What a command draws. A fill is a rectangle in a color, with each edge pixel covered by the share that the
-// rectangle covers. An image goes with its top left at the place of the command
+// rectangle covers. An image goes with its top left at the place of the command. A region is a rectangle of an image,
+// tinted, turned over where its flip says, and blended by its mode
 #define GUI_COMPOSITOR_FILL 1u
 #define GUI_COMPOSITOR_IMAGE 2u
 #define GUI_COMPOSITOR_GLYPH_RUN 3u
+#define GUI_COMPOSITOR_REGION 4u
+
+// The blend modes of a region, as the runtimes of Spine blend an image. Each works on pixels multiplied by their alpha.
+// With s the source, d the target, and sa the alpha of the source, each of 255:
+//   - normal: s + d(1 - sa), on each channel.
+//   - additive: s + d, on each channel, at 255 at most.
+//   - multiply: s·d + d(1 - sa) on the colors, and sa + da(1 - sa) on the alpha.
+//   - screen: s + d(1 - s), on each channel.
+#define GUI_COMPOSITOR_NORMAL 0u
+#define GUI_COMPOSITOR_ADDITIVE 1u
+#define GUI_COMPOSITOR_MULTIPLY 2u
+#define GUI_COMPOSITOR_SCREEN 3u
+#define GUI_COMPOSITOR_MODES 4u
+
+// the bits of the flip of a region: the region turned over across, and turned over down
+#define GUI_COMPOSITOR_FLIP_ACROSS 1u
+#define GUI_COMPOSITOR_FLIP_DOWN 2u
+
+// The tint of a region that changes nothing: the light color opaque white, and no dark color. The two colors of a tint
+// are those of the two-color tint of Spine. With t a pixel of the image, the light color l and the dark color k:
+//   - the colors are (t.a - t)·k + t·l, of 255. The dark color tints the dark parts, and the light color the light.
+//   - the alpha is t.a·l.a, of 255.
+// The light color is BGRA multiplied by its alpha, and its alpha is the opacity of the region. The dark color is BGR
+// with no alpha, and the tint multiplies it by the alpha of the light color
+#define GUI_COMPOSITOR_LIGHT_NONE 0xffffffffu
+#define GUI_COMPOSITOR_DARK_NONE 0x00000000u
+
+// The most lights over a surface. The widest box of a blur, in pixels: three boxes of it blur by a sigma near 127
+#define GUI_COMPOSITOR_LIGHTS 4u
+#define GUI_COMPOSITOR_BOX_WIDEST 255u
+
+// A light over a surface. Its place across and down is in the pixels of the surface, and its height is in pixels above
+// the plane. Its color is BGR, and its strength scales the color, 1.0 for a full light
+typedef struct
+{
+    float x;
+    float y;
+    float z;
+    float strength;
+    embed_u32 color;
+} GuiCompositorLight;
+
+// A pixel of a normal map, as the tools of sprite art write it. Red is the way across, green is the way up the image,
+// and blue is the way out of the plane. Each byte is 128 plus 127 times its share of the unit length. The flat normal
+// points out of the plane
+#define GUI_COMPOSITOR_FLAT 0xff8080ffu
 
 // The places across a pixel where the atlas holds a glyph, a quarter of a pixel apart. The place is (x >> 14) & 3 of
 // its 16.16 x. Then come the contrast bands that lift the text of a run. Then come the most glyph ranges that a
@@ -80,9 +136,14 @@ _Static_assert((1u << GUI_COMPOSITOR_TILE_SHIFT) == GUI_COMPOSITOR_TILE, "the ti
 // data that a caller can write out and record again.
 //
 // It holds the type, and the color, BGRA multiplied by its alpha. It holds the place and the size in 16.16, for a run
-// the box that its glyphs cover. For an image it holds the handle of the image. For a run it holds the first of
-// its glyphs in the list of the layer, and how many glyphs it has. It holds the digest of the glyphs of a run, which
-// differs for a run with other glyphs. Last it holds the first and last tile that it covers across and down
+// the box that its glyphs cover. For an image or a region it holds the handle of the image. For a run it holds the
+// first of its glyphs in the list of the layer, and how many glyphs it has. It holds the digest of the glyphs of a run,
+// which differs for a run with other glyphs. Then it holds the first and last tile that it covers across and down.
+//
+// A region holds more. Its color is the light color of its tint, and `dark` is the dark color. It holds the top left
+// of its rectangle in the image, its blend mode, and its flip. Last it holds the handle of its normal map plus 1, or 0
+// where the lights of the surface do not light it. The normal map has the layout of the image. Each other command
+// holds 0 in those fields
 typedef struct
 {
     embed_u32 type;
@@ -98,8 +159,14 @@ typedef struct
     embed_u16 tile_top;
     embed_u16 tile_right;
     embed_u16 tile_bottom;
+    embed_u32 dark;
+    embed_u16 source_x;
+    embed_u16 source_y;
+    embed_u8 mode;
+    embed_u8 flip;
+    embed_u16 normals;
 } GuiCompositorCommand;
-_Static_assert(sizeof(GuiCompositorCommand) == 44u, "a command is 44 bytes on every target");
+_Static_assert(sizeof(GuiCompositorCommand) == 56u, "a command is 56 bytes on every target, with no padding");
 
 // A glyph of a run: its pen on the baseline in 16.16, and its entry in the atlas, baked at the place its x falls on
 typedef struct
@@ -198,7 +265,8 @@ typedef struct
 
 // A surface. It holds whether it is open, its size in pixels and in tiles, and the color under the backdrop. It holds
 // which layers keep their pixels, a bit for each, and the tiles that its clip ring marked, a bit for each. It holds its
-// clip ring and how many rectangles that holds, the words of a set of tile bits, and its layers
+// clip ring and how many rectangles that holds, the words of a set of tile bits, and its layers. Last it holds the
+// lights over it, how many, and the color of the light that falls on each pixel from no place
 typedef struct
 {
     int open;
@@ -213,6 +281,9 @@ typedef struct
     embed_u32 ring_count;
     embed_u32 words;
     GuiCompositorLayer layer[GUI_COMPOSITOR_LAYERS];
+    GuiCompositorLight light[GUI_COMPOSITOR_LIGHTS];
+    embed_u32 lights;
+    embed_u32 ambient;
 } GuiCompositorSurface;
 
 // An image a command puts: its pixels, BGRA multiplied by their alpha, row after row of its width
@@ -271,6 +342,37 @@ int gui_compositor_fill(const GuiCompositorFillCfg *args);
 // the image `image` recorded with its top left at x, y in 16.16, without its fraction. The result is 1, or 0 as for a
 // fill, or where the handle names no image
 int gui_compositor_put(const GuiCompositorPutCfg *args);
+// The rectangle of the image `image` from `source_x`, `source_y`, `width` by `height` pixels, recorded with its top
+// left at x, y in 16.16, without its fraction. It goes through the tint of `light` and `dark`, turns over as `flip`
+// says, and blends by `mode`. Where `lit` is 1, the lights of the surface light it through the image `normals`.
+//
+// The result is 1, or 0 as for a fill. It is 0 where the handle names no image. It is 0 where the rectangle passes the
+// image or a side of 65535. It is 0 for a mode or a flip past its table. It is 0 where a region is lit and `normals`
+// names no image of the size of `image`
+int gui_compositor_region(const GuiCompositorRegionCfg *args);
+// The lights over `surface` set to the `count` of `lights`, with the light `ambient` from no place. Each tile of each
+// lit region is dirty. The result is 1, or 0 where the count passes GUI_COMPOSITOR_LIGHTS or the surface is not open
+int gui_compositor_lights(const GuiCompositorLightsCfg *args);
+// `count` pixels lit in place: each color times the ambient light and the light that falls on its normal. Then each
+// light adds a glint where the normal mirrors it to the eye. A color stays at its alpha at most. The first pixel is at
+// x, y of the surface, the next pixels across. The call does four at a time in a vector where the target has one. The
+// scalar form does one at a time and gives the same pixels
+void gui_compositor_light_row(const GuiCompositorLightRowCfg *args);
+void gui_compositor_light_row_scalar(const GuiCompositorLightRowCfg *args);
+// The normal map of a field of heights, the alpha of `heights`. The slope of a pixel is half the step of the heights
+// on its two sides, times `depth`. A height past the field is 0
+void gui_compositor_normals(const GuiCompositorNormalsCfg *args);
+// The bytes of the work that a blur of `width` by `height` takes
+embed_u64 gui_compositor_blur_bytes(const GuiCompositorBlurCfg *args);
+// The pixels blurred in place by three boxes, near to a Gaussian of `sigma`. Where `apart` is 1, `sigma` blurs across
+// and `sigma_down` blurs down. The pixels past the edges are clear. The result is 1, or 0 where the work is short or a
+// box passes GUI_COMPOSITOR_BOX_WIDEST. A sigma below 0.5 changes nothing on its way.
+//
+// The call does each pixel in a vector where the target has one. The scalar form gives the same pixels
+int gui_compositor_blur(const GuiCompositorBlurCfg *args);
+int gui_compositor_blur_scalar(const GuiCompositorBlurCfg *args);
+// The shadow of `source` in `target`: `color` times the alpha of each pixel, then blurred as a blur of `sigma`
+int gui_compositor_shadow(const GuiCompositorShadowCfg *args);
 // a run of `count` glyphs recorded in `color`, with the pens and entries of its glyphs copied into the list of the
 // layer. The result is 1, or 0 where the layer does not record, its lists are full, or an entry is not in the atlas
 int gui_compositor_glyphs(const GuiCompositorGlyphsCfg *args);
@@ -298,6 +400,11 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args);
 // vector where the target has one. The scalar form does one at a time and gives the same pixels
 void gui_compositor_over(const GuiCompositorOverCfg *args);
 void gui_compositor_over_scalar(const GuiCompositorOverCfg *args);
+// `count` pixels of `source` through the tint of `light` and `dark`, then blended over `target` by `mode`. Each pixel
+// of both has its colors multiplied by its alpha. The call does four at a time in a vector where the target has one.
+// The scalar form does one at a time and gives the same pixels
+void gui_compositor_blend_row(const GuiCompositorBlendCfg *args);
+void gui_compositor_blend_row_scalar(const GuiCompositorBlendCfg *args);
 
 struct GuiCompositorInitCfg
 {
@@ -353,6 +460,94 @@ struct GuiCompositorPutCfg
     embed_i32 x;
     embed_i32 y;
     embed_u32 image;
+};
+
+struct GuiCompositorRegionCfg
+{
+    GuiCompositor *compositor;
+    embed_u32 surface;
+    embed_u32 layer;
+    embed_i32 x;
+    embed_i32 y;
+    embed_u32 image;
+    embed_u32 source_x;
+    embed_u32 source_y;
+    embed_u32 width;
+    embed_u32 height;
+    embed_u32 light;
+    embed_u32 dark;
+    embed_u32 mode;
+    embed_u32 flip;
+    int lit;
+    embed_u32 normals;
+};
+
+struct GuiCompositorLightsCfg
+{
+    GuiCompositor *compositor;
+    embed_u32 surface;
+    const GuiCompositorLight *lights;
+    embed_u32 count;
+    embed_u32 ambient;
+};
+
+struct GuiCompositorLightRowCfg
+{
+    embed_u32 *pixels;
+    const embed_u32 *normals;
+    embed_u32 count;
+    float x;
+    float y;
+    embed_u32 flip;
+    const GuiCompositorLight *lights;
+    embed_u32 light_count;
+    embed_u32 ambient;
+};
+
+struct GuiCompositorNormalsCfg
+{
+    embed_u32 *normals;
+    const embed_u32 *heights;
+    embed_u32 width;
+    embed_u32 height;
+    embed_u32 stride;
+    float depth;
+};
+
+struct GuiCompositorBlurCfg
+{
+    embed_u32 *pixels;
+    embed_u32 width;
+    embed_u32 height;
+    embed_u32 stride;
+    embed_u32 *work;
+    embed_u64 work_bytes;
+    float sigma;
+    float sigma_down;
+    embed_u32 apart;
+};
+
+struct GuiCompositorShadowCfg
+{
+    embed_u32 *target;
+    const embed_u32 *source;
+    embed_u32 width;
+    embed_u32 height;
+    embed_u32 stride;
+    embed_u32 *work;
+    embed_u64 work_bytes;
+    float sigma;
+    embed_u32 color;
+};
+
+struct GuiCompositorBlendCfg
+{
+    embed_u32 *target;
+    const embed_u32 *source;
+    embed_u32 count;
+    embed_u32 light;
+    embed_u32 dark;
+    embed_u32 mode;
 };
 
 struct GuiCompositorGlyphsCfg
@@ -464,15 +659,17 @@ typedef struct
     embed_u32 (*end)(const GuiCompositorLayerCfg *args);
     int (*fill)(const GuiCompositorFillCfg *args);
     int (*put)(const GuiCompositorPutCfg *args);
+    int (*region)(const GuiCompositorRegionCfg *args);
     int (*replay)(const GuiCompositorReplayCfg *args);
     int (*glyphs)(const GuiCompositorGlyphsCfg *args);
 } GuiCompositorRecordNs;
-EMBED_TABLE_LAYOUT(GuiCompositorRecordNs, begin, end, fill, put, replay, glyphs);
+EMBED_TABLE_LAYOUT(GuiCompositorRecordNs, begin, end, fill, put, region, replay, glyphs);
 EMBED_TABLE_STORAGE GuiCompositorRecordNs gui_compositor_record EMBED_UNUSED = {
     .begin = gui_compositor_record_begin,
     .end = gui_compositor_record_end,
     .fill = gui_compositor_fill,
     .put = gui_compositor_put,
+    .region = gui_compositor_region,
     .replay = gui_compositor_replay,
     .glyphs = gui_compositor_glyphs,
 };
@@ -494,11 +691,45 @@ typedef struct
 {
     void (*over)(const GuiCompositorOverCfg *args);
     void (*over_scalar)(const GuiCompositorOverCfg *args);
+    void (*row)(const GuiCompositorBlendCfg *args);
+    void (*row_scalar)(const GuiCompositorBlendCfg *args);
 } GuiCompositorBlendNs;
-EMBED_TABLE_LAYOUT(GuiCompositorBlendNs, over, over_scalar);
+EMBED_TABLE_LAYOUT(GuiCompositorBlendNs, over, over_scalar, row, row_scalar);
 EMBED_TABLE_STORAGE GuiCompositorBlendNs gui_compositor_blend EMBED_UNUSED = {
     .over = gui_compositor_over,
     .over_scalar = gui_compositor_over_scalar,
+    .row = gui_compositor_blend_row,
+    .row_scalar = gui_compositor_blend_row_scalar,
+};
+
+typedef struct
+{
+    int (*set)(const GuiCompositorLightsCfg *args);
+    void (*row)(const GuiCompositorLightRowCfg *args);
+    void (*row_scalar)(const GuiCompositorLightRowCfg *args);
+    void (*normals)(const GuiCompositorNormalsCfg *args);
+} GuiCompositorLightNs;
+EMBED_TABLE_LAYOUT(GuiCompositorLightNs, set, row, row_scalar, normals);
+EMBED_TABLE_STORAGE GuiCompositorLightNs gui_compositor_light EMBED_UNUSED = {
+    .set = gui_compositor_lights,
+    .row = gui_compositor_light_row,
+    .row_scalar = gui_compositor_light_row_scalar,
+    .normals = gui_compositor_normals,
+};
+
+typedef struct
+{
+    embed_u64 (*bytes)(const GuiCompositorBlurCfg *args);
+    int (*blur)(const GuiCompositorBlurCfg *args);
+    int (*blur_scalar)(const GuiCompositorBlurCfg *args);
+    int (*shadow)(const GuiCompositorShadowCfg *args);
+} GuiCompositorBlurNs;
+EMBED_TABLE_LAYOUT(GuiCompositorBlurNs, bytes, blur, blur_scalar, shadow);
+EMBED_TABLE_STORAGE GuiCompositorBlurNs gui_compositor_blur_table EMBED_UNUSED = {
+    .bytes = gui_compositor_blur_bytes,
+    .blur = gui_compositor_blur,
+    .blur_scalar = gui_compositor_blur_scalar,
+    .shadow = gui_compositor_shadow,
 };
 
 #endif

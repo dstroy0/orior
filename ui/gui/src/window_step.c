@@ -113,6 +113,40 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
+    // The first stroke of a chord waits for the next, as Ctrl+K of Ctrl+K V. The next stroke joins it after a space,
+    // and the two go on as one key. A chord that names no command does nothing. The last stroke types text only with no
+    // Ctrl and no Alt down. Only then does the window drop the text that comes after it
+    if ((cli_menus_levels() == 0u) && !args->on && (window->chord[0] != '\0'))
+    {
+        char joined[2u * GUI_WINDOW_CHORD];
+        VerbaLinea line = {joined, sizeof(joined), 0ULL};
+        mmgr_line_put(&line, window->chord);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_put(&line, name);
+        window->chord[0] = '\0';
+        window->chord_ended =
+            !cellul.has(&(CatenaFinitaCfg){
+                .src = name, .cap = GUI_WINDOW_CHORD, .other = "Mod+", .other_cap = sizeof("Mod+")}) &&
+            !cellul.has(
+                &(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_CHORD, .other = "Alt+", .other_cap = sizeof("Alt+")});
+        window->pending = 1;
+        if (mmgr_line_finish(&line) != 0ULL)
+        {
+            EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = joined, .keyed = args->keyed);
+        }
+        return;
+    }
+    // A key's name from the system fits the chord's bytes, and a longer name starts no chord. A tap of the shift key
+    // starts no chord: the quick open reads two taps at its own pace, in cli_quick_shift
+    if ((cli_menus_levels() == 0u) && !args->on &&
+        (cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_CHORD}) < GUI_WINDOW_CHORD) &&
+        !EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift") &&
+        cli_menus_chord_first(&(CliMenusCfg){.name = name}))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.src = name, .cap = sizeof(window->chord), .dst = window->chord});
+        window->pending = 1;
+        return;
+    }
     const int menu_key = (cli_menus_levels() == 0u) && !args->on &&
                          (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "ContextMenu") ||
                           EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift+F10"));
@@ -139,8 +173,8 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    // the panel gives a key that the catalog binds to its menu's command back as that command's ID, and the window runs
-    // it as it runs any command
+    // the panel gives a key that the catalog binds to its menu's command back as that command's ID. The window runs it
+    // as it runs any command
     const char *terminal_command = NULL;
     if ((cli_menus_levels() == 0u) && !args->on &&
         cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name, .command_out = &terminal_command}))
@@ -637,13 +671,16 @@ static void window_step_called(const GuiWindowCfg *args)
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // the definitions read again where the word under the cursor moved
     EMBED_CALL(window_definitions_follow, GuiWindowCtx, .window = window);
-    // The preview's rectangle laid out again where its mode moved, and the editor's size passed on. Its items step for
-    // the view displayed in it, and draw anew where they moved
+    // The preview's rectangle laid out again where its mode or its share moved, and the editor's size passed on. Its
+    // items step for the view displayed in it, and its rectangle draws anew where they moved
     {
         // a mode is one of three
         const int preview_mode = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms);
-        if (preview_mode != window->frame.preview_mode)
+        // a share is below a thousand
+        const int preview_share = (int)EMBED_CALL(cli_preview.share_get, CliPreviewCfg, .now_ms = now_ms);
+        if ((preview_mode != window->frame.preview_mode) || (preview_share != window->frame.preview_share))
         {
+            window->frame.preview_share = preview_share;
             EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &window->frame,
                        .displayed = preview_mode);
             if (window->stage != NULL)
@@ -654,11 +691,13 @@ static void window_step_called(const GuiWindowCfg *args)
             EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
             window->pending = 1;
         }
-        window->pending =
-            EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
+        // a step that moved the items draws the preview's rectangle alone, as a change of the frame
+        if (EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
                        .now_ms = now_ms, .width_px = window->frame.preview.width,
-                       .height_px = window->frame.preview.height, .scale = window->frame.scale) ||
-            window->pending;
+                       .height_px = window->frame.preview.height, .scale = window->frame.scale))
+        {
+            EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);
+        }
     }
     // The RAM readout reads the working set on every tick, and a change the readout shows, a tenth of a megabyte,
     // draws it. Nothing here sets a deadline, and an idle window draws no frame for it

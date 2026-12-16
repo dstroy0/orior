@@ -11,15 +11,21 @@
 #ifndef EXACT_COUNTS_H
 #define EXACT_COUNTS_H
 
-// The limbs of the largest number, 2^24 bits. A group's number is under K^n for n values over a span of K. A frame of
-// 770,000 values over a span of 2^20 stays under it. A product past it returns an error
-#define EXACT_COUNTS_LIMBS_MAX (1ULL << 19)
+// The limbs of the largest number, 2^26 bits. A group's number is under K^n for n values over a span of K. A frame of
+// 770,000 values over a span of 2^20 stays under it. One binary context of a series stays under it too. By Laplace's
+// rule n decisions cost under n + 26 bits, and a knee test series holds under 2^25 values. A product past it returns
+// an error
+#define EXACT_COUNTS_LIMBS_MAX (1ULL << 21)
 
-// the product tree's levels, past the 2^24 / 62 leaves of the widest product
+// the product tree's levels, past the 2^26 / 62 leaves of the widest product
 #define EXACT_COUNTS_LEVELS 48u
 
-// The largest total that a count takes: the sieve of the primes runs to it
+// The largest total that a frame's count takes
 #define EXACT_COUNTS_TOTAL_MAX (1ULL << 22)
+
+// The largest total that the sieve of the primes runs to: a series' decisions in one context. Each exponent of a total
+// below it stays under 2^32
+#define EXACT_COUNTS_SIEVE_MAX (1ULL << 25)
 
 // The span of the values in one group, from its least to its greatest
 #define EXACT_COUNTS_SPAN_MAX (1ULL << 20)
@@ -35,7 +41,7 @@ typedef struct
     unsigned long long count_bits;
 } ExactCountsBound;
 
-// The state for totals up to `total_max`, at most EXACT_COUNTS_TOTAL_MAX. NULL where the pool cannot hold it
+// The state for totals up to `total_max`, at most EXACT_COUNTS_SIEVE_MAX. NULL where the pool cannot hold it
 ExactCountsCtx *exact_counts_open(unsigned long long total_max);
 
 void exact_counts_close(ExactCountsCtx *counts);
@@ -45,6 +51,13 @@ void exact_counts_close(ExactCountsCtx *counts);
 // total, the total passes the sieve, or an exact operation does not fit
 int exact_counts_multinomial_bits(ExactCountsCtx *counts, unsigned long long total, const unsigned long long *parts,
                                   unsigned long long count, unsigned long long *bits);
+
+// ceil(log2(prod over c of (n_c + 1)! / (k_c! (n_c - k_c)!))) into `bits`, for `contexts` binary contexts of n_c
+// `decisions` and k_c `ones`. Each factor is the code of its context's decisions by Laplace's rule, which counts as it
+// goes and so needs no sizes. 1, or 0 where a k passes its n, an n + 1 passes the sieve, or an exact operation does
+// not fit
+int exact_counts_laplace_bits(ExactCountsCtx *counts, const unsigned long long *decisions,
+                              const unsigned long long *ones, unsigned long long contexts, unsigned long long *bits);
 
 // Adds one group's two counts into `bound`. The group is values[index[i]] for i below n, or values[i] where `index` is
 // NULL. 1, or 0 where its span passes EXACT_COUNTS_SPAN_MAX or a count fails

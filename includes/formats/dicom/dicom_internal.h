@@ -20,6 +20,12 @@
 #define DICOM_ITEM_END 0xE00Du
 #define DICOM_SEQUENCE_END 0xE0DDu
 
+// what a leaf's pixel_stored says. Its pixels go in the gap of its side bytes, or the side bytes keep the member
+// whole. Else the side bytes keep the recipe of its lossless JPEG frame (dicom_write.c), and the pixels give the frame
+#define DICOM_STORED_PIXELS 0ULL
+#define DICOM_STORED_WHOLE 1ULL
+#define DICOM_STORED_LJPEG 2ULL
+
 typedef struct
 {
     unsigned char *member;
@@ -48,6 +54,19 @@ typedef struct
     DicomDecimal key;
     const unsigned char *sop;
     unsigned long long sop_length;
+    // an encapsulated member (PS3.5 A.4) of one lossless JPEG frame. Its fragments' values, with the item headers
+    // between them, run from `stream_at` to `stream_end`. The read keeps the frame's recipe (ljpeg_record)
+    unsigned int encapsulated;
+    unsigned int frames_other;
+    // the end of an encapsulated pixel data element of a defined length. Some writers give it one in place of the
+    // undefined length and sequence delimiter of PS3.5 A.4. 0 where the element states no length
+    unsigned long long pixel_end;
+    unsigned long long stream_at;
+    unsigned long long stream_end;
+    unsigned long long stream_bytes;
+    unsigned char *recipe;
+    unsigned long long recipe_bytes;
+    unsigned int stream_sample_bytes;
 } DicomSlice;
 
 typedef struct
@@ -103,6 +122,13 @@ int dicom_slice_key(const DicomDecimal *orientation, DicomSlice *slice, EngineEr
 // the slice's member parsed: its pixels' place and bytes, and the words of its image. The read and the rebuild of a
 // member (dicom_write.c) both parse it, and so they find its pixels in one place
 int dicom_parse(DicomSlice *slice, EngineError *error);
+
+// the items of an encapsulated member's pixel data (PS3.5 A.4): the offset table, then one or more fragments, then the
+// sequence delimiter. Sets the slice's stream_at, stream_end and stream_bytes
+int dicom_fragments(DicomSlice *slice, EngineError *error);
+
+// the fragments' values of an encapsulated member side by side in `out`, which holds stream_bytes
+void dicom_fragments_joined(const DicomSlice *slice, unsigned char *out);
 
 int dicom_order_slices(const void *left, const void *right);
 

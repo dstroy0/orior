@@ -178,7 +178,7 @@ static void view_pair_job(const CliServersJobCfg *args)
         return;
     }
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_pair_ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)landed;
     embed_word seen = 0u;
@@ -187,7 +187,7 @@ static void view_pair_job(const CliServersJobCfg *args)
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_pair_room);
-        if (cli_ticket_room(&s_pair_ring, ticket) &&
+        if (ticket_order_room(&s_pair_ring, ticket) &&
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_pair_turnstiles, address,
                        &s_pair_ring, stamp, &seen))
         {
@@ -216,7 +216,7 @@ void view_pair_answers_taken(void)
     // Explicit cast carries the ring's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_pair_ring;
     embed_word stamp = 0u;
-    while (cli_ticket_pushed(&s_pair_ring, s_pair_taken, &stamp))
+    while (ticket_order_pushed(&s_pair_ring, s_pair_taken, &stamp))
     {
         void *job = NULL;
         embed_u64 seen = 0u;
@@ -505,8 +505,8 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
     }
 }
 
-// find's state put in the frame: its query as UTF-8, `count` bytes at max, its replace text, `bytes` bytes at max, its
-// choices, and its matches on the frame's rows
+// find's state put in the frame: its query as UTF-8, `count` bytes at max, and its replace text, `bytes` bytes at
+// max. Then its choices, and its matches on the frame's rows
 EMBED_INLINE void view_frame_find(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;
@@ -729,7 +729,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     }
     // The row numbers and texts that the folds and a paged text's lines read through, and the folds seen, while the
     // frame takes its layout. They lie in a cell of the temporary tier, given back before the frame goes out. There
-    // are the rows, and the sticky rows after them
+    // are the rows, and the sticky rows after them.
     // Where the view wraps its lines, each row's start, the cells before it and its end come after those
     const unsigned long long capacity = rows + CLI_VIEW_STICKY_MAX;
     const int wrapping = EMBED_CALL(view_wrapping, ViewCtx, .view_read = view);
@@ -775,7 +775,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     const unsigned long long query_bytes = view->find_open ? ((3ULL * view->find_length) + 1ULL) : 1ULL;
     const unsigned long long replace_bytes =
         (view->find_open && view->replace_open) ? ((3ULL * view->replace_length) + 1ULL) : 1ULL;
-    // a wrapped row holds its line through its own last unit, and the units of the rows on display add up
+    // a wrapped row holds its line through its own last unit, and the rows on display hold the sum of their units
     unsigned long long held = displayed.count * reach;
     if (wrapping)
     {

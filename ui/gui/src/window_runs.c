@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks and the print.
-// Also the line history, the workspace's folders, the clone of a repository, the trust and the jobs.
+// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
+// the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
+// jobs.
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
@@ -772,10 +774,11 @@ EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
 }
 
 // The session that the JSON object `value` starts. The session stops at the tree's breakpoints and the Debug pane's
-// exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows. The session's
-// number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session did not start.
-// The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for Restart, except
-// where `on` says that the session attaches below one that the reader began
+// exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows.
+//
+// The session's number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session
+// did not start. The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for
+// Restart, except where `on` says that the session attaches below one that the reader began
 int window_debug_begin(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1442,6 +1445,56 @@ int window_print_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// Export as PDF for the displayed TeX file. Its PDF goes beside it, with .pdf in place of the file's ending, and a
+// notice tells where the PDF went or why it failed. 1 where `name` is the command
+int window_export_run(const GuiWindowCtx *args)
+{
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "export-as-pdf"))
+    {
+        return 0;
+    }
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
+                                     .value_out = path, .row_out = &row))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
+        return 1;
+    }
+    // the file's ending starts at the last dot after the last slash, and a name with no dot keeps all of it
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '/'});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '.'});
+    const size_t stem = ((dot != NULL) && ((slash == NULL) || (dot > slash)))
+                            ? (size_t)(dot - path)
+                            : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
+    char whole[CLI_PATH_MAX_LEN];
+    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
+    mmgr_line_put(&pdf, (cli_command_line_root() != NULL) ? cli_command_line_root() : "");
+    mmgr_line_ch(&pdf, '/');
+    (void)mmgr_line_put_n(&pdf, path, stem);
+    mmgr_line_put(&pdf, ".pdf");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int written = 0;
+    if (mmgr_line_finish(&pdf) == 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-write",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
+    }
+    else
+    {
+        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .title = path,
+                             .err_msg = &err_msg);
+    }
+    (void)mmgr_line_finish(&err_msg);
+    cli_notice_post(&(CliNoticesCfg){.text = written ? whole : why, .failed = !written});
+    return 1;
+}
+
 // whether `name` is a command that the quick open reads, each with the box it opens
 int window_quick_is(const GuiWindowCtx *args)
 {
@@ -1839,14 +1892,14 @@ static void window_end_pushed(void *record)
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
         // A clone and a picker each push one record and start no other until the step takes it. Thus two records
         // wait at most, and the ring's four places always hold room
-        if (cli_ticket_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+        if (ticket_order_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, // GCOVR_EXCL_LINE
                    .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)record;
     embed_u64 found = 0u;
@@ -1865,7 +1918,7 @@ static void window_end_pushed(void *record)
 static void *window_end_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
         return NULL;
     }

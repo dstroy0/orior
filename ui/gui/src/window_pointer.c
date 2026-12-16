@@ -811,10 +811,25 @@ int window_terminal_grip(const GuiWindowCtx *args)
                       .x = args->x, .y = args->y);
 }
 
+// Return 1 if the pixel at x, y is on the left edge of the preview beside the text, which drags its width. The edge is
+// the preview's left line and the grip's reach on each side of it.
+int window_preview_grip(const GuiWindowCtx *args)
+{
+    const GuiFrame *const frame = &args->window_read->frame;
+    const int reach =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREVIEW_GRIP, .scale = frame->scale);
+    return (frame->preview_mode == GUI_FRAME_PREVIEW_BESIDE) &&
+           !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame->preview) &&
+           EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                      .rect = (GuiRect){frame->preview.x - reach, frame->preview.y, 2 * reach, frame->preview.height},
+                      .x = args->x, .y = args->y);
+}
+
 // The pointer's shape on the main window at x, y. The compass while the autoscroll runs, and the shape of the
 // border, a corner or a control where the pixel is on one. Then a drag's own shape. The arrow left and right shows
 // while a drag moves a table's column line, and the beam while a drag moves the editor's choice. Else it is the text
-// beam where a press puts the caret, and the arrow up and down on the terminal's top edge. It is the hand on a part a
+// beam where a press puts the caret, the arrow up and down on the terminal's top edge, and the arrow left and right on
+// the preview's left edge. It is the hand on a part a
 // press acts on, and elsewhere the arrow, with the hourglass while the busy circle shows
 EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
 {
@@ -843,6 +858,11 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
         EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
     {
         return GUI_POINTER_RESIZE_NS;
+    }
+    if (window->preview_gripped ||
+        EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
+    {
+        return GUI_POINTER_RESIZE_EW;
     }
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);

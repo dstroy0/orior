@@ -86,3 +86,29 @@ void test_an_accented_character_has_an_outline(void)
     outlined(EMBED_CALL(font_character.glyph, FontCfg, .font = &s_font, .character = 0xE9u));
     TEST_ASSERT_GREATER_THAN_UINT(0u, s_contours.contours);
 }
+
+// the math font of the preview, read by the same reader, has its letters, its alphabets and its symbols
+void test_the_math_font_reads_with_each_alphabet_and_symbol_drawn(void)
+{
+    char tree[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = tree));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .err_msg = &err_msg,
+               .relative = "ui/fonts/orior_math.ttf", .joined = path);
+    const unsigned long long size = qry_member_file_read(path, s_bytes, sizeof(s_bytes));
+    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
+                                .ranges = s_ranges));
+    TEST_ASSERT_EQUAL_FLOAT(1000.0f, s_font.units);
+    static const unsigned int characters[6] = {0x41u, 0x1D434u, 0x210Eu, 0x3B1u, 0x2207u, 0x222Bu};
+    for (unsigned int at = 0u; at < 6u; at++)
+    {
+        const unsigned int glyph =
+            EMBED_CALL(font_character.glyph, FontCfg, .font = &s_font, .character = characters[at]);
+        TEST_ASSERT_GREATER_THAN_UINT(0u, glyph);
+        outlined(glyph);
+        TEST_ASSERT_GREATER_THAN_UINT(0u, s_contours.contours);
+    }
+}

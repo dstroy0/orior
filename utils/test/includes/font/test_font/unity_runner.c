@@ -13,6 +13,7 @@ extern void test_the_system_font_has_a_glyph_for_h(void);
 extern void test_the_system_font_is_monospace(void);
 extern void test_a_character_the_font_lacks_has_no_glyph(void);
 extern void test_an_accented_character_has_an_outline(void);
+extern void test_the_math_font_reads_with_each_alphabet_and_symbol_drawn(void);
 
 
 /*=======Mock Management=====*/
@@ -90,6 +91,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_accented_character_has_an_outline");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_math_font_reads_with_each_alphabet_and_symbol_drawn");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -100,6 +103,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_system_font_is_monospace, "test_the_system_font_is_monospace", 67);
   run_test(test_a_character_the_font_lacks_has_no_glyph, "test_a_character_the_font_lacks_has_no_glyph", 77);
   run_test(test_an_accented_character_has_an_outline, "test_an_accented_character_has_an_outline", 83);
+  run_test(test_the_math_font_reads_with_each_alphabet_and_symbol_drawn, "test_the_math_font_reads_with_each_alphabet_and_symbol_drawn", 91);
 
   return UNITY_END();
 }

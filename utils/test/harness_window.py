@@ -230,7 +230,7 @@ def cmd_keys(a):
     if not found:
         return 1
     process_id, handle, _ = found
-    if not win.keys_sent(handle, a.names):
+    if not win.keys_sent(handle, a.names, a.repeats):
         print("window %d could not be brought to the front; nothing sent" % process_id)
         return 1
     print("window %d sent %d keys" % (process_id, len(a.names)))
@@ -382,7 +382,7 @@ def cmd_click(a):
     process_id, handle, _ = found
     moved =[(a.to[0], a.to[1])] if a.to else []
     for _ in range(a.count):
-        win.pointer_sent(handle, a.x, a.y, True, True, moved, a.button)
+        win.pointer_sent(handle, a.x, a.y, True, True, moved, a.button, a.hold)
     print("window %d pressed the %s button %d times at %d,%d%s" % (process_id, a.button, a.count, a.x, a.y,
                                                                    (" to %d,%d" % tuple(a.to)) if a.to else ""))
     return 0
@@ -1683,6 +1683,7 @@ def register(sub):
     p = window.add_parser("keys", help="keys pressed in the window as the keyboard presses them, each named as the editor names a key")
     p.add_argument("names", nargs="+",
                    help="the keys in order: Right, Mod+Shift+Z, Alt+F4, Numpad7, 0x5B, or one character; window keymap lists them")
+    p.add_argument("--repeats", type=int, default=0, help="the times the system repeats each key while it is held down, before it goes up")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.add_argument("--title", default="", help="another window of the process by its title, as Preferences")
     p.set_defaults(fn=cmd_keys)
@@ -1735,6 +1736,7 @@ def register(sub):
     p.add_argument("--to", type=int, nargs=2, metavar=("X", "Y"), help="where the press is dragged to before the release")
     p.add_argument("--count", type=int, default=1, help="how many presses in a row, two for a word, three for a line")
     p.add_argument("--button", choices=("left", "right", "middle"), default="left", help="the button pressed")
+    p.add_argument("--hold", nargs="+", default=(), choices=("Shift", "Mod", "Ctrl", "Alt"), help="the modifiers held down through the click, as Shift for a click that extends a selection")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.add_argument("--title", default="", help="another window of the process by its title, as Preferences")
     p.set_defaults(fn=cmd_click)

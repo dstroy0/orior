@@ -7,8 +7,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
-static int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned long long pages,
-                       unsigned int pages_known, TiffLayout *layout)
+int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned long long pages,
+                unsigned int pages_known, TiffLayout *layout)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = sizeof(*layout), .val = 0);
     if (file->reason != NULL)
@@ -40,7 +40,7 @@ static int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, u
     return file->reason == NULL;
 }
 
-static void tiff_extent(const TiffPage *page, const TiffLayout *layout, EngineArrayExtent *extent)
+void tiff_extent(const TiffPage *page, const TiffLayout *layout, EngineArrayExtent *extent)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = extent, .bytes = sizeof(*extent), .val = 0);
     for (unsigned int axis = 0u; axis < layout->leading; axis += 1u)
@@ -68,7 +68,7 @@ static int tiff_extent_equal(const EngineArrayExtent *expected, const EngineArra
     return equal;
 }
 
-static void tiff_report(const TiffFile *file)
+void tiff_report(const TiffFile *file)
 {
     EngineNote engine_note;
     engine_note_begun(&engine_note);
@@ -122,17 +122,16 @@ long tiff_describe(const EngineDescribeRequest *request)
     return 0L;
 }
 
-static int tiff_read_planes(TiffFile *file, const EngineArrayRead *request, const TiffPage *first,
-                            const TiffLayout *layout, TiffScratch *scratch, TiffChain *chain)
+int tiff_plane_chain(TiffFile *file, const TiffPage *first_page, const TiffLayout *layout, unsigned long long end,
+                     TiffChain *chain)
 {
-    unsigned long long inner = 1ULL;
-    unsigned long long top = (request->end - 1ULL) * layout->stride[0u];
+    // the last page the planes take, at the top of each leading axis below `end` on the first
+    unsigned long long top = (layout->leading == 0u) ? 0ULL : ((end - 1ULL) * layout->stride[0u]);
     for (unsigned int axis = 1u; axis < layout->leading; axis += 1u)
     {
-        inner *= layout->extent[axis];
         top += (layout->extent[axis] - 1ULL) * layout->stride[axis];
     }
-    unsigned long long next = first->next;
+    unsigned long long next = first_page->next;
     tiff_chain_add(file, chain, file->first_ifd);
     while ((file->reason == NULL) && (chain->count <= top))
     {
@@ -143,37 +142,76 @@ static int tiff_read_planes(TiffFile *file, const EngineArrayRead *request, cons
         tiff_chain_add(file, chain, next);
         tiff_ifd_next(file, next, &next);
     }
-    const unsigned long long plane_first = request->first * inner;
-    const unsigned long long plane_end = request->end * inner;
+    return file->reason == NULL;
+}
+
+unsigned long long tiff_plane_page(const TiffLayout *layout, unsigned long long plane)
+{
+    unsigned long long remainder = plane;
+    unsigned long long page_index = 0ULL;
+    for (unsigned int axis = layout->leading; axis > 0u; axis -= 1u)
+    {
+        page_index += (remainder % layout->extent[axis - 1u]) * layout->stride[axis - 1u];
+        remainder /= layout->extent[axis - 1u];
+    }
+    return page_index;
+}
+
+int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *layout, TiffScratch *scratch,
+                unsigned long long first, unsigned long long end, unsigned char *out, const unsigned char *in)
+{
+    if ((file->reason != NULL) || (first >= end))
+    {
+        return file->reason == NULL;
+    }
+    if (layout->leading == 0u)
+    {
+        return tiff_page_rows(file, first_page, scratch, first, end, out, in);
+    }
+    TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long inner = 1ULL;
+    for (unsigned int axis = 1u; axis < layout->leading; axis += 1u)
+    {
+        inner *= layout->extent[axis];
+    }
+    const unsigned long long plane_first = first * inner;
+    const unsigned long long plane_end = end * inner;
+    tiff_plane_chain(file, first_page, layout, end, &chain);
     for (unsigned long long plane = plane_first; (file->reason == NULL) && (plane < plane_end); plane += 1ULL)
     {
-        unsigned long long remainder = plane;
-        unsigned long long page_index = 0ULL;
-        for (unsigned int axis = layout->leading; axis > 0u; axis -= 1u)
-        {
-            page_index += (remainder % layout->extent[axis - 1u]) * layout->stride[axis - 1u];
-            remainder /= layout->extent[axis - 1u];
-        }
         TiffPage page;
-        tiff_page(file, chain->offsets[page_index], &page);
-        if ((file->reason == NULL) && !tiff_page_same(first, &page))
+        tiff_page(file, chain.offsets[tiff_plane_page(layout, plane)], &page);
+        if ((file->reason == NULL) && !tiff_page_same(first_page, &page))
         {
-            return tiff_fail(file, "the pages differ in width, height or sample type");
+            tiff_fail(file, "the pages differ in width, height or sample type");
+            break;
         }
-        tiff_page_rows(file, &page, scratch, 0ULL, page.height,
-                       &request->out[(plane - plane_first) * first->page_bytes]);
+        const unsigned long long at = (plane - plane_first) * first_page->page_bytes;
+        tiff_page_rows(file, &page, scratch, 0ULL, page.height, (out != NULL) ? &out[at] : NULL,
+                       (in != NULL) ? &in[at] : NULL);
     }
+    platform_cell_released(chain.offsets, platform_place_g_program_owner);
     return file->reason == NULL;
+}
+
+const char *tiff_leaf_name(const char *path)
+{
+    const char *name = path;
+    for (const char *at = path; *at != '\0'; at += 1)
+    {
+        name = ((*at == '/') || (*at == '\\')) ? (at + 1) : name;
+    }
+    return name;
 }
 
 long long tiff_read(const EngineArrayRead *request)
 {
     TiffFile file;
-    TiffScratch scratch = {NULL, 0ULL, NULL, 0ULL};
-    TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
+    TiffScratch scratch;
     TiffPage first;
     TiffLayout layout;
     EngineArrayExtent expected;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
     const EngineArrayExtent *const given = request->extent;
     unsigned long long total = 0ULL;
     tiff_open(&file, request->path, request->member, request->tools);
@@ -201,18 +239,25 @@ long long tiff_read(const EngineArrayRead *request)
     {
         tiff_fail(&file, "the output buffer is smaller than the range");
     }
+    // The side bytes hold the file less every chunk of the array. A read that fills them thus takes the whole array.
+    // Only uncompressed and lossless JPEG chunks come back from their samples. A file of other chunks keeps no side
+    // bytes, and its crystal no bridge
+    const unsigned int whole = (request->first == 0ULL) && (request->end == expected.sizes[0u]);
     const unsigned int writing = (file.reason == NULL);
-    if (writing && (layout.leading == 0u))
+    scratch.record = (request->side != NULL) && whole && ((first.compression == 1ULL) || (first.compression == 7ULL));
+    if (request->side != NULL)
     {
-        tiff_page_rows(&file, &first, &scratch, request->first, request->end, request->out);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = request->side, .bytes = sizeof(*request->side), .val = 0);
     }
-    else if (writing && (request->end > request->first))
+    if (writing)
     {
-        tiff_read_planes(&file, request, &first, &layout, &scratch, &chain);
+        tiff_planes(&file, &first, &layout, &scratch, request->first, request->end, request->out, NULL);
     }
-    platform_cell_released(scratch.packed, platform_place_g_program_owner);
-    platform_cell_released(scratch.chunk, platform_place_g_program_owner);
-    platform_cell_released(chain.offsets, platform_place_g_program_owner);
+    if ((file.reason == NULL) && (scratch.record != 0u))
+    {
+        tiff_side_fill(&file, &scratch, tiff_leaf_name(request->path), NULL, 0ULL, request->side);
+    }
+    tiff_scratch_release(&scratch);
     if (file.reason != NULL)
     {
         if (writing && (total > 0ULL))

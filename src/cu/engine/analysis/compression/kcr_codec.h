@@ -20,12 +20,17 @@ extern "C"
     // The adaptive binary range coder. A probability is two estimates of the chance of a 0, in 1/65536, one fast and
     // one slow, and the coder reads their mean. `seen` counts the decisions that the probability took, to a cap. Each
     // estimate moves by 1/(seen + 2) until that is slower than its own rate. Thus a new context learns from its first
-    // decisions
+    // decisions.
+    //
+    // Each estimate stays from 1 to 65535. It starts at 32768. A step moves it by less than its whole gap to 0 or to
+    // 65536. It moves by the gap's floor over 2 or more, or by the gap shifted right by the rate. `seen` stops at 128.
+    // Thus 16 bits hold each estimate and 8 bits the count. The coder reads the tables at each decision. At this size
+    // they take half the cache
     typedef struct
     {
-        unsigned int fast;
-        unsigned int slow;
-        unsigned int seen;
+        unsigned short fast;
+        unsigned short slow;
+        unsigned char seen;
     } KcrProb;
 
 #define KCR_ROLE_ENCODE 0u
@@ -81,8 +86,12 @@ extern "C"
         unsigned int mix;
     } KcrModel;
 
+// the bit lengths of a parent that the walk tells apart. The last one takes every length past it
+#define KCR_PARENT_LENGTHS 16u
+
     // The contexts of one value: the first token model's class and bucket, the second and third models' contexts, and
-    // the sign's
+    // the sign's. `parent` is the bit length of the coefficient's parent on the floor above, capped, and 0 where it has
+    // none. The coder reads no parent. A count over the walk weighs it as a context before a model takes it
     typedef struct
     {
         unsigned int class_at;
@@ -90,6 +99,7 @@ extern "C"
         unsigned int second;
         unsigned int third;
         unsigned int sign;
+        unsigned int parent;
     } KcrContexts;
 
     // Sets each probability and weight to its start. With `mix` 0 the first model alone codes each token decision:

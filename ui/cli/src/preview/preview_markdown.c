@@ -40,11 +40,10 @@
 #define MARKDOWN_DISC 6
 #define MARKDOWN_COLUMNS 64u
 // the max bytes of a word set out at once, the max containers one inside another, and a tab's stop in cells. Also the
-// code face's advance in thousandths of an em, the mark that a run of code carries among its flags, and no place
+// mark that a run of code carries among its flags, and no place
 #define MARKDOWN_WORD 512u
 #define MARKDOWN_DEPTH 16u
 #define MARKDOWN_TAB 4u
-#define MARKDOWN_CODE_ADVANCE 600u
 #define MARKDOWN_CODE_FLAG 32u
 #define MARKDOWN_NONE_AT 0xffffffffu
 
@@ -52,7 +51,7 @@
 static const unsigned int s_heading_size[6] = {26u, 21u, 18u, 16u, 14u, 13u};
 
 // the interface face's advance of each printable ASCII character from the space on, in thousandths of an em
-static const unsigned short s_advance[95] = {
+const unsigned short g_cli_preview_advance[95] = {
     274u, 270u, 380u, 600u, 560u, 840u, 820u, 220u, 300u, 300u, 440u, 680u, 220u, 400u, 260u, 400u, 560u, 560u, 560u,
     560u, 560u, 560u, 560u, 560u, 560u, 560u, 260u, 260u, 680u, 680u, 680u, 450u, 960u, 660u, 590u, 640u, 740u, 520u,
     500u, 720u, 750u, 280u, 380u, 600u, 480u, 920u, 780u, 790u, 570u, 790u, 610u, 550u, 550u, 730u, 650u, 980u, 620u,
@@ -281,7 +280,7 @@ EMBED_INLINE unsigned int advance_of(const MarkdownCtx *args)
     const unsigned char character = args->character;
     if (character >= 0x80u)
     {
-        return (character >= 0xC0u) ? MARKDOWN_CODE_ADVANCE : 0u;
+        return (character >= 0xC0u) ? CLI_PREVIEW_CODE_ADVANCE : 0u;
     }
     if (character < 32u)
     {
@@ -289,9 +288,9 @@ EMBED_INLINE unsigned int advance_of(const MarkdownCtx *args)
     }
     if ((args->flags & MARKDOWN_CODE_FLAG) != 0u)
     {
-        return MARKDOWN_CODE_ADVANCE;
+        return CLI_PREVIEW_CODE_ADVANCE;
     }
-    const unsigned int plain = s_advance[character - 32u];
+    const unsigned int plain = g_cli_preview_advance[character - 32u];
     if ((args->flags & CLI_PREVIEW_BOLD) != 0u)
     {
         return (plain * 106u) / 100u;
@@ -1139,7 +1138,7 @@ EMBED_INLINE void code_line_put(const MarkdownCtx *args)
 {
     const char *const text = args->text;
     const unsigned long long fit = ((unsigned long long)((args->width > 0) ? args->width : 0) * 1000ULL) /
-                                   ((unsigned long long)MARKDOWN_CODE_ADVANCE * MARKDOWN_CODE);
+                                   ((unsigned long long)CLI_PREVIEW_CODE_ADVANCE * MARKDOWN_CODE);
     const unsigned int start = args->items->text_bytes;
     unsigned int columns = 0u;
     for (unsigned int at = args->from; at < args->slice->to; at += 1u)
@@ -1176,7 +1175,7 @@ EMBED_INLINE void code_line_put(const MarkdownCtx *args)
                          &(CliPreviewItem){.type = CLI_PREVIEW_ITEM_TEXT,
                                            .x = args->x,
                                            .y = *args->y,
-                                           .width = (int)((columns * MARKDOWN_CODE_ADVANCE * MARKDOWN_CODE) / 1000u),
+                                           .width = (int)((columns * CLI_PREVIEW_CODE_ADVANCE * MARKDOWN_CODE) / 1000u),
                                            .height = MARKDOWN_CODE_LINE,
                                            .text = start,
                                            .length = length,

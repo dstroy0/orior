@@ -1,19 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// system_test.c: the system body's check, on Windows: a window opened and the messages a check posts to its queue
-// passed on as the window's events, a key with the modifiers posted before it named as the page's editor names it, a
-// character posted typed as text and a key pressed with control typing none, Alt+F4 the system's close and no key, the
-// pointer's press and release at their pixel, and the wheel; on another system the check has no window to open and
-// checks nothing
+// system_test.c: the check of the system body on Windows and on X11. On Windows the check opens a window and posts
+// messages to its queue. The window gives them on as its events. A key with the modifiers before it gets the name that
+// the editor of the page gives it. A character comes as text, and a key with the control key down types no text. Alt+F4
+// closes the window as the system closes it, and comes as no key.
+//
+// The press and the release of the pointer come at their pixel, and the wheel turns.
+//
+// On X11 the check opens a window and sends key events to it from a connection of its own. A key that stays down comes
+// as its press and as presses with their repeat, and its release comes by its bare name. With no display, and on
+// macOS, the check has no window to open, and checks nothing
+#include "../../../../../includes/window/system.h"
 #include "../../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../../ui/gui/src/system.h"
 #include "../cli/cli_check.h"
 
-#if defined(_WIN32)
-#define UNICODE
-#include <windows.h>
-
-// what the window was passed: the keys, the texts and the pointer's events, each the last and how many
+#if defined(_WIN32) || defined(__linux__)
+// what the window gave on: the keys, the texts and the pointer's events, each the last and how many
 typedef struct
 {
     unsigned int keys;
@@ -33,6 +35,11 @@ typedef struct
     unsigned int sized;
     unsigned int motions;
     unsigned int closings;
+    unsigned int presses;
+    unsigned int repeats;
+    unsigned int releases;
+    char pressed[32];
+    char released[32];
 } Transferred;
 
 static void transferred_sized(const GuiEachWidthHeightScaleCfg *args)
@@ -51,6 +58,21 @@ static void transferred_input(const GuiEachInputCfg *args)
     {
         transferred->keys += 1u;
         VerbaLinea line = {transferred->key, sizeof(transferred->key), 0ULL};
+        mmgr_line_put(&line, args->input->name);
+        (void)mmgr_line_finish(&line);
+    }
+    else if (args->input->type == GUI_INPUT_KEY_PRESSED)
+    {
+        transferred->presses += 1u;
+        transferred->repeats += args->input->repeat;
+        VerbaLinea line = {transferred->pressed, sizeof(transferred->pressed), 0ULL};
+        mmgr_line_put(&line, args->input->name);
+        (void)mmgr_line_finish(&line);
+    }
+    else if (args->input->type == GUI_INPUT_KEY_RELEASED)
+    {
+        transferred->releases += 1u;
+        VerbaLinea line = {transferred->released, sizeof(transferred->released), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
@@ -116,6 +138,15 @@ static int same(const char *one, const char *other)
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = 64ULL});
 }
 
+static const GuiSystemEvents s_events = {transferred_sized,   transferred_input, transferred_nothing,
+                                         transferred_closing, transferred_hit,   transferred_displayed,
+                                         transferred_motion};
+#endif
+
+#if defined(_WIN32)
+#define UNICODE
+#include <windows.h>
+
 // a key posted down and up with the modifiers `modifiers` posted down before and up after, as the harness posts them
 static void posted(HWND window, const WPARAM *modifiers, unsigned int count, WPARAM key)
 {
@@ -139,9 +170,6 @@ int program_main(int word_count, char **words)
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     static Transferred transferred;
-    static const GuiSystemEvents s_events = {transferred_sized,   transferred_input, transferred_nothing,
-                                             transferred_closing, transferred_hit,   transferred_displayed,
-                                             transferred_motion};
     const CliWindowPosition place = {20, 20, 320, 200, 0};
     GuiSystem *const system =
         EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place, .title = "orior check",
@@ -219,13 +247,34 @@ int program_main(int word_count, char **words)
     cli_check((transferred.keys == 5u) && same(transferred.key, "ContextMenu"),
               "the menu key goes by the name a browser gives it");
 
-    // Alt+F4 is the system's, as a browser leaves it to the system: it asks the window to close and is passed on as no
-    // key
+    // Alt+F4 belongs to the system, as a browser leaves it to the system. It asks the window to close, and it comes as
+    // no key
     PostMessageW(window, WM_SYSKEYDOWN, VK_F4, (LPARAM)KF_ALTDOWN << 16);
     PostMessageW(window, WM_SYSKEYUP, VK_F4, (LPARAM)KF_ALTDOWN << 16);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     cli_check(transferred.closings == 1u, "Alt+F4 asks the window to close");
     cli_check(transferred.keys == 5u, "and is passed on as no key");
+
+    // A key that stays down comes as its press, then as a press again with its repeat, as bit 30 tells. Its release
+    // comes by its bare name
+    const unsigned int presses_before = transferred.presses;
+    const unsigned int releases_before = transferred.releases;
+    PostMessageW(window, WM_KEYDOWN, VK_LEFT, 0);
+    PostMessageW(window, WM_KEYDOWN, VK_LEFT, (LPARAM)1 << 30);
+    PostMessageW(window, WM_KEYUP, VK_LEFT, ((LPARAM)1 << 30) | ((LPARAM)1 << 31));
+    EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+    cli_check((transferred.presses == (presses_before + 2u)) && (transferred.repeats == 1u) &&
+                  same(transferred.pressed, "Left"),
+              "a key that stays down comes as its press, then as one press with its repeat");
+    cli_check((transferred.releases == (releases_before + 1u)) && same(transferred.released, "Left"),
+              "its release comes by its bare name");
+    PostMessageW(window, WM_KEYDOWN, VK_CONTROL, 0);
+    PostMessageW(window, WM_KEYDOWN, 'A', 0);
+    PostMessageW(window, WM_KEYUP, 'A', 0);
+    PostMessageW(window, WM_KEYUP, VK_CONTROL, 0);
+    EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+    cli_check(same(transferred.released, "Control") && (transferred.presses == (presses_before + 4u)),
+              "a modifier key comes as a key by its bare name, and a key with control down comes as its bare name");
 
     PostMessageW(window, WM_LBUTTONDOWN, 0, (60 << 16) | 50);
     PostMessageW(window, WM_LBUTTONUP, 0, (60 << 16) | 50);
@@ -234,8 +283,8 @@ int program_main(int word_count, char **words)
                   (transferred.y == 60),
               "the pointer's press and release come at their pixel");
 
-    // the right button's press comes as its press, and its release as the system's gesture for a menu at its pixel, a
-    // browser on this system opening one as the button is let go
+    // The press of the right button comes as its press. Its release comes as the gesture of the system for a menu at
+    // its pixel. A browser on this system opens a menu at the release of the button
     PostMessageW(window, WM_RBUTTONDOWN, 0, (70 << 16) | 40);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     cli_check((transferred.pointers == 3u) && (transferred.pointer == GUI_INPUT_DOWN) &&
@@ -247,8 +296,8 @@ int program_main(int word_count, char **words)
                   (transferred.y == 72),
               "its release asks for a menu at its pixel");
 
-    // the right button on the bar the system moves the window by comes as it does on the client, at the client's pixel,
-    // and opens no window menu of the system's: the page's bar answers it with no menu
+    // The right button on the bar that moves the window comes as it does on the client, at the pixel of the client. It
+    // opens no window menu of the system. The bar of the page answers it with no menu
     POINT on_bar = {30, 20};
     ClientToScreen(window, &on_bar);
     PostMessageW(window, WM_NCRBUTTONDOWN, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
@@ -262,12 +311,12 @@ int program_main(int word_count, char **words)
                   (transferred.y == 20),
               "its release asks for a menu at its client pixel");
 
-    // the keys gone to another window come as a blur, as a page's window is blurred
+    // the keys gone to another window come as a blur, as a browser gives a blur to a page
     const unsigned int blurs_before = transferred.blurs;
     SendMessageW(window, WM_KILLFOCUS, 0, 0);
     cli_check(transferred.blurs == (blurs_before + 1u), "the keys gone to another window come as the window blurred");
 
-    // the pointer gone from the client is told only where it is off the window altogether
+    // the window tells that the pointer left the client only where the pointer is off the whole window
     POINT cursor;
     RECT frame;
     const int cursor_read = GetCursorPos(&cursor) && GetWindowRect(window, &frame);
@@ -331,6 +380,139 @@ int program_main(int word_count, char **words)
 
     EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = system);
     EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = system);
+    return cli_on_check();
+}
+#elif defined(__linux__)
+#include "../../../../../includes/platform/posix/linux/x11_wire.h"
+
+// the keysyms of the keys that the check sends
+#define CHECK_KEYSYM_LEFT 0xff51u
+#define CHECK_KEYSYM_CONTROL 0xffe3u
+#define CHECK_KEYSYM_A 0x61u
+// the bit of the control key in the state of a key event
+#define CHECK_CONTROL_MASK 0x0004u
+
+// The keycode that gives `keysym` with no modifier down, 0 where no key of the keyboard gives it. A keycode of the
+// core protocol is 8 to 255
+static unsigned int keycode_of(X11Wire *wire, embed_u32 keysym)
+{
+    for (unsigned int keycode = 8u; keycode < 256u; keycode += 1u)
+    {
+        embed_u32 found = 0u;
+        char text[8];
+        (void)x11_key_lookup(wire, keycode, 0u, &found, text, sizeof(text));
+        if (found == keysym)
+        {
+            return keycode;
+        }
+    }
+    return 0u;
+}
+
+// a word of 32 bits put at `at` in the client's byte order, the low byte first, as the setup of the client names it
+static void word_put(unsigned char *at, embed_u32 word)
+{
+    for (unsigned int shift = 0u; shift < 32u; shift += 8u)
+    {
+        // the byte is the word's bits from `shift`
+        at[shift / 8u] = (unsigned char)((word >> shift) & 0xffu);
+    }
+}
+
+// A key event of `code` for `keycode` at `time` with the modifiers `state`, sent to `window`. The server gives it to
+// the client that made the window
+static void key_sent(X11Wire *wire, X11Id window, unsigned int code, unsigned int keycode, embed_u32 time,
+                     unsigned int state)
+{
+    unsigned char event[32];
+    memor.set(&(MemoriaCfg){.dst = event, .val = 0, .bytes = sizeof(event)});
+    // the code and the keycode of an event are a byte each
+    event[0] = (unsigned char)code;
+    event[1] = (unsigned char)keycode;
+    word_put(event + 4u, time);
+    word_put(event + 8u, x11_wire_screen(wire)->root);
+    word_put(event + 12u, window);
+    // the state is a CARD16, the low byte first
+    event[28] = (unsigned char)(state & 0xffu);
+    event[29] = (unsigned char)((state >> 8u) & 0xffu);
+    event[30] = 1u;
+    x11_send_event(wire, window, 0u, event);
+}
+
+// the window pumped until it gave on `presses` presses and `releases` releases, two seconds at most
+static void pumped_until(GuiSystem *system, const Transferred *transferred, unsigned int presses, unsigned int releases)
+{
+    CliWake pause = CLI_WAKE_INIT;
+    const unsigned long long last_ms = cli_clock_milliseconds() + 2000ULL;
+    while (((transferred->presses < presses) || (transferred->releases < releases)) &&
+           (cli_clock_milliseconds() < last_ms))
+    {
+        EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+    }
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    X11Wire *const wire = x11_wire_open();
+    if (wire == NULL)
+    {
+        return cli_on_check();
+    }
+    char error_text[1024];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    static Transferred transferred;
+    const CliWindowPosition place = {20, 20, 320, 200, 0};
+    GuiSystem *const system =
+        EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place, .title = "orior check",
+                   .events = &s_events, .context = &transferred, .err_msg = &why);
+    cli_check(system != NULL, "a window opens on the display");
+    if (system == NULL)
+    {
+        mmgr_line_finish(&why);
+        cli_check(0, error_text);
+        x11_wire_close(wire);
+        return cli_on_check();
+    }
+    // the id of a window of X11 is 29 bits, which the handle carries whole
+    const X11Id window =
+        (X11Id)(unsigned long)EMBED_CALL(gui_system_position.native, GuiSystemPositionCfg, .system_read = system);
+    const unsigned int left = keycode_of(wire, CHECK_KEYSYM_LEFT);
+    const unsigned int control = keycode_of(wire, CHECK_KEYSYM_CONTROL);
+    const unsigned int letter = keycode_of(wire, CHECK_KEYSYM_A);
+    cli_check((left != 0u) && (control != 0u) && (letter != 0u), "the keyboard has Left, Control and A");
+    EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
+
+    // A key that stays down: the server sends a release and a press at one time for each repeat. The window gives the
+    // first press, then a press with its repeat for the pair, then the last release
+    key_sent(wire, window, X11_KEY_PRESS, left, 10u, 0u);
+    key_sent(wire, window, X11_KEY_RELEASE, left, 20u, 0u);
+    key_sent(wire, window, X11_KEY_PRESS, left, 20u, 0u);
+    key_sent(wire, window, X11_KEY_RELEASE, left, 30u, 0u);
+    (void)x11_wire_sync(wire);
+    pumped_until(system, &transferred, 2u, 1u);
+    cli_check((transferred.presses == 2u) && (transferred.repeats == 1u) && same(transferred.pressed, "Left"),
+              "a key that stays down comes as its press, then as one press with its repeat");
+    cli_check((transferred.releases == 1u) && same(transferred.released, "Left"),
+              "its release comes by its bare name, and the release of a repeat comes as none");
+
+    key_sent(wire, window, X11_KEY_PRESS, control, 40u, 0u);
+    key_sent(wire, window, X11_KEY_PRESS, letter, 50u, CHECK_CONTROL_MASK);
+    key_sent(wire, window, X11_KEY_RELEASE, letter, 60u, CHECK_CONTROL_MASK);
+    key_sent(wire, window, X11_KEY_RELEASE, control, 70u, CHECK_CONTROL_MASK);
+    (void)x11_wire_sync(wire);
+    pumped_until(system, &transferred, 4u, 3u);
+    cli_check(same(transferred.released, "Control") && (transferred.presses == 4u) && (transferred.repeats == 1u),
+              "a modifier key comes as a key by its bare name, and a key with control down comes as its bare name");
+    cli_check((transferred.keys >= 1u) && same(transferred.key, "Mod+A"),
+              "the key with control down comes as its chord as well");
+
+    EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = system);
+    EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = system);
+    x11_wire_close(wire);
     return cli_on_check();
 }
 #else

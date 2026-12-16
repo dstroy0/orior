@@ -295,25 +295,7 @@ extern "C" const char *obsignatio_level_context(ObsignatioLevel level)
 
 extern "C" long obsignatio_level_key(ObsignatioLevel level, unsigned char *key, EngineError *error)
 {
-    if (error == NULL)
-    {
-        return OBSIGNATIO_ERROR;
-    }
-    const char *const context = obsignatio_level_context(level);
-    if (OBSIGNATIO_CHECK((context != NULL) && (key != NULL), key, error) == 0)
-    {
-        return OBSIGNATIO_ERROR;
-    }
-    // The hash reads the chars of the context as the unsigned bytes that hold them
-    const ObsignatioSignumRequest request = {
-        (const unsigned char *)context,
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = context, .cap = PLATFORM_TEXT_TO_TERMINATOR),
-        NULL,
-        OBSIGNATIO_MODE_CONTEXT,
-        key,
-        OBSIGNATIO_KEY_BYTES,
-        error};
-    return obsignatio_signum(&request);
+    return obsignatio_host_key(level, key, error);
 }
 
 extern "C" long obsignatio_seal(const ObsignatioSealRequest *request)
@@ -354,14 +336,7 @@ extern "C" long obsignatio_seal_verify(const ObsignatioSealRequest *request)
 
 extern "C" unsigned long long obsignatio_lanes_nodes(const unsigned long long *extent)
 {
-    if ((extent == NULL) || (extent[0] == 0ULL) || (extent[1] == 0ULL) || (extent[2] == 0ULL) || (extent[3] == 0ULL))
-    {
-        return 0ULL;
-    }
-    const unsigned long long volumes = extent[0];
-    const unsigned long long planes = volumes * extent[1];
-    const unsigned long long rows = planes * extent[2];
-    return rows + planes + volumes + 1ULL;
+    return obsignatio_host_lanes_nodes(extent);
 }
 
 extern "C" long obsignatio_lanes(const ObsignatioLanesRequest *request)
@@ -416,4 +391,14 @@ extern "C" long obsignatio_lanes(const ObsignatioLanesRequest *request)
         }
     }
     return 0L;
+}
+
+extern "C" long obsignatio_lanes_host(const ObsignatioLanesJobRequest *request)
+{
+    return obsignatio_host_lanes(request);
+}
+
+extern "C" long obsignatio_bits_host(const ObsignatioBitsJobRequest *request)
+{
+    return obsignatio_host_bits(request);
 }

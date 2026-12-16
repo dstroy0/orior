@@ -120,7 +120,6 @@ ui/cli/src/editor/files_seen.c	walk_pending	cell	args->path	1	bounded	56c3b9cfbf
 ui/cli/src/editor/files_seen.c	cli_files_ignored_read	input + used	args->paths[at]	1	bounded	db8ce60b04d5a328	input is a cell of the paths' measured lengths and their NULs, and each copy takes its own measure again
 ui/cli/src/editor/files_seen.c	cli_files_warm	s_root	args->root	1	bounded	d2585f21cf94986b	s_root is CLI_PATH_MAX_LEN, and the one path to it passes the window's root from quick open, which checks it for NULL
 ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	bounded	97aefa235b5d21cd	the check above refuses a key of CLI_NAME_MAX_LEN or more, the room of grammar.key
-ui/cli/src/editor/latex_read.c	cli_tex_names_get	args->file	start + root	1	bounded	27a0a878f5527939	start is a bounded line of a path's room, the room the call writes args->file in
 ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	bounded	ba484264808fe054	the check above refuses a path past the bytes of the changes' text
 ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	bounded	fdfa0475f9ded365	s_watching.root is CLI_PATH_MAX_LEN, and the one caller passes the window's root, CLI_PATH_MAX_LEN
 ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	bounded	860d418575395410	s_watching.root is CLI_PATH_MAX_LEN, and root is the tree's by the contract; only test_watch calls it yet

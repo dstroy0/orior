@@ -1,0 +1,644 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// tiff_bridge_check.c: the TIFF bridge writes each file back byte for byte from the array that tiff_read gave and
+// the side bytes that it filled. Each case writes a small TIFF with known samples, reads it with side bytes, and
+// writes it again with tiff_member_write.
+//
+// The cases cover strips and tiles, edge tiles whose samples past the image the file keeps, and both byte orders.
+// They also cover Predictor 2, strips with bytes past their samples, and packed samples of 12 bits with spare row
+// bits of 1. Lossless JPEG chunks come in one and two components, and in a DNG 1.0 file with a difference of 32768
+// (DNG 1.7.1.0, Compatibility Issue 2).
+//
+// A DNG layout keeps its raw image in a SubIFD of a preview. An EXIF IFD
+// chains after the raw image, and a stack has two pages. A PackBits file, a stack whose second page is PackBits, and a
+// file whose strips share bytes read, but keep no side bytes. A changed sample gives another file. Side bytes cut short give an error and no file.
+//
+//     utils/test/includes/formats/tiff/tiff_bridge_check.sh
+#include "../../../../../includes/codecs/zip/zip.h"
+#include "../../../../../includes/formats/tiff/tiff.h"
+#include "../../../../../includes/platform/platform.h"
+#include "memoria_operor/memoria_operor.h"
+
+#define CHECK_FILE_BYTES 65536u
+#define CHECK_SAMPLES_MAX 4096u
+#define CHECK_CHUNKS_MAX 64u
+
+typedef struct
+{
+    const char *name;
+    unsigned int big_endian;
+    unsigned int bits;
+    unsigned int compression;
+    unsigned int width;
+    unsigned int height;
+    // a tile's size, or 0 for strips of chunk_height rows
+    unsigned int tile;
+    unsigned int chunk_height;
+    unsigned int predictor;
+    // bytes past the samples of each uncompressed strip
+    unsigned int tail;
+    // a packed row's spare bits set
+    unsigned int spare;
+    // the components of each lossless JPEG frame: its width is the chunk's over this
+    unsigned int components;
+    // 1: a preview IFD leads, with the raw image in its SubIFD and a DNGVersion. 2: the same in DNG 1.0.0.0
+    unsigned int dng;
+    unsigned int exif_after;
+    unsigned int pages;
+    unsigned int shared;
+    unsigned int bridged;
+    // the compression of every page past the first, 0 for the first page's
+    unsigned int later_compression;
+} CheckCase;
+
+static unsigned int check_compression(const CheckCase *one, unsigned int page)
+{
+    return ((page > 0u) && (one->later_compression != 0u)) ? one->later_compression : one->compression;
+}
+
+static const CheckCase s_cases[] = {
+    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
+    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u},
+    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u},
+    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u},
+    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u},
+    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u},
+    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u},
+    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u}};
+
+static unsigned char s_file[CHECK_FILE_BYTES];
+static unsigned long long s_at;
+static unsigned char s_out[2u * CHECK_SAMPLES_MAX * 2u];
+static unsigned char s_rebuilt[CHECK_FILE_BYTES];
+static unsigned int s_passed;
+static unsigned int s_failed;
+
+static void check_line(const char *name, const char *what, int passed)
+{
+    s_passed += passed ? 1u : 0u;
+    s_failed += passed ? 0u : 1u;
+    VerbaLinea *const out = platform_line_out();
+    mmgr_line_put(out, passed ? "  pass  " : "  FAIL  ");
+    mmgr_line_put(out, name);
+    mmgr_line_put(out, ": ");
+    mmgr_line_put(out, what);
+    mmgr_line_ch(out, '\n');
+    platform_line_out_ended();
+}
+
+static unsigned int s_big;
+
+static void put_word(unsigned long long at, unsigned long long value, unsigned int bytes)
+{
+    for (unsigned int place = 0u; place < bytes; place += 1u)
+    {
+        const unsigned int shift = s_big ? (8u * (bytes - 1u - place)) : (8u * place);
+        s_file[at + place] = (unsigned char)((value >> shift) & 0xFFULL);
+    }
+}
+
+// the sample at (x, y) of page `page`: spread over the bits, with a 32768 step in the first row where it fits
+static unsigned int check_sample(const CheckCase *one, unsigned int page, unsigned int x, unsigned int y)
+{
+    const unsigned int mask = (1u << one->bits) - 1u;
+    if (one->shared != 0u)
+    {
+        y %= one->chunk_height;
+    }
+    if ((one->bits == 16u) && (y == 0u) && (x < 2u))
+    {
+        return (x == 0u) ? 0x0000u : 0x8000u;
+    }
+    unsigned long long spread = ((unsigned long long)x * 37ULL) + ((unsigned long long)y * 101ULL) + (page * 7ULL);
+    spread = (spread * 2654435761ULL) >> 9u;
+    return (unsigned int)(spread & mask);
+}
+
+// a sample of a chunk outside the image, which only the file holds
+static unsigned int check_padding(const CheckCase *one, unsigned int index)
+{
+    return (0x1234u + (index * 291u)) & ((1u << one->bits) - 1u);
+}
+
+typedef struct
+{
+    unsigned char *out;
+    unsigned long long at;
+    unsigned int pending;
+    unsigned int pending_bits;
+} CheckBits;
+
+static void check_bits(CheckBits *bits, unsigned int value, unsigned int count)
+{
+    for (unsigned int taken = count; taken > 0u; taken -= 1u)
+    {
+        bits->pending = (bits->pending << 1u) | ((value >> (taken - 1u)) & 1u);
+        bits->pending_bits += 1u;
+        if (bits->pending_bits == 8u)
+        {
+            bits->out[bits->at] = (unsigned char)bits->pending;
+            bits->at += 1ULL;
+            if (bits->pending == 0xFFu)
+            {
+                bits->out[bits->at] = 0u;
+                bits->at += 1ULL;
+            }
+            bits->pending = 0u;
+            bits->pending_bits = 0u;
+        }
+    }
+}
+
+static void check_bytes(CheckBits *bits, const unsigned char *bytes, unsigned int count)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bits->out + bits->at, .src = bytes, .bytes = count);
+    bits->at += count;
+}
+
+// The samples as one lossless JPEG frame (T.81 Annex H): SOI, DHT, SOF3, SOS with predictor 1, the differences,
+// 1-bits to the byte and EOI. A frame row holds `columns` samples, the components side by side. Category 16 takes 16
+// extra bits in a DNG 1.0 file. Returns its bytes
+static unsigned long long check_frame(const CheckCase *one, const unsigned int *samples, unsigned int columns,
+                                      unsigned int rows, unsigned char *out)
+{
+    const unsigned int components = one->components;
+    const unsigned int precision = one->bits;
+    CheckBits bits = {out, 0ULL, 0u, 0u};
+    static const unsigned char start[2] = {0xFFu, 0xD8u};
+    check_bytes(&bits, start, 2u);
+    unsigned char table[4u + 1u + 16u + 17u] = {0xFFu, 0xC4u, 0u, 2u + 1u + 16u + 17u, 0u};
+    table[4u + 1u + 4u] = 17u;
+    for (unsigned int category = 0u; category <= 16u; category += 1u)
+    {
+        table[4u + 1u + 16u + category] = (unsigned char)category;
+    }
+    check_bytes(&bits, table, sizeof(table));
+    const unsigned int frame_width = columns / components;
+    unsigned char frame[4u + 6u + 6u] = {0xFFu,
+                                         0xC3u,
+                                         0u,
+                                         (unsigned char)(8u + (3u * components)),
+                                         (unsigned char)precision,
+                                         (unsigned char)(rows >> 8u),
+                                         (unsigned char)rows,
+                                         (unsigned char)(frame_width >> 8u),
+                                         (unsigned char)frame_width,
+                                         (unsigned char)components,
+                                         1u,
+                                         0x11u,
+                                         0u,
+                                         2u,
+                                         0x11u,
+                                         0u};
+    check_bytes(&bits, frame, 10u + (3u * components));
+    unsigned char scan[4u + 1u + 4u + 3u] = {0xFFu, 0xDAu, 0u, (unsigned char)(6u + (2u * components)),
+                                             (unsigned char)components, 1u, 0u, 2u, 0u};
+    scan[5u + (2u * components)] = 1u;
+    scan[6u + (2u * components)] = 0u;
+    scan[7u + (2u * components)] = 0u;
+    check_bytes(&bits, scan, 8u + (2u * components));
+    for (unsigned int index = 0u; index < (rows * columns); index += 1u)
+    {
+        const unsigned int column = index % columns;
+        const long word = (long)samples[index];
+        // each component predicts from its own samples: from the left, or from above at a row's start
+        long predicted = 0L;
+        if (index < components)
+        {
+            predicted = 1L << (precision - 1u);
+        }
+        else if (column < components)
+        {
+            predicted = (long)samples[index - columns];
+        }
+        else
+        {
+            predicted = (long)samples[index - components];
+        }
+        long difference = (word - predicted) & 0xFFFFL;
+        difference = (difference >= 32768L) ? (difference - 65536L) : difference;
+        const unsigned long magnitude = (unsigned long)((difference < 0L) ? -difference : difference);
+        unsigned int category = 0u;
+        while ((magnitude >> category) != 0UL)
+        {
+            category += 1u;
+        }
+        check_bits(&bits, category, 5u);
+        if ((category != 0u) && ((category != 16u) || (one->dng == 2u)))
+        {
+            const long written = (difference < 0L) ? (difference + (1L << category) - 1L) : difference;
+            check_bits(&bits, (unsigned int)written, category);
+        }
+    }
+    while (bits.pending_bits != 0u)
+    {
+        check_bits(&bits, 1u, 1u);
+    }
+    static const unsigned char end[2] = {0xFFu, 0xD9u};
+    check_bytes(&bits, end, 2u);
+    return bits.at;
+}
+
+// The chunk at (across, down) of page `page` into the file at s_at, under the case's compression. Returns its bytes
+static unsigned long long put_chunk(const CheckCase *one, unsigned int page, unsigned int across, unsigned int down)
+{
+    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : one->width;
+    const unsigned int chunk_height = (one->tile != 0u) ? one->tile : one->chunk_height;
+    const unsigned int top = down * chunk_height;
+    const unsigned int left = across * chunk_width;
+    // a strip ends at the image's last row; a tile keeps its whole size
+    const unsigned int rows =
+        ((one->tile == 0u) && ((top + chunk_height) > one->height)) ? (one->height - top) : chunk_height;
+    unsigned int samples[CHECK_SAMPLES_MAX];
+    unsigned int padding = 0u;
+    for (unsigned int row = 0u; row < rows; row += 1u)
+    {
+        for (unsigned int column = 0u; column < chunk_width; column += 1u)
+        {
+            const unsigned int x = left + column;
+            const unsigned int y = top + row;
+            const unsigned int inside = (x < one->width) && (y < one->height);
+            samples[(row * chunk_width) + column] = inside ? check_sample(one, page, x, y) : check_padding(one, padding);
+            padding += inside ? 0u : 1u;
+        }
+    }
+    const unsigned long long at = s_at;
+    if (check_compression(one, page) == 7u)
+    {
+        return check_frame(one, samples, chunk_width, rows, &s_file[at]);
+    }
+    if ((one->bits == 12u))
+    {
+        const unsigned int row_bytes = ((chunk_width * 12u) + 7u) / 8u;
+        for (unsigned int row = 0u; row < rows; row += 1u)
+        {
+            CheckBits bits = {&s_file[at + (row * row_bytes)], 0ULL, 0u, 0u};
+            for (unsigned int column = 0u; column < chunk_width; column += 1u)
+            {
+                const unsigned int value = samples[(row * chunk_width) + column];
+                for (unsigned int bit = 12u; bit > 0u; bit -= 1u)
+                {
+                    bits.pending = (bits.pending << 1u) | ((value >> (bit - 1u)) & 1u);
+                    bits.pending_bits += 1u;
+                    if (bits.pending_bits == 8u)
+                    {
+                        bits.out[bits.at] = (unsigned char)bits.pending;
+                        bits.at += 1ULL;
+                        bits.pending = 0u;
+                        bits.pending_bits = 0u;
+                    }
+                }
+            }
+            if (bits.pending_bits != 0u)
+            {
+                const unsigned int spare = 8u - bits.pending_bits;
+                const unsigned int fill = (one->spare != 0u) ? (((row * 5u) + 1u) & ((1u << spare) - 1u)) : 0u;
+                bits.out[bits.at] = (unsigned char)((bits.pending << spare) | fill);
+            }
+        }
+        const unsigned long long written = (unsigned long long)rows * row_bytes;
+        for (unsigned int extra = 0u; extra < one->tail; extra += 1u)
+        {
+            s_file[at + written + extra] = (unsigned char)(0xE0u + extra);
+        }
+        return written + one->tail;
+    }
+    const unsigned int element_bytes = one->bits / 8u;
+    unsigned char raw[2u * CHECK_SAMPLES_MAX];
+    for (unsigned int index = 0u; index < (rows * chunk_width); index += 1u)
+    {
+        unsigned int value = samples[index];
+        if ((one->predictor == 2u) && ((index % chunk_width) != 0u))
+        {
+            value = (value - samples[index - 1u]) & ((1u << one->bits) - 1u);
+        }
+        for (unsigned int place = 0u; place < element_bytes; place += 1u)
+        {
+            const unsigned int shift = one->big_endian ? (8u * (element_bytes - 1u - place)) : (8u * place);
+            raw[(index * element_bytes) + place] = (unsigned char)((value >> shift) & 0xFFu);
+        }
+    }
+    const unsigned long long data = (unsigned long long)rows * chunk_width * element_bytes;
+    if (check_compression(one, page) == 32773u)
+    {
+        // literal runs of at most 128 bytes, each after its count less 1
+        unsigned long long put = 0ULL;
+        for (unsigned long long from = 0ULL; from < data; from += 128ULL)
+        {
+            const unsigned long long run = ((data - from) < 128ULL) ? (data - from) : 128ULL;
+            s_file[at + put] = (unsigned char)(run - 1ULL);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_file[at + put + 1ULL], .src = &raw[from], .bytes = run);
+            put += run + 1ULL;
+        }
+        return put;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_file[at], .src = raw, .bytes = data);
+    for (unsigned int extra = 0u; extra < one->tail; extra += 1u)
+    {
+        s_file[at + data + extra] = (unsigned char)(0xE0u + extra);
+    }
+    return data + one->tail;
+}
+
+typedef struct
+{
+    unsigned int tag;
+    unsigned int type;
+    unsigned int count;
+    unsigned long long value;
+} CheckEntry;
+
+static unsigned int check_type_bytes(unsigned int type)
+{
+    return (type == 3u) ? 2u : ((type == 1u) ? 1u : 4u);
+}
+
+// An IFD of the entries, sorted by tag, at s_at. A value too wide for the entry sits at `values`, the place
+// `value` names. Returns where the IFD's next offset sits
+static unsigned long long put_ifd(const CheckEntry *entries, unsigned int count, unsigned long long *ifd_at)
+{
+    *ifd_at = s_at;
+    put_word(s_at, count, 2u);
+    unsigned long long entry = s_at + 2ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        put_word(entry, entries[at].tag, 2u);
+        put_word(entry + 2ULL, entries[at].type, 2u);
+        put_word(entry + 4ULL, entries[at].count, 4u);
+        if ((entries[at].count * check_type_bytes(entries[at].type)) > 4u)
+        {
+            put_word(entry + 8ULL, entries[at].value, 4u);
+        }
+        else if (entries[at].type == 1u)
+        {
+            // bytes inline, in order whatever the byte order
+            for (unsigned int place = 0u; place < 4u; place += 1u)
+            {
+                s_file[entry + 8ULL + place] = (unsigned char)((entries[at].value >> (8u * place)) & 0xFFULL);
+            }
+        }
+        else
+        {
+            put_word(entry + 8ULL, 0ULL, 4u);
+            put_word(entry + 8ULL, entries[at].value, check_type_bytes(entries[at].type));
+        }
+        entry += 12ULL;
+    }
+    put_word(entry, 0ULL, 4u);
+    s_at = entry + 4ULL;
+    return entry;
+}
+
+// The raw image of page `page`: its chunks, the offsets and byte counts, then its IFD. Returns where the IFD's next
+// offset sits, and the IFD's place in `ifd_at`
+static unsigned long long put_raw(const CheckCase *one, unsigned int page, unsigned long long *ifd_at)
+{
+    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : one->width;
+    const unsigned int chunk_height = (one->tile != 0u) ? one->tile : one->chunk_height;
+    const unsigned int across = (one->width + chunk_width - 1u) / chunk_width;
+    const unsigned int down = (one->height + chunk_height - 1u) / chunk_height;
+    unsigned long long offsets[CHECK_CHUNKS_MAX];
+    unsigned long long counts[CHECK_CHUNKS_MAX];
+    for (unsigned int chunk = 0u; chunk < (across * down); chunk += 1u)
+    {
+        if ((one->shared != 0u) && (chunk > 0u))
+        {
+            offsets[chunk] = offsets[0];
+            counts[chunk] = counts[0];
+            continue;
+        }
+        offsets[chunk] = s_at;
+        counts[chunk] = put_chunk(one, page, chunk % across, chunk / across);
+        s_at += counts[chunk];
+        s_at += s_at & 1ULL;
+    }
+    const unsigned long long offsets_at = s_at;
+    for (unsigned int chunk = 0u; chunk < (across * down); chunk += 1u)
+    {
+        put_word(offsets_at + (4ULL * chunk), offsets[chunk], 4u);
+        put_word(offsets_at + (4ULL * ((across * down) + chunk)), counts[chunk], 4u);
+    }
+    s_at = offsets_at + (8ULL * across * down);
+    const unsigned int chunks = across * down;
+    const unsigned long long offsets_value = (chunks == 1u) ? offsets[0] : offsets_at;
+    const unsigned long long counts_value = (chunks == 1u) ? counts[0] : (offsets_at + (4ULL * chunks));
+    CheckEntry entries[16];
+    unsigned int count = 0u;
+    if (one->dng != 0u)
+    {
+        entries[count++] = (CheckEntry){254u, 4u, 1u, 0u};
+    }
+    entries[count++] = (CheckEntry){256u, 3u, 1u, one->width};
+    entries[count++] = (CheckEntry){257u, 3u, 1u, one->height};
+    entries[count++] = (CheckEntry){258u, 3u, 1u, one->bits};
+    entries[count++] = (CheckEntry){259u, 3u, 1u, check_compression(one, page)};
+    entries[count++] = (CheckEntry){262u, 3u, 1u, 1u};
+    if (one->tile == 0u)
+    {
+        entries[count++] = (CheckEntry){273u, 4u, chunks, offsets_value};
+    }
+    entries[count++] = (CheckEntry){277u, 3u, 1u, 1u};
+    if (one->tile == 0u)
+    {
+        entries[count++] = (CheckEntry){278u, 3u, 1u, one->chunk_height};
+        entries[count++] = (CheckEntry){279u, 4u, chunks, counts_value};
+    }
+    if (one->predictor != 1u)
+    {
+        entries[count++] = (CheckEntry){317u, 3u, 1u, one->predictor};
+    }
+    if (one->tile != 0u)
+    {
+        entries[count++] = (CheckEntry){322u, 3u, 1u, one->tile};
+        entries[count++] = (CheckEntry){323u, 3u, 1u, one->tile};
+        entries[count++] = (CheckEntry){324u, 4u, chunks, offsets_value};
+        entries[count++] = (CheckEntry){325u, 4u, chunks, counts_value};
+    }
+    return put_ifd(entries, count, ifd_at);
+}
+
+static long long check_read(const EngineFileRange *range)
+{
+    unsigned long long got = 0ULL;
+    return platform_file_read_at(range->path, range->offset, range->out, range->bytes, &got) ? (long long)got : -1LL;
+}
+
+static long long check_size(const char *path)
+{
+    unsigned long long bytes = 0ULL;
+    return platform_file_size(path, &bytes) ? (long long)bytes : -1LL;
+}
+
+static void check_side_release(EngineSideBytes *side)
+{
+    platform_cell_released(side->pixel_at, platform_place_g_program_owner);
+    platform_cell_released(side->pixel_stored, platform_place_g_program_owner);
+    platform_cell_released(side->byte_start, platform_place_g_program_owner);
+    platform_cell_released(side->bytes, platform_place_g_program_owner);
+    platform_cell_released(side->name_start, platform_place_g_program_owner);
+    platform_cell_released(side->names, platform_place_g_program_owner);
+    platform_cell_released(side->member_crc, platform_place_g_program_owner);
+    platform_cell_released(side->member_bytes, platform_place_g_program_owner);
+}
+
+// the whole file: its header, a DNG preview where the case has one, the raw pages and an EXIF IFD where it has one
+static void put_file(const CheckCase *one)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file, .bytes = sizeof(s_file), .val = 0);
+    s_big = one->big_endian;
+    s_file[0] = one->big_endian ? 'M' : 'I';
+    s_file[1] = s_file[0];
+    put_word(2ULL, 42ULL, 2u);
+    s_at = 8ULL;
+    unsigned long long link = 4ULL;
+    if (one->dng != 0u)
+    {
+        unsigned long long raw_ifd = 0ULL;
+        (void)put_raw(one, 0u, &raw_ifd);
+        const unsigned long long preview_data = s_at;
+        for (unsigned int at = 0u; at < 4u; at += 1u)
+        {
+            s_file[s_at + at] = (unsigned char)(0x40u + at);
+        }
+        s_at += 4ULL;
+        const unsigned long long version = (one->dng == 2u) ? 0x00000001ULL : 0x00000401ULL;
+        const CheckEntry entries[] = {{254u, 4u, 1u, 1u},          {256u, 3u, 1u, 2u},     {257u, 3u, 1u, 2u},
+                                      {258u, 3u, 1u, 8u},          {259u, 3u, 1u, 1u},     {262u, 3u, 1u, 1u},
+                                      {273u, 4u, 1u, preview_data}, {277u, 3u, 1u, 1u},    {278u, 3u, 1u, 2u},
+                                      {279u, 4u, 1u, 4u},          {330u, 4u, 1u, raw_ifd}, {50706u, 1u, 4u, version}};
+        unsigned long long preview_ifd = 0ULL;
+        (void)put_ifd(entries, sizeof(entries) / sizeof(entries[0]), &preview_ifd);
+        put_word(link, preview_ifd, 4u);
+        return;
+    }
+    for (unsigned int page = 0u; page < one->pages; page += 1u)
+    {
+        unsigned long long ifd = 0ULL;
+        const unsigned long long next_at = put_raw(one, page, &ifd);
+        put_word(link, ifd, 4u);
+        link = next_at;
+    }
+    if (one->exif_after != 0u)
+    {
+        const CheckEntry entries[] = {{34855u, 3u, 1u, 200u}, {36864u, 7u, 4u, 0x31323230ULL}};
+        unsigned long long ifd = 0ULL;
+        (void)put_ifd(entries, 2u, &ifd);
+        put_word(link, ifd, 4u);
+    }
+}
+
+static void check_case(const CheckCase *one, const char *folder)
+{
+    put_file(one);
+    char path[512];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, one->name);
+    mmgr_line_put(&line, ".tif");
+    (void)mmgr_line_finish(&line);
+    if (!platform_file_written(path, s_file, s_at))
+    {
+        check_line(one->name, "the file was not written", 0);
+        return;
+    }
+    EngineIngestTools tools;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
+    tools.read = check_read;
+    tools.size = check_size;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EngineArrayExtent extent;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    const EngineDescribeRequest describe = {path, NULL, &tools, &extent, &error};
+    const long described = tiff_describe(&describe);
+    const unsigned int rank = (one->pages > 1u) ? 3u : 2u;
+    check_line(one->name, "the describe gives the raw image's size",
+               (described == 0L) && (extent.rank == rank) && (extent.sizes[rank - 2u] == one->height) &&
+                   (extent.sizes[rank - 1u] == one->width));
+    if (described != 0L)
+    {
+        return;
+    }
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    const EngineArrayRead read = {path, NULL, &tools, &extent, 0ULL, extent.sizes[0], s_out, sizeof(s_out), &side,
+                                  &error};
+    const long long got = tiff_read(&read);
+    const unsigned int element_bytes = (one->bits > 8u) ? 2u : 1u;
+    const unsigned int per_page = one->width * one->height;
+    unsigned int same = (got == (long long)(element_bytes * per_page * one->pages)) ? 1u : 0u;
+    for (unsigned int at = 0u; (same != 0u) && (at < (per_page * one->pages)); at += 1u)
+    {
+        const unsigned int page = at / per_page;
+        const unsigned int x = (at % per_page) % one->width;
+        const unsigned int y = (at % per_page) / one->width;
+        const unsigned int word =
+            (element_bytes == 1u) ? s_out[at] : ((unsigned int)s_out[2u * at] | ((unsigned int)s_out[(2u * at) + 1u] << 8u));
+        same = (word == check_sample(one, page, x, y)) ? 1u : 0u;
+    }
+    check_line(one->name, "the read gives every sample", same != 0u);
+    check_line(one->name, (one->bridged != 0u) ? "the read fills side bytes of one leaf" : "the read keeps no side bytes",
+               side.leaves == one->bridged);
+    if ((one->bridged == 0u) || (side.leaves != 1ULL) || (got < 0LL))
+    {
+        check_side_release(&side);
+        return;
+    }
+    check_line(one->name, "the side bytes hold the file's bytes and CRC-32",
+               (side.member_bytes[0] == s_at) && (side.member_crc[0] == zip_crc32(s_file, s_at)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    const long long written =
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+    check_line(one->name, "the bridge writes the file back byte for byte",
+               (written == (long long)s_at) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = s_at) == 0));
+    // the array feeds the file: a sample one higher gives another file, or a stream that does not replay
+    s_out[element_bytes * (one->width + 1u)] ^= 1u;
+    const long long changed =
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+    check_line(one->name, "a changed sample gives another file",
+               (changed < 0LL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rebuilt, .other = s_file, .bytes = s_at) != 0));
+    s_out[element_bytes * (one->width + 1u)] ^= 1u;
+    side.byte_start[1] -= 1ULL;
+    const long long cut =
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+    side.byte_start[1] += 1ULL;
+    check_line(one->name, "side bytes cut short give an error", cut < 0LL);
+    check_side_release(&side);
+}
+
+int program_main(int count, char **words)
+{
+    if (count != 2)
+    {
+        VerbaLinea *const out = platform_line_out();
+        mmgr_line_put(out, "usage: tiff_bridge_check <folder>\n");
+        platform_line_out_ended();
+        return 2;
+    }
+    for (unsigned int at = 0u; at < (sizeof(s_cases) / sizeof(s_cases[0])); at += 1u)
+    {
+        check_case(&s_cases[at], words[1]);
+    }
+    VerbaLinea *const out = platform_line_out();
+    mmgr_line_put(out, "  tiff_bridge_check: ");
+    mmgr_line_decimal(out, s_passed + s_failed, 1u);
+    mmgr_line_put(out, " checks, ");
+    mmgr_line_decimal(out, s_failed, 1u);
+    mmgr_line_put(out, " failed\n");
+    platform_line_out_ended();
+    return (s_failed == 0u) ? 0 : 1;
+}

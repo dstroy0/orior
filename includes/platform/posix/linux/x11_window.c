@@ -11,11 +11,12 @@
 // system, are this file's own
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/messages/messages.h"
-#include "../../../../ui/gui/src/system.h"
+#include "../../../window/system.h"
 
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../ui/gui/src/xsettings.h"
 #include "../posix_kernel.h"
+#include "linux_pad.h"
 #include "x11_wire.h"
 
 struct GuiSystem
@@ -71,6 +72,14 @@ struct GuiSystem
     unsigned int input_opcode;
     int focused;
     int locked;
+    // The keycode down now, 0 for none. Then the keycode of the last key up and the server's time of it. A server
+    // repeats a key that stays down as a key up and a key down at one time. Another server repeats it as a key down
+    // alone
+    unsigned int key_held;
+    unsigned int key_released;
+    embed_u32 key_released_time;
+    // 1 while a shift key is down with no other key or button since it came down, as a tap of the shift key starts
+    int shift_alone;
     // The window's outline and its border, as Windows 11 gives a window its own. The opcode of SHAPE on the
     // connection, 0 where the server has none. Whether the window manager keeps the window maximized. The corners'
     // radius in pixels that the outline has now, and the sides that it has it for. Last, the theme's colors of the
@@ -141,6 +150,14 @@ struct GuiSystem
 #define SYSTEM_XK_KP_ENTER 0xff8du
 #define SYSTEM_XK_F1 0xffbeu
 #define SYSTEM_XK_F12 0xffc9u
+#define SYSTEM_XK_SHIFT_L 0xffe1u
+#define SYSTEM_XK_SHIFT_R 0xffe2u
+#define SYSTEM_XK_CONTROL_L 0xffe3u
+#define SYSTEM_XK_CONTROL_R 0xffe4u
+#define SYSTEM_XK_META_L 0xffe7u
+#define SYSTEM_XK_META_R 0xffe8u
+#define SYSTEM_XK_ALT_L 0xffe9u
+#define SYSTEM_XK_ALT_R 0xffeau
 #define SYSTEM_XK_DELETE 0xffffu
 
 static GuiSystem s_systems[SYSTEM_WINDOWS];
@@ -167,6 +184,9 @@ typedef struct
     unsigned int hit;
     X11Id src;
     X11Id dst;
+    embed_u32 key;
+    VerbaLinea *line;
+    int repeat;
     const X11Event *event;
     const CliWindowPosition *place;
     const char *title;
@@ -309,9 +329,10 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 }
 
 // The window's border of one pixel along its outline on the back, in the theme's color for whether the window has the
-// focus. A maximized window has none, as on Windows 11, and a decorated one has the window manager's. A row of a corner covers the columns from its inset to the row
-// above's, and thus the border runs unbroken round each corner. The border lies on the window's sides, which can be
-// larger than the back's while the window changes size. The server clips the part off the back
+// focus. A maximized window has none, as on Windows 11, and a decorated one has the window manager's. A row of a corner
+// covers the columns from its inset to the row above's, and thus the border runs unbroken round each corner. The border
+// lies on the window's sides, which can be larger than the back's while the window changes size. The server clips the
+// part off the back
 EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
 {
     GuiSystem *const system = args->system;
@@ -435,8 +456,8 @@ EMBED_INLINE void system_back_shown(const SystemX11Ctx *args)
     {
         return;
     }
-    EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->back, .dst = system->window,
-               .from = 0u, .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
+    EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->back, .dst = system->window, .from = 0u,
+               .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
     (void)x11_wire_flush(system->display);
 }
 
@@ -573,8 +594,8 @@ EMBED_INLINE void system_hints_written(const SystemX11Ctx *args)
 {
     X11Wire *const display = args->system->display;
     const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
-    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u,
-                                0u, 0u};
+    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u, 0u,
+                                0u};
     x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
 }
 
@@ -600,9 +621,9 @@ EMBED_INLINE unsigned int system_mods(const SystemX11Ctx *args)
            ((args->state & X11_MOD1_MASK) ? GUI_MOD_ALT : 0u);
 }
 
-// a key press given to the window. A key that has a name in the editor of the page goes as that key, after
-// the modifier keys down. A typed character goes as text where the key maps to one and the control key is not down
-EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
+// The name of the keysym `key` as the editor of the page names a key, put on `line`. The answer is 1, or 0 for a key
+// that has no name
+EMBED_INLINE int system_key_named(const SystemX11Ctx *args)
 {
     static const struct
     {
@@ -614,46 +635,105 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
                    {SYSTEM_XK_DELETE, "Delete"},  {SYSTEM_XK_RETURN, "Enter"},       {SYSTEM_XK_KP_ENTER, "Enter"},
                    {SYSTEM_XK_TAB, "Tab"},        {SYSTEM_XK_ISO_LEFT_TAB, "Tab"},   {SYSTEM_XK_ESCAPE, "Escape"},
                    {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"}};
+    const embed_u32 key = args->key;
+    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    {
+        if (s_named[at].key == key)
+        {
+            mmgr_line_put(args->line, s_named[at].name);
+            return 1;
+        }
+    }
+    if ((key >= SYSTEM_XK_F1) && (key <= SYSTEM_XK_F12))
+    {
+        mmgr_line_ch(args->line, 'F');
+        mmgr_line_decimal(args->line, (unsigned long long)(key - SYSTEM_XK_F1) + 1ULL, 1u);
+        return 1;
+    }
+    if (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) || ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z)))
+    {
+        // a character's key goes by its capital
+        mmgr_line_ch(args->line,
+                     (char)(((key >= SYSTEM_XK_A) ? (key - SYSTEM_XK_A) : (key - SYSTEM_XK_UPPER_A)) + 'A'));
+        return 1;
+    }
+    if ((key >= SYSTEM_XK_0) && (key <= SYSTEM_XK_9))
+    {
+        mmgr_line_ch(args->line, (char)((key - SYSTEM_XK_0) + '0'));
+        return 1;
+    }
+    if ((key < 0x80u) && (key > SYSTEM_XK_SPACE))
+    {
+        // a punctuation key goes by its own character
+        mmgr_line_ch(args->line, (char)key);
+        return 1;
+    }
+    return 0;
+}
+
+// The key of `event` pressed, `repeat` as given, or let go, given to the window by its bare name. The name comes from
+// the keysym of the key with no modifier down. Thus a press and its release have one name. A modifier key goes as
+// `Shift`, `Control` or `Alt`. A key that has no name goes nowhere
+EMBED_INLINE void system_key_moved(const SystemX11Ctx *args)
+{
+    char text[32];
+    embed_u32 key = X11_NO_SYMBOL;
+    (void)x11_key_lookup(args->system->display, args->event->detail, 0u, &key, text, sizeof(text) - 1u);
+    char own[32];
+    VerbaLinea named = {own, sizeof(own), 0ULL};
+    int has_name = 1;
+    if ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R))
+    {
+        mmgr_line_put(&named, "Shift");
+    }
+    else if ((key == SYSTEM_XK_CONTROL_L) || (key == SYSTEM_XK_CONTROL_R))
+    {
+        mmgr_line_put(&named, "Control");
+    }
+    else if ((key == SYSTEM_XK_ALT_L) || (key == SYSTEM_XK_ALT_R) || (key == SYSTEM_XK_META_L) ||
+             (key == SYSTEM_XK_META_R))
+    {
+        mmgr_line_put(&named, "Alt");
+    }
+    else
+    {
+        has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
+    }
+    if (!has_name || (mmgr_line_finish(&named) == 0ULL))
+    {
+        return;
+    }
+    const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
+    // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
+    const GuiInput *const input = (args->event->code == X11_KEY_PRESS)
+                                      ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
+                                      : GUI_KEY_RELEASED_INPUT(own, mods);
+    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
+}
+
+// A key press given to the window, first by its bare name. A key that has a name in the editor of the page then goes
+// as that key, after the modifier keys down. A typed character goes as text where the key maps to one and the control
+// key is not down
+EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
+{
+    EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = args->event, .repeat = args->repeat);
     char text[32];
     embed_u32 key = X11_NO_SYMBOL;
     const unsigned int wrote =
         x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
+    // the key that is down still, or that came up at the time that it comes down again, comes again as the reader holds
+    // it
+    const int repeated =
+        (args->event->detail == args->system->key_held) ||
+        ((args->event->detail == args->system->key_released) && (args->event->time == args->system->key_released_time));
+    args->system->key_held = args->event->detail;
+    // a shift key down with no modifier down starts a tap, and every other key ends one
+    const int shift = (key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R);
+    args->system->shift_alone = shift && (repeated ? args->system->shift_alone : (mods == 0u));
     char own[32];
     VerbaLinea named = {own, sizeof(own), 0ULL};
-    int has_name = 0;
-    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
-    {
-        if (s_named[at].key == key)
-        {
-            mmgr_line_put(&named, s_named[at].name);
-            has_name = 1;
-        }
-    }
-    if (!has_name && (key >= SYSTEM_XK_F1) && (key <= SYSTEM_XK_F12))
-    {
-        mmgr_line_ch(&named, 'F');
-        mmgr_line_decimal(&named, (unsigned long long)(key - SYSTEM_XK_F1) + 1ULL, 1u);
-        has_name = 1;
-    }
-    if (!has_name &&
-        (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) || ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z))))
-    {
-        // a character's key goes by its capital
-        mmgr_line_ch(&named, (char)(((key >= SYSTEM_XK_A) ? (key - SYSTEM_XK_A) : (key - SYSTEM_XK_UPPER_A)) + 'A'));
-        has_name = 1;
-    }
-    if (!has_name && (key >= SYSTEM_XK_0) && (key <= SYSTEM_XK_9))
-    {
-        mmgr_line_ch(&named, (char)((key - SYSTEM_XK_0) + '0'));
-        has_name = 1;
-    }
-    if (!has_name && (key < 0x80u) && (key > SYSTEM_XK_SPACE))
-    {
-        // a punctuation key goes by its own character
-        mmgr_line_ch(&named, (char)key);
-        has_name = 1;
-    }
+    const int has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
     if (has_name && (mmgr_line_finish(&named) != 0ULL))
     {
         char whole[48];
@@ -664,7 +744,8 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_KEY_INPUT(whole));
+                   // a repeat is 0 or 1
+                   .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = whole, .repeat = (unsigned int)repeated});
     }
     if ((wrote > 0u) && !(mods & GUI_MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) &&
         ((unsigned char)text[0] != 0x7fu))
@@ -679,6 +760,26 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         }
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
                    .input = GUI_TEXT_INPUT(utf8, line.at));
+    }
+}
+
+// A key up given to the window. It keeps the key and its time, and a key down at that time reads as the server's
+// repeat of the key. A shift key up that ends a tap goes to the window as the key `Shift`, as Shift Shift names two
+// taps
+EMBED_INLINE void system_key_release(const SystemX11Ctx *args)
+{
+    char text[8];
+    embed_u32 key = X11_NO_SYMBOL;
+    (void)x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
+    const int tapped = args->system->shift_alone && ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R));
+    args->system->shift_alone = 0;
+    args->system->key_held = 0u;
+    args->system->key_released = args->event->detail;
+    args->system->key_released_time = args->event->time;
+    if (tapped)
+    {
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                   .input = GUI_KEY_INPUT("Shift"));
     }
 }
 
@@ -869,7 +970,7 @@ static void system_event(const SystemX11Ctx *args)
     // a window owned shares this one's connection and its events come through its loop
     if ((args->system->owned != NULL) && (event->window == args->system->owned->window))
     {
-        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system->owned, .event = event);
+        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system->owned, .event = event, .repeat = args->repeat);
         return;
     }
     if ((args->system->settings_owner != X11_NONE) && (event->window == args->system->settings_owner))
@@ -938,9 +1039,14 @@ static void system_event(const SystemX11Ctx *args)
         }
         break;
     case X11_KEY_PRESS:
-        EMBED_CALL(system_key_press, SystemX11Ctx, .system = args->system, .event = event);
+        EMBED_CALL(system_key_press, SystemX11Ctx, .system = args->system, .event = event, .repeat = args->repeat);
+        break;
+    case X11_KEY_RELEASE:
+        EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = event);
+        EMBED_CALL(system_key_release, SystemX11Ctx, .system = args->system, .event = event);
         break;
     case X11_FOCUS_OUT:
+        args->system->shift_alone = 0;
         args->system->focused = 0;
         // the border takes the color of a window without the focus
         EMBED_CALL(system_border_shown, SystemX11Ctx, .system = args->system);
@@ -956,6 +1062,8 @@ static void system_event(const SystemX11Ctx *args)
                    .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
         break;
     case X11_BUTTON_PRESS:
+        // a press of a button or a turn of the wheel with the shift key down is no tap of the shift key
+        args->system->shift_alone = 0;
         EMBED_CALL(system_button_press, SystemX11Ctx, .system = args->system, .event = event);
         break;
     case X11_BUTTON_RELEASE:
@@ -1265,31 +1373,64 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     return system;
 }
 
+// The events that wait on the display, each given to the window. X11 sends a key that it repeats as a release and a
+// press at one time. Thus a release waits for the event after it. Where that event is a press of the same key at the
+// same time, the two are one press with its repeat. Else the release goes first, and the event after it.
+//
+// A release that waits at the end goes last. The wait keeps the fields of the release, and no key event reads its
+// record
+static void system_events_taken(const SystemX11Ctx *args)
+{
+    X11Event held = {0u};
+    int holding = 0;
+    while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
+    {
+        X11Event event;
+        if (!x11_wire_next(args->system->display, &event))
+        {
+            break;
+        }
+        const int repeat = holding && (event.code == X11_KEY_PRESS) && (event.detail == held.detail) &&
+                           (event.time == held.time) && (event.window == held.window);
+        if (holding && !repeat)
+        {
+            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &held);
+        }
+        holding = (event.code == X11_KEY_RELEASE);
+        if (holding)
+        {
+            held = event;
+        }
+        else
+        {
+            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event, .repeat = repeat);
+        }
+    }
+    if (holding && !args->system->closed)
+    {
+        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &held);
+    }
+}
+
 void gui_system_run(const GuiSystemCfg *args)
 {
-    KernelWait waited[2] = {{x11_wire_descriptor(args->system->display), KERNEL_POLLIN, 0},
-                            {args->system->wake_pipe[0], KERNEL_POLLIN, 0}};
+    // the connection to the server, the pipe that wakes the thread, then the descriptors of the pads
+    KernelWait waited[2u + LINUX_PADS_WAITS];
     while (!args->system->closed)
     {
-        while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
-        {
-            X11Event event;
-            if (!x11_wire_next(args->system->display, &event))
-            {
-                break;
-            }
-            EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event);
-        }
+        EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
         if (args->system->closed)
         {
             break;
         }
-        waited[0].revents = 0;
-        waited[1].revents = 0;
-        if (kernel_poll(waited, 2u, -1) < 0)
+        waited[0] = (KernelWait){x11_wire_descriptor(args->system->display), KERNEL_POLLIN, 0};
+        waited[1] = (KernelWait){args->system->wake_pipe[0], KERNEL_POLLIN, 0};
+        const unsigned int pads = EMBED_CALL(linux_pads_waits, LinuxPadsCfg, .waits = waited + 2);
+        if (kernel_poll(waited, 2u + pads, -1) < 0)
         {
             continue;
         }
+        EMBED_CALL(linux_pads_ready, LinuxPadsCfg, .waits_read = waited + 2, .count = pads);
         if (waited[1].revents & KERNEL_POLLIN)
         {
             char drained[64];
@@ -1304,15 +1445,7 @@ void gui_system_run(const GuiSystemCfg *args)
 
 void gui_system_pumped(const GuiSystemCfg *args)
 {
-    while (!args->system->closed && (x11_wire_pending(args->system->display) > 0u))
-    {
-        X11Event event;
-        if (!x11_wire_next(args->system->display, &event))
-        {
-            break;
-        }
-        EMBED_CALL(system_event, SystemX11Ctx, .system = args->system, .event = &event);
-    }
+    EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
 }
 
 void *gui_system_native(const GuiSystemPositionCfg *args)
@@ -1320,9 +1453,27 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
     return (void *)(unsigned long)args->system_read->window;
 }
 
+// an input of a pad given to the window `context` as its other inputs go
+static void system_pad_input(void *context, const GuiInput *input)
+{
+    const GuiSystem *const system = (const GuiSystem *)context;
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+}
+
+int gui_system_pads(const GuiSystemPadsCfg *args)
+{
+    if (!args->on)
+    {
+        EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
+        return 0;
+    }
+    return EMBED_CALL(linux_pads_on, LinuxPadsCfg, .each = system_pad_input, .context = args->system, .pads = args);
+}
+
 void gui_system_close(const GuiSystemCfg *args)
 {
     args->system->closed = 1;
+    EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
     if (args->system->display == NULL)
     {
         return;

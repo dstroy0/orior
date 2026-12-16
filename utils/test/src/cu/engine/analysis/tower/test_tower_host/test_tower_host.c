@@ -84,6 +84,7 @@ void test_tower_host_lower_gives_back_each_lattice_that_the_lift_took(void)
             s_values[at] = s_original[at];
         }
         unsigned int floors = 0u;
+        TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= TOWER_HOST_TEST_LANES);
         TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_values, s_scratch, &floors));
         TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower(extent, s_values, s_scratch));
         TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, (unsigned int)lanes);
@@ -212,4 +213,29 @@ void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void)
     int values[3] = {wide, -wide, wide};
     int scratch[8];
     TEST_ASSERT_EQUAL_INT64(TOWER_ERROR, tower_host_lift_by(line, TOWER_RULESET_137, 2u, 99u, values, scratch, &floors));
+}
+
+// The scratch of a lift is two lines along each axis, times the lines the host lifts at once there. That is one line
+// along x, and up to TOWER_HOST_BLOCK neighbors along x on the other axes. It is never past two ints a lane
+void test_tower_host_scratch_ints_gives_two_lines_times_the_block_of_each_axis(void)
+{
+    const unsigned long long one[4] = {1ULL, 1ULL, 1ULL, 1ULL};
+    const unsigned long long line[4] = {1ULL, 1ULL, 1ULL, 37ULL};
+    const unsigned long long narrow[4] = {3ULL, 5ULL, 17ULL, 9ULL};
+    const unsigned long long frame[4] = {1ULL, 1ULL, 37ULL, 53ULL};
+    const unsigned long long wide[4] = {2ULL, 6ULL, 20ULL, 700ULL};
+    TEST_ASSERT_EQUAL_UINT64(2ULL, tower_host_scratch_ints(one));
+    TEST_ASSERT_EQUAL_UINT64(74ULL, tower_host_scratch_ints(line));
+    // nine columns lift at once along y: 2 x 17 x 9
+    TEST_ASSERT_EQUAL_UINT64(306ULL, tower_host_scratch_ints(narrow));
+    // sixteen columns lift at once along y: 2 x 37 x 16
+    TEST_ASSERT_EQUAL_UINT64(1184ULL, tower_host_scratch_ints(frame));
+    // the line along x is the longest: 2 x 700
+    TEST_ASSERT_EQUAL_UINT64(1400ULL, tower_host_scratch_ints(wide));
+    const unsigned long long *extents[5] = {one, line, narrow, frame, wide};
+    for (unsigned int which = 0u; which < 5u; which += 1u)
+    {
+        const unsigned long long *extent = extents[which];
+        TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (2ULL * extent[0] * extent[1] * extent[2] * extent[3]));
+    }
 }
