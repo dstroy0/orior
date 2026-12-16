@@ -72,6 +72,22 @@ The first statement is `game` and a name. These statements can follow it at the 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
 
+## Maps
+
+A map is orthogonal and finite, and its tiles are square. Its data is CSV, or base64 with no compression, zlib, gzip
+or zstd. A tileset is in the map, or in a `.tsx` or `.tsj` file of its own. A room is the size of its map, at most
+32767 pixels across and down.
+
+A property of a tile that is a bool and true is a flag of the tile. The flag `solid` makes the tile solid, and a
+solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag.
+
+The object layers of a map put an instance of the object that the type of each object names. Tiled also calls the
+type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.
+The instance comes at the top left of the object, and a tile object has its place at its bottom left.
+
+A move to another room ends each instance of the room with no destroy event, as GameMaker ends the instances of a
+room that does not persist. Then the objects of the next room come with their create events.
+
 A sprite is `<atlas>.<region>`: the region of that name in the atlas. A sprite of a skeleton is the name of one of its
 animations, and its frames are the index of each region of the animation.
 
@@ -107,7 +123,7 @@ have the name of a variable that the world keeps.
 ## Instances
 
 `instance <object> <x> <y>` puts an instance of the object at the place when the game starts, in the room where the
-game starts. The object layers of a map put more.
+game starts. The objects of the first room come after them.
 
 ## Events
 
@@ -128,12 +144,12 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 | `animation_end.<object>` | when the sprite of an instance passes its last frame |
 | `outside_room.<object>` | in each step where the mask of an instance is all outside the room |
 | `outside_view.<object>` | in each step where the mask of an instance is all outside the view |
+| `tile.<object>.<flag>` | in each step where the mask of an instance is over a tile of the room with the flag |
 
 An event of an object runs for each instance of the object and of each object that has it as a parent. An object with
 lines of its own for an event runs those lines alone, as GameMaker gives an object the events of its parent. A
 collision runs the lines of the nearest of the object and its parents that has lines for the nearest of the other
-object and its parents. A key is the
-name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A button has its name in the mapping of SDL: `a`,
+object and its parents. A key is the name of a key as the window gives it: `Left`, `A`, `Space` or `Shift`. A button has its name in the mapping of SDL: `a`,
 `b`, `x`, `y`, `back`, `guide`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `rightshoulder`, `lefttrigger`,
 `righttrigger`, `dpup`, `dpdown`, `dpleft` or `dpright`.
 

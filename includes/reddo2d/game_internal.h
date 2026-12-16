@@ -34,9 +34,6 @@ typedef struct
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
 
-// The number of a word as 16.16 into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or REDDO2D_RANGE for a
-// number past -32768 to 32767
-unsigned int game_fixed(double number, embed_i32 *value);
 // The statement of the words of one line of the first walk, which begins at `at` in the text. The answer is
 // REDDO2D_READ, or a refusal of game_format.md (game_statement.c)
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);

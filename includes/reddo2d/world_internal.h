@@ -44,5 +44,15 @@ void world_kind_run(Reddo2dWorld *world, unsigned int row, unsigned int kind);
 void world_collision_run(Reddo2dWorld *world, unsigned int row, unsigned int other);
 // The rules of the event `event` of the game, with the pads `pads` for an event of a pad (world_rule.c)
 void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *pads);
+// The tile rules of the object of the row `row` whose flags are among the bits `touched`, with `row` as `self`
+// (world_rule.c)
+void world_tile_run(Reddo2dWorld *world, unsigned int row, embed_u32 touched);
+// Whether each map of `game` fits a room, and each type of each object names an object. The answer is REDDO2D_READ,
+// REDDO2D_RANGE, or REDDO2D_NAME_UNKNOWN with the line of the object in `line_out` (world_room.c)
+unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *const *maps, unsigned int *line_out);
+// The room `room` entered: its size, its tiles, the flags of the tile rules, and its objects with their create
+// events. Then the end of each instance of the room before it, with no destroy event (world_room.c)
+void world_room_entered(Reddo2dWorld *world, unsigned int room);
+void world_room_left(Reddo2dWorld *world);
 
 #endif

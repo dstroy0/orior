@@ -106,7 +106,7 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule)
         world->view_y = action->value[1];
         break;
     case REDDO2D_VERB_ROOM_GOTO:
-        world->room_next = action->object;
+        world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;
         break;
     default:
         world->ended = 1u;
@@ -157,6 +157,19 @@ void world_kind_run(Reddo2dWorld *world, unsigned int row, unsigned int kind)
     for (unsigned int rule = run.first; rule < run.end; rule += 1u)
     {
         rule_run(world, rule, row, REDDO2D_NONE);
+    }
+}
+
+void world_tile_run(Reddo2dWorld *world, unsigned int row, embed_u32 touched)
+{
+    const Reddo2dRun run = world->runs[world->object[row]][world_kind(REDDO2D_EVENT_TILE, 0u)];
+    for (unsigned int rule = run.first; rule < run.end; rule += 1u)
+    {
+        const unsigned int flag = world->rule_flag[rule];
+        if ((flag != REDDO2D_NONE) && (((touched >> flag) & 1u) != 0u))
+        {
+            rule_run(world, rule, row, REDDO2D_NONE);
+        }
     }
 }
 

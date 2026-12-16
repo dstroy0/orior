@@ -273,6 +273,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->game = game;
     world->sprites = args->sprites;
     world->sprites_count = args->sprites_count;
+    world->maps = args->maps;
     world->tiles = args->tiles;
     world->count = 0u;
     world->serial = 0u;
@@ -285,7 +286,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     const int sized = (args->room_width != 0u) && (args->room_height != 0u);
     world->room_width = sized ? REDDO2D_FIXED(args->room_width) : world->view_width;
     world->room_height = sized ? REDDO2D_FIXED(args->room_height) : world->view_height;
-    world->room = (game->count.maps != 0u) ? 0u : REDDO2D_NONE;
+    world->room = REDDO2D_NONE;
     world->room_next = REDDO2D_NONE;
     world->ended = 0u;
     world->step = 0ULL;
@@ -305,15 +306,31 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     {
         return answer;
     }
+    unsigned int line = 0u;
+    const int rooms = (args->maps != NULL) && (game->count.maps != 0u);
+    const unsigned int checked = rooms ? world_rooms_checked(game, args->maps, &line) : REDDO2D_READ;
+    if (args->line_out != NULL)
+    {
+        *args->line_out = line;
+    }
+    if (checked != REDDO2D_READ)
+    {
+        return checked;
+    }
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         world->rule_key[rule] = world_key_found(world, game->rules[rule].key);
+        world->rule_flag[rule] = REDDO2D_NONE;
     }
     for (unsigned int at = 0u; at < game->count.placements; at += 1u)
     {
         const Reddo2dPlacement *const placement = &game->placements[at];
         (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = placement->object,
                          .x = placement->x, .y = placement->y);
+    }
+    if (rooms)
+    {
+        world_room_entered(world, 0u);
     }
     world_game_run(world, REDDO2D_EVENT_CREATE, NULL);
     return REDDO2D_READ;
@@ -365,6 +382,7 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     }
     const embed_i32 view[2] = {world->view_x, world->view_y};
     blake3_taken(&hash, view, sizeof(view));
+    blake3_taken(&hash, &world->room, sizeof(world->room));
     blake3_taken(&hash, &world->step, sizeof(world->step));
     blake3_digest(&hash, args->digest_out);
 }

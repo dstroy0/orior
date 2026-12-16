@@ -41,17 +41,6 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {
     0, REDDO2D_FIXED(1),   0, REDDO2D_FIXED(1), REDDO2D_FIXED(1), REDDO2D_FIXED(1), REDDO2D_FIXED(1), 0, 0,
     0, REDDO2D_FIXED(270), 0};
 
-unsigned int game_fixed(double number, embed_i32 *value)
-{
-    if ((number < -32768.0) || (number > 32767.0))
-    {
-        return REDDO2D_RANGE;
-    }
-    // a number from -32768 to 32767 times 65536 lies inside 32 bits
-    *value = (embed_i32)arith_round_whole(number * 65536.0);
-    return REDDO2D_READ;
-}
-
 // The word read as a whole number from `low` to `high` into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or
 // REDDO2D_RANGE
 static unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
@@ -102,7 +91,7 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_VALUES); at += 1u)
     {
-        answer = ((object->given & (1u << at)) != 0u) ? game_fixed(number[at], &object->value[at]) : REDDO2D_READ;
+        answer = ((object->given & (1u << at)) != 0u) ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
     }
     const double xscale = number[REDDO2D_OBJECT_IMAGE_XSCALE];
     const double yscale = number[REDDO2D_OBJECT_IMAGE_YSCALE];
@@ -182,8 +171,8 @@ static unsigned int game_named_read(const GameRead *read, unsigned int statement
             return REDDO2D_TABLE_FULL;
         }
         Reddo2dPlacement *const placement = &game->placements[game->count.placements];
-        answer = game_fixed(numbers[0], &placement->x);
-        answer = (answer == REDDO2D_READ) ? game_fixed(numbers[1], &placement->y) : answer;
+        answer = statement_fixed(numbers[0], &placement->x);
+        answer = (answer == REDDO2D_READ) ? statement_fixed(numbers[1], &placement->y) : answer;
         placement->object = REDDO2D_NONE;
         placement->line = read->line;
         placement->at = at;
@@ -200,7 +189,7 @@ static unsigned int game_named_read(const GameRead *read, unsigned int statement
     }
     Reddo2dVariable *const variable = &game->variables[game->count.variables];
     answer = statement_name_set(variable->name, words[2]);
-    answer = (answer == REDDO2D_READ) ? game_fixed(numbers[1], &variable->value) : answer;
+    answer = (answer == REDDO2D_READ) ? statement_fixed(numbers[1], &variable->value) : answer;
     variable->object = REDDO2D_NONE;
     variable->line = read->line;
     variable->at = at;

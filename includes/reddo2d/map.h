@@ -1,0 +1,213 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// map.h: the read of a map of Tiled, in TMX through xml.h or in TMJ through cfg_json.h. The words are Tiled's. A map
+// is orthogonal and finite, and its tiles are square. It holds its tilesets, its layers of tiles, of objects and of
+// images, and the objects of its object layers. A group passes its offset, its parallax, its opacity and its
+// visibility to the layers inside it. The map keeps each layer with what it takes.
+//
+// The data of a layer of tiles is CSV, or base64 with no compression, zlib, gzip, or zstd. Each tile is its gid, with
+// the flips of Tiled in its top four bits. A tileset that a map names by its `source` reads from its own TSX or TSJ
+// file, which the caller gives. A property of a tile that is a bool and true is a flag of the tile.
+//
+// Last, the finish gives each flag a bit, and each place of the map the bits of its tiles in all the layers. The flag
+// `solid` fills the grid of solid tiles of the physics, by rows and by columns (map.c)
+#ifndef REDDO2D_MAP_H
+#define REDDO2D_MAP_H
+#include "../physics/physics.h"
+#include "../platform/platform_pool.h"
+#include "embed_dispatch_layout.h"
+#include "reddo2d.h"
+
+typedef struct Reddo2dMapCfg Reddo2dMapCfg;
+
+// The bounds of a map: its layers, its tilesets, its objects, the names of its flags, and the places of a layer
+#define REDDO2D_MAP_LAYERS 64u
+#define REDDO2D_MAP_TILESETS 32u
+#define REDDO2D_MAP_OBJECTS 4096u
+#define REDDO2D_MAP_FLAGS 32u
+#define REDDO2D_MAP_PLACES (1u << 20u)
+
+// the bytes of a path of a map, as the path of a file of a game
+#define REDDO2D_MAP_PATH_BYTES 256u
+
+// The flips of a gid: across, down, and across the diagonal. Then the turn of a hexagonal map, and the gid without
+// them
+#define REDDO2D_MAP_FLIP_ACROSS 0x80000000u
+#define REDDO2D_MAP_FLIP_DOWN 0x40000000u
+#define REDDO2D_MAP_FLIP_DIAGONAL 0x20000000u
+#define REDDO2D_MAP_TURN 0x10000000u
+#define REDDO2D_MAP_GID 0x0fffffffu
+
+// what a layer is: a layer of tiles, of objects, or of an image
+#define REDDO2D_MAP_TILE_LAYER 0u
+#define REDDO2D_MAP_OBJECT_LAYER 1u
+#define REDDO2D_MAP_IMAGE_LAYER 2u
+
+// the form of a map file, TMX or TMJ, as its first byte past the blanks gives it
+#define REDDO2D_MAP_TMX 0u
+#define REDDO2D_MAP_TMJ 1u
+
+// A layer in the order of the file. It holds what it is, its name, and its offset in 16.16 pixels. Its parallax is
+// 16.16, 1 for a layer that moves with the view. Its opacity is 16.16 from 0 to 1, and visible is 1 or 0. A layer of
+// tiles holds its first gid in the gids of the map, a layer of objects its first object, each with its count. A layer
+// of an image holds the path of its image
+typedef struct
+{
+    unsigned int kind;
+    char name[REDDO2D_CHAIN_BYTES];
+    embed_i32 offset_x;
+    embed_i32 offset_y;
+    embed_i32 parallax_x;
+    embed_i32 parallax_y;
+    embed_i32 opacity;
+    unsigned int visible;
+    unsigned int first;
+    unsigned int count;
+    char image[REDDO2D_MAP_PATH_BYTES];
+    unsigned int line;
+} Reddo2dMapLayer;
+
+// A flag of a tile: the tile in its tileset, and the name of the bool property that is true
+typedef struct
+{
+    unsigned int tile;
+    char name[REDDO2D_CHAIN_BYTES];
+} Reddo2dMapFlag;
+
+// A tileset: its first gid, its count of tiles, its columns, and its tiles in pixels. It holds its name, the path of
+// its own file where it has one, and its image with the size of the image. Last are its flags with their count, and
+// whether the map has its tiles, 1 or 0
+typedef struct
+{
+    unsigned int first_gid;
+    unsigned int tiles;
+    unsigned int columns;
+    unsigned int tile_width;
+    unsigned int tile_height;
+    unsigned int spacing;
+    unsigned int margin;
+    char name[REDDO2D_CHAIN_BYTES];
+    char source[REDDO2D_MAP_PATH_BYTES];
+    char image[REDDO2D_MAP_PATH_BYTES];
+    unsigned int image_width;
+    unsigned int image_height;
+    Reddo2dMapFlag *flags;
+    unsigned int flags_count;
+    unsigned int read;
+    unsigned int line;
+} Reddo2dMapTileset;
+
+// An object of an object layer: its layer, its name, and its type, which Tiled also calls its class. Its box is in
+// 16.16 pixels from its top left, and the box of a tile object moves up by its height to that corner. Its turn is in
+// 16.16 degrees. It holds its gid, 0 where it is not a tile, and whether it is visible
+typedef struct
+{
+    unsigned int layer;
+    char name[REDDO2D_CHAIN_BYTES];
+    char type[REDDO2D_CHAIN_BYTES];
+    embed_i32 x;
+    embed_i32 y;
+    embed_i32 width;
+    embed_i32 height;
+    embed_i32 rotation;
+    unsigned int gid;
+    unsigned int visible;
+    unsigned int line;
+} Reddo2dMapObject;
+
+// the cells of a map: its tables, its finish, and the flags of each tileset of its own file
+#define REDDO2D_MAP_CELLS (2u + REDDO2D_MAP_TILESETS)
+
+// A map as the read gives it. It holds its size in tiles, and the side of a tile in pixels. Then come its tables,
+// each with its count. They are the layers, the tilesets, the objects, and the gids of its layers of tiles, layer
+// after layer. Last of them are the flags of the tilesets in the map file.
+//
+// The finish gives the names of the flags in order, each a bit, and the bits of each gid. Then it gives the bits of
+// each place, and the grid of the solid tiles. Last are the cells of the map and their tier
+typedef struct
+{
+    unsigned int width;
+    unsigned int height;
+    unsigned int tile_size;
+    Reddo2dMapLayer *layers;
+    unsigned int layers_count;
+    Reddo2dMapTileset *tilesets;
+    unsigned int tilesets_count;
+    Reddo2dMapObject *objects;
+    unsigned int objects_count;
+    embed_u32 *gids;
+    unsigned int gids_count;
+    Reddo2dMapFlag *flags;
+    unsigned int flags_count;
+    char names[REDDO2D_MAP_FLAGS][REDDO2D_CHAIN_BYTES];
+    unsigned int names_count;
+    embed_u32 *gid_bits;
+    unsigned int gid_end;
+    embed_u32 *bits;
+    unsigned char *solid;
+    unsigned char *solid_down;
+    PhysicsTiles tiles;
+    void *cells[REDDO2D_MAP_CELLS];
+    unsigned int persistent;
+} Reddo2dMap;
+
+// The `length` bytes at `text` read into `map` as TMX or TMJ, its cells taken for `owner` on the persistent tier where
+// `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
+// - REDDO2D_UNKNOWN for a map that is not orthogonal, an infinite map, or data in a form that Tiled does not write.
+// - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map whose
+//   tiles are not square is past its bounds, as are data of another count of tiles than the map.
+// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES or a path past REDDO2D_MAP_PATH_BYTES.
+// - REDDO2D_TOO_LARGE for a table past its bound, and REDDO2D_NO_CELL.
+//
+// The line of a refusal goes into `line_out`. A refusal gives back each cell of the map
+unsigned int reddo2d_map_read(const Reddo2dMapCfg *args);
+// The `length` bytes at `text`, the TSX or TSJ file of the tileset `tileset` of `map`, read into its flags. The answer
+// is REDDO2D_READ, or a refusal of reddo2d_map_read. A refusal changes nothing of the map
+unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args);
+// The finish of `map` after the read of each tileset. It gives the bits of the flags, of each gid and of each place,
+// and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid of no tileset.
+// - REDDO2D_TABLE_FULL for more names of flags than REDDO2D_MAP_FLAGS, and REDDO2D_NO_CELL.
+unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);
+// The bit of the flag `name` of `map_read` after its finish, REDDO2D_NONE where no tile has the flag
+unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args);
+// The tileset of the gid `gid` of `map_read`, its flips taken off, REDDO2D_NONE for the gid 0 or a gid of no tileset
+unsigned int reddo2d_map_tileset(const Reddo2dMapCfg *args);
+// Each cell of `map` given back
+void reddo2d_map_ended(const Reddo2dMapCfg *args);
+
+struct Reddo2dMapCfg
+{
+    const char *text;
+    unsigned int length;
+    Reddo2dMap *map;
+    const Reddo2dMap *map_read;
+    unsigned int tileset;
+    unsigned int persistent;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    const char *name;
+    unsigned int gid;
+};
+
+typedef struct
+{
+    unsigned int (*read)(const Reddo2dMapCfg *args);
+    unsigned int (*tileset_read)(const Reddo2dMapCfg *args);
+    unsigned int (*finished)(const Reddo2dMapCfg *args);
+    unsigned int (*flag)(const Reddo2dMapCfg *args);
+    unsigned int (*tileset)(const Reddo2dMapCfg *args);
+    void (*ended)(const Reddo2dMapCfg *args);
+} Reddo2dMapNs;
+EMBED_TABLE_LAYOUT(Reddo2dMapNs, read, tileset_read, finished, flag, tileset, ended);
+EMBED_TABLE_STORAGE Reddo2dMapNs reddo2d_map EMBED_UNUSED = {
+    .read = reddo2d_map_read,
+    .tileset_read = reddo2d_map_tileset_read,
+    .finished = reddo2d_map_finished,
+    .flag = reddo2d_map_flag,
+    .tileset = reddo2d_map_tileset,
+    .ended = reddo2d_map_ended,
+};
+
+#endif

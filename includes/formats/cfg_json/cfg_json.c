@@ -21,6 +21,8 @@ typedef struct
     unsigned int depth;
     int expect_key;
     int done;
+    // 1 after a comma or the colon of a name, where a value or a name must come before a close
+    int awaits;
 } CfgJsonWalk;
 
 static void cfg_json_space(CfgJsonWalk *walk)
@@ -158,6 +160,7 @@ static void cfg_json_after(CfgJsonWalk *walk)
     if (walk->text[walk->at] == ',')
     {
         walk->at += 1u;
+        walk->awaits = 1;
         walk->expect_key = (walk->tokens[walk->open[walk->depth - 1u]].type == CFG_JSON_OBJECT);
     }
     else if ((walk->text[walk->at] != '}') && (walk->text[walk->at] != ']'))
@@ -199,6 +202,7 @@ static void cfg_json_named(CfgJsonWalk *walk, char byte)
         return;
     }
     walk->at += 1u;
+    walk->awaits = 1;
     walk->expect_key = 0;
 }
 
@@ -259,11 +263,17 @@ static void cfg_json_step(CfgJsonWalk *walk)
     const CfgJsonToken *const parent = (walk->depth > 0u) ? &walk->tokens[walk->open[walk->depth - 1u]] : NULL;
     const int closes = (parent != NULL) && (((byte == '}') && (parent->type == CFG_JSON_OBJECT)) ||
                                             ((byte == ']') && (parent->type == CFG_JSON_ARRAY)));
+    if (closes && walk->awaits)
+    {
+        walk->reason = "a close where a value or a name must come";
+        return;
+    }
     if (closes)
     {
         cfg_json_closed(walk);
         return;
     }
+    walk->awaits = 0;
     if (walk->expect_key ||
         ((parent != NULL) && (parent->type == CFG_JSON_OBJECT) && (walk->count == walk->open[walk->depth - 1u] + 1u)))
     {
@@ -288,7 +298,7 @@ static void cfg_json_step(CfgJsonWalk *walk)
 static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
                          CfgJsonParse *parse, int fractions)
 {
-    CfgJsonWalk walk = {text, length, 0u, tokens, capacity, 0u, NULL, fractions, {0u}, 0u, 0, 0};
+    CfgJsonWalk walk = {text, length, 0u, tokens, capacity, 0u, NULL, fractions, {0u}, 0u, 0, 0, 0};
     cfg_json_space(&walk);
     while ((walk.reason == NULL) && !walk.done)
     {

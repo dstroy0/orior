@@ -1,0 +1,84 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// world_room.c: the rooms of a world, each a map of its game. The begin checks each map once, and so the entry to a
+// room cannot fail. An entry takes the size and the solid tiles of the map, and the bit in the map of the flag of each
+// tile rule. Then each object of the map whose type names an object of the game comes, with its create event
+#include "memoria_operor/memoria_operor.h"
+#include "world_internal.h"
+
+// the most pixels across or down of a room, which 16.16 holds
+#define WORLD_ROOM_PIXELS 32767ULL
+
+// the object of the game that the type of `object` names, REDDO2D_NONE where the type is empty or names no object
+static unsigned int room_object(const Reddo2dGame *game, const Reddo2dMapObject *object)
+{
+    if (object->type[0] == '\0')
+    {
+        return REDDO2D_NONE;
+    }
+    const unsigned int place = EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = game, .name = object->type);
+    return ((place != REDDO2D_NONE) && (REDDO2D_GAME_KIND(place) == REDDO2D_GAME_OBJECT)) ? REDDO2D_GAME_INDEX(place)
+                                                                                          : REDDO2D_NONE;
+}
+
+unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *const *maps, unsigned int *line_out)
+{
+    for (unsigned int room = 0u; room < game->count.maps; room += 1u)
+    {
+        const Reddo2dMap *const map = maps[room];
+        if ((((unsigned long long)map->width * map->tile_size) > WORLD_ROOM_PIXELS) ||
+            (((unsigned long long)map->height * map->tile_size) > WORLD_ROOM_PIXELS))
+        {
+            return REDDO2D_RANGE;
+        }
+        for (unsigned int at = 0u; at < map->objects_count; at += 1u)
+        {
+            const Reddo2dMapObject *const object = &map->objects[at];
+            if ((object->type[0] != '\0') && (room_object(game, object) == REDDO2D_NONE))
+            {
+                *line_out = object->line;
+                return REDDO2D_NAME_UNKNOWN;
+            }
+        }
+    }
+    return REDDO2D_READ;
+}
+
+void world_room_entered(Reddo2dWorld *world, unsigned int room)
+{
+    const Reddo2dGame *const game = world->game;
+    const Reddo2dMap *const map = world->maps[room];
+    world->room = room;
+    world->room_next = REDDO2D_NONE;
+    world->tiles = &map->tiles;
+    // a room of 32767 pixels at most, as the begin checks
+    world->room_width = REDDO2D_FIXED(map->width * map->tile_size);
+    world->room_height = REDDO2D_FIXED(map->height * map->tile_size);
+    for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
+    {
+        world->rule_flag[rule] =
+            (game->rules[rule].event == REDDO2D_EVENT_TILE)
+                ? EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = map, .name = game->rules[rule].key)
+                : REDDO2D_NONE;
+    }
+    for (unsigned int at = 0u; at < map->objects_count; at += 1u)
+    {
+        const Reddo2dMapObject *const object = &map->objects[at];
+        const unsigned int made = room_object(game, object);
+        if (made != REDDO2D_NONE)
+        {
+            (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = made, .x = object->x,
+                             .y = object->y);
+        }
+    }
+}
+
+void world_room_left(Reddo2dWorld *world)
+{
+    for (unsigned int row = 0u; row < world->count; row += 1u)
+    {
+        world->flags[row] &= ~REDDO2D_ALIVE;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->number, .val = 0, .bytes = sizeof(world->number));
+    world_compacted(world);
+}

@@ -54,8 +54,8 @@ static const char *const s_kept[] = {"x",
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // the events, each in the order of its code, and the states of a key or a button
-static const char *const s_events[] = {"create", "destroy", "step",          "alarm",        "collision",
-                                       "key",    "pad",     "animation_end", "outside_room", "outside_view"};
+static const char *const s_events[] = {"create", "destroy",       "step",         "alarm",        "collision", "key",
+                                       "pad",    "animation_end", "outside_room", "outside_view", "tile"};
 static const StatementWords s_event_words = {s_events, (unsigned int)(sizeof(s_events) / sizeof(s_events[0]))};
 static const char *const s_states[] = {"pressed", "released", "down"};
 static const StatementWords s_state_words = {s_states, 3u};
@@ -170,8 +170,37 @@ static unsigned int game_collision_read(const Reddo2dGame *game, Reddo2dRule *ru
     }
     rule->object = REDDO2D_GAME_INDEX(place);
     const unsigned int front = game_word(game->objects[rule->object].name).length;
-    rule->other = game_named(game, rest + front + 1u, REDDO2D_GAME_OBJECT);
+    rule->other = (rest[front] == '.') ? game_named(game, rest + front + 1u, REDDO2D_GAME_OBJECT) : REDDO2D_NONE;
     return (rule->other != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+}
+
+// The object and the flag of a tile event from the terminated `rest`: the object of the longest front, then the name of
+// the flag. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, or REDDO2D_UNKNOWN for no flag
+static unsigned int game_tile_read(const Reddo2dGame *game, Reddo2dRule *rule, const char *rest)
+{
+    if (game_named(game, rest, REDDO2D_GAME_OBJECT) != REDDO2D_NONE)
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    const unsigned int place = EMBED_CALL(reddo2d_chain.parent, Reddo2dChainCfg, .names = game->names,
+                                          .names_count = game->count.names, .name = rest);
+    if ((place == REDDO2D_NONE) || (REDDO2D_GAME_KIND(place) != REDDO2D_GAME_OBJECT))
+    {
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    rule->object = REDDO2D_GAME_INDEX(place);
+    const unsigned int front = game_word(game->objects[rule->object].name).length;
+    if (rest[front] != '.')
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    const StatementWord flag = game_word(rest + front + 1u);
+    if (flag.length == 0u)
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rule->key, .src = flag.text, .bytes = flag.length);
+    return REDDO2D_READ;
 }
 
 // The event of the chain `chain` into `rule`. The answer is REDDO2D_READ, or a refusal
@@ -208,6 +237,8 @@ static unsigned int game_event_read(const Reddo2dGame *game, Reddo2dRule *rule, 
         return (rule->object != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
     case REDDO2D_EVENT_COLLISION:
         return game_collision_read(game, rule, rest);
+    case REDDO2D_EVENT_TILE:
+        return game_tile_read(game, rule, rest);
     case REDDO2D_EVENT_KEY:
     case REDDO2D_EVENT_PAD:
         return game_pressed_read(rule, rest);
@@ -288,7 +319,7 @@ static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dChain 
     // a turn in radians goes as degrees
     number = (unit == REDDO2D_UNIT_RAD) ? (number * (180.0 / 3.14159265358979323846)) : number;
     action->unit = unit;
-    return (answer == REDDO2D_READ) ? game_fixed(number, &action->value[0]) : answer;
+    return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
 }
 
 // The values of an action of the game. The answer is REDDO2D_READ, or a refusal
@@ -338,7 +369,7 @@ static unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain 
         double number = 0.0;
         answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = first + at,
                             .low = -32768.0, .high = 32767.0, .value_out = &number);
-        answer = (answer == REDDO2D_READ) ? game_fixed(number, &action->value[at]) : answer;
+        answer = (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[at]) : answer;
     }
     return answer;
 }

@@ -157,6 +157,48 @@ static embed_i32 step_inside(embed_i32 value, embed_i32 high)
     return (value < 0) ? 0 : ((value > top) ? top : value);
 }
 
+// The bits of the flags of the tiles under the box of each row. Then each row runs its tile rules whose flags are
+// among them. A row with no mask, or a room with no map, touches no tile
+static void step_tiles(Reddo2dWorld *world, unsigned int count)
+{
+    const Reddo2dMap *const map = (world->room != REDDO2D_NONE) ? world->maps[world->room] : NULL;
+    if (map == NULL)
+    {
+        return;
+    }
+    const embed_i32 size = REDDO2D_FIXED(map->tile_size);
+    // the columns and the rows of a map hold to 65535, which an int holds
+    const embed_i32 columns = (embed_i32)map->width;
+    const embed_i32 rows = (embed_i32)map->height;
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        const PhysicsBox box = step_box(world, row, world->x[row], world->y[row]);
+        const embed_i32 left = step_inside(box.left / size, columns - 1);
+        const embed_i32 right = step_inside((box.right - 1) / size, columns - 1);
+        const embed_i32 top = step_inside(box.top / size, rows - 1);
+        const embed_i32 bottom = step_inside((box.bottom - 1) / size, rows - 1);
+        const int over = (world->mask[row] != REDDO2D_NONE) && (box.right > 0) && (box.bottom > 0) &&
+                         (box.left < world->room_width) && (box.top < world->room_height);
+        embed_u32 touched = 0u;
+        for (embed_i32 down = top; over && (down <= bottom); down += 1)
+        {
+            for (embed_i32 across = left; across <= right; across += 1)
+            {
+                // a place inside the map, which the clamps keep
+                touched |= map->bits[((unsigned int)down * map->width) + (unsigned int)across];
+            }
+        }
+        world->touched[row] = touched;
+    }
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        if (step_alive(world, row) && (world->touched[row] != 0u))
+        {
+            world_tile_run(world, row, world->touched[row]);
+        }
+    }
+}
+
 // The view moved to keep the first instance that it follows in its middle, inside the room
 static void step_view(Reddo2dWorld *world)
 {
@@ -203,8 +245,15 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     step_walls(world, count);
     step_frames(world, count);
     step_collisions(world, world->count);
+    step_tiles(world, world->count);
     step_bounds(world, world->count);
     world_compacted(world);
+    if (world->room_next != REDDO2D_NONE)
+    {
+        const unsigned int room = world->room_next;
+        world_room_left(world);
+        world_room_entered(world, room);
+    }
     step_view(world);
     world->key_pressed = 0u;
     world->key_released = 0u;

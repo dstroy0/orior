@@ -86,6 +86,9 @@ unsigned int statement_words_split(const char *text, unsigned int length, Statem
 int statement_word_is(StatementWord word, const char *other);
 // The word read as a number into `value`: REDDO2D_READ, or REDDO2D_NUMBER
 unsigned int statement_number(StatementWord word, double *value);
+// The number `number` as 16.16 into `value`. The answer is REDDO2D_READ, or REDDO2D_RANGE for a number past -32768
+// to 32767
+unsigned int statement_fixed(double number, embed_i32 *value);
 // The word read as a truth, a color of `digits` hex digits, or a code of the table `table`, into `value`. The answer
 // is REDDO2D_READ, REDDO2D_NUMBER for a truth or a color that does not read, or REDDO2D_UNKNOWN for a word of no row
 unsigned int statement_truth(StatementWord word, double *value);

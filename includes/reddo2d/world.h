@@ -3,27 +3,32 @@
 // world.h: the world of a game, the instances of its objects as GameMaker runs them. The world keeps a table for each
 // variable of an instance, at REDDO2D_INSTANCES rows, each number in 16.16. A step runs the systems in one order. The
 // alarms come first, then the keys and the pads, and the step events. Then come the motion, the walls, the frames of
-// the sprites, the collisions and the events of the room and the view. Last, the step removes the instances that went,
-// and moves the view.
+// the sprites, the collisions, the tiles and the events of the room and the view. Last, the step removes the instances
+// that went, goes to the next room where a rule names one, and moves the view.
 //
-// The world reads the game, and it reads nothing else: the caller gives the sprites, the tiles of the room, the keys
-// and the pads. The same inputs give the same steps, and the digest of a step shows it. The record of a world is the
-// caller's, and the world takes no memory of its own (world.c)
+// A room is a map of the game, in the order of its `map` lines. Its size and its solid tiles are those of the map.
+// Each object of its object layers whose type names an object comes as an instance. A move to another room ends
+// each instance with no destroy event, as GameMaker ends the instances of a room that does not persist.
+//
+// The world reads the game and its maps, and it reads nothing else. The caller gives the sprites, the finished
+// maps, the keys and the pads. The same inputs give the same steps, and the digest of a step shows it. The record of a
+// world is the caller's, and the world takes no memory of its own (world.c)
 #ifndef REDDO2D_WORLD_H
 #define REDDO2D_WORLD_H
 #include "../physics/physics.h"
 #include "embed_dispatch_layout.h"
 #include "game.h"
+#include "map.h"
 #include "pad.h"
 
 typedef struct Reddo2dWorldCfg Reddo2dWorldCfg;
 
 // The keys that the events of a game can name, and the pairs of a collision in one step. Then the kinds of the
-// events of an object. They are create, destroy, step, the eight alarms, the end of an animation, outside the room
-// and outside the view
+// events of an object. They are create, destroy, step, the eight alarms, the end of an animation, outside the room,
+// outside the view, and a tile
 #define REDDO2D_KEYS 64u
 #define REDDO2D_PAIRS 8192u
-#define REDDO2D_WORLD_KINDS 14u
+#define REDDO2D_WORLD_KINDS 15u
 
 // the bytes of a digest of a world
 #define REDDO2D_DIGEST_BYTES 32u
@@ -56,15 +61,16 @@ typedef struct
 
 _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 
-// A world. It holds its game, its sprites, and the tiles of its room, NULL where none. Then its instances, a table for
-// each variable, with the count of the instances and the serial of the next. Then the view, the room and the step.
-// Last are the keys, and what the world works out once from its game. That is the objects that each object descends
-// from, and the rules of each kind of each object
+// A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
+// table for each variable, with the count of the instances and the serial of the next. Then the view, the room and the
+// step. Last are the keys, and what the world works out once from its game. That is the objects that each object
+// descends from, and the rules of each kind of each object
 typedef struct
 {
     const Reddo2dGame *game;
     const Reddo2dSprite *sprites;
     unsigned int sprites_count;
+    const Reddo2dMap *const *maps;
     const PhysicsTiles *tiles;
     unsigned int count;
     unsigned int serial;
@@ -116,15 +122,25 @@ typedef struct
     unsigned int object_mask[REDDO2D_OBJECTS];
     unsigned int rule_sprite[REDDO2D_EVENTS];
     unsigned int rule_key[REDDO2D_EVENTS];
+    unsigned int rule_flag[REDDO2D_EVENTS];
+    embed_u32 touched[REDDO2D_INSTANCES];
     PhysicsBox boxes[REDDO2D_INSTANCES];
     PhysicsBox boxes_spare[REDDO2D_INSTANCES];
     PhysicsPair pairs[REDDO2D_PAIRS];
 } Reddo2dWorld;
 
-// The world `world` begun from `game`, its `sprites_count` sprites `sprites`, and the tiles `tiles` of its room. The
-// room is `room_width` by `room_height` pixels, the size of the view where both are 0. The world works out what it
-// needs from the game once. Then each instance of the start comes, with its create event, and then the create
-// event of the game runs. The answer is REDDO2D_READ, or REDDO2D_TABLE_FULL for more keys than REDDO2D_KEYS
+// The world `world` begun from `game` and its `sprites_count` sprites `sprites`. The world works out what it needs
+// from the game once. Its first room is the first of `maps`, the finished maps of the game in its order, which the
+// caller keeps while the world lasts. With no maps, the room has the tiles `tiles`, NULL for none, and is `room_width`
+// by `room_height` pixels. Both at 0 give the size of the view.
+//
+// Then each instance of the start comes with its create event, and then each object of the first room. Last, the
+// create event of the game runs. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_TABLE_FULL for more keys than REDDO2D_KEYS.
+// - REDDO2D_NAME_UNKNOWN for an object of a map whose type names no object.
+// - REDDO2D_RANGE for a map past 32767 pixels across or down.
+//
+// The line of the object of a refusal in its map goes into `line_out`, where it is not NULL
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args);
 // The key `name` down where `down` is 1, else up. The next step sees the press or the release
 void reddo2d_world_keyed(const Reddo2dWorldCfg *args);
@@ -133,7 +149,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 // An instance of `object` at `x` and `y` in 16.16, with its create event. The answer is its row, or REDDO2D_NONE
 // where the table of instances is full, which `refused` counts
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
-// the digest of `world_read`, from the instances, the view and the step, into `digest_out`
+// the digest of `world_read`, from the instances, the view, the room and the step, into `digest_out`
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 
 struct Reddo2dWorldCfg
@@ -143,6 +159,7 @@ struct Reddo2dWorldCfg
     const Reddo2dGame *game;
     const Reddo2dSprite *sprites;
     unsigned int sprites_count;
+    const Reddo2dMap *const *maps;
     const PhysicsTiles *tiles;
     unsigned int room_width;
     unsigned int room_height;
@@ -153,6 +170,7 @@ struct Reddo2dWorldCfg
     embed_i32 x;
     embed_i32 y;
     unsigned char *digest_out;
+    unsigned int *line_out;
 };
 
 typedef struct

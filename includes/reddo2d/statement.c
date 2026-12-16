@@ -4,6 +4,7 @@
 // The split jumps over the blanks and over each word with one span. A quoted word ends at the next quote. The tables
 // of words and of keys are short, and a find walks them as the atlas walks its words (atlas_read.c)
 #include "statement.h"
+#include "../arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -101,6 +102,17 @@ int statement_word_is(StatementWord word, const char *other)
 {
     return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = other, .cap = (size_t)word.length + 1u) == word.length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = word.text, .other = other, .bytes = word.length) == 0);
+}
+
+unsigned int statement_fixed(double number, embed_i32 *value)
+{
+    if ((number < -32768.0) || (number > 32767.0))
+    {
+        return REDDO2D_RANGE;
+    }
+    // a number from -32768 to 32767 times 65536 lies inside 32 bits
+    *value = (embed_i32)arith_round_whole(number * 65536.0);
+    return REDDO2D_READ;
 }
 
 unsigned int statement_number(StatementWord word, double *value)

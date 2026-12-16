@@ -1,0 +1,458 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// map.c: the read of a map, of the file of a tileset, and the finish. The read of a file parses it once into a cell of
+// the temporary tier, and gives the cell back before it returns. The read counts the records of the file, takes one
+// cell for its tables at those counts, and fills them. The tables lie aligned to 8 bytes, as in the read of an SVG
+// file (svg_file.c).
+//
+// The finish sorts the names of the flags once, and each name is a bit. Then each gid takes the bits of its flags, and
+// each place takes the bits of the gids of each layer at it
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "map_internal.h"
+#include "memoria_operor/memoria_operor.h"
+
+// the cell of the tables of a map, and of its finish. The flags of the tileset `n` of its own file are in the cell
+// MAP_CELL_TILESET + n
+#define MAP_CELL_TABLES 0u
+#define MAP_CELL_FINISH 1u
+#define MAP_CELL_TILESET 2u
+
+// the bytes that open a JSON token, and the blanks before the first byte of a file
+static const char s_json_open[] = "{[,:";
+static const char s_blanks[] = " \t\r\n";
+
+// the flag of a solid tile, at the bytes of a name
+static const char s_solid[REDDO2D_CHAIN_BYTES] = "solid";
+
+// The parse of a file: its source, its XML where it is TMX, and the cell of its tables
+typedef struct
+{
+    MapSource source;
+    Reddo2dXml xml;
+    void *cell;
+} MapParse;
+
+// the bytes of a table of `count` records of `size` bytes, aligned to 8
+static unsigned long long map_table_bytes(unsigned long long count, unsigned long long size)
+{
+    return ((count * size) + 7ULL) & ~7ULL;
+}
+
+// A cell of `bytes` from the tier of `map` into its cell `step`. A cell of no bytes takes 8
+static void *map_cell(Reddo2dMap *map, unsigned int step, unsigned long long bytes, const CellOwner *owner)
+{
+    const size_t size = (size_t)((bytes == 0ULL) ? 8ULL : bytes);
+    map->cells[step] = (map->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(size, owner)
+                                               : g_platform_guard->temporary_buf_alloc(size, owner);
+    return map->cells[step];
+}
+
+// The most tokens of the JSON at `text`. A token after the first comes after one of the bytes `{[,:`, and the count
+// jumps from each of those bytes to the next
+static unsigned int map_json_bound(const char *text, unsigned int length)
+{
+    unsigned int count = 1u;
+    unsigned int at = 0u;
+    while (at < length)
+    {
+        at += (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = length - at,
+                                       .other = s_json_open);
+        count += (at < length) ? 1u : 0u;
+        at += 1u;
+    }
+    return count;
+}
+
+// The parse of the `length` bytes at `text` into `parse`, as XML where its first byte past the blanks is `<` and as
+// JSON where it is `{`. The answer is REDDO2D_READ, REDDO2D_MARKUP, a refusal of the XML, or REDDO2D_NO_CELL
+static unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, const CellOwner *owner,
+                               unsigned int *line_out)
+{
+    const unsigned int skip =
+        (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
+    const int xml = (skip < length) && (text[skip] == '<');
+    const int json = (skip < length) && (text[skip] == '{');
+    parse->source = (MapSource){xml ? REDDO2D_MAP_TMX : REDDO2D_MAP_TMJ, &parse->xml, text, NULL};
+    parse->cell = NULL;
+    if (!xml && !json)
+    {
+        return REDDO2D_MARKUP;
+    }
+    if (json)
+    {
+        const unsigned int bound = map_json_bound(text, length);
+        parse->cell = g_platform_guard->temporary_buf_alloc(map_table_bytes(bound, sizeof(CfgJsonToken)), owner);
+        CfgJsonParse parsed;
+        parse->source.tokens = parse->cell;
+        if (parse->cell == NULL)
+        {
+            return REDDO2D_NO_CELL;
+        }
+        const int read = cfg_json_parse_metadata(text, length, parse->cell, bound, &parsed);
+        // the line of a refusal in a map file, whose length is an unsigned int
+        *line_out = read ? 0u : (unsigned int)parsed.line;
+        return read ? REDDO2D_READ : REDDO2D_MARKUP;
+    }
+    unsigned int nodes = 0u;
+    unsigned int attributes = 0u;
+    const unsigned int counted = EMBED_CALL(reddo2d_xml.counted, Reddo2dXmlCfg, .text = text, .length = length,
+                                            .nodes_out = &nodes, .attributes_out = &attributes);
+    if (counted != REDDO2D_READ)
+    {
+        return counted;
+    }
+    const unsigned long long node_bytes = map_table_bytes(nodes, sizeof(Reddo2dXmlNode));
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
+        node_bytes + map_table_bytes(attributes, sizeof(Reddo2dXmlAttribute)) + 8ULL, owner);
+    parse->cell = cell;
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    parse->xml = (Reddo2dXml){.nodes = (Reddo2dXmlNode *)(void *)cell,
+                              .nodes_room = nodes,
+                              .attributes = (Reddo2dXmlAttribute *)(void *)(cell + node_bytes),
+                              .attributes_room = attributes};
+    return EMBED_CALL(reddo2d_xml.read, Reddo2dXmlCfg, .text = text, .length = length, .xml = &parse->xml,
+                      .line_out = line_out);
+}
+
+// the parse given back
+static void map_parse_ended(MapParse *parse, const CellOwner *owner)
+{
+    if (parse->cell != NULL)
+    {
+        g_platform_guard->buf_release(parse->cell, owner);
+        parse->cell = NULL;
+    }
+}
+
+// The tables of `map` laid in one cell at `counts`. The answer is REDDO2D_READ, REDDO2D_TOO_LARGE for a count past
+// its bound, or REDDO2D_NO_CELL
+static unsigned int map_laid(Reddo2dMap *map, const MapCounts *counts, const CellOwner *owner)
+{
+    const unsigned long long gids = (unsigned long long)counts->tile_layers * map->width * map->height;
+    if ((counts->layers > REDDO2D_MAP_LAYERS) || (counts->tilesets > REDDO2D_MAP_TILESETS) ||
+        (counts->objects > REDDO2D_MAP_OBJECTS) || (gids > REDDO2D_MAP_PLACES))
+    {
+        return REDDO2D_TOO_LARGE;
+    }
+    const unsigned long long bytes[5] = {map_table_bytes(counts->layers, sizeof(Reddo2dMapLayer)),
+                                         map_table_bytes(counts->tilesets, sizeof(Reddo2dMapTileset)),
+                                         map_table_bytes(counts->objects, sizeof(Reddo2dMapObject)),
+                                         map_table_bytes(gids, sizeof(embed_u32)),
+                                         map_table_bytes(counts->flags, sizeof(Reddo2dMapFlag))};
+    const unsigned long long total = bytes[0] + bytes[1] + bytes[2] + bytes[3] + bytes[4];
+    unsigned char *const cell = map_cell(map, MAP_CELL_TABLES, total, owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0, .bytes = (size_t)total);
+    map->layers = (Reddo2dMapLayer *)(void *)cell;
+    map->tilesets = (Reddo2dMapTileset *)(void *)(cell + bytes[0]);
+    map->objects = (Reddo2dMapObject *)(void *)(cell + bytes[0] + bytes[1]);
+    map->gids = (embed_u32 *)(void *)(cell + bytes[0] + bytes[1] + bytes[2]);
+    map->flags = (Reddo2dMapFlag *)(void *)(cell + bytes[0] + bytes[1] + bytes[2] + bytes[3]);
+    return REDDO2D_READ;
+}
+
+unsigned int reddo2d_map_read(const Reddo2dMapCfg *args)
+{
+    Reddo2dMap *const map = args->map;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = map, .val = 0, .bytes = sizeof(Reddo2dMap));
+    map->persistent = args->persistent;
+    *args->line_out = 0u;
+    MapParse parse;
+    MapCounts counts = {0u, 0u, 0u, 0u, 0u, 0u};
+    unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, args->line_out);
+    if (answer == REDDO2D_READ)
+    {
+        answer = (parse.source.kind == REDDO2D_MAP_TMX) ? map_tmx_counted(&parse.xml, &counts)
+                                                        : map_tmj_counted(args->text, parse.source.tokens, &counts);
+    }
+    MapRead read = {&parse.source, map, args->owner, counts.root};
+    const unsigned int parsed = answer;
+    answer = (answer == REDDO2D_READ) ? map_head_filled(&read, counts.root) : answer;
+    answer = (answer == REDDO2D_READ) ? map_laid(map, &counts, args->owner) : answer;
+    if (answer == REDDO2D_READ)
+    {
+        answer = (parse.source.kind == REDDO2D_MAP_TMX) ? map_tmx_read(&read) : map_tmj_read(&read);
+    }
+    if ((answer != REDDO2D_READ) && (parsed == REDDO2D_READ))
+    {
+        *args->line_out = map_line(&parse.source, read.node);
+    }
+    map_parse_ended(&parse, args->owner);
+    if (answer != REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = map, .owner = args->owner);
+    }
+    return answer;
+}
+
+unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args)
+{
+    Reddo2dMap *const map = args->map;
+    *args->line_out = 0u;
+    if ((args->tileset >= map->tilesets_count) || (map->tilesets[args->tileset].read != 0u))
+    {
+        return REDDO2D_RANGE;
+    }
+    MapParse parse;
+    unsigned int flags = 0u;
+    unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, args->line_out);
+    if (answer == REDDO2D_READ)
+    {
+        answer = (parse.source.kind == REDDO2D_MAP_TMX) ? map_tsx_counted(&parse.xml, &flags)
+                                                        : map_tsj_counted(args->text, parse.source.tokens, &flags);
+    }
+    const unsigned int step = MAP_CELL_TILESET + args->tileset;
+    Reddo2dMapTileset tileset = map->tilesets[args->tileset];
+    tileset.flags = (answer == REDDO2D_READ)
+                        ? map_cell(map, step, map_table_bytes(flags, sizeof(Reddo2dMapFlag)), args->owner)
+                        : NULL;
+    tileset.flags_count = 0u;
+    answer = ((answer == REDDO2D_READ) && (tileset.flags == NULL)) ? REDDO2D_NO_CELL : answer;
+    const unsigned int parsed = answer;
+    MapRead read = {&parse.source, map, args->owner, 0u};
+    if (answer == REDDO2D_READ)
+    {
+        answer = (parse.source.kind == REDDO2D_MAP_TMX) ? map_tsx_read(&read, &tileset) : map_tsj_read(&read, &tileset);
+    }
+    if ((answer != REDDO2D_READ) && (parsed == REDDO2D_READ))
+    {
+        *args->line_out = map_line(&parse.source, read.node);
+    }
+    map_parse_ended(&parse, args->owner);
+    if ((answer != REDDO2D_READ) && (map->cells[step] != NULL))
+    {
+        g_platform_guard->buf_release(map->cells[step], args->owner);
+        map->cells[step] = NULL;
+    }
+    if (answer == REDDO2D_READ)
+    {
+        tileset.read = 1u;
+        map->tilesets[args->tileset] = tileset;
+    }
+    return answer;
+}
+
+// the order of two names of flags, each of REDDO2D_CHAIN_BYTES
+static int map_name_order(const void *left, const void *right)
+{
+    // a compare gives its sign alone, which an int holds
+    return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = REDDO2D_CHAIN_BYTES);
+}
+
+// the bit of the name `name` of REDDO2D_CHAIN_BYTES among the names of `map`, REDDO2D_NONE where none
+static unsigned int map_name_bit(const Reddo2dMap *map, const char *name)
+{
+    unsigned int low = 0u;
+    unsigned int high = map->names_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int order = map_name_order(map->names[middle], name);
+        if (order == 0)
+        {
+            return middle;
+        }
+        low = (order < 0) ? (middle + 1u) : low;
+        high = (order < 0) ? high : middle;
+    }
+    return REDDO2D_NONE;
+}
+
+// The names of the flags of each tileset of `map`, sorted once in a cell of the temporary tier. Each name goes once
+// into the names of the map. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL, or REDDO2D_NO_CELL
+static unsigned int map_names_sorted(Reddo2dMap *map, const CellOwner *owner)
+{
+    unsigned int total = 0u;
+    for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
+    {
+        total += map->tilesets[at].flags_count;
+    }
+    char (*const names)[REDDO2D_CHAIN_BYTES] =
+        g_platform_guard->temporary_buf_alloc(map_table_bytes(total, REDDO2D_CHAIN_BYTES) + 8ULL, owner);
+    if (names == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    unsigned int put = 0u;
+    for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
+    {
+        for (unsigned int flag = 0u; flag < map->tilesets[at].flags_count; flag += 1u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = names[put], .src = map->tilesets[at].flags[flag].name,
+                       .bytes = REDDO2D_CHAIN_BYTES);
+            put += 1u;
+        }
+    }
+    unsigned int answer = (statement_sorted(names, total, REDDO2D_CHAIN_BYTES, map_name_order, owner) == REDDO2D_NONE)
+                              ? REDDO2D_NO_CELL
+                              : REDDO2D_READ;
+    map->names_count = 0u;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < total); at += 1u)
+    {
+        const int same =
+            (map->names_count != 0u) && (map_name_order(map->names[map->names_count - 1u], names[at]) == 0);
+        answer = (!same && (map->names_count == REDDO2D_MAP_FLAGS)) ? REDDO2D_TABLE_FULL : answer;
+        if (!same && (answer == REDDO2D_READ))
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = map->names[map->names_count], .src = names[at],
+                       .bytes = REDDO2D_CHAIN_BYTES);
+            map->names_count += 1u;
+        }
+    }
+    g_platform_guard->buf_release(names, owner);
+    return answer;
+}
+
+// The bits of each gid of `map`, from the flags of its tilesets
+static void map_gid_bits(Reddo2dMap *map)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = map->gid_bits, .val = 0,
+               .bytes = (size_t)map->gid_end * sizeof(embed_u32));
+    for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
+    {
+        const Reddo2dMapTileset *const tileset = &map->tilesets[at];
+        for (unsigned int flag = 0u; flag < tileset->flags_count; flag += 1u)
+        {
+            map->gid_bits[tileset->first_gid + tileset->flags[flag].tile] |=
+                1u << map_name_bit(map, tileset->flags[flag].name);
+        }
+    }
+}
+
+// The bits of each place of `map` from the gids of each layer of tiles at it. Then the grid of its solid tiles, by
+// rows and by columns. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of a layer that holds a gid of
+// no tileset
+static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
+{
+    const unsigned int places = map->width * map->height;
+    const unsigned int bit = map_name_bit(map, s_solid);
+    const embed_u32 solid = (bit == REDDO2D_NONE) ? 0u : (1u << bit);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = map->bits, .val = 0, .bytes = (size_t)places * sizeof(embed_u32));
+    for (unsigned int at = 0u; at < map->layers_count; at += 1u)
+    {
+        const Reddo2dMapLayer *const layer = &map->layers[at];
+        unsigned int outside = 0u;
+        for (unsigned int place = 0u; (layer->kind == REDDO2D_MAP_TILE_LAYER) && (place < places); place += 1u)
+        {
+            const embed_u32 gid = map->gids[layer->first + place] & REDDO2D_MAP_GID;
+            outside |= (gid >= map->gid_end) ? 1u : 0u;
+            map->bits[place] |= map->gid_bits[(gid < map->gid_end) ? gid : 0u];
+        }
+        if (outside != 0u)
+        {
+            *line_out = layer->line;
+            return REDDO2D_NAME_UNKNOWN;
+        }
+    }
+    for (unsigned int row = 0u; row < map->height; row += 1u)
+    {
+        for (unsigned int column = 0u; column < map->width; column += 1u)
+        {
+            const unsigned char held = ((map->bits[(row * map->width) + column] & solid) != 0u) ? 1u : 0u;
+            map->solid[(row * map->width) + column] = held;
+            map->solid_down[(column * map->height) + row] = held;
+        }
+    }
+    map->tiles = (PhysicsTiles){.solid = map->solid,
+                                .solid_down = map->solid_down,
+                                .columns = map->width,
+                                .rows = map->height,
+                                .size = REDDO2D_FIXED(map->tile_size)};
+    return REDDO2D_READ;
+}
+
+unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args)
+{
+    Reddo2dMap *const map = args->map;
+    unsigned int line = 0u;
+    unsigned int end = 1u;
+    for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
+    {
+        const Reddo2dMapTileset *const tileset = &map->tilesets[at];
+        if ((tileset->read == 0u) || (tileset->first_gid < end))
+        {
+            *args->line_out = tileset->line;
+            return (tileset->read == 0u) ? REDDO2D_NAME_UNKNOWN : REDDO2D_RANGE;
+        }
+        end = tileset->first_gid + tileset->tiles;
+    }
+    unsigned int answer = map_names_sorted(map, args->owner);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    if (map->cells[MAP_CELL_FINISH] != NULL)
+    {
+        g_platform_guard->buf_release(map->cells[MAP_CELL_FINISH], args->owner);
+    }
+    const unsigned long long places = (unsigned long long)map->width * map->height;
+    const unsigned long long bytes[3] = {map_table_bytes(end, sizeof(embed_u32)),
+                                         map_table_bytes(places, sizeof(embed_u32)), map_table_bytes(places, 1u)};
+    unsigned char *const cell = map_cell(map, MAP_CELL_FINISH, bytes[0] + bytes[1] + (2ULL * bytes[2]), args->owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    map->gid_end = end;
+    map->gid_bits = (embed_u32 *)(void *)cell;
+    map->bits = (embed_u32 *)(void *)(cell + bytes[0]);
+    map->solid = cell + bytes[0] + bytes[1];
+    map->solid_down = cell + bytes[0] + bytes[1] + bytes[2];
+    map_gid_bits(map);
+    answer = map_places(map, &line);
+    *args->line_out = line;
+    return answer;
+}
+
+unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args)
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
+    if (length >= REDDO2D_CHAIN_BYTES)
+    {
+        return REDDO2D_NONE;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 0, .bytes = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = args->name, .bytes = length);
+    return map_name_bit(args->map_read, name);
+}
+
+unsigned int reddo2d_map_tileset(const Reddo2dMapCfg *args)
+{
+    const Reddo2dMap *const map = args->map_read;
+    const unsigned int gid = args->gid & REDDO2D_MAP_GID;
+    unsigned int low = 0u;
+    unsigned int high = map->tilesets_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int before = map->tilesets[middle].first_gid <= gid;
+        low = before ? (middle + 1u) : low;
+        high = before ? high : middle;
+    }
+    if ((gid == 0u) || (low == 0u))
+    {
+        return REDDO2D_NONE;
+    }
+    const Reddo2dMapTileset *const tileset = &map->tilesets[low - 1u];
+    return (gid < (tileset->first_gid + tileset->tiles)) ? (low - 1u) : REDDO2D_NONE;
+}
+
+void reddo2d_map_ended(const Reddo2dMapCfg *args)
+{
+    Reddo2dMap *const map = args->map;
+    for (unsigned int at = REDDO2D_MAP_CELLS; at > 0u; at -= 1u)
+    {
+        if (map->cells[at - 1u] != NULL)
+        {
+            g_platform_guard->buf_release(map->cells[at - 1u], args->owner);
+            map->cells[at - 1u] = NULL;
+        }
+    }
+}

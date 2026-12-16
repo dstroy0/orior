@@ -79,6 +79,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_EVENT_ANIMATION_END 7u
 #define REDDO2D_EVENT_OUTSIDE_ROOM 8u
 #define REDDO2D_EVENT_OUTSIDE_VIEW 9u
+// an instance over a tile of the room whose flag the rule names, in the step after the collisions
+#define REDDO2D_EVENT_TILE 10u
 
 // The state of a key or a button that an event of `key` or `pad` takes
 #define REDDO2D_PRESSED 0u
@@ -166,10 +168,9 @@ typedef struct
 } Reddo2dAction;
 
 // A rule: one line of an event. It holds the event and its object, REDDO2D_NONE for an event of the game. Then come
-// the other object of a collision, and the alarm or the button. Then the state of a key or a button, and the name
-// of a key. Then
-// the object of a line of an event of the game, whose instances run it, REDDO2D_NONE where none. Last are its
-// conditions, its action, its line, and the place of its line in the text
+// the other object of a collision, and the alarm or the button. Then the state of a key or a button, and the name of a
+// key or of the flag of a tile. Then the object of a line of an event of the game, whose instances run it,
+// REDDO2D_NONE where none. Last are its conditions, its action, its line, and the place of its line in the text
 typedef struct
 {
     unsigned int event;

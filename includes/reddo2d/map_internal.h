@@ -1,0 +1,106 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// map_internal.h: what the sources of the map share. A source is the read of a file, TMX or TMJ. A node of it is an
+// element of the XML or a token of the JSON. The field of a node is an attribute or a member. The fill of each
+// record reads its fields through the source, and one fill serves both forms. The readers of TMX and TMJ count the
+// records of a file, and walk its nodes in the order of the file to fill them
+#ifndef REDDO2D_MAP_INTERNAL_H
+#define REDDO2D_MAP_INTERNAL_H
+#include "../formats/cfg_json/cfg_json.h"
+#include "map.h"
+#include "statement.h"
+#include "xml.h"
+
+// The read of a file: its form, its XML or its text and its tokens
+typedef struct
+{
+    unsigned int kind;
+    const Reddo2dXml *xml;
+    const char *text;
+    const CfgJsonToken *tokens;
+} MapSource;
+
+// The counts of a file: the node of its map, its layers, and its layers of tiles. Then its tilesets, its objects,
+// and the flags of its tilesets
+typedef struct
+{
+    unsigned int root;
+    unsigned int layers;
+    unsigned int tile_layers;
+    unsigned int tilesets;
+    unsigned int objects;
+    unsigned int flags;
+} MapCounts;
+
+// What a group gives the layers inside it. That is the sum of the offsets, and the product of the parallaxes and
+// of the opacities. Last is whether each group is visible
+typedef struct
+{
+    double offset_x;
+    double offset_y;
+    double parallax_x;
+    double parallax_y;
+    double opacity;
+    unsigned int visible;
+} MapGroup;
+
+// A read of a file into a map: the source, the map, and the owner of the cells. Last is the node of the last fill,
+// for the line of a refusal
+typedef struct
+{
+    const MapSource *source;
+    Reddo2dMap *map;
+    const CellOwner *owner;
+    unsigned int node;
+} MapRead;
+
+// The field `name` of the node `node`: its bytes in the file, with no quotes. The bytes are none where the node has no
+// such field. A JSON string keeps its escapes
+StatementWord map_word(const MapSource *source, unsigned int node, const char *name);
+// The field `name` of the node `node` into `out` of `room` bytes, with its escapes put back and a 0 at its end. A field
+// that the node does not have gives an empty text. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
+unsigned int map_text(const MapSource *source, unsigned int node, const char *name, char *out, unsigned int room);
+// the line of the node `node`, 1 for the first line
+unsigned int map_line(const MapSource *source, unsigned int node);
+// The field read as a whole number from 0 to `high` into `value`, which keeps its value where the node has no such
+// field. The answer is REDDO2D_READ, REDDO2D_NUMBER, or REDDO2D_RANGE
+unsigned int map_whole(StatementWord word, double high, unsigned int *value);
+// the field read as a number into `value`, which keeps its value where the node has no such field
+unsigned int map_number(StatementWord word, double *value);
+
+// The head of the map at the node `node` into the map of `read`: its size, its tiles, and whether it is orthogonal
+// and finite. The answer is REDDO2D_READ or a refusal of reddo2d_map_read
+unsigned int map_head_filled(MapRead *read, unsigned int node);
+// The tileset at the node `node` into `tileset`, without its image or its flags. The answer is as above
+unsigned int map_tileset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
+// The image of a tileset from the fields `names` of the node `node`: its path, its width and its height
+unsigned int map_image_filled(MapRead *read, unsigned int node, const char *const names[3], Reddo2dMapTileset *tileset);
+// The flag of the property at the node `node` of the tile `tile` into `flag`, where it is a bool that is true. The
+// answer is REDDO2D_READ with `kept` 1 for a flag and 0 for any other property, or a refusal
+unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile, Reddo2dMapFlag *flag,
+                             unsigned int *kept);
+// The layer at the node `node` of the kind `kind`, inside the groups `group`, put next in the map. The answer is as
+// above
+unsigned int map_layer_put(MapRead *read, unsigned int node, unsigned int kind, const MapGroup *group);
+// The group at the node `node` inside `outer` into `group`. The answer is as above
+unsigned int map_group_filled(MapRead *read, unsigned int node, const MapGroup *outer, MapGroup *group);
+// The object at the node `node` put next in the map, in its last layer. The answer is as above
+unsigned int map_object_put(MapRead *read, unsigned int node);
+// The data `data` of the last layer of the map, in the encoding `encoding` with the compression `compression`. The
+// answer is as above
+unsigned int map_data_read(MapRead *read, StatementWord data, StatementWord encoding, StatementWord compression);
+
+// The counts of the TMX `xml` into `counts`. The answer is REDDO2D_READ, or REDDO2D_MARKUP for a file with no map
+unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts);
+// The TMX of `read` into its map, in its laid tables. The answer is REDDO2D_READ or a refusal
+unsigned int map_tmx_read(MapRead *read);
+// The count of the flags of the TSX `xml`, and the TSX read into `tileset` with its flags. The answer is as above
+unsigned int map_tsx_counted(const Reddo2dXml *xml, unsigned int *flags);
+unsigned int map_tsx_read(MapRead *read, Reddo2dMapTileset *tileset);
+// The same four of TMJ and TSJ, from the `tokens` of `text`
+unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCounts *counts);
+unsigned int map_tmj_read(MapRead *read);
+unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, unsigned int *flags);
+unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset);
+
+#endif
