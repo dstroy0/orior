@@ -47,6 +47,7 @@ typedef struct GuiCompositorGlyphsCfg GuiCompositorGlyphsCfg;
 typedef struct GuiCompositorGlyphRangeCfg GuiCompositorGlyphRangeCfg;
 typedef struct GuiCompositorGlyphBakeCfg GuiCompositorGlyphBakeCfg;
 typedef struct GuiCompositorGlyphFindCfg GuiCompositorGlyphFindCfg;
+typedef struct GuiCompositorTrianglesCfg GuiCompositorTrianglesCfg;
 
 // The layers of a surface, bottom to top: the backdrop, the glass over it, the content, the glyphs, and the effects and
 // overlays. The top layer is the cursor, with the drawings at the rate of the pointer
@@ -407,6 +408,16 @@ void gui_compositor_blend_row_scalar(const GuiCompositorBlendCfg *args);
 // `count` pixels of `target`, each multiplied by its alpha, kept by the share of `cover` at its place, 0 to 1. Each
 // channel rounds as the blend rounds it
 void gui_compositor_covered_row(const GuiCompositorCoverCfg *args);
+// The `count` / 3 triangles of a mesh drawn over `target` from the image `source` (compositor_mesh.c). `triangles`
+// holds three places of vertices for each triangle. A vertex has its x and y in `positions`, in pixels of the target,
+// and its u and v in `uvs`, each 0 to 1 across the image. A pixel takes the color of the image at the UV of its center.
+//
+// Where `linear` is 1, the color is the mix of the four nearest texels, else the nearest texel. A UV past an edge of
+// the image takes the texel at that edge. Where `premultiplied` is 0, the call multiplies each texel by its alpha.
+//
+// The target has its colors multiplied by its alpha. The result is 1, or 0 with no pixel drawn. It is 0 where the
+// count is no multiple of 3, a place passes `vertices`, the image is empty, or a vertex lies past 65535 pixels
+int gui_compositor_triangles(const GuiCompositorTrianglesCfg *args);
 
 struct GuiCompositorInitCfg
 {
@@ -627,6 +638,19 @@ struct GuiCompositorOverCfg
     embed_u32 count;
 };
 
+struct GuiCompositorTrianglesCfg
+{
+    GuiRaster *target;
+    const GuiRaster *source;
+    const float *positions;
+    const float *uvs;
+    const embed_u32 *triangles;
+    embed_u32 vertices;
+    embed_u32 count;
+    int linear;
+    int premultiplied;
+};
+
 struct GuiCompositorCoverCfg
 {
     embed_u32 *target;
@@ -741,6 +765,15 @@ EMBED_TABLE_STORAGE GuiCompositorBlurNs gui_compositor_blur_table EMBED_UNUSED =
     .blur = gui_compositor_blur,
     .blur_scalar = gui_compositor_blur_scalar,
     .shadow = gui_compositor_shadow,
+};
+
+typedef struct
+{
+    int (*triangles)(const GuiCompositorTrianglesCfg *args);
+} GuiCompositorMeshNs;
+EMBED_TABLE_LAYOUT(GuiCompositorMeshNs, triangles);
+EMBED_TABLE_STORAGE GuiCompositorMeshNs gui_compositor_mesh EMBED_UNUSED = {
+    .triangles = gui_compositor_triangles,
 };
 
 #endif

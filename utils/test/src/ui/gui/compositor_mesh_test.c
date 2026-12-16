@@ -1,0 +1,132 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// compositor_mesh_test.c: the check of the textured triangles of the compositor. Two triangles that share an edge
+// fill each pixel of their quad once, at any angle. A quad over the whole image at its size gives each texel at its
+// pixel, with the nearest texel and with the mix of four. The mix of a stretched image gives the shares of its two
+// texels. The call multiplies a texel by its alpha where the image does not. A count that is no multiple of 3, a place
+// past the vertices, or a vertex past 65535 pixels draws nothing
+#include "../../../../../includes/compositor/compositor.h"
+#include "../cli/cli_check.h"
+
+#define TEST_SIDE 16u
+
+static embed_u32 s_pixels[TEST_SIDE * TEST_SIDE];
+static GuiRaster s_target = {TEST_SIDE, TEST_SIDE, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+static const embed_u32 s_quad[6] = {0u, 1u, 2u, 0u, 2u, 3u};
+static const float s_whole[8] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
+
+// the target made clear
+static void cleared(void)
+{
+    for (embed_u32 at = 0u; at < (TEST_SIDE * TEST_SIDE); at += 1u)
+    {
+        s_pixels[at] = 0u;
+    }
+}
+
+// the quad at `corners` drawn from all of `image`. The answer of the call
+static int quad_drawn(const float *corners, const GuiRaster *image, int linear, int premultiplied)
+{
+    return EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target, .source = image,
+                      .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
+                      .linear = linear, .premultiplied = premultiplied);
+}
+
+// Two triangles at an angle, each of half alpha: no pixel takes both, and some take one
+static void seams_checked(void)
+{
+    static embed_u32 s_half[1] = {0x80000080u};
+    const GuiRaster half = {1u, 1u, s_half, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {1.3f, 0.7f, 13.6f, 2.1f, 12.2f, 14.4f, 0.4f, 12.9f};
+    cleared();
+    cli_check(quad_drawn(corners, &half, 1, 1), "a quad of two triangles draws");
+    embed_u32 once = 0u;
+    embed_u32 twice = 0u;
+    for (embed_u32 at = 0u; at < (TEST_SIDE * TEST_SIDE); at += 1u)
+    {
+        once += ((s_pixels[at] >> 24u) == 0x80u) ? 1u : 0u;
+        twice += ((s_pixels[at] >> 24u) > 0x80u) ? 1u : 0u;
+    }
+    cli_check((once > 100u) && (twice == 0u), "the two triangles fill each pixel of the quad once, with no seam");
+}
+
+// A quad over a 4 by 4 image at its size gives each texel at its pixel
+static void texels_checked(int linear)
+{
+    static embed_u32 s_image[16];
+    for (embed_u32 at = 0u; at < 16u; at += 1u)
+    {
+        s_image[at] = 0xff000000u | (at * 0x00101010u);
+    }
+    const GuiRaster image = {4u, 4u, s_image, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
+    cleared();
+    (void)quad_drawn(corners, &image, linear, 1);
+    int same = 1;
+    for (embed_u32 y = 0u; y < 4u; y += 1u)
+    {
+        for (embed_u32 x = 0u; x < 4u; x += 1u)
+        {
+            same &= (s_pixels[(y * TEST_SIDE) + x] == s_image[(y * 4u) + x]);
+        }
+    }
+    cli_check(same && (s_pixels[4] == 0u) && (s_pixels[4u * TEST_SIDE] == 0u),
+              linear ? "the mix of four gives each texel at its pixel" : "the nearest texel lands at its pixel");
+}
+
+// An image of a black texel and a white one, stretched four pixels wide, mixes in shares of a quarter
+static void mix_checked(void)
+{
+    static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
+    const GuiRaster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 1.0f, 0.0f, 1.0f};
+    cleared();
+    (void)quad_drawn(corners, &pair, 1, 1);
+    cli_check((s_pixels[0] == 0xff000000u) && (s_pixels[1] == 0xff404040u) && (s_pixels[2] == 0xffbfbfbfu) &&
+                  (s_pixels[3] == 0xffffffffu),
+              "the mix of a stretched image takes each texel by its share");
+}
+
+// The call multiplies a texel of half alpha by its alpha where the image does not
+static void straight_checked(void)
+{
+    static embed_u32 s_red[1] = {0x80ff0000u};
+    const GuiRaster red = {1u, 1u, s_red, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
+    cleared();
+    (void)quad_drawn(corners, &red, 0, 0);
+    cli_check(s_pixels[0] == 0x80800000u, "the call multiplies a texel by its alpha where the image does not");
+}
+
+// Each refusal draws nothing
+static void refusals_checked(void)
+{
+    static embed_u32 s_white[1] = {0xffffffffu};
+    const GuiRaster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
+    const float far[8] = {0.0f, 0.0f, 70000.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
+    static const embed_u32 s_past[6] = {0u, 1u, 2u, 0u, 2u, 4u};
+    cleared();
+    const int four = EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target,
+                                .source = &white, .positions = corners, .uvs = s_whole, .triangles = s_quad,
+                                .vertices = 4u, .count = 4u, .linear = 0, .premultiplied = 1);
+    const int past = EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target,
+                                .source = &white, .positions = corners, .uvs = s_whole, .triangles = s_past,
+                                .vertices = 4u, .count = 6u, .linear = 0, .premultiplied = 1);
+    const int further = quad_drawn(far, &white, 0, 1);
+    cli_check(!four && !past && !further && (s_pixels[0] == 0u),
+              "a count of no triangles, a place past the vertices, or a vertex too far draws nothing");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    seams_checked();
+    texels_checked(0);
+    texels_checked(1);
+    mix_checked();
+    straight_checked();
+    refusals_checked();
+    return cli_on_check();
+}
