@@ -207,11 +207,11 @@ static void cli_about_write(const CatalogScanCtx *args)
         }
         at = text;
     }
-    const char *const mark = ((cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "sh", .cap = CLI_POOL_BYTES})) ||
-                              (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = CLI_POOL_BYTES})) ||
-                              (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "ps1", .cap = CLI_POOL_BYTES})))
-                                 ? "#"
-                                 : "//";
+    const int hash = (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "sh", .cap = CLI_POOL_BYTES})) ||
+                     (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = CLI_POOL_BYTES})) ||
+                     (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "ps1", .cap = CLI_POOL_BYTES}));
+    const int semicolon = cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "skeleton", .cap = CLI_POOL_BYTES});
+    const char *const mark = hash ? "#" : (semicolon ? ";" : "//");
     int count = 0;
     int going = 1;
     while (going && (EMBED_CALL(cli_line, CatalogScanCtx, .at = &at, .end = args->end, .line_pointer = &line)))

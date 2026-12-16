@@ -4,11 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/catalog_read.c
 //
-// Its cases come from the first suite test_catalog.
-//
-// test_catalog.c: the jobs catalog: case names reads the line after the case, a build script is traced by default and
-// quiet where requested, a short name stores the folder and the name, a driver's parts join its literals, and the tree
-// has a job of every group
+// A build script traces by default, and is quiet where the caller asks. A script of another group has no trace. A short
+// name stores the folder and the name. A skeleton of reddo2d is a Build job, and the bake of impero is its step. The
+// extent of a job counts what a copy of it takes
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
 #include "ui/cli/src/runs/runner.h"
@@ -142,6 +140,39 @@ void test_a_short_name_at_the_top_is_the_name_alone(void)
     char shortened[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = "run.sh", .out = shortened);
     TEST_ASSERT_EQUAL_STRING("run.sh", shortened);
+}
+
+// the text of the argument `at` of the step of the job `job`, its first text
+static const char *arg_text(unsigned int job, unsigned int at)
+{
+    const CliStep *const step = &s_catalog.step[s_catalog.job[job].step_first];
+    return EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                      .text_u32 = s_catalog.arg[step->first + at].text[0]);
+}
+
+void test_a_skeleton_is_a_build_job_that_impero_bakes_into_the_build_folder(void)
+{
+    char src[CLI_PATH_MAX_LEN];
+    cli_unity_folder("catalog_skeleton", s_root);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "src", .joined = src);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
+    cli_unity_file(s_root, "src/hero.skeleton", "; The hero walks.\nskeleton hero\n");
+    cli_unity_file(s_root, "src/.skeleton", "skeleton none\n");
+    EMBED_CALL(cli_catalog_path_internal.builds, CliCatalogPathCtx, .catalog = catalog_emptied(), .root = s_root);
+    TEST_ASSERT_EQUAL_UINT(1u, s_catalog.jobs);
+    TEST_ASSERT_EQUAL_STRING("build/src/hero.skeleton",
+                             EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                                        .text_u32 = s_catalog.job[0].id));
+    TEST_ASSERT_EQUAL_STRING("The hero walks.",
+                             EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                                        .text_u32 = s_catalog.job[0].about));
+    TEST_ASSERT_EQUAL_UINT(1u, s_catalog.job[0].steps);
+    const CliStep *const step = &s_catalog.step[s_catalog.job[0].step_first];
+    TEST_ASSERT_EQUAL_UINT(CLI_PROGRAM_ORIOR, step->program);
+    TEST_ASSERT_EQUAL_UINT(3u, step->args);
+    TEST_ASSERT_EQUAL_STRING("bake", arg_text(0u, 0u));
+    TEST_ASSERT_EQUAL_STRING("src/hero.skeleton", arg_text(0u, 1u));
+    TEST_ASSERT_EQUAL_STRING("build/reddo2d", arg_text(0u, 2u));
 }
 
 void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs(void)

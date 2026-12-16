@@ -15,6 +15,7 @@ extern void test_a_short_name_stores_the_folder_and_the_name(void);
 extern void test_a_short_name_past_its_room_shows_cut_to_it(void);
 extern void test_a_short_name_of_a_path_one_folder_deep_is_unchanged(void);
 extern void test_a_short_name_at_the_top_is_the_name_alone(void);
+extern void test_a_skeleton_is_a_build_job_that_impero_bakes_into_the_build_folder(void);
 extern void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs(void);
 
 
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_short_name_at_the_top_is_the_name_alone");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_skeleton_is_a_build_job_that_impero_bakes_into_the_build_folder");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs");
       UNITY_PRINT_EOL();
       return 0;
@@ -105,13 +108,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_catalog_read/test_catalog_read.c");
-  run_test(test_a_builds_trace_is_verbose_by_default_or_quiet, "test_a_builds_trace_is_verbose_by_default_or_quiet", 85);
-  run_test(test_a_script_that_is_not_a_build_is_not_traced, "test_a_script_that_is_not_a_build_is_not_traced", 101);
-  run_test(test_a_short_name_stores_the_folder_and_the_name, "test_a_short_name_stores_the_folder_and_the_name", 107);
-  run_test(test_a_short_name_past_its_room_shows_cut_to_it, "test_a_short_name_past_its_room_shows_cut_to_it", 115);
-  run_test(test_a_short_name_of_a_path_one_folder_deep_is_unchanged, "test_a_short_name_of_a_path_one_folder_deep_is_unchanged", 132);
-  run_test(test_a_short_name_at_the_top_is_the_name_alone, "test_a_short_name_at_the_top_is_the_name_alone", 140);
-  run_test(test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs, "test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs", 147);
+  run_test(test_a_builds_trace_is_verbose_by_default_or_quiet, "test_a_builds_trace_is_verbose_by_default_or_quiet", 83);
+  run_test(test_a_script_that_is_not_a_build_is_not_traced, "test_a_script_that_is_not_a_build_is_not_traced", 99);
+  run_test(test_a_short_name_stores_the_folder_and_the_name, "test_a_short_name_stores_the_folder_and_the_name", 105);
+  run_test(test_a_short_name_past_its_room_shows_cut_to_it, "test_a_short_name_past_its_room_shows_cut_to_it", 113);
+  run_test(test_a_short_name_of_a_path_one_folder_deep_is_unchanged, "test_a_short_name_of_a_path_one_folder_deep_is_unchanged", 130);
+  run_test(test_a_short_name_at_the_top_is_the_name_alone, "test_a_short_name_at_the_top_is_the_name_alone", 138);
+  run_test(test_a_skeleton_is_a_build_job_that_impero_bakes_into_the_build_folder, "test_a_skeleton_is_a_build_job_that_impero_bakes_into_the_build_folder", 153);
+  run_test(test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs, "test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs", 178);
 
   return UNITY_END();
 }
