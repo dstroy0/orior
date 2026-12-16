@@ -245,6 +245,7 @@ static void animation_checked(void)
     const Reddo2dAnimation *const walk = &s_skeleton.animations[0];
     const Reddo2dKey *const keys = &s_skeleton.keys[walk->first_key];
     cli_check((walk->keys == 9u) && near(walk->duration, 0.5), "the animation holds its keys and its time");
+    cli_check((walk->line == 32u) && (walk->end_line == 45u), "the animation holds the lines of its head and its end");
     cli_check((keys[0].timeline == REDDO2D_TIMELINE_ROTATE) && near(keys[0].value[0], -20.0) &&
                   (keys[1].timeline == REDDO2D_TIMELINE_ROTATE) && near(keys[1].time, 0.5) &&
                   near(keys[1].value[0], 57.29577951308232) && (keys[1].curve == REDDO2D_CURVE_STEPPED),

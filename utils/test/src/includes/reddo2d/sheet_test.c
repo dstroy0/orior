@@ -1,0 +1,157 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// sheet_test.c: the check of the sheet of a skeleton. A sheet makes from its text with a region for each frame. A
+// sheet written to a folder gives each page as a PNG and its atlas. The atlas reads back to its regions, and the page
+// reads back to the red of the square
+//
+// A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
+// is a file that does not write
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_pool.h"
+#include "../../../../../includes/reddo2d/sheet.h"
+#include "../../ui/cli/cli_check.h"
+
+#define CHECK_REGIONS 8u
+#define CHECK_FILE (1u << 16u)
+
+static char s_root[CLI_PATH_MAX_LEN];
+static Reddo2dSheet s_sheet;
+static unsigned int s_pages;
+static Reddo2dAtlas s_atlas;
+static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static unsigned char s_file[CHECK_FILE];
+
+// the square of the bake check, in an animation of two frames
+static const char s_square[] = "skeleton dot\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 2\n"
+                               "bone root\n"
+                               "slot root.body attachment square\n"
+                               "skin default\n"
+                               "attachment root.body.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "end\n"
+                               "animation move\n"
+                               "time 0\n"
+                               "root.translate(px 0 0)\n"
+                               "time 1\n"
+                               "root.translate(px 4 0)\n"
+                               "end\n";
+
+// a skeleton with a word that the grammar does not hold at its line 2, and one whose art is not there
+static const char s_bad[] = "skeleton bad\nwobble 3\n";
+static const char s_lost[] = "skeleton lost\nsize 16 16\nfps 2\nimages gone.svg\n";
+
+// the length of a terminated text of the check
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+}
+
+// the path `relative` of the folder of the check into `path`
+static void path_of(const char *relative, char *path)
+{
+    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/");
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// a page of the bake counted
+static void page_counted(void *context, unsigned int page, const GuiRaster *raster)
+{
+    (void)context;
+    (void)page;
+    (void)raster;
+    s_pages += 1u;
+}
+
+// The sheet of `text` made, or written into `out` where it is not NULL. The answer is the answer of the call
+static unsigned int sheet_of(const char *text, const char *out, unsigned int *line, unsigned int *step)
+{
+    s_pages = 0u;
+    if (out == NULL)
+    {
+        return EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length_of(text),
+                          .folder = s_root, .page_side = 64u, .page_put = page_counted, .sheet = &s_sheet,
+                          .owner = g_cli_view_owner, .line_out = line, .step_out = step);
+    }
+    return EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = length_of(text), .folder = s_root,
+                      .page_side = 64u, .sheet = &s_sheet, .owner = g_cli_view_owner, .line_out = line,
+                      .step_out = step, .out = out);
+}
+
+// the file `relative` of the folder of the check read into the file of the check, with its bytes into `size`
+static int file_read(const char *relative, unsigned long long *size)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of(relative, path);
+    return platform_file_read(path, s_file, sizeof(s_file) - 1u, size);
+}
+
+static void made_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    cli_check((sheet_of(s_square, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.atlas.regions_count == 2u) &&
+                  (s_pages == 1u),
+              "a sheet makes with a region for each frame, and its page goes to the caller");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check((sheet_of(s_bad, NULL, &line, &step) == REDDO2D_UNKNOWN) && (line == 2u) &&
+                  (step == REDDO2D_SHEET_SKELETON),
+              "a refusal of the read gives its line and its step");
+    cli_check((sheet_of(s_lost, NULL, &line, &step) == REDDO2D_NAME_UNKNOWN) && (step == REDDO2D_SHEET_ART) &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_sheet.skeleton.images, .other = "gone.svg",
+                              .cap = REDDO2D_CHAIN_BYTES) != 0),
+              "a refusal of the art names its step, and the skeleton still names its art");
+}
+
+static void written_checked(void)
+{
+    char out[CLI_PATH_MAX_LEN];
+    path_of("out", out);
+    cli_check(platform_folder_made(out), "the folder of the sheet is made");
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    cli_check(sheet_of(s_square, out, &line, &step) == REDDO2D_READ, "a sheet writes to its folder");
+    unsigned long long size = 0ULL;
+    const int atlas_read = file_read("out/dot.atlas", &size);
+    s_file[size] = '\0';
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    // the atlas of the check is a few hundred bytes
+    cli_check(
+        atlas_read &&
+            (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = (const char *)s_file, .length = (unsigned int)size,
+                        .atlas = &s_atlas, .line_out = &line, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+            (s_atlas.regions_count == 2u) && (s_atlas.pages_count == 1u),
+        "the atlas reads back to a region for each frame on one page");
+    GuiRaster page = {0};
+    const int page_read = file_read("out/dot.png", &size);
+    cli_check(page_read &&
+                  (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_file, .size = size,
+                              .raster_out = &page, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                  (page.pixels[0] == 0xffff0000u),
+              "the page reads back to the red of the square");
+    if (page.pixels != NULL)
+    {
+        g_platform_guard->buf_release(page.pixels, g_cli_view_owner);
+    }
+    path_of("missing", out);
+    cli_check((sheet_of(s_square, out, &line, &step) == REDDO2D_UNWRITTEN) && (step == REDDO2D_SHEET_BAKE),
+              "a folder that is not there is a file that does not write");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    cli_check_folder("sheet_tree", s_root);
+    made_checked();
+    written_checked();
+    return cli_on_check();
+}

@@ -10,8 +10,8 @@
 // animations, whose chains name the things of the first walk.
 //
 // Each record holds its values in a row of doubles, with a bit of `given` for each value that the file gives. A value
-// that a record does not give takes the default of Spine (skeleton.c, skeleton_words.c, skeleton_statement.c, skeleton_attachment.c, skeleton_resolve.c,
-// skeleton_animation.c)
+// that a record does not give takes the default of Spine (skeleton.c, skeleton_words.c, skeleton_statement.c,
+// skeleton_attachment.c, skeleton_resolve.c, skeleton_animation.c)
 #ifndef REDDO2D_SKELETON_H
 #define REDDO2D_SKELETON_H
 #include "../platform/platform.h"
@@ -296,7 +296,7 @@ typedef struct
 } Reddo2dEvent;
 
 // An animation: its name, its keys in the table of keys, the time of its last key, and its line. Then the bytes of its
-// block in the text, from the line after its head to its `end`
+// block in the text, from the line after its head to its `end`, and the line of its `end`
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -306,6 +306,7 @@ typedef struct
     unsigned int line;
     unsigned int from;
     unsigned int to;
+    unsigned int end_line;
 } Reddo2dAnimation;
 
 // A key. It holds the place of its bone, `slot`, constraint or event in the table of names, and its timeline. Then come

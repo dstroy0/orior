@@ -364,6 +364,7 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const SkeletonWord *wor
         if (end)
         {
             read->skeleton->animations[read->animation].to = at;
+            read->skeleton->animations[read->animation].end_line = read->line;
             read->block = SKELETON_TOP;
         }
         return REDDO2D_READ;

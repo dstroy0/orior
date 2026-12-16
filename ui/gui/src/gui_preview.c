@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_preview.c: the preview's items drawn as the CLI lays them out, each type in the raster's own strokes. That is a
 // run of text in its face and size, struck through or underlined by its flags. Also a box filled in its role and
-// bordered in its stroke, a rule, and a line segment. Last, a block that the cursor's line marks, outlined in the
-// signal. Every color is a role that the palette gives. Every place is an unscaled pixel that the frame's scale lays
-// out.
+// bordered in its stroke, a rule, a line segment, and an image. Last, a block that the cursor's line marks, outlined
+// in the signal. Every color is a role that the palette gives. Every place is an unscaled pixel that the frame's scale
+// lays out.
 //
 // A text set on pages draws as its pages on a desk, each white, at the zoom that fits a page's width to the rectangle.
 // Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size
 #include "preview.h"
 
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/compositor/compositor.h"
 
 typedef struct
 {
@@ -122,6 +123,62 @@ EMBED_INLINE void preview_border(const PreviewCtx *args)
         EMBED_CALL(preview_fill, PreviewCtx, .preview = args->preview, .place = edges[at], .clip = args->clip,
                    .color = args->color);
     }
+}
+
+// An image drawn into `place`, no further than `clip` and the clip of the raster. Each pixel takes the nearest pixel
+// of its source. It goes over the raster as the compositor puts a pixel with its colors multiplied by its alpha. A row
+// of the source reads once for each row that it gives, and the rows that it gives share one sample
+EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
+{
+    GuiRaster *const raster = args->preview->raster;
+    CliPreviewImage source = {0};
+    memor.cpy(&(MemoriaCfg){.dst = &source, .src = args->text, .bytes = sizeof(source)});
+    GuiRect shown = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip);
+    shown = EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = raster->clip)
+                ? shown
+                : EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = shown, .other = raster->clip);
+    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = shown) || (source.width == 0u) ||
+        (source.height == 0u))
+    {
+        return;
+    }
+    // the shown rectangle is inside the raster, and its sides are not negative
+    const unsigned int across = (unsigned int)shown.width;
+    GuiColor *const row =
+        g_platform_guard->temporary_buf_alloc(((size_t)source.width + across) * sizeof(GuiColor), g_cli_preview_owner);
+    if (row == NULL)
+    {
+        return;
+    }
+    GuiColor *const sample = row + source.width;
+    const long long place_width = args->place.width;
+    const long long place_height = args->place.height;
+    unsigned int read = 0xffffffffu;
+    for (int y = shown.y; y < shown.y + shown.height; y += 1)
+    {
+        // a place inside the item maps to a row of its source, far inside an unsigned int
+        const unsigned int from =
+            (unsigned int)(((long long)(y - args->place.y) * (long long)source.height) / place_height);
+        if (from != read)
+        {
+            read = from;
+            if (!EMBED_CALL(cli_preview_image.row, CliPreviewImageCfg, .page = source.page, .x = source.x,
+                            .y = source.y + from, .width = source.width, .out = row))
+            {
+                break;
+            }
+            for (unsigned int x = 0u; x < across; x += 1u)
+            {
+                const long long inside = (long long)(shown.x - args->place.x) + (long long)x;
+                sample[x] = row[(unsigned int)((inside * (long long)source.width) / place_width)];
+            }
+        }
+        // the row is inside the raster, as the shown rectangle is
+        EMBED_CALL(gui_compositor_blend.over, GuiCompositorOverCfg,
+                   .target = &raster->pixels[((unsigned int)y * raster->width) + (unsigned int)shown.x],
+                   .source = sample, .count = across);
+    }
+    g_platform_guard->buf_release(row, g_cli_preview_owner);
 }
 
 // a run of text drawn in its face and size on its line, its strike through the line's middle and its underline under
@@ -236,6 +293,10 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
                    .clip = args->clip, .color = color);
         return;
     }
+    case CLI_PREVIEW_ITEM_IMAGE:
+        EMBED_CALL(preview_image_draw, PreviewCtx, .preview = preview, .text = args->text, .place = args->place,
+                   .clip = args->clip);
+        return;
     case CLI_PREVIEW_ITEM_SEGMENT:
         EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = preview->raster, .x0 = args->place.x,
                    .y0 = args->place.y, .x1 = args->place.x + args->place.width,

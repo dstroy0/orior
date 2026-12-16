@@ -1,0 +1,70 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// art.h: the art of a skeleton, read from the disk once. The `images` of a skeleton names an SVG file or a folder of
+// PNG files, from the folder of the skeleton. An SVG file reads into one cell at its size, and then through svg_file.h.
+// A folder lists its PNG files and the PNG files of its folders, counted first. Each names a part (png_art.h), and each
+// reads into a raster, and then the parts sort once.
+//
+// The preview, the Build job and impero all read art through this (art.c)
+#ifndef REDDO2D_ART_H
+#define REDDO2D_ART_H
+#include "png_art.h"
+#include "svg_file.h"
+
+typedef struct Reddo2dArtCfg Reddo2dArtCfg;
+
+// the kinds of art: none, an SVG file, and a folder of PNG files
+#define REDDO2D_ART_NONE 0u
+#define REDDO2D_ART_SVG 1u
+#define REDDO2D_ART_PNG 2u
+
+// the bytes of a path of the art at most, its end among them
+#define REDDO2D_ART_PATH 1024u
+
+// Art as the read gives it. It holds its kind. An SVG holds its text in a cell and its file. A folder holds its parts
+// sorted, and the raster of each file at the place of the file, with their counts. Last come the cells
+typedef struct
+{
+    unsigned int kind;
+    char *text;
+    Reddo2dSvgFile svg;
+    Reddo2dPngPart *parts;
+    unsigned int parts_count;
+    GuiRaster *rasters;
+    const GuiRaster **raster_list;
+    void *cell;
+} Reddo2dArt;
+
+// The art that `images` names, from the folder `folder`, into `art`. An empty `images` reads no art. The cells come
+// from `owner` on the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_TEXT_LONG for a path past REDDO2D_ART_PATH.
+// - REDDO2D_NAME_UNKNOWN for a file that does not read, or a folder that does not list.
+// - REDDO2D_BUDGET for a PNG file with more bytes than the most pixels of a PNG take.
+// - the refusal of the read of the SVG at the line in `line_out`, or of the name or the read of a PNG.
+// - REDDO2D_NO_CELL where the pool has no cell.
+// A refusal gives back each cell that the read took
+unsigned int reddo2d_art_read(const Reddo2dArtCfg *args);
+// the cells of `art` given back to `owner`
+void reddo2d_art_ended(const Reddo2dArtCfg *args);
+
+struct Reddo2dArtCfg
+{
+    const char *folder;
+    const char *images;
+    Reddo2dArt *art;
+    const CellOwner *owner;
+    unsigned int *line_out;
+};
+
+typedef struct
+{
+    unsigned int (*read)(const Reddo2dArtCfg *args);
+    void (*ended)(const Reddo2dArtCfg *args);
+} Reddo2dArtNs;
+EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended);
+EMBED_TABLE_STORAGE Reddo2dArtNs reddo2d_art EMBED_UNUSED = {
+    .read = reddo2d_art_read,
+    .ended = reddo2d_art_ended,
+};
+
+#endif

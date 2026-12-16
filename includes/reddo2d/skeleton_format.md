@@ -230,4 +230,7 @@ names them. The direction is `forward`, `reverse` or `pingpong`.
 | `REDDO2D_TWICE` | a name, or an attachment of a `slot` in a skin, comes twice |
 | `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or a bone comes before its parent |
 | `REDDO2D_BLOCK` | a block stays open, or `end` comes at the top |
+| `REDDO2D_BUDGET` | a result passes its budget |
 | `REDDO2D_TABLE_FULL` | the records of a table pass its bound |
+| `REDDO2D_MARKUP` | markup does not close, or an end tag names another element |
+| `REDDO2D_UNWRITTEN` | a file of the bake does not write |

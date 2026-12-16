@@ -3,13 +3,14 @@
 // preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
 // the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
 // the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A
-// Markdown text goes as items (cli_preview.c, preview_markdown.c).
+// Markdown text, a LaTeX text and a skeleton of reddo2d go as items (cli_preview.c, preview_markdown.c,
+// preview_skeleton.c).
 //
 // The items are in two movable cells with their size: the items with the blocks after them, and the text that the items
 // draw. The call reads them out by copy at each site. Each item is a row of the first cell, sorted by its top. It is a
-// run of text, a box, a rule, a line segment, or a block's rectangle. The rectangle has an outline while the cursor's
-// line is in the block. The item row passed out is a copy, with its text copied beside it, that the next row read
-// replaces.
+// run of text, a box, a rule, a line segment, a block's rectangle, or an image. The rectangle has an outline while the
+// cursor's line is in the block. The item row passed out is a copy, with its text copied beside it, that the next row
+// read replaces.
 //
 // The preview's scroll top is here alone. The wheel moves it and leads the view's top along. The view's top, as the
 // editor moves it, moves it in turn and leads nothing back. The source line at a top and the top of a source line
@@ -28,9 +29,10 @@ typedef struct CliPreviewCfg CliPreviewCfg;
 typedef struct CliPreviewItemCfg CliPreviewItemCfg;
 typedef struct CliPreviewScrollCfg CliPreviewScrollCfg;
 typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
+typedef struct CliPreviewImageCfg CliPreviewImageCfg;
 
-// the types of preview a file has by its path's ending: none, Markdown, HTML, CSS, SVG, Mermaid, LaTeX, and a file of
-// requests
+// The types of preview a file has by its path's ending: none, Markdown, HTML, CSS, SVG, Mermaid and LaTeX. Then a
+// file of requests, and a skeleton of reddo2d
 #define CLI_PREVIEW_NONE 0u
 #define CLI_PREVIEW_MARKDOWN 1u
 #define CLI_PREVIEW_HTML 2u
@@ -39,6 +41,7 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_MERMAID 5u
 #define CLI_PREVIEW_LATEX 6u
 #define CLI_PREVIEW_REQUESTS 7u
+#define CLI_PREVIEW_SKELETON 8u
 
 // The modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
 // setting in orior's folder that holds the mode, and the setting that holds the preview's share of the editor's width
@@ -51,12 +54,26 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_LOOK_MS 200ULL
 
 // the types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
-// its width and height. The window draws the rectangle only while it has the mark
+// its width and height. The window draws the rectangle only while it has the mark. Last, an image: a rectangle of a
+// page of pixels, whose source is a CliPreviewImage at its text
 #define CLI_PREVIEW_ITEM_TEXT 0u
 #define CLI_PREVIEW_ITEM_BOX 1u
 #define CLI_PREVIEW_ITEM_RULE 2u
 #define CLI_PREVIEW_ITEM_SEGMENT 3u
 #define CLI_PREVIEW_ITEM_BLOCK 4u
+#define CLI_PREVIEW_ITEM_IMAGE 5u
+
+// The source of an image item: its page, and the place and the size of its rectangle on the page. They are in the
+// pixels of the page. The window takes the pixel nearest to each pixel of the item's rectangle. Each pixel of a page
+// holds its colors multiplied by its alpha
+typedef struct
+{
+    unsigned int page;
+    unsigned int x;
+    unsigned int y;
+    unsigned int width;
+    unsigned int height;
+} CliPreviewImage;
 
 // the faces that a run uses: the interface's sans, the code face, and the math face of the tree. A run of the math face
 // has its baseline at the foot of its rectangle. Also the flags of an item: bold, italic, struck through, underlined,
@@ -138,9 +155,9 @@ typedef struct
 // pixels, counted as the call adds items. A cell is NULL where it carries nothing. The item `at_` starts
 // CLI_PREVIEW_ITEM_AT(at_) bytes into the items' cell, and the block `at_` CLI_PREVIEW_BLOCK_AT(items_, at_).
 //
-// A text set on pages also gives the width and the height of a page, the gap above each page, and how many pages it
-// fills, in its items' unit. Its pages stand in one column, each a gap below the last. A text with no pages has 0
-// pages, and its items' unit is the unscaled pixel
+// A text set on pages also gives the width and the height of a page, and the gap above each page. It gives how many
+// pages it fills. Each is in its items' unit. Its pages stand in one column, each a gap below the last. A text with no
+// pages has 0 pages, and its items' unit is the unscaled pixel
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -246,7 +263,7 @@ unsigned int cli_preview_item_first(const CliPreviewItemCfg *args);
 // the height that every item fills, in the items' unit
 int cli_preview_item_extent(const CliPreviewItemCfg *args);
 // The pages of the items into `pages_out`, and the zoom that lays them in the rectangle. Pages fill the rectangle's
-// width less a pad on each side, so an item's unit is `zoom` unscaled pixels over `unit`. Items with no pages take a
+// width less a pad on each side. Thus an item's unit is `zoom` unscaled pixels over `unit`. Items with no pages take a
 // zoom of 1 over 1 and no pad
 void cli_preview_item_pages(const CliPreviewItemCfg *args);
 // the ink of the role `role` on white paper, as 0xRRGGBB. The pages draw in it, and a file printed from them prints in
@@ -292,6 +309,27 @@ EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
     .extent = cli_preview_item_extent,
     .pages = cli_preview_item_pages,
     .ink = cli_preview_item_ink,
+};
+
+// The `width` pixels of the row `y` of the page `page` of a skeleton's preview from the pixel `x`, copied into `out`.
+// 1, or 0 where the preview has no such page, or the row passes the page
+int cli_preview_image_row(const CliPreviewImageCfg *args);
+struct CliPreviewImageCfg
+{
+    unsigned int page;
+    unsigned int x;
+    unsigned int y;
+    unsigned int width;
+    embed_u32 *out;
+};
+
+typedef struct
+{
+    int (*row)(const CliPreviewImageCfg *args);
+} CliPreviewImageNs;
+EMBED_TABLE_LAYOUT(CliPreviewImageNs, row);
+EMBED_TABLE_STORAGE CliPreviewImageNs cli_preview_image EMBED_UNUSED = {
+    .row = cli_preview_image_row,
 };
 
 // the top moved by `delta_px` unscaled pixels, no further up than the first item, and no further down than where the

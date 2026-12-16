@@ -5,6 +5,7 @@
 // of tessera's service with the rights that the reader gave (tessera_service.h). The word `deploy` previews, sends or
 // rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where. The
 // word `sea` builds a script into Node's single executable
+#include "../../../../includes/reddo2d/sheet.h"
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../machine/tessera_service.h"
@@ -185,6 +186,63 @@ EMBED_INLINE int programs_sea(const CommandLineProgramsCtx *args)
     return 0;
 }
 
+// `imp bake <skeleton> <folder>`: the sheet of the skeleton written into the folder, made where it is not there. Each
+// page is a PNG beside the atlas. The text reads once into a cell at its size. A refusal goes to the errors as a
+// compiler gives a fault: the path, the line and the reason
+EMBED_INLINE int programs_bake(const CommandLineProgramsCtx *args)
+{
+    // the sheet is too large for the stack, and a run of impero makes one sheet at a time
+    static Reddo2dSheet s_sheet;
+    if (args->count < 3u)
+    {
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-programs.bake-usage"));
+        return CLI_WRONG;
+    }
+    const char *const path = args->words[1];
+    unsigned long long size = 0ULL;
+    // a skeleton past 64 MiB is past its bound, and the read refuses it as it reads the size
+    unsigned int answer = !platform_file_size(path, &size) ? REDDO2D_NAME_UNKNOWN
+                          : (size >= (1ULL << 26u))        ? REDDO2D_TOO_LARGE
+                                                           : REDDO2D_READ;
+    char *const text = (answer == REDDO2D_READ)
+                           ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_cli_command_line_owner)
+                           : NULL;
+    unsigned long long got = 0ULL;
+    answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
+    answer = ((answer == REDDO2D_READ) && !platform_file_read(path, text, size, &got)) ? REDDO2D_NAME_UNKNOWN : answer;
+    answer = ((answer == REDDO2D_READ) && !platform_folders_made(args->words[2], 0755u)) ? REDDO2D_UNWRITTEN : answer;
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    {
+        folder[0] = '.';
+        folder[1] = '\0';
+    }
+    unsigned int line = 0u;
+    unsigned int step = REDDO2D_SHEET_SKELETON;
+    // the text is under 64 MiB, as checked, and fits an unsigned int
+    answer =
+        (answer == REDDO2D_READ)
+            ? EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = (unsigned int)got,
+                         .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .sheet = &s_sheet,
+                         .owner = g_cli_command_line_owner, .line_out = &line, .step_out = &step, .out = args->words[2])
+            : answer;
+    if (text != NULL)
+    {
+        g_platform_guard->buf_release(text, g_cli_command_line_owner);
+    }
+    if (answer == REDDO2D_READ)
+    {
+        return 0;
+    }
+    VerbaLinea refusal = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
+    EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &s_sheet, .path = path, .answer = answer,
+               .line = line, .step = step, .text_out = &refusal);
+    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
+               .size = mmgr_line_ok(&refusal) ? refusal.at : 0ULL);
+    return CLI_WRONG;
+}
+
 // cli_line_program, with its scratch texts in the cell `scratch`
 static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliProgramsScratch *scratch)
 {
@@ -232,6 +290,12 @@ static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliPrograms
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "sea", .cap = CLI_POOL_BYTES}))
     {
         *code = EMBED_CALL(programs_sea, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
+                           .count = args->count);
+        return 1;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "bake", .cap = CLI_POOL_BYTES}))
+    {
+        *code = EMBED_CALL(programs_bake, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
                            .count = args->count);
         return 1;
     }

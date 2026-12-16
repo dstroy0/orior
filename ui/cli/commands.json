@@ -6,6 +6,7 @@
     { "label": "command-line-help.deploy", "command": "deploy", "args": "<deployment> <preview|send|roll back> [replace them|retain them] [delete them|retain them]" },
     { "label": "command-line-help.libraries", "command": "libraries", "args": "<program>" },
     { "label": "command-line-help.sea", "command": "sea", "args": "<script> <program> [module]" },
+    { "label": "command-line-help.bake", "command": "bake", "args": "<skeleton> <folder>" },
     { "label": "command-line-help.write-raised", "command": "write-raised", "args": "<staged> <file>", "hidden": true },
     { "label": "command-line-help.tessera-raised", "command": "tessera-raised", "args": "<job> <tree> <account>", "hidden": true },
     { "label": "command-line-help.root", "command": "--root" },

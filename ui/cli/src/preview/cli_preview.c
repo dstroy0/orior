@@ -11,6 +11,7 @@
 #include "embed_types.h"
 #include "preview.h"
 
+#include "../command_line/command_line.h"
 #include "../editor/document.h"
 #include "../editor/view.h"
 #include "../machine/report.h"
@@ -18,6 +19,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "preview_latex.h"
 #include "preview_markdown.h"
+#include "preview_skeleton.h"
 
 // a scale's whole, in percent; a line's fraction's whole; and no block
 #define PREVIEW_SCALE_ONE 100
@@ -31,22 +33,24 @@ typedef struct
     unsigned int type;
 } PreviewEnding;
 
-// the endings of preview.js TYPES, in its order
+// the endings of preview.js TYPES, in its order, then the skeleton of reddo2d
 static const PreviewEnding s_endings[] = {
     {"md", CLI_PREVIEW_MARKDOWN},   {"markdown", CLI_PREVIEW_MARKDOWN}, {"mdown", CLI_PREVIEW_MARKDOWN},
     {"mkd", CLI_PREVIEW_MARKDOWN},  {"mdx", CLI_PREVIEW_MARKDOWN},      {"html", CLI_PREVIEW_HTML},
     {"htm", CLI_PREVIEW_HTML},      {"xhtml", CLI_PREVIEW_HTML},        {"css", CLI_PREVIEW_CSS},
     {"svg", CLI_PREVIEW_SVG},       {"mmd", CLI_PREVIEW_MERMAID},       {"mermaid", CLI_PREVIEW_MERMAID},
     {"tex", CLI_PREVIEW_LATEX},     {"latex", CLI_PREVIEW_LATEX},       {"ltx", CLI_PREVIEW_LATEX},
-    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},
+    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},     {"skeleton", CLI_PREVIEW_SKELETON},
 };
 
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
 static const char *const s_mode_words[3] = {"off", "beside", "alone"};
 
-// The preview: its mode, its share of the editor's width beside the text in thousandths with 0 for half, the type of
-// the bound view, and whether it has a view, with its key and its path. Also the text last set out with its bytes, in a
-// movable cell of its own, NULL where it has no bytes. Then the items set out from it, and whether they are for it.
+// The preview: its mode, and its share of the editor's width beside the text in thousandths, with 0 for half. Then the
+// type of the bound view, and whether it has a view, with its key and its path. Also the text last set out with its
+// bytes, in a movable cell of its own, NULL where it has no bytes. Then the items set out from it, and whether they are
+// for it.
+//
 // Then the width they had and the rectangle's height, in unscaled pixels, and the scroll top in the items' unit. Then
 // the millisecond of the last look at the text, and the view's top last seen. Last, whether the cursor's line showed
 // and which it was, and the marked block, PREVIEW_NONE_AT for none
@@ -223,7 +227,8 @@ EMBED_INLINE unsigned int block_by_line(const PreviewCtx *args)
 EMBED_INLINE void top_led(const PreviewCtx *args)
 {
     s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = args->top_px);
-    if ((s_preview.mode != CLI_PREVIEW_BESIDE) || !s_preview.bound)
+    // items with no blocks have no source line to lead the view to
+    if ((s_preview.mode != CLI_PREVIEW_BESIDE) || !s_preview.bound || (s_preview.items.blocks == 0u))
     {
         return;
     }
@@ -592,6 +597,7 @@ int cli_preview_show(const CliPreviewCfg *args)
     {
         const int was = s_preview.bound;
         EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+        EMBED_CALL(cli_preview_skeleton.ended, CliPreviewSkeletonCfg, .items = NULL);
         s_preview.bound = 0;
         s_preview.key[0] = '\0';
         s_preview.path[0] = '\0';
@@ -613,6 +619,7 @@ int cli_preview_show(const CliPreviewCfg *args)
         return 0;
     }
     EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+    EMBED_CALL(cli_preview_skeleton.ended, CliPreviewSkeletonCfg, .items = NULL);
     memor.cpy(&(MemoriaCfg){.dst = s_preview.key, .src = args->key, .bytes = key_bytes});
     memor.cpy(&(MemoriaCfg){.dst = s_preview.path, .src = path, .bytes = path_bytes});
     s_preview.bound = 1;
@@ -624,12 +631,34 @@ int cli_preview_show(const CliPreviewCfg *args)
     return 1;
 }
 
-// A look at the previewed text: the width the items take, and whether the look laid them out again
+// A look at the previewed text: the width the items take, the line of the cursor, and whether the look laid them out
+// again
 typedef struct
 {
     int width;
+    unsigned long long line;
     int redrawn;
 } PreviewLooked;
+
+// The `size` bytes of `text` laid out by the type of the bound view into `fresh`, `width` unscaled pixels wide with
+// the cursor at `line`. 1, or 0 where the layout took no cell
+static int preview_laid(const char *text, unsigned long long size, int width, unsigned long long line,
+                        CliPreviewItems *fresh)
+{
+    switch (s_preview.type)
+    {
+    case CLI_PREVIEW_LATEX:
+        return EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size, .first_line = 0u,
+                          .items = fresh);
+    case CLI_PREVIEW_SKELETON:
+        return EMBED_CALL(cli_preview_skeleton.layout, CliPreviewSkeletonCfg, .text = text, .length = size,
+                          .root = cli_command_line_root(), .path = s_preview.path, .width_px = width, .items = fresh,
+                          .line = line);
+    default:
+        return EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size,
+                          .first_line = 0u, .width_px = width, .items = fresh);
+    }
+}
 
 // the text the document gives compared with the text the preview laid out last, and laid out again where it changed
 static void preview_text_looked(const CliEachTextLengthCfg *args)
@@ -644,12 +673,7 @@ static void preview_text_looked(const CliEachTextLengthCfg *args)
     const CarcerMovableEntry *const source =
         (!same && (size != 0ULL)) ? g_platform_guard->movable_buf_alloc(size, g_cli_preview_owner) : NULL;
     CliPreviewItems fresh = {0};
-    const int latex = s_preview.type == CLI_PREVIEW_LATEX;
-    if (!same && ((size == 0ULL) || (source != NULL)) &&
-        (latex ? EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size,
-                            .first_line = 0u, .items = &fresh)
-               : EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size,
-                            .first_line = 0u, .width_px = looked->width, .items = &fresh)))
+    if (!same && ((size == 0ULL) || (source != NULL)) && preview_laid(text, size, looked->width, looked->line, &fresh))
     {
         EMBED_CALL(items_released, PreviewCtx, .key = NULL);
         if (source != NULL)
@@ -671,14 +695,21 @@ static void preview_text_looked(const CliEachTextLengthCfg *args)
     }
 }
 
+// whether the bound view's type has items: Markdown, LaTeX and a skeleton
+static int preview_laid_out(void)
+{
+    return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX) ||
+           (s_preview.type == CLI_PREVIEW_SKELETON);
+}
+
 int cli_preview_step(const CliPreviewCfg *args)
 {
     int redrawn = EMBED_CALL(cli_preview.show, CliPreviewCfg, .key = args->key);
-    if ((s_preview.mode == CLI_PREVIEW_OFF) ||
-        ((s_preview.type != CLI_PREVIEW_MARKDOWN) && (s_preview.type != CLI_PREVIEW_LATEX)) || !s_preview.bound)
+    if ((s_preview.mode == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
     {
         return redrawn;
     }
+    const int skeleton = s_preview.type == CLI_PREVIEW_SKELETON;
     const int scale = (args->scale > 0) ? args->scale : PREVIEW_SCALE_ONE;
     // a rectangle's sides in the page's pixels are smaller than in the frame's at any scale past a whole
     const int width = (int)(((long long)args->width_px * PREVIEW_SCALE_ONE) / scale);
@@ -686,9 +717,10 @@ int cli_preview_step(const CliPreviewCfg *args)
     s_preview.height_px = height;
     if (width != s_preview.width_px)
     {
-        // a text set on pages keeps its layout at any width, and only its zoom moves
+        // a text set on pages keeps its layout at any width, and only its zoom moves. A skeleton sets its items out
+        // again at its step, and does not bake again
         s_preview.width_px = width;
-        s_preview.positioned = s_preview.positioned && (s_preview.items.pages != 0u);
+        s_preview.positioned = s_preview.positioned && ((s_preview.items.pages != 0u) || skeleton);
         s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
         redrawn = 1;
     }
@@ -696,13 +728,22 @@ int cli_preview_step(const CliPreviewCfg *args)
     {
         return redrawn;
     }
+    CliPosition cursor = {0ULL, 0ULL};
+    const int cursor_read =
+        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_preview.key, .cursor = &cursor);
     if (!s_preview.positioned || (args->now_ms >= s_preview.looked_ms + CLI_PREVIEW_LOOK_MS))
     {
         s_preview.looked_ms = args->now_ms;
-        PreviewLooked looked = {width, 0};
+        PreviewLooked looked = {width, cursor.line, 0};
         (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_preview.key,
                          .each = preview_text_looked, .context = &looked);
         redrawn = looked.redrawn || redrawn;
+    }
+    if (skeleton)
+    {
+        return EMBED_CALL(cli_preview_skeleton.step, CliPreviewSkeletonCfg, .width_px = width,
+                          .items = &s_preview.items, .line = cursor.line, .now_ms = args->now_ms) ||
+               redrawn;
     }
     // the editor's top moved by the editor: the preview follows it to the same place between two blocks
     const unsigned long long editor_top = cli_view_top(&(CliViewAtCfg){.key = s_preview.key});
@@ -714,9 +755,7 @@ int cli_preview_step(const CliPreviewCfg *args)
                        .top_px = EMBED_CALL(cli_preview_scroll.top_of, CliPreviewScrollCfg, .line = editor_top));
         redrawn = 1;
     }
-    CliPosition cursor = {0ULL, 0ULL};
-    if (EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_preview.key, .cursor = &cursor) &&
-        (!s_preview.cursor_seen || (cursor.line != s_preview.cursor_line)))
+    if (cursor_read && (!s_preview.cursor_seen || (cursor.line != s_preview.cursor_line)))
     {
         s_preview.cursor_seen = 1;
         s_preview.cursor_line = cursor.line;
@@ -728,10 +767,17 @@ int cli_preview_step(const CliPreviewCfg *args)
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
 {
     (void)args;
-    return ((s_preview.mode != CLI_PREVIEW_OFF) &&
-            ((s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX)) && s_preview.bound)
-               ? s_preview.looked_ms + CLI_PREVIEW_LOOK_MS
-               : 0ULL;
+    if ((s_preview.mode == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
+    {
+        return 0ULL;
+    }
+    const unsigned long long look = s_preview.looked_ms + CLI_PREVIEW_LOOK_MS;
+    // the next frame of a skeleton, where it comes before the next look
+    const unsigned long long frame =
+        (s_preview.type == CLI_PREVIEW_SKELETON)
+            ? EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .items = NULL)
+            : 0ULL;
+    return ((frame != 0ULL) && (frame < look)) ? frame : look;
 }
 
 unsigned int cli_preview_item_count(const CliPreviewItemCfg *args)
@@ -752,7 +798,7 @@ const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args)
     s_row = (CliPreviewItem){0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(args->at), .dst = &s_row, .bytes = sizeof(s_row)});
-    if (s_row.type == CLI_PREVIEW_ITEM_TEXT)
+    if ((s_row.type == CLI_PREVIEW_ITEM_TEXT) || (s_row.type == CLI_PREVIEW_ITEM_IMAGE))
     {
         s_row.length = (s_row.length < CLI_PREVIEW_ROW_TEXT) ? s_row.length : CLI_PREVIEW_ROW_TEXT;
         if (s_row.length != 0u)
@@ -814,8 +860,9 @@ void cli_preview_item_pages(const CliPreviewItemCfg *args)
 
 unsigned int cli_preview_item_ink(const CliPreviewItemCfg *args)
 {
-    // The ink of each role, in the roles' order: the text, the quiet and the faint text, the signal, a line, the ground
-    // of code, a link, the mark of the cursor's block, and none. A link prints as its text, and a slice as the text
+    // The ink of each role, in the roles' order. The roles are the text, the quiet and the faint text, and the signal.
+    // Then they are a line, the ground of code, a link, the mark of the cursor's block, and none. A link prints as its
+    // text, and a slice as the text
     static const unsigned int s_inks[CLI_PREVIEW_ROLE_SLICE] = {0x000000u, 0x404040u, 0x808080u, 0xc00000u, 0x000000u,
                                                                 0xf2f2f2u, 0x000000u, 0xc00000u, 0xffffffu};
     return (args->role < CLI_PREVIEW_ROLE_SLICE) ? s_inks[args->role] : 0x000000u;

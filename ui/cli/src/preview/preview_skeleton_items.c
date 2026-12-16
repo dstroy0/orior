@@ -1,0 +1,231 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// preview_skeleton_items.c: the items of the preview of a skeleton. The counts come first. A refusal is one run of
+// text. A sheet is the name of the animation that plays, its frame on a ground, and each page under its name. The
+// call fills a cell of the temporary tier for the items and one for their text, at those counts. Then it writes each
+// once into a movable cell, as preview_markdown.c writes its items
+#include "preview_skeleton_internal.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "preview_markdown.h"
+
+// The items as the call fills them: the items and their count, and the text and its bytes
+typedef struct
+{
+    CliPreviewItem *item;
+    unsigned int items;
+    char *text;
+    unsigned int text_bytes;
+} SkeletonLaid;
+
+// the bytes of a terminated name, a chain at most
+static unsigned int name_length(const char *name)
+{
+    // a chain is far shorter than an unsigned int counts
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// a run of the `length` bytes at `text` at the top `y`, in the role `role`
+static void laid_text(SkeletonLaid *laid, int y, const char *text, unsigned int length, unsigned int role)
+{
+    const int width = g_preview_skeleton.width_px - (2 * CLI_PREVIEW_PAD);
+    laid->item[laid->items] = (CliPreviewItem){.type = CLI_PREVIEW_ITEM_TEXT,
+                                               .x = CLI_PREVIEW_PAD,
+                                               .y = y,
+                                               .width = (width > 0) ? width : 1,
+                                               .height = CLI_PREVIEW_SKELETON_LINE,
+                                               .text = laid->text_bytes,
+                                               .length = length,
+                                               .face = CLI_PREVIEW_FACE_SANS,
+                                               .size = CLI_PREVIEW_SKELETON_TEXT,
+                                               .role = role,
+                                               .stroke = CLI_PREVIEW_ROLE_NONE};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = laid->text + laid->text_bytes, .src = text, .bytes = length);
+    laid->items += 1u;
+    laid->text_bytes += length;
+}
+
+// the ground of an image at x, y, `width` by `height`, with a hairline round it
+static void laid_ground(SkeletonLaid *laid, int x, int y, int width, int height)
+{
+    laid->item[laid->items] = (CliPreviewItem){.type = CLI_PREVIEW_ITEM_BOX,
+                                               .x = x,
+                                               .y = y,
+                                               .width = width,
+                                               .height = height,
+                                               .role = CLI_PREVIEW_ROLE_CODE_GROUND,
+                                               .stroke = CLI_PREVIEW_ROLE_LINE};
+    laid->items += 1u;
+}
+
+// the image `item` with its source `source` after the text
+static void laid_image(SkeletonLaid *laid, CliPreviewItem item, const CliPreviewImage *source)
+{
+    item.text = laid->text_bytes;
+    laid->item[laid->items] = item;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = laid->text + laid->text_bytes, .src = source, .bytes = sizeof(*source));
+    laid->items += 1u;
+    laid->text_bytes += (unsigned int)sizeof(*source);
+}
+
+void preview_skeleton_frame_placed(const PreviewSkeletonFrame *frame, CliPreviewItem *item_out,
+                                   CliPreviewImage *source_out)
+{
+    const PreviewSkeleton *const state = &g_preview_skeleton;
+    // a size of a frame and a place in it are a few thousand pixels, and their products are far inside a long long
+    const long long across = state->box_width;
+    const long long down = state->box_height;
+    const long long width = (state->width != 0u) ? state->width : 1;
+    const long long height = (state->height != 0u) ? state->height : 1;
+    const long long top = height - (long long)frame->offset_y - (long long)frame->height;
+    *item_out = (CliPreviewItem){.type = CLI_PREVIEW_ITEM_IMAGE,
+                                 .x = state->box_x + (int)(((long long)frame->offset_x * across) / width),
+                                 .y = state->box_y + (int)((top * down) / height),
+                                 .width = (int)(((long long)frame->width * across) / width),
+                                 .height = (int)(((long long)frame->height * down) / height),
+                                 .text = state->image_text,
+                                 .length = (unsigned int)sizeof(CliPreviewImage),
+                                 .role = CLI_PREVIEW_ROLE_NONE,
+                                 .stroke = CLI_PREVIEW_ROLE_NONE};
+    *source_out = (CliPreviewImage){frame->page, frame->x, frame->y, frame->width, frame->height};
+}
+
+// The box of the frame at the top `y`: the size of the frame times a whole zoom that fills the width, at most
+// CLI_PREVIEW_SKELETON_ZOOM. A frame wider than the width shrinks to it
+static void frame_boxed(int y)
+{
+    PreviewSkeleton *const state = &g_preview_skeleton;
+    const int room = (state->width_px - (2 * CLI_PREVIEW_PAD) > 0) ? state->width_px - (2 * CLI_PREVIEW_PAD) : 1;
+    // a frame is inside a page, a few thousand pixels at most
+    const int width = (int)state->width;
+    const int height = (int)state->height;
+    const int zoom = (width <= room) ? (room / width) : 1;
+    const int whole = (zoom < CLI_PREVIEW_SKELETON_ZOOM) ? zoom : CLI_PREVIEW_SKELETON_ZOOM;
+    state->box_x = CLI_PREVIEW_PAD;
+    state->box_y = y;
+    state->box_width = (width <= room) ? width * whole : room;
+    state->box_height = (width <= room) ? height * whole : (int)(((long long)height * room) / width);
+    state->box_height = (state->box_height > 0) ? state->box_height : 1;
+}
+
+// The items filled into `laid`: a refusal, or the name of the animation, its frame and the pages. The answer is the
+// height that the items fill
+static int skeleton_laid(SkeletonLaid *laid)
+{
+    PreviewSkeleton *const state = &g_preview_skeleton;
+    int y = CLI_PREVIEW_PAD_TOP;
+    if (state->refusal_length != 0u)
+    {
+        laid_text(laid, y, state->refusal, state->refusal_length, CLI_PREVIEW_ROLE_SIGNAL);
+        return y + CLI_PREVIEW_SKELETON_LINE + CLI_PREVIEW_PAD_FOOT;
+    }
+    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->name;
+    laid_text(laid, y, title, name_length(title), CLI_PREVIEW_ROLE_TEXT);
+    y += CLI_PREVIEW_SKELETON_LINE;
+    if ((state->span.frames != 0u) && (state->width != 0u) && (state->height != 0u))
+    {
+        frame_boxed(y);
+        laid_ground(laid, state->box_x, state->box_y, state->box_width, state->box_height);
+        state->image_item = laid->items;
+        state->image_text = laid->text_bytes;
+        const PreviewSkeletonFrame frame = preview_skeleton_frame_read(state->frame);
+        CliPreviewItem item;
+        CliPreviewImage source;
+        preview_skeleton_frame_placed(&frame, &item, &source);
+        laid_image(laid, item, &source);
+        y += state->box_height + CLI_PREVIEW_SKELETON_LINE;
+    }
+    const int room = (state->width_px - (2 * CLI_PREVIEW_PAD) > 0) ? state->width_px - (2 * CLI_PREVIEW_PAD) : 1;
+    for (unsigned int page = 0u; page < state->pages_count; page += 1u)
+    {
+        const char *const name = state->page_names[page];
+        laid_text(laid, y, name, name_length(name), CLI_PREVIEW_ROLE_QUIET);
+        y += CLI_PREVIEW_SKELETON_LINE;
+        // a page is at most a few thousand pixels a side, and its products fit a long long
+        const int page_width = (int)state->page_width[page];
+        const int width = (page_width < room) ? page_width : room;
+        const int height = (int)(((long long)state->page_height[page] * width) / ((page_width > 0) ? page_width : 1));
+        laid_ground(laid, CLI_PREVIEW_PAD, y, width, height);
+        const CliPreviewImage source = {page, 0u, 0u, state->page_width[page], state->page_height[page]};
+        laid_image(laid,
+                   (CliPreviewItem){.type = CLI_PREVIEW_ITEM_IMAGE,
+                                    .x = CLI_PREVIEW_PAD,
+                                    .y = y,
+                                    .width = width,
+                                    .height = height,
+                                    .length = (unsigned int)sizeof(CliPreviewImage),
+                                    .role = CLI_PREVIEW_ROLE_NONE,
+                                    .stroke = CLI_PREVIEW_ROLE_NONE},
+                   &source);
+        y += height + CLI_PREVIEW_SKELETON_LINE;
+    }
+    return y + CLI_PREVIEW_PAD_FOOT;
+}
+
+// The count of the items and the bytes of their text, which skeleton_laid fills
+static SkeletonLaid skeleton_counted(void)
+{
+    const PreviewSkeleton *const state = &g_preview_skeleton;
+    if (state->refusal_length != 0u)
+    {
+        return (SkeletonLaid){NULL, 1u, NULL, state->refusal_length};
+    }
+    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->name;
+    const int framed = (state->span.frames != 0u) && (state->width != 0u) && (state->height != 0u);
+    SkeletonLaid counted = {NULL, framed ? 3u : 1u, NULL,
+                            name_length(title) + (framed ? (unsigned int)sizeof(CliPreviewImage) : 0u)};
+    for (unsigned int page = 0u; page < state->pages_count; page += 1u)
+    {
+        counted.items += 3u;
+        counted.text_bytes += name_length(state->page_names[page]) + (unsigned int)sizeof(CliPreviewImage);
+    }
+    return counted;
+}
+
+int preview_skeleton_items_built(CliPreviewItems *items)
+{
+    const SkeletonLaid counted = skeleton_counted();
+    const size_t item_bytes = (size_t)CLI_PREVIEW_ITEM_AT(counted.items);
+    unsigned char *const filling =
+        g_platform_guard->temporary_buf_alloc(item_bytes + counted.text_bytes + 8u, g_cli_preview_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(item_bytes, g_cli_preview_owner);
+    const CarcerMovableEntry *const text_cell =
+        g_platform_guard->movable_buf_alloc(counted.text_bytes, g_cli_preview_owner);
+    if ((filling == NULL) || (cell == NULL) || (text_cell == NULL))
+    {
+        if (cell != NULL)
+        {
+            (void)g_platform_guard->movable_buf_release(cell, g_cli_preview_owner);
+        }
+        if (text_cell != NULL)
+        {
+            (void)g_platform_guard->movable_buf_release(text_cell, g_cli_preview_owner);
+        }
+        g_platform_guard->buf_release(filling, g_cli_preview_owner);
+        return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = filling, .val = 0u, .bytes = item_bytes);
+    SkeletonLaid laid = {(CliPreviewItem *)(void *)filling, 0u, (char *)(filling + item_bytes), 0u};
+    const int height = skeleton_laid(&laid);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = laid.item, .bytes = item_bytes});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = text_cell, .offset = 0u, .src = laid.text, .bytes = laid.text_bytes});
+    g_platform_guard->buf_release(filling, g_cli_preview_owner);
+    if (items->cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+    }
+    if (items->text_cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+    }
+    *items = (CliPreviewItems){.cell = cell,
+                               .items = laid.items,
+                               .block_at = item_bytes,
+                               .text_cell = text_cell,
+                               .text_bytes = laid.text_bytes,
+                               .height = height};
+    return 1;
+}

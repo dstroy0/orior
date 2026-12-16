@@ -1,0 +1,88 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// sheet.h: the sheet of a skeleton, the one road from the text of a `.skeleton` to its baked atlas. The text reads
+// into a skeleton at its counts (skeleton.h). The art that `images` names reads from the folder of the file (art.h).
+// Then the bake gives each page to the caller and fills the atlas (bake.h). The preview of TABVLA, its Build job and
+// impero each make a sheet through this one call, and each step is here once (sheet.c)
+#ifndef REDDO2D_SHEET_H
+#define REDDO2D_SHEET_H
+#include "art.h"
+#include "bake.h"
+#include "verba_scribo/verba_linea.h"
+
+typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
+
+// The steps of a sheet that a refusal comes from: the read of the skeleton, the read of its art, and the bake. A line
+// of the read or of the bake is a line of the skeleton. A line of the art is a line of the SVG file of `images`
+#define REDDO2D_SHEET_SKELETON 0u
+#define REDDO2D_SHEET_ART 1u
+#define REDDO2D_SHEET_BAKE 2u
+
+// A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions
+typedef struct
+{
+    Reddo2dSkeleton skeleton;
+    void *skeleton_cell;
+    Reddo2dArt art;
+    Reddo2dAtlas atlas;
+    void *regions_cell;
+} Reddo2dSheet;
+
+// The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. The text stays in
+// place while the sheet lasts, as the skeleton holds its bytes. The bake gives each page of `page_side` to `page_put`
+// with `context`, and refuses a bake past `budget` bytes, 0 for no bound. The cells come from `owner` on the temporary
+// tier. They last until reddo2d_sheet_ended, which the caller calls before it returns.
+//
+// The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
+// refusal gives back each cell that the make took
+unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args);
+// The cells of `sheet` given back to `owner`, in the reverse order of their takes. The tables then hold no records.
+// The name and the head of the skeleton, and the pages of the atlas, stay for the caller to name
+void reddo2d_sheet_ended(const Reddo2dSheetCfg *args);
+// The sheet of the `length` bytes at `text` made and written into the folder `out`, which is there. Each page is a PNG
+// of its name, as the bake gives it. The atlas is `<skeleton>.atlas` after the last page. The cells of the sheet go
+// back before the call returns. The answer is REDDO2D_READ, the refusal of the make, or REDDO2D_UNWRITTEN for a file
+// that does not write, with the step REDDO2D_SHEET_BAKE (sheet_write.c)
+unsigned int reddo2d_sheet_written(const Reddo2dSheetCfg *args);
+// The refusal `answer` at `line` of the step `step` put on `text_out`, as a compiler gives a fault: the path, the line
+// where it is not 0, and the reason. The path is `path`, the path of the skeleton. A refusal of the art takes the
+// path of the art from the folder of `path`, as the skeleton of `sheet` names it
+void reddo2d_sheet_refusal_put(const Reddo2dSheetCfg *args);
+
+struct Reddo2dSheetCfg
+{
+    const char *text;
+    unsigned int length;
+    const char *folder;
+    unsigned int page_side;
+    unsigned long long budget;
+    Reddo2dBakePagePut page_put;
+    void *context;
+    Reddo2dSheet *sheet;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    unsigned int *step_out;
+    const char *out;
+    const char *path;
+    unsigned int answer;
+    unsigned int line;
+    unsigned int step;
+    VerbaLinea *text_out;
+};
+
+typedef struct
+{
+    unsigned int (*made)(const Reddo2dSheetCfg *args);
+    void (*ended)(const Reddo2dSheetCfg *args);
+    unsigned int (*written)(const Reddo2dSheetCfg *args);
+    void (*refusal_put)(const Reddo2dSheetCfg *args);
+} Reddo2dSheetNs;
+EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, ended, written, refusal_put);
+EMBED_TABLE_STORAGE Reddo2dSheetNs reddo2d_sheet EMBED_UNUSED = {
+    .made = reddo2d_sheet_made,
+    .ended = reddo2d_sheet_ended,
+    .written = reddo2d_sheet_written,
+    .refusal_put = reddo2d_sheet_refusal_put,
+};
+
+#endif
