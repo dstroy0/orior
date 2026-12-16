@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // zip_crc.c: the CRC-32 of zip and the Adler-32 of zlib. It needs no other part of zip, and a program that reads no
 // archive can take it alone
+#include "endian/endian.h"
 #include "zip.h"
 #include "zip_crc_tables.h"
 
@@ -15,12 +16,11 @@ unsigned long long zip_crc32_continue(unsigned long long crc_before, const unsig
     unsigned long long at = 0ULL;
     for (; (length - at) >= 8ULL; at += 8ULL)
     {
-        // the eight bytes as two little-endian words, assembled byte by byte. Thus `bytes` needs no alignment
+        // the eight bytes as two little-endian words. The table reads any alignment of `bytes`
         const unsigned int low =
-            crc ^ ((unsigned int)bytes[at] | ((unsigned int)bytes[at + 1ULL] << 8u) |
-                   ((unsigned int)bytes[at + 2ULL] << 16u) | ((unsigned int)bytes[at + 3ULL] << 24u));
-        const unsigned int high = (unsigned int)bytes[at + 4ULL] | ((unsigned int)bytes[at + 5ULL] << 8u) |
-                                  ((unsigned int)bytes[at + 6ULL] << 16u) | ((unsigned int)bytes[at + 7ULL] << 24u);
+            crc ^ (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_32);
+        const unsigned int high =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + at + 4ULL, .width = MMGR_ENDIAN_32);
         crc = zip_crc_slices[7][low & 0xFFu] ^ zip_crc_slices[6][(low >> 8u) & 0xFFu] ^
               zip_crc_slices[5][(low >> 16u) & 0xFFu] ^ zip_crc_slices[4][low >> 24u] ^
               zip_crc_slices[3][high & 0xFFu] ^ zip_crc_slices[2][(high >> 8u) & 0xFFu] ^

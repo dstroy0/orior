@@ -4,6 +4,7 @@
 #ifndef ZIP_INTERNAL_H
 #define ZIP_INTERNAL_H
 
+#include "endian/endian.h"
 #include "zip.h"
 
 #define ZIP_CHECK(condition_, evacaddr_, error_, type_)                                                                \
@@ -19,8 +20,6 @@
 #define ZIP_PATH_CAPACITY ENGINE_PATH_CAPACITY
 
 static const ZipEntry zip_empty_entry = {NULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
-
-unsigned long long zip_load(const unsigned char *bytes, unsigned int count);
 
 int zip_fits_memory(unsigned long long bytes);
 

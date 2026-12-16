@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // inflate_blocks.c: stored, fixed and dynamic blocks, zlib and gzip
 #include "../zip/zip.h"
+#include "endian/endian.h"
 #include "inflate_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -16,8 +17,10 @@ static int inflate_stored(InflateStream *stream)
         return 0;
     }
     const unsigned char *const header = stream->in + stream->at;
-    const unsigned int length = (unsigned int)header[0u] | ((unsigned int)header[1u] << 8u);
-    const unsigned int complement = (unsigned int)header[2u] | ((unsigned int)header[3u] << 8u);
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header, .width = MMGR_ENDIAN_16);
+    const unsigned int complement =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = header + 2u, .width = MMGR_ENDIAN_16);
     if ((length ^ 0xFFFFu) != complement)
     {
         return 0;
@@ -159,12 +162,6 @@ static int inflate_blocks(InflateStream *stream)
     return 1;
 }
 
-static unsigned int inflate_little_32(const unsigned char *bytes)
-{
-    return (unsigned int)bytes[0u] | ((unsigned int)bytes[1u] << 8u) | ((unsigned int)bytes[2u] << 16u) |
-           ((unsigned int)bytes[3u] << 24u);
-}
-
 static unsigned long long inflate_skip_string(const unsigned char *bytes, unsigned long long cursor,
                                               unsigned long long available)
 {
@@ -215,8 +212,8 @@ long long inflate_zlib_decode(const EngineBytesRequest *request)
         return inflate_error(request, stream.written);
     }
     const unsigned char *const trailer = stream.in + stream.at;
-    const unsigned int stored = ((unsigned int)trailer[0u] << 24u) | ((unsigned int)trailer[1u] << 16u) |
-                                ((unsigned int)trailer[2u] << 8u) | (unsigned int)trailer[3u];
+    const unsigned int stored =
+        (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = trailer, .width = MMGR_ENDIAN_32);
     if (stored != zip_adler32(stream.out, stream.written))
     {
         return inflate_error(request, stream.written);
@@ -245,7 +242,7 @@ static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long 
             return 0;
         }
         const unsigned long long extra_length =
-            (unsigned long long)member[cursor] | ((unsigned long long)member[cursor + 1ULL] << 8u);
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = member + cursor, .width = MMGR_ENDIAN_16);
         cursor += 2ULL;
         if ((available - cursor) < extra_length)
         {
@@ -275,7 +272,8 @@ static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long 
         {
             return 0;
         }
-        const unsigned int header_check = (unsigned int)member[cursor] | ((unsigned int)member[cursor + 1ULL] << 8u);
+        const unsigned int header_check =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = member + cursor, .width = MMGR_ENDIAN_16);
         if (header_check != (zip_crc32(member, cursor) & 0xFFFFULL))
         {
             return 0;
@@ -297,8 +295,12 @@ static int inflate_gzip_member(const EngineBytesRequest *request, unsigned long 
         return 0;
     }
     const unsigned char *const trailer = stream.in + stream.at;
-    const int trailer_ok = (inflate_little_32(trailer) == zip_crc32(stream.out, stream.written)) &&
-                           (inflate_little_32(trailer + 4u) == (unsigned int)(stream.written & 0xFFFFFFFFULL));
+    const unsigned int crc =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = trailer, .width = MMGR_ENDIAN_32);
+    const unsigned int size =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = trailer + 4u, .width = MMGR_ENDIAN_32);
+    const int trailer_ok =
+        (crc == zip_crc32(stream.out, stream.written)) && (size == (unsigned int)(stream.written & 0xFFFFFFFFULL));
     *at += cursor + stream.at + INFLATE_GZIP_TRAILER;
     return trailer_ok;
 }
