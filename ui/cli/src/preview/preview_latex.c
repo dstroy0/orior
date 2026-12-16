@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_latex.c: a LaTeX text as the preview's items, set as LaTeX sets an article on its pages. The text's own macros
-// expand first. Then a walk of the expanded text reads its commands and environments, and puts each character into a
-// word of the open paragraph. A paragraph's lines break as TeX breaks them, by the least sum of demerits over the
-// paragraph, and each line but the last is justified. A display, a table, a list's label and a heading set out as the
+// preview_latex.c: a LaTeX text as the preview's items, set as LaTeX sets an article on its pages. The text's own
+// macros expand first. Then a walk of the expanded text reads its commands and environments, and puts each character
+// into a word of the open paragraph. A paragraph's lines break as TeX breaks them, by the least sum of demerits over
+// the paragraph. TeX justifies each line but the last. A display, a table, a list's label and a heading set out as the
 // article class sets them.
 //
-// The class's size option and paper, the geometry package, the setspace package and the lengths that the text sets
-// give the page and the text block on it, as article.cls, its .clo files and those packages give them. A line that
-// passes the text block's foot goes to the next page. Each footnote sets at the foot of the page that holds its mark,
-// and the page's number sets under the text block.
+// The class's size option and paper give the page and its text block, as article.cls and its .clo files give them.
+// The geometry package, the setspace package and the lengths that the text sets change them as those packages do. A
+// line that passes the text block's foot goes to the next page. Each footnote sets at the foot of the page that holds
+// its mark, and the page's number sets under the text block.
 //
-// The text sets in the window's text and code faces, the faces that the reader chose, and the math sets in the math
-// face of the tree. Each face's own advances measure its glyphs (latex_faces.c).
+// The text sets in the window's text and code faces, the faces that the reader chose. The math sets in the math face of
+// the tree. Each face's own advances measure its glyphs (latex_faces.c).
 //
 // The layout runs three times. The first pass reads the labels and their numbers, and sorts them once. The second
 // counts the items, the blocks and the text's bytes. The third writes them into cells taken at those counts, and once
@@ -25,9 +25,9 @@
 #include "../text/sort.h"
 #include "../text/text.h"
 
-// the bounds of the tables: the words of a paragraph, the footnotes, the theorem kinds, the cells of a table, the
-// columns and rows of a table, the glyphs of a list's label, and the lines of a cell of a fixed width. Last, the lists
-// one inside another, and the places where a line may break inside one formula
+// the bounds of the tables. They hold the words of a paragraph, the footnotes, the theorem kinds and the cells of a
+// table. They also hold the columns and rows of a table and the glyphs of a list's label. Then the lines of a cell of a
+// fixed width. Last, the lists one inside another, and the places where a line may break inside one formula
 #define LAY_WORDS 4096u
 #define LAY_NOTES 256u
 #define LAY_THEOREMS 64u
@@ -109,11 +109,16 @@ static const char *const s_length_names[LAY_LENGTHS] = {
     "tabcolsep",        "textfloatsep",  "textheight",      "textwidth",       "topmargin",        "topsep",
     "topskip",          "unitlength",    "voffset"};
 
+// the lengths that set the text block on the paper, which the geometry package sets and \restoregeometry puts back
+#define LAY_BLOCK_LENGTHS 7u
+static const unsigned int s_block_lengths[LAY_BLOCK_LENGTHS] = {
+    LEN_TEXTWIDTH, LEN_TEXTHEIGHT, LEN_HOFFSET, LEN_VOFFSET, LEN_ODDSIDEMARGIN, LEN_EVENSIDEMARGIN, LEN_TOPMARGIN};
+
 // The class's size options, 10pt, 11pt and 12pt, as LaTeX's size10.clo, size11.clo and size12.clo set them. For each:
 // the ten sizes from \tiny to \Huge and the baselineskip of each, in tenths of a point. Then, in hundredths of a point,
-// the indent of a paragraph, the widest measure, the topskip, the space about a display, the space between footnotes,
-// the space above the footnotes, and a list's topsep, itemsep and parsep. Last, the setspace package's stretches for
-// one and a half and for double spacing, in thousandths
+// the indent of a paragraph, the widest measure, the topskip and the space about a display. Then the space between
+// footnotes, the space above the footnotes, and a list's topsep, itemsep and parsep. Last, the setspace package's
+// stretches for one and a half and for double spacing, in thousandths
 typedef struct
 {
     unsigned int sizes[10];
@@ -203,7 +208,7 @@ static const LayClass s_classes[3] = {
 #define LAY_IGNORE (-0x40000000)
 #define LAY_INFINITE 0x7fffffffffffffffLL
 
-// the sizes of the type in tenths of a point, from \tiny to \Huge, as the class's size option sets them, and the index
+// the sizes of the type in tenths of a point, from \tiny to \Huge, as the class's size option sets them. Then the index
 // of the body's
 static const unsigned int *s_sizes = s_classes[0].sizes;
 #define LAY_NORMAL 4u
@@ -227,8 +232,8 @@ typedef struct
     int raise;
 } LayFont;
 
-// What a group or an environment keeps and gives back at its end: the type, the way lines set out, and the left and
-// the width of the measure. Also whether spaces hold their words together. Then the lengths, the size that a set
+// What a group or an environment keeps and gives back at its end. First the type, the way lines set out, and the left
+// and the width of the measure. Also whether spaces hold their words together. Then the lengths, the size that a set
 // baselineskip holds for, and the stretch of the baselines in thousandths, as \linespread sets it
 typedef struct
 {
@@ -242,7 +247,7 @@ typedef struct
     int stretch;
 } LayScope;
 
-// The geometry package's options: each dimension given, with whether it was, the scales of the text block, and
+// The geometry package's options: each dimension given, with whether it was, and the scales of the text block. Then
 // whether the head and the foot count in the block's height
 typedef struct
 {
@@ -286,8 +291,8 @@ typedef struct
     int penalty;
 } LayWord;
 
-// One kind of theorem: its environment's name, its title, the kind whose counter it shares, its count, whether a
-// section's number leads its number, whether it has a number, and its style
+// One kind of theorem: its environment's name, its title, the kind whose counter it shares, and its count. Then whether
+// a section's number leads its number, whether it has a number, and its style
 typedef struct
 {
     char name[LATEX_NAME];
@@ -332,11 +337,12 @@ typedef struct
 // out. Then the label of a list's item that waits for its first line. Then the counters, the footnotes, the title's
 // parts, the theorem kinds, and the place that the line count last reached.
 //
-// Last, the page. The class of the size option, the geometry package's options, and the paper's width and height as
-// the document begins. The page now and its top, and the text block's top on a page and its height. Whether nothing is
-// on the page yet, whether each page and this page show their numbers, and whether the page breaks wait. Then the room
-// that the page's footnotes take at its foot. For each footnote, the word of the paragraph that holds its mark and the
-// page that its mark is on, LATEX_NONE while it is on none. Last, how many footnotes are set at their pages' feet
+// Last, the page. The class of the size option, the geometry package's options, and the lengths of the text block that
+// \restoregeometry puts back. Then the paper's width and height as the document begins. The page now and its top, and
+// the text block's top on a page and its height. Whether nothing is on the page yet, whether each page and this page
+// show their numbers, and whether the page breaks wait. Then the room that the page's footnotes take at its foot. For
+// each footnote, the word of the paragraph that holds its mark and the page that its mark is on. LATEX_NONE is the page
+// of a mark on none. Last, how many footnotes the pass sets at their pages' feet
 typedef struct
 {
     LayLaid *laid;
@@ -392,6 +398,7 @@ typedef struct
     unsigned int line_count;
     const LayClass *class_of;
     LayGeometry geometry;
+    int block_first[LAY_BLOCK_LENGTHS];
     int paper_width;
     int paper_height;
     unsigned int page;
@@ -955,8 +962,8 @@ static void page_fit(int bottom)
     }
 }
 
-// The baseline of the first box of a fresh page, `height` above it: \topskip below the text block's top, or the box's
-// height where that is more. The space that waited goes
+// The baseline of the first box of a fresh page, `height` above it. It is \topskip below the text block's top, or the
+// box's height where that is more. The space that waited goes
 static int page_first(int height)
 {
     const int topskip = lay_len(LEN_TOPSKIP);
@@ -1078,10 +1085,10 @@ static unsigned int preview_face(unsigned int face)
                                      : ((face == LATEX_FACE_SANS) ? CLI_PREVIEW_FACE_SANS : CLI_PREVIEW_FACE_MATH);
 }
 
-// The advance of the character `code` at an em of `size` in the layout's face `face` with the flags `flags`, in
-// thousandths of the em's unit. The font file that the window draws the face with gives it. Where the system holds no
-// such file, preview_markdown.c's advance_of gives the shape: a code character takes the code face's, a character past
-// ASCII takes a wide character's, and a bold one is wider and an italic one narrower
+// The advance of the character `code` at an em of `size` in the layout's face `face` with the flags `flags`. The unit
+// is thousandths of the em's unit. The font file that the window draws the face with gives it. Where the system holds
+// no such file, preview_markdown.c's advance_of gives the shape. A code character takes the code face's, and a
+// character past ASCII takes a wide character's. A bold one is wider and an italic one narrower
 static int text_advance(unsigned int code, unsigned int size, unsigned int face, unsigned int flags)
 {
     int advance = 0;
@@ -1219,7 +1226,7 @@ static int space_factor(unsigned int code)
     }
 }
 
-// the character `code` of the text put in the window's face of the type now, a small letter of small capitals as a
+// the character `code` of the text put in the window's face of the type now. A small letter of small capitals goes as a
 // capital at four fifths of the size
 static void text_char(unsigned int code, unsigned int at)
 {
@@ -1349,8 +1356,8 @@ static void label_emit(int baseline)
 static void notes_due(unsigned int from, unsigned int to);
 static void notes_flush(int all);
 
-// the words from `from` to before `to` set as one line of the open paragraph: justified where `justify`, the line's
-// first when `first`, and set out by `align`
+// the words from `from` to before `to` set as one line of the open paragraph. The call justifies the line where
+// `justify`, takes it as the paragraph's first when `first`, and sets it out by `align`
 static void line_set(unsigned int from, unsigned int to, int first, int justify, unsigned int align)
 {
     const int indent = first ? s_lay.para_indent : 0;
@@ -1423,8 +1430,8 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
     }
 }
 
-// the open paragraph's words broken into lines and set: by the least demerits where it is justified, else each line
-// filled as far as it goes
+// the open paragraph's words broken into lines and set. A justified paragraph breaks by the least demerits. Any other
+// paragraph fills each line as far as it goes
 static void para_end(void)
 {
     if (!s_lay.para_open)
@@ -1647,8 +1654,8 @@ static int range_named(unsigned int from, unsigned int to, const char *name)
            (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + from, .other = name, .bytes = length}) == 0);
 }
 
-// the row named from `from` to before `to` in a table of rows sorted by a name that each row starts with: its place,
-// `count` where none is
+// the row named from `from` to before `to` in a table of rows sorted by a name that each row starts with. The return is
+// its place, or `count` where none is
 static unsigned int named_found(const void *rows, unsigned int count, unsigned int size, unsigned int from,
                                 unsigned int to)
 {
@@ -1681,8 +1688,8 @@ static unsigned int named_found(const void *rows, unsigned int count, unsigned i
     return count;
 }
 
-// the place of the \end of the environment named from `name` to before `name_end`, past each one of the same name in
-// it, from `from` on. Its \end's place goes into `end_out`, and the place past it is returned
+// the place of the \end of the environment named from `name` to before `name_end`, from `from` on. The search passes
+// each one of the same name inside it. Its \end's place goes into `end_out`, and the call returns the place past it
 static unsigned int env_end(unsigned int name, unsigned int name_end, unsigned int from, unsigned int to,
                             unsigned int *end_out)
 {
@@ -1746,8 +1753,8 @@ static unsigned int length_named(unsigned int from, unsigned int to)
     return named_found(s_length_names, LAY_LENGTHS, sizeof(s_length_names[0]), from, to);
 }
 
-// The length that the name from `from` to before `to` holds, in the layout's unit: one of the lengths, or the measure
-// now for \linewidth, or the text block's width for \columnwidth. 0 for a name that holds none
+// The length that the name from `from` to before `to` holds, in the layout's unit. That is one of the lengths, the
+// measure now for \linewidth, or the text block's width for \columnwidth. 0 for a name that holds none
 static int length_of_name(unsigned int from, unsigned int to)
 {
     if (range_named(from, to, "linewidth"))
@@ -1762,8 +1769,8 @@ static int length_of_name(unsigned int from, unsigned int to)
     return (length < LAY_LENGTHS) ? lay_len(length) : 0;
 }
 
-// a length read from the range from `from` to before `to`, in the layout's unit: a number and a unit of pt, bp, em,
-// ex, cm, mm, in, pc, dd, cc or sp, or a share of a named length. 0 where none reads
+// a length read from the range from `from` to before `to`, in the layout's unit. It is a number and a unit, or a share
+// of a named length. The units are pt, bp, em, ex, cm, mm, in, pc, dd, cc and sp. The call returns 0 where none reads
 static int length_read(unsigned int from, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
@@ -1849,8 +1856,8 @@ static int length_read(unsigned int from, unsigned int to)
     return sign * (int)milli;
 }
 
-// A number read from `text` between `from` and `to`, its whole part and up to three digits after its point, in
-// thousandths. 0 where no number reads
+// A number read from `text` between `from` and `to`, in thousandths. It reads the whole part and up to three digits
+// after its point. 0 where no number reads
 static int thousandths_of(const char *text, unsigned int from, unsigned int to)
 {
     const unsigned long long at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
@@ -1983,8 +1990,8 @@ static int whole_points(int length)
     return (length / LAY_PT) * LAY_PT;
 }
 
-// The text block of the class on the paper now, as article.cls sets it for one side: the measure, the height in whole
-// baselines and the topskip, and the margins that center the block across and set it down the page
+// The text block of the class on the paper now, as article.cls sets it for one side. It holds the measure, the height
+// in whole baselines and the topskip. The margins center the block across and set it down the page
 static void class_page(void)
 {
     int *const len = s_lay.scope.len;
@@ -2038,7 +2045,7 @@ static void paper_turned(void)
     s_lay.scope.len[LEN_PAPERHEIGHT] = width;
 }
 
-// The options of \documentclass from `from` to before `to` read: the size option and the paper, then the class's
+// The options of \documentclass from `from` to before `to` read. First the size option and the paper, then the class's
 // lengths and its text block for them
 static void class_read(unsigned int from, unsigned int to)
 {
@@ -2098,8 +2105,8 @@ static void length_set(unsigned int length, int value)
     s_lay.scope.baseline_size = (length == LEN_BASELINESKIP) ? s_lay.scope.font.size : s_lay.scope.baseline_size;
 }
 
-// The place past the length that the text writes from `at`: a sign and a number, then a unit of two letters or a
-// length's name. Its stretch after "plus" and its shrink after "minus" go with it
+// The place past the length that the text writes from `at`. The length is a sign and a number, then a unit of two
+// letters or a length's name. Its stretch after "plus" and its shrink after "minus" go with it
 static unsigned int length_end(unsigned int at, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
@@ -2279,7 +2286,7 @@ static void geometry_read(unsigned int from, unsigned int to)
 
 // The geometry package's options laid on the paper, as it lays them where the document begins. A margin that it lacks
 // comes from the other in its ratio, 1:1 across and 2:3 down. Where it lacks every one across or down, the block takes
-// its scale of the paper, 0.7 unless it is given, and the margins share the rest in that ratio
+// its scale of the paper: 0.7, or the scale that it gives. The margins share the rest in that ratio
 static void geometry_apply(void)
 {
     const LayGeometry *const geometry = &s_lay.geometry;
@@ -2331,8 +2338,21 @@ static void geometry_apply(void)
     len[LEN_TOPMARGIN] = top - LAY_INCH - head;
 }
 
-// The page that the document begins on, after its preamble: the geometry package's options laid on the paper, the
-// baselines' stretch that \baselinestretch sets, then the text block on the first page with nothing on it yet
+// the text block on the page from the lengths: its left, its measure, its top and its height
+static void block_set(void)
+{
+    const int *const len = s_lay.scope.len;
+    s_lay.page_left = LAY_INCH + len[LEN_HOFFSET] + len[LEN_ODDSIDEMARGIN];
+    s_lay.page_width = len[LEN_TEXTWIDTH];
+    s_lay.text_top = LAY_INCH + len[LEN_VOFFSET] + len[LEN_TOPMARGIN] + len[LEN_HEADHEIGHT] + len[LEN_HEADSEP];
+    s_lay.text_height = len[LEN_TEXTHEIGHT];
+    s_lay.scope.left = s_lay.page_left;
+    s_lay.scope.width = s_lay.page_width;
+}
+
+// The page that the document begins on, after its preamble. The call lays the geometry package's options on the paper
+// and sets the baselines' stretch that \baselinestretch gives. Then the text block starts on the first page with
+// nothing on it yet. The lengths of the block stay for \restoregeometry
 static void page_begin(void)
 {
     if (s_lay.geometry.loaded)
@@ -2348,12 +2368,11 @@ static void page_begin(void)
     const int *const len = s_lay.scope.len;
     s_lay.paper_width = len[LEN_PAPERWIDTH];
     s_lay.paper_height = len[LEN_PAPERHEIGHT];
-    s_lay.page_left = LAY_INCH + len[LEN_HOFFSET] + len[LEN_ODDSIDEMARGIN];
-    s_lay.page_width = len[LEN_TEXTWIDTH];
-    s_lay.text_top = LAY_INCH + len[LEN_VOFFSET] + len[LEN_TOPMARGIN] + len[LEN_HEADHEIGHT] + len[LEN_HEADSEP];
-    s_lay.text_height = len[LEN_TEXTHEIGHT];
-    s_lay.scope.left = s_lay.page_left;
-    s_lay.scope.width = s_lay.page_width;
+    for (unsigned int at = 0u; at < LAY_BLOCK_LENGTHS; at += 1u)
+    {
+        s_lay.block_first[at] = len[s_block_lengths[at]];
+    }
+    block_set();
     s_lay.page = 0u;
     s_lay.page_top = page_top_of(0u);
     s_lay.pen = s_lay.page_top + s_lay.text_top;
@@ -2448,8 +2467,8 @@ static void section_number(char out[LATEX_NUMBER])
     number_written(s_lay.section[1], s_lay.appendix ? 3u : 0u, out);
 }
 
-// the text of a heading of `level` set: its number where it has one, then its title from `from` to before `to`, or
-// the ASCII title `literal` where that is not NULL
+// the text of a heading of `level` set. First its number where it has one. Then its title from `from` to before `to`,
+// or the ASCII title `literal` where that is not NULL
 static void heading_set(unsigned int level, int numbered, unsigned int from, unsigned int to, const char *literal,
                         unsigned int at)
 {
@@ -2514,8 +2533,8 @@ static void heading_set(unsigned int level, int numbered, unsigned int from, uns
     scope_restored(&saved);
 }
 
-// a display of the formula from `from` to before `to`, read as `rows_kind` names, each row numbered where `numbered`
-// and its row has no \nonumber or \notag
+// a display of the formula from `from` to before `to`, read as `rows_kind` names. Each row takes a number where
+// `numbered` and its row has no \nonumber or \notag
 static void display_set(unsigned int from, unsigned int to, unsigned int rows_kind, int numbered, unsigned int at)
 {
     if (s_lay.quiet)
@@ -3164,8 +3183,15 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
     // the rows set: the rules above each, then its cells on one baseline, then the bars beside it
     const unsigned int line = line_at(at);
     const int size = (int)s_lay.scope.font.size;
-    const int strut_height = 840 * size;
-    const int strut_depth = 360 * size;
+    // \arraystretch scales the strut of each row, as LaTeX's \@arstrut does. The last definition in the text stands,
+    // as for \baselinestretch
+    unsigned int stretch_length = 0u;
+    const char *const stretch = latex_macro_body("arraystretch", 12u, &stretch_length);
+    const int stretch_read =
+        ((stretch != NULL) && (stretch_length != 0u)) ? thousandths_of(stretch, 0u, stretch_length) : 0;
+    const int stretched = (stretch_read > 0) ? stretch_read : 1000;
+    const int strut_height = (int)(((long long)840 * size * stretched) / 1000LL);
+    const int strut_depth = (int)(((long long)360 * size * stretched) / 1000LL);
     const int top = px(vertical_bottom() + s_lay.pending);
     const unsigned int block = block_put(line, top, 0);
     unsigned int cell = 0u;
@@ -3297,7 +3323,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     item_height_put(block, px(height));
 }
 
-// the kind of theorem whose environment is named from `from` to before `to`, LAY_THEOREMS where none is
+// the kind of theorem whose environment has the name from `from` to before `to`, LAY_THEOREMS where none has
 static unsigned int theorem_found(unsigned int from, unsigned int to)
 {
     const unsigned int length = to - from;
@@ -3438,8 +3464,8 @@ static void title_set(unsigned int at)
 
 // ---- the pages ----
 
-// The room that the footnote `note` takes at its page's foot, as its bytes fill lines of the footnote type across the
-// measure: a baselineskip of that type for each line. The first footnote of a page also takes \skip\footins above
+// The room that the footnote `note` takes at its page's foot. Its bytes fill lines of the footnote type across the
+// measure, and each line takes a baselineskip of that type. The first footnote of a page also takes \skip\footins above
 // the footnotes. Its first line takes \footnotesep above its baseline in place of a baselineskip, and its last line's
 // depth below
 static int note_room(unsigned int note, int first)
@@ -3476,8 +3502,8 @@ static void notes_due(unsigned int from, unsigned int to)
 }
 
 // The footnotes `first` to before `end`, whose marks are on the page `page`, set at the foot of its text block. The
-// call sets them under \footnoterule from a top of its own, then moves their items down, so that their last line ends
-// at the foot. The pen, the scope and the page stay as they were
+// call sets them under \footnoterule from a top of its own. Then it moves their items down, so that their last line
+// ends at the foot. The pen, the scope and the page stay as they were
 static void notes_page_set(unsigned int page, unsigned int first, unsigned int end)
 {
     const int pen = s_lay.pen;
@@ -3573,8 +3599,8 @@ static void notes_flush(int all)
     }
 }
 
-// The number of the page now put at its foot, \footskip under the text block's foot and centered on the measure, as
-// the plain page style puts it. A page that shows no number takes none
+// The number of the page now put at its foot, as the plain page style puts it. It goes \footskip under the text block's
+// foot, centered on the measure. A page that shows no number takes none
 static void page_close(void)
 {
     if (!s_lay.this_page_numbered || s_lay.quiet)
@@ -3678,6 +3704,7 @@ static void page_next(void)
 #define T_PAGESTYLE 53u
 #define T_NEWPAGE 54u
 #define T_SKIPAMOUNT 55u
+#define T_NEWGEOMETRY 56u
 
 // One command of the text: its name, its handler, a value the handler reads, and whether it takes an argument
 typedef struct
@@ -3763,6 +3790,7 @@ static const LayCommand s_commands[] = {
     {"mdseries", T_SERIES, 0, 0},
     {"medskip", T_SKIPAMOUNT, (int)LEN_MEDSKIPAMOUNT, 0},
     {"newblock", T_SPACE, 0, 0},
+    {"newgeometry", T_NEWGEOMETRY, 0, 0},
     {"newline", T_BREAK, 0, 0},
     {"newpage", T_NEWPAGE, 0, 0},
     {"newtheorem", T_NEWTHEOREM, 0, 0},
@@ -3786,6 +3814,7 @@ static const LayCommand s_commands[] = {
     {"raggedright", T_ALIGN, (int)LAY_LEFT, 0},
     {"ref", T_REF, 0, 0},
     {"relax", T_NOTHING, 0, 0},
+    {"restoregeometry", T_NEWGEOMETRY, 1, 0},
     {"rm", T_OLD, 0, 0},
     {"rmfamily", T_FAMILY, (int)LAY_ROMAN, 0},
     {"sc", T_OLD, 6, 0},
@@ -3872,7 +3901,7 @@ typedef struct
 } LayEnvironment;
 
 // the environments in the order of their names, for a search by halves. A display's values are how it reads its rows
-// and whether it numbers them, a list's its kind, an alignment's its way, and a float's its kind
+// and whether it numbers them. A list's value is its kind, an alignment's its way, and a float's its kind
 static const LayEnvironment s_environments[] = {
     {"Verbatim", E_VERBATIM, 0u, 0},
     {"abstract", E_ABSTRACT, 0u, 0},
@@ -3955,8 +3984,8 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
     return past;
 }
 
-// the references `keys` from `from` to before `to`, split at commas, written as their numbers between brackets with
-// the note from `note_from` to before `note_to` after them
+// the references `keys` from `from` to before `to`, split at commas. Each goes as its number between brackets, with the
+// note from `note_from` to before `note_to` after them
 static void cite_set(unsigned int from, unsigned int to, unsigned int note_from, unsigned int note_to, unsigned int at)
 {
     const char *const text = g_cli_latex.text;
@@ -4389,7 +4418,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         }
         if (!s_lay.quiet)
         {
-            // a name the layout does not know shows as it is written, in the signal's color
+            // a name the layout does not know shows as the text writes it, in the signal's color
             const LayScope saved = scope_saved();
             s_lay.scope.font.role = CLI_PREVIEW_ROLE_SIGNAL;
             s_lay.scope.font.family = LAY_MONO;
@@ -4636,6 +4665,39 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_GEOMETRY: {
         const unsigned int past = arg_read(args_at, to, range);
         geometry_read(range[0], range[1]);
+        return past;
+    }
+    case T_NEWGEOMETRY: {
+        // \newgeometry and \restoregeometry end the page, as the geometry package ends it. A page with nothing on it
+        // takes the new block at once. The command \newgeometry keeps the paper and reads its options anew. The command
+        // \restoregeometry puts back the block that the document began with
+        const unsigned int past = (command->value == 0) ? arg_read(args_at, to, range) : after;
+        para_end();
+        if (!s_lay.page_fresh && !s_lay.no_pages)
+        {
+            page_next();
+            notes_flush(0);
+        }
+        int *const len = s_lay.scope.len;
+        if (command->value == 0)
+        {
+            const int paper_width = len[LEN_PAPERWIDTH];
+            const int paper_height = len[LEN_PAPERHEIGHT];
+            s_lay.geometry = (LayGeometry){0};
+            geometry_read(range[0], range[1]);
+            len[LEN_PAPERWIDTH] = paper_width;
+            len[LEN_PAPERHEIGHT] = paper_height;
+            geometry_apply();
+        }
+        else
+        {
+            for (unsigned int at_length = 0u; at_length < LAY_BLOCK_LENGTHS; at_length += 1u)
+            {
+                len[s_block_lengths[at_length]] = s_lay.block_first[at_length];
+            }
+        }
+        block_set();
+        s_lay.pen = s_lay.page_top + s_lay.text_top;
         return past;
     }
     case T_SETLENGTH: {

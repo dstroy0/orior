@@ -420,6 +420,67 @@ void test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_basel
     released(&items);
 }
 
+void test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\usepackage[margin=1in]{geometry}\n"
+                                 "\\begin{document}\n"
+                                 "\\noindent One.\n"
+                                 "\\newgeometry{left=2in,right=1in,top=1in}\n"
+                                 "\\noindent Two.\n"
+                                 "\\restoregeometry\n"
+                                 "\\noindent Three.\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    CliPreviewItem one = {0};
+    CliPreviewItem two = {0};
+    CliPreviewItem three = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two.", &two));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Three.", &three));
+    // each sits on a page of its own, one inch in, then two inches in, then one inch in again
+    TEST_ASSERT_INT_WITHIN(1, 723, one.x);
+    TEST_ASSERT_INT_WITHIN(1, 1445, two.x);
+    TEST_ASSERT_INT_WITHIN(1, 723, three.x);
+    TEST_ASSERT_TRUE(two.y > one.y + 7000);
+    TEST_ASSERT_TRUE(three.y > two.y + 7000);
+    // the new block starts one inch down on its page, as the first did, to the pixel that a page top rounds to
+    TEST_ASSERT_INT_WITHIN(1, baseline_of(&two) - baseline_of(&one), baseline_of(&three) - baseline_of(&two));
+    released(&items);
+}
+
+// the distance between the baselines of the rows `a` and `c` of the table that `text` sets
+static int rows_apart(const char *text)
+{
+    CliPreviewItems items;
+    positioned(text, &items);
+    CliPreviewItem first = {0};
+    CliPreviewItem second = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "a", &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "c", &second));
+    const int apart = baseline_of(&second) - baseline_of(&first);
+    released(&items);
+    return apart;
+}
+
+void test_arraystretch_scales_the_rows_of_a_table(void)
+{
+    static const char s_plain[] = "\\begin{tabular}{ll}\n"
+                                  "a & b \\\\\n"
+                                  "c & d \\\\\n"
+                                  "\\end{tabular}\n";
+    static const char s_stretched[] = "\\renewcommand{\\arraystretch}{2}\n"
+                                      "\\begin{tabular}{ll}\n"
+                                      "a & b \\\\\n"
+                                      "c & d \\\\\n"
+                                      "\\end{tabular}\n";
+    const int plain = rows_apart(s_plain);
+    // a row's strut is 0.7 and 0.3 of the 12pt baselineskip, and a stretch of 2 doubles it
+    TEST_ASSERT_INT_WITHIN(1, 120, plain);
+    TEST_ASSERT_INT_WITHIN(1, 2 * plain, rows_apart(s_stretched));
+}
+
 #define PAGE_PARAGRAPH "Another paragraph of the text.\n\n"
 #define PAGE_TEN                                                                                                       \
     PAGE_PARAGRAPH PAGE_PARAGRAPH PAGE_PARAGRAPH PAGE_PARAGRAPH PAGE_PARAGRAPH PAGE_PARAGRAPH PAGE_PARAGRAPH           \
