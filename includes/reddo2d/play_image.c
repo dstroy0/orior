@@ -73,13 +73,19 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
     return REDDO2D_READ;
 }
 
-void reddo2d_play_shown(const Reddo2dPlayCfg *args)
+unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
 {
-    const Reddo2dPlay *const play = args->play_read;
+    Reddo2dPlay *const play = args->play;
     for (unsigned int image = 0u; image < play->scene.images_count; image += 1u)
     {
         (void)EMBED_CALL(gui_compositor.image, GuiCompositorImageCfg, .compositor = args->compositor, .image = image,
                          .pixels = play->images[image].pixels, .width = play->images[image].width,
                          .height = play->images[image].height);
     }
+    unsigned int line = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
+                   .program = (play->font_read != 0u) ? &play->font : NULL, .size = play->game.font_size,
+                   .compositor = args->compositor, .owner = args->owner, .line_out = &line);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
 }

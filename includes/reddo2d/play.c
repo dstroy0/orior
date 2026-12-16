@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // play.c: the make of a play, in the order of what each step needs. The game comes first, as it names the other
 // files. Then the atlases and the maps come, then the scene that reads them, and last the images that the scene names.
-// A refusal at any step ends the play, and each cell that it took goes back
+// The font of the texts comes after the game. A refusal at any step ends the play, and each cell that it took goes
+// back
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "play_internal.h"
@@ -101,6 +102,47 @@ static unsigned int play_game_read(Reddo2dPlay *play, const CellOwner *owner)
     }
     g_platform_guard->buf_release(text, owner);
     return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
+}
+
+// The answer of reddo2d for each answer of the read of a font, in the order of the font's codes (font_program.h). A
+// fault of the order of a font goes as a name that names nothing, and a fault of its bounds as a full table
+#define PLAY_FONT_ANSWERS 22u
+static const unsigned int s_font_answers[PLAY_FONT_ANSWERS] = {
+    REDDO2D_READ,       REDDO2D_NO_CELL,    REDDO2D_TOO_LARGE,    REDDO2D_NOT_TEXT,     REDDO2D_NO_HEAD,
+    REDDO2D_UNKNOWN,    REDDO2D_WORD_COUNT, REDDO2D_NUMBER,       REDDO2D_RANGE,        REDDO2D_TEXT_LONG,
+    REDDO2D_UNKNOWN,    REDDO2D_TWICE,      REDDO2D_NAME_UNKNOWN, REDDO2D_NAME_UNKNOWN, REDDO2D_TABLE_FULL,
+    REDDO2D_TABLE_FULL, REDDO2D_UNKNOWN,    REDDO2D_NAME_UNKNOWN, REDDO2D_BLOCK,        REDDO2D_BUDGET,
+    REDDO2D_RANGE,      REDDO2D_UNKNOWN};
+
+// The font of the texts of the game read from beside the game. The play keeps it on the persistent tier, as the glyphs
+// bake from it after the make, and gives it back at its end. A game with no `font` line reads none. The answer is
+// REDDO2D_READ, or a refusal put into the play
+static unsigned int play_font_read(Reddo2dPlay *play, const CellOwner *owner)
+{
+    const Reddo2dGame *const game = &play->game;
+    if (game->font_line == 0u)
+    {
+        return REDDO2D_READ;
+    }
+    char path[REDDO2D_MAP_PATH_BYTES];
+    if (play_beside(path, play->game_path, game->font) != REDDO2D_READ)
+    {
+        return play_refused(play, play->game_path, game->font_line, REDDO2D_TEXT_LONG);
+    }
+    char *text = NULL;
+    unsigned int length = 0u;
+    const unsigned int answer = play_file_read(path, owner, &text, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    unsigned int line = 0u;
+    const unsigned int read = EMBED_CALL(font_program.read, FontProgramCfg, .text = text, .size = length,
+                                         .owner = owner, .program_out = &play->font, .line_out = &line, .kept = 1);
+    g_platform_guard->buf_release(text, owner);
+    play->font_read = (read == FONT_READ) ? 1u : 0u;
+    const unsigned int refusal = (read < PLAY_FONT_ANSWERS) ? s_font_answers[read] : REDDO2D_UNKNOWN;
+    return (read == FONT_READ) ? REDDO2D_READ : play_refused(play, path, line, refusal);
 }
 
 // the copy of the page `page` of a bake, which lasts while the play does
@@ -282,6 +324,7 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
         return play_refused(play, "", 0u, REDDO2D_TEXT_LONG);
     }
     unsigned int answer = play_game_read(play, args->owner);
+    answer = (answer == REDDO2D_READ) ? play_font_read(play, args->owner) : answer;
     for (unsigned int file = 0u; (answer == REDDO2D_READ) && (file < play->game.count.atlases); file += 1u)
     {
         answer = play_atlas_read(play, file, args->owner);
@@ -332,6 +375,11 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
         g_platform_guard->buf_release(play->regions_cells[file], args->owner);
         play->regions_cells[file] = NULL;
     }
+    if (play->font_read != 0u)
+    {
+        EMBED_CALL(font_program.release, FontProgramCfg, .program = &play->font);
+    }
+    play->font_read = 0u;
     g_platform_guard->buf_release(play->game_cell, args->owner);
     play->game_cell = NULL;
     play->maps_read = 0u;

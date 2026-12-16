@@ -3,7 +3,8 @@
 // world_rule.c: the runs of the rules of a world. A rule runs its action where each of its conditions holds. The rules
 // of one event of an object are one run of the sorted rules, which the begin found once (world.c). A collision finds
 // its run by a binary search, from the object of the instance and each of its parents. An event of the game runs once,
-// or once for each instance of the object of its action
+// or once for each instance of the object of its action. The draw of the GUI reads the conditions of a rule and the
+// variables of an instance, and changes nothing
 #include "world_internal.h"
 
 // the order of the event, the object, the other object and the detail of a rule against those sought
@@ -212,6 +213,22 @@ void world_collision_run(Reddo2dWorld *world, unsigned int row, unsigned int oth
             }
         }
     }
+}
+
+unsigned int reddo2d_world_held(const Reddo2dWorldCfg *args)
+{
+    const Reddo2dRule *const held = &args->world_read->game->rules[args->rule];
+    unsigned int holds = 1u;
+    for (unsigned int at = 0u; holds && (at < held->conditions); at += 1u)
+    {
+        holds = rule_holds(args->world_read, &held->condition[at], args->row, REDDO2D_NONE) ? 1u : 0u;
+    }
+    return holds;
+}
+
+embed_i32 reddo2d_world_value(const Reddo2dWorldCfg *args)
+{
+    return world_variable(args->world_read, args->row, args->variable);
 }
 
 // The rule `rule` of an event of the game run once, or once for each instance of its subject in the world

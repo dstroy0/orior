@@ -27,6 +27,12 @@
 #define GAME_COMMANDS 16384u
 #define GAME_RING 64u
 
+// The side of a page of the atlas of the glyphs and its pages, and the glyphs that the atlas holds. Four pages of
+// 1024 pixels hold 64 glyphs at the largest size of a font
+#define GAME_ATLAS_SIDE 1024u
+#define GAME_ATLAS_PAGES 4u
+#define GAME_GLYPHS 1024u
+
 // the color of the bands round the scaled view, and of the view where nothing draws
 #define GAME_CLEAR 0xff000000u
 

@@ -29,7 +29,8 @@ typedef struct
 #define GAME_STATEMENT_OBJECT 5u
 #define GAME_STATEMENT_VARIABLE 6u
 #define GAME_STATEMENT_INSTANCE 7u
-#define GAME_STATEMENTS 8u
+#define GAME_STATEMENT_FONT 8u
+#define GAME_STATEMENTS 9u
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
@@ -57,5 +58,13 @@ unsigned int game_named(const Reddo2dGame *game, const char *name, unsigned int 
 // The values of the action of the game of the chain `chain` into `action`, whose verb the read found. The answer is
 // REDDO2D_READ, or a refusal (game_world.c)
 unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain, Reddo2dAction *action);
+// The variable of the star `star` of an instance of the object `object` into `variable`. The answer is REDDO2D_READ,
+// or REDDO2D_NAME_UNKNOWN (game_rule.c)
+unsigned int game_variable_found(const Reddo2dGame *game, unsigned int object, const char *star,
+                                 unsigned int *variable);
+// The text and the place of a `draw_text` of the rule `rule`, from the chain `chain` into `action`. The answer is
+// REDDO2D_READ, or a refusal (game_world.c)
+unsigned int game_text_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                            Reddo2dAction *action);
 
 #endif

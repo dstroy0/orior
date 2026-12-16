@@ -22,7 +22,7 @@ static const char s_links_end[] = " \t\r(";
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 16u
+#define GAME_VERBS 17u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -30,6 +30,7 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"*.set", REDDO2D_VERB_SET},
                                                    {"alarm.*.set", GAME_VERB_ALARM},
                                                    {"destroy", REDDO2D_VERB_DESTROY},
+                                                   {"draw_text", REDDO2D_VERB_DRAW_TEXT},
                                                    {"game.end", REDDO2D_VERB_GAME_END},
                                                    {"instance.create", REDDO2D_VERB_INSTANCE_CREATE},
                                                    {"layer.*.hspeed.add", GAME_VERB_LAYER},
@@ -63,8 +64,9 @@ static const char *const s_kept[] = {"x",
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // the events, each in the order of its code, and the states of a key or a button
-static const char *const s_events[] = {"create", "destroy",       "step",         "alarm",        "collision", "key",
-                                       "pad",    "animation_end", "outside_room", "outside_view", "tile"};
+static const char *const s_events[] = {"create",       "destroy",      "step", "alarm",
+                                       "collision",    "key",          "pad",  "animation_end",
+                                       "outside_room", "outside_view", "tile", "draw_gui"};
 static const StatementWords s_event_words = {s_events, (unsigned int)(sizeof(s_events) / sizeof(s_events[0]))};
 static const char *const s_states[] = {"pressed", "released", "down"};
 static const StatementWords s_state_words = {s_states, 3u};
@@ -233,6 +235,7 @@ static unsigned int game_event_read(const Reddo2dGame *game, Reddo2dRule *rule, 
     {
     case REDDO2D_EVENT_CREATE:
     case REDDO2D_EVENT_STEP:
+    case REDDO2D_EVENT_DRAW_GUI:
         rule->object = alone ? REDDO2D_NONE : game_named(game, rest, REDDO2D_GAME_OBJECT);
         return (alone || (rule->object != REDDO2D_NONE)) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
     case REDDO2D_EVENT_ALARM:
@@ -267,10 +270,7 @@ static unsigned int game_variable_units(unsigned int variable)
     return place ? GAME_UNITS_PLACE : (turn ? GAME_UNITS_TURN : (time ? GAME_UNITS_TIME : GAME_UNITS_NONE));
 }
 
-// The variable of the star `star` of an instance of the object `object`. The answer is REDDO2D_READ, or
-// REDDO2D_NAME_UNKNOWN
-static unsigned int game_variable_found(const Reddo2dGame *game, unsigned int object, const char *star,
-                                        unsigned int *variable)
+unsigned int game_variable_found(const Reddo2dGame *game, unsigned int object, const char *star, unsigned int *variable)
 {
     *variable = game_variable_kept(game_word(star));
     if (*variable != REDDO2D_NONE)
@@ -383,9 +383,16 @@ static unsigned int game_action_read(const Reddo2dGame *game, Reddo2dRule *rule,
     action->variable = (layer < 2u) ? REDDO2D_VARIABLE_HSPEED : REDDO2D_VARIABLE_VSPEED;
     const int world = action->verb >= REDDO2D_VERB_INSTANCE_CREATE;
     const int asks = (action->verb >= REDDO2D_VERB_BELOW) && (action->verb <= REDDO2D_VERB_EQUAL);
-    if ((world != (action->target == REDDO2D_TARGET_GAME)) || (condition != asks) || (world && condition))
+    // the draw of the GUI changes nothing in the world, and a text draws in that event alone
+    const int drawn = (rule->event == REDDO2D_EVENT_DRAW_GUI) && !condition;
+    if ((world != (action->target == REDDO2D_TARGET_GAME)) || (condition != asks) || (world && condition) ||
+        (drawn != (action->verb == REDDO2D_VERB_DRAW_TEXT)))
     {
         return REDDO2D_UNKNOWN;
+    }
+    if (drawn)
+    {
+        return game_text_read(game, rule, &chain, action);
     }
     if (world)
     {

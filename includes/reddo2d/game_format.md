@@ -12,6 +12,7 @@ view 480 270
 speed 60
 atlas hero hero.atlas
 map level1 level1.tmx
+font hud.pen 16
 object actor depth 0 gravity 0.5
 object hero.player sprite_index hero.idle
 variable hero.player health 3
@@ -26,6 +27,7 @@ collision.hero.player.enemy self.health.add(-1)
 step.hero.player self.health.below(1) self.destroy
 animation_end.hero.player self.sprite_index.set(hero.idle)
 create view.follow(hero.player)
+draw_gui.hero.player draw_text(self.health px 8 8)
 ```
 
 ## Lines and words
@@ -68,6 +70,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `speed <steps>` | the steps of each second, from 1 to 240 | 60 |
 | `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
+| `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
@@ -159,7 +162,8 @@ value of its parent, and of the default where it has no parent.
 | `gravity_direction` | the turn of the gravity | 270 |
 | `friction` | the speed that each step takes off | 0 |
 
-An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room` or `game`.
+An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
+or `draw_text`.
 
 ## Variables
 
@@ -192,6 +196,8 @@ holds. The lines of one event run in the order of the file, as the actions of a 
 | `outside_room.<object>` | in each step where the mask of an instance is all outside the room |
 | `outside_view.<object>` | in each step where the mask of an instance is all outside the view |
 | `tile.<object>.<flag>` | in each step where the mask of an instance is over a tile of the room with the flag |
+| `draw_gui` | once in each frame of the window, over the view |
+| `draw_gui.<object>` | in each frame, for each visible instance of the object |
 
 An event of an object runs for each instance of the object and of each object that has it as a parent. An object with
 lines of its own for an event runs those lines alone, as GameMaker gives an object the events of its parent. A
@@ -238,10 +244,22 @@ These actions name no instance.
 | `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `game.end` | the game ends |
+| `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |
 
 A layer is a layer of the map of the room, by its name in the map. Each layer of a room is at its place and still as
 the room begins. An action whose layer the room does not hold moves nothing, as a line can name a layer of another
 room.
+
+## Texts
+
+`draw_gui` takes no action but `draw_text`, and `draw_text` draws in no other event. The draw of the GUI reads the world and
+changes nothing in it. Its conditions hold or fail as the conditions of a step do. The texts of `draw_gui` draw first.
+Then the texts of each instance draw, in the order of the draw of the instances.
+
+The value of a text is one word. `self.<variable>` is a variable of the instance, and it draws as GameMaker writes a
+number: a whole number has no point, and any other number has two figures after its point. Any other word draws as it
+is. A text draws in white, in the font of the `font` line, at whole pixels over the view. Each glyph of a text bakes
+once, as the game starts, into the atlas of the compositor.
 
 ## The answers
 

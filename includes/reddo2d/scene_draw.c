@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_draw.c: the draw of a world through the compositor. A layer of tiles records the tiles in the view alone, and
 // the parallax of the layer moves it by a share of the view. The instances draw in the order of their depth, the
-// deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes
+// deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes.
+// The texts of the GUI go last, over the view, from the runs of glyphs that the bake of the texts made (scene_text.c)
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"
 
@@ -213,6 +214,100 @@ static void draw_instances(SceneDraw *draw)
     }
 }
 
+// The figures of the value `value` in 16.16 into `figures`, as places in the figures of the scene, as GameMaker writes
+// a number. A whole value has no point, and any other has two figures after its point, rounded. The answer is the count
+static unsigned int draw_figures(embed_i32 value, unsigned int *figures)
+{
+    const unsigned int below = (value < 0) ? 1u : 0u;
+    // the size of a value of 32 bits fits 64 bits with its sign turned
+    const embed_u64 size = below ? (embed_u64)(-(embed_i64)value) : (embed_u64)value;
+    const embed_u64 hundredths = ((size * 100ULL) + 32768ULL) >> 16u;
+    figures[0] = 10u;
+    unsigned int digits = 1u;
+    for (embed_u64 rest = hundredths / 1000ULL; rest != 0ULL; rest /= 10ULL)
+    {
+        digits += 1u;
+    }
+    embed_u64 whole = hundredths / 100ULL;
+    for (unsigned int at = below + digits; at > below; at -= 1u)
+    {
+        // a figure is below 10
+        figures[at - 1u] = (unsigned int)(whole % 10ULL);
+        whole /= 10ULL;
+    }
+    const unsigned int count = below + digits;
+    figures[count] = 11u;
+    // each figure of the fraction is below 10
+    figures[count + 1u] = (unsigned int)((hundredths / 10ULL) % 10ULL);
+    figures[count + 2u] = (unsigned int)(hundredths % 10ULL);
+    return count + ((((embed_u32)value & 0xffffu) != 0u) ? 3u : 0u);
+}
+
+// The text of the rule `rule` for the row `row`, REDDO2D_NONE for the game, on the HUD layer. A word draws its run,
+// and a variable draws its figures
+static void draw_text(SceneDraw *draw, unsigned int rule, unsigned int row)
+{
+    const Reddo2dScene *const scene = draw->scene;
+    const Reddo2dAction *const action = &draw->world->game->rules[rule].action;
+    GuiCompositorGlyph run[REDDO2D_CHAIN_BYTES];
+    unsigned int count = scene->text_count[rule];
+    const GuiCompositorGlyph *const glyphs = &scene->text_glyphs[scene->text_first[rule]];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        run[at] =
+            (GuiCompositorGlyph){glyphs[at].x + action->value[0], glyphs[at].y + action->value[1], glyphs[at].entry};
+    }
+    if (action->variable != REDDO2D_NONE)
+    {
+        unsigned int figures[16];
+        count = draw_figures(EMBED_CALL(reddo2d_world.value, Reddo2dWorldCfg, .world_read = draw->world, .row = row,
+                                        .variable = action->variable),
+                             figures);
+        embed_i32 pen = action->value[0];
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            run[at] =
+                (GuiCompositorGlyph){pen, action->value[1] + scene->text_baseline, scene->figure_entry[figures[at]]};
+            pen += scene->figure_advance[figures[at]];
+        }
+    }
+    const int recorded = EMBED_CALL(
+        gui_compositor_record.glyphs, GuiCompositorGlyphsCfg, .compositor = draw->compositor, .surface = draw->surface,
+        .layer = REDDO2D_LAYER_HUD, .color = REDDO2D_TEXT_COLOR, .glyphs = run, .count = count);
+    draw->refused += recorded ? 0u : 1u;
+}
+
+// the text of each rule of the run `first` to `end` whose conditions hold for the row `row`
+static void draw_texts(SceneDraw *draw, unsigned int first, unsigned int end, unsigned int row)
+{
+    for (unsigned int rule = first; rule < end; rule += 1u)
+    {
+        if (EMBED_CALL(reddo2d_world.held, Reddo2dWorldCfg, .world_read = draw->world, .rule = rule, .row = row))
+        {
+            draw_text(draw, rule, row);
+        }
+    }
+}
+
+// The draw of the GUI: the rules of the game once, then the rules of each visible instance, in the order of the draw
+static void draw_gui(SceneDraw *draw)
+{
+    const Reddo2dWorld *const world = draw->world;
+    const Reddo2dScene *const scene = draw->scene;
+    draw_texts(draw, scene->gui_first, scene->gui_end, REDDO2D_NONE);
+    for (unsigned int at = 0u; at < world->count; at += 1u)
+    {
+        // the low word of a key is its row
+        const unsigned int row = (unsigned int)(scene->order[at] & 0xffffffffu);
+        const unsigned int shown = REDDO2D_ALIVE | REDDO2D_VISIBLE;
+        if ((world->flags[row] & shown) == shown)
+        {
+            const Reddo2dRun run = world->runs[world->object[row]][REDDO2D_WORLD_DRAW_GUI];
+            draw_texts(draw, run.first, run.end, row);
+        }
+    }
+}
+
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
 {
     const Reddo2dWorld *const world = args->world_read;
@@ -225,7 +320,7 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
                       draw_between(world->view_yprevious, world->view_y, alpha),
                       alpha,
                       0u};
-    for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
+    for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_HUD; layer += 1u)
     {
         EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = args->compositor,
                    .surface = args->surface, .layer = layer);
@@ -245,7 +340,8 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
         }
     }
     draw_instances(&draw);
-    for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
+    draw_gui(&draw);
+    for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_HUD; layer += 1u)
     {
         (void)EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = args->compositor,
                          .surface = args->surface, .layer = layer);

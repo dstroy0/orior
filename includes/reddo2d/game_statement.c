@@ -4,17 +4,18 @@
 // names. The walk reads the head, the atlases, the maps and the objects. It keeps the place of the line of each
 // variable and each instance. After the sort, each of those lines reads again for the object that it names
 #include "../arith/arith.h"
+#include "../font/font_program.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the words of the statements, in the order of their codes
-static const char *const s_statements[GAME_STATEMENTS] = {"game", "view",   "speed",    "atlas",
-                                                          "map",  "object", "variable", "instance"};
+static const char *const s_statements[GAME_STATEMENTS] = {"game",   "view",     "speed",    "atlas", "map",
+                                                          "object", "variable", "instance", "font"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
-static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer"};
+static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer", "draw_text"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // The keys of an object. The sprite and the mask are texts, and each other key is a value of REDDO2D_OBJECT_*
@@ -82,6 +83,28 @@ static unsigned int game_file_read(const GameRead *read, const StatementWord *wo
     file->line = read->line;
     *files_count += 1u;
     return REDDO2D_READ;
+}
+
+// The font of the texts of the game: the path of its `.pen` file and its size in pixels. The answer is REDDO2D_READ,
+// or a refusal
+static unsigned int game_font_read(const GameRead *read, const StatementWord *words, unsigned int count)
+{
+    Reddo2dGame *const game = read->game;
+    if (count != 3u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (game->font_line != 0u)
+    {
+        return REDDO2D_TWICE;
+    }
+    if (words[1].length >= REDDO2D_PATH_BYTES)
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = game->font, .src = words[1].text, .bytes = words[1].length);
+    game->font_line = read->line;
+    return game_whole(words[2], (double)FONT_PROGRAM_PIXELS_MIN, (double)FONT_PROGRAM_PIXELS_MAX, &game->font_size);
 }
 
 // The values of the keys that an object gives, as the read of the keys put them in `number`, put in 16.16. A scale is
@@ -229,6 +252,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_file_read(read, words, count, game->maps, &game->count.maps, game->room.maps);
     case GAME_STATEMENT_OBJECT:
         return game_object_read(read, words, count);
+    case GAME_STATEMENT_FONT:
+        return game_font_read(read, words, count);
     default:
         return game_named_read(read, statement, words, count, at);
     }

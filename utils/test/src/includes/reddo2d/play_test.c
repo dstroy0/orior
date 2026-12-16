@@ -163,8 +163,9 @@ static void made_checked(void)
     const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
     (void)EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                      .block = s_block, .bytes = sizeof(s_block));
-    EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play_read = &s_play, .compositor = &s_compositor);
-    cli_check((s_compositor.image[tiles].width == 8u) &&
+    const unsigned int shown = EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &s_play,
+                                          .compositor = &s_compositor, .owner = g_cli_view_owner);
+    cli_check((shown == REDDO2D_READ) && (s_compositor.image[tiles].width == 8u) &&
                   (s_compositor.image[tiles].pixels == s_play.images[tiles].pixels),
               "the compositor takes each image at its handle");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);

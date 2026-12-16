@@ -81,6 +81,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_EVENT_OUTSIDE_VIEW 9u
 // an instance over a tile of the room whose flag the rule names, in the step after the collisions
 #define REDDO2D_EVENT_TILE 10u
+// the draw over the game in each frame, which reads the world and changes nothing in it
+#define REDDO2D_EVENT_DRAW_GUI 11u
 
 // The state of a key or a button that an event of `key` or `pad` takes
 #define REDDO2D_PRESSED 0u
@@ -101,6 +103,7 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_VERB_GAME_END 10u
 #define REDDO2D_VERB_LAYER_SET 11u
 #define REDDO2D_VERB_LAYER_ADD 12u
+#define REDDO2D_VERB_DRAW_TEXT 13u
 
 // Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
 // no instance
@@ -157,7 +160,10 @@ typedef struct
 
 // An action or a condition: who it moves and the object of REDDO2D_TARGET_OBJECT, its verb, and its variable. Then its
 // values in 16.16, the unit of its values, and the name that it takes, a sprite. For an action of the game, `object`
-// is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed
+// is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed.
+//
+// A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable of `self`
+// takes the name of the variable and its code. Its values are its place in the view, in whole pixels
 typedef struct
 {
     unsigned int target;
@@ -202,6 +208,8 @@ typedef struct
 } Reddo2dGameCounts;
 
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
+// The head holds the path of the font of its texts, empty where none, with its size in pixels and its line.
+//
 // The names are in the order of their bytes. The rules go by their event, their object, their other object, their
 // detail, their state and their key. Inside that, they keep the order of the file
 typedef struct
@@ -210,6 +218,9 @@ typedef struct
     unsigned int view_width;
     unsigned int view_height;
     unsigned int speed;
+    char font[REDDO2D_PATH_BYTES];
+    unsigned int font_size;
+    unsigned int font_line;
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;
     Reddo2dObject *objects;

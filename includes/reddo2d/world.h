@@ -24,11 +24,15 @@
 typedef struct Reddo2dWorldCfg Reddo2dWorldCfg;
 
 // The keys that the events of a game can name, and the pairs of a collision in one step. Then the kinds of the
-// events of an object. They are create, destroy, step, the eight alarms, the end of an animation, outside the room,
-// outside the view, and a tile
+// events of an object. They are create, destroy, step and the eight alarms. Then they are the end of an animation,
+// outside the room, outside the view, a tile, and the draw of the GUI
 #define REDDO2D_KEYS 64u
 #define REDDO2D_PAIRS 8192u
-#define REDDO2D_WORLD_KINDS 15u
+#define REDDO2D_WORLD_KINDS 16u
+// the kind of the draw of the GUI among the runs of an object, the last of them
+#define REDDO2D_WORLD_DRAW_GUI                                                                                         \
+    (REDDO2D_EVENT_DRAW_GUI - REDDO2D_EVENT_ANIMATION_END + REDDO2D_EVENT_ALARM + REDDO2D_ALARMS)
+_Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw of the GUI must be the last kind");
 
 // the bytes of a digest of a world
 #define REDDO2D_DIGEST_BYTES 32u
@@ -160,6 +164,11 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
 // the digest of `world_read`, from the instances, the view, the room and the step, into `digest_out`
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
+// Whether each condition of the rule `rule` holds in `world_read` for the row `row` as `self`, REDDO2D_NONE for no
+// instance. The answer is 1 where they hold, else 0. The call changes nothing, as the draw of the GUI reads it
+unsigned int reddo2d_world_held(const Reddo2dWorldCfg *args);
+// the value of the variable `variable` of the row `row` of `world_read`, in 16.16
+embed_i32 reddo2d_world_value(const Reddo2dWorldCfg *args);
 
 struct Reddo2dWorldCfg
 {
@@ -180,6 +189,9 @@ struct Reddo2dWorldCfg
     embed_i32 y;
     unsigned char *digest_out;
     unsigned int *line_out;
+    unsigned int rule;
+    unsigned int row;
+    unsigned int variable;
 };
 
 typedef struct
@@ -189,14 +201,18 @@ typedef struct
     unsigned int (*stepped)(const Reddo2dWorldCfg *args);
     unsigned int (*created)(const Reddo2dWorldCfg *args);
     void (*digest)(const Reddo2dWorldCfg *args);
+    unsigned int (*held)(const Reddo2dWorldCfg *args);
+    embed_i32 (*value)(const Reddo2dWorldCfg *args);
 } Reddo2dWorldNs;
-EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest);
+EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest, held, value);
 EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
     .begun = reddo2d_world_begun,
     .keyed = reddo2d_world_keyed,
     .stepped = reddo2d_world_stepped,
     .created = reddo2d_world_created,
     .digest = reddo2d_world_digest,
+    .held = reddo2d_world_held,
+    .value = reddo2d_world_value,
 };
 
 #endif

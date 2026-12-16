@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// play.h: a game made ready to play from the path of its `.game` file. The play reads the game. Then it reads each
-// atlas with its regions, and each map with the files of its tilesets. An atlas that is a `.skeleton` bakes once, as
-// the play begins. Then the scene of the game comes, and each of its images reads once. The play multiplies the colors
-// of each image by their alpha, except the pages of an atlas whose pages hold them so.
+// play.h: a game made ready to play from the path of its `.game` file. The play reads the game and the font of its
+// texts. Then it reads each atlas with its regions, and each map with the files of its tilesets. An atlas that is a
+// `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads once. The
+// play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
 //
 // Each input file reads once into one cell at its size, and that cell goes back after the read. What the play keeps,
 // it keeps on the persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run
@@ -20,13 +20,15 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 // map, and the list of the atlases and of the maps that the scene and the world take.
 //
 // It holds the scene, and the raster of each of its images, with whether the play took its cell. It holds the sheet
-// that a bake works through, and the atlases and the maps that it read. Last, it holds the path of the file of a
-// refusal and its line
+// that a bake works through, and the atlases and the maps that it read. Then it holds the path of the file of a
+// refusal and its line. Last, it holds the font of the texts of the game, and whether the play read it
 typedef struct
 {
     char game_path[REDDO2D_MAP_PATH_BYTES];
     Reddo2dGame game;
     void *game_cell;
+    FontProgram font;
+    unsigned int font_read;
     Reddo2dAtlas atlases[REDDO2D_MAPS];
     void *regions_cells[REDDO2D_MAPS];
     unsigned int baked[REDDO2D_MAPS];
@@ -49,8 +51,10 @@ typedef struct
 // path of the play. It puts its line into the line of the play, 0 where it names no line. A file that does not read is
 // REDDO2D_UNREAD, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
 unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
-// Each image of the scene of `play_read` given to `compositor` at its handle
-void reddo2d_play_shown(const Reddo2dPlayCfg *args);
+// Each image of the scene of `play` given to `compositor` at its handle. Then each glyph of the texts of the game
+// bakes once into the atlas of `compositor`, through one cell from `owner` that the call gives back. The answer is
+// REDDO2D_READ, or a refusal of reddo2d_scene_texts put into the play at the line of its rule
+unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args);
 // Each cell of `play` given back to `owner`
 void reddo2d_play_ended(const Reddo2dPlayCfg *args);
 
@@ -66,7 +70,7 @@ struct Reddo2dPlayCfg
 typedef struct
 {
     unsigned int (*made)(const Reddo2dPlayCfg *args);
-    void (*shown)(const Reddo2dPlayCfg *args);
+    unsigned int (*shown)(const Reddo2dPlayCfg *args);
     void (*ended)(const Reddo2dPlayCfg *args);
 } Reddo2dPlayNs;
 EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, shown, ended);

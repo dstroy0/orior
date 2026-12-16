@@ -64,19 +64,24 @@ static int game_words_read(GameCompositor *game, int word_count, char **words, c
     return read;
 }
 
-// The compositor of the view begun in a cell of its own, with its surface and the images of the play. The answer is 1,
-// or 0 where the pool has no cell
-static int game_compositor_begun(GameCompositor *game)
+// The compositor of the view begun in a cell of its own, with its surface. Then it takes the images of the play and the
+// glyphs of its texts. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the
+// play's show
+static unsigned int game_compositor_begun(GameCompositor *game)
 {
     const unsigned int width = game->play.game.view_width;
     const unsigned int height = game->play.game.view_height;
     const unsigned int tiles = ((width + GAME_TILE - 1u) / GAME_TILE) * ((height + GAME_TILE - 1u) / GAME_TILE);
-    const GuiCompositorLimitsCfg limits = {width, height, GAME_COMMANDS, GAME_RING, tiles * GAME_RETAINED,
-                                           64u,   1u,     64u,           64u};
-    const embed_u64 bytes =
-        EMBED_CALL(gui_compositor.bytes, GuiCompositorLimitsCfg, .width_max = width, .height_max = height,
-                   .commands_max = GAME_COMMANDS, .ring_max = GAME_RING, .tiles_max = tiles * GAME_RETAINED,
-                   .atlas_side = 64u, .atlas_pages = 1u, .glyphs_max = 64u, .items_max = 64u);
+    const GuiCompositorLimitsCfg limits = {.width_max = width,
+                                           .height_max = height,
+                                           .commands_max = GAME_COMMANDS,
+                                           .ring_max = GAME_RING,
+                                           .tiles_max = tiles * GAME_RETAINED,
+                                           .atlas_side = GAME_ATLAS_SIDE,
+                                           .atlas_pages = GAME_ATLAS_PAGES,
+                                           .glyphs_max = GAME_GLYPHS,
+                                           .items_max = REDDO2D_TEXT_GLYPHS};
+    const embed_u64 bytes = gui_compositor.bytes(&limits);
     game->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, g_game_owner) : NULL;
     const int begun = (game->compositor_block != NULL) &&
                       EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &game->compositor,
@@ -84,11 +89,9 @@ static int game_compositor_begun(GameCompositor *game)
                       EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &game->compositor,
                                  .surface = 0u, .width = width, .height = height, .clear = GAME_CLEAR,
                                  .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
-    if (begun)
-    {
-        EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play_read = &game->play, .compositor = &game->compositor);
-    }
-    return begun;
+    return begun ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &game->play, .compositor = &game->compositor,
+                              .owner = g_game_owner)
+                 : REDDO2D_NO_CELL;
 }
 
 // The cells of the view and of the frame taken, the frame at the largest monitor `monitor_width` by `monitor_height`.
@@ -216,11 +219,14 @@ static int game_played(GameCompositor *game)
     unsigned int monitor_width = 0u;
     unsigned int monitor_height = 0u;
     EMBED_CALL(gui_system_width.display_max, GuiSystemWidthCfg, .width = &monitor_width, .height = &monitor_height);
-    const int ready = (monitor_width >= play->game.view_width) && (monitor_height >= play->game.view_height) &&
-                      game_rasters_taken(game, monitor_width, monitor_height) && game_compositor_begun(game);
-    if (!ready)
+    const int taken = (monitor_width >= play->game.view_width) && (monitor_height >= play->game.view_height) &&
+                      game_rasters_taken(game, monitor_width, monitor_height);
+    answer = taken ? game_compositor_begun(game) : REDDO2D_NO_CELL;
+    if (answer != REDDO2D_READ)
     {
-        return game_refused(play->game_path, 0u, REDDO2D_NO_CELL);
+        // a refusal of the show names its file and its line in the play
+        return (play->path[0] != '\0') ? game_refused(play->path, play->line, answer)
+                                       : game_refused(play->game_path, 0u, answer);
     }
     if (!game_window_opened(game, monitor_width, monitor_height))
     {

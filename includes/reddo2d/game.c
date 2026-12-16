@@ -290,6 +290,9 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
     game->view_width = 320u;
     game->view_height = 180u;
     game->speed = 60u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = game->font, .val = 0, .bytes = sizeof(game->font));
+    game->font_size = 0u;
+    game->font_line = 0u;
     GameRead read = {.game = game, .text = args->text};
     unsigned int answer = game_verbs_sorted() ? REDDO2D_READ : REDDO2D_UNKNOWN;
     answer = (answer == REDDO2D_READ) ? game_walked(&read, args->length) : answer;

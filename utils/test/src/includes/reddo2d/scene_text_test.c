@@ -1,0 +1,230 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// scene_text_test.c: the check of the texts of the draw of the GUI. The read takes a `font` line, the `draw_gui` event
+// and its `draw_text` action, and refuses each misuse. The bake puts each glyph of the texts into the atlas once. The
+// draw records a word, and the value of a variable as GameMaker writes a number, on the HUD layer. A condition, and an
+// instance that is not visible, keep a text from the draw. Last, the bake refuses a character that the font does not
+// hold, and an atlas with no room
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo2d/scene.h"
+#include "../../ui/cli/cli_check.h"
+
+// the side of the view
+#define CHECK_WIDTH 32u
+#define CHECK_HEIGHT 24u
+
+// the color where nothing draws
+#define CHECK_BLACK 0xff000000u
+
+static double s_cell[1u << 16u];
+static unsigned char s_block[1u << 20u];
+static GuiCompositor s_compositor;
+static Reddo2dGame s_game;
+static Reddo2dWorld s_world;
+static Reddo2dScene s_scene;
+static FontProgram s_program;
+static GuiColor s_pixels[CHECK_WIDTH * CHECK_HEIGHT];
+
+// a font of 8 pixels: the letter I and the figures of a value, each one stroke down its cell
+static const char s_font_text[] = "font check\n"
+                                  "em 1000\n"
+                                  "baseline 800\n"
+                                  "glyph letter-i U+0049\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-zero U+0030\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-one U+0031\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-two U+0032\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-three U+0033\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-four U+0034\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-five U+0035\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-six U+0036\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-seven U+0037\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-eight U+0038\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph figure-nine U+0039\nline 250 100 250 800 w 200\nend\n"
+                                  "glyph minus U+002D\nline 100 450 400 450 w 100\nend\n"
+                                  "glyph point U+002E\nline 250 750 250 800 w 100\nend\n";
+
+// a word of the game, the score of the hero, and a word where the score is below 0
+static const char s_text[] = "game text\n"
+                             "view 32 24\n"
+                             "font check.pen 8\n"
+                             "object hero\n"
+                             "variable hero score 3\n"
+                             "instance hero 0 0\n"
+                             "draw_gui draw_text(I px 2 2)\n"
+                             "draw_gui.hero draw_text(self.score px 2 12)\n"
+                             "draw_gui.hero self.score.below(0) draw_text(I px 20 2)\n";
+
+// the length of a terminated text of the check, a few thousand bytes at most
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 16384u);
+}
+
+// the game text `text` read: the answer, with the line of a refusal into `line`
+static unsigned int game_of(const char *text, unsigned int *line)
+{
+    Reddo2dGameCounts counts;
+    if ((EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length_of(text),
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) > sizeof(s_cell)))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = s_cell, .game = &s_game);
+    return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = &s_game,
+                      .owner = g_cli_view_owner, .line_out = line);
+}
+
+// the read of the game text `text`: its answer, which must be `answer`, at the line `line`
+static int refused(const char *text, unsigned int answer, unsigned int line)
+{
+    unsigned int at = 0u;
+    return (game_of(text, &at) == answer) && (at == line);
+}
+
+// The compositor of the check begun with an atlas of `glyphs` glyphs, its surface open. Then the call makes the scene
+// of the game, and the glyphs of its texts bake. The answer is the answer of the bake, with its line into `line`
+static unsigned int baked(embed_u32 glyphs, unsigned int *line)
+{
+    const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, glyphs, 64u};
+    unsigned int answer = EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor,
+                                     .limits = limits, .block = s_block, .bytes = sizeof(s_block))
+                              ? REDDO2D_READ
+                              : REDDO2D_NO_CELL;
+    answer = ((answer == REDDO2D_READ) && EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg,
+                                                     .compositor = &s_compositor, .surface = 0u, .width = CHECK_WIDTH,
+                                                     .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u))
+                 ? REDDO2D_READ
+                 : REDDO2D_NO_CELL;
+    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene,
+                                                   .game_read = &s_game, .owner = g_cli_view_owner, .line_out = line)
+                                      : answer;
+    return (answer == REDDO2D_READ)
+               ? EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
+                            .program = &s_program, .size = s_game.font_size, .compositor = &s_compositor,
+                            .owner = g_cli_view_owner, .line_out = line)
+               : answer;
+}
+
+// the world drawn and composed: the commands that the compositor refused
+static unsigned int drawn(void)
+{
+    const unsigned int refused_count =
+        EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
+                   .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1));
+    GuiRaster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+                     .raster = &raster);
+    return refused_count;
+}
+
+// the pixels of the last compose that are not black, in the box of `width` by `height` at `x`, `y`
+static unsigned int lit_in(unsigned int x, unsigned int y, unsigned int width, unsigned int height)
+{
+    unsigned int lit = 0u;
+    for (unsigned int row = y; row < (y + height); row += 1u)
+    {
+        for (unsigned int column = x; column < (x + width); column += 1u)
+        {
+            lit += (s_pixels[(row * CHECK_WIDTH) + column] != CHECK_BLACK) ? 1u : 0u;
+        }
+    }
+    return lit;
+}
+
+static void read_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((game_of(s_text, &line) == REDDO2D_READ) && (s_game.font_size == 8u) && (s_game.font_line == 3u) &&
+                  (s_game.count.rules == 3u),
+              "a game reads its font and size, and the texts of its draw of the GUI");
+    // the rules of the game come after the rules of an object in their event
+    const Reddo2dRule *const word = &s_game.rules[2];
+    cli_check((s_game.count.rules == 3u) && (word->event == REDDO2D_EVENT_DRAW_GUI) && (word->object == REDDO2D_NONE) &&
+                  (word->action.verb == REDDO2D_VERB_DRAW_TEXT) && (word->action.variable == REDDO2D_NONE) &&
+                  (word->action.name[0] == 'I') && (word->action.value[0] == REDDO2D_FIXED(2)),
+              "a text of the game takes its word and its place");
+    cli_check((s_game.count.rules == 3u) && (s_game.rules[0].action.variable == REDDO2D_VARIABLE_OWN),
+              "a text of `self` takes the variable of the object of its event");
+    cli_check(refused("game g\nfont f.pen 8\nstep draw_text(I px 0 0)\n", REDDO2D_UNKNOWN, 3u),
+              "a text draws in the draw of the GUI alone");
+    cli_check(refused("game g\nfont f.pen 8\ndraw_gui game.end\n", REDDO2D_UNKNOWN, 3u),
+              "the draw of the GUI changes nothing in the world");
+    cli_check(refused("game g\ndraw_gui draw_text(I px 0 0)\n", REDDO2D_NAME_UNKNOWN, 2u),
+              "a text of a game with no font names nothing");
+    cli_check(refused("game g\nfont f.pen 8\ndraw_gui draw_text(self.x px 0 0)\n", REDDO2D_NAME_UNKNOWN, 3u),
+              "the draw of the GUI of the game has no `self`");
+    cli_check(refused("game g\nfont f.pen 8\nobject o\ndraw_gui.o draw_text(self.sprite_index px 0 0)\n",
+                      REDDO2D_UNKNOWN, 4u),
+              "a sprite is no number to draw");
+    cli_check(refused("game g\nfont f.pen 8\ndraw_gui draw_text(px 0 0)\n", REDDO2D_UNKNOWN, 3u),
+              "a text takes no unit before its value");
+    cli_check(refused("game g\nfont f.pen 8\ndraw_gui draw_text(I 0)\n", REDDO2D_WORD_COUNT, 3u),
+              "a text takes its value and its place");
+    cli_check(refused("game g\nfont f.pen 8\nfont f.pen 8\n", REDDO2D_TWICE, 3u), "a game has one font");
+    cli_check(refused("game g\nfont f.pen 3\n", REDDO2D_RANGE, 2u), "the size of a font is 4 pixels at least");
+    cli_check(refused("game g\nobject draw_text\n", REDDO2D_UNKNOWN, 2u), "an object must not take the name of a text");
+}
+
+static void drawn_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((game_of(s_text, &line) == REDDO2D_READ) && (baked(64u, &line) == REDDO2D_READ),
+              "the glyphs of the texts bake into the atlas");
+    cli_check((s_scene.gui_end - s_scene.gui_first == 1u) && (s_scene.text_count[s_scene.gui_first] == 1u) &&
+                  (s_scene.text_baseline == REDDO2D_FIXED(6)),
+              "the word of the game is a run of one glyph, with the baseline of the font at its size");
+    cli_check((s_scene.figure_entry[0] != GUI_COMPOSITOR_NO_GLYPH) &&
+                  (s_scene.figure_entry[11] != GUI_COMPOSITOR_NO_GLYPH) && (s_scene.figure_advance[0] > 0),
+              "the figures of a value bake where a text draws a variable");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game, .line_out = &line) ==
+                  REDDO2D_READ,
+              "the world of the check begins");
+    const GuiCompositorLayer *const hud = &s_compositor.surface[0].layer[REDDO2D_LAYER_HUD];
+    cli_check((drawn() == 0u) && (hud->shown_count == 2u) && (hud->glyphs_shown_count == 2u) &&
+                  (hud->shown[0].x == REDDO2D_FIXED(2)) && (hud->shown[0].y == REDDO2D_FIXED(2)) &&
+                  (hud->shown[1].y == REDDO2D_FIXED(12)),
+              "the word of the game draws first, then the score of the hero, each at its place in the view");
+    cli_check((lit_in(2u, 2u, 4u, 8u) != 0u) && (lit_in(20u, 2u, 4u, 8u) == 0u),
+              "a glyph puts its pixels, and a text whose condition does not hold puts none");
+    s_world.variable[0][0] = REDDO2D_FIXED(3) / 2;
+    (void)drawn();
+    cli_check(hud->glyphs_shown_count == 5u, "a value with a fraction has two figures after its point");
+    s_world.variable[0][0] = REDDO2D_FIXED(-12);
+    (void)drawn();
+    const GuiCompositorGlyph *const figures = &hud->glyphs_shown[1];
+    cli_check((hud->shown_count == 3u) && (figures[0].entry == s_scene.figure_entry[10]) &&
+                  (figures[1].entry == s_scene.figure_entry[1]) && (figures[2].entry == s_scene.figure_entry[2]) &&
+                  (figures[1].x == (figures[0].x + s_scene.figure_advance[10])),
+              "a whole value below 0 has its sign and no point, and the condition that holds draws its text");
+    s_world.flags[0] &= ~REDDO2D_VISIBLE;
+    (void)drawn();
+    cli_check(hud->shown_count == 1u, "an instance that is not visible draws no text");
+}
+
+static void refusals_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((game_of("game g\nfont f.pen 8\ndraw_gui draw_text(Q px 0 0)\n", &line) == REDDO2D_READ) &&
+                  (baked(64u, &line) == REDDO2D_NAME_UNKNOWN) && (line == 3u),
+              "a character that the font does not hold stops the bake at the line of its text");
+    cli_check((game_of(s_text, &line) == REDDO2D_READ) && (baked(4u, &line) == REDDO2D_TABLE_FULL) && (line == 8u),
+              "an atlas with no room for the figures stops the bake at the line of the first value");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    unsigned int line = 0u;
+    const unsigned int read =
+        EMBED_CALL(font_program.read, FontProgramCfg, .text = s_font_text, .size = sizeof(s_font_text) - 1u,
+                   .owner = g_cli_view_owner, .program_out = &s_program, .line_out = &line);
+    cli_check(read == FONT_READ, "the font of the check reads");
+    read_checked();
+    drawn_checked();
+    refusals_checked();
+    EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_program);
+    return cli_on_check();
+}
