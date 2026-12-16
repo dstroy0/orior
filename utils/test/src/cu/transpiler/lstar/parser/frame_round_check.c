@@ -47,8 +47,10 @@ static void kernel_written(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kernel_text, .bytes = sizeof(s_kernel_text), .val = 0);
     for (unsigned int place = 0u; place < 3u; place += 1u)
     {
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_low[place]);
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_high[place]);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_low[place], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_high[place], .width = MMGR_ENDIAN_64);
     }
     s_kernel_places = 3u;
     s_opening_places = 0u;

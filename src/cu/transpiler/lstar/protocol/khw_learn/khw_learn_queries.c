@@ -60,25 +60,6 @@ static unsigned int s_round_word[KHW_ROUND_ROWS][RUN_IN_WORDS];
 static unsigned long long s_round_answered[KHW_ROUND_ROWS];
 static unsigned int s_round_rows;
 
-// one word of an instruction, and one written back
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        value |= (unsigned long long)instruction[byte + at] << (8u * at);
-    }
-    return value;
-}
-
-void khw_word_write(unsigned char *instruction, unsigned int byte, unsigned long long value)
-{
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        instruction[byte + at] = (unsigned char)((value >> (8u * at)) & 0xffULL);
-    }
-}
-
 // the bits `first` to `last` of the instruction `low` and `high` make, and the pair with that run set to `value`
 unsigned long long khw_run_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last)
 {
@@ -274,22 +255,22 @@ static void khw_wide_arranged(unsigned char *code)
     for (unsigned int place = 0u; place < s_probe_place; place += 1u)
     {
         unsigned char *const load = &code[place * KHW_INSTRUCTION];
-        unsigned long long low = khw_word_read(load, 0u);
-        unsigned long long high = khw_word_read(load, 8u);
+        unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = load, .width = MMGR_ENDIAN_64);
+        unsigned long long high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = load + 8u, .width = MMGR_ENDIAN_64);
         if (((low ^ s_load_key) & key) == 0ULL)
         {
             khw_run_write(&low, &high, s_load_first, s_load_first + s_load_bits - 1u, WIDE_LOW_REGISTER);
-            khw_word_write(load, 0u, low);
-            khw_word_write(load, 8u, high);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = load, .val = low, .width = MMGR_ENDIAN_64);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = load + 8u, .val = high, .width = MMGR_ENDIAN_64);
             break;
         }
     }
     unsigned char *const store = &code[(s_probe_place + 1u) * KHW_INSTRUCTION];
-    unsigned long long low = khw_word_read(store, 0u);
-    unsigned long long high = khw_word_read(store, 8u);
+    unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = store, .width = MMGR_ENDIAN_64);
+    unsigned long long high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = store + 8u, .width = MMGR_ENDIAN_64);
     khw_run_write(&low, &high, s_store_first, s_store_first + s_store_bits - 1u, wide_half_register(s_wide_half));
-    khw_word_write(store, 0u, low);
-    khw_word_write(store, 8u, high);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = store, .val = low, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = store + 8u, .val = high, .width = MMGR_ENDIAN_64);
 }
 
 // the kernel into `code`, as the part accepted it. Where the question is a predicate one, P0 guards the store after the
@@ -319,12 +300,12 @@ void khw_kernel_put(unsigned char *code)
         return;
     }
     unsigned char *const store = &code[(s_probe_place + 1u) * KHW_INSTRUCTION];
-    unsigned long long low = khw_word_read(store, 0u);
-    unsigned long long high = khw_word_read(store, 8u);
+    unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = store, .width = MMGR_ENDIAN_64);
+    unsigned long long high = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = store + 8u, .width = MMGR_ENDIAN_64);
     // P0, and the bit past the predicate's three, which negates the guard, clear
     khw_run_write(&low, &high, s_guard_first, s_guard_first + s_guard_bits, 0ULL);
-    khw_word_write(store, 0u, low);
-    khw_word_write(store, 8u, high);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = store, .val = low, .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = store + 8u, .val = high, .width = MMGR_ENDIAN_64);
 }
 
 // The code of the question, into `code`: the kernel with `low` and `high` at `place`. The carrier gets the probe place
@@ -334,8 +315,10 @@ void khw_kernel_put(unsigned char *code)
 void khw_code_put(unsigned char *code, unsigned int place, unsigned long long low, unsigned long long high)
 {
     khw_kernel_put(code);
-    khw_word_write(&code[place * KHW_INSTRUCTION], 0u, low);
-    khw_word_write(&code[place * KHW_INSTRUCTION], 8u, high);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &code[place * KHW_INSTRUCTION], .val = low,
+                     .width = MMGR_ENDIAN_64);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &code[place * KHW_INSTRUCTION] + 8u, .val = high,
+                     .width = MMGR_ENDIAN_64);
 }
 
 // The question in s_code, put over `count` cases, with the two words of each case from `word`. The carrier makes the

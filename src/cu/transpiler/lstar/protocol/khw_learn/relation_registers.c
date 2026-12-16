@@ -111,8 +111,12 @@ unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsig
 // where none is yet
 static const KhwAnswered *khw_probe_form(void)
 {
-    const unsigned long long low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-    const unsigned long long high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+    const unsigned long long low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    const unsigned long long high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     for (unsigned int at = 0u; at < s_names; at += 1u)
     {
         const KhwAnswered *const form = &s_named[at];

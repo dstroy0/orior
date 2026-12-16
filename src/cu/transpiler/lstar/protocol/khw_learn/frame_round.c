@@ -120,8 +120,11 @@ static void khw_known_immediates_read(KhwFrameFields *fields)
     fields->known_immediates = 0u;
     for (unsigned int place = 0u; fields->immediate && (place < s_kernel_places); place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         const unsigned long long value_read =
             khw_run_read(low, high, fields->immediate_first, fields->immediate_first + fields->immediate_bits - 1u);
         int known = (value_read == 0ULL) || (place == s_probe_place) ||
@@ -289,8 +292,11 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
     khw_frame_cases_written();
     for (unsigned int place = 0u; place < s_kernel_places; place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         if ((place == s_probe_place) || ((low == s_unreached_low) && (high == s_unreached_high)))
         {
             continue;
@@ -299,8 +305,11 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
     }
     for (unsigned int place = 0u; place < s_opening_places; place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_opening_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_opening_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_opening_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_opening_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         khw_place_varied(probed_form, &fields, low, high, s_kernel_places + place, 1, s_variants, &variants);
     }
     {

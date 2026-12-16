@@ -637,8 +637,12 @@ unsigned int khw_seeds_queried(const char *name)
         return 0u;
     }
     // the kernel's own form, the position's encoding as classified, else the first classified form with operand runs
-    const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-    const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+    const unsigned long long probe_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    const unsigned long long probe_high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     // the register fields of the layout of the instruction word. Each field is as wide as the last register that, as
     // the part answers, the code can name. The walk gives that answer in the .ksc (`register last`). Where the part
     // did not answer it, there are none, and the call uses the operand runs of the kernel. The turns found those runs

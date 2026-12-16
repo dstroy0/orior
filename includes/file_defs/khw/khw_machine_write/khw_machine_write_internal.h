@@ -13,6 +13,7 @@
 #include "../../kernel_blob/kernel_blob.h"
 #include "../../kernel_blob/writings_blob.h"
 #include "../../qry/writer/qry_member.h"
+#include "endian/endian.h"
 
 // the max bytes a container takes, the max places its code contains, the bytes of one instruction, and the max
 // endings the container records
@@ -94,7 +95,6 @@ extern unsigned char s_kernel_text[KHW_PLACES * KHW_INSTRUCTION];
 extern unsigned int s_kernel_places;
 extern SassMachine s_machine;
 
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte);
 int khw_pieces_read(const char *path);
 const char *khw_piece_reading(const char *type, const char *word);
 // the field that the .ksc of the part names the guard, `first` and `bits`. A predicate run inside it prints as the

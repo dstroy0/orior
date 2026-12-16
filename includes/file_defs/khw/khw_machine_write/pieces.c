@@ -35,17 +35,6 @@ unsigned int s_kernel_places;
 // the machine the file contains
 SassMachine s_machine;
 
-// one word of an instruction
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
-    {
-        value |= (unsigned long long)instruction[byte + at] << (8u * at);
-    }
-    return value;
-}
-
 // the bits `first` to `last` of the instruction `low` and `high` make
 static unsigned long long khw_run_read(unsigned long long low, unsigned long long high, unsigned int first,
                                        unsigned int last)

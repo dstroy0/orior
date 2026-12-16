@@ -1065,8 +1065,10 @@ static void arranged_checked(void)
     static unsigned char s_arranged[KHW_PLACES * KHW_INSTRUCTION];
     for (unsigned int place = 0u; place < 5u; place += 1u)
     {
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 0u, s_text[place][0]);
-        khw_word_write(&s_kernel_text[place * KHW_INSTRUCTION], 8u, s_text[place][1]);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION],
+                         .val = s_text[place][0], .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                         .val = s_text[place][1], .width = MMGR_ENDIAN_64);
     }
     s_kernel_places = 5u;
     s_probe_place = 2u;
@@ -1079,9 +1081,12 @@ static void arranged_checked(void)
     {
         khw_wide_put(half);
         khw_kernel_put(s_arranged);
-        const unsigned long long first_low = khw_word_read(&s_arranged[0u], 0u);
-        const unsigned long long second_low = khw_word_read(&s_arranged[KHW_INSTRUCTION], 0u);
-        const unsigned long long store_low = khw_word_read(&s_arranged[3u * KHW_INSTRUCTION], 0u);
+        const unsigned long long first_low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_arranged[0u], .width = MMGR_ENDIAN_64);
+        const unsigned long long second_low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_arranged[KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long store_low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_arranged[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
         check_that((khw_run_read(first_low, 0ULL, 16u, 23u) == WIDE_LOW_REGISTER) &&
                        (khw_run_read(second_low, 0ULL, 16u, 23u) == WIDE_HIGH_REGISTER),
                    "arranged: the first load writes the low register of the pair, and the second the high");
@@ -1109,11 +1114,13 @@ static void arranged_checked(void)
     khw_round_emptied();
     const unsigned int wide_at = khw_staged_pooled(&wide_stage, wide_form.low, wide_form.high);
     const unsigned int plain_at = khw_staged_pooled(&plain_stage, plain_form.low, plain_form.high);
-    check_that(khw_run_read(khw_word_read(&s_pool[wide_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
-                   WIDE_LOW_REGISTER,
+    check_that(khw_run_read(EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                       .src = &s_pool[wide_at].code[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64),
+                            0ULL, 32u, 39u) == WIDE_LOW_REGISTER,
                "arranged: a question of a wide form reads the low word in the wide kernel");
-    check_that(khw_run_read(khw_word_read(&s_pool[plain_at].code[3u * KHW_INSTRUCTION], 0u), 0ULL, 32u, 39u) ==
-                   khw_run_read(s_text[3][0], 0ULL, 32u, 39u),
+    check_that(khw_run_read(EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                       .src = &s_pool[plain_at].code[3u * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64),
+                            0ULL, 32u, 39u) == khw_run_read(s_text[3][0], 0ULL, 32u, 39u),
                "arranged: a question of a ladder form after it reads the plain kernel");
     khw_round_emptied();
     s_kernel_places = 0u;

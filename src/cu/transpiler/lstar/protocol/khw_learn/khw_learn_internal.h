@@ -17,6 +17,7 @@
 #include "../../../../../../includes/file_defs/krf/krf.h"
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
 #include "../../../vendor_bin_layouts/container_layout.h"
+#include "endian/endian.h"
 
 // the max places a kernel's code contains, and the bytes of one instruction
 #define KHW_PLACES 256u
@@ -99,8 +100,6 @@ extern unsigned int s_union_cases;
 extern KhwCandidate s_candidate[GATE_CANDIDATES];
 extern unsigned int s_candidates;
 
-unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte);
-void khw_word_write(unsigned char *instruction, unsigned int byte, unsigned long long value);
 unsigned long long khw_run_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last);
 void khw_run_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
                    unsigned long long value);

@@ -310,8 +310,12 @@ static int khw_learn_run(int count, char **word)
         if (discover != 0)
         {
             unsigned int seeded = 0u;
-            const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-            const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+            const unsigned long long probe_low =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                           .width = MMGR_ENDIAN_64);
+            const unsigned long long probe_high =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                           .width = MMGR_ENDIAN_64);
             if (s_names == 0u)
             {
                 // the working set is empty. The own position form of the kernel goes in as a discovered form. The
@@ -623,8 +627,12 @@ static int khw_learn_run(int count, char **word)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
-    const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
+    const unsigned long long probe_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    const unsigned long long probe_high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[s_probe_place * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the forms the part answers for:");

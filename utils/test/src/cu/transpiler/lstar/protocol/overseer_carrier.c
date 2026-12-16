@@ -78,6 +78,7 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/frame_relation.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -317,14 +318,11 @@ static int overseer_carrier_framed(const char *list_name)
         {
             return 1;
         }
-        // the words of the instruction, the first byte lowest, as the teacher writes them (khw_word_write)
-        unsigned long long low = 0ULL;
-        unsigned long long high = 0ULL;
-        for (unsigned int byte = 0u; byte < 8u; byte += 1u)
-        {
-            low |= (unsigned long long)code[(place * 16u) + byte] << (8u * byte);
-            high |= (unsigned long long)code[(place * 16u) + 8u + byte] << (8u * byte);
-        }
+        // the words of the instruction, the first byte lowest, as the teacher writes them
+        const unsigned long long low =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[place * 16u], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &code[(place * 16u) + 8u], .width = MMGR_ENDIAN_64);
         const unsigned int relation =
             ((low == OVERSEER_CARRIER_LANE_LOW) && (high == OVERSEER_CARRIER_LANE_HIGH))     ? (unsigned int)FRAME_LANE
             : ((low == OVERSEER_CARRIER_BLOCK_LOW) && (high == OVERSEER_CARRIER_BLOCK_HIGH)) ? (unsigned int)FRAME_BLOCK

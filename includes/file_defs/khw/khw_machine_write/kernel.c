@@ -95,8 +95,11 @@ unsigned int khw_kernel_forms_store(void)
     unsigned int stored_count = 0u;
     for (unsigned int place = 0u; place < s_kernel_places; place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         int ending = 0;
         for (unsigned int at = 0u; at < endings; at += 1u)
         {
@@ -209,8 +212,11 @@ unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsig
     unsigned int stored = 0u;
     for (unsigned int place = from; place < probe; place += 1u)
     {
-        unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                            .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         if (((low ^ wide->load_low) & key) == 0ULL)
         {
             kernel_run_write(&low, &high, wide->load_first, wide->load_last, KERNEL_BLOB_WIDE_REGISTER);
@@ -218,8 +224,11 @@ unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsig
             break;
         }
     }
-    unsigned long long low = khw_word_read(&s_kernel_text[(probe + 1u) * KHW_INSTRUCTION], 0u);
-    unsigned long long high = khw_word_read(&s_kernel_text[(probe + 1u) * KHW_INSTRUCTION], 8u);
+    unsigned long long low = EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                        .src = &s_kernel_text[(probe + 1u) * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+    unsigned long long high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[(probe + 1u) * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     kernel_run_write(&low, &high, wide->store_first, wide->store_last, KERNEL_BLOB_WIDE_REGISTER);
     stored += kernel_place_store(low, high);
     return stored;

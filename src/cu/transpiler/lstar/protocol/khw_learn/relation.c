@@ -295,8 +295,12 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
     const unsigned int probed_case[1][2] = {{3u, 5u}};
     *nanoseconds = 0ULL;
     *kernel_place = s_kernel_places;
-    s_unreached_low = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 0u);
-    s_unreached_high = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 8u);
+    s_unreached_low =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION],
+                   .width = MMGR_ENDIAN_64);
+    s_unreached_high =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION] + 8u,
+                   .width = MMGR_ENDIAN_64);
     khw_union_written();
     khw_round_emptied();
     const unsigned int kernel_at = khw_pooled(s_kernel_places, 0ULL, 0ULL, s_union_word, s_union_cases);
@@ -304,8 +308,11 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
     // encoding runs the kernel without that place, and a place that the addresses depend on faults the part
     for (unsigned int place = 0u; (s_kernel_probe_place >= s_kernel_places) && (place < s_kernel_places); place += 1u)
     {
-        const unsigned long long low = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 0u);
-        const unsigned long long high = khw_word_read(&s_kernel_text[place * KHW_INSTRUCTION], 8u);
+        const unsigned long long low = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION], .width = MMGR_ENDIAN_64);
+        const unsigned long long high =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &s_kernel_text[place * KHW_INSTRUCTION] + 8u,
+                       .width = MMGR_ENDIAN_64);
         if ((low == s_unreached_low) && (high == s_unreached_high))
         {
             continue;
