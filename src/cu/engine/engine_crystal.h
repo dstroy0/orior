@@ -143,6 +143,10 @@ extern "C"
 
     int entry_ends(const char *path, const char *suffix);
 
+    // the format (KrepParent) the ingest reads the file at `path` as, by its bytes or its name, and 0 where it
+    // reads none
+    unsigned int entry_parent_format(const char *path);
+
     long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
                             unsigned short **volume);
 
@@ -282,9 +286,11 @@ extern "C"
 #define ENTRY_SHARD_SUFFIX ".ksh"
 
     // The count of image units at `source`, into `count`. A shard keeps a crystal of each image. An image whose lanes
-    // pass a `lanes_most` not 0 has a crystal for each tile, and then `tiled` takes 1. The count is 0 where
-    // no shard holds the source's format. A source of two or more, or of a tiled image, goes into a shard (ksh.h). 1,
-    // or 0 with the error set
+    // pass a `lanes_most` not 0 has a crystal for each tile, and then `tiled` takes 1. A TIFF array counts 1 only
+    // where it goes as a grid.
+    //
+    // The count is 0 where no shard holds the source. A source of two or more, or of a tiled image, goes into a shard
+    // (ksh.h). 1, or 0 with the error set
     int entry_shard_images(const char *source, unsigned long long lanes_most, unsigned long long *count, int *tiled,
                            EngineError *error);
 

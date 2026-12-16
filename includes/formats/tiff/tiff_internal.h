@@ -47,6 +47,15 @@ typedef enum
     TIFF_TAGS = 19
 } TiffTag;
 
+// The bytes of the file that a strip or tile holds. `held_before` is the bytes of every hole before it, where a
+// file reads from its kept bytes (tiff_open_kept)
+typedef struct
+{
+    unsigned long long offset;
+    unsigned long long bytes;
+    unsigned long long held_before;
+} TiffHole;
+
 typedef struct
 {
     const char *path;
@@ -54,6 +63,13 @@ typedef struct
     // the whole file in memory, where it is not NULL, in place of `path` and `tools`. The bridge parses the file it
     // writes again from it, and writes the strips and tiles into it
     unsigned char *image;
+    // The file less its chunks, where it is not NULL, in place of the others. The bridge of a grid parses the
+    // file's tags from the side bytes and holds no whole file. The holes lie in the order of their offsets, and
+    // a fetch inside one fails
+    const unsigned char *kept;
+    const TiffHole *holes;
+    unsigned long long hole_count;
+    unsigned long long held;
     // the deviations from T.81 that the file's lossless JPEG chunks follow, from the DNGVersion of its first IFD
     LjpegRules rules;
     unsigned long long file_bytes;
@@ -109,13 +125,6 @@ typedef struct
     unsigned long long highest;
 } TiffChain;
 
-// The bytes of the file that a strip or tile holds
-typedef struct
-{
-    unsigned long long offset;
-    unsigned long long bytes;
-} TiffHole;
-
 typedef struct
 {
     unsigned char *packed;
@@ -145,6 +154,10 @@ typedef struct
     unsigned long long parts_in_bytes;
 } TiffScratch;
 
+#define TIFF_CHECK(condition_, evacaddr_, error_, type_)                                                               \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_TIFF, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
+                       (error_))
+
 int tiff_fail(TiffFile *file, const char *reason);
 
 int tiff_fail_number(TiffFile *file, const char *before, unsigned long long number, const char *after);
@@ -163,6 +176,10 @@ int tiff_open(TiffFile *file, const char *path, const char *member, const Engine
 
 // tiff_open over a whole file in memory
 int tiff_open_image(TiffFile *file, unsigned char *image, unsigned long long bytes);
+
+// tiff_open over the file's kept bytes, `whole` bytes less the `count` holes of `holes`, which `held` bytes fill
+int tiff_open_kept(TiffFile *file, const unsigned char *kept, const TiffHole *holes, unsigned long long count,
+                   unsigned long long held, unsigned long long whole);
 
 // The entry of tag `tag` in the IFD at `ifd`, not present where the IFD has none
 int tiff_ifd_tag(TiffFile *file, unsigned long long ifd, unsigned long long tag, TiffEntry *entry);
@@ -203,10 +220,24 @@ void tiff_unpack_rows(const unsigned char *packed, unsigned long long rows, unsi
 int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long row_first,
                    unsigned long long row_end, unsigned char *out, const unsigned char *in);
 
+// The chain of the file's pages up to the last that the planes below `end` take, from `first_page` at the first
+// IFD
+int tiff_plane_chain(TiffFile *file, const TiffPage *first_page, const TiffLayout *layout, unsigned long long end,
+                     TiffChain *chain);
+
+// the place in the chain of the page that holds `plane`, as the layout's strides order the planes
+unsigned long long tiff_plane_page(const TiffLayout *layout, unsigned long long plane);
+
 // The planes from `first` to `end` of the array, page after page as the layout orders them, into `out` or from `in`
 // as tiff_page_rows takes them
 int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *layout, TiffScratch *scratch,
                 unsigned long long first, unsigned long long end, unsigned char *out, const unsigned char *in);
+
+// the array's extent: the layout's leading axes, then y and x of a page
+void tiff_extent(const TiffPage *page, const TiffLayout *layout, EngineArrayExtent *extent);
+
+// The name of the file in the crystal: its path past the last separator
+const char *tiff_leaf_name(const char *path);
 
 // The layout of the array from the first page's description and the count of its pages, and its bytes in `total`
 int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned long long pages,
@@ -216,8 +247,8 @@ int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned
 int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns);
 
-// The chunk whose image samples the walk put in the scratch, with its part, written into the file's image
-int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
+// The chunk whose image samples the walk put in the scratch, with its part, written into `target`, its `bytes`
+int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns);
 
 void tiff_scratch_release(TiffScratch *scratch);
@@ -226,8 +257,22 @@ void tiff_scratch_release(TiffScratch *scratch);
 void tiff_report(const TiffFile *file);
 
 // The side bytes of the file from the holes and parts that a read recorded. One leaf named `name`: the file less its
-// chunks. Chunks that share bytes leave the side bytes empty, and the crystal without a bridge
-int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, EngineSideBytes *side);
+// chunks. Chunks that share bytes leave the side bytes empty, and the crystal without a bridge. A grid's `record`
+// of `record_bytes` leads the leaf, and its leaf's stored word names it (TIFF_STORED_GRID). A whole read gives
+// NULL and 0
+int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const unsigned char *record,
+                   unsigned long long record_bytes, EngineSideBytes *side);
+
+// `*at` moved past one chunk's part in `in`, which ends at `end`: the chunk of `rows` rows and `columns` columns inside
+// the image on `page`. A bridge that takes the parts out of their order thus finds each
+int tiff_part_skipped(TiffFile *file, const TiffPage *page, const unsigned char *in, unsigned long long end,
+                      unsigned long long *at, unsigned long long rows, unsigned long long columns);
+
+// The table of holes at `*at` in the side bytes, `length` of them, of a file of `whole` bytes. `*holes` takes a cell
+// of `*count` holes in the order of their offsets, each with the bytes kept out before it, and `*held` all of them.
+// `*at` moves past the table
+int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long long length, unsigned long long whole,
+                    unsigned long long *at, TiffHole **holes, unsigned long long *count, unsigned long long *held);
 
 int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset);
 

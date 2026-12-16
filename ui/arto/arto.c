@@ -407,13 +407,13 @@ static int arto_shard_list(const char *shard)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     unsigned long long count = 0ULL;
-    int ok = krep_shard_indexed(shard, NULL, 0ULL, &count, &error) != 0;
+    int ok = krep_shard_indexed(shard, NULL, NULL, 0ULL, &count, &error) != 0;
     KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count + 1u, sizeof(KrepShardPart),
                                                                              platform_place_g_program_owner, 0)
                                     : NULL;
     unsigned long long indexed = 0ULL;
-    ok =
-        ok && (parts != NULL) && (krep_shard_indexed(shard, parts, count, &indexed, &error) != 0) && (indexed == count);
+    ok = ok && (parts != NULL) && (krep_shard_indexed(shard, NULL, parts, count, &indexed, &error) != 0) &&
+         (indexed == count);
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
     {
         char text[ARTO_LINE_BYTES];

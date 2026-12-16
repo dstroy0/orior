@@ -307,6 +307,11 @@ static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_FITS + 1] = {
 
 EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
 
+unsigned int entry_parent_format(const char *path)
+{
+    return (unsigned int)ENTRY_SOURCE_PARENTS[entry_source_type(path, NULL)];
+}
+
 // The file that the read took its lanes from, in the crystal's words: what a bridge needs to undo the read
 static void entry_source_parent(const EntrySource *source, const char axes[ENGINE_ARRAY_RANK], int channel_axis,
                                 unsigned int channel, EngineParent *parent)

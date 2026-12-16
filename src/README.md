@@ -260,6 +260,16 @@ the bytes that its samples do not give. For a lossless JPEG chunk those bytes ar
 uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
 keeps no side bytes, and nor does one whose chunks share bytes.
 
+A TIFF whose crystal does not fit `-M` goes into a shard too, as a grid of tiles. A tile holds whole chunks on every
+page. Only uncompressed and lossless JPEG chunks take a grid, and every page must cut its chunks alike. The ingest
+builds the construction set first, and the run holds its bytes to the end. The grid then takes the rest of the lanes
+under `-M` (`tiff_shard_side`, `tiff_grid_cut`). A budget with no room for one row of chunks refuses the file.
+
+The grid record keeps a kind and a first element for each chunk, in the file's order. A tile of one value throughout
+has no crystal. The bridge (`tiff_shard_begun`, `tiff_shard_tile`, `tiff_shard_ended`) parses the tags from the kept
+bytes. It codes each chunk of a tile again into its place and folds the chunks' CRC-32 values in file order. The
+shard's head names the parent's format, since a grid of constant tiles holds no crystal to name it.
+
 A crystal with no construction set has no bridge, and neither do the other formats. Their write errors. A crystal holds one
 channel, and a parent with more channels has no bridge.
 

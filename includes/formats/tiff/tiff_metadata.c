@@ -72,7 +72,7 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
                                .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
                                .bytes = row_bytes);
                 }
-                tiff_chunk_encode(file, page, scratch, offsets[chunk], counts[chunk], rows, columns);
+                tiff_chunk_encode(file, page, scratch, file->image + offsets[chunk], counts[chunk], rows, columns);
                 continue;
             }
             if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows) ||

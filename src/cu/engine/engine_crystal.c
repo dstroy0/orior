@@ -3,8 +3,9 @@
 // engine_crystal.c: one crystal by its path: a source ingested into it, its load, its view, and its parent written
 // again. The engine's set calls name a crystal by its set and its sample; arto names it by a path of its own. Both
 // run these. One body thus writes, checks and reads a crystal
-#include "../../../includes/platform/platform.h"
 #include "engine_crystal.h"
+#include "../../../includes/platform/platform.h"
+#include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 int entry_crystal_ingest(const EntryCrystalIngest *ingest)
@@ -339,11 +340,72 @@ static int entry_shard_sides(const char *source, const unsigned long long *place
     return ok;
 }
 
+// The grid of the TIFF array at `source` under `lanes_most`. `*tiled` takes 1 where the array takes one, and
+// `side`, where not NULL, takes the construction set of the grid. The construction set holds its bytes for the whole
+// run: the file less its chunks and each chunk's part. The grid thus takes only the lanes of the budget past those
+// bytes. 1, or 0 with the error set
+static int entry_tiff_grid(const char *source, unsigned long long lanes_most, EngineSideBytes *side, int *tiled,
+                           EngineError *error)
+{
+    *tiled = 0;
+    EngineArrayExtent extent;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    const EngineDescribeRequest describe = {source, NULL, entry_ingest_tools(), &extent, error};
+    const int ok =
+        (lanes_most == 0ULL) || ENGINE_CHECK(tiff_describe(&describe) == 0L, source, error, ENGINE_ERROR_REQUEST);
+    // A tile keeps the array's own axes, and its head names each as t, z, y or x. An array with another axis, or a
+    // stack of pages that names none, goes whole, where -a names its axes
+    int named = ok && (lanes_most != 0ULL);
+    for (unsigned int axis = 0u; named && (axis < extent.rank); axis += 1u)
+    {
+        const char letter = extent.axes[axis];
+        named = (letter == 't') || (letter == 'z') || (letter == 'y') || (letter == 'x');
+    }
+    const unsigned long long tile_side = named ? entry_tile_side(&extent, lanes_most) : 0ULL;
+    if (tile_side == 0ULL)
+    {
+        return ok;
+    }
+    const TiffShardRequest request = {source, entry_ingest_tools(), tile_side, side, tiled, error};
+    if (tiff_shard_side(&request) != 0L)
+    {
+        return 0;
+    }
+    if ((side == NULL) || (*tiled == 0))
+    {
+        return 1;
+    }
+    const unsigned long long held = krep_construction_bytes(side);
+    const unsigned long long held_lanes = (held + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
+    const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
+    const unsigned long long cut_side = (left != 0ULL) ? entry_tile_side(&extent, left) : 0ULL;
+    const int cut = (cut_side != 0ULL) && (tiff_grid_cut(side, cut_side, error) == 0L);
+    if (!cut)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  ");
+        mmgr_line_put(&engine_note.line, source);
+        mmgr_line_put(&engine_note.line, ": the construction set of ");
+        mmgr_line_decimal(&engine_note.line, held, 1u);
+        mmgr_line_put(&engine_note.line, " bytes leaves the budget no room for a row of the file's chunks\n");
+        engine_note_written(&engine_note);
+    }
+    return ENGINE_CHECK(cut, side, error, ENGINE_ERROR_RESOURCE);
+}
+
 int entry_shard_images(const char *source, unsigned long long lanes_most, unsigned long long *count, int *tiled,
                        EngineError *error)
 {
     *count = 0ULL;
     *tiled = 0;
+    // a TIFF holds one array, which a shard takes only as a grid
+    if (entry_parent_format(source) == KREP_PARENT_TIFF)
+    {
+        const int ok = entry_tiff_grid(source, lanes_most, NULL, tiled, error);
+        *count = (*tiled != 0) ? 1ULL : 0ULL;
+        return ok;
+    }
     const int fits = entry_ends(source, ".fits") || entry_ends(source, ".fit") || entry_ends(source, ".fts");
     FitsImagesRequest images = {source, entry_ingest_tools(), NULL, 0ULL, count, error};
     if (!fits || (fits_images(&images) != 0L))
@@ -378,6 +440,112 @@ int entry_is_shard(const char *path)
                       (krep_limbs_read(&read, &format, 1u) != 0) && (format == KSH_FORMAT_PARTS);
     krep_file_given(&read);
     return shard;
+}
+
+// The writer of a shard's parent, by the parent's format. Each writes the file again a tile at a time from the
+// construction set, and checks its CRC-32 over the pieces in the file's order. A FITS parent also takes whole images
+// as leaves, and a TIFF parent is one grid
+typedef struct
+{
+    unsigned int parent;
+    FitsShardWriter fits;
+    TiffShardWriter tiff;
+} EntryShardWriter;
+
+static int entry_writer_begun(EntryShardWriter *writer, unsigned int parent, const EngineSideBytes *side,
+                              FitsShardSink sink, void *context, EngineError *error)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
+    writer->parent = parent;
+    if (parent == KREP_PARENT_TIFF)
+    {
+        return tiff_shard_begun(&writer->tiff, side, sink, context, error) == 0L;
+    }
+    return ENGINE_CHECK(parent == KREP_PARENT_FITS, &parent, error, ENGINE_ERROR_LOGIC) &&
+           (fits_shard_begun(&writer->fits, side, NULL, 0ULL, sink, context, error) == 0L);
+}
+
+// 1 where `leaf` of the parent is a grid. A TIFF parent's one leaf always is
+static int entry_writer_gridded(const EntryShardWriter *writer, const EngineSideBytes *side, unsigned long long leaf)
+{
+    return (writer->parent == KREP_PARENT_TIFF) || (fits_leaf_grid(side, leaf) != 0ULL);
+}
+
+// the crystals of `leaf` of a parent of the format `parent`: a whole image's one, or a grid's tiles less its constant
+// ones
+static unsigned long long entry_leaf_crystals(unsigned int parent, const EngineSideBytes *side, unsigned long long leaf)
+{
+    return (parent == KREP_PARENT_TIFF) ? tiff_leaf_crystals(side, leaf) : fits_leaf_crystals(side, leaf);
+}
+
+// The next leaf, a grid, begun. A TIFF parent's grid begins with the writer
+static int entry_writer_grid(EntryShardWriter *writer, EngineError *error)
+{
+    return (writer->parent == KREP_PARENT_TIFF) || (fits_shard_grid(&writer->fits, error) == 0L);
+}
+
+// the count of tiles of the grid the writer is in
+static unsigned long long entry_writer_tiles(const EntryShardWriter *writer)
+{
+    return (writer->parent == KREP_PARENT_TIFF) ? (writer->tiff.grid.tiles_y * writer->tiff.grid.tiles_x)
+                                                : (writer->fits.grid.tiles_y * writer->fits.grid.tiles_x);
+}
+
+// 1 where `tile` of the writer's grid holds one value throughout, which the record alone gives back
+static int entry_writer_constant(const EntryShardWriter *writer, unsigned long long tile)
+{
+    return (writer->parent == KREP_PARENT_TIFF) ? (writer->tiff.grid.kinds[tile] == TIFF_GRID_CONSTANT)
+                                                : (writer->fits.grid.kinds[tile] == FITS_GRID_CONSTANT);
+}
+
+// the extent of the writer's next tile and the bytes of its elements
+static void entry_writer_tile_extent(const EntryShardWriter *writer, EngineArrayExtent *extent,
+                                     unsigned long long *bytes)
+{
+    if (writer->parent == KREP_PARENT_TIFF)
+    {
+        tiff_grid_tile_extent(&writer->tiff.grid, writer->tiff.tile, extent, bytes);
+        return;
+    }
+    fits_grid_tile_extent(&writer->fits.grid, writer->fits.tile, extent, bytes);
+}
+
+// the elements of the writer's next tile read from the parent's file at `source` into `out`
+static int entry_writer_tile_read(const EntryShardWriter *writer, const char *source, unsigned char *out,
+                                  EngineError *error)
+{
+    return (writer->parent == KREP_PARENT_TIFF) ? (tiff_grid_tile_read(&writer->tiff.grid, source, entry_ingest_tools(),
+                                                                       writer->tiff.tile, out, error) == 0L)
+                                                : (fits_grid_tile_read(&writer->fits.grid, source, entry_ingest_tools(),
+                                                                       writer->fits.tile, out, error) == 0L);
+}
+
+// The writer's next tile from its `elements`, or NULL for a constant tile, and its next leaf where `tile` is 0. A
+// TIFF parent takes no leaf outside its grid
+static int entry_writer_put(EntryShardWriter *writer, int tile, unsigned char *elements, unsigned long long count,
+                            EngineError *error)
+{
+    if (writer->parent == KREP_PARENT_TIFF)
+    {
+        return ENGINE_CHECK(tile != 0, writer, error, ENGINE_ERROR_LOGIC) &&
+               (tiff_shard_tile(&writer->tiff, elements, count, error) == 0L);
+    }
+    return (tile != 0) ? (fits_shard_tile(&writer->fits, elements, count, error) == 0L)
+                       : (fits_shard_leaf(&writer->fits, elements, count, error) == 0L);
+}
+
+// The writer's end where `ok`: the bytes after its last piece, and the file's bytes, or -1. Every cell the writer
+// holds goes, ended or not. A FITS writer lets its grid's cell go before its end, and a TIFF writer after
+static long long entry_writer_ended(EntryShardWriter *writer, int ok, EngineError *error)
+{
+    if (writer->parent == KREP_PARENT_TIFF)
+    {
+        const long long whole = ok ? tiff_shard_ended(&writer->tiff, error) : -1LL;
+        tiff_shard_released(&writer->tiff);
+        return whole;
+    }
+    fits_shard_released(&writer->fits);
+    return ok ? fits_shard_ended(&writer->fits, error) : -1LL;
 }
 
 // The crystal of `host_lanes`, an image of the shard's parent or a tile of one, of `extent` with the head `written`
@@ -469,7 +637,7 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
 
 // The rebuilt lanes of a part put back as its parent's elements and handed to the writer. A whole image goes as its
 // leaf, and a tile of a grid as the grid's next tile. The lanes and the elements go back
-static int entry_shard_handed(const EngineStream *written, unsigned short *rebuilt, FitsShardWriter *writer, int tile,
+static int entry_shard_handed(const EngineStream *written, unsigned short *rebuilt, EntryShardWriter *writer, int tile,
                               EngineError *error)
 {
     const unsigned long long lanes = entry_lanes(written->extent);
@@ -480,8 +648,7 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
     int ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
              entry_parent_elements(rebuilt, written, elements, element_bytes, error);
     platform_cell_released(rebuilt, platform_place_g_program_owner);
-    ok = ok && ((tile != 0) ? (fits_shard_tile(writer, elements, element_bytes, error) == 0L)
-                            : (fits_shard_leaf(writer, elements, element_bytes, error) == 0L));
+    ok = ok && entry_writer_put(writer, tile, elements, element_bytes, error);
     platform_cell_released(elements, platform_place_g_program_owner);
     return ok;
 }
@@ -489,7 +656,7 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
 // The crystal of the image unit at `place` of the shard's parent, read whole as its member. Its elements go to the
 // parent's writer as the leaf
 static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long long place, const EngineSideBytes *side,
-                               FitsShardWriter *writer, unsigned long long *part_bytes, unsigned long long *part_crc,
+                               EntryShardWriter *writer, unsigned long long *part_bytes, unsigned long long *part_crc,
                                EngineSignum *root, unsigned long long *raw_bytes)
 {
     EngineError *const error = ingest->error;
@@ -530,13 +697,13 @@ static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long l
            entry_shard_handed(&written, rebuilt, writer, 0, error);
 }
 
-// A grid tile's head in the crystal's words: its lanes' extent over t z y x, its parent and its lane offset. The
-// source read (engine_source_read) gives the same head for an image of the tile's extent. The return is
-// 1, or 0 where an axis is not t, z, y or x
-static int entry_tile_head(const EngineArrayExtent *extent, EngineStream *head, EngineError *error)
+// A grid tile's head in the crystal's words: its lanes' extent over t z y x, its parent of the format `parent` and
+// its lane offset. The source read (engine_source_read) gives the same head for an image of the tile's extent.
+// The return is 1, or 0 where an axis is not t, z, y or x
+static int entry_tile_head(const EngineArrayExtent *extent, unsigned int parent, EngineStream *head, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = sizeof(*head), .val = 0);
-    head->parent.format = KREP_PARENT_FITS;
+    head->parent.format = parent;
     head->parent.element = KREP_PARENT_ELEMENT(extent->element_bytes, extent->element_type);
     head->parent.channels = 1ULL;
     int ok = (extent->rank != 0u) && (extent->rank <= 4u);
@@ -560,16 +727,16 @@ static int entry_tile_head(const EngineArrayExtent *extent, EngineStream *head, 
 
 // The crystal of the grid's next tile, read from the parent's file by its rows. Its elements go to the writer as that
 // tile
-static int entry_shard_tile(const EntryCrystalIngest *ingest, const EngineSideBytes *side, FitsShardWriter *writer,
+static int entry_shard_tile(const EntryCrystalIngest *ingest, const EngineSideBytes *side, EntryShardWriter *writer,
                             unsigned long long *part_bytes, unsigned long long *part_crc, EngineSignum *root,
                             unsigned long long *raw_bytes)
 {
     EngineError *const error = ingest->error;
     EngineArrayExtent extent;
     unsigned long long bytes = 0ULL;
-    fits_grid_tile_extent(&writer->grid, writer->tile, &extent, &bytes);
+    entry_writer_tile_extent(writer, &extent, &bytes);
     EngineStream written;
-    int ok = entry_tile_head(&extent, &written, error);
+    int ok = entry_tile_head(&extent, writer->parent, &written, error);
     const unsigned long long lanes = ok ? entry_lanes(written.extent) : 0ULL;
     // the lanes first and the file's bytes above them, which go back first, and so the temporary tier ends level
     unsigned short *const host_lanes =
@@ -581,8 +748,7 @@ static int entry_shard_tile(const EntryCrystalIngest *ingest, const EngineSideBy
                                                                     PLATFORM_TIER_TEMPORARY)
                              : NULL;
     ok = ok && ENGINE_CHECK((host_lanes != NULL) && (elements != NULL), &elements, error, ENGINE_ERROR_RESOURCE) &&
-         (fits_grid_tile_read(&writer->grid, ingest->source, entry_ingest_tools(), writer->tile, elements, error) ==
-          0L) &&
+         entry_writer_tile_read(writer, ingest->source, elements, error) &&
          entry_parent_lanes(elements, bytes, &written, host_lanes, error);
     platform_cell_released(elements, platform_place_g_program_owner);
     if (!ok)
@@ -597,13 +763,42 @@ static int entry_shard_tile(const EntryCrystalIngest *ingest, const EngineSideBy
 }
 
 // The raw bytes of a constant tile of the grid, as a crystal of it would count its lanes
-static unsigned long long entry_tile_raw(const FitsShardWriter *writer)
+static unsigned long long entry_tile_raw(const EntryShardWriter *writer)
 {
     EngineArrayExtent extent;
     unsigned long long bytes = 0ULL;
-    fits_grid_tile_extent(&writer->grid, writer->tile, &extent, &bytes);
+    entry_writer_tile_extent(writer, &extent, &bytes);
     const unsigned long long element = KREP_PARENT_ELEMENT(extent.element_bytes, extent.element_type);
     return (bytes / extent.element_bytes) * entry_parent_planes(element) * 2ULL;
+}
+
+// The construction set of a FITS parent's shard: `*places` takes a cell of the place of each image unit, and
+// `*images_count` their count. Each image over the budget goes as a grid. 1, or 0 with the error set
+static int entry_fits_shard_side(const EntryCrystalIngest *ingest, unsigned long long **places,
+                                 unsigned long long *images_count, EngineSideBytes *side)
+{
+    EngineError *const error = ingest->error;
+    FitsImagesRequest images = {ingest->source, entry_ingest_tools(), NULL, 0ULL, images_count, error};
+    int ok = ENGINE_CHECK(fits_images(&images) == 0L, ingest->source, error, ENGINE_ERROR_REQUEST);
+    const size_t image_cells = (size_t)*images_count + 1u;
+    *places = ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
+                                                               platform_place_g_program_owner, 0)
+                 : NULL;
+    unsigned long long *const sides =
+        ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, 0)
+           : NULL;
+    ok = ok && ENGINE_CHECK((*places != NULL) && (sides != NULL), places, error, ENGINE_ERROR_RESOURCE);
+    images.places = *places;
+    images.capacity = *images_count;
+    int tiled = 0;
+    ok = ok && (fits_images(&images) == 0L) &&
+         entry_shard_sides(ingest->source, *places, *images_count, ingest->lanes_most, sides, &tiled, error) &&
+         ENGINE_CHECK((*images_count >= 2ULL) || (tiled != 0), ingest->source, error, ENGINE_ERROR_REQUEST);
+    const FitsShardRequest shard = {ingest->source, entry_ingest_tools(), *places, *images_count, side, error, sides};
+    ok = ok && (fits_shard_side(&shard) == 0L);
+    platform_cell_released(sides, platform_place_g_program_owner);
+    return ok;
 }
 
 int entry_shard_ingest(const EntryCrystalIngest *ingest)
@@ -611,36 +806,24 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     EngineError *const error = ingest->error;
     EngineSampleRecord *const record = ingest->record;
     record->placed = 1ULL;
+    // A TIFF parent is one array, which goes as a grid. A FITS parent holds an image unit for each leaf
+    const unsigned int parent = entry_parent_format(ingest->source);
     unsigned long long images_count = 0ULL;
-    FitsImagesRequest images = {ingest->source, entry_ingest_tools(), NULL, 0ULL, &images_count, error};
-    int ok = ENGINE_CHECK(fits_images(&images) == 0L, ingest->source, error, ENGINE_ERROR_REQUEST);
-    const size_t image_cells = (size_t)images_count + 1u;
-    unsigned long long *const places =
-        ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
-                                                         platform_place_g_program_owner, 0)
-           : NULL;
-    unsigned long long *const sides =
-        ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
-                                                         platform_place_g_program_owner, 0)
-           : NULL;
-    ok = ok && ENGINE_CHECK((places != NULL) && (sides != NULL), &places, error, ENGINE_ERROR_RESOURCE);
-    images.places = places;
-    images.capacity = images_count;
-    int tiled = 0;
-    ok = ok && (fits_images(&images) == 0L) &&
-         entry_shard_sides(ingest->source, places, images_count, ingest->lanes_most, sides, &tiled, error) &&
-         ENGINE_CHECK((images_count >= 2ULL) || (tiled != 0), ingest->source, error, ENGINE_ERROR_REQUEST);
+    unsigned long long *places = NULL;
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const FitsShardRequest shard = {ingest->source, entry_ingest_tools(), places, images_count, &side, error, sides};
-    ok = ok && (fits_shard_side(&shard) == 0L);
-    platform_cell_released(sides, platform_place_g_program_owner);
+    int tiled = 0;
+    int ok = (parent == KREP_PARENT_TIFF)
+                 ? (entry_tiff_grid(ingest->source, ingest->lanes_most, &side, &tiled, error) &&
+                    ENGINE_CHECK(tiled != 0, ingest->source, error, ENGINE_ERROR_REQUEST))
+                 : entry_fits_shard_side(ingest, &places, &images_count, &side);
+    images_count = (parent == KREP_PARENT_TIFF) ? 1ULL : images_count;
     record->source_read = ok ? 1ULL : 0ULL;
     // the side's pass found the constant tiles, and so the crystals are each image's one and each other tile's
     unsigned long long count = 0ULL;
     for (unsigned long long leaf = 0ULL; ok && (leaf < side.leaves); leaf += 1ULL)
     {
-        count += fits_leaf_crystals(&side, leaf);
+        count += entry_leaf_crystals(parent, &side, leaf);
     }
     const size_t cells = (size_t)count + 1u;
     unsigned long long *const part_bytes =
@@ -656,22 +839,23 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
                             ENGINE_ERROR_RESOURCE);
     // the writer takes each image's or tile's elements as its crystal checks, and the parent's CRC-32 with them
-    FitsShardWriter writer;
+    EntryShardWriter writer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
-    ok = ok && (fits_shard_begun(&writer, &side, NULL, 0ULL, NULL, NULL, error) == 0L) &&
-         (krep_shard_begun(ingest->crystal, error) != 0);
+    writer.parent = parent;
+    ok = ok && entry_writer_begun(&writer, parent, &side, NULL, NULL, error) &&
+         (krep_shard_begun(ingest->crystal, parent, error) != 0);
     unsigned long long raw_bytes = 0ULL;
     unsigned long long crystal = 0ULL;
     for (unsigned long long image = 0ULL; ok && (image < images_count); image += 1ULL)
     {
-        const int grid = fits_leaf_grid(&side, image) != 0ULL;
-        ok = !grid || (fits_shard_grid(&writer, error) == 0L);
-        const unsigned long long tiles = grid ? (writer.grid.tiles_y * writer.grid.tiles_x) : 1ULL;
+        const int grid = entry_writer_gridded(&writer, &side, image);
+        ok = !grid || entry_writer_grid(&writer, error);
+        const unsigned long long tiles = grid ? entry_writer_tiles(&writer) : 1ULL;
         for (unsigned long long tile = 0ULL; ok && (tile < tiles); tile += 1ULL)
         {
-            const int constant = grid && (writer.grid.kinds[tile] == FITS_GRID_CONSTANT);
+            const int constant = grid && entry_writer_constant(&writer, tile);
             raw_bytes += constant ? entry_tile_raw(&writer) : 0ULL;
-            ok = constant ? (fits_shard_tile(&writer, NULL, 0ULL, error) == 0L)
+            ok = constant ? entry_writer_put(&writer, 1, NULL, 0ULL, error)
                  : grid   ? entry_shard_tile(ingest, &side, &writer, &part_bytes[crystal], &part_crc[crystal],
                                              &roots[crystal], &raw_bytes)
                           : entry_shard_crystal(ingest, places[image], &side, &writer, &part_bytes[crystal],
@@ -679,9 +863,8 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
             crystal += constant ? 0ULL : 1ULL;
         }
     }
-    fits_shard_released(&writer);
     ok = ok && ENGINE_CHECK(crystal == count, &crystal, error, ENGINE_ERROR_LOGIC);
-    const long long whole = ok ? fits_shard_ended(&writer, error) : -1LL;
+    const long long whole = entry_writer_ended(&writer, ok, error);
     ok = ok && ENGINE_CHECK((whole >= 0LL) && ((unsigned long long)whole == side.member_bytes[0]), &writer, error,
                             ENGINE_ERROR_LOGIC);
     record->parent_members = ok ? 1ULL : 0ULL;
@@ -710,7 +893,7 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner, 0)
            : NULL;
     ok = ok && ENGINE_CHECK(got != NULL, &got, error, ENGINE_ERROR_RESOURCE) &&
-         (krep_shard_indexed(ingest->crystal, got, cells, &back, error) != 0) &&
+         (krep_shard_indexed(ingest->crystal, NULL, got, cells, &back, error) != 0) &&
          ENGINE_CHECK(back == (count + 1ULL), &back, error, ENGINE_ERROR_LOGIC);
     for (unsigned long long part = 0ULL; ok && (part <= count); part += 1ULL)
     {
@@ -753,7 +936,7 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
 // `side`, and rebuilt. Its elements go to the parent's writer, as a whole image or as the grid's next tile where
 // `tile` is 1. Its bytes, lanes and elements go back before the next crystal
 static int entry_shard_loaded(const char *shard, const KrepShardPart *part, const EngineSideBytes *side,
-                              FitsShardWriter *writer, int tile, EngineSignum *root, EngineSampleRecord *record,
+                              EntryShardWriter *writer, int tile, EngineSignum *root, EngineSampleRecord *record,
                               EngineError *error)
 {
     EngineStream file;
@@ -768,7 +951,7 @@ static int entry_shard_loaded(const char *shard, const KrepShardPart *part, cons
              (krep_shard_part_read(shard, part, bytes, error) != 0) &&
              (krep_crystal_parse(&crystal, &file, &seal, error) != 0);
     platform_cell_released(bytes, platform_place_g_program_owner);
-    ok = ok && ENGINE_CHECK((file.leaves == side->leaves) && (file.parent.format == KREP_PARENT_FITS), &file, error,
+    ok = ok && ENGINE_CHECK((file.leaves == side->leaves) && (file.parent.format == writer->parent), &file, error,
                             ENGINE_ERROR_LOGIC);
     const unsigned long long lanes = ok ? entry_lanes(file.extent) : 0ULL;
     unsigned short *const rebuilt =
@@ -810,26 +993,25 @@ static int entry_shard_placed(void *context, unsigned long long at, const unsign
 // tile that is not constant. A constant tile comes from the construction set alone. `crystals` is the count of
 // crystal parts, which the leaves must use up exactly
 static int entry_shard_leaves(const char *shard, const KrepShardPart *parts, unsigned long long crystals,
-                              const EngineSideBytes *side, FitsShardWriter *writer, EngineSignum *roots,
+                              const EngineSideBytes *side, EntryShardWriter *writer, EngineSignum *roots,
                               EngineSampleRecord *record, EngineError *error)
 {
     unsigned long long part = 0ULL;
     int ok = 1;
     for (unsigned long long leaf = 0ULL; ok && (leaf < side->leaves); leaf += 1ULL)
     {
-        const int grid = fits_leaf_grid(side, leaf) != 0ULL;
-        ok = !grid || (fits_shard_grid(writer, error) == 0L);
-        const unsigned long long tiles = grid ? (writer->grid.tiles_y * writer->grid.tiles_x) : 1ULL;
+        const int grid = entry_writer_gridded(writer, side, leaf);
+        ok = !grid || entry_writer_grid(writer, error);
+        const unsigned long long tiles = grid ? entry_writer_tiles(writer) : 1ULL;
         for (unsigned long long tile = 0ULL; ok && (tile < tiles); tile += 1ULL)
         {
-            const int constant = grid && (writer->grid.kinds[tile] == FITS_GRID_CONSTANT);
-            ok = constant ? (fits_shard_tile(writer, NULL, 0ULL, error) == 0L)
+            const int constant = grid && entry_writer_constant(writer, tile);
+            ok = constant ? entry_writer_put(writer, 1, NULL, 0ULL, error)
                           : (ENGINE_CHECK(part < crystals, &part, error, ENGINE_ERROR_LOGIC) &&
                              entry_shard_loaded(shard, &parts[part], side, writer, grid, &roots[part], record, error));
             part += constant ? 0ULL : 1ULL;
         }
     }
-    fits_shard_released(writer);
     return ok && ENGINE_CHECK(part == crystals, &part, error, ENGINE_ERROR_LOGIC);
 }
 
@@ -837,7 +1019,8 @@ int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord 
 {
     // the tags alone give the parts, and each part comes from the disk as the load reaches it
     unsigned long long count = 0ULL;
-    int ok = (krep_shard_indexed(shard, NULL, 0ULL, &count, error) != 0) &&
+    unsigned int parent = 0u;
+    int ok = (krep_shard_indexed(shard, &parent, NULL, 0ULL, &count, error) != 0) &&
              ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
     const size_t cells = (size_t)count + 1u;
     KrepShardPart *const parts =
@@ -848,7 +1031,7 @@ int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord 
            : NULL;
     unsigned long long indexed = 0ULL;
     ok = ok && ENGINE_CHECK((parts != NULL) && (roots != NULL), &parts, error, ENGINE_ERROR_RESOURCE) &&
-         (krep_shard_indexed(shard, parts, count, &indexed, error) != 0) &&
+         (krep_shard_indexed(shard, NULL, parts, count, &indexed, error) != 0) &&
          ENGINE_CHECK(indexed == count, &indexed, error, ENGINE_ERROR_LOGIC);
     // the crystals come first, one for each image or tile in the parent's order, and the construction set last
     const unsigned long long images = count - 1ULL;
@@ -882,11 +1065,12 @@ int entry_shard_filed(const char *shard, const char *folder, EngineSampleRecord 
                      entry_member_placed(&filed, side.names, side.name_start[1], file.path, sizeof(file.path)) &&
                      ENGINE_IO(platform_file_written(file.path, file.path, 0ULL) != 0, file.path, error);
     ok = ok && (!to_file || made);
-    FitsShardWriter writer;
-    ok = ok &&
-         (fits_shard_begun(&writer, &side, NULL, 0ULL, to_file ? entry_shard_placed : NULL, &file, error) == 0L) &&
+    EntryShardWriter writer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
+    writer.parent = parent;
+    ok = ok && entry_writer_begun(&writer, parent, &side, to_file ? entry_shard_placed : NULL, &file, error) &&
          entry_shard_leaves(shard, parts, images, &side, &writer, roots, record, error);
-    const long long written = ok ? fits_shard_ended(&writer, error) : -1LL;
+    const long long written = entry_writer_ended(&writer, ok, error);
     ok = ok && ENGINE_CHECK((written >= 0LL) && ((unsigned long long)written == whole), &side.member_bytes[0], error,
                             ENGINE_ERROR_LOGIC);
     if (made && (ok == 0))

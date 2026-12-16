@@ -15,10 +15,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
-#define TIFF_CHECK(condition_, evacaddr_, error_, type_)                                                               \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_TIFF, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
-                       (error_))
-
 // a LEB128 number holds 7 bits a byte, and thus 64 bits take 10 bytes
 #define TIFF_NUMBER_BYTES 10ULL
 // the block that the side fill reads the file in, for its CRC-32 and the bytes outside the holes
@@ -254,6 +250,7 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     TiffHole *const hole = (TiffHole *)scratch->holes + scratch->hole_count;
     hole->offset = offset;
     hole->bytes = bytes;
+    hole->held_before = 0ULL;
     scratch->hole_count += 1ULL;
     tiff_part_number(file, scratch, samples);
     tiff_padding(file, page, scratch, samples, rows, columns, NULL);
@@ -329,7 +326,7 @@ static void tiff_swap_back(unsigned char *chunk, unsigned long long elements, un
     }
 }
 
-int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
+int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns)
 {
     const unsigned long long element_bytes = page->element_bytes;
@@ -360,11 +357,6 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     const unsigned char *const other = in + scratch->parts_in_at;
     scratch->parts_in_at += extra;
     const unsigned long long data_bytes = samples * element_bytes;
-    unsigned char *const target = file->image + offset;
-    if ((offset > file->file_bytes) || (bytes > (file->file_bytes - offset)))
-    {
-        return tiff_fail(file, "a strip or tile runs past the end of the file");
-    }
     if ((page->compression == 1ULL) && (page->bits < 16ULL) && (page->bits > 8ULL))
     {
         return tiff_packed_encode(file, page, scratch, samples, other, extra, target, bytes);
@@ -453,7 +445,73 @@ static unsigned long long tiff_hole_table(const TiffHole *holes, unsigned long l
     return at;
 }
 
-int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, EngineSideBytes *side)
+int tiff_part_skipped(TiffFile *file, const TiffPage *page, const unsigned char *in, unsigned long long end,
+                      unsigned long long *at, unsigned long long rows, unsigned long long columns)
+{
+    const unsigned long long element_bytes = page->element_bytes;
+    unsigned long long samples = 0ULL;
+    unsigned long long extra = 0ULL;
+    if ((file->reason != NULL) || !tiff_number_get(in, end, at, &samples) ||
+        (samples > (page->chunk_width * page->chunk_height)) || (samples < (rows * page->chunk_width)))
+    {
+        return tiff_fail(file, "the side bytes end inside a chunk's part");
+    }
+    // the samples outside the image, as tiff_padding lays them, then the count of the other bytes and the bytes
+    const unsigned long long padding = (samples - (rows * columns)) * element_bytes;
+    if (padding > (end - *at))
+    {
+        return tiff_fail(file, "the side bytes end inside a chunk's part");
+    }
+    *at += padding;
+    if (!tiff_number_get(in, end, at, &extra) || (extra > (end - *at)))
+    {
+        return tiff_fail(file, "the side bytes end inside a chunk's part");
+    }
+    *at += extra;
+    return file->reason == NULL;
+}
+
+int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long long length, unsigned long long whole,
+                    unsigned long long *at, TiffHole **holes, unsigned long long *count, unsigned long long *held)
+{
+    *holes = NULL;
+    *count = 0ULL;
+    *held = 0ULL;
+    unsigned long long listed = 0ULL;
+    if (!tiff_number_get(bytes, length, at, &listed) || (listed > length))
+    {
+        return tiff_fail(file, "the side bytes hold no table of holes");
+    }
+    TiffHole *const table = (TiffHole *)platform_cell_taken((size_t)((listed + 1ULL) * sizeof(TiffHole)),
+                                                            platform_place_g_program_owner, 0);
+    if (table == NULL)
+    {
+        return tiff_fail(file, "out of memory");
+    }
+    unsigned long long past = 0ULL;
+    for (unsigned long long hole = 0ULL; hole < listed; hole += 1ULL)
+    {
+        unsigned long long gap = 0ULL;
+        unsigned long long hole_bytes = 0ULL;
+        if (!tiff_number_get(bytes, length, at, &gap) || !tiff_number_get(bytes, length, at, &hole_bytes) ||
+            (gap > (whole - past)) || (hole_bytes > (whole - past - gap)))
+        {
+            platform_cell_released(table, platform_place_g_program_owner);
+            return tiff_fail(file, "the side bytes hold a broken table of holes");
+        }
+        table[hole].offset = past + gap;
+        table[hole].bytes = hole_bytes;
+        table[hole].held_before = *held;
+        *held += hole_bytes;
+        past = table[hole].offset + hole_bytes;
+    }
+    *holes = table;
+    *count = listed;
+    return file->reason == NULL;
+}
+
+int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const unsigned char *record,
+                   unsigned long long record_bytes, EngineSideBytes *side)
 {
     const unsigned long long count = scratch->hole_count;
     TiffHole *const sorted = (TiffHole *)platform_cell_taken((size_t)((count + 1ULL) * sizeof(TiffHole)),
@@ -485,7 +543,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, Engin
     }
     platform_cell_released(merge, platform_place_g_program_owner);
     const unsigned long long kept = file->file_bytes - held;
-    const unsigned long long total = table_bytes + kept + scratch->parts_bytes;
+    const unsigned long long total = record_bytes + table_bytes + kept + scratch->parts_bytes;
     unsigned long long name_length = 0ULL;
     while (name[name_length] != '\0')
     {
@@ -524,12 +582,16 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, Engin
         tiff_side_release(side);
         return file->reason == NULL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes, .src = table, .bytes = (size_t)table_bytes);
+    if (record_bytes > 0ULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes, .src = record, .bytes = (size_t)record_bytes);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + record_bytes, .src = table, .bytes = (size_t)table_bytes);
     platform_cell_released(table, platform_place_g_program_owner);
     // One pass over the file in blocks: every byte into the CRC-32, and the bytes outside the holes into the side
     // bytes
     unsigned long long crc = 0ULL;
-    unsigned long long out_at = table_bytes;
+    unsigned long long out_at = record_bytes + table_bytes;
     unsigned long long hole = 0ULL;
     for (unsigned long long at = 0ULL; (file->reason == NULL) && (at < file->file_bytes);)
     {
@@ -565,7 +627,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, Engin
         at += block;
     }
     platform_cell_released(sorted, platform_place_g_program_owner);
-    if ((file->reason != NULL) || (out_at != (table_bytes + kept)))
+    if ((file->reason != NULL) || (out_at != (record_bytes + table_bytes + kept)))
     {
         tiff_side_release(side);
         return tiff_fail(file, "the file read for its side bytes gave other than its bytes outside the chunks");
@@ -580,6 +642,7 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, Engin
     side->name_start[1] = name_length;
     side->member_crc[0] = crc;
     side->member_bytes[0] = file->file_bytes;
+    side->pixel_stored[0] = (record_bytes != 0ULL) ? (TIFF_STORED_GRID | record_bytes) : 0ULL;
     side->leaves = 1ULL;
     return file->reason == NULL;
 }
@@ -641,7 +704,9 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
                             unsigned long long pixel_bytes, unsigned char *out, unsigned long long capacity,
                             EngineError *error)
 {
+    // a grid's leaf comes back a tile at a time, through tiff_shard_tile
     if (!TIFF_CHECK((side != NULL) && (out != NULL) && (pixels != NULL) && (leaf < side->leaves) &&
+                        ((side->pixel_stored[leaf] & TIFF_STORED_GRID) == 0ULL) &&
                         (side->member_bytes[leaf] <= capacity),
                     side, error, ENGINE_ERROR_REQUEST))
     {

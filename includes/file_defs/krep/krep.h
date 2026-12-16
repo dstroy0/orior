@@ -137,8 +137,9 @@ extern "C"
         unsigned long long at; // where the part's bytes start in the file, on an index.
     } KrepShardPart;
 
-    // A shard begun at `path`: its head and format, with no part yet. 1, or 0 with the error set
-    int krep_shard_begun(const char *path, EngineError *error);
+    // A shard begun at `path`: its head, its format and its parent's format (KrepParent), with no part yet. 1, or
+    // 0 with the error set
+    int krep_shard_begun(const char *path, unsigned int parent, EngineError *error);
 
     // `part` after the parts before it, its start tag first: its kind and its bytes. 1, or 0 with the error set
     int krep_shard_appended(const char *path, const KrepShardPart *part, EngineError *error);
@@ -148,9 +149,9 @@ extern "C"
 
     // The parts of the shard at `path`, found from its head and its tags alone, each read by its place in the file. A
     // reader then holds one part at a time and never the whole shard. `*count` takes the count of parts, and `parts`
-    // takes up to `capacity` of them: NULL and 0 count them alone. The end tag must end the file. 1, or 0 with the
-    // error set
-    int krep_shard_indexed(const char *path, KrepShardPart *parts, unsigned long long capacity,
+    // takes up to `capacity` of them: NULL and 0 count them alone. `*parent` takes the parent's format where
+    // `parent` is not NULL. The end tag must end the file. 1, or 0 with the error set
+    int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *parts, unsigned long long capacity,
                            unsigned long long *count, EngineError *error);
 
     // the bytes of `part`, from krep_shard_indexed, read into `out`, which has room for its count. 1, or 0 with the
