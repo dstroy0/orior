@@ -80,7 +80,7 @@ static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, unsigned int
         const unsigned int length = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word,
                                                              .cap = REDDO2D_STATEMENT, .other = s_blanks);
         char name[REDDO2D_CHAIN_BYTES];
-        if (skeleton_name_set(name, (SkeletonWord){.text = word, .length = length}) != REDDO2D_READ)
+        if (statement_name_set(name, (StatementWord){.text = word, .length = length}) != REDDO2D_READ)
         {
             return REDDO2D_TEXT_LONG;
         }
@@ -284,13 +284,13 @@ static unsigned int skeleton_text_named(const Reddo2dSkeleton *skeleton, const u
 {
     if (text[1] != 0u)
     {
-        return skeleton_name_set(name, (SkeletonWord){.text = skeleton->text + text[0], .length = text[1]});
+        return statement_name_set(name, (StatementWord){.text = skeleton->text + text[0], .length = text[1]});
     }
     // the fallback is a short word of this file
-    return skeleton_name_set(
-        name, (SkeletonWord){.text = fallback,
-                             .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback,
-                                                                .cap = REDDO2D_CHAIN_BYTES)});
+    return statement_name_set(
+        name, (StatementWord){.text = fallback,
+                              .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback,
+                                                                 .cap = REDDO2D_CHAIN_BYTES)});
 }
 
 unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out)

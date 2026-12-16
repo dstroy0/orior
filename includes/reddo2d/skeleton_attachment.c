@@ -12,52 +12,52 @@
 #include "skeleton_internal.h"
 
 // the keys of each type of attachment, and of a shape
-static const SkeletonKey s_region_keys[] = {{"path", 0u, SKELETON_NAME, 0u},
-                                            {"x", REDDO2D_ATTACHMENT_X, SKELETON_NUMBER, 0u},
-                                            {"y", REDDO2D_ATTACHMENT_Y, SKELETON_NUMBER, 0u},
-                                            {"rotation", REDDO2D_ATTACHMENT_ROTATION, SKELETON_NUMBER, 0u},
-                                            {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, SKELETON_NUMBER, 0u},
-                                            {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, SKELETON_NUMBER, 0u},
-                                            {"width", REDDO2D_ATTACHMENT_WIDTH, SKELETON_NUMBER, 0u},
-                                            {"height", REDDO2D_ATTACHMENT_HEIGHT, SKELETON_NUMBER, 0u},
-                                            {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
-static const SkeletonKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, SKELETON_NUMBER, 0u},
-                                           {"y", REDDO2D_ATTACHMENT_Y, SKELETON_NUMBER, 0u},
-                                           {"rotation", REDDO2D_ATTACHMENT_ROTATION, SKELETON_NUMBER, 0u},
-                                           {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
-static const SkeletonKey s_clipping_keys[] = {{"end", 0u, SKELETON_NAME, 0u},
-                                              {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
-static const SkeletonKey s_mesh_keys[] = {{"path", 0u, SKELETON_NAME, 0u},
-                                          {"width", REDDO2D_ATTACHMENT_WIDTH, SKELETON_NUMBER, 0u},
-                                          {"height", REDDO2D_ATTACHMENT_HEIGHT, SKELETON_NUMBER, 0u},
-                                          {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u},
-                                          {"hull", REDDO2D_ATTACHMENT_HULL, SKELETON_NUMBER, 0u}};
-static const SkeletonKey s_linked_keys[] = {{"path", 0u, SKELETON_NAME, 0u},
-                                            {"parent", REDDO2D_LINKED_PARENT, SKELETON_TEXT, 0u},
-                                            {"skin", REDDO2D_LINKED_SKIN, SKELETON_TEXT, 0u},
-                                            {"timelines", REDDO2D_ATTACHMENT_TIMELINES, SKELETON_TRUTH, 0u},
-                                            {"width", REDDO2D_ATTACHMENT_WIDTH, SKELETON_NUMBER, 0u},
-                                            {"height", REDDO2D_ATTACHMENT_HEIGHT, SKELETON_NUMBER, 0u},
-                                            {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
-static const SkeletonKey s_path_keys[] = {{"closed", REDDO2D_ATTACHMENT_CLOSED, SKELETON_TRUTH, 0u},
-                                          {"constantSpeed", REDDO2D_ATTACHMENT_CONSTANT_SPEED, SKELETON_TRUTH, 0u},
-                                          {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
-static const SkeletonKey s_shape_keys[] = {{"color", 0u, SKELETON_COLOR, 0u}, {"stroke", 1u, SKELETON_NUMBER, 0u}};
+static const StatementKey s_region_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                             {"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
+                                             {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
+                                             {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                             {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
+                                             {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
+                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
+static const StatementKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, STATEMENT_NUMBER, 0u},
+                                            {"y", REDDO2D_ATTACHMENT_Y, STATEMENT_NUMBER, 0u},
+                                            {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                            {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
+static const StatementKey s_clipping_keys[] = {{"end", 0u, STATEMENT_NAME, 0u},
+                                               {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
+static const StatementKey s_mesh_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                           {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                           {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                           {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
+                                           {"hull", REDDO2D_ATTACHMENT_HULL, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_linked_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                             {"parent", REDDO2D_LINKED_PARENT, STATEMENT_TEXT, 0u},
+                                             {"skin", REDDO2D_LINKED_SKIN, STATEMENT_TEXT, 0u},
+                                             {"timelines", REDDO2D_ATTACHMENT_TIMELINES, STATEMENT_TRUTH, 0u},
+                                             {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
+                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
+                                             {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
+static const StatementKey s_path_keys[] = {{"closed", REDDO2D_ATTACHMENT_CLOSED, STATEMENT_TRUTH, 0u},
+                                           {"constantSpeed", REDDO2D_ATTACHMENT_CONSTANT_SPEED, STATEMENT_TRUTH, 0u},
+                                           {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
+static const StatementKey s_shape_keys[] = {{"color", 0u, STATEMENT_COLOR, 0u}, {"stroke", 1u, STATEMENT_NUMBER, 0u}};
 // the numbers of each kind of shape, in the order of the codes of the shapes
 static const unsigned int s_shape_numbers[] = {4u, 6u, 8u, 2u, 4u, 3u, 4u, 0u};
 
 // the keys of each type of attachment, in the order of the codes of the types, and whether the type takes a body
-static const SkeletonKey *const s_type_keys[] = {s_region_keys, NULL,          s_point_keys, s_clipping_keys,
-                                                 s_mesh_keys,   s_linked_keys, s_path_keys};
+static const StatementKey *const s_type_keys[] = {s_region_keys, NULL,          s_point_keys, s_clipping_keys,
+                                                  s_mesh_keys,   s_linked_keys, s_path_keys};
 static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 5u, 7u, 3u};
-static const SkeletonKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
+static const StatementKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
 
 // the most bones of one vertex of a mesh: a vertex with weights takes four words for each bone, in REDDO2D_WORDS
 #define SKELETON_VERTEX_BONES 7u
 
 // An attachment of the open skin, with its keys. The block becomes the body that can begin where the type takes one.
 // The answer is REDDO2D_READ, or a refusal
-unsigned int skeleton_attachment_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
     if (skeleton->count.attachments == skeleton->room.attachments)
@@ -66,9 +66,11 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const SkeletonWord *wo
     }
     Reddo2dAttachment *const attachment = &skeleton->attachments[skeleton->count.attachments];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = sizeof(*attachment));
-    unsigned int answer = skeleton_named(words, count, attachment->name);
+    unsigned int answer = statement_named(words, count, attachment->name);
     answer = ((answer == REDDO2D_READ) && (count < 3u)) ? REDDO2D_WORD_COUNT : answer;
-    answer = (answer == REDDO2D_READ) ? skeleton_code(words[2], SKELETON_WORDS_TYPE, &attachment->type) : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? statement_code(words[2], &g_skeleton_words[SKELETON_WORDS_TYPE], &attachment->type)
+                 : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -84,16 +86,16 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const SkeletonWord *wo
         (attachment->type == REDDO2D_ATTACHMENT_POINT) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
     read->block = bodiless ? SKELETON_SKIN : SKELETON_ATTACHMENT;
     const int box = attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX;
-    SkeletonRecord record =
-        skeleton_record(box ? s_box_keys : s_type_keys[attachment->type], box ? 1u : s_type_counts[attachment->type],
-                        attachment->value, &attachment->given);
+    StatementRecord record =
+        statement_record(box ? s_box_keys : s_type_keys[attachment->type], box ? 1u : s_type_counts[attachment->type],
+                         attachment->value, &attachment->given);
     record.name = attachment->path;
     record.text = attachment->text;
-    return skeleton_keys_read(read, words + 3u, count - 3u, &record);
+    return statement_keys_read(read->text, g_skeleton_words, words + 3u, count - 3u, &record);
 }
 
 // A shape of the region of the open attachment. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_shape_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count,
+static unsigned int skeleton_shape_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                         unsigned int kind)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
@@ -114,7 +116,7 @@ static unsigned int skeleton_shape_read(SkeletonRead *read, const SkeletonWord *
     for (unsigned int at = 0u; (kind != REDDO2D_SHAPE_PATH) && (at < numbers); at += 1u)
     {
         double value = 0.0;
-        if (skeleton_number(words[at + 1u], &value) != REDDO2D_READ)
+        if (statement_number(words[at + 1u], &value) != REDDO2D_READ)
         {
             return REDDO2D_NUMBER;
         }
@@ -125,8 +127,9 @@ static unsigned int skeleton_shape_read(SkeletonRead *read, const SkeletonWord *
     shape->data_length = (kind == REDDO2D_SHAPE_PATH) ? words[1].length : 0u;
     double value[2] = {0.0, 0.0};
     unsigned int given = 0u;
-    const SkeletonRecord record = skeleton_record(SKELETON_KEYS(s_shape_keys), value, &given);
-    const unsigned int answer = skeleton_keys_read(read, words + numbers + 1u, count - numbers - 1u, &record);
+    const StatementRecord record = statement_record(STATEMENT_KEYS(s_shape_keys), value, &given);
+    const unsigned int answer =
+        statement_keys_read(read->text, g_skeleton_words, words + numbers + 1u, count - numbers - 1u, &record);
     // a color is 32 bits, and a pen is a width of 0 or more
     shape->color = ((given & 1u) != 0u) ? (unsigned int)value[0] : shape->color;
     shape->stroke = (float)value[1];
@@ -163,7 +166,7 @@ static unsigned int skeleton_number_put(Reddo2dSkeleton *skeleton, double value,
 
 // The numbers of the words after the first put on the run from `*first` of `*put` numbers. The answer is REDDO2D_READ,
 // or a refusal
-static unsigned int skeleton_run_put(SkeletonRead *read, const SkeletonWord *words, unsigned int count,
+static unsigned int skeleton_run_put(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                      unsigned int *first, unsigned int *put)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
@@ -171,7 +174,7 @@ static unsigned int skeleton_run_put(SkeletonRead *read, const SkeletonWord *wor
     for (unsigned int at = 1u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         double value = 0.0;
-        answer = skeleton_number(words[at], &value);
+        answer = statement_number(words[at], &value);
         answer = (answer == REDDO2D_READ) ? skeleton_number_put(skeleton, value, put) : answer;
     }
     return answer;
@@ -179,7 +182,7 @@ static unsigned int skeleton_run_put(SkeletonRead *read, const SkeletonWord *wor
 
 // The vertices of a mesh with weights. Each vertex is the count of its bones, then the chain of each bone with x, y
 // and the weight. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_weights_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+static unsigned int skeleton_weights_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
     Reddo2dAttachment *const attachment = &skeleton->attachments[read->attachment];
@@ -191,7 +194,7 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const SkeletonWord
     while ((answer == REDDO2D_READ) && (at < count))
     {
         double bones = 0.0;
-        answer = skeleton_number(words[at], &bones);
+        answer = statement_number(words[at], &bones);
         if ((answer == REDDO2D_READ) &&
             ((bones < 1.0) || (bones > (double)SKELETON_VERTEX_BONES) || (bones != (double)(unsigned int)bones)))
         {
@@ -218,7 +221,7 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const SkeletonWord
             for (unsigned int value = 1u; (answer == REDDO2D_READ) && (value < 4u); value += 1u)
             {
                 double number = 0.0;
-                answer = skeleton_number(words[at + value], &number);
+                answer = statement_number(words[at + value], &number);
                 answer =
                     (answer == REDDO2D_READ) ? skeleton_number_put(skeleton, number, &attachment->numbers) : answer;
             }
@@ -233,28 +236,28 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const SkeletonWord
 // take `vertices` with weights or without. Each line of `vertices` has weights where its third word is no number, and
 // all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of
 // the body, or a refusal
-static unsigned int skeleton_mesh_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
     const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
-    if (mesh && skeleton_word_is(words[0], "uvs"))
+    if (mesh && statement_word_is(words[0], "uvs"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_uv, &attachment->uvs);
     }
-    if (mesh && skeleton_word_is(words[0], "triangles"))
+    if (mesh && statement_word_is(words[0], "triangles"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_triangle, &attachment->triangles);
     }
-    if ((!mesh) && skeleton_word_is(words[0], "lengths"))
+    if ((!mesh) && statement_word_is(words[0], "lengths"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_length, &attachment->lengths);
     }
-    if (!skeleton_word_is(words[0], "vertices"))
+    if (!statement_word_is(words[0], "vertices"))
     {
         return REDDO2D_NONE;
     }
     double probe = 0.0;
-    const unsigned int weighted = ((count >= 6u) && (skeleton_number(words[2], &probe) != REDDO2D_READ)) ? 1u : 0u;
+    const unsigned int weighted = ((count >= 6u) && (statement_number(words[2], &probe) != REDDO2D_READ)) ? 1u : 0u;
     if ((attachment->numbers != 0u) && (weighted != attachment->weighted))
     {
         return REDDO2D_UNKNOWN;
@@ -267,13 +270,14 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const SkeletonWord *w
 // A statement of the body of the open attachment. It is a shape of a region, a list of a mesh or a path, or a
 // `vertices` of a polygon. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a
 // refusal
-unsigned int skeleton_body_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
     const unsigned int type = attachment->type;
     unsigned int kind = 0u;
     unsigned int answer = REDDO2D_NONE;
-    if ((type == REDDO2D_ATTACHMENT_REGION) && (skeleton_code(words[0], SKELETON_WORDS_SHAPE, &kind) == REDDO2D_READ))
+    if ((type == REDDO2D_ATTACHMENT_REGION) &&
+        (statement_code(words[0], &g_skeleton_words[SKELETON_WORDS_SHAPE], &kind) == REDDO2D_READ))
     {
         answer = skeleton_shape_read(read, words, count, kind);
     }
@@ -281,7 +285,7 @@ unsigned int skeleton_body_read(SkeletonRead *read, const SkeletonWord *words, u
     {
         answer = skeleton_mesh_read(read, words, count);
     }
-    else if ((type != REDDO2D_ATTACHMENT_REGION) && skeleton_word_is(words[0], "vertices"))
+    else if ((type != REDDO2D_ATTACHMENT_REGION) && statement_word_is(words[0], "vertices"))
     {
         answer = skeleton_run_put(read, words, count, &attachment->first_number, &attachment->numbers);
     }

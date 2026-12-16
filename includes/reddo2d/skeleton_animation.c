@@ -111,19 +111,19 @@ static const unsigned int s_mix_first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX
 static const unsigned int s_mix_count[] = {5u, 6u, 3u, 1u};
 
 // the keys of an event key
-static const SkeletonKey s_event_keys[] = {{"int", REDDO2D_EVENT_INT, SKELETON_NUMBER, 0u},
-                                           {"float", REDDO2D_EVENT_FLOAT, SKELETON_NUMBER, 0u},
-                                           {"volume", REDDO2D_EVENT_VOLUME, SKELETON_NUMBER, 0u},
-                                           {"balance", REDDO2D_EVENT_BALANCE, SKELETON_NUMBER, 0u},
-                                           {"string", REDDO2D_EVENT_STRING, SKELETON_TEXT, 0u}};
+static const StatementKey s_event_keys[] = {{"int", REDDO2D_EVENT_INT, STATEMENT_NUMBER, 0u},
+                                            {"float", REDDO2D_EVENT_FLOAT, STATEMENT_NUMBER, 0u},
+                                            {"volume", REDDO2D_EVENT_VOLUME, STATEMENT_NUMBER, 0u},
+                                            {"balance", REDDO2D_EVENT_BALANCE, STATEMENT_NUMBER, 0u},
+                                            {"string", REDDO2D_EVENT_STRING, STATEMENT_TEXT, 0u}};
 
 // a word of the arguments of a chain as a word of a statement
-static SkeletonWord skeleton_argument(const Reddo2dChain *chain, unsigned int at)
+static StatementWord skeleton_argument(const Reddo2dChain *chain, unsigned int at)
 {
     // an argument is below REDDO2D_CHAIN_BYTES bytes
-    return (SkeletonWord){.text = chain->argument[at],
-                          .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain->argument[at],
-                                                             .cap = REDDO2D_CHAIN_BYTES)};
+    return (StatementWord){.text = chain->argument[at],
+                           .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = chain->argument[at],
+                                                              .cap = REDDO2D_CHAIN_BYTES)};
 }
 
 // A new key of the open animation at the open time, with its line. NULL where the table has no room
@@ -149,7 +149,7 @@ static Reddo2dKey *skeleton_key_put(SkeletonRead *read)
 }
 
 // A `time`, with its curve. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_time_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+static unsigned int skeleton_time_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     double time = 0.0;
     unsigned int curve = REDDO2D_CURVE_LINEAR;
@@ -157,11 +157,12 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const SkeletonWord *w
     {
         return REDDO2D_WORD_COUNT;
     }
-    unsigned int answer = skeleton_number(words[1], &time);
+    unsigned int answer = statement_number(words[1], &time);
     answer =
-        ((answer == REDDO2D_READ) && (count > 2u) && !skeleton_word_is(words[2], "curve")) ? REDDO2D_UNKNOWN : answer;
-    answer =
-        ((answer == REDDO2D_READ) && (count > 2u)) ? skeleton_code(words[3], SKELETON_WORDS_CURVE, &curve) : answer;
+        ((answer == REDDO2D_READ) && (count > 2u) && !statement_word_is(words[2], "curve")) ? REDDO2D_UNKNOWN : answer;
+    answer = ((answer == REDDO2D_READ) && (count > 2u))
+                 ? statement_code(words[3], &g_skeleton_words[SKELETON_WORDS_CURVE], &curve)
+                 : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -178,7 +179,7 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const SkeletonWord *w
     for (unsigned int at = 0u; (curve == REDDO2D_CURVE_BEZIER) && (at < 4u); at += 1u)
     {
         double value = 0.0;
-        if (skeleton_number(words[at + 4u], &value) != REDDO2D_READ)
+        if (statement_number(words[at + 4u], &value) != REDDO2D_READ)
         {
             return REDDO2D_NUMBER;
         }
@@ -197,11 +198,11 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const SkeletonWord *w
 }
 
 // A key of an event at the open time, with its keys. The answer is REDDO2D_READ, or a refusal
-static unsigned int skeleton_event_key(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
     char name[REDDO2D_CHAIN_BYTES];
-    unsigned int answer = (count < 2u) ? REDDO2D_WORD_COUNT : skeleton_name_set(name, words[1]);
+    unsigned int answer = (count < 2u) ? REDDO2D_WORD_COUNT : statement_name_set(name, words[1]);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -221,12 +222,12 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const SkeletonWord *w
     key->timeline = REDDO2D_TIMELINE_EVENT;
     const Reddo2dEvent *const event = &skeleton->events[REDDO2D_SKELETON_INDEX(place)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->value, .src = event->value, .bytes = sizeof(event->value));
-    const SkeletonRecord record = {.keys = s_event_keys,
-                                   .keys_count = (unsigned int)(sizeof(s_event_keys) / sizeof(s_event_keys[0])),
-                                   .value = key->value,
-                                   .given = &key->given,
-                                   .text = key->text};
-    answer = skeleton_keys_read(read, words + 2u, count - 2u, &record);
+    const StatementRecord record = {.keys = s_event_keys,
+                                    .keys_count = (unsigned int)(sizeof(s_event_keys) / sizeof(s_event_keys[0])),
+                                    .value = key->value,
+                                    .given = &key->given,
+                                    .text = key->text};
+    answer = statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record);
     return answer;
 }
 
@@ -247,10 +248,10 @@ static unsigned int skeleton_mixes_read(const Reddo2dSkeleton *skeleton, const R
         values[at] = constraint->value[first + at];
         // the bend, the compress and the stretch of an ik are truths
         const int truth = (constraint->kind == REDDO2D_CONSTRAINT_IK) && (at >= 2u);
-        const SkeletonWord word = skeleton_argument(chain, at);
+        const StatementWord word = skeleton_argument(chain, at);
         const unsigned int answer = (at >= chain->arguments) ? REDDO2D_READ
-                                    : truth                  ? skeleton_truth(word, &values[at])
-                                                             : skeleton_number(word, &values[at]);
+                                    : truth                  ? statement_truth(word, &values[at])
+                                                             : statement_number(word, &values[at]);
         if (answer != REDDO2D_READ)
         {
             return answer;
@@ -267,11 +268,11 @@ static unsigned int skeleton_deform_read(const SkeletonRead *read, const Reddo2d
     {
         return REDDO2D_WORD_COUNT;
     }
-    unsigned int answer = skeleton_name_set(key->name, skeleton_argument(chain, 0u));
+    unsigned int answer = statement_name_set(key->name, skeleton_argument(chain, 0u));
     if ((answer == REDDO2D_READ) && (chain->arguments == 3u))
     {
-        answer = skeleton_word_is(skeleton_argument(chain, 1u), "offset")
-                     ? skeleton_number(skeleton_argument(chain, 2u), &key->value[REDDO2D_DEFORM_OFFSET])
+        answer = statement_word_is(skeleton_argument(chain, 1u), "offset")
+                     ? statement_number(skeleton_argument(chain, 2u), &key->value[REDDO2D_DEFORM_OFFSET])
                      : REDDO2D_UNKNOWN;
     }
     const double offset = key->value[REDDO2D_DEFORM_OFFSET];
@@ -310,7 +311,7 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
         }
         return (chain->arguments > 1u)    ? REDDO2D_WORD_COUNT
                : (chain->arguments == 0u) ? REDDO2D_READ
-                                          : skeleton_name_set(key->name, skeleton_argument(chain, 0u));
+                                          : statement_name_set(key->name, skeleton_argument(chain, 0u));
     }
     if (chain->arguments != counts[rule->read])
     {
@@ -321,27 +322,27 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     switch (rule->read)
     {
     case SKELETON_INHERIT:
-        answer = skeleton_code(skeleton_argument(chain, 0u), SKELETON_WORDS_INHERIT, &code);
+        answer = statement_code(skeleton_argument(chain, 0u), &g_skeleton_words[SKELETON_WORDS_INHERIT], &code);
         key->value[0] = (double)code;
         return answer;
     case SKELETON_RGBA:
     case SKELETON_RGBA2:
-        answer = skeleton_color(skeleton_argument(chain, 0u), 8u, &key->value[0]);
+        answer = statement_color(skeleton_argument(chain, 0u), 8u, &key->value[0]);
         return ((answer == REDDO2D_READ) && (rule->read == SKELETON_RGBA2))
-                   ? skeleton_color(skeleton_argument(chain, 1u), 6u, &key->value[1])
+                   ? statement_color(skeleton_argument(chain, 1u), 6u, &key->value[1])
                    : answer;
     case SKELETON_RGB:
     case SKELETON_RGB2:
-        answer = skeleton_color(skeleton_argument(chain, 0u), 6u, &key->value[0]);
+        answer = statement_color(skeleton_argument(chain, 0u), 6u, &key->value[0]);
         return ((answer == REDDO2D_READ) && (rule->read == SKELETON_RGB2))
-                   ? skeleton_color(skeleton_argument(chain, 1u), 6u, &key->value[1])
+                   ? statement_color(skeleton_argument(chain, 1u), 6u, &key->value[1])
                    : answer;
     default:
         break;
     }
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < chain->arguments); at += 1u)
     {
-        answer = skeleton_number(skeleton_argument(chain, at), &key->value[at]);
+        answer = statement_number(skeleton_argument(chain, at), &key->value[at]);
     }
     if (answer != REDDO2D_READ)
     {
@@ -409,7 +410,7 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const char *line, uns
 
 // The offsets of a line of `vertices` added to the deform key of the line before. The answer is REDDO2D_READ, or a
 // refusal
-static unsigned int skeleton_offsets_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+static unsigned int skeleton_offsets_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dSkeleton *const skeleton = read->skeleton;
     if (read->deform == REDDO2D_NONE)
@@ -420,7 +421,7 @@ static unsigned int skeleton_offsets_read(SkeletonRead *read, const SkeletonWord
     for (unsigned int at = 1u; at < count; at += 1u)
     {
         double number = 0.0;
-        if (skeleton_number(words[at], &number) != REDDO2D_READ)
+        if (statement_number(words[at], &number) != REDDO2D_READ)
         {
             return REDDO2D_NUMBER;
         }
@@ -435,15 +436,15 @@ static unsigned int skeleton_offsets_read(SkeletonRead *read, const SkeletonWord
     return (count < 2u) ? REDDO2D_WORD_COUNT : REDDO2D_READ;
 }
 
-unsigned int skeleton_animation_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count,
+unsigned int skeleton_animation_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                      const char *line, unsigned int length)
 {
-    if (skeleton_word_is(words[0], "vertices"))
+    if (statement_word_is(words[0], "vertices"))
     {
         return skeleton_offsets_read(read, words, count);
     }
     read->deform = REDDO2D_NONE;
-    if (skeleton_word_is(words[0], "time"))
+    if (statement_word_is(words[0], "time"))
     {
         return skeleton_time_read(read, words, count);
     }
@@ -451,8 +452,8 @@ unsigned int skeleton_animation_read(SkeletonRead *read, const SkeletonWord *wor
     {
         return REDDO2D_NO_HEAD;
     }
-    return skeleton_word_is(words[0], "event") ? skeleton_event_key(read, words, count)
-                                               : skeleton_chain_key(read, line, length);
+    return statement_word_is(words[0], "event") ? skeleton_event_key(read, words, count)
+                                                : skeleton_chain_key(read, line, length);
 }
 
 int skeleton_timelines_sorted(void)

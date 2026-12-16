@@ -49,34 +49,34 @@ static unsigned int skeleton_room(unsigned int count, unsigned int bound)
 }
 
 // the counts of the records that one line with `count` words can begin, put on `counts`
-static void skeleton_line_counted(const SkeletonWord *words, unsigned int count, Reddo2dSkeletonCounts *counts)
+static void skeleton_line_counted(const StatementWord *words, unsigned int count, Reddo2dSkeletonCounts *counts)
 {
-    const SkeletonWord first = words[0];
-    const int path = skeleton_word_is(first, "path");
-    const int linked = path || skeleton_word_is(first, "ik") || skeleton_word_is(first, "transform") ||
-                       skeleton_word_is(first, "physics");
-    counts->bones += skeleton_word_is(first, "bone") ? 1u : 0u;
-    counts->slots += skeleton_word_is(first, "slot") ? 1u : 0u;
-    counts->skins += skeleton_word_is(first, "skin") ? 1u : 0u;
+    const StatementWord first = words[0];
+    const int path = statement_word_is(first, "path");
+    const int linked = path || statement_word_is(first, "ik") || statement_word_is(first, "transform") ||
+                       statement_word_is(first, "physics");
+    counts->bones += statement_word_is(first, "bone") ? 1u : 0u;
+    counts->slots += statement_word_is(first, "slot") ? 1u : 0u;
+    counts->skins += statement_word_is(first, "skin") ? 1u : 0u;
     counts->constraints += linked ? 1u : 0u;
     // a line of `vertices` names the bones of its weights, as links
-    const int vertices = skeleton_word_is(first, "vertices");
-    const int listed = vertices || skeleton_word_is(first, "uvs") || skeleton_word_is(first, "triangles") ||
-                       skeleton_word_is(first, "lengths");
-    counts->links += (linked || vertices || skeleton_word_is(first, "skin")) ? count : 0u;
-    counts->attachments += skeleton_word_is(first, "attachment") ? 1u : 0u;
+    const int vertices = statement_word_is(first, "vertices");
+    const int listed = vertices || statement_word_is(first, "uvs") || statement_word_is(first, "triangles") ||
+                       statement_word_is(first, "lengths");
+    counts->links += (linked || vertices || statement_word_is(first, "skin")) ? count : 0u;
+    counts->attachments += statement_word_is(first, "attachment") ? 1u : 0u;
     counts->numbers += listed ? count : 0u;
-    counts->events += skeleton_word_is(first, "event") ? 1u : 0u;
-    counts->animations += skeleton_word_is(first, "animation") ? 1u : 0u;
-    counts->tags += skeleton_word_is(first, "tag") ? 1u : 0u;
+    counts->events += statement_word_is(first, "event") ? 1u : 0u;
+    counts->animations += statement_word_is(first, "animation") ? 1u : 0u;
+    counts->tags += statement_word_is(first, "tag") ? 1u : 0u;
     // a key is an event of an animation, or a chain, which holds a dot
     const int chained =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = first.text, .cap = first.length, .byte = '.') != NULL;
-    counts->keys += (skeleton_word_is(first, "event") || chained) ? 1u : 0u;
+    counts->keys += (statement_word_is(first, "event") || chained) ? 1u : 0u;
     counts->shapes += path ? 1u : 0u;
     for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_shapes) / sizeof(s_shapes[0])); at += 1u)
     {
-        counts->shapes += skeleton_word_is(first, s_shapes[at]) ? 1u : 0u;
+        counts->shapes += statement_word_is(first, s_shapes[at]) ? 1u : 0u;
     }
 }
 
@@ -95,11 +95,11 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
     for (unsigned int at = 0u; at < args->length;)
     {
         const SkeletonLine line = skeleton_line(args->text, args->length, at);
-        SkeletonWord words[REDDO2D_WORDS];
+        StatementWord words[REDDO2D_WORDS];
         unsigned int count = 0u;
         // a line past its bound or its words gives no count, and the read refuses it
         if ((line.length != 0u) && (line.length < REDDO2D_STATEMENT) &&
-            (skeleton_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count != 0u))
+            (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count != 0u))
         {
             skeleton_line_counted(words, count, &counts);
         }
@@ -196,7 +196,7 @@ static unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigne
     while ((answer == REDDO2D_READ) && (at < to))
     {
         const SkeletonLine line = skeleton_line(text, to, at);
-        SkeletonWord words[REDDO2D_WORDS];
+        StatementWord words[REDDO2D_WORDS];
         unsigned int count = 0u;
         read->line += 1u;
         at = line.next;
@@ -205,7 +205,7 @@ static unsigned int skeleton_walked(SkeletonRead *read, unsigned int at, unsigne
             continue;
         }
         answer = (line.length >= REDDO2D_STATEMENT) ? REDDO2D_TEXT_LONG
-                                                    : skeleton_words_split(line.text, line.length, words, &count);
+                                                    : statement_words_split(line.text, line.length, words, &count);
         if ((answer != REDDO2D_READ) || (words[0].text[0] == ';'))
         {
             continue;
@@ -468,10 +468,10 @@ unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     Reddo2dAttachment key;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
-    if (skeleton_name_set(
-            key.name, (SkeletonWord){.text = args->name,
-                                     .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
-                                                                        .cap = REDDO2D_CHAIN_BYTES)}) != REDDO2D_READ)
+    if (statement_name_set(
+            key.name, (StatementWord){.text = args->name,
+                                      .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
+                                                                         .cap = REDDO2D_CHAIN_BYTES)}) != REDDO2D_READ)
     {
         return REDDO2D_NONE;
     }
