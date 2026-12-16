@@ -7,9 +7,13 @@
 // A bone holds its local values, which the setup and the keys put. The world copies them to the applied values, and
 // its matrix comes from those. A constraint changes the applied values, and the bones under it take their matrices
 // again. The pose holds no cell: its tables are at the bounds of a skeleton (pose.c, pose_animation.c,
-// pose_constraint.c)
+// pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c).
+//
+// A physics constraint keeps its state from one pose to the next in a Reddo2dPhysics, apart from the pose. A track
+// entry plays one animation from its start, and steps the pose and its physics by the time since the step before
 #ifndef REDDO2D_POSE_H
 #define REDDO2D_POSE_H
+#include "../physics/physics.h"
 #include "skeleton.h"
 
 typedef struct Reddo2dPoseCfg Reddo2dPoseCfg;
@@ -53,6 +57,53 @@ typedef struct
     float deform_share;
 } Reddo2dPoseSlot;
 
+// The modes of the physics of a world, the words of Physics of Spine. With `none`, a physics constraint moves nothing.
+// With `reset`, each physics constraint comes to rest, then takes an update. With `update`, its springs step by the
+// time since the update before. With `pose`, its bone takes the offsets of the last update, and no spring steps
+#define REDDO2D_PHYSICS_NONE 0u
+#define REDDO2D_PHYSICS_RESET 1u
+#define REDDO2D_PHYSICS_UPDATE 2u
+#define REDDO2D_PHYSICS_POSE 3u
+
+// The state of one physics constraint from one update to the next, as PhysicsConstraint of Spine keeps it. It holds
+// its clock and its springs of x, y, turn and scale. Then come the place of its bone at the update before, its place
+// after that update, and the tip of the bone after it. Last are the time of the update before, and whether the next
+// update starts from rest
+typedef struct
+{
+    PhysicsClock clock;
+    PhysicsSpring x;
+    PhysicsSpring y;
+    PhysicsSpring rotate;
+    PhysicsSpring scale;
+    float ux;
+    float uy;
+    float cx;
+    float cy;
+    float tx;
+    float ty;
+    double last_time;
+    unsigned int reset;
+} Reddo2dPhysicsConstraint;
+
+// the state of each physics constraint of a skeleton, in the order of the table of constraints
+typedef struct
+{
+    Reddo2dPhysicsConstraint constraints[REDDO2D_CONSTRAINTS];
+} Reddo2dPhysics;
+
+// A track entry, as AnimationState of Spine plays one animation. It holds the animation and the time of the
+// animation where the play starts. Then come the time since the start and the time of the animation at the step
+// before. Last is whether the play loops: a loop goes from the start to the end, then from 0 back to the start
+typedef struct
+{
+    unsigned int animation;
+    double start;
+    double track_time;
+    double last;
+    unsigned int loop;
+} Reddo2dTrackEntry;
+
 // A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. It holds the place of the root, its
 // bones and its `slot` records, and the draw order as the `slot` at each place. Then come the values of each
 // constraint, in the row of Reddo2dConstraint, which the keys of a mix change. Last come the constraints in the order
@@ -68,6 +119,9 @@ typedef struct
     unsigned int order[REDDO2D_SLOTS];
     float constraint[REDDO2D_CONSTRAINTS][REDDO2D_CONSTRAINT_VALUES];
     unsigned int constraints[REDDO2D_CONSTRAINTS];
+    Reddo2dPhysics *physics;
+    unsigned int physics_mode;
+    double time;
 } Reddo2dPose;
 
 // The setup pose of `skeleton_read` in the skin `skin` put on `pose`, at the place `x`, `y`. A `slot` finds its
@@ -76,7 +130,9 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args);
 // The keys of the animation `animation` at the time `time` in seconds put on `pose`. A timeline before its first key
 // leaves the pose as it is. A time past the last key holds the last key
 void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
-// The matrix of each bone of `pose`, and then the constraints of its skeleton in their order
+// The matrix of each bone of `pose`, and then the constraints of its skeleton in their order. A physics constraint
+// takes its state from `physics`, by the mode `physics_mode` at the time `time` in seconds. With no `physics`, a
+// physics constraint moves nothing
 void reddo2d_pose_world(const Reddo2dPoseCfg *args);
 // The value of the curve of the key `key_read` at `percent`, from 0 to 1 of the step to the next key
 float reddo2d_pose_curved(const Reddo2dPoseCfg *args);
@@ -100,6 +156,12 @@ struct Reddo2dPoseCfg
     unsigned int slot;
     float *positions_out;
     unsigned int room;
+    Reddo2dPhysics *physics;
+    unsigned int physics_mode;
+    Reddo2dTrackEntry *track;
+    double start;
+    unsigned int start_given;
+    unsigned int loop;
 };
 
 typedef struct
@@ -117,6 +179,27 @@ EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .world = reddo2d_pose_world,
     .curved = reddo2d_pose_curved,
     .vertices = reddo2d_pose_vertices,
+};
+
+// The play of the animation `animation` of `skeleton_read` begun on `track`, with `loop`. The play starts at
+// `start` where `start_given` is 1, else at the start of the animation in the file. Each physics constraint of
+// `physics` comes to rest
+void reddo2d_track_begun(const Reddo2dPoseCfg *args);
+// The play of `track` moved to the time `time` in seconds since its start. A time below the time of the step
+// before takes that time, as the time of a play only grows. Then `pose` takes the setup pose `pose_read`, the keys of
+// the animation at its time, and the world, with the physics of `physics` in the mode `update`. A reset key that the
+// step passes brings its constraint to rest. The answer is the time of the animation
+double reddo2d_track_stepped(const Reddo2dPoseCfg *args);
+
+typedef struct
+{
+    void (*begun)(const Reddo2dPoseCfg *args);
+    double (*stepped)(const Reddo2dPoseCfg *args);
+} Reddo2dTrackNs;
+EMBED_TABLE_LAYOUT(Reddo2dTrackNs, begun, stepped);
+EMBED_TABLE_STORAGE Reddo2dTrackNs reddo2d_track EMBED_UNUSED = {
+    .begun = reddo2d_track_begun,
+    .stepped = reddo2d_track_stepped,
 };
 
 #endif

@@ -440,6 +440,9 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
         read.line = animation->line;
         answer = skeleton_walked(&read, animation->from, animation->to);
         line = read.line;
+        // a start past the last key is a refusal at the head of the animation
+        line = ((answer == REDDO2D_READ) && (animation->start > animation->duration)) ? animation->line : line;
+        answer = ((answer == REDDO2D_READ) && (animation->start > animation->duration)) ? REDDO2D_RANGE : answer;
     }
     answer = (answer == REDDO2D_READ) ? skeleton_keys_sorted(skeleton, args->owner, &line) : answer;
     answer = (answer == REDDO2D_READ) ? skeleton_deforms_resolved(skeleton, &line) : answer;

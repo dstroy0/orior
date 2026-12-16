@@ -265,13 +265,17 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const SkeletonWor
         }
         Reddo2dAnimation *const animation = &skeleton->animations[skeleton->count.animations];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = animation, .val = 0, .bytes = sizeof(*animation));
-        const unsigned int answer = skeleton_named(words, count, animation->name);
+        unsigned int answer = skeleton_named(words, count, animation->name);
         animation->line = read->line;
         animation->from = next;
         read->animation = skeleton->count.animations;
         read->block = SKELETON_ANIMATION;
+        const int started = (count == 4u) && skeleton_word_is(words[2], "start");
+        answer = ((answer == REDDO2D_READ) && (count != 2u) && !started) ? REDDO2D_WORD_COUNT : answer;
+        answer = ((answer == REDDO2D_READ) && started) ? skeleton_number(words[3], &animation->start) : answer;
+        answer = ((answer == REDDO2D_READ) && (animation->start < 0.0)) ? REDDO2D_RANGE : answer;
         skeleton->count.animations += (answer == REDDO2D_READ) ? 1u : 0u;
-        return ((answer == REDDO2D_READ) && (count != 2u)) ? REDDO2D_WORD_COUNT : answer;
+        return answer;
     }
     if (skeleton->count.tags == skeleton->room.tags)
     {

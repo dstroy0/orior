@@ -21,7 +21,7 @@ CHECKS="${ORIOR_CHECKS:-$HERE}"
 CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
-VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/reddo2d")
+VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/physics" "$TOP/includes/reddo2d")
 CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too

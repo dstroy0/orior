@@ -69,6 +69,9 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
     pose->skin = args->skin;
     pose->x = args->x;
     pose->y = args->y;
+    pose->physics = NULL;
+    pose->physics_mode = REDDO2D_PHYSICS_NONE;
+    pose->time = 0.0;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         const double *const value = skeleton->bones[at].value;
@@ -279,6 +282,9 @@ void reddo2d_pose_world(const Reddo2dPoseCfg *args)
 {
     Reddo2dPose *const pose = args->pose;
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    pose->physics = args->physics;
+    pose->physics_mode = (args->physics == NULL) ? REDDO2D_PHYSICS_NONE : args->physics_mode;
+    pose->time = args->time;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         pose->bones[at].applied = pose->bones[at].local;

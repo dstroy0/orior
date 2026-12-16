@@ -148,8 +148,9 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     return bake;
 }
 
-// The frames of each animation drawn in turn, at the time of each step of the fps. The answer is REDDO2D_READ, or the
-// refusal of a frame
+// The frames of each animation drawn in turn, one step of the fps apart, from the start of the animation. The physics
+// comes to rest at the start, and a loop goes from the end back to 0. The answer is REDDO2D_READ, or the refusal of a
+// frame
 static unsigned int bake_animations_drawn(Bake *bake)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
@@ -158,6 +159,8 @@ static unsigned int bake_animations_drawn(Bake *bake)
          animation += 1u)
     {
         const unsigned int frames = bake_animation_frames(skeleton, animation);
+        EMBED_CALL(reddo2d_track.begun, Reddo2dPoseCfg, .skeleton_read = skeleton, .track = &bake->track,
+                   .animation = animation, .loop = 1u, .physics = &bake->physics);
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
         {
             answer = bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps);

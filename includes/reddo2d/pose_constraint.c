@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_constraint.c: the constraints of a pose. An ik constraint and a transform constraint follow IkConstraint and
 // TransformConstraint of the runtimes of Spine, with a skeleton at a scale of 1. A path constraint goes to
-// pose_path.c. A physics constraint takes the pose of the frame before, and a pose of one time has none. Thus it moves
-// no bone
+// pose_path.c, and a physics constraint goes to pose_physics.c
 #include "pose_internal.h"
 
 // the least length and the least determinant that the ik divides by
@@ -380,6 +379,11 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsi
     if (constraint->kind == REDDO2D_CONSTRAINT_PATH)
     {
         pose_path_applied(pose, constraint_at, moved);
+        return;
+    }
+    if (constraint->kind == REDDO2D_CONSTRAINT_PHYSICS)
+    {
+        pose_physics_applied(pose, constraint_at, moved);
         return;
     }
     if ((constraint->kind != REDDO2D_CONSTRAINT_IK) && (constraint->kind != REDDO2D_CONSTRAINT_TRANSFORM))

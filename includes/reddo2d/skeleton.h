@@ -334,14 +334,15 @@ typedef struct
     unsigned int line;
 } Reddo2dEvent;
 
-// An animation: its name, its keys in the table of keys, the time of its last key, and its line. Then the bytes of its
-// block in the text, from the line after its head to its `end`, and the line of its `end`
+// An animation: its name, its keys in the table of keys, the time of its last key, its start, and its line. Then the
+// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int first_key;
     unsigned int keys;
     double duration;
+    double start;
     unsigned int line;
     unsigned int from;
     unsigned int to;

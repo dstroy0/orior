@@ -5,8 +5,8 @@
 // its box. The page holds the pixels of each frame at its region. A clip keeps the part of the square inside its
 // polygon, and the color of a `slot` tints the square.
 //
-// Two frames of the same pixels share one place on the page. A budget and an image that no art has each refuse the
-// bake
+// Two frames of the same pixels share one place on the page. A square on a bone that gravity pulls falls from frame to
+// frame, from the start of its animation. A budget and an image that no art has each refuse the bake
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/bake.h"
 #include "../../../../../includes/reddo2d/svg_file.h"
@@ -92,6 +92,29 @@ static const char s_held[] = "skeleton held\n"
                              "time 1\n"
                              "root.translate(px 0 0)\n"
                              "end\n";
+
+// the square of `s_held` on a bone that gravity pulls down, in an animation of four frames that starts at its second
+// frame
+static const char s_fallen[] = "skeleton fallen\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 4\n"
+                               "bone root\n"
+                               "bone root.body\n"
+                               "slot root.body.look attachment square\n"
+                               "physics root.fall bone root.body y 1 gravity 2 damping 0.9\n"
+                               "skin default\n"
+                               "attachment root.body.look.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "end\n"
+                               "animation hold start 0.25\n"
+                               "time 0\n"
+                               "root.translate(px 0 0)\n"
+                               "time 1\n"
+                               "root.translate(px 0 0)\n"
+                               "end\n";
 
 // a region whose image no art has
 static const char s_lost[] = "skeleton lost\n"
@@ -249,6 +272,16 @@ static void held_checked(void)
     cli_check((s_page_width == 8u) && (s_page_height == 8u), "the page holds the pixels of the two frames once");
 }
 
+static void fallen_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_fallen) == REDDO2D_READ, "the skeleton of the fallen square reads");
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the fallen square bakes");
+    cli_check((s_atlas.regions_count == 4u) && (s_regions[0].offset_y == 4) && (s_regions[1].offset_y != 4) &&
+                  (s_regions[3].offset_y != s_regions[1].offset_y),
+              "the square rests at the start of its animation, then gravity pulls it from frame to frame");
+}
+
 static void lost_checked(void)
 {
     unsigned int refused = 0u;
@@ -305,6 +338,7 @@ int program_main(int word_count, char **words)
     square_checked();
     clip_checked();
     held_checked();
+    fallen_checked();
     lost_checked();
     art_checked();
     part_checked();

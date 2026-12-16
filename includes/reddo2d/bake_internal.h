@@ -142,6 +142,8 @@ typedef struct
     BakeRegion *regions;
     Reddo2dPose setup;
     Reddo2dPose pose;
+    Reddo2dPhysics physics;
+    Reddo2dTrackEntry track;
     GuiRaster frame;
     GuiRaster layer;
     float *cover;
@@ -190,8 +192,9 @@ unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned 
 unsigned int bake_meshes_made(Bake *bake);
 // the cells of the meshes given back
 void bake_meshes_ended(Bake *bake);
-// The frame `index` of the animation `animation` at `time` in seconds drawn, trimmed, and put on the text of the
-// pixels (bake_frame.c). The answer is REDDO2D_READ, or a refusal of a paint or of the text
+// The frame `index` of the animation `animation` drawn, trimmed, and put on the text of the pixels (bake_frame.c).
+// The track of the bake steps to the time `time` in seconds since its start, with its physics. The answer is
+// REDDO2D_READ, or a refusal of a paint or of the text
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
 // The frames packed on pages, each page given to the caller, and the atlas made (bake_pack.c). The answer is
 // REDDO2D_READ, REDDO2D_TABLE_FULL past REDDO2D_PAGES, REDDO2D_TEXT_LONG, or REDDO2D_NO_CELL

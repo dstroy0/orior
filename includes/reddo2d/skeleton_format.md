@@ -203,6 +203,11 @@ the constraint in the order of the pose, and `skin`, a truth. `bones` takes the 
 `positionMode` is `fixed` or `percent`. `spacingMode` is `length`, `fixed`, `percent` or `proportional`. `rotateMode` is
 `tangent`, `chain` or `chainScale`. A value that a constraint leaves out takes the value that Spine gives it.
 
+A physics constraint gives its bone springs, as Spine gives them. `x` and `y` follow the moves of the bone, `rotate`
+and `shearX` follow the turn of its tip, and `scaleX` follows the stretch of its tip. Each is a weight from 0 to 1,
+and a weight of 0 has no spring. The springs step `fps` times each second. The state of the springs lasts from one
+frame to the next, and it comes to rest at the start of each play.
+
 ## Events
 
 `event <name>` at the top, and the keys `int`, `float`, `string`, `audio`, `volume` and `balance`, declares an event.
@@ -211,6 +216,10 @@ the constraint in the order of the pose, and `skin`, a truth. `bones` takes the 
 
 An animation block begins with `animation` and its name, and ends with `end`. A `time` statement gives the time in
 seconds of the keys after it. A time comes after the time before it.
+
+`animation <name> start <seconds>` gives the time where a play of the animation starts, 0 where it is absent. The
+physics comes to rest there. The bake and the preview start there, then go to the end and from 0 back to the start.
+A play in a game can give a start of its own. A start past the last key is a refusal.
 
 `time <seconds> curve <curve>` gives the curve from each key at that time to the next key of its timeline. The curve
 is `linear`, `stepped`, or `bezier cx1 cy1 cx2 cy2`. The four numbers of a bezier go from 0 to 1 across the time and

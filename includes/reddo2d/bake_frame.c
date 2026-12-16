@@ -318,11 +318,8 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
 
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
 {
-    const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = &bake->setup, .bytes = sizeof(Reddo2dPose));
-    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->pose,
-               .animation = animation, .time = time);
-    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->pose);
+    (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
+                     .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
     BakeFrame *const frame = &bake->frames[bake->frames_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
     frame->animation = animation;

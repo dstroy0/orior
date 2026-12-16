@@ -3,7 +3,7 @@
 // pose_internal.h: what the sources of the pose share. That is the matrix of one bone from its applied values, as
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose alone
-// include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c)
+// include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../arith/arith.h"
@@ -62,5 +62,11 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint, unsigne
 // The path constraint `constraint` of the skeleton of the pose applied, where its target `slot` shows a path. Each bone
 // that it moves takes a 1 in `moved` (pose_path.c)
 void pose_path_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The physics constraint `constraint` of the skeleton of the pose applied, by the physics and the mode of the pose. Its
+// bone takes a 1 in `moved` (pose_physics.c)
+void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The state `state` of a physics constraint brought to rest at the time `time`, as PhysicsConstraint.reset of Spine
+// gives it. The next update takes the place of the bone as its rest
+void pose_physics_reset(Reddo2dPhysicsConstraint *state, double time);
 
 #endif
