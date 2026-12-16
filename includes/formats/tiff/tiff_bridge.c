@@ -8,10 +8,10 @@
 // the holes follows, and then each chunk's part in the order of the read.
 //
 // A part is the count of the chunk's samples, its samples outside the image, the count of its other bytes, and those
-// bytes. For an uncompressed chunk
-// they are the bytes past its samples. For a lossless JPEG chunk they are the recipe of its stream (ljpeg.h). For a
-// Deflate chunk they are the level, memLevel, window bits and strategy under which zlib 1.3.1 writes its stream
-// (deflate.h)
+// bytes. Samples outside the image follow a form byte, as they sit or as runs of one value (tiff_padding_put). For an
+// uncompressed chunk the other bytes are the bytes past its samples. For a lossless JPEG chunk they are the recipe of
+// its stream (ljpeg.h). For a Deflate chunk they are the level, memLevel, window bits and strategy under which
+// zlib 1.3.1 writes its stream (deflate.h)
 #include "../../codecs/zip/zip.h"
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -105,41 +105,138 @@ static int tiff_part_number(TiffFile *file, TiffScratch *scratch, unsigned long 
     return tiff_part_put(file, scratch, bytes, tiff_number_put(bytes, value));
 }
 
-// The samples of the chunk outside the image: the columns past `columns` of each of its first `rows` rows, then
-// every sample past those rows. Where `in` is NULL they go from the chunk to the part. Otherwise they come from `in`
-// into the chunk, and the call gives the bytes it took
-static unsigned long long tiff_padding(TiffFile *file, const TiffPage *page, TiffScratch *scratch,
-                                       unsigned long long samples, unsigned long long rows,
-                                       unsigned long long columns, const unsigned char *in)
+// The forms of a part's padding: its samples as they sit, or runs of one value. A writer most often fills the samples
+// outside the image with one value, and runs then take a few bytes in place of every sample
+#define TIFF_PADDING_SAMPLES 0u
+#define TIFF_PADDING_RUNS 1u
+
+// The place in the chunk of padding sample `index`. The padding is the columns past `columns` of each of the chunk's
+// first `rows` rows, then every sample past those rows
+static unsigned long long tiff_padding_place(const TiffPage *page, unsigned long long rows, unsigned long long columns,
+                                             unsigned long long index)
+{
+    const unsigned long long beside = page->chunk_width - columns;
+    const unsigned long long beside_all = rows * beside;
+    const unsigned long long sample = (index < beside_all)
+                                          ? ((index / beside) * page->chunk_width) + columns + (index % beside)
+                                          : (rows * page->chunk_width) + (index - beside_all);
+    return sample * page->element_bytes;
+}
+
+static int tiff_sample_same(const unsigned char *left, const unsigned char *right, unsigned long long element_bytes)
+{
+    for (unsigned long long byte = 0ULL; byte < element_bytes; byte += 1ULL)
+    {
+        if (left[byte] != right[byte])
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// The bytes of the chunk's `count` padding samples as runs, each a LEB128 length and then the sample. Where `put` is
+// 1 the runs also go to the part
+static unsigned long long tiff_padding_runs(TiffFile *file, const TiffPage *page, TiffScratch *scratch,
+                                            unsigned long long rows, unsigned long long columns,
+                                            unsigned long long count, unsigned int put)
 {
     const unsigned long long element_bytes = page->element_bytes;
-    const unsigned long long row_bytes = page->chunk_width * element_bytes;
-    const unsigned long long beside = (page->chunk_width - columns) * element_bytes;
-    unsigned long long taken = 0ULL;
-    for (unsigned long long row = 0ULL; (beside > 0ULL) && (row < rows); row += 1ULL)
+    unsigned char length[TIFF_NUMBER_BYTES];
+    unsigned long long bytes = 0ULL;
+    unsigned long long first = 0ULL;
+    while (first < count)
     {
-        unsigned char *const at = scratch->chunk + (row * row_bytes) + (columns * element_bytes);
-        if (in == NULL)
+        const unsigned char *const value = scratch->chunk + tiff_padding_place(page, rows, columns, first);
+        unsigned long long run = 1ULL;
+        while (((first + run) < count) &&
+               tiff_sample_same(value, scratch->chunk + tiff_padding_place(page, rows, columns, first + run),
+                                element_bytes))
         {
-            tiff_part_put(file, scratch, at, beside);
+            run += 1ULL;
         }
-        else
+        const unsigned long long length_bytes = tiff_number_put(length, run);
+        if (put != 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at, .src = in + taken, .bytes = (size_t)beside);
+            tiff_part_put(file, scratch, length, length_bytes);
+            tiff_part_put(file, scratch, value, element_bytes);
         }
-        taken += beside;
+        bytes += length_bytes + element_bytes;
+        first += run;
     }
-    const unsigned long long below = (samples * element_bytes) - (rows * row_bytes);
-    if (in == NULL)
+    return bytes;
+}
+
+// The chunk's samples outside the image into its part: a form, then the samples as they sit or as runs, whichever is
+// fewer bytes. A chunk with no padding puts nothing
+static void tiff_padding_put(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long samples,
+                             unsigned long long rows, unsigned long long columns)
+{
+    const unsigned long long count = samples - (rows * columns);
+    if (count == 0ULL)
     {
-        tiff_part_put(file, scratch, scratch->chunk + (rows * row_bytes), below);
+        return;
     }
-    else if (below > 0ULL)
+    const unsigned long long element_bytes = page->element_bytes;
+    if (tiff_padding_runs(file, page, scratch, rows, columns, count, 0u) < (count * element_bytes))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch->chunk + (rows * row_bytes), .src = in + taken,
-                   .bytes = (size_t)below);
+        const unsigned char form = TIFF_PADDING_RUNS;
+        tiff_part_put(file, scratch, &form, 1ULL);
+        (void)tiff_padding_runs(file, page, scratch, rows, columns, count, 1u);
+        return;
     }
-    return taken + below;
+    const unsigned char form = TIFF_PADDING_SAMPLES;
+    tiff_part_put(file, scratch, &form, 1ULL);
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
+    {
+        tiff_part_put(file, scratch, scratch->chunk + tiff_padding_place(page, rows, columns, index), element_bytes);
+    }
+}
+
+// The padding of a part at `*at` in `in`, which ends at `end`, and `*at` past it. Where `chunk` is not NULL the
+// samples go to their places in it. A walk that takes the parts out of their order passes NULL to step over them
+static int tiff_padding_get(TiffFile *file, const TiffPage *page, unsigned char *chunk, const unsigned char *in,
+                            unsigned long long end, unsigned long long *at, unsigned long long samples,
+                            unsigned long long rows, unsigned long long columns)
+{
+    const unsigned long long count = samples - (rows * columns);
+    const unsigned long long element_bytes = page->element_bytes;
+    if (count == 0ULL)
+    {
+        return file->reason == NULL;
+    }
+    if (*at >= end)
+    {
+        return tiff_fail(file, "the side bytes end inside a chunk's part");
+    }
+    const unsigned int form = in[*at];
+    *at += 1ULL;
+    if ((form != TIFF_PADDING_SAMPLES) && (form != TIFF_PADDING_RUNS))
+    {
+        return tiff_fail(file, "a chunk's part holds its padding in no form the bridge knows");
+    }
+    unsigned long long index = 0ULL;
+    while (index < count)
+    {
+        unsigned long long run = 1ULL;
+        if ((form == TIFF_PADDING_RUNS) &&
+            (!tiff_number_get(in, end, at, &run) || (run == 0ULL) || (run > (count - index))))
+        {
+            return tiff_fail(file, "a chunk's part holds a run of padding that its chunk cannot hold");
+        }
+        if (element_bytes > (end - *at))
+        {
+            return tiff_fail(file, "the side bytes end inside a chunk's part");
+        }
+        for (unsigned long long step = 0ULL; (chunk != NULL) && (step < run); step += 1ULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chunk + tiff_padding_place(page, rows, columns, index + step),
+                       .src = in + *at, .bytes = (size_t)element_bytes);
+        }
+        *at += element_bytes;
+        index += run;
+    }
+    return file->reason == NULL;
 }
 
 // The bits past the samples in the last byte of a packed row: TIFF leaves them to the writer
@@ -419,7 +516,7 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     hole->held_before = 0ULL;
     scratch->hole_count += 1ULL;
     tiff_part_number(file, scratch, samples);
-    tiff_padding(file, page, scratch, samples, rows, columns, NULL);
+    tiff_padding_put(file, page, scratch, samples, rows, columns);
     if ((page->compression == 1ULL) && (page->bits < 16ULL) && (page->bits > 8ULL))
     {
         return tiff_packed_record(file, page, scratch, offset, bytes, samples);
@@ -503,14 +600,8 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     {
         return tiff_fail(file, "a chunk's part holds a count of samples that its chunk cannot hold");
     }
-    const unsigned long long padding =
-        (samples * element_bytes) - (rows * columns * element_bytes);
-    if (padding > (end - scratch->parts_in_at))
-    {
-        return tiff_fail(file, "the side bytes end inside a chunk's part");
-    }
-    scratch->parts_in_at += tiff_padding(file, page, scratch, samples, rows, columns, in + scratch->parts_in_at);
-    if (!tiff_number_get(in, end, &scratch->parts_in_at, &extra) || (extra > (end - scratch->parts_in_at)))
+    if (!tiff_padding_get(file, page, scratch->chunk, in, end, &scratch->parts_in_at, samples, rows, columns) ||
+        !tiff_number_get(in, end, &scratch->parts_in_at, &extra) || (extra > (end - scratch->parts_in_at)))
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }
@@ -604,7 +695,6 @@ static unsigned long long tiff_hole_table(const TiffHole *holes, unsigned long l
 int tiff_part_skipped(TiffFile *file, const TiffPage *page, const unsigned char *in, unsigned long long end,
                       unsigned long long *at, unsigned long long rows, unsigned long long columns)
 {
-    const unsigned long long element_bytes = page->element_bytes;
     unsigned long long samples = 0ULL;
     unsigned long long extra = 0ULL;
     if ((file->reason != NULL) || !tiff_number_get(in, end, at, &samples) ||
@@ -612,14 +702,9 @@ int tiff_part_skipped(TiffFile *file, const TiffPage *page, const unsigned char 
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }
-    // the samples outside the image, as tiff_padding lays them, then the count of the other bytes and the bytes
-    const unsigned long long padding = (samples - (rows * columns)) * element_bytes;
-    if (padding > (end - *at))
-    {
-        return tiff_fail(file, "the side bytes end inside a chunk's part");
-    }
-    *at += padding;
-    if (!tiff_number_get(in, end, at, &extra) || (extra > (end - *at)))
+    // the samples outside the image, as tiff_padding_put lays them, then the count of the other bytes and the bytes
+    if (!tiff_padding_get(file, page, NULL, in, end, at, samples, rows, columns) ||
+        !tiff_number_get(in, end, at, &extra) || (extra > (end - *at)))
     {
         return tiff_fail(file, "the side bytes end inside a chunk's part");
     }

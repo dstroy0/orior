@@ -256,9 +256,11 @@ writes each row of a tile at its place in the file (`fits_shard_tile`, `platform
 CRC-32 for each row piece and folds them in file order (`zip_crc32_combined`). The whole file must then match the
 CRC-32 that the ingest recorded. Neither side holds more than one tile and its band of rows.
 
-The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
-the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. For a
-Deflate chunk they are the four settings under which zlib 1.3.1 writes its stream (`deflate_zlib_encode`).
+The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds
+the chunk's samples outside the image and the bytes that its samples do not give. A writer most often fills the
+samples outside the image with one value. The part then holds them as runs, where the runs take fewer bytes. For a
+lossless JPEG chunk the other bytes are the recipe of its stream. For a Deflate chunk they are the four settings under
+which zlib 1.3.1 writes its stream (`deflate_zlib_encode`).
 
 The read finds a Deflate chunk's settings by a search that the stream's header narrows, and writes every chunk again
 to check it. Uncompressed, lossless JPEG and Deflate chunks thus come back from their samples. A TIFF of LZW, PackBits

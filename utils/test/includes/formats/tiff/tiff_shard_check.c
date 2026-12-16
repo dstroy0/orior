@@ -54,7 +54,12 @@ static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u},
                                     {"deflate_tiles", 8ULL, 1u, 0u},
                                     {"deflate_strips_32946", 6ULL, 1u, 0u},
                                     {"deflate_stack", 8ULL, 1u, 0u},
-                                    {"deflate_stored", 6ULL, 3u, 0u}};
+                                    {"deflate_stored", 6ULL, 3u, 0u},
+                                    {"tiles16_pad_zero", 8ULL, 1u, 0u},
+                                    {"tiles16_pad_edge_be", 8ULL, 1u, 0u},
+                                    {"packed12_tiles_pad_edge", 8ULL, 1u, 0u},
+                                    {"ljpeg_tiles_pad_zero", 8ULL, 1u, 0u},
+                                    {"deflate_tiles_pad_zero", 8ULL, 1u, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_file_bytes;

@@ -5,6 +5,7 @@
 // writes it again with tiff_member_write.
 //
 // The cases cover strips and tiles, edge tiles whose samples past the image the file keeps, and both byte orders.
+// Those samples come as a new value each, as zero throughout, and as the nearest sample of the image.
 // They also cover Predictor 2, strips with bytes past their samples, and packed samples of 12 bits with spare row
 // bits of 1. Lossless JPEG chunks come in one and two components, and in a DNG 1.0 file with a difference of 32768
 // (DNG 1.7.1.0, Compatibility Issue 2).
@@ -59,6 +60,9 @@ typedef struct
     // The writer of a Deflate chunk's stream. 0: zlib's defaults. 1: zlib settings that change from chunk to chunk.
     // 2: two stored blocks, which zlib 1.3.1 never writes for so few bytes
     unsigned int stream;
+    // The samples of a chunk outside the image. 0: a new value each. 1: zero throughout. 2: the nearest sample of the
+    // image, as a writer that repeats the edge gives
+    unsigned int pad;
 } CheckCase;
 
 static unsigned int check_compression(const CheckCase *one, unsigned int page)
@@ -67,30 +71,35 @@ static unsigned int check_compression(const CheckCase *one, unsigned int page)
 }
 
 static const CheckCase s_cases[] = {
-    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u, 0u},
-    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 0u},
-    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u},
-    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u, 0u},
-    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u, 0u},
-    {"deflate_tiles", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u},
-    {"deflate_strips_32946", 0u, 8u, 32946u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
-    {"deflate_stack", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 1u},
-    {"deflate_stored", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 2u}};
+    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 0u, 0u},
+    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u},
+    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u, 0u, 0u},
+    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u, 0u, 0u},
+    {"deflate_tiles", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u, 0u},
+    {"deflate_strips_32946", 0u, 8u, 32946u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
+    {"deflate_stack", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 1u, 0u},
+    {"deflate_stored", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 2u, 0u},
+    {"tiles16_pad_zero", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u},
+    {"tiles16_pad_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 2u},
+    {"packed12_tiles_pad_edge", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 2u},
+    {"ljpeg_tiles_pad_zero", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u},
+    {"deflate_tiles_pad_zero", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u, 1u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_at;
@@ -140,9 +149,20 @@ static unsigned int check_sample(const CheckCase *one, unsigned int page, unsign
     return (unsigned int)(spread & mask);
 }
 
-// a sample of a chunk outside the image, which only the file holds
-static unsigned int check_padding(const CheckCase *one, unsigned int index)
+// The sample at (x, y) of a chunk outside the image, which only the file holds. `index` counts such samples in the
+// chunk
+static unsigned int check_padding(const CheckCase *one, unsigned int page, unsigned int x, unsigned int y,
+                                  unsigned int index)
 {
+    if (one->pad == 1u)
+    {
+        return 0u;
+    }
+    if (one->pad == 2u)
+    {
+        return check_sample(one, page, (x < one->width) ? x : (one->width - 1u),
+                            (y < one->height) ? y : (one->height - 1u));
+    }
     return (0x1234u + (index * 291u)) & ((1u << one->bits) - 1u);
 }
 
@@ -330,7 +350,8 @@ static unsigned long long put_chunk(const CheckCase *one, unsigned int page, uns
             const unsigned int x = left + column;
             const unsigned int y = top + row;
             const unsigned int inside = (x < one->width) && (y < one->height);
-            samples[(row * chunk_width) + column] = inside ? check_sample(one, page, x, y) : check_padding(one, padding);
+            samples[(row * chunk_width) + column] =
+                inside ? check_sample(one, page, x, y) : check_padding(one, page, x, y, padding);
             padding += inside ? 0u : 1u;
         }
     }
