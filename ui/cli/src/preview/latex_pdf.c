@@ -17,6 +17,7 @@
 #include "../editor/archive.h"
 #include "../editor/document.h"
 #include "../messages/messages.h"
+#include "endian/endian.h"
 
 // The mark of a glyph that the text uses, in the high bit. The low bits hold the first character that maps to it
 #define PDF_USED 0x80000000u
@@ -71,28 +72,6 @@ static unsigned int pdf_u16(const Font *font, unsigned long long at)
 static unsigned int pdf_u32(const Font *font, unsigned long long at)
 {
     return (pdf_u16(font, at) << 16u) | pdf_u16(font, at + 2ULL);
-}
-
-// the 32 bits of `bytes`, high byte first
-static unsigned int pdf_bytes32(const unsigned char *bytes)
-{
-    return ((unsigned int)bytes[0] << 24u) | ((unsigned int)bytes[1] << 16u) | ((unsigned int)bytes[2] << 8u) |
-           (unsigned int)bytes[3];
-}
-
-// `value` written into the 2 bytes at `bytes`, high byte first
-static void pdf_put16(unsigned char *bytes, unsigned int value)
-{
-    // each byte is 8 bits of the value
-    bytes[0] = (unsigned char)((value >> 8u) & 0xffu);
-    bytes[1] = (unsigned char)(value & 0xffu);
-}
-
-// `value` written into the 4 bytes at `bytes`, high byte first
-static void pdf_put32(unsigned char *bytes, unsigned int value)
-{
-    pdf_put16(bytes, value >> 16u);
-    pdf_put16(bytes + 2, value & 0xffffu);
 }
 
 // `length` up to the next multiple of 4
@@ -225,7 +204,8 @@ static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char 
         // a zlib header for deflate in a window of 32 KiB, with no dictionary
         packed[0] = 0x78u;
         packed[1] = 0x01u;
-        pdf_put32(packed + 2ULL + deflated, pdf_adler(data, size));
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = packed + 2ULL + deflated, .val = pdf_adler(data, size),
+                         .width = MMGR_ENDIAN_32);
         mmgr_line_decimal(out, deflated + 6ULL, 1u);
         mmgr_line_put(out, " /Filter /FlateDecode");
     }
@@ -285,7 +265,8 @@ static int pdf_table(const Font *font, const char *tag, unsigned long long *at_o
 {
     const unsigned long long directory = pdf_directory(font);
     const unsigned int tables = pdf_u16(font, directory + 4ULL);
-    const unsigned int sought = pdf_bytes32((const unsigned char *)tag);
+    const unsigned int sought = (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg,
+                                                         .src = (const unsigned char *)tag, .width = MMGR_ENDIAN_32);
     for (unsigned int at = 0u; at < tables; at += 1u)
     {
         const unsigned long long record = directory + 12ULL + (16ULL * at);
@@ -379,7 +360,7 @@ static unsigned int pdf_sum(const unsigned char *bytes, unsigned long long lengt
     unsigned int sum = 0u;
     for (unsigned long long at = 0ULL; at < length; at += 4ULL)
     {
-        sum += pdf_bytes32(bytes + at);
+        sum += (unsigned int)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = bytes + at, .width = MMGR_ENDIAN_32);
     }
     return sum;
 }
@@ -434,11 +415,12 @@ static unsigned long long pdf_subset(const Font *font, const unsigned int *marks
         search *= 2u;
         selector += 1u;
     }
-    pdf_put32(cell, 0x00010000u);
-    pdf_put16(cell + 4, tables);
-    pdf_put16(cell + 6, search * 16u);
-    pdf_put16(cell + 8, selector);
-    pdf_put16(cell + 10, (tables - search) * 16u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell, .val = 0x00010000u, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + 4, .val = tables, .width = MMGR_ENDIAN_16);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + 6, .val = search * 16u, .width = MMGR_ENDIAN_16);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + 8, .val = selector, .width = MMGR_ENDIAN_16);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + 10, .val = (tables - search) * 16u,
+                     .width = MMGR_ENDIAN_16);
     for (unsigned int kept = 0u; kept < PDF_KEPT; kept += 1u)
     {
         if (has[kept] && (kept != PDF_GLYF) && (kept != PDF_LOCA))
@@ -447,13 +429,16 @@ static unsigned long long pdf_subset(const Font *font, const unsigned int *marks
         }
     }
     // head: the sum of the file comes last, and loca takes its long form
-    pdf_put32(cell + place[PDF_HEAD] + 8, 0u);
-    pdf_put16(cell + place[PDF_HEAD] + 50, 1u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + place[PDF_HEAD] + 8, .val = 0u,
+                     .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + place[PDF_HEAD] + 50, .val = 1u,
+                     .width = MMGR_ENDIAN_16);
     unsigned long long outlines = 0ULL;
     for (unsigned int glyph = 0u; glyph < font->glyphs; glyph += 1u)
     {
         // each outline's place in glyf is below the 32 bits of a file's size
-        pdf_put32(cell + place[PDF_LOCA] + (4ULL * glyph), (unsigned int)outlines);
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + place[PDF_LOCA] + (4ULL * glyph),
+                         .val = (unsigned int)outlines, .width = MMGR_ENDIAN_32);
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
         if (((marks[glyph] & PDF_USED) != 0u) && EMBED_CALL(font_glyph_table.glyph_range, FontGlyphCfg, .font = font,
@@ -465,7 +450,8 @@ static unsigned long long pdf_subset(const Font *font, const unsigned int *marks
         }
     }
     // the last place in loca is below the 32 bits of a file's size
-    pdf_put32(cell + place[PDF_LOCA] + (4ULL * font->glyphs), (unsigned int)outlines);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + place[PDF_LOCA] + (4ULL * font->glyphs),
+                     .val = (unsigned int)outlines, .width = MMGR_ENDIAN_32);
     unsigned long long entry = 12ULL;
     for (unsigned int kept = 0u; kept < PDF_KEPT; kept += 1u)
     {
@@ -474,13 +460,17 @@ static unsigned long long pdf_subset(const Font *font, const unsigned int *marks
             continue;
         }
         memor.cpy(&(MemoriaCfg){.dst = cell + entry, .src = s_kept[kept], .bytes = 4u});
-        pdf_put32(cell + entry + 4, pdf_sum(cell + place[kept], size[kept]));
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + entry + 4,
+                         .val = pdf_sum(cell + place[kept], size[kept]), .width = MMGR_ENDIAN_32);
         // a table's place and size are below the 32 bits of a file's size
-        pdf_put32(cell + entry + 8, (unsigned int)place[kept]);
-        pdf_put32(cell + entry + 12, (unsigned int)size[kept]);
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + entry + 8, .val = (unsigned int)place[kept],
+                         .width = MMGR_ENDIAN_32);
+        (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + entry + 12, .val = (unsigned int)size[kept],
+                         .width = MMGR_ENDIAN_32);
         entry += 16ULL;
     }
-    pdf_put32(cell + place[PDF_HEAD] + 8, 0xb1b0afbau - pdf_sum(cell, total));
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = cell + place[PDF_HEAD] + 8,
+                     .val = 0xb1b0afbau - pdf_sum(cell, total), .width = MMGR_ENDIAN_32);
     return total;
 }
 
