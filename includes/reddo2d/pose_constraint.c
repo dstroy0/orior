@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_constraint.c: the constraints of a pose. An ik constraint and a transform constraint follow IkConstraint and
-// TransformConstraint of the runtimes of Spine, with a skeleton at a scale of 1. A path constraint takes a path
-// attachment, and the format has none. Thus it moves no bone. A physics constraint takes the pose of the frame
-// before, and a pose of one time has none. Thus it moves no bone
+// TransformConstraint of the runtimes of Spine, with a skeleton at a scale of 1. A path constraint goes to
+// pose_path.c. A physics constraint takes the pose of the frame before, and a pose of one time has none. Thus it moves
+// no bone
 #include "pose_internal.h"
 
 // the least length and the least determinant that the ik divides by
@@ -377,6 +377,11 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsi
     const Reddo2dConstraint *const constraint = &skeleton->constraints[constraint_at];
     const float *const values = pose->constraint[constraint_at];
     const unsigned int *const links = &skeleton->links[constraint->first_link];
+    if (constraint->kind == REDDO2D_CONSTRAINT_PATH)
+    {
+        pose_path_applied(pose, constraint_at, moved);
+        return;
+    }
     if ((constraint->kind != REDDO2D_CONSTRAINT_IK) && (constraint->kind != REDDO2D_CONSTRAINT_TRANSFORM))
     {
         return;

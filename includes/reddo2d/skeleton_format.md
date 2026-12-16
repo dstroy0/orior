@@ -77,6 +77,7 @@ name.
 | animations | 1024 |
 | keys of all the timelines | 65536 |
 | shapes of all the attachments | 16384 |
+| vertices of a path | 768 |
 
 ## The head
 
@@ -138,6 +139,7 @@ The statements of its body follow it on their own lines. An attachment with a bo
 | `clipping` | `end`, `color` | `vertices` |
 | `mesh` | `path`, `width`, `height`, `color`, `hull` | `uvs`, `triangles`, `vertices` |
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
+| `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
 
 `path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
@@ -163,6 +165,14 @@ vertices of the edge of the mesh, from 0 to the count of its vertices.
 A linked mesh draws its own image on the vertices and the triangles of its parent mesh. `parent` is the name of the
 parent mesh, in the same `slot`. `skin` is the skin of the parent mesh, `default` where it is absent. With
 `timelines true`, the default, the linked mesh takes the deform keys of its parent.
+
+A path is a chain of cubic curves that a path constraint moves its bones along, as Spine gives one. It draws nothing.
+Its `vertices` are three for each knot: the handle before the knot, the knot, and the handle after it. They take
+weights as the vertices of a mesh take them. A path has two knots at least.
+
+`closed true` joins the last knot to the first. With `constantSpeed true`, the default, the constraint measures the
+curves in the world. Else `lengths` gives the length from the start of the path to the end of each curve, one for each
+knot.
 
 A shape draws with its color, `color <rrggbbaa>`, and fills. With `stroke <width>`, a shape draws its edge with a
 round pen of that width.

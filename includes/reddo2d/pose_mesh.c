@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pose_mesh.c: the world places of the vertices of a mesh, as VertexAttachment.computeWorldVertices of the
+// pose_mesh.c: the world places of the vertices of a mesh or a path, as VertexAttachment.computeWorldVertices of the
 // runtimes of Spine gives them. A vertex with no weights goes through the matrix of the bone of its `slot`. A vertex
 // with weights is the sum of its place through the matrix of each of its bones, by the weight of the bone.
 //
@@ -41,8 +41,8 @@ static float pose_deform_at(const PoseDeform *deform, unsigned int place)
                : (from + ((pose_offset(deform->skeleton, deform->next, place) - from) * deform->share));
 }
 
-// The mesh of the `slot` `slot` of the pose: its own attachment, or the parent of a linked mesh. The answer is NULL
-// where the attachment is no mesh
+// The mesh or the path of the `slot` `slot` of the pose: its own attachment, or the parent of a linked mesh. The answer
+// is NULL where the attachment is neither
 static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned int slot)
 {
     const unsigned int at = pose->slots[slot].attachment;
@@ -55,7 +55,8 @@ static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned i
     {
         return &pose->skeleton->attachments[attachment->parent];
     }
-    return (attachment->type == REDDO2D_ATTACHMENT_MESH) ? attachment : NULL;
+    const int vertexed = (attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_PATH);
+    return vertexed ? attachment : NULL;
 }
 
 unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args)

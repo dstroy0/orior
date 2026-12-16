@@ -136,6 +136,7 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_CLIPPING 3u
 #define REDDO2D_ATTACHMENT_MESH 4u
 #define REDDO2D_ATTACHMENT_LINKEDMESH 5u
+#define REDDO2D_ATTACHMENT_PATH 6u
 #define REDDO2D_ATTACHMENT_X 0u
 #define REDDO2D_ATTACHMENT_Y 1u
 #define REDDO2D_ATTACHMENT_ROTATION 2u
@@ -146,7 +147,12 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_COLOR 7u
 #define REDDO2D_ATTACHMENT_HULL 8u
 #define REDDO2D_ATTACHMENT_TIMELINES 9u
-#define REDDO2D_ATTACHMENT_VALUES 10u
+#define REDDO2D_ATTACHMENT_CLOSED 10u
+#define REDDO2D_ATTACHMENT_CONSTANT_SPEED 11u
+#define REDDO2D_ATTACHMENT_VALUES 12u
+
+// the most vertices of a path: three for each of 256 knots
+#define REDDO2D_PATH_VERTICES 768u
 
 // the texts of a linked mesh: the name of its parent, and the name of the skin of its parent
 #define REDDO2D_LINKED_PARENT 0u
@@ -295,6 +301,8 @@ typedef struct
     unsigned int triangles;
     unsigned int first_link;
     unsigned int links;
+    unsigned int first_length;
+    unsigned int lengths;
     unsigned int vertices;
     unsigned int weighted;
     unsigned int parent;

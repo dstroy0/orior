@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_attachment.c: the attachments of a skin of a skeleton, and their bodies. An attachment takes the keys of
 // its type. A region can take shapes, and a polygon takes `vertices`. A mesh takes `uvs`, `triangles` and `vertices`,
-// as the JSON format of Spine gives them. The `slot` of an attachment stays in its chain until the sort of the names,
-// and skeleton_resolve.c finds it.
+// and a path takes `lengths` and `vertices`, as the JSON format of Spine gives them. The `slot` of an attachment stays
+// in its chain until the sort of the names, and skeleton_resolve.c finds it.
 //
 // Each list of a body is one run of the table of numbers. More lines of a list add to its run, and a list that another
 // run comes between is a refusal. A vertex of a mesh with weights names each of its bones by its chain. The table of
@@ -39,14 +39,17 @@ static const SkeletonKey s_linked_keys[] = {{"path", 0u, SKELETON_NAME, 0u},
                                             {"width", REDDO2D_ATTACHMENT_WIDTH, SKELETON_NUMBER, 0u},
                                             {"height", REDDO2D_ATTACHMENT_HEIGHT, SKELETON_NUMBER, 0u},
                                             {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
+static const SkeletonKey s_path_keys[] = {{"closed", REDDO2D_ATTACHMENT_CLOSED, SKELETON_TRUTH, 0u},
+                                          {"constantSpeed", REDDO2D_ATTACHMENT_CONSTANT_SPEED, SKELETON_TRUTH, 0u},
+                                          {"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
 static const SkeletonKey s_shape_keys[] = {{"color", 0u, SKELETON_COLOR, 0u}, {"stroke", 1u, SKELETON_NUMBER, 0u}};
 // the numbers of each kind of shape, in the order of the codes of the shapes
 static const unsigned int s_shape_numbers[] = {4u, 6u, 8u, 2u, 4u, 3u, 4u, 0u};
 
 // the keys of each type of attachment, in the order of the codes of the types, and whether the type takes a body
-static const SkeletonKey *const s_type_keys[] = {s_region_keys,   NULL,        s_point_keys,
-                                                 s_clipping_keys, s_mesh_keys, s_linked_keys};
-static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 5u, 7u};
+static const SkeletonKey *const s_type_keys[] = {s_region_keys, NULL,          s_point_keys, s_clipping_keys,
+                                                 s_mesh_keys,   s_linked_keys, s_path_keys};
+static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 5u, 7u, 3u};
 static const SkeletonKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, SKELETON_COLOR, 0u}};
 
 // the most bones of one vertex of a mesh: a vertex with weights takes four words for each bone, in REDDO2D_WORDS
@@ -226,19 +229,25 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const SkeletonWord
     return answer;
 }
 
-// A statement of the body of a mesh: `uvs`, `triangles`, or `vertices` with weights or without. Each line of
-// `vertices` has weights where its third word is no number, and all the lines of one mesh agree. The answer is
-// REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a refusal
+// A statement of the body of a mesh or a path. A mesh takes `uvs` and `triangles`, and a path takes `lengths`. Both
+// take `vertices` with weights or without. Each line of `vertices` has weights where its third word is no number, and
+// all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of
+// the body, or a refusal
 static unsigned int skeleton_mesh_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
-    if (skeleton_word_is(words[0], "uvs"))
+    const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
+    if (mesh && skeleton_word_is(words[0], "uvs"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_uv, &attachment->uvs);
     }
-    if (skeleton_word_is(words[0], "triangles"))
+    if (mesh && skeleton_word_is(words[0], "triangles"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_triangle, &attachment->triangles);
+    }
+    if ((!mesh) && skeleton_word_is(words[0], "lengths"))
+    {
+        return skeleton_run_put(read, words, count, &attachment->first_length, &attachment->lengths);
     }
     if (!skeleton_word_is(words[0], "vertices"))
     {
@@ -255,8 +264,9 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const SkeletonWord *w
                             : skeleton_run_put(read, words, count, &attachment->first_number, &attachment->numbers);
 }
 
-// A statement of the body of the open attachment: a shape of a region, a list of a mesh, or a `vertices` of a polygon.
-// The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a refusal
+// A statement of the body of the open attachment. It is a shape of a region, a list of a mesh or a path, or a
+// `vertices` of a polygon. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a
+// refusal
 unsigned int skeleton_body_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
@@ -267,7 +277,7 @@ unsigned int skeleton_body_read(SkeletonRead *read, const SkeletonWord *words, u
     {
         answer = skeleton_shape_read(read, words, count, kind);
     }
-    else if (type == REDDO2D_ATTACHMENT_MESH)
+    else if ((type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_PATH))
     {
         answer = skeleton_mesh_read(read, words, count);
     }

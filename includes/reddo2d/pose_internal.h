@@ -3,7 +3,7 @@
 // pose_internal.h: what the sources of the pose share. That is the matrix of one bone from its applied values, as
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose alone
-// include this (pose.c, pose_animation.c, pose_constraint.c)
+// include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../arith/arith.h"
@@ -59,5 +59,8 @@ void pose_bone_applied(Reddo2dPose *pose, unsigned int bone);
 // The constraint `constraint` of the skeleton of the pose applied. Each bone that it moves takes a 1 in `moved`, which
 // holds one byte for each bone
 void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The path constraint `constraint` of the skeleton of the pose applied, where its target `slot` shows a path. Each bone
+// that it moves takes a 1 in `moved` (pose_path.c)
+void pose_path_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
 
 #endif

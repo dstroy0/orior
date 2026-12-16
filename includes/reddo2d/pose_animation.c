@@ -116,7 +116,7 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsig
 }
 
 // Whether the deform key `key` moves the attachment of `slot`, as DeformTimeline of Spine finds it. The attachment is
-// the mesh of the name of the key, or a linked mesh that takes the deform keys of that mesh
+// the mesh or the path of the name of the key. Else it is a linked mesh that takes the deform keys of that mesh
 static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
 {
     if (slot->attachment == REDDO2D_NONE)
@@ -127,7 +127,7 @@ static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, c
     const int linked =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0);
     attachment = linked ? &pose->skeleton->attachments[attachment->parent] : attachment;
-    return (attachment->type == REDDO2D_ATTACHMENT_MESH) &&
+    return ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_PATH)) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
                       .cap = REDDO2D_CHAIN_BYTES);
 }

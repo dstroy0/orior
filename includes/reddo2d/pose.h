@@ -80,9 +80,9 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
 void reddo2d_pose_world(const Reddo2dPoseCfg *args);
 // The value of the curve of the key `key_read` at `percent`, from 0 to 1 of the step to the next key
 float reddo2d_pose_curved(const Reddo2dPoseCfg *args);
-// The world places of the vertices of the mesh of the `slot` `slot` of `pose_read`, after the world. Each vertex
-// puts x and y into `positions_out`, which has room for `room` numbers. A linked mesh takes the vertices of its parent.
-// The answer is the count of the vertices, or 0 where the attachment is no mesh or the room is too small
+// The world places of the vertices of the mesh or the path of the `slot` `slot` of `pose_read`, after the world. Each
+// vertex puts x and y into `positions_out`, which has room for `room` numbers. A linked mesh takes the vertices of its
+// parent. The answer is the count of the vertices, or 0 where the attachment is neither or the room is too small
 unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args);
 
 struct Reddo2dPoseCfg

@@ -156,9 +156,9 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out
 // `parent` in the same `slot` and in the skin `skin`, `default` where it names none. The answer is REDDO2D_READ, or a
 // refusal at the line in `line_out` (skeleton_resolve.c)
 unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
-// Each deform key checked against its mesh: the mesh of its name in its `slot`, in the first skin that has one. Its
-// offsets lie inside the values of the vertices of the mesh. The answer is REDDO2D_READ, or a refusal at the line in
-// `line_out` (skeleton_resolve.c)
+// Each deform key checked against its mesh or its path: the attachment of its name in its `slot`, in the first skin
+// that has one. Its offsets lie inside the values of the vertices of the attachment. The answer is REDDO2D_READ, or a
+// refusal at the line in `line_out` (skeleton_resolve.c)
 unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out);
 
 #endif

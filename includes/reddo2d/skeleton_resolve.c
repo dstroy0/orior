@@ -14,8 +14,8 @@ static const char s_blanks[] = " \t\r\n";
 // the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
 static const double s_bone[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
 static const double s_slot[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
-static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0,         1.0, 1.0,
-                                                               0.0, 0.0, 0xffffffffu, 0.0, 1.0};
+static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0,         0.0, 1.0, 1.0, 0.0,
+                                                               0.0, 0xffffffffu, 0.0, 1.0, 0.0, 1.0};
 
 // The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
 // mix of x after this, as Spine gives it
@@ -199,8 +199,31 @@ static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
 }
 
+// The vertices of a path checked, and the bones of its weights found. A path is three vertices for each knot: the
+// handle before the knot, the knot, and the handle after it. It has two knots at least, and REDDO2D_PATH_VERTICES at
+// most. It gives a length for each knot, or none where its speed is constant. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
+{
+    if (attachment->weighted == 0u)
+    {
+        attachment->vertices = ((attachment->numbers % 2u) == 0u) ? (attachment->numbers / 2u) : 0u;
+    }
+    const unsigned int knots = attachment->vertices / 3u;
+    const int constant = attachment->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0;
+    if ((attachment->vertices < 6u) || ((attachment->vertices % 3u) != 0u) ||
+        ((attachment->lengths != knots) && ((attachment->lengths != 0u) || !constant)))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (attachment->vertices > REDDO2D_PATH_VERTICES)
+    {
+        return REDDO2D_RANGE;
+    }
+    return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
+}
+
 // Each attachment with its `slot`, its name in the `slot`, its image, the end of a clip, and the values that it leaves
-// out. A mesh has its lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
+// out. A mesh and a path have their lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
 static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
 {
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
@@ -244,7 +267,8 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
                        .bytes = REDDO2D_CHAIN_BYTES);
         }
         skeleton_values_filled(attachment->value, attachment->given, s_attachment, REDDO2D_ATTACHMENT_VALUES);
-        const unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
+        unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
+        answer = (attachment->type == REDDO2D_ATTACHMENT_PATH) ? skeleton_path_resolved(skeleton, attachment) : answer;
         if (answer != REDDO2D_READ)
         {
             return answer;
@@ -286,7 +310,8 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
                                .name = key->name, .skin = skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
         }
         const unsigned int type = (found == REDDO2D_NONE) ? REDDO2D_NONE : skeleton->attachments[found].type;
-        if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH))
+        if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH) &&
+            (type != REDDO2D_ATTACHMENT_PATH))
         {
             return REDDO2D_NAME_UNKNOWN;
         }
