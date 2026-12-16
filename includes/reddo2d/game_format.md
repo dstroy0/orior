@@ -88,8 +88,25 @@ The instance comes at the top left of the object, and a tile object has its plac
 A move to another room ends each instance of the room with no destroy event, as GameMaker ends the instances of a
 room that does not persist. Then the objects of the next room come with their create events.
 
-A sprite is `<atlas>.<region>`: the region of that name in the atlas. A sprite of a skeleton is the name of one of its
-animations, and its frames are the index of each region of the animation.
+A sprite is `<atlas>.<region>`: the regions of that name in the atlas, a frame for each, in the order of their
+index. The bake of a skeleton names each region `<skeleton>.<animation>`. Thus a sprite of a skeleton is
+`<atlas>.<skeleton>.<animation>`. It is the same sprite where the game takes the `.atlas` that the bake writes.
+
+The origin of a frame is the pivot of its region. A region with no pivot has its origin at the top left of its
+frame before the trim. The `duration` of the first region gives the time of each frame, and a sprite with none
+moves a frame each step. A region that turns does not draw, and the game stops at its start.
+
+## The draw
+
+The layers of a map below its first object layer draw under the instances, and the layers after it draw in front
+of them. A layer of tiles draws the tiles in the view alone. Its parallax moves it by that share of the moves of the
+view, and its opacity and its offset apply. A tile can flip across and down, and a tile that turns across its
+diagonal does not draw, and the game stops at its start. A tileset needs an image of its own.
+
+The instances draw in the order of their depth, the greatest depth first. A negative `image_xscale` or
+`image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. Each frame of the window
+draws the instances and the view between their places before the step and after it, so that the motion is smooth
+at any speed of the monitor.
 
 ## Objects
 

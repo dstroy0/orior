@@ -1,0 +1,117 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// scene.h: what a game draws, and the draw of a world through the compositor. The make of a scene reads the atlases
+// and the maps of a game once. It gives the sprites that the world takes and the frame of each. It also gives the
+// images that the compositor holds, each once, with the path of its file. Then each draw records the room and the
+// instances of the world into the layers of a surface.
+//
+// A sprite is `<atlas>.<region>`, and its frames are the regions of that name in the order of their index. A frame
+// has its origin at the pivot of its region. A region with no pivot has its origin at the top left of its frame before
+// the trim. The mask of a sprite is the box of its first frame, else the pixels of that frame.
+//
+// The layers of a map below its first object layer go under the instances. The image layers before its first tile
+// layer go on the far layer, and the rest go on the near layer. Each layer after the first object layer goes in front
+// of the instances. A map with no object layer has each of its layers under the instances (scene.c, scene_draw.c)
+#ifndef REDDO2D_SCENE_H
+#define REDDO2D_SCENE_H
+#include "../compositor/compositor.h"
+#include "atlas.h"
+#include "world.h"
+
+typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
+
+// the sprites of a scene at most, and the images that the compositor holds for it
+#define REDDO2D_SPRITES 4096u
+#define REDDO2D_SCENE_IMAGES GUI_COMPOSITOR_IMAGES
+
+// What an image of a scene is: a page of an atlas, the image of a tileset, or the image of an image layer
+#define REDDO2D_SCENE_PAGE 0u
+#define REDDO2D_SCENE_TILESET 1u
+#define REDDO2D_SCENE_LAYER 2u
+
+// A frame of a sprite as the draw takes it: the image of its page, and its rectangle on the page. Then the top left of
+// its pixels from the origin of the sprite, in pixels
+typedef struct
+{
+    unsigned int image;
+    unsigned int source_x;
+    unsigned int source_y;
+    unsigned int width;
+    unsigned int height;
+    embed_i32 left;
+    embed_i32 top;
+} Reddo2dSceneFrame;
+
+// An image of a scene. It holds what it is, then the atlas or the map of the game of its first use. Then it holds the
+// page, the tileset or the layer of that use. Last, it holds the path of its file from the folder of the game
+typedef struct
+{
+    unsigned int kind;
+    unsigned int file;
+    unsigned int part;
+    char path[REDDO2D_MAP_PATH_BYTES];
+} Reddo2dSceneImage;
+
+// A scene. It holds the sprites in the order of their names, which the world takes, and the first frame of each. It
+// holds the frames, then the images with the handle of each page, tileset and image layer. It holds the layer of the
+// compositor for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers. Last
+// is the order of the draw of the instances, with the room that its sort takes
+typedef struct
+{
+    Reddo2dSprite sprites[REDDO2D_SPRITES];
+    unsigned int sprites_count;
+    unsigned int first[REDDO2D_SPRITES];
+    Reddo2dSceneFrame frames[REDDO2D_REGIONS];
+    unsigned int frames_count;
+    Reddo2dSceneImage images[REDDO2D_SCENE_IMAGES];
+    unsigned int images_count;
+    unsigned int page_image[REDDO2D_MAPS][REDDO2D_PAGES];
+    unsigned int tileset_image[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
+    unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
+    unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
+    unsigned int reach[REDDO2D_MAPS];
+    embed_u64 order[REDDO2D_INSTANCES];
+    embed_u64 order_spare[REDDO2D_INSTANCES];
+} Reddo2dScene;
+
+// The scene of `game_read` made into `scene`, from `atlases`, the atlas of each `atlas` line, and `maps`, the finished
+// map of each `map` line. The sort of the sprites and of the images takes cells from `owner`, which it gives back.
+// The answer is REDDO2D_READ, or one of these refusals at the line of the `atlas` or `map` statement in `line_out`:
+// - REDDO2D_TEXT_LONG for the name of a sprite past REDDO2D_CHAIN_BYTES, or a path past REDDO2D_MAP_PATH_BYTES.
+// - REDDO2D_TABLE_FULL for more sprites, frames or images than the scene holds.
+// - REDDO2D_RANGE for a turned region, or a map whose tiles turn across the diagonal or as a hexagon turns.
+// - REDDO2D_UNKNOWN for a tileset of single images, with no image of its own.
+// - REDDO2D_NO_CELL where the pool has no cell for a sort.
+unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
+// The room and the instances of `world_read` recorded into the layers of `surface` of `compositor`, from the far
+// layer to the front layer. Each place is the share `alpha` of the way from its place before the step to its place
+// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip. The answer is the count of the
+// commands that the compositor refused, 0 for a whole draw
+unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args);
+
+struct Reddo2dSceneCfg
+{
+    Reddo2dScene *scene;
+    const Reddo2dGame *game_read;
+    const Reddo2dAtlas *const *atlases;
+    const Reddo2dMap *const *maps;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    const Reddo2dWorld *world_read;
+    GuiCompositor *compositor;
+    embed_u32 surface;
+    embed_i32 alpha;
+};
+
+typedef struct
+{
+    unsigned int (*made)(const Reddo2dSceneCfg *args);
+    unsigned int (*drawn)(const Reddo2dSceneCfg *args);
+} Reddo2dSceneNs;
+EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, drawn);
+EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
+    .made = reddo2d_scene_made,
+    .drawn = reddo2d_scene_drawn,
+};
+
+#endif

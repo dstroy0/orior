@@ -62,9 +62,9 @@ typedef struct
 _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 
 // A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
-// table for each variable, with the count of the instances and the serial of the next. Then the view, the room and the
-// step. Last are the keys, and what the world works out once from its game. That is the objects that each object
-// descends from, and the rules of each kind of each object
+// table for each variable, with the count of the instances and the serial of the next. Then the view, with its place
+// before the step, the room and the step. Last are the keys, and what the world works out once from its game. That is
+// the objects that each object descends from, and the rules of each kind of each object
 typedef struct
 {
     const Reddo2dGame *game;
@@ -101,6 +101,8 @@ typedef struct
     embed_i32 variable[REDDO2D_VARIABLES][REDDO2D_INSTANCES];
     embed_i32 view_x;
     embed_i32 view_y;
+    embed_i32 view_xprevious;
+    embed_i32 view_yprevious;
     embed_i32 view_width;
     embed_i32 view_height;
     unsigned int view_follow;

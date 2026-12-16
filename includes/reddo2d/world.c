@@ -280,6 +280,8 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->refused = 0u;
     world->view_x = 0;
     world->view_y = 0;
+    world->view_xprevious = 0;
+    world->view_yprevious = 0;
     world->view_width = REDDO2D_FIXED(game->view_width);
     world->view_height = REDDO2D_FIXED(game->view_height);
     world->view_follow = REDDO2D_NONE;

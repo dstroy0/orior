@@ -219,6 +219,8 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;
     const unsigned int count = world->count;
+    world->view_xprevious = world->view_x;
+    world->view_yprevious = world->view_y;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->xprevious, .src = world->x, .bytes = count * sizeof(embed_i32));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->yprevious, .src = world->y, .bytes = count * sizeof(embed_i32));
     step_alarms(world, count);
@@ -248,13 +250,16 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     step_tiles(world, world->count);
     step_bounds(world, world->count);
     world_compacted(world);
-    if (world->room_next != REDDO2D_NONE)
+    const unsigned int room = world->room_next;
+    if (room != REDDO2D_NONE)
     {
-        const unsigned int room = world->room_next;
         world_room_left(world);
         world_room_entered(world, room);
     }
     step_view(world);
+    // the view of a new room has no place before the step, and it stays where the step puts it
+    world->view_xprevious = (room != REDDO2D_NONE) ? world->view_x : world->view_xprevious;
+    world->view_yprevious = (room != REDDO2D_NONE) ? world->view_y : world->view_yprevious;
     world->key_pressed = 0u;
     world->key_released = 0u;
     world->step += 1ULL;

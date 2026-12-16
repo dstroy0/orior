@@ -334,12 +334,14 @@ static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
     const unsigned int bit = map_name_bit(map, s_solid);
     const embed_u32 solid = (bit == REDDO2D_NONE) ? 0u : (1u << bit);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = map->bits, .val = 0, .bytes = (size_t)places * sizeof(embed_u32));
+    map->flips = 0u;
     for (unsigned int at = 0u; at < map->layers_count; at += 1u)
     {
         const Reddo2dMapLayer *const layer = &map->layers[at];
         unsigned int outside = 0u;
         for (unsigned int place = 0u; (layer->kind == REDDO2D_MAP_TILE_LAYER) && (place < places); place += 1u)
         {
+            map->flips |= map->gids[layer->first + place] & ~REDDO2D_MAP_GID;
             const embed_u32 gid = map->gids[layer->first + place] & REDDO2D_MAP_GID;
             outside |= (gid >= map->gid_end) ? 1u : 0u;
             map->bits[place] |= map->gid_bits[(gid < map->gid_end) ? gid : 0u];

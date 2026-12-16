@@ -123,7 +123,8 @@ typedef struct
 // after layer. Last of them are the flags of the tilesets in the map file.
 //
 // The finish gives the names of the flags in order, each a bit, and the bits of each gid. Then it gives the bits of
-// each place, and the grid of the solid tiles. Last are the cells of the map and their tier
+// each place, the flips that the gids of its layers hold, and the grid of the solid tiles. Last are the cells of the
+// map and their tier
 typedef struct
 {
     unsigned int width;
@@ -144,6 +145,7 @@ typedef struct
     embed_u32 *gid_bits;
     unsigned int gid_end;
     embed_u32 *bits;
+    embed_u32 flips;
     unsigned char *solid;
     unsigned char *solid_down;
     PhysicsTiles tiles;
