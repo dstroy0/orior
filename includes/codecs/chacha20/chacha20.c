@@ -3,6 +3,7 @@
 // chacha20.c: ChaCha20 and Poly1305 as RFC 8439 states them. The quarter round, the state and the block are section
 // 2.1 to 2.3. Poly1305 keeps its accumulator in five limbs of 26 bits, and each product fits a 64-bit word
 #include "chacha20.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 _Static_assert(8 == 8, "chacha20: a byte contains 8 bits");
@@ -13,23 +14,6 @@ _Static_assert(0xFFFFFFFFu >= 0xFFFFFFFFu, "chacha20: an unsigned int represents
 #define CHACHA20_DOUBLE_ROUNDS 10u
 // the low 26 bits of a limb of Poly1305
 #define POLY1305_LIMB 0x3ffffffu
-
-// the four bytes at `bytes` as one word, the low byte first
-static unsigned int chacha20_word_read(const unsigned char *bytes)
-{
-    return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8) | ((unsigned int)bytes[2] << 16) |
-           ((unsigned int)bytes[3] << 24);
-}
-
-// `word` written as four bytes at `bytes`, the low byte first
-static void chacha20_word_put(unsigned char *bytes, unsigned int word)
-{
-    // each byte of the word in turn, the low one first
-    bytes[0] = (unsigned char)(word & 0xFFu);
-    bytes[1] = (unsigned char)((word >> 8) & 0xFFu);
-    bytes[2] = (unsigned char)((word >> 16) & 0xFFu);
-    bytes[3] = (unsigned char)((word >> 24) & 0xFFu);
-}
 
 // `word` rotated left by `count`, 0 < count < 32, limited to 32 bits
 static unsigned int chacha20_rotate(unsigned int word, unsigned int count)
@@ -58,12 +42,14 @@ void chacha20_block(const unsigned char key[CHACHA20_KEY_BYTES], unsigned int co
     unsigned int start[CHACHA20_WORDS] = {0x61707865u, 0x3320646eu, 0x79622d32u, 0x6b206574u};
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        start[4u + at] = chacha20_word_read(&key[4u * at]);
+        start[4u + at] =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[4u * at], .width = MMGR_ENDIAN_32);
     }
     start[12] = counter;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        start[13u + at] = chacha20_word_read(&nonce[4u * at]);
+        start[13u + at] =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &nonce[4u * at], .width = MMGR_ENDIAN_32);
     }
     unsigned int state[CHACHA20_WORDS];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state, .src = start, .bytes = sizeof(state));
@@ -80,7 +66,8 @@ void chacha20_block(const unsigned char key[CHACHA20_KEY_BYTES], unsigned int co
     }
     for (unsigned int at = 0u; at < CHACHA20_WORDS; at += 1u)
     {
-        chacha20_word_put(&block[4u * at], (state[at] + start[at]) & 0xFFFFFFFFu);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &block[4u * at],
+                         .val = (state[at] + start[at]) & 0xFFFFFFFFu, .width = MMGR_ENDIAN_32);
     }
 }
 
@@ -107,11 +94,20 @@ void poly1305(const unsigned char key[CHACHA20_KEY_BYTES], const unsigned char *
               unsigned char tag[POLY1305_TAG_BYTES])
 {
     // r clamped as section 2.5 states, in five limbs of 26 bits, and each limb above the first times 5
-    const unsigned long long r0 = chacha20_word_read(&key[0]) & 0x3ffffffu;
-    const unsigned long long r1 = (chacha20_word_read(&key[3]) >> 2) & 0x3ffff03u;
-    const unsigned long long r2 = (chacha20_word_read(&key[6]) >> 4) & 0x3ffc0ffu;
-    const unsigned long long r3 = (chacha20_word_read(&key[9]) >> 6) & 0x3f03fffu;
-    const unsigned long long r4 = (chacha20_word_read(&key[12]) >> 8) & 0x00fffffu;
+    const unsigned long long r0 =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[0], .width = MMGR_ENDIAN_32) & 0x3ffffffu;
+    const unsigned long long r1 =
+        ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[3], .width = MMGR_ENDIAN_32) >> 2) &
+        0x3ffff03u;
+    const unsigned long long r2 =
+        ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[6], .width = MMGR_ENDIAN_32) >> 4) &
+        0x3ffc0ffu;
+    const unsigned long long r3 =
+        ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[9], .width = MMGR_ENDIAN_32) >> 6) &
+        0x3f03fffu;
+    const unsigned long long r4 =
+        ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[12], .width = MMGR_ENDIAN_32) >> 8) &
+        0x00fffffu;
     const unsigned long long s1 = r1 * 5ULL;
     const unsigned long long s2 = r2 * 5ULL;
     const unsigned long long s3 = r3 * 5ULL;
@@ -130,11 +126,20 @@ void poly1305(const unsigned char key[CHACHA20_KEY_BYTES], const unsigned char *
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = &message[at], .bytes = size);
         block[size] = 1u;
         const unsigned long long high = (size == 16ULL) ? (1ULL << 24u) : 0ULL;
-        h0 += chacha20_word_read(&block[0]) & POLY1305_LIMB;
-        h1 += (chacha20_word_read(&block[3]) >> 2) & POLY1305_LIMB;
-        h2 += (chacha20_word_read(&block[6]) >> 4) & POLY1305_LIMB;
-        h3 += (chacha20_word_read(&block[9]) >> 6) & POLY1305_LIMB;
-        h4 += (chacha20_word_read(&block[12]) >> 8) | high;
+        h0 += (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[0], .width = MMGR_ENDIAN_32) &
+              POLY1305_LIMB;
+        h1 +=
+            ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[3], .width = MMGR_ENDIAN_32) >> 2) &
+            POLY1305_LIMB;
+        h2 +=
+            ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[6], .width = MMGR_ENDIAN_32) >> 4) &
+            POLY1305_LIMB;
+        h3 +=
+            ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[9], .width = MMGR_ENDIAN_32) >> 6) &
+            POLY1305_LIMB;
+        h4 += ((unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &block[12], .width = MMGR_ENDIAN_32) >>
+               8) |
+              high;
         // the product of h and r, folded mod 2^130 - 5
         const unsigned long long d0 = (h0 * r0) + (h1 * s4) + (h2 * s3) + (h3 * s2) + (h4 * s1);
         unsigned long long d1 = (h0 * r1) + (h1 * r0) + (h2 * s4) + (h3 * s3) + (h4 * s2);
@@ -186,12 +191,20 @@ void poly1305(const unsigned char key[CHACHA20_KEY_BYTES], const unsigned char *
     const unsigned long long w1 = ((h1 >> 6) | (h2 << 20)) & 0xFFFFFFFFULL;
     const unsigned long long w2 = ((h2 >> 12) | (h3 << 14)) & 0xFFFFFFFFULL;
     const unsigned long long w3 = ((h3 >> 18) | (h4 << 8)) & 0xFFFFFFFFULL;
-    unsigned long long sum = w0 + chacha20_word_read(&key[16]);
-    chacha20_word_put(&tag[0], (unsigned int)(sum & 0xFFFFFFFFULL));
-    sum = w1 + chacha20_word_read(&key[20]) + (sum >> 32);
-    chacha20_word_put(&tag[4], (unsigned int)(sum & 0xFFFFFFFFULL));
-    sum = w2 + chacha20_word_read(&key[24]) + (sum >> 32);
-    chacha20_word_put(&tag[8], (unsigned int)(sum & 0xFFFFFFFFULL));
-    sum = w3 + chacha20_word_read(&key[28]) + (sum >> 32);
-    chacha20_word_put(&tag[12], (unsigned int)(sum & 0xFFFFFFFFULL));
+    unsigned long long sum =
+        w0 + (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[16], .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &tag[0], .val = (unsigned int)(sum & 0xFFFFFFFFULL),
+                     .width = MMGR_ENDIAN_32);
+    sum = w1 + (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[20], .width = MMGR_ENDIAN_32) +
+          (sum >> 32);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &tag[4], .val = (unsigned int)(sum & 0xFFFFFFFFULL),
+                     .width = MMGR_ENDIAN_32);
+    sum = w2 + (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[24], .width = MMGR_ENDIAN_32) +
+          (sum >> 32);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &tag[8], .val = (unsigned int)(sum & 0xFFFFFFFFULL),
+                     .width = MMGR_ENDIAN_32);
+    sum = w3 + (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[28], .width = MMGR_ENDIAN_32) +
+          (sum >> 32);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &tag[12], .val = (unsigned int)(sum & 0xFFFFFFFFULL),
+                     .width = MMGR_ENDIAN_32);
 }
