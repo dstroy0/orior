@@ -5,6 +5,7 @@
 #define HDF5_INTERNAL_H
 
 #include "embed_types.h"
+#include "endian/endian.h"
 #include "hdf5.h"
 
 #define HDF5_REASON_CAPACITY 256u
@@ -244,10 +245,6 @@ int hdf5_error_number(Hdf5File *file, const char *reason, unsigned long long num
 Hdf5Walk hdf5_walk_error(Hdf5File *file, const char *reason);
 
 void hdf5_report(const Hdf5File *file);
-
-unsigned long long hdf5_little(const unsigned char *bytes, unsigned int width);
-
-unsigned long long hdf5_big(const unsigned char *bytes, unsigned int width);
 
 unsigned long long hdf5_take(Hdf5Cursor *cursor, unsigned int width);
 

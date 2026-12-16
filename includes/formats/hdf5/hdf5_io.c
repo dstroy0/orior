@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// hdf5_io.c: errors, byte order, checksums and file access
+// hdf5_io.c: errors, the cursor, checksums and file access
 #include "../../../src/cu/engine/engine_note.h"
 #include "../../platform/platform.h"
 #include "embed_types.h"
@@ -51,31 +51,14 @@ void hdf5_report(const Hdf5File *file)
     engine_note_written(&engine_note);
 }
 
-unsigned long long hdf5_little(const unsigned char *bytes, unsigned int width)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = 0u; place < width; place += 1u)
-    {
-        value |= ((unsigned long long)bytes[place]) << (8u * place);
-    }
-    return value;
-}
-
-unsigned long long hdf5_big(const unsigned char *bytes, unsigned int width)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = 0u; place < width; place += 1u)
-    {
-        value = (value << 8u) | (unsigned long long)bytes[place];
-    }
-    return value;
-}
-
 unsigned long long hdf5_take(Hdf5Cursor *cursor, unsigned int width)
 {
     const int fits = !cursor->broken && (width <= 8u) && ((cursor->length - cursor->at) >= width);
     cursor->broken = !fits;
-    const unsigned long long value = fits ? hdf5_little(&cursor->bytes[cursor->at], width) : 0ULL;
+    const unsigned long long value = fits
+                                         ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &cursor->bytes[cursor->at],
+                                                      .width = (mmgr_endian_width)width)
+                                         : 0ULL;
     cursor->at += fits ? width : 0u;
     return value;
 }
@@ -143,9 +126,10 @@ embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
     size_t at = 0u;
     while ((length - at) > 12u)
     {
-        first += (embed_u32)hdf5_little(&bytes[at], 4u);
-        second += (embed_u32)hdf5_little(&bytes[at + 4u], 4u);
-        third += (embed_u32)hdf5_little(&bytes[at + 8u], 4u);
+        first += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at], .width = MMGR_ENDIAN_32);
+        second +=
+            (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at + 4u], .width = MMGR_ENDIAN_32);
+        third += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[at + 8u], .width = MMGR_ENDIAN_32);
         first -= third;
         first ^= hdf5_rotate(third, 4u);
         third += second;
@@ -173,9 +157,9 @@ embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
     unsigned char tail[12u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tail, .bytes = sizeof(tail), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tail, .src = &bytes[at], .bytes = length - at);
-    first += (embed_u32)hdf5_little(&tail[0u], 4u);
-    second += (embed_u32)hdf5_little(&tail[4u], 4u);
-    third += (embed_u32)hdf5_little(&tail[8u], 4u);
+    first += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &tail[0u], .width = MMGR_ENDIAN_32);
+    second += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &tail[4u], .width = MMGR_ENDIAN_32);
+    third += (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &tail[8u], .width = MMGR_ENDIAN_32);
     third ^= second;
     third -= hdf5_rotate(second, 14u);
     first ^= third;
@@ -195,8 +179,9 @@ embed_u32 hdf5_lookup3(const unsigned char *bytes, size_t length)
 
 int hdf5_sealed(const unsigned char *bytes, size_t length)
 {
-    return (length >= HDF5_SEAL_BYTES) && ((embed_u32)hdf5_little(&bytes[length - HDF5_SEAL_BYTES], 4u) ==
-                                           hdf5_lookup3(bytes, length - HDF5_SEAL_BYTES));
+    return (length >= HDF5_SEAL_BYTES) &&
+           ((embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &bytes[length - HDF5_SEAL_BYTES],
+                                  .width = MMGR_ENDIAN_32) == hdf5_lookup3(bytes, length - HDF5_SEAL_BYTES));
 }
 
 embed_u32 hdf5_fletcher32(const unsigned char *bytes, size_t length)

@@ -26,8 +26,9 @@ static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, 
     {
         return -1LL;
     }
-    const unsigned long long total = hdf5_big(in, 8u);
-    const unsigned long long declared = hdf5_big(&in[8u], 4u);
+    const unsigned long long total = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = in, .width = MMGR_ENDIAN_64);
+    const unsigned long long declared =
+        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &in[8u], .width = MMGR_ENDIAN_32);
     const unsigned long long block = (declared > total) ? total : declared;
     if ((total > (unsigned long long)capacity) || ((block == 0ULL) && (total != 0ULL)))
     {
@@ -42,7 +43,8 @@ static long long hdf5_lz4_frames(const Hdf5File *file, const unsigned char *in, 
         {
             return -1LL;
         }
-        const unsigned long long packed = hdf5_big(&in[at], 4u);
+        const unsigned long long packed =
+            EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &in[at], .width = MMGR_ENDIAN_32);
         at += 4u;
         if (packed > (unsigned long long)(length - at))
         {
@@ -85,7 +87,8 @@ static long long hdf5_fletcher(const unsigned char *in, size_t length, unsigned 
         return -1LL;
     }
     const size_t body = length - HDF5_SEAL_BYTES;
-    const embed_u32 stored = (embed_u32)hdf5_little(&in[body], 4u);
+    const embed_u32 stored =
+        (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &in[body], .width = MMGR_ENDIAN_32);
     const embed_u32 computed = hdf5_fletcher32(in, body);
     const embed_u32 swapped = ((computed & 0x00FF00FFu) << 8u) | ((computed >> 8u) & 0x00FF00FFu);
     if ((stored != computed) && (stored != swapped))
@@ -243,7 +246,8 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
         return 0;
     }
     const unsigned int node_level = prefix[5u];
-    const size_t entries = (size_t)hdf5_little(&prefix[6u], 2u);
+    const size_t entries =
+        (size_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u], .width = MMGR_ENDIAN_16);
     if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = prefix, .other = "TREE", .bytes = 4u) != 0) || (prefix[4u] != 1u) ||
         (!root && (node_level != level)))
     {
@@ -263,11 +267,13 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
     {
         const unsigned char *const key = &node[head + (child * (key_bytes + pointer_bytes))];
         const unsigned char *const next = &key[key_bytes + pointer_bytes];
-        const unsigned long long child_address = hdf5_little(&key[key_bytes], file->offset_bytes);
+        const unsigned long long child_address = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[key_bytes],
+                                                            .width = (mmgr_endian_width)file->offset_bytes);
         unsigned long long origin[ENGINE_ARRAY_RANK + 1u];
         for (unsigned int axis = 0u; axis < dimensions; axis += 1u)
         {
-            origin[axis] = hdf5_little(&key[8u + (8u * axis)], 8u);
+            origin[axis] =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[8u + (8u * axis)], .width = MMGR_ENDIAN_64);
         }
         if (node_level == 0u)
         {
@@ -283,12 +289,15 @@ int hdf5_chunk_tree(Hdf5Gather *gather, unsigned long long address, unsigned int
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gather->last_key, .src = origin,
                        .bytes = dimensions * sizeof(origin[0u]));
             gather->keyed = 1;
-            ok = ok && hdf5_chunk_place(gather, origin, child_address, hdf5_little(key, 4u),
-                                        (unsigned int)hdf5_little(&key[4u], 4u));
+            ok = ok && hdf5_chunk_place(gather, origin, child_address,
+                                        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = key, .width = MMGR_ENDIAN_32),
+                                        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &key[4u],
+                                                                 .width = MMGR_ENDIAN_32));
         }
         else
         {
-            const unsigned long long upper = hdf5_little(&next[8u], 8u);
+            const unsigned long long upper =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &next[8u], .width = MMGR_ENDIAN_64);
             const int ranges = (upper > (~0ULL - object->chunk[0u])) || ((upper + object->chunk[0u]) > gather->first);
             const int needed = (origin[0u] < gather->end) && ranges;
             ok = !needed || hdf5_chunk_tree(gather, child_address, node_level - 1u, 0, depth + 1u);
@@ -328,8 +337,10 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
     const unsigned int client = header[5u];
     fixed->entry_bytes = header[6u];
     const unsigned int page_bits = header[7u];
-    fixed->count = hdf5_little(&header[8u], file->length_bytes);
-    fixed->block = hdf5_little(&header[8u + file->length_bytes], offset_bytes);
+    fixed->count =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &header[8u], .width = (mmgr_endian_width)file->length_bytes);
+    fixed->block = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &header[8u + file->length_bytes],
+                              .width = (mmgr_endian_width)offset_bytes);
     platform_cell_released(header, platform_place_g_program_owner);
     if (!sound)
     {
@@ -370,7 +381,8 @@ int hdf5_fixed_open(Hdf5File *file, const Hdf5Object *object, const Hdf5Gather *
         hdf5_sealed(fixed->prefix, (size_t)loaded) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fixed->prefix, .other = "FADB", .bytes = 4u) == 0) &&
         (fixed->prefix[4u] == 0u) && (fixed->prefix[5u] == client) &&
-        (hdf5_little(&fixed->prefix[6u], offset_bytes) == object->data_address);
+        (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &fixed->prefix[6u],
+                    .width = (mmgr_endian_width)offset_bytes) == object->data_address);
     if (!block_sound)
     {
         hdf5_fixed_close(fixed);
@@ -428,11 +440,14 @@ int hdf5_fixed_entry(Hdf5File *file, Hdf5Fixed *fixed, unsigned long long linear
         }
         entry = &fixed->page[(size_t)(within * fixed->entry_bytes)];
     }
-    *address = hdf5_little(entry, file->offset_bytes);
+    *address = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = entry, .width = (mmgr_endian_width)file->offset_bytes);
     if (fixed->filtered)
     {
-        *stored = hdf5_little(&entry[file->offset_bytes], fixed->size_bytes);
-        *mask = (unsigned int)hdf5_little(&entry[file->offset_bytes + fixed->size_bytes], 4u);
+        *stored = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &entry[file->offset_bytes],
+                             .width = (mmgr_endian_width)fixed->size_bytes);
+        *mask =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                     .src = &entry[file->offset_bytes + fixed->size_bytes], .width = MMGR_ENDIAN_32);
     }
     return 1;
 }

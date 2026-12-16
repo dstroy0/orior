@@ -163,7 +163,9 @@ Hdf5Walk hdf5_header_walk(Hdf5File *file, unsigned long long address, Hdf5Messag
         return hdf5_walk_error(file, "an object header of an unknown version");
     }
     const unsigned long long chunk =
-        modern ? hdf5_little(&prefix[6u + times + phases], width) : hdf5_little(&prefix[8u], 4u);
+        modern ? EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[6u + times + phases],
+                            .width = (mmgr_endian_width)width)
+               : EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &prefix[8u], .width = MMGR_ENDIAN_32);
     const unsigned int version = modern ? 2u : 1u;
     const int ordered = modern && ((flags & 0x04u) != 0u);
     const unsigned long long total = start + chunk + (modern ? HDF5_SEAL_BYTES : 0u);
