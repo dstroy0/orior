@@ -113,6 +113,35 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
+    // The first stroke of a chord waits for the next, as Ctrl+K of Ctrl+K V. The next stroke joins it after a space,
+    // and the two go on as one key. A chord that names no command does nothing
+    if ((cli_menus_levels() == 0u) && !args->on && (window->chord[0] != '\0'))
+    {
+        char joined[2u * GUI_WINDOW_CHORD];
+        VerbaLinea line = {joined, sizeof(joined), 0ULL};
+        mmgr_line_put(&line, window->chord);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_put(&line, name);
+        window->chord[0] = '\0';
+        window->chord_ended = 1;
+        window->pending = 1;
+        if (mmgr_line_finish(&line) != 0ULL)
+        {
+            EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = joined, .keyed = args->keyed);
+        }
+        return;
+    }
+    // A key's name from the system fits the chord's bytes, and a longer name starts no chord. A tap of the shift key
+    // starts no chord: the quick open reads two taps at its own pace, in cli_quick_shift
+    if ((cli_menus_levels() == 0u) && !args->on &&
+        (cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_CHORD}) < GUI_WINDOW_CHORD) &&
+        !EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift") &&
+        cli_menus_chord_first(&(CliMenusCfg){.name = name}))
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.src = name, .cap = sizeof(window->chord), .dst = window->chord});
+        window->pending = 1;
+        return;
+    }
     const int menu_key = (cli_menus_levels() == 0u) && !args->on &&
                          (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "ContextMenu") ||
                           EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift+F10"));

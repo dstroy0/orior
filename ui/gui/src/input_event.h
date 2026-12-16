@@ -57,6 +57,8 @@ typedef struct
     // the pointer the input moves: 0 for the window's own, else one of the hands driven through the door, counted
     // from 1
     unsigned int hand;
+    // 1 where a key comes again because the reader holds it down, as the system repeats a key
+    int repeated;
 } GuiInput;
 
 // the wheel's units in one notch, as Win32 counts them; X11 turns a whole notch at a press of a wheel button

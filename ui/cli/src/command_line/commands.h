@@ -261,11 +261,15 @@ void cli_menus_row_move(const CliMenusCfg *args);
 int cli_menus_key(const CliMenusCfg *args);
 // the rest's end, taken where it came: 1 where a menu opened or closed (cli_commands.c)
 int cli_menus_rest(void);
-// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order (cli_commands.c)
+// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order. Each stroke of a
+// chord, after a space, names its own stroke (cli_commands.c)
 int cli_menus_keys_name(const CliMenusCfg *args);
 // the item of any menu whose keys are `name` and that the reader can choose, into `item`: 1, or 0 where none is
 // (cli_commands.c)
 int cli_menus_keyed(const CliMenusCfg *args);
+// whether the stroke `name` starts a chord of an item of any menu that the reader can choose, as Ctrl+K starts Ctrl+K V
+// (cli_commands.c)
+int cli_menus_chord_first(const CliMenusCfg *args);
 // the item of any menu whose command is `name`, into `item`: 1, or 0 where none is (cli_commands.c)
 int cli_menus_named(const CliMenusCfg *args);
 

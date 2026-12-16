@@ -1578,6 +1578,14 @@ EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
 static void window_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
+    // the text of the last key is gone where a key comes, and this key can end a chord
+    window->chord_ended = 0;
+    // While a chord's first stroke waits, the system repeats only that stroke as the reader holds it. The chord waits
+    // on
+    if (args->input->repeated && (window->chord[0] != '\0'))
+    {
+        return;
+    }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     cli_notices_key(&(CliNoticesCfg){.name = args->input->name, .editing = window->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
@@ -1594,6 +1602,8 @@ static void window_key(const GuiInputHandlerCfg *args)
 static void window_blur(const GuiInputHandlerCfg *args)
 {
     args->window->blurred = 1;
+    // a chord's first stroke waits no longer
+    args->window->chord[0] = '\0';
     args->window->pending = 1;
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
@@ -1793,9 +1803,10 @@ static void window_text(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
     cli_notices_input();
-    // while the name's pane is no view takes the text
-    if (window->wordmark.exists)
+    // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
+    if (window->wordmark.exists || window->chord_ended)
     {
+        window->chord_ended = 0;
         return;
     }
     // The quick open and the rename box take all text while one is open. The box of the far tree and the box of a
