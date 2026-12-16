@@ -8,6 +8,7 @@
 
 #include "../../codecs/zip/zip.h"
 #include "../../platform/platform.h"
+#include "endian/endian.h"
 #include "fits.h"
 #include "memoria_operor/memoria_operor.h"
 

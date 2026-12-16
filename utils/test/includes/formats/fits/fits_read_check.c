@@ -19,6 +19,11 @@
 // and another plain image. Its side bytes take every image out, and the writer gives the file back from the three
 // slices, whole or a span at a time. An element one off and a leaf left out must not pass.
 //
+// A grid shard cuts one image into square tiles of 8, its last row and column of tiles short. The image runs flat in
+// long runs, and so some tiles hold one value and come back from the record alone. The record's side, bytes and count
+// of tiles read back as written. The writer takes each other tile as the reader gives it, then a plain image after.
+// It gives the file back a piece at a time in the grid's own order. A tile one off must not pass.
+//
 //     utils/test/includes/formats/fits/fits_read_check.sh
 #include "../../../../../includes/codecs/hcompress/hcompress.h"
 #include "../../../../../includes/codecs/plio/plio.h"
@@ -887,6 +892,115 @@ static void check_shard(const char *folder)
     check_side_release(&side);
 }
 
+// A grid's tiles come in the grid's order, not the file's, and so each piece goes to its own place in the file
+static int check_placed_sink(void *context, unsigned long long at, const unsigned char *bytes, unsigned long long count)
+{
+    (void)context;
+    if ((at + count) > sizeof(s_streamed))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_streamed + at, .src = bytes, .bytes = (size_t)count);
+    s_streamed_at = ((at + count) > s_streamed_at) ? (at + count) : s_streamed_at;
+    return 1;
+}
+
+// The grid writer over the side bytes. It takes the grid leaf a tile at a time, each read from the file at `path`. A
+// constant tile comes from the record. The plain leaf follows from its slice. Where `spoiled` names a tile, its last
+// element goes in one off. The file's bytes, or -1
+static long long check_grid_written(const EngineSideBytes *side, const char *path, unsigned long long spoiled)
+{
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_streamed, .bytes = sizeof(s_streamed), .val = 0);
+    FitsShardWriter writer;
+    s_streamed_at = 0ULL;
+    long ok = fits_shard_begun(&writer, side, NULL, 0ULL, check_placed_sink, NULL, &error);
+    ok = (ok == 0L) ? fits_shard_grid(&writer, &error) : -1L;
+    const unsigned long long tiles = writer.grid.tiles_y * writer.grid.tiles_x;
+    for (unsigned long long tile = 0ULL; (ok == 0L) && (tile < tiles); tile += 1ULL)
+    {
+        if (writer.grid.kinds[tile] == FITS_GRID_CONSTANT)
+        {
+            ok = fits_shard_tile(&writer, NULL, 0ULL, &error);
+            continue;
+        }
+        EngineArrayExtent extent;
+        unsigned long long bytes = 0ULL;
+        fits_grid_tile_extent(&writer.grid, tile, &extent, &bytes);
+        ok = ((bytes <= sizeof(s_rebuilt)) &&
+              (fits_grid_tile_read(&writer.grid, path, &s_tools, tile, s_rebuilt, &error) == 0L))
+                 ? 0L
+                 : -1L;
+        if ((ok == 0L) && (tile == spoiled))
+        {
+            s_rebuilt[bytes - 1ULL] ^= 0x01u;
+        }
+        ok = (ok == 0L) ? fits_shard_tile(&writer, s_rebuilt, bytes, &error) : -1L;
+    }
+    ok = (ok == 0L) ? fits_shard_leaf(&writer, s_slices[1], s_slice_bytes[1], &error) : -1L;
+    fits_shard_released(&writer);
+    return (ok == 0L) ? fits_shard_ended(&writer, &error) : -1LL;
+}
+
+// A file of a flat image of 37 by 30, in tiles of 8, then a plain image
+static void check_grid(const char *folder)
+{
+    static const CheckImage s_flat = {
+        "flat16", 16u, 0u, 2u, {37ULL, 30ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 1u};
+    char path[512];
+    s_at = 0ULL;
+    put_image(&s_flat, 0u);
+    put_image(&s_images[5], 1u);
+    if (!check_written(folder, "grid", s_at, path, sizeof(path)))
+    {
+        check_line("grid", "the file was not written", 0);
+        return;
+    }
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    // the plain image's elements, as its crystal gives them
+    EngineArrayExtent extent;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &extent, .bytes = sizeof(extent), .val = 0);
+    const EngineDescribeRequest describe = {path, "1", &s_tools, &extent, &error};
+    const int described = (fits_describe(&describe) == 0L);
+    const EngineArrayRead slice = {
+        path, "1", &s_tools, &extent, 0ULL, extent.sizes[0], s_slices[1], sizeof(s_slices[1]), NULL, &error};
+    const long long got = described ? fits_read(&slice) : -1LL;
+    s_slice_bytes[1] = (got > 0LL) ? (unsigned long long)got : 0ULL;
+    check_line("grid", "the plain image reads alone", got > 0LL);
+    const unsigned long long places[2] = {0ULL, 1ULL};
+    const unsigned long long sides[2] = {8ULL, 0ULL};
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    const FitsShardRequest shard = {path, &s_tools, places, 2ULL, &side, &error, sides};
+    const int sided = (got > 0LL) && (fits_shard_side(&shard) == 0L) && (side.leaves == 2ULL);
+    check_line("grid", "the side bytes take the image as a grid and the plain one whole", sided);
+    if (!sided)
+    {
+        return;
+    }
+    // 5 tiles along x and 4 along y: 37 and 30 in sides of 8, the last of each short
+    const unsigned long long constant_free = fits_leaf_crystals(&side, 0ULL);
+    check_line("grid", "the record holds the tile side, and the plain leaf none",
+               (fits_leaf_grid(&side, 0ULL) == 8ULL) && (fits_leaf_grid(&side, 1ULL) == 0ULL));
+    check_line("grid", "some tiles hold one value and some do not, of the 20",
+               (constant_free != 0ULL) && (constant_free < 20ULL) && (fits_leaf_crystals(&side, 1ULL) == 1ULL));
+    check_line("grid", "the writer gives the file back byte for byte, in the grid's order",
+               (check_grid_written(&side, path, ~0ULL) == (long long)s_at) && (s_streamed_at == s_at) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0));
+    // the first tile that the coder gives back, its last element one off
+    unsigned long long spoiled = 0ULL;
+    while ((spoiled < 20ULL) && (side.pixel_stored != NULL) &&
+           (check_grid_written(&side, path, spoiled) == (long long)s_at) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_streamed, .other = s_file, .bytes = (size_t)s_at) == 0))
+    {
+        spoiled += 1ULL;
+    }
+    check_line("grid", "a tile one off fails the writer's CRC-32", spoiled < 20ULL);
+    check_side_release(&side);
+}
+
 int program_main(int count, char **words)
 {
     if (count != 2)
@@ -905,6 +1019,7 @@ int program_main(int count, char **words)
     check_groups(words[1]);
     check_headers(words[1]);
     check_shard(words[1]);
+    check_grid(words[1]);
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  fits_read_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);
