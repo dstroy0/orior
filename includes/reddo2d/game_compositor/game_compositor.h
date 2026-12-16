@@ -6,8 +6,12 @@
 // composes the scene into the raster of the view, scales that raster into the frame, and presents the frame.
 //
 // A record puts the inputs and the digest of each step into a replay file as the game ends. A play again takes the
-// inputs from a replay file in place of the window. It stops at the first step whose digest differs (main.c,
-// game_frame.c)
+// inputs from a replay file in place of the window. It stops at the first step whose digest differs.
+//
+// A watch of the folder of the game sets a word at each save under that folder. The next wake makes the play again
+// from the files and begins the world again in the same window, as a new run. A record begins again with it. A refusal
+// of the files says its line, and the window keeps its last frame until the next save. A play again takes no watch, as
+// its run must take the files that it began with (main.c, game_frame.c)
 #ifndef REDDO2D_GAME_COMPOSITOR_H
 #define REDDO2D_GAME_COMPOSITOR_H
 #include "../../compositor/compositor.h"
@@ -36,12 +40,15 @@
 // the color of the bands round the scaled view, and of the view where nothing draws
 #define GAME_CLEAR 0xff000000u
 
-// A game in its window. It holds the play, the world, the pads and the replay with what the game does with it, and the
-// compositor with its block. Then it holds the raster of the view, the frame with the most pixels that its cell holds,
-// and the clock of the steps. Last, it holds the window, the pacer thread and the word that stops the pacer. It also
-// holds the end of the game, with the step whose digest differs
+// A game in its window. It holds the path of its .game, the play, the world, the pads and the replay with what the game
+// does with it. Then it holds the compositor with its block, the raster of the view, and the frame with the most pixels
+// that its cell holds. The largest monitor and the clock of the steps come next. Last, it holds the window, the pacer
+// thread and the word that stops the pacer. It also holds the end of the game with the step whose digest differs.
+//
+// The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse
 typedef struct
 {
+    const char *game_file;
     Reddo2dPlay play;
     Reddo2dWorld world;
     Reddo2dPads pads;
@@ -53,6 +60,8 @@ typedef struct
     GuiRaster view;
     GuiRaster frame;
     unsigned long long frame_pixels;
+    unsigned int monitor_width;
+    unsigned int monitor_height;
     PhysicsClock clock;
     unsigned long long clock_ns;
     unsigned long long steps;
@@ -62,6 +71,8 @@ typedef struct
     unsigned int ended;
     unsigned int differs;
     unsigned long long differs_step;
+    embed_atomic_u32 changed;
+    unsigned int refused;
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers
@@ -71,5 +82,8 @@ extern const GuiSystemEvents g_game_events;
 void game_input_applied(void *context, const GuiInput *input);
 // the pacer of `game`, which wakes the window at each refresh of the display until the game stops (game_frame.c)
 void game_paced(void *context);
+// The cells of the play of `game` given back, then the play made again from its files and the world begun again, as
+// a new run. The call says a refusal, and the refusal sets `refused` (main.c)
+void game_restarted(GameCompositor *game);
 
 #endif

@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // main.c: the entry of the game compositor. Its words are the path of a .game, then `--record <file>` or `--replay
-// <file>`. It makes the play and begins the world, then takes the cells of the view and the frame once. The frame cell
-// holds the largest monitor. Then it opens the window at the largest whole scale of the view that fits three quarters
-// of that monitor, and runs it. As the window closes, it writes the record and gives each cell back
+// <file>`. It makes the play and begins the world, then takes the cells of the view and its compositor. It takes the
+// cell of the frame once, at the size of the largest monitor. Then it opens the window at the largest whole scale of
+// the view that fits three quarters of that monitor, and runs it. A save under the folder of the game gives back the
+// cells of the play and takes them again. The frame and the window stay. As the window closes, it writes the record
+// and gives each cell back
+#include "../../../ui/cli/src/command_line/cli_internal_calls.h"
 #include "../../../ui/cli/src/command_line/pool.h"
 #include "../../../ui/query/src/query_internal.h"
 #include "../answer.h"
+#include "../play_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
 
@@ -94,26 +98,86 @@ static unsigned int game_compositor_begun(GameCompositor *game)
                  : REDDO2D_NO_CELL;
 }
 
-// The cells of the view and of the frame taken, the frame at the largest monitor `monitor_width` by `monitor_height`.
-// The answer is 1, or 0 where the pool has no cell
-static int game_rasters_taken(GameCompositor *game, unsigned int monitor_width, unsigned int monitor_height)
+// The cell of the view taken at the size of the view of the game. The answer is 1, or 0 where the view is larger than
+// the largest monitor or the pool has no cell
+static int game_view_taken(GameCompositor *game)
 {
     const unsigned int width = game->play.game.view_width;
     const unsigned int height = game->play.game.view_height;
     game->view = (GuiRaster){.width = width, .height = height};
-    game->view.pixels = (GuiColor *)g_platform_guard->persistent_buf_alloc(
-        (unsigned long long)width * height * sizeof(GuiColor), g_game_owner);
-    game->frame_pixels = (unsigned long long)monitor_width * monitor_height;
-    game->frame = (GuiRaster){.width = 0u, .height = 0u};
-    game->frame.pixels =
-        (GuiColor *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(GuiColor), g_game_owner);
-    return (game->view.pixels != NULL) && (game->frame.pixels != NULL);
+    const int fits = (game->monitor_width >= width) && (game->monitor_height >= height);
+    game->view.pixels = fits ? (GuiColor *)g_platform_guard->persistent_buf_alloc(
+                                   (unsigned long long)width * height * sizeof(GuiColor), g_game_owner)
+                             : NULL;
+    return game->view.pixels != NULL;
 }
 
-// The window of the game opened at the largest whole scale of the view that fits three quarters of the monitor
-// `monitor_width` by `monitor_height`, at its middle. The answer is 1, or 0 where the system opens no window
-static int game_window_opened(GameCompositor *game, unsigned int monitor_width, unsigned int monitor_height)
+// the cells of the play of `game` given back: the view, the compositor, then the play
+static void game_play_given(GameCompositor *game)
 {
+    if (game->view.pixels != NULL)
+    {
+        g_platform_guard->buf_release(game->view.pixels, g_game_owner);
+    }
+    if (game->compositor_block != NULL)
+    {
+        g_platform_guard->buf_release(game->compositor_block, g_game_owner);
+    }
+    game->view.pixels = NULL;
+    game->compositor_block = NULL;
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &game->play, .owner = g_game_owner);
+}
+
+// The play of `game` made from its files, the world begun, the view and its compositor taken, and the replay read or
+// begun. The answer is REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none.
+// A refusal gives back each cell that the call took
+static unsigned int game_begun(GameCompositor *game, const char **path_out, unsigned int *line_out)
+{
+    Reddo2dPlay *const play = &game->play;
+    unsigned int answer =
+        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = game->game_file, .owner = g_game_owner);
+    *path_out = play->path;
+    *line_out = play->line;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    *path_out = play->game_path;
+    answer = EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &game->world, .game = &play->game,
+                        .sprites = play->scene.sprites, .sprites_count = play->scene.sprites_count,
+                        .maps = (play->game.count.maps != 0u) ? play->map_list : NULL, .line_out = line_out);
+    if (answer == REDDO2D_READ)
+    {
+        *line_out = 0u;
+        answer = game_view_taken(game) ? game_compositor_begun(game) : REDDO2D_NO_CELL;
+        // a refusal of the show names its file and its line in the play
+        *path_out = (play->path[0] != '\0') ? play->path : play->game_path;
+        *line_out = (play->path[0] != '\0') ? play->line : 0u;
+    }
+    if ((answer == REDDO2D_READ) && (game->replay_mode == GAME_REPLAY_PLAY))
+    {
+        *path_out = game->replay_path;
+        answer = EMBED_CALL(reddo2d_replay.read, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
+                            .path = game->replay_path, .owner = g_game_owner, .line_out = line_out);
+    }
+    if ((answer == REDDO2D_READ) && (game->replay_mode == GAME_REPLAY_RECORD))
+    {
+        EMBED_CALL(reddo2d_replay.begun, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
+                   .owner = g_game_owner);
+    }
+    if (answer != REDDO2D_READ)
+    {
+        game_play_given(game);
+    }
+    return answer;
+}
+
+// The window of the game opened at the largest whole scale of the view that fits three quarters of the largest
+// monitor, at its middle. The answer is 1, or 0 where the system opens no window
+static int game_window_opened(GameCompositor *game)
+{
+    const unsigned int monitor_width = game->monitor_width;
+    const unsigned int monitor_height = game->monitor_height;
     const unsigned int width = game->play.game.view_width;
     const unsigned int height = game->play.game.view_height;
     const unsigned int across = ((monitor_width * 3u) / 4u) / width;
@@ -141,11 +205,29 @@ static int game_window_opened(GameCompositor *game, unsigned int monitor_width, 
     return 1;
 }
 
-// The window run until it closes, with the pacer beside it. The record goes to its file after it
-static void game_run(GameCompositor *game)
+// the clock of the steps of `game` begun at the speed of its game, with no step yet
+static void game_clock_begun(GameCompositor *game)
 {
     game->clock = (PhysicsClock){.step = 1.0F / (float)game->play.game.speed, .remaining = 0.0F, .cap = GAME_STEPS_CAP};
     game->clock_ns = platform_clock_ns();
+    game->steps = 0u;
+}
+
+// the call of the watch of the folder of the game at a save, on the thread of the watch
+static void game_files_changed(void)
+{
+    (void)EMBED_ATOMIC_EXCHANGE_32(&s_game.changed, 1u);
+}
+
+// The window run until it closes, with the pacer beside it. A watch of the folder of the game runs beside it too,
+// except in a play again
+static void game_run(GameCompositor *game)
+{
+    game_clock_begun(game);
+    char folder[REDDO2D_MAP_PATH_BYTES];
+    const int watched =
+        (game->replay_mode != GAME_REPLAY_PLAY) && (play_beside(folder, game->play.game_path, ".") == REDDO2D_READ) &&
+        EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = folder, .changed = game_files_changed);
     const int paced = platform_worker_started(&game->pacer, game_paced, game);
     EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = game->system);
     (void)EMBED_ATOMIC_EXCHANGE_32(&game->stopped, 1u);
@@ -153,13 +235,39 @@ static void game_run(GameCompositor *game)
     {
         platform_worker_joined(&game->pacer);
     }
+    if (watched)
+    {
+        cli_folder_watch_stop();
+    }
     EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = game->system);
+}
+
+void game_restarted(GameCompositor *game)
+{
+    if (game->refused == 0u)
+    {
+        if (game->replay_mode == GAME_REPLAY_RECORD)
+        {
+            platform_text_ended(&game->replay.text);
+        }
+        game_play_given(game);
+    }
+    const char *path = NULL;
+    unsigned int line = 0u;
+    const unsigned int answer = game_begun(game, &path, &line);
+    game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(path, line, answer) : 0u;
+    game_clock_begun(game);
 }
 
 // the end of a record or of a play again said, and the record written to its file. The answer is the exit of the
 // program
 static int game_replay_ended(GameCompositor *game)
 {
+    if ((game->replay_mode == GAME_REPLAY_RECORD) && (game->refused != 0u))
+    {
+        // the files of the game refuse, and the record of their run holds nothing to write
+        return 1;
+    }
     if (game->replay_mode == GAME_REPLAY_RECORD)
     {
         const unsigned int answer =
@@ -181,78 +289,52 @@ static int game_replay_ended(GameCompositor *game)
     return 0;
 }
 
-// the cells of the game given back, the cells of the play last
-static void game_ended(GameCompositor *game)
-{
-    g_platform_guard->buf_release(game->frame.pixels, g_game_owner);
-    g_platform_guard->buf_release(game->view.pixels, g_game_owner);
-    g_platform_guard->buf_release(game->compositor_block, g_game_owner);
-    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &game->play, .owner = g_game_owner);
-}
-
-// the game begun in its window from the play and run: the exit of the program
+// The game begun from its files and run in its window, with the frame at the largest monitor. The answer is the exit
+// of the program. The cells of the game go back before it
 static int game_played(GameCompositor *game)
 {
+    EMBED_CALL(gui_system_width.display_max, GuiSystemWidthCfg, .width = &game->monitor_width,
+               .height = &game->monitor_height);
+    const char *path = NULL;
     unsigned int line = 0u;
-    const Reddo2dPlay *const play = &game->play;
-    unsigned int answer = EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &game->world, .game = &play->game,
-                                     .sprites = play->scene.sprites, .sprites_count = play->scene.sprites_count,
-                                     .maps = (play->game.count.maps != 0u) ? play->map_list : NULL, .line_out = &line);
+    const unsigned int answer = game_begun(game, &path, &line);
     if (answer != REDDO2D_READ)
     {
-        return game_refused(play->game_path, line, answer);
+        return game_refused(path, line, answer);
     }
-    if (game->replay_mode == GAME_REPLAY_PLAY)
+    game->frame_pixels = (unsigned long long)game->monitor_width * game->monitor_height;
+    game->frame = (GuiRaster){.width = 0u, .height = 0u};
+    game->frame.pixels =
+        (GuiColor *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(GuiColor), g_game_owner);
+    int exit = 1;
+    if (game->frame.pixels == NULL)
     {
-        answer = EMBED_CALL(reddo2d_replay.read, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
-                            .path = game->replay_path, .owner = g_game_owner, .line_out = &line);
-        if (answer != REDDO2D_READ)
-        {
-            return game_refused(game->replay_path, line, answer);
-        }
+        exit = game_refused(game->play.game_path, 0u, REDDO2D_NO_CELL);
     }
-    if (game->replay_mode == GAME_REPLAY_RECORD)
+    else if (game_window_opened(game))
     {
-        EMBED_CALL(reddo2d_replay.begun, Reddo2dReplayCfg, .replay = &game->replay, .game_read = &play->game,
-                   .owner = g_game_owner);
+        game_run(game);
+        exit = game_replay_ended(game);
     }
-    unsigned int monitor_width = 0u;
-    unsigned int monitor_height = 0u;
-    EMBED_CALL(gui_system_width.display_max, GuiSystemWidthCfg, .width = &monitor_width, .height = &monitor_height);
-    const int taken = (monitor_width >= play->game.view_width) && (monitor_height >= play->game.view_height) &&
-                      game_rasters_taken(game, monitor_width, monitor_height);
-    answer = taken ? game_compositor_begun(game) : REDDO2D_NO_CELL;
-    if (answer != REDDO2D_READ)
+    if (game->frame.pixels != NULL)
     {
-        // a refusal of the show names its file and its line in the play
-        return (play->path[0] != '\0') ? game_refused(play->path, play->line, answer)
-                                       : game_refused(play->game_path, 0u, answer);
+        g_platform_guard->buf_release(game->frame.pixels, g_game_owner);
     }
-    if (!game_window_opened(game, monitor_width, monitor_height))
+    if (game->refused == 0u)
     {
-        return 1;
+        game_play_given(game);
     }
-    game_run(game);
-    return game_replay_ended(game);
+    return exit;
 }
 
 int program_main(int word_count, char **words)
 {
     GameCompositor *const game = &s_game;
-    const char *path = NULL;
-    if (!game_words_read(game, word_count, words, &path))
+    if (!game_words_read(game, word_count, words, &game->game_file))
     {
         game_said("reddo2d <game> [--record <replay> | --replay <replay>]\n");
         return 2;
     }
     (void)cli_pool_made(CLI_POOL_BYTES);
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &game->play, .path = path, .owner = g_game_owner);
-    if (answer != REDDO2D_READ)
-    {
-        return game_refused(game->play.path, game->play.line, answer);
-    }
-    const int exit = game_played(game);
-    game_ended(game);
-    return exit;
+    return game_played(game);
 }

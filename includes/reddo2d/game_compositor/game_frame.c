@@ -3,7 +3,7 @@
 // game_frame.c: the frames of the game compositor, on the thread of the window. An input of the window goes to the
 // world, and a record also puts it into the replay. A wake steps the world for the whole steps of the time since the
 // last wake, at most PHYSICS_STEPS. Then it draws the scene between the last two steps, composes the view and presents
-// the frame
+// the frame. A wake after a save begins the game again first, and a wake while the files refuse does nothing
 #include "game_compositor.h"
 
 // the nanoseconds of a second, and the pause of the pacer where the system has no refresh to wait for
@@ -80,7 +80,11 @@ static unsigned int game_stepped(GameCompositor *game)
 static void game_woken(void *context)
 {
     GameCompositor *const game = (GameCompositor *)context;
-    if (game->ended != 0u)
+    if ((game->ended == 0u) && (EMBED_ATOMIC_EXCHANGE_32(&game->changed, 0u) != 0u))
+    {
+        game_restarted(game);
+    }
+    if ((game->ended != 0u) || (game->refused != 0u))
     {
         return;
     }
