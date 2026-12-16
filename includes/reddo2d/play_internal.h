@@ -1,0 +1,25 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// play_internal.h: what the sources of a play share. That is the path of a name beside a file, and the read of a
+// file into one cell. It is also the record of a refusal, and the read of the images of the scene
+#ifndef REDDO2D_PLAY_INTERNAL_H
+#define REDDO2D_PLAY_INTERNAL_H
+#include "play.h"
+
+// the bytes of an input file of a play at most
+#define PLAY_FILE_BYTES (64ULL << 20u)
+
+// The path into `out` of `name` from the folder of the file `file`. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
+// for a path past REDDO2D_MAP_PATH_BYTES (play.c)
+unsigned int play_beside(char *out, const char *file, const char *name);
+// The file at `path` read into one cell from `owner` on the temporary tier, with a 0 after its bytes. The cell goes
+// into `text_out` and its bytes into `length_out`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a file that
+// does not read, REDDO2D_TOO_LARGE, or REDDO2D_NO_CELL (play.c)
+unsigned int play_file_read(const char *path, const CellOwner *owner, char **text_out, unsigned int *length_out);
+// The refusal `answer` of the file `path` at `line` put into `play`. The answer is `answer` (play.c)
+unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer);
+// Each image of the scene of `play` read, its colors multiplied by their alpha. The answer is REDDO2D_READ, or a
+// refusal put into the play (play_image.c)
+unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);
+
+#endif

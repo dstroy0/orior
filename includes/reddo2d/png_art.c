@@ -186,8 +186,10 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     }
     GuiRaster *const raster = args->raster_out;
     // the pixels of a PNG of art are far inside the range of a size
+    const size_t bytes_of = (size_t)pixels * sizeof(GuiColor);
     *raster =
-        (GuiRaster){.pixels = g_platform_guard->temporary_buf_alloc((size_t)pixels * sizeof(GuiColor), args->owner)};
+        (GuiRaster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
+                                                       : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};
     if (raster->pixels == NULL)
     {
         return REDDO2D_NO_CELL;

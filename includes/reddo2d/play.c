@@ -1,0 +1,339 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// play.c: the make of a play, in the order of what each step needs. The game comes first, as it names the other
+// files. Then the atlases and the maps come, then the scene that reads them, and last the images that the scene names.
+// A refusal at any step ends the play, and each cell that it took goes back
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "play_internal.h"
+#include "verba_scribo/verba_linea.h"
+
+// the end of the path of an atlas that is a skeleton, which the play bakes
+static const char s_skeleton_end[] = ".skeleton";
+
+// A bake of the play: the play, the atlas of the bake, the owner of its cells, and REDDO2D_NO_CELL where a page found
+// no cell
+typedef struct
+{
+    Reddo2dPlay *play;
+    unsigned int file;
+    const CellOwner *owner;
+    unsigned int answer;
+} PlayBake;
+
+unsigned int play_beside(char *out, const char *file, const char *name)
+{
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
+    const char *const back =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
+    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
+    VerbaLinea line = mmgr_line_over(out, REDDO2D_MAP_PATH_BYTES);
+    if (last != NULL)
+    {
+        // the separator lies inside the path, after its start
+        (void)mmgr_line_put_n(&line, file, (size_t)(last - file) + 1u);
+    }
+    mmgr_line_put(&line, name);
+    return (mmgr_line_finish(&line) > 0u) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
+}
+
+unsigned int play_file_read(const char *path, const CellOwner *owner, char **text_out, unsigned int *length_out)
+{
+    unsigned long long size = 0ULL;
+    if (!platform_file_size(path, &size))
+    {
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    if (size > PLAY_FILE_BYTES)
+    {
+        return REDDO2D_TOO_LARGE;
+    }
+    char *const text = (char *)g_platform_guard->temporary_buf_alloc(size + 1ULL, owner);
+    if (text == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    unsigned long long got = 0ULL;
+    if (!platform_file_read(path, text, size, &got) || (got != size))
+    {
+        g_platform_guard->buf_release(text, owner);
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    text[size] = '\0';
+    *text_out = text;
+    // a file of the play is 64 MiB at most, which an unsigned int holds
+    *length_out = (unsigned int)size;
+    return REDDO2D_READ;
+}
+
+unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer)
+{
+    VerbaLinea text = mmgr_line_over(play->path, REDDO2D_MAP_PATH_BYTES);
+    mmgr_line_put(&text, path);
+    (void)mmgr_line_finish(&text);
+    play->line = line;
+    return answer;
+}
+
+// the game of the play read from its path, its tables in a cell of their own
+static unsigned int play_game_read(Reddo2dPlay *play, const CellOwner *owner)
+{
+    char *text = NULL;
+    unsigned int length = 0u;
+    unsigned int answer = play_file_read(play->game_path, owner, &text, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, play->game_path, 0u, answer);
+    }
+    Reddo2dGameCounts counts;
+    answer = EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length, .counts_out = &counts);
+    const unsigned long long bytes =
+        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
+    play->game_cell = (answer == REDDO2D_READ) ? g_platform_guard->persistent_buf_alloc(bytes, owner) : NULL;
+    answer = ((answer == REDDO2D_READ) && (play->game_cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    unsigned int line = 0u;
+    if (answer == REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = play->game_cell, .game = &play->game);
+        answer = EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length, .game = &play->game,
+                            .owner = owner, .line_out = &line);
+    }
+    g_platform_guard->buf_release(text, owner);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
+}
+
+// the copy of the page `page` of a bake, which lasts while the play does
+static void play_page_put(void *context, unsigned int page, const GuiRaster *raster)
+{
+    PlayBake *const bake = (PlayBake *)context;
+    const unsigned long long bytes = (unsigned long long)raster->width * raster->height * sizeof(GuiColor);
+    GuiColor *const pixels = (GuiColor *)g_platform_guard->persistent_buf_alloc(bytes, bake->owner);
+    if ((pixels == NULL) || (page >= REDDO2D_PAGES))
+    {
+        bake->answer = REDDO2D_NO_CELL;
+        g_platform_guard->buf_release(pixels, bake->owner);
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (size_t)bytes);
+    bake->play->pages[bake->file][page] =
+        (GuiRaster){.width = raster->width, .height = raster->height, .pixels = pixels};
+}
+
+// The regions of `atlas` copied into a cell of the play, which the atlas then holds. The answer is REDDO2D_READ or
+// REDDO2D_NO_CELL
+static unsigned int play_regions_kept(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+{
+    Reddo2dAtlas *const atlas = &play->atlases[file];
+    const size_t bytes = ((size_t)atlas->regions_count + 1u) * sizeof(Reddo2dAtlasRegion);
+    play->regions_cells[file] = g_platform_guard->persistent_buf_alloc(bytes, owner);
+    if (play->regions_cells[file] == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = play->regions_cells[file], .src = atlas->regions,
+               .bytes = (size_t)atlas->regions_count * sizeof(Reddo2dAtlasRegion));
+    atlas->regions = (Reddo2dAtlasRegion *)play->regions_cells[file];
+    atlas->regions_room = atlas->regions_count;
+    return REDDO2D_READ;
+}
+
+// The skeleton at `path` baked into the atlas `file` of the play, with its pages. The answer is REDDO2D_READ, or a
+// refusal of its sheet at its file, the skeleton or its art
+static unsigned int play_skeleton_baked(Reddo2dPlay *play, unsigned int file, const char *path, const CellOwner *owner)
+{
+    char folder[REDDO2D_MAP_PATH_BYTES];
+    (void)play_beside(folder, path, ".");
+    char *text = NULL;
+    unsigned int length = 0u;
+    unsigned int answer = play_file_read(path, owner, &text, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    PlayBake bake = {play, file, owner, REDDO2D_READ};
+    unsigned int line = 0u;
+    unsigned int step = REDDO2D_SHEET_SKELETON;
+    answer = EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length, .folder = folder,
+                        .page_side = REDDO2D_BAKE_SIDE, .page_put = play_page_put, .context = &bake,
+                        .sheet = &play->sheet, .owner = owner, .line_out = &line, .step_out = &step);
+    if (answer == REDDO2D_READ)
+    {
+        play->atlases[file] = play->sheet.atlas;
+        answer = (bake.answer == REDDO2D_READ) ? play_regions_kept(play, file, owner) : bake.answer;
+        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &play->sheet, .owner = owner);
+    }
+    g_platform_guard->buf_release(text, owner);
+    play->baked[file] = 1u;
+    char art[REDDO2D_MAP_PATH_BYTES];
+    const int of_art = (answer != REDDO2D_READ) && (step == REDDO2D_SHEET_ART) &&
+                       (play_beside(art, path, play->sheet.skeleton.images) == REDDO2D_READ);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, of_art ? art : path, line, answer);
+}
+
+// whether the path `path` ends in `end` of `end_bytes` bytes, its 0 among them
+static int play_ends(const char *path, const char *end, size_t end_bytes)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+    return (length + 1u >= end_bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length + 1u - end_bytes,
+                                                     .other = end, .bytes = end_bytes) == 0);
+}
+
+// The atlas `file` of the game read, or baked where it is a skeleton. The answer is REDDO2D_READ, or a refusal put
+// into the play
+static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+{
+    char path[REDDO2D_MAP_PATH_BYTES];
+    const Reddo2dGameFile *const named = &play->game.atlases[file];
+    if (play_beside(path, play->game_path, named->path) != REDDO2D_READ)
+    {
+        return play_refused(play, play->game_path, named->line, REDDO2D_TEXT_LONG);
+    }
+    if (play_ends(path, s_skeleton_end, sizeof(s_skeleton_end)))
+    {
+        return play_skeleton_baked(play, file, path, owner);
+    }
+    char *text = NULL;
+    unsigned int length = 0u;
+    unsigned int answer = play_file_read(path, owner, &text, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    Reddo2dAtlas *const atlas = &play->atlases[file];
+    unsigned int count = 0u;
+    unsigned int line = 0u;
+    answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length, .regions_out = &count);
+    play->regions_cells[file] =
+        (answer == REDDO2D_READ)
+            ? g_platform_guard->persistent_buf_alloc(((size_t)count + 1u) * sizeof(Reddo2dAtlasRegion), owner)
+            : NULL;
+    answer = ((answer == REDDO2D_READ) && (play->regions_cells[file] == NULL)) ? REDDO2D_NO_CELL : answer;
+    if (answer == REDDO2D_READ)
+    {
+        atlas->regions = (Reddo2dAtlasRegion *)play->regions_cells[file];
+        atlas->regions_room = count;
+        answer = EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length, .atlas = atlas,
+                            .owner = owner, .line_out = &line);
+    }
+    g_platform_guard->buf_release(text, owner);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, path, line, answer);
+}
+
+// The text of the file at `path` read into the map `map`, or into its tileset `tileset` where `tileset` is not
+// REDDO2D_NONE. The answer is REDDO2D_READ, or a refusal put into the play
+static unsigned int play_map_part_read(Reddo2dPlay *play, Reddo2dMap *map, const char *path, unsigned int tileset,
+                                       const CellOwner *owner)
+{
+    char *text = NULL;
+    unsigned int length = 0u;
+    unsigned int answer = play_file_read(path, owner, &text, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    unsigned int line = 0u;
+    answer = (tileset == REDDO2D_NONE)
+                 ? EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length, .map = map,
+                              .persistent = 1u, .owner = owner, .line_out = &line)
+                 : EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .text = text, .length = length, .map = map,
+                              .tileset = tileset, .persistent = 1u, .owner = owner, .line_out = &line);
+    g_platform_guard->buf_release(text, owner);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, path, line, answer);
+}
+
+// The map `file` of the game read with the file of each tileset that has one, and finished. The answer is
+// REDDO2D_READ, or a refusal put into the play
+static unsigned int play_map_read(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+{
+    char path[REDDO2D_MAP_PATH_BYTES];
+    const Reddo2dGameFile *const named = &play->game.maps[file];
+    if (play_beside(path, play->game_path, named->path) != REDDO2D_READ)
+    {
+        return play_refused(play, play->game_path, named->line, REDDO2D_TEXT_LONG);
+    }
+    Reddo2dMap *const map = &play->maps[file];
+    unsigned int answer = play_map_part_read(play, map, path, REDDO2D_NONE, owner);
+    play->maps_read += (answer == REDDO2D_READ) ? 1u : 0u;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < map->tilesets_count); at += 1u)
+    {
+        char tileset[REDDO2D_MAP_PATH_BYTES];
+        const int own = map->tilesets[at].source[0] != '\0';
+        answer = !own ? REDDO2D_READ
+                 : (play_beside(tileset, path, map->tilesets[at].source) == REDDO2D_READ)
+                     ? play_map_part_read(play, map, tileset, at, owner)
+                     : play_refused(play, path, map->tilesets[at].line, REDDO2D_TEXT_LONG);
+    }
+    unsigned int line = 0u;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = map, .owner = owner, .line_out = &line)
+                 : answer;
+    return ((answer == REDDO2D_READ) || (play->path[0] != '\0')) ? answer : play_refused(play, path, line, answer);
+}
+
+unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
+{
+    Reddo2dPlay *const play = args->play;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = play, .val = 0, .bytes = sizeof(Reddo2dPlay));
+    VerbaLinea line = mmgr_line_over(play->game_path, REDDO2D_MAP_PATH_BYTES);
+    mmgr_line_put(&line, args->path);
+    if (mmgr_line_finish(&line) == 0u)
+    {
+        return play_refused(play, "", 0u, REDDO2D_TEXT_LONG);
+    }
+    unsigned int answer = play_game_read(play, args->owner);
+    for (unsigned int file = 0u; (answer == REDDO2D_READ) && (file < play->game.count.atlases); file += 1u)
+    {
+        answer = play_atlas_read(play, file, args->owner);
+        play->atlas_list[file] = &play->atlases[file];
+        play->atlases_read += 1u;
+    }
+    for (unsigned int file = 0u; (answer == REDDO2D_READ) && (file < play->game.count.maps); file += 1u)
+    {
+        answer = play_map_read(play, file, args->owner);
+        play->map_list[file] = &play->maps[file];
+    }
+    unsigned int scene_line = 0u;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
+                              .atlases = play->atlas_list, .maps = play->map_list, .owner = args->owner,
+                              .line_out = &scene_line)
+                 : answer;
+    answer = ((answer != REDDO2D_READ) && (play->path[0] == '\0'))
+                 ? play_refused(play, play->game_path, scene_line, answer)
+                 : answer;
+    answer = (answer == REDDO2D_READ) ? play_images_read(play, args->owner) : answer;
+    if (answer != REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = play, .owner = args->owner);
+    }
+    return answer;
+}
+
+void reddo2d_play_ended(const Reddo2dPlayCfg *args)
+{
+    Reddo2dPlay *const play = args->play;
+    for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
+    {
+        g_platform_guard->buf_release((play->taken[image] != 0u) ? play->images[image].pixels : NULL, args->owner);
+        play->taken[image] = 0u;
+    }
+    for (unsigned int file = 0u; file < play->maps_read; file += 1u)
+    {
+        EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &play->maps[file], .owner = args->owner);
+    }
+    for (unsigned int file = 0u; file < play->atlases_read; file += 1u)
+    {
+        for (unsigned int page = 0u; page < REDDO2D_PAGES; page += 1u)
+        {
+            g_platform_guard->buf_release(play->pages[file][page].pixels, args->owner);
+            play->pages[file][page].pixels = NULL;
+        }
+        g_platform_guard->buf_release(play->regions_cells[file], args->owner);
+        play->regions_cells[file] = NULL;
+    }
+    g_platform_guard->buf_release(play->game_cell, args->owner);
+    play->game_cell = NULL;
+    play->maps_read = 0u;
+    play->atlases_read = 0u;
+}

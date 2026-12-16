@@ -1,0 +1,79 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// play.h: a game made ready to play from the path of its `.game` file. The play reads the game. Then it reads each
+// atlas with its regions, and each map with the files of its tilesets. An atlas that is a `.skeleton` bakes once, as
+// the play begins. Then the scene of the game comes, and each of its images reads once. The play multiplies the colors
+// of each image by their alpha, except the pages of an atlas whose pages hold them so.
+//
+// Each input file reads once into one cell at its size, and that cell goes back after the read. What the play keeps,
+// it keeps on the persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run
+// of impero and the preview of TABVLA each make a play through this one call (play.c, play_image.c)
+#ifndef REDDO2D_PLAY_H
+#define REDDO2D_PLAY_H
+#include "scene.h"
+#include "sheet.h"
+
+typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
+
+// A play. It holds the path of its game, the game, and the cell of the tables of the game. It holds each atlas, the
+// cell of its regions, and whether it is a skeleton that the play baked, with the pages of the bake. It holds each
+// map, and the list of the atlases and of the maps that the scene and the world take.
+//
+// It holds the scene, and the raster of each of its images, with whether the play took its cell. It holds the sheet
+// that a bake works through, and the atlases and the maps that it read. Last, it holds the path of the file of a
+// refusal and its line
+typedef struct
+{
+    char game_path[REDDO2D_MAP_PATH_BYTES];
+    Reddo2dGame game;
+    void *game_cell;
+    Reddo2dAtlas atlases[REDDO2D_MAPS];
+    void *regions_cells[REDDO2D_MAPS];
+    unsigned int baked[REDDO2D_MAPS];
+    GuiRaster pages[REDDO2D_MAPS][REDDO2D_PAGES];
+    Reddo2dMap maps[REDDO2D_MAPS];
+    const Reddo2dAtlas *atlas_list[REDDO2D_MAPS];
+    const Reddo2dMap *map_list[REDDO2D_MAPS];
+    Reddo2dScene scene;
+    GuiRaster images[REDDO2D_SCENE_IMAGES];
+    unsigned int taken[REDDO2D_SCENE_IMAGES];
+    Reddo2dSheet sheet;
+    unsigned int atlases_read;
+    unsigned int maps_read;
+    char path[REDDO2D_MAP_PATH_BYTES];
+    unsigned int line;
+} Reddo2dPlay;
+
+// The game at `path` made into `play`, with its cells from `owner`. The answer is REDDO2D_READ, or a refusal of a read
+// of game_format.md, of atlas.h, of map.h, of sheet.h or of scene.h. A refusal puts the path of its file into the
+// path of the play. It puts its line into the line of the play, 0 where it names no line. A file that does not read is
+// REDDO2D_NAME_UNKNOWN, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
+unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
+// Each image of the scene of `play_read` given to `compositor` at its handle
+void reddo2d_play_shown(const Reddo2dPlayCfg *args);
+// Each cell of `play` given back to `owner`
+void reddo2d_play_ended(const Reddo2dPlayCfg *args);
+
+struct Reddo2dPlayCfg
+{
+    Reddo2dPlay *play;
+    const Reddo2dPlay *play_read;
+    const char *path;
+    const CellOwner *owner;
+    GuiCompositor *compositor;
+};
+
+typedef struct
+{
+    unsigned int (*made)(const Reddo2dPlayCfg *args);
+    void (*shown)(const Reddo2dPlayCfg *args);
+    void (*ended)(const Reddo2dPlayCfg *args);
+} Reddo2dPlayNs;
+EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, shown, ended);
+EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
+    .made = reddo2d_play_made,
+    .shown = reddo2d_play_shown,
+    .ended = reddo2d_play_ended,
+};
+
+#endif

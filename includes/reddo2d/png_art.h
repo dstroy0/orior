@@ -49,7 +49,8 @@ unsigned int reddo2d_png_parts_sorted(const Reddo2dPngArtCfg *args);
 // none
 unsigned int reddo2d_png_part_found(const Reddo2dPngArtCfg *args);
 // The PNG of `size` bytes at `bytes` read at its own size into `raster_out`. Its pixels, each straight 0xAARRGGBB, lie
-// in a cell of the temporary tier from `owner`, which the caller gives back. The answer is REDDO2D_READ, or:
+// in a cell from `owner`, which the caller gives back. The cell is on the persistent tier where `persistent` is 1,
+// else on the temporary tier. The answer is REDDO2D_READ, or:
 // - REDDO2D_NUMBER for bytes that are no PNG, or a PNG that does not read.
 // - REDDO2D_RANGE for a PNG past REDDO2D_PNG_PIXELS, and REDDO2D_NO_CELL where the pool has no cell.
 unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args);
@@ -70,6 +71,7 @@ struct Reddo2dPngArtCfg
     unsigned long long size;
     GuiRaster *raster_out;
     const CellOwner *owner;
+    unsigned int persistent;
 };
 
 typedef struct
