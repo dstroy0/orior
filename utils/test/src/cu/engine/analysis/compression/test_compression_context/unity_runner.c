@@ -96,10 +96,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/cu/engine/analysis/compression/test_compression_context/test_compression_context.c");
-  run_test(test_compression_context_encode_reads_back_a_lattice_of_four_axes, "test_compression_context_encode_reads_back_a_lattice_of_four_axes", 78);
-  run_test(test_compression_context_encode_writes_the_coder_bytes_least_first, "test_compression_context_encode_writes_the_coder_bytes_least_first", 89);
-  run_test(test_compression_context_encode_takes_a_larger_room_for_wide_values, "test_compression_context_encode_takes_a_larger_room_for_wide_values", 122);
-  run_test(test_compression_context_refuses_an_empty_extent_and_a_part_byte, "test_compression_context_refuses_an_empty_extent_and_a_part_byte", 132);
+  run_test(test_compression_context_encode_reads_back_a_lattice_of_four_axes, "test_compression_context_encode_reads_back_a_lattice_of_four_axes", 80);
+  run_test(test_compression_context_encode_writes_the_coder_bytes_least_first, "test_compression_context_encode_writes_the_coder_bytes_least_first", 91);
+  run_test(test_compression_context_encode_takes_a_larger_room_for_wide_values, "test_compression_context_encode_takes_a_larger_room_for_wide_values", 125);
+  run_test(test_compression_context_refuses_an_empty_extent_and_a_part_byte, "test_compression_context_refuses_an_empty_extent_and_a_part_byte", 135);
 
   return UNITY_END();
 }

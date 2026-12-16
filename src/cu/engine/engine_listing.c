@@ -281,16 +281,11 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
     return lanes;
 }
 
-// The room of two lines of the longest extent, the scratch of the host's tower
+// the scratch of the host's tower over `extent`, as the tower sizes it
 static int *entry_tower_scratch(const unsigned long long extent[4])
 {
-    unsigned long long longest = 1ULL;
-    for (unsigned int axis = 0u; axis < 4u; axis += 1u)
-    {
-        longest = (extent[axis] > longest) ? extent[axis] : longest;
-    }
-    return (int *)platform_cell_taken((size_t)(2ULL * longest) * sizeof(int), platform_place_g_program_owner,
-                                      PLATFORM_TIER_TEMPORARY);
+    return (int *)platform_cell_taken((size_t)tower_host_scratch_ints(extent) * sizeof(int),
+                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 // The crystal's stream decoded on the host, then lowered on the device, or on the host where there is none. The

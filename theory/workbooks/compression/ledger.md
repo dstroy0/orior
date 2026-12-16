@@ -880,3 +880,38 @@ Over the 110 FITS files with no budget, the bytes are the same for each file, 59
 
 A test file of four images holds tiles of one value in each image. Under two budgets it gives 90 and 309 crystals and comes back byte for byte. A flip of any of 40 bytes across its construction set makes the decode refuse it and leave no file.
 
+
+## The host's tower lifts 16 columns at once (R8)
+
+The host's tower lifted one line at a time along each axis. Along y the values of a line lie a row apart. In a row of a power-of-two width they fall in 2 sets of the Pi's L1 cache, and each value missed. The next column shares those cache lines and missed again.
+
+Along each axis but x the tower now gathers up to 16 neighbor lines along x at once. It steps each line by itself and scatters them back together. The arithmetic of each line is the same, and so are the coefficients. The scratch of a lift is `tower_host_scratch_ints(extent)`: two lines along each axis, times the lines lifted at once there. It is never past two ints a lane, and every caller sizes its scratch by it.
+
+Over the 110 FITS files the bytes are the same for each file, 591,988,949 in all. Each run is one thread on the Pi 5.
+
+| run | encode ms | decode ms | largest encode peak KB |
+|---|---|---|---|
+| 110 files, one line at a time | 401,369 | 200,065 | 526,608 |
+| 110 files, 16 columns at once | 387,767 | 196,969 | 527,552 |
+| JWST frame 2,048 x 2,048, one line | 34,090 | | 527,552 |
+| JWST frame 2,048 x 2,048, 16 columns | 30,210 | | 527,552 |
+
+The 944 KB rise of the largest peak is the scratch of 16 columns of a whole image of 4,096 rows.
+
+The AutoFlat flat in tiles, before and after. The bytes and peaks are the same, and each run gives the file back byte for byte.
+
+| budget | encode ms before | encode ms after | decode ms before | decode ms after |
+|---|---|---|---|---|
+| 67,108,864 | 14,550 | 13,140 | 7,190 | 6,480 |
+| 16,777,216 | 13,780 | 13,230 | 6,750 | 6,460 |
+
+The Tarantula mosaic at `-M 1073741824` gives the same shard, 1,301,886,848 bytes in 46 crystals, and comes back byte for byte.
+
+| run | encode s | encode peak KB | decode s | decode peak KB |
+|---|---|---|---|---|
+| one line at a time | 1,061 | 489,088 | 515 | 399,872 |
+| 16 columns at once | 929 | 488,320 | 449 | 400,384 |
+
+The decode peak rises 512 KB, one fault of the program's file.
+
+The bench program `bench_kcr` from before and after gives the same bytes for the 5/3, 9/7-M, 13/7 and one-floor towers. It ran on two crops of the flat, 2,048 x 1,024 and 700 x 613, and each decodes back exactly.

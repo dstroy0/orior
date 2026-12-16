@@ -13,7 +13,8 @@
 static int s_original[CONTEXT_CODE_LANES];
 static int s_coefficients[CONTEXT_CODE_LANES];
 static int s_decoded[CONTEXT_CODE_LANES];
-static int s_scratch[256];
+// the tower's scratch: tower_host_scratch_ints gives at most two ints a lane
+static int s_scratch[2u * CONTEXT_CODE_LANES];
 static unsigned char s_bytes[CONTEXT_CODE_LANES * 8u];
 static KcrModel s_model;
 static unsigned long long s_state;
@@ -54,6 +55,7 @@ static void context_code_round_trip(const unsigned long long extent[4], long lon
         s_coefficients[at] = s_original[at];
     }
     unsigned int floors = 0u;
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_coefficients, s_scratch, &floors));
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
@@ -95,6 +97,7 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
         s_coefficients[at] = context_code_draw(300LL);
     }
     unsigned int floors = 0u;
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_coefficients, s_scratch, &floors));
     unsigned long long bits = 0ULL;
     unsigned long long chunks = 0ULL;

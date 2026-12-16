@@ -270,7 +270,8 @@ static int coder_open(Coder *coder, unsigned long long width, unsigned long long
     coder->capacity = (pixels * 3ULL) + 4096ULL;
     const int towers = encoding && ((allowed & CODER_TOWERS) != 0u);
     coder->work = towers ? (int *)bench_cell(pixels * sizeof(int)) : 0;
-    coder->line = (int *)bench_cell(2ULL * ((width > height) ? width : height) * sizeof(int));
+    const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
+    coder->line = (int *)bench_cell(tower_host_scratch_ints(tower_extent) * sizeof(int));
     coder->scratch = (int *)bench_cell(KCR_PLANE_SCRATCH(width) * sizeof(int));
     coder->best = encoding ? (unsigned char *)bench_cell(coder->capacity) : 0;
     coder->trial = encoding ? (unsigned char *)bench_cell(coder->capacity) : 0;

@@ -90,7 +90,8 @@ static void exact_tower_plan(const unsigned long long extent[4], ExactTower *tow
     tower_floors(extent, &tower->plan);
 }
 
-// The engine's 5/3 on the host, `line` two lines of the longest extent: 1, or 0 where a coefficient passes the limit
+// The engine's 5/3 on the host, `line` the tower's scratch (tower_host_scratch_ints): 1, or 0 where a coefficient
+// passes the limit
 static int exact_tower_lift(const ExactTower *tower, int *values, int *line)
 {
     unsigned int floors = 0u;
@@ -202,8 +203,8 @@ static int exact_frames_bounds(int argc, char **argv)
     ExactCountsCtx *counts = exact_counts_open(total_max);
     unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
     int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
-    int *line =
-        (int *)platform_cell_taken(2ULL * ((width > height) ? width : height) * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE, 0);
     unsigned long long *index =
         (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
     if ((counts == 0) || (raw == 0) || (values == 0) || (line == 0) || (index == 0))
@@ -816,8 +817,8 @@ static int exact_frames_code(char **argv)
     unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
     int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
     int *original = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
-    int *line =
-        (int *)platform_cell_taken(2ULL * ((width > height) ? width : height) * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE, 0);
     unsigned long long *index =
         (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
@@ -1100,8 +1101,8 @@ static int exact_frames_arith(char **argv)
     unsigned char *raw = (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, 0);
     int *values = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
     int *original = (int *)platform_cell_taken(pixels * sizeof(int), EXACT_FRAMES_PLACE, 0);
-    int *line =
-        (int *)platform_cell_taken(2ULL * ((width > height) ? width : height) * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
+    int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE, 0);
     unsigned long long *index =
         (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
@@ -2527,6 +2528,7 @@ static int exact_frames_dicom(char **argv)
     work.volume = (unsigned char *)platform_cell_taken(work.capacity, EXACT_FRAMES_PLACE, 0);
     work.values = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
     work.original = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
+    // the tower's scratch is at most two ints a pixel of the lattice it lifts (tower_host_scratch_ints)
     work.line = (int *)platform_cell_taken(2ULL * pixels_max * sizeof(int), EXACT_FRAMES_PLACE, 0);
     work.index =
         (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long), EXACT_FRAMES_PLACE, 0);
