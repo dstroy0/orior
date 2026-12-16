@@ -130,13 +130,11 @@ DETECTED = (
     # An emphatic tail on a count that was already exact.
     r"\bare mixed at all\b",
     r"\b(?:is|are|was|were) \w+ at all\b",
-    # slot, in every form. Nothing here has slots. A field has a name already: the who column,
-    # the year field, the identifier. A chaining state has positions, and FIPS 180-4 calls its
-    # eight a through h the working variables.
+    # A slot given a verb. A field has a name already: the who column, the year field, the
+    # identifier. A chaining state has positions, and FIPS 180-4 calls its eight a through h the
+    # working variables.
     #
     # The weight of this one sits in the chain chapters, where a field has a name already.
-    #
-    # The bare ban on slot is in bans_words.py. The phrase below gives the slot a verb.
     r"\bthe slot (?:holds|carries|gives|takes|decides)\b",
     # A copy given a job. The value is the same at both ends and nothing moved it.
     r"\ba copy that transports\b",
@@ -193,8 +191,8 @@ DETECTED = (
     # The same holds for orior. `orior's run` and `orior's 54-bit run` name this
     # repository's own measurement and stay. `orior's reading` credits a reader and goes.
     #
-    # FOUR SHAPES MUST NOT BE ADDED: `handoff`, `passed off`, `a peer's` and `the specialist`, and
-    # neither may bare `this session`. Each of them reaches sentences that credit nobody.
+    # NO PATTERN HERE TAKES FOUR SHAPES: `handoff`, `passed off`, `a peer's` and `the specialist`,
+    # and none takes bare `this session`. Each of them reaches sentences that credit nobody.
     r"\b(a|the|one|each|every|another) (later|earlier|previous|next|other|second|third|peer"
     r"|builder) sessions?\b",
     r"\bpeer sessions?\b",
