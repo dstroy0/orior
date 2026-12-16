@@ -1,0 +1,25 @@
+; A slime of the demo, drawn with shapes in the file, that squashes and stretches on its feet.
+skeleton slime
+x -10
+y -14
+size 20 15
+fps 10
+bone slime
+bone slime.body
+slot slime.body.art attachment blob
+skin default
+attachment slime.body.art.blob region
+ellipse 0 -5 8 5 color 50b050ff
+ellipse -2 -7 3 1.5 color a0e0a0ff
+circle -3 -5 1.2 color 102010ff
+circle 3 -5 1.2 color 102010ff
+end
+end
+animation squish
+time 0
+slime.body.scale(1 1)
+time 0.4
+slime.body.scale(1.15 0.8)
+time 0.8
+slime.body.scale(1 1)
+end

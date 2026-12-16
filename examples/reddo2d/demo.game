@@ -1,0 +1,58 @@
+; The demo of reddo2d. The hero runs and jumps over the tiles of a map, stamps on slimes and takes coins.
+; Left and Right run, Up or Space jumps, and Escape ends the game. A pad runs with its dpad and jumps with a.
+game demo
+view 320 180
+speed 60
+atlas hero hero.skeleton
+atlas slime slime.skeleton
+atlas coin coin.skeleton
+map level1 level1.tmx
+font ../../ui/plugins/latin/font.pen 12
+object actor solid true gravity 0.25
+object actor.player sprite_index hero.hero.idle mask_index hero.hero.idle depth -1
+variable actor.player score 0
+object actor.slime sprite_index slime.slime.squish hspeed 0.5
+object pickup
+object pickup.coin sprite_index coin.coin.spin
+create view.follow(actor.player)
+key.Left.pressed actor.player.hspeed.set(-1.5)
+key.Left.pressed actor.player.image_xscale.set(-1)
+key.Left.pressed actor.player.sprite_index.set(hero.hero.walk)
+key.Left.released actor.player.hspeed.set(0)
+key.Left.released actor.player.sprite_index.set(hero.hero.idle)
+key.Right.pressed actor.player.hspeed.set(1.5)
+key.Right.pressed actor.player.image_xscale.set(1)
+key.Right.pressed actor.player.sprite_index.set(hero.hero.walk)
+key.Right.released actor.player.hspeed.set(0)
+key.Right.released actor.player.sprite_index.set(hero.hero.idle)
+key.Up.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
+key.Space.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
+key.Escape.pressed game.end
+pad.dpleft.pressed actor.player.hspeed.set(-1.5)
+pad.dpleft.pressed actor.player.image_xscale.set(-1)
+pad.dpleft.pressed actor.player.sprite_index.set(hero.hero.walk)
+pad.dpleft.released actor.player.hspeed.set(0)
+pad.dpleft.released actor.player.sprite_index.set(hero.hero.idle)
+pad.dpright.pressed actor.player.hspeed.set(1.5)
+pad.dpright.pressed actor.player.image_xscale.set(1)
+pad.dpright.pressed actor.player.sprite_index.set(hero.hero.walk)
+pad.dpright.released actor.player.hspeed.set(0)
+pad.dpright.released actor.player.sprite_index.set(hero.hero.idle)
+pad.a.pressed self.vspeed.equal(0) actor.player.vspeed.set(-4.6)
+collision.actor.player.pickup.coin other.destroy
+collision.actor.player.pickup.coin self.score.add(1)
+collision.actor.player.actor.slime self.vspeed.below(0.01) room.goto(level1)
+collision.actor.player.actor.slime self.vspeed.above(0) other.destroy
+collision.actor.player.actor.slime self.vspeed.above(0) self.vspeed.set(-3)
+outside_room.actor.player room.goto(level1)
+outside_room.actor.slime self.destroy
+create.actor.slime self.alarm.0.set(s 2)
+alarm.0.actor.slime self.hspeed.set(-0.5)
+alarm.0.actor.slime self.image_xscale.set(-1)
+alarm.0.actor.slime self.alarm.1.set(s 2)
+alarm.1.actor.slime self.hspeed.set(0.5)
+alarm.1.actor.slime self.image_xscale.set(1)
+alarm.1.actor.slime self.alarm.0.set(s 2)
+draw_gui draw_text(coins px 8 6)
+draw_gui.actor.player draw_text(self.score px 48 6)
+draw_gui pickup.coin.number.below(1) draw_text(clear px 146 70)

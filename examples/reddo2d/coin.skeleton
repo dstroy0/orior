@@ -1,0 +1,24 @@
+; A coin of the demo, drawn with shapes in the file, that turns about its upright axis.
+skeleton coin
+x -6
+y -12
+size 12 12
+fps 10
+bone coin
+bone coin.face y -6
+slot coin.face.art attachment disc
+skin default
+attachment coin.face.art.disc region
+circle 0 0 5 color ffd040ff
+circle 0 0 3.5 color e0a020ff
+rect -0.75 -2.5 1.5 5 color fff0a0ff
+end
+end
+animation spin
+time 0
+coin.face.scale(1 1)
+time 0.4
+coin.face.scale(0.1 1)
+time 0.8
+coin.face.scale(1 1)
+end
