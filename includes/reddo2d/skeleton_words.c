@@ -23,13 +23,13 @@ static const char *const s_blend[] = {"normal", "additive", "multiply", "screen"
 static const char *const s_position[] = {"fixed", "percent"};
 static const char *const s_spacing[] = {"length", "fixed", "percent", "proportional"};
 static const char *const s_rotate[] = {"tangent", "chain", "chainScale"};
-static const char *const s_type[] = {"region", "boundingbox", "point", "clipping"};
+static const char *const s_type[] = {"region", "boundingbox", "point", "clipping", "mesh", "linkedmesh"};
 static const char *const s_shape[] = {"line", "quad", "cubic", "dot", "rect", "circle", "ellipse", "path"};
 static const char *const s_direction[] = {"forward", "reverse", "pingpong"};
 static const char *const s_curve[] = {"linear", "stepped", "bezier"};
 static const char *const *const s_word_tables[SKELETON_WORDS_TABLES] = {
     s_inherit, s_blend, s_position, s_spacing, s_rotate, s_type, s_shape, s_direction, s_curve};
-static const unsigned int s_word_counts[SKELETON_WORDS_TABLES] = {5u, 4u, 2u, 4u, 3u, 4u, 8u, 3u, 3u};
+static const unsigned int s_word_counts[SKELETON_WORDS_TABLES] = {5u, 4u, 2u, 4u, 3u, 6u, 8u, 3u, 3u};
 
 unsigned int skeleton_words_split(const char *text, unsigned int length, SkeletonWord *words, unsigned int *count)
 {

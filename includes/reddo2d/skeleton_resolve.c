@@ -14,7 +14,8 @@ static const char s_blanks[] = " \t\r\n";
 // the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
 static const double s_bone[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
 static const double s_slot[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
-static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu};
+static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0,         1.0, 1.0,
+                                                               0.0, 0.0, 0xffffffffu, 0.0, 1.0};
 
 // The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
 // mix of x after this, as Spine gives it
@@ -163,8 +164,43 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, uns
     return REDDO2D_READ;
 }
 
+// whether `value` is a whole number from 0 to below `bound`
+static int skeleton_whole_below(double value, unsigned int bound)
+{
+    return (value >= 0.0) && (value < (double)bound) && (value == (double)(unsigned int)value);
+}
+
+// The lists of a mesh checked against its vertices, and the bones of its weights found. A mesh has 3 vertices at least,
+// two UVs for each, and triangles of three places below the count of its vertices. Its hull holds no more than its
+// vertices. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
+{
+    if (attachment->weighted == 0u)
+    {
+        attachment->vertices = ((attachment->numbers % 2u) == 0u) ? (attachment->numbers / 2u) : 0u;
+    }
+    if ((attachment->vertices < 3u) || (attachment->uvs != (2u * attachment->vertices)) ||
+        (attachment->triangles < 3u) || ((attachment->triangles % 3u) != 0u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    for (unsigned int at = 0u; at < attachment->triangles; at += 1u)
+    {
+        // a float widens to a double with no loss
+        if (!skeleton_whole_below((double)skeleton->numbers[attachment->first_triangle + at], attachment->vertices))
+        {
+            return REDDO2D_RANGE;
+        }
+    }
+    if (!skeleton_whole_below(attachment->value[REDDO2D_ATTACHMENT_HULL], attachment->vertices + 1u))
+    {
+        return REDDO2D_RANGE;
+    }
+    return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
+}
+
 // Each attachment with its `slot`, its name in the `slot`, its image, the end of a clip, and the values that it leaves
-// out. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
+// out. A mesh has its lists checked. The answer is REDDO2D_READ, or a refusal at the line in `line_out`
 static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
 {
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
@@ -200,12 +236,108 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
             }
             attachment->end_slot = REDDO2D_SKELETON_INDEX(end);
         }
-        if (region && (attachment->path[0] == '\0'))
+        const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
+        const int imaged = region || mesh || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
+        if (imaged && (attachment->path[0] == '\0'))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = attachment->path, .src = attachment->name,
                        .bytes = REDDO2D_CHAIN_BYTES);
         }
         skeleton_values_filled(attachment->value, attachment->given, s_attachment, REDDO2D_ATTACHMENT_VALUES);
+        const unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+// The name of the text `text` of an attachment into `name`, or `fallback` where the attachment gives none. The answer
+// is REDDO2D_READ, or REDDO2D_TEXT_LONG
+static unsigned int skeleton_text_named(const Reddo2dSkeleton *skeleton, const unsigned int *text, const char *fallback,
+                                        char *name)
+{
+    if (text[1] != 0u)
+    {
+        return skeleton_name_set(name, (SkeletonWord){.text = skeleton->text + text[0], .length = text[1]});
+    }
+    // the fallback is a short word of this file
+    return skeleton_name_set(
+        name, (SkeletonWord){.text = fallback,
+                             .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fallback,
+                                                                .cap = REDDO2D_CHAIN_BYTES)});
+}
+
+unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out)
+{
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[at];
+        if (key->timeline != REDDO2D_TIMELINE_DEFORM)
+        {
+            continue;
+        }
+        *line_out = key->line;
+        unsigned int found = REDDO2D_NONE;
+        for (unsigned int skin = 0u; (found == REDDO2D_NONE) && (skin < skeleton->count.skins); skin += 1u)
+        {
+            found = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                               .name = key->name, .skin = skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
+        }
+        const unsigned int type = (found == REDDO2D_NONE) ? REDDO2D_NONE : skeleton->attachments[found].type;
+        if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH))
+        {
+            return REDDO2D_NAME_UNKNOWN;
+        }
+        const Reddo2dAttachment *const mesh = (type == REDDO2D_ATTACHMENT_LINKEDMESH)
+                                                  ? &skeleton->attachments[skeleton->attachments[found].parent]
+                                                  : &skeleton->attachments[found];
+        // a mesh with weights moves x and y of each weight, and one without moves x and y of each vertex
+        const unsigned int values = (mesh->weighted != 0u) ? (2u * mesh->links) : mesh->numbers;
+        if ((key->value[REDDO2D_DEFORM_OFFSET] + key->value[REDDO2D_DEFORM_COUNT]) > (double)values)
+        {
+            return REDDO2D_RANGE;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out)
+{
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        if (attachment->type != REDDO2D_ATTACHMENT_LINKEDMESH)
+        {
+            continue;
+        }
+        *line_out = attachment->line;
+        if (attachment->text[1] == 0u)
+        {
+            return REDDO2D_WORD_COUNT;
+        }
+        char parent[REDDO2D_CHAIN_BYTES];
+        char skin[REDDO2D_CHAIN_BYTES];
+        unsigned int answer = skeleton_text_named(skeleton, &attachment->text[2u * REDDO2D_LINKED_PARENT], "", parent);
+        answer = (answer == REDDO2D_READ)
+                     ? skeleton_text_named(skeleton, &attachment->text[2u * REDDO2D_LINKED_SKIN], "default", skin)
+                     : answer;
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+        const unsigned int place = skeleton_place(skeleton, skin);
+        const unsigned int found =
+            ((place == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(place) != REDDO2D_SKELETON_SKIN))
+                ? REDDO2D_NONE
+                : EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = parent,
+                             .skin = REDDO2D_SKELETON_INDEX(place), .slot = attachment->slot);
+        if ((found == REDDO2D_NONE) || (skeleton->attachments[found].type != REDDO2D_ATTACHMENT_MESH))
+        {
+            return REDDO2D_NAME_UNKNOWN;
+        }
+        attachment->parent = found;
     }
     return REDDO2D_READ;
 }

@@ -71,7 +71,8 @@ typedef struct
 } SkeletonRecord;
 
 // The state of the read across the lines. It holds the skeleton, the walk, and the line. Then it holds the block that
-// is open, and the records that the open block puts things into. Last come the time and the curve of the keys
+// is open, and the records that the open block puts things into. Then come the time and the curve of the keys. Last is
+// the deform key that a line of `vertices` adds to, REDDO2D_NONE where the line before was no deform key
 typedef struct
 {
     Reddo2dSkeleton *skeleton;
@@ -87,6 +88,7 @@ typedef struct
     double time;
     unsigned int curve;
     float bezier[4];
+    unsigned int deform;
 } SkeletonRead;
 
 // the blocks that a line can lie in: the top, a skin, the body of an attachment that can begin, that body, an animation
@@ -150,5 +152,13 @@ int skeleton_timelines_sorted(void);
 // the targets, and the `slot` of each attachment. Then each value left out takes its value. The answer is
 // REDDO2D_READ, or a refusal at the line in `line_out` (skeleton_resolve.c)
 unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
+// The parent mesh of each linked mesh, found after the sort of the attachments. The parent is the mesh of the name
+// `parent` in the same `slot` and in the skin `skin`, `default` where it names none. The answer is REDDO2D_READ, or a
+// refusal at the line in `line_out` (skeleton_resolve.c)
+unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out);
+// Each deform key checked against its mesh: the mesh of its name in its `slot`, in the first skin that has one. Its
+// offsets lie inside the values of the vertices of the mesh. The answer is REDDO2D_READ, or a refusal at the line in
+// `line_out` (skeleton_resolve.c)
+unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out);
 
 #endif

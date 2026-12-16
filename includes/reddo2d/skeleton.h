@@ -128,11 +128,14 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_PHYSICS_INERTIA_GLOBAL 16u
 #define REDDO2D_CONSTRAINT_VALUES 23u
 
-// The types of an attachment, and its values. `color` is 0xRRGGBBAA
+// The types of an attachment, and its values. `color` is 0xRRGGBBAA. `hull` is the count of the vertices of the hull
+// of a mesh, and `timelines` is whether a linked mesh takes the deform keys of its parent
 #define REDDO2D_ATTACHMENT_REGION 0u
 #define REDDO2D_ATTACHMENT_BOUNDINGBOX 1u
 #define REDDO2D_ATTACHMENT_POINT 2u
 #define REDDO2D_ATTACHMENT_CLIPPING 3u
+#define REDDO2D_ATTACHMENT_MESH 4u
+#define REDDO2D_ATTACHMENT_LINKEDMESH 5u
 #define REDDO2D_ATTACHMENT_X 0u
 #define REDDO2D_ATTACHMENT_Y 1u
 #define REDDO2D_ATTACHMENT_ROTATION 2u
@@ -141,7 +144,13 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_WIDTH 5u
 #define REDDO2D_ATTACHMENT_HEIGHT 6u
 #define REDDO2D_ATTACHMENT_COLOR 7u
-#define REDDO2D_ATTACHMENT_VALUES 8u
+#define REDDO2D_ATTACHMENT_HULL 8u
+#define REDDO2D_ATTACHMENT_TIMELINES 9u
+#define REDDO2D_ATTACHMENT_VALUES 10u
+
+// the texts of a linked mesh: the name of its parent, and the name of the skin of its parent
+#define REDDO2D_LINKED_PARENT 0u
+#define REDDO2D_LINKED_SKIN 1u
 
 // The kinds of a shape, and the numbers that each takes, in the order of their words in skeleton_format.md
 #define REDDO2D_SHAPE_LINE 0u
@@ -183,8 +192,15 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_TIMELINE_WIND 25u
 #define REDDO2D_TIMELINE_GRAVITY 26u
 #define REDDO2D_TIMELINE_RESET 27u
-#define REDDO2D_TIMELINE_EVENT 28u
+#define REDDO2D_TIMELINE_DEFORM 28u
+#define REDDO2D_TIMELINE_EVENT 29u
 #define REDDO2D_KEY_VALUES 6u
+
+// The values of a deform key. The first is the place of its first offset among the values of the vertices of its
+// mesh. Then come the place of its offsets in the table of numbers, and their count
+#define REDDO2D_DEFORM_OFFSET 0u
+#define REDDO2D_DEFORM_FIRST 1u
+#define REDDO2D_DEFORM_COUNT 2u
 
 // the curves of a key
 #define REDDO2D_CURVE_LINEAR 0u
@@ -255,7 +271,12 @@ typedef struct
 
 // An attachment: its type, its name in the `slot`, the image that `path` names, or for a clip the `slot` where it
 // ends. Then the places of its `slot` and its skin, its shapes, and its x and y in the table of numbers. Last come its
-// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name
+// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name.
+//
+// A mesh holds its vertices in the numbers, as x and y of each. A vertex with weights holds the count of its bones,
+// then x, y and the weight for each bone. The bones of the weights are in the table of links, one for each weight.
+// `uvs` and `triangles` are numbers too, and `vertices` is the count of the vertices. A linked mesh holds the place of
+// its parent mesh. Its texts hold the name of its parent and the name of the skin of its parent
 typedef struct
 {
     unsigned int type;
@@ -268,6 +289,16 @@ typedef struct
     unsigned int shapes;
     unsigned int first_number;
     unsigned int numbers;
+    unsigned int first_uv;
+    unsigned int uvs;
+    unsigned int first_triangle;
+    unsigned int triangles;
+    unsigned int first_link;
+    unsigned int links;
+    unsigned int vertices;
+    unsigned int weighted;
+    unsigned int parent;
+    unsigned int text[4];
     unsigned int given;
     unsigned int line;
     double value[REDDO2D_ATTACHMENT_VALUES];
@@ -314,7 +345,7 @@ typedef struct
 // attachment key.
 //
 // For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
-// of its string, 0 for none
+// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*
 typedef struct
 {
     unsigned int target;

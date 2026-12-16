@@ -8,10 +8,11 @@
 #include "skeleton_internal.h"
 
 // The rows of the timelines, in the order of their verbs' bytes, which the check of the rows holds
-#define SKELETON_TIMELINES 28u
+#define SKELETON_TIMELINES 29u
 static const Reddo2dVerbRow s_timelines[SKELETON_TIMELINES] = {{"alpha", REDDO2D_TIMELINE_ALPHA},
                                                                {"attachment", REDDO2D_TIMELINE_ATTACHMENT},
                                                                {"damping", REDDO2D_TIMELINE_DAMPING},
+                                                               {"deform", REDDO2D_TIMELINE_DEFORM},
                                                                {"draworder", REDDO2D_TIMELINE_DRAWORDER},
                                                                {"gravity", REDDO2D_TIMELINE_GRAVITY},
                                                                {"inertia", REDDO2D_TIMELINE_INERTIA},
@@ -39,8 +40,8 @@ static const Reddo2dVerbRow s_timelines[SKELETON_TIMELINES] = {{"alpha", REDDO2D
                                                                {"wind", REDDO2D_TIMELINE_WIND}};
 
 // How a timeline reads its words. It reads one turn, two numbers, one number, a word of `inherit`, or a name or none.
-// Or it reads a color, a dark color, a color and a dark color, or two dark colors. Last are a place in the draw order,
-// the mixes of a constraint, and no word
+// Or it reads a color, a dark color, a color and a dark color, or two dark colors. Then come a place in the draw
+// order, the mixes of a constraint, and no word. Last is a mesh and its offset
 #define SKELETON_TURN 0u
 #define SKELETON_TWO 1u
 #define SKELETON_ONE 2u
@@ -53,6 +54,7 @@ static const Reddo2dVerbRow s_timelines[SKELETON_TIMELINES] = {{"alpha", REDDO2D
 #define SKELETON_ORDER 9u
 #define SKELETON_MIXES 10u
 #define SKELETON_NOTHING 11u
+#define SKELETON_DEFORM 12u
 
 // The rule of a timeline: the kind of the name that it takes, and the kinds of a constraint as bits. Then the read of
 // its words, and the unit that its words can begin with
@@ -99,7 +101,8 @@ static const SkeletonTimeline s_rules[REDDO2D_TIMELINE_EVENT] = {
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
     {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_ONE, REDDO2D_UNIT_NONE},
-    {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_NOTHING, REDDO2D_UNIT_NONE}};
+    {REDDO2D_SKELETON_CONSTRAINT, SKELETON_PHYSICS_BIT, SKELETON_NOTHING, REDDO2D_UNIT_NONE},
+    {REDDO2D_SKELETON_SLOT, 0u, SKELETON_DEFORM, REDDO2D_UNIT_NONE}};
 
 // The mixes of each kind of constraint: the place of the first in the row of the constraint, and their count. A key of
 // a mix gives them in that order, and a mix that it leaves out takes the value of the constraint
@@ -256,11 +259,37 @@ static unsigned int skeleton_mixes_read(const Reddo2dSkeleton *skeleton, const R
     return REDDO2D_READ;
 }
 
+// The words of a deform key: the name of its mesh, then `offset` and the place of its first offset where it gives
+// one. The offsets come on the lines of `vertices` after it. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_deform_read(const SkeletonRead *read, const Reddo2dChain *chain, Reddo2dKey *key)
+{
+    if ((chain->arguments != 1u) && (chain->arguments != 3u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    unsigned int answer = skeleton_name_set(key->name, skeleton_argument(chain, 0u));
+    if ((answer == REDDO2D_READ) && (chain->arguments == 3u))
+    {
+        answer = skeleton_word_is(skeleton_argument(chain, 1u), "offset")
+                     ? skeleton_number(skeleton_argument(chain, 2u), &key->value[REDDO2D_DEFORM_OFFSET])
+                     : REDDO2D_UNKNOWN;
+    }
+    const double offset = key->value[REDDO2D_DEFORM_OFFSET];
+    if ((answer == REDDO2D_READ) &&
+        ((offset < 0.0) || (offset > (double)REDDO2D_FILE_BYTES) || (offset != (double)(unsigned int)offset)))
+    {
+        return REDDO2D_RANGE;
+    }
+    key->value[REDDO2D_DEFORM_FIRST] = (double)read->skeleton->count.numbers;
+    key->value[REDDO2D_DEFORM_COUNT] = 0.0;
+    return answer;
+}
+
 // The words of a chain read by the rule of its timeline into the key. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2dChain *chain, Reddo2dKey *key)
 {
     const SkeletonTimeline *const rule = &s_rules[key->timeline];
-    static const unsigned int counts[] = {1u, 2u, 1u, 1u, 0u, 1u, 1u, 2u, 2u, 1u, 0u, 0u};
+    static const unsigned int counts[] = {1u, 2u, 1u, 1u, 0u, 1u, 1u, 2u, 2u, 1u, 0u, 0u, 0u};
     // a chain gives no unit, the unit of its timeline, or radians for a turn
     const int unit_fits = (chain->unit == REDDO2D_UNIT_NONE) ||
                           ((rule->unit != REDDO2D_UNIT_NONE) && (chain->unit == rule->unit)) ||
@@ -268,6 +297,10 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     if (!unit_fits)
     {
         return REDDO2D_UNKNOWN;
+    }
+    if (rule->read == SKELETON_DEFORM)
+    {
+        return skeleton_deform_read(read, chain, key);
     }
     if ((rule->read == SKELETON_MIXES) || (rule->read == SKELETON_ATTACH))
     {
@@ -369,12 +402,47 @@ static unsigned int skeleton_chain_key(SkeletonRead *read, const char *line, uns
     key->target = chain.name;
     key->timeline = chain.verb;
     answer = skeleton_values_read(read, &chain, key);
+    // the key lies in the table of keys, which is below REDDO2D_KEYFRAMES
+    read->deform = (chain.verb == REDDO2D_TIMELINE_DEFORM) ? (unsigned int)(key - skeleton->keys) : REDDO2D_NONE;
     return answer;
+}
+
+// The offsets of a line of `vertices` added to the deform key of the line before. The answer is REDDO2D_READ, or a
+// refusal
+static unsigned int skeleton_offsets_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count)
+{
+    Reddo2dSkeleton *const skeleton = read->skeleton;
+    if (read->deform == REDDO2D_NONE)
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    double *const value = skeleton->keys[read->deform].value;
+    for (unsigned int at = 1u; at < count; at += 1u)
+    {
+        double number = 0.0;
+        if (skeleton_number(words[at], &number) != REDDO2D_READ)
+        {
+            return REDDO2D_NUMBER;
+        }
+        if (skeleton->count.numbers == skeleton->room.numbers)
+        {
+            return REDDO2D_TABLE_FULL;
+        }
+        skeleton->numbers[skeleton->count.numbers] = (float)number;
+        skeleton->count.numbers += 1u;
+        value[REDDO2D_DEFORM_COUNT] += 1.0;
+    }
+    return (count < 2u) ? REDDO2D_WORD_COUNT : REDDO2D_READ;
 }
 
 unsigned int skeleton_animation_read(SkeletonRead *read, const SkeletonWord *words, unsigned int count,
                                      const char *line, unsigned int length)
 {
+    if (skeleton_word_is(words[0], "vertices"))
+    {
+        return skeleton_offsets_read(read, words, count);
+    }
+    read->deform = REDDO2D_NONE;
     if (skeleton_word_is(words[0], "time"))
     {
         return skeleton_time_read(read, words, count);

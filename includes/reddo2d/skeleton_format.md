@@ -136,11 +136,32 @@ The statements of its body follow it on their own lines. An attachment with a bo
 | `boundingbox` | `color` | `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
 | `clipping` | `end`, `color` | `vertices` |
+| `mesh` | `path`, `width`, `height`, `color`, `hull` | `uvs`, `triangles`, `vertices` |
+| `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
 
-`path` names the image of a region: a group of the SVG file, or a PNG file. A region with no `path` has its own name
-for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip stops.
+`path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
+has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
+stops.
 
-`vertices` and its numbers give x and y of each point. More lines of `vertices` add more points.
+`vertices` and its numbers give x and y of each point. More lines of `vertices` add more points. Each list of a body is
+one run of lines, and another list must not come between two of its lines.
+
+A mesh draws its image on its triangles, as Spine draws one.
+
+| Statement | Meaning |
+|---|---|
+| `uvs` | u and v of each vertex, from 0 to 1 across and down the image |
+| `triangles` | three places of vertices for each triangle, from 0 |
+| `vertices` | x and y of each vertex, or the bones of each vertex with their weights |
+
+A mesh has 3 vertices at least, and two UVs for each vertex. A vertex with weights is the count of its bones, from 1 to
+7, then the chain, x, y and the weight of each bone. Its place is the sum of each place through the matrix of its bone,
+by its weight. The lines of `vertices` of one mesh all have weights, or none has them. `hull` is the count of the
+vertices of the edge of the mesh, from 0 to the count of its vertices.
+
+A linked mesh draws its own image on the vertices and the triangles of its parent mesh. `parent` is the name of the
+parent mesh, in the same `slot`. `skin` is the skin of the parent mesh, `default` where it is absent. With
+`timelines true`, the default, the linked mesh takes the deform keys of its parent.
 
 A shape draws with its color, `color <rrggbbaa>`, and fills. With `stroke <width>`, a shape draws its edge with a
 round pen of that width.
@@ -198,12 +219,17 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `slot` | `rgba`, `rgb`, `alpha` | a color, a color of 6 digits, or a number from 0 to 1 |
 | a `slot` | `rgba2`, `rgb2` | a color and a dark color |
 | a `slot` | `draworder` | the places that the `slot` moves in the draw order |
+| a `slot` | `deform` | the name of a mesh, and `offset` with the place of the first value that moves |
 | an `ik` | `mix` | mix, softness, bendPositive, compress and stretch |
 | a `transform` | `mix` | mixRotate, mixX, mixY, mixScaleX, mixScaleY and mixShearY |
 | a `path` | `position`, `spacing` | one value |
 | a `path` | `mix` | mixRotate, mixX and mixY |
 | a `physics` | `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix` | one value |
 | a `physics` | `reset` | none |
+
+The lines of `vertices` after a key of `deform` give its values, as Spine gives them. Each value adds to x or y of a
+vertex of the mesh, from the place of `offset`, 0 where it is absent. For a mesh with weights, each value adds to x or y
+of a weight. The values that a key does not give add 0.
 
 `event <name>` in an animation is a key of the event at that time. It takes the keys `int`, `float`, `string`, `volume`
 and `balance`, and each key that it leaves out takes the value of the event.

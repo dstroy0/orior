@@ -59,9 +59,12 @@ static void skeleton_line_counted(const SkeletonWord *words, unsigned int count,
     counts->slots += skeleton_word_is(first, "slot") ? 1u : 0u;
     counts->skins += skeleton_word_is(first, "skin") ? 1u : 0u;
     counts->constraints += linked ? 1u : 0u;
-    counts->links += (linked || skeleton_word_is(first, "skin")) ? count : 0u;
+    // a line of `vertices` names the bones of its weights, as links
+    const int vertices = skeleton_word_is(first, "vertices");
+    const int listed = vertices || skeleton_word_is(first, "uvs") || skeleton_word_is(first, "triangles");
+    counts->links += (linked || vertices || skeleton_word_is(first, "skin")) ? count : 0u;
     counts->attachments += skeleton_word_is(first, "attachment") ? 1u : 0u;
-    counts->numbers += skeleton_word_is(first, "vertices") ? count : 0u;
+    counts->numbers += listed ? count : 0u;
     counts->events += skeleton_word_is(first, "event") ? 1u : 0u;
     counts->animations += skeleton_word_is(first, "animation") ? 1u : 0u;
     counts->tags += skeleton_word_is(first, "tag") ? 1u : 0u;
@@ -291,7 +294,8 @@ static int skeleton_attachment_order(const void *left, const void *right)
 }
 
 // The order of two keys: by timeline, then by target and time. The keys of the draw order and of the events go by
-// time, then by target. The pose takes all the keys of one time at once
+// time, then by target. The pose takes all the keys of one time at once. Deform keys go by target, then by the name of
+// their mesh, then by time
 static int skeleton_key_order(const void *left, const void *right)
 {
     const Reddo2dKey *const one = (const Reddo2dKey *)left;
@@ -303,7 +307,12 @@ static int skeleton_key_order(const void *left, const void *right)
     const int timed_first = (one->timeline == REDDO2D_TIMELINE_DRAWORDER) || (one->timeline == REDDO2D_TIMELINE_EVENT);
     const int times = (one->time < other->time) ? -1 : ((one->time > other->time) ? 1 : 0);
     const int targets = (one->target < other->target) ? -1 : ((one->target > other->target) ? 1 : 0);
-    return timed_first ? ((times != 0) ? times : targets) : ((targets != 0) ? targets : times);
+    const int names = (one->timeline != REDDO2D_TIMELINE_DEFORM)
+                          ? 0
+                          : (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name,
+                                            .bytes = REDDO2D_CHAIN_BYTES);
+    const int later = (names != 0) ? names : times;
+    return timed_first ? ((times != 0) ? times : targets) : ((targets != 0) ? targets : later);
 }
 
 // The `count` records of `size` bytes at `records` sorted by `order`, through a cell from `owner`. The answer is the
@@ -364,7 +373,7 @@ static unsigned int skeleton_names_sorted(Reddo2dSkeleton *skeleton, const CellO
         *line_out = (one > other) ? one : other;
         answer = (same == REDDO2D_NONE) ? REDDO2D_NO_CELL : REDDO2D_TWICE;
     }
-    return answer;
+    return (answer == REDDO2D_READ) ? skeleton_linked_resolved(skeleton, line_out) : answer;
 }
 
 // The keys of each animation sorted. Two keys of one timeline, target and time are a refusal, save events. The answer
@@ -426,11 +435,13 @@ unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args)
         read.animation = at;
         read.timed = 0;
         read.time = 0.0;
+        read.deform = REDDO2D_NONE;
         read.line = animation->line;
         answer = skeleton_walked(&read, animation->from, animation->to);
         line = read.line;
     }
     answer = (answer == REDDO2D_READ) ? skeleton_keys_sorted(skeleton, args->owner, &line) : answer;
+    answer = (answer == REDDO2D_READ) ? skeleton_deforms_resolved(skeleton, &line) : answer;
     if (answer != REDDO2D_READ)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));
