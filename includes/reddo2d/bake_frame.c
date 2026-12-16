@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_frame.c: the draw of one frame of a bake. The pose comes at the time of the frame. Each `slot` in the draw order
 // then paints the region of its attachment into a clear layer. The paint goes through the matrix of its bone and the
-// place of the region. A clip keeps the part of each layer inside its polygon, from its `slot` to its `end` `slot`, as
-// the clipper of Spine keeps it. The tint and the blend of the `slot` take the layer into the frame through the blend
-// row of the compositor.
+// place of the region. A mesh fills its triangles at the places of its vertices in the pose, from its image.
+//
+// A clip keeps the part of each layer inside its polygon, from its `slot` to its `end` `slot`, as the clipper of Spine
+// keeps it. The tint and the blend of the `slot` take the layer into the frame through the blend row of the compositor.
 //
 // Each frame starts from a copy of the setup pose. The layer, the frame and the cover start clear. A paint, a clip
 // and a trim each clear only the box that they covered. The blend works only in the box of its layer.
@@ -142,33 +143,15 @@ static void frame_box_added(const Bake *bake, BakeFrame *frame, const Reddo2dAtt
     }
 }
 
-// The region of the attachment `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
-// blended into the frame. The clip and the blend work in the covered box of the layer alone, and the box goes clear
-// after. The answer is REDDO2D_READ, or the refusal of the paint
-static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
+// The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. The
+// clip and the blend work in the covered box of the layer alone, and the box goes clear after
+static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
 {
-    const Reddo2dBakeCfg *const args = bake->args;
-    const BakeRegion *const region = &bake->regions[at];
     const Reddo2dPoseSlot *const posed = &bake->pose.slots[slot];
-    VectorTransform transform;
-    EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
-               .first = frame_bone(&bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
-               .transform_out = &transform);
-    unsigned int shape = 0u;
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
-                   .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-                   .images = (region->document == &bake->shapes.document) ? bake->images : NULL, .owner = args->owner,
-                   .shape_out = &shape, .premultiplied = 1u);
-    if (answer != REDDO2D_READ)
-    {
-        *args->refused_out = bake->skeleton->attachments[at].line;
-        return answer;
-    }
     unsigned int box[4];
     if (bake_covered(&bake->layer, box) == 0u)
     {
-        return REDDO2D_READ;
+        return;
     }
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
@@ -186,6 +169,61 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
                    .source = bake->layer.pixels + start, .count = box[2], .light = light, .dark = dark, .mode = mode);
     }
     bake_cleared(&bake->layer, box);
+}
+
+// The mesh of the attachment `at` of the `slot` `slot` drawn into the layer on its triangles, from its image through
+// its UVs, and blended into the frame. A linked mesh takes the UVs and the triangles of its parent. The answer is
+// REDDO2D_READ, or REDDO2D_RANGE where the fill refuses a vertex, at the line of the attachment
+static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    const BakeRegion *const region = &bake->regions[at];
+    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const Reddo2dAttachment *const mesh =
+        (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &skeleton->attachments[attachment->parent] : attachment;
+    if ((region->image.width == 0u) || (region->image.height == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    const unsigned int vertices =
+        EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = &bake->pose, .slot = slot,
+                   .positions_out = bake->positions, .room = 2u * bake->measure->vertices);
+    const int drawn =
+        EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &bake->layer,
+                   .source = &region->image, .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
+                   .triangles = &bake->triangles[region->first_triangle], .vertices = vertices,
+                   .count = mesh->triangles, .linear = 1, .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0);
+    if (!drawn)
+    {
+        *bake->args->refused_out = attachment->line;
+        return REDDO2D_RANGE;
+    }
+    frame_layer_blended(bake, slot, at, clipped);
+    return REDDO2D_READ;
+}
+
+// The region of the attachment `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
+// blended into the frame. The answer is REDDO2D_READ, or the refusal of the paint
+static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
+{
+    const Reddo2dBakeCfg *const args = bake->args;
+    const BakeRegion *const region = &bake->regions[at];
+    VectorTransform transform;
+    EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
+               .first = frame_bone(&bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
+               .transform_out = &transform);
+    unsigned int shape = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
+                   .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
+                   .images = (region->document == &bake->shapes.document) ? bake->images : NULL, .owner = args->owner,
+                   .shape_out = &shape, .premultiplied = 1u);
+    if (answer != REDDO2D_READ)
+    {
+        *args->refused_out = bake->skeleton->attachments[at].line;
+        return answer;
+    }
+    frame_layer_blended(bake, slot, at, clipped);
     return REDDO2D_READ;
 }
 
@@ -211,9 +249,11 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         {
             frame_box_added(bake, frame, attachment, bone);
         }
-        const unsigned int answer = ((type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL))
-                                        ? frame_region_drawn(bake, slot, at, clip_end != REDDO2D_NONE)
-                                        : REDDO2D_READ;
+        const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL);
+        const int mesh = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH);
+        const unsigned int clipped = (clip_end != REDDO2D_NONE) ? 1u : 0u;
+        unsigned int answer = region ? frame_region_drawn(bake, slot, at, clipped) : REDDO2D_READ;
+        answer = mesh ? frame_mesh_drawn(bake, slot, at, clipped) : answer;
         if (answer != REDDO2D_READ)
         {
             return answer;

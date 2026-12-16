@@ -1,0 +1,178 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake_mesh.c: the images and the triangles of the meshes of a bake. A mesh draws its image on its triangles, as Spine
+// draws one. The image of a mesh is a PNG part, or a group of the SVG art. The bake paints a group once, at a scale of
+// 1, and keeps the pixels of its covered box. The triangles fill of the compositor then maps that image through the
+// UVs of the mesh, the same way for both kinds of art.
+//
+// The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable tier. The frames of
+// the bake grow on a text of that tier in the same way (bake_frame.c). After the paint, one cell of the temporary tier
+// takes the text whole. The triangles of each mesh become places of vertices once, in one part of the cell of the bake
+#include "../arith/arith.h"
+#include "../platform/platform_pool.h"
+#include "bake_internal.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
+
+// whether the attachment is a mesh or a linked mesh
+static int mesh_is(const Reddo2dAttachment *attachment)
+{
+    return (attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
+}
+
+unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *triangles_out)
+{
+    unsigned int vertices = 0u;
+    *triangles_out = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        if (attachment->type == REDDO2D_ATTACHMENT_MESH)
+        {
+            vertices = (attachment->vertices > vertices) ? attachment->vertices : vertices;
+            *triangles_out += attachment->triangles;
+        }
+    }
+    return vertices;
+}
+
+unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if (args->art_read == NULL)
+    {
+        return 0ULL;
+    }
+    unsigned long long meshes = 0ULL;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        meshes += mesh_is(&skeleton->attachments[at]) ? 1ULL : 0ULL;
+    }
+    // a group of the art paints once, whatever the count of the meshes that take it
+    const unsigned long long groups = args->art_read->groups_count;
+    const unsigned long long taken = (meshes < groups) ? meshes : groups;
+    const unsigned long long area = (unsigned long long)arith_ceil_f32(args->art_read->width) *
+                                    (unsigned long long)arith_ceil_f32(args->art_read->height);
+    return 2ULL * taken * area * sizeof(GuiColor);
+}
+
+unsigned int bake_mesh_kinds_found(Bake *bake)
+{
+    const Reddo2dBakeCfg *const args = bake->args;
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        BakeRegion *const region = &bake->regions[at];
+        if (!mesh_is(attachment))
+        {
+            continue;
+        }
+        region->source = (args->art_read != NULL)
+                             ? EMBED_CALL(reddo2d_svg_document.group, Reddo2dSvgDocumentCfg,
+                                          .document_read = args->art_read, .name = attachment->path)
+                             : REDDO2D_NONE;
+        region->kind = (region->source != REDDO2D_NONE) ? BAKE_MESH_GROUP : BAKE_NONE;
+        region->source = ((region->kind == BAKE_NONE) && (args->parts_read != NULL))
+                             ? EMBED_CALL(reddo2d_png_art.found, Reddo2dPngArtCfg, .parts_read = args->parts_read,
+                                          .count = args->parts_count, .name = attachment->path, .index = -1)
+                             : region->source;
+        if ((region->kind == BAKE_NONE) && (region->source != REDDO2D_NONE))
+        {
+            region->kind = BAKE_MESH_PART;
+            region->image = *args->rasters[args->parts_read[region->source].file];
+        }
+        if (region->kind == BAKE_NONE)
+        {
+            *args->refused_out = attachment->line;
+            return REDDO2D_NAME_UNKNOWN;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned int *box, unsigned int *place_out)
+{
+    const unsigned long long before = platform_text_size(&bake->mesh_text) / sizeof(GuiColor);
+    const unsigned long long after = before + ((unsigned long long)box[2] * box[3]);
+    if (after > 0xffffffffULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    // the place is below 2 to the 32, as the test above holds
+    *place_out = (unsigned int)before;
+    const size_t row_bytes = (size_t)box[2] * sizeof(GuiColor);
+    for (unsigned int y = 0u; y < box[3]; y += 1u)
+    {
+        const GuiColor *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
+        if (mmgr_line_put_n(&bake->mesh_text.line, (const char *)(const void *)row, row_bytes) != row_bytes)
+        {
+            return REDDO2D_NO_CELL;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+// The triangles of each mesh as places of vertices in the triangles of the bake. A linked mesh takes the run of its
+// parent
+static void mesh_triangles_made(Bake *bake)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    unsigned int first = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        if (attachment->type != REDDO2D_ATTACHMENT_MESH)
+        {
+            continue;
+        }
+        bake->regions[at].first_triangle = first;
+        for (unsigned int place = 0u; place < attachment->triangles; place += 1u)
+        {
+            // the read keeps each place of a triangle a whole number below the count of the vertices
+            bake->triangles[first + place] = (embed_u32)skeleton->numbers[attachment->first_triangle + place];
+        }
+        first += attachment->triangles;
+    }
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        if (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)
+        {
+            bake->regions[at].first_triangle = bake->regions[attachment->parent].first_triangle;
+        }
+    }
+}
+
+unsigned int bake_meshes_made(Bake *bake)
+{
+    mesh_triangles_made(bake);
+    const unsigned long long bytes = platform_text_size(&bake->mesh_text);
+    if (bytes == 0ULL)
+    {
+        return REDDO2D_READ;
+    }
+    const CellOwner *const owner = bake->args->owner;
+    bake->mesh_pixels = g_platform_guard->temporary_buf_alloc((size_t)bytes, owner);
+    if ((bake->mesh_pixels == NULL) || (platform_text_read(&bake->mesh_text, 0ULL, bake->mesh_pixels, bytes) == 0))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    for (unsigned int at = 0u; at < bake->skeleton->count.attachments; at += 1u)
+    {
+        BakeRegion *const region = &bake->regions[at];
+        region->image.pixels =
+            (region->kind == BAKE_MESH_GROUP) ? (bake->mesh_pixels + region->image_place) : region->image.pixels;
+    }
+    return REDDO2D_READ;
+}
+
+void bake_meshes_ended(Bake *bake)
+{
+    if (bake->mesh_pixels != NULL)
+    {
+        g_platform_guard->buf_release(bake->mesh_pixels, bake->args->owner);
+        bake->mesh_pixels = NULL;
+    }
+    platform_text_ended(&bake->mesh_text);
+}

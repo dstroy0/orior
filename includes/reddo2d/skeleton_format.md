@@ -146,7 +146,8 @@ stops.
 `vertices` and its numbers give x and y of each point. More lines of `vertices` add more points. Each list of a body is
 one run of lines, and another list must not come between two of its lines.
 
-A mesh draws its image on its triangles, as Spine draws one.
+A mesh draws its image on its triangles, as Spine draws one. The image of a group of the SVG file is the box of its
+covered pixels, painted once. The image of a PNG file is the whole file. The UVs map the image onto the triangles.
 
 | Statement | Meaning |
 |---|---|

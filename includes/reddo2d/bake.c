@@ -63,6 +63,7 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     measure->height = bake_frame_side(skeleton->height);
     measure->frames = reddo2d_bake_frames(args);
     measure->points = bake_clip_points(skeleton);
+    measure->vertices = bake_mesh_vertices(skeleton, &measure->triangles);
     const unsigned long long pixels = (unsigned long long)measure->width * measure->height;
     unsigned long long *const parts = measure->parts;
     parts[0] = bake_part_bytes(1ULL, sizeof(Bake));
@@ -75,6 +76,8 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     parts[7] = bake_part_bytes(measure->width, 1ULL);
     parts[8] = bake_part_bytes(skeleton->count.attachments, sizeof(BakeRegion));
     parts[9] = bake_part_bytes(measure->frames, sizeof(BakeFrame));
+    parts[10] = bake_part_bytes(2ULL * measure->vertices, sizeof(float));
+    parts[11] = bake_part_bytes(measure->triangles, sizeof(embed_u32));
     measure->cell = 0ULL;
     for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
     {
@@ -90,8 +93,9 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     {
         measure->whole += ((unsigned long long)arith_ceil_f32(args->art_read->width) *
                            (unsigned long long)arith_ceil_f32(args->art_read->height) * sizeof(GuiColor)) +
-                          bake_part_bytes(args->art_read->groups_count, 5ULL * sizeof(unsigned int));
+                          bake_part_bytes(args->art_read->groups_count, BAKE_GROUP_INTS * sizeof(unsigned int));
     }
+    measure->whole += bake_mesh_image_bytes(args);
 }
 
 unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args)
@@ -139,6 +143,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->regions = (BakeRegion *)(void *)parts[8];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (size_t)measure->parts[8]);
     bake->frames = (BakeFrame *)(void *)parts[9];
+    bake->positions = (float *)(void *)parts[10];
+    bake->triangles = (embed_u32 *)(void *)parts[11];
     return bake;
 }
 
@@ -192,10 +198,17 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     // the place of an owner in the table of owners is far inside an unsigned int
     platform_text_begun(&bake->pixels, (pixels == 0ULL) ? 1ULL : pixels, (unsigned int)args->owner->place,
                         PLATFORM_TIER_MOVABLE);
+    // the images of the meshes take half of their measure, and their one copy takes the other half
+    const unsigned long long images = bake_mesh_image_bytes(args) / 2ULL;
+    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, (unsigned int)args->owner->place,
+                        PLATFORM_TIER_MOVABLE);
     unsigned int answer = bake_kinds_found(bake);
+    answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_animations_drawn(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_packed(bake) : answer;
+    bake_meshes_ended(bake);
     bake_art_ended(bake);
     platform_text_ended(&bake->pixels);
     g_platform_guard->buf_release(cell, args->owner);

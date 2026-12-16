@@ -17,18 +17,29 @@
 #include "svg_file.h"
 
 // The parts of the cell of a bake. They are the bake, the frame, the layer and the cover. Then come the points of
-// the clip, its crossings and their scratch, and its counts. Last come the regions and the frames
-#define BAKE_PARTS 10u
+// the clip, its crossings and their scratch, and its counts. Then come the regions and the frames. Last come the
+// places of the vertices of a mesh, and the triangles of all the meshes
+#define BAKE_PARTS 12u
 
-// the kinds of a region: none, inline shapes, a PNG part, and a group of the SVG art
+// The kinds of a region: none, inline shapes, a PNG part, and a group of the SVG art. Then come the image of a mesh
+// from a group of the SVG art, and from a PNG part
 #define BAKE_NONE 0u
 #define BAKE_SHAPES 1u
 #define BAKE_PART 2u
 #define BAKE_GROUP 3u
+#define BAKE_MESH_GROUP 4u
+#define BAKE_MESH_PART 5u
+
+// The ints that the paint of the art keeps for each group. The first is 1 after the paint of the group, and its box
+// follows. Then comes 1 where a mesh takes its pixels. Last is the place of its pixels in the text of the images of the
+// meshes, in pixels
+#define BAKE_GROUP_INTS 7u
+#define BAKE_GROUP_MESH 5u
+#define BAKE_GROUP_KEPT 6u
 
 // The measure of a bake, which the bake takes once. It holds the side of a page, the size of a frame, the frames, and
-// the points of the largest clip. Then it holds the bytes of each part of the cell, of the cell, of the text of the
-// shapes, and of the whole bake
+// the points of the largest clip. Then it holds the vertices of the largest mesh, and the triangles of all the meshes.
+// Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and of the whole bake
 typedef struct
 {
     unsigned int side;
@@ -36,6 +47,8 @@ typedef struct
     unsigned int height;
     unsigned int frames;
     unsigned int points;
+    unsigned int vertices;
+    unsigned int triangles;
     unsigned long long parts[BAKE_PARTS];
     unsigned long long cell;
     unsigned long long text;
@@ -43,8 +56,11 @@ typedef struct
 } BakeMeasure;
 
 // The region of an attachment. It holds its kind, and the place of its group in the art or of its part among the parts.
-// It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Last comes
-// the transform from the units of the run to the units of the bone, as the keys of the attachment place it
+// It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Then comes
+// the transform from the units of the run to the units of the bone, as the keys of the attachment place it.
+//
+// A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Last comes the
+// place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent
 typedef struct
 {
     unsigned int kind;
@@ -53,6 +69,9 @@ typedef struct
     unsigned int first_shape;
     unsigned int shapes;
     VectorTransform local;
+    GuiRaster image;
+    unsigned int image_place;
+    unsigned int first_triangle;
 } BakeRegion;
 
 // A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the place of
@@ -105,7 +124,11 @@ typedef struct
 // A bake. It holds its call, its measure, its skeleton and the size of a frame. It holds the document of the inline
 // shapes and of the PNG parts, with the raster of each of its shapes. It holds the region of each attachment, the setup
 // pose, and the pose of a frame. It holds the frame and the layer of a `slot`, each multiplied by its alpha, and the
-// cover of the clip with its work. Last come the frames and the text of the movable tier that holds their pixels
+// cover of the clip with its work. Then come the frames and the text of the movable tier that holds their pixels.
+//
+// Last come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
+// tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
+// triangles of all the meshes are parts of the cell of the bake
 typedef struct
 {
     const Reddo2dBakeCfg *args;
@@ -126,6 +149,10 @@ typedef struct
     BakeFrame *frames;
     unsigned int frames_count;
     PlatformText pixels;
+    PlatformText mesh_text;
+    GuiColor *mesh_pixels;
+    float *positions;
+    embed_u32 *triangles;
 } Bake;
 
 // A place of a turn in degrees and a scale at x, y, as a transform. A point goes through the scale, the turn, then
@@ -146,6 +173,23 @@ unsigned int bake_kinds_found(Bake *bake);
 unsigned int bake_art_made(Bake *bake);
 // the cells of the art given back
 void bake_art_ended(Bake *bake);
+// The vertices of the largest mesh of `skeleton`, and the triangles of all its meshes into `triangles_out`
+// (bake_mesh.c)
+unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *triangles_out);
+// the bytes of the images of the meshes of `args` at most, and of the one copy of them
+unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args);
+// The kind and the image of the region of each mesh and each linked mesh. The answer is REDDO2D_READ, or
+// REDDO2D_NAME_UNKNOWN for a mesh whose image no group and no part has, with the line of its attachment in
+// `refused_out`
+unsigned int bake_mesh_kinds_found(Bake *bake);
+// The box `box` of the group of the art in `raster` put on the text of the images of the meshes. Its place in pixels
+// goes into `place_out`. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text cannot grow
+unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned int *box, unsigned int *place_out);
+// The triangles of the meshes as places of vertices, and the image of each mesh of a group from the text of the images.
+// The answer is REDDO2D_READ, or REDDO2D_NO_CELL
+unsigned int bake_meshes_made(Bake *bake);
+// the cells of the meshes given back
+void bake_meshes_ended(Bake *bake);
 // The frame `index` of the animation `animation` at `time` in seconds drawn, trimmed, and put on the text of the
 // pixels (bake_frame.c). The answer is REDDO2D_READ, or a refusal of a paint or of the text
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);

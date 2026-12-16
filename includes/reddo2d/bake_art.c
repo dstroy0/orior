@@ -258,14 +258,16 @@ void bake_cleared(const GuiRaster *raster, const unsigned int *box)
 }
 
 // The covered box of the group `group` of the art into `box`, through one paint of the group into `raster`, which
-// starts clear and ends clear. A box that `boxes` holds already comes from there, and a new box goes there. The answer
-// is REDDO2D_READ, or the refusal of the paint at the line of `attachment`
+// starts clear and ends clear. A box that `boxes` holds already comes from there, and a new box goes there. The pixels
+// of a group that a mesh takes go onto the text of the images of the meshes. The answer is REDDO2D_READ, or the refusal
+// of the paint at the line of `attachment`
 static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachment, unsigned int group,
                                   GuiRaster *raster, unsigned int *boxes)
 {
     const Reddo2dBakeCfg *const args = bake->args;
-    unsigned int *const box = &boxes[(5u * group) + 1u];
-    if (boxes[5u * group] != 0u)
+    unsigned int *const kept = &boxes[BAKE_GROUP_INTS * group];
+    unsigned int *const box = &kept[1];
+    if (kept[0] != 0u)
     {
         return REDDO2D_READ;
     }
@@ -281,9 +283,11 @@ static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachmen
         return answer;
     }
     (void)bake_covered(raster, box);
+    const unsigned int answer_kept =
+        (kept[BAKE_GROUP_MESH] != 0u) ? bake_mesh_kept(bake, raster, box, &kept[BAKE_GROUP_KEPT]) : REDDO2D_READ;
     bake_cleared(raster, box);
-    boxes[5u * group] = 1u;
-    return REDDO2D_READ;
+    kept[0] = 1u;
+    return answer_kept;
 }
 
 // The region of the attachment `at` from the box of its group. The middle of the box goes at the place of the region,
@@ -317,7 +321,8 @@ static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *bo
 }
 
 // The regions of the groups of the art placed. One cell holds a raster of the size of the art, clear once, and the box
-// of each group. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a paint
+// of each group. A mesh of a group takes the size of the box for its image. The answer is REDDO2D_READ,
+// REDDO2D_NO_CELL, or the refusal of a paint
 static unsigned int art_groups_placed(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
@@ -332,7 +337,7 @@ static unsigned int art_groups_placed(Bake *bake)
     raster.width = (raster.width == 0u) ? 1u : raster.width;
     raster.height = (raster.height == 0u) ? 1u : raster.height;
     const size_t pixels = (size_t)raster.width * raster.height * sizeof(GuiColor);
-    const size_t boxes = (size_t)art->groups_count * 5u * sizeof(unsigned int);
+    const size_t boxes = (size_t)art->groups_count * BAKE_GROUP_INTS * sizeof(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(pixels + boxes + 8u, args->owner);
     if (cell == NULL)
     {
@@ -341,18 +346,33 @@ static unsigned int art_groups_placed(Bake *bake)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = pixels + boxes);
     raster.pixels = (GuiColor *)(void *)cell;
     unsigned int *const box = (unsigned int *)(void *)(cell + pixels);
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < bake->skeleton->count.attachments); at += 1u)
+    const unsigned int attachments = bake->skeleton->count.attachments;
+    for (unsigned int at = 0u; at < attachments; at += 1u)
     {
         const BakeRegion *const region = &bake->regions[at];
-        if (region->kind != BAKE_GROUP)
+        if (region->kind == BAKE_MESH_GROUP)
+        {
+            box[(BAKE_GROUP_INTS * region->source) + BAKE_GROUP_MESH] = 1u;
+        }
+    }
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < attachments); at += 1u)
+    {
+        BakeRegion *const region = &bake->regions[at];
+        if ((region->kind != BAKE_GROUP) && (region->kind != BAKE_MESH_GROUP))
         {
             continue;
         }
         answer = art_group_box(bake, &bake->skeleton->attachments[at], region->source, &raster, box);
-        if (answer == REDDO2D_READ)
+        const unsigned int *const kept = &box[BAKE_GROUP_INTS * region->source];
+        if ((answer == REDDO2D_READ) && (region->kind == BAKE_GROUP))
         {
-            art_group_placed(bake, at, &box[(5u * region->source) + 1u]);
+            art_group_placed(bake, at, &kept[1]);
+        }
+        if ((answer == REDDO2D_READ) && (region->kind == BAKE_MESH_GROUP))
+        {
+            region->image = (GuiRaster){.width = kept[3], .height = kept[4]};
+            region->image_place = kept[BAKE_GROUP_KEPT];
         }
     }
     g_platform_guard->buf_release(cell, args->owner);
