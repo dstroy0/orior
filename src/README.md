@@ -242,8 +242,11 @@ the file one span at a time and checks its CRC-32 over the spans. Both hold one 
 finds the parts from their tags alone (`krep_shard_indexed`) and reads each part from the disk as it reaches it. A
 run keeps each of its files whole, and so holds no shard yet.
 
-arto's `-M` sets a memory budget for one crystal, 16 bytes a lane (`ENTRY_TILE_LANE_BYTES`). An image over it goes
-into the shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget. The
+arto's `-M` sets its memory, as the bytes of its pool. The platform's entry hands the command line to
+`program_pool_bytes`, and arto's definition of it gives the platform a pool of those bytes. The pool refuses a take
+past them.
+
+A crystal takes 16 bytes a lane (`ENTRY_TILE_LANE_BYTES`). An image whose crystal does not fit `-M` goes into the shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget. The
 construction set holds a grid record for the image: its side, a kind for each tile, and each tile's first element. A
 tile of one value throughout is constant and has no crystal. The record gives its value back.
 

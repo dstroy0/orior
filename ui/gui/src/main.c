@@ -399,8 +399,10 @@ static void main_err(const MainCtx *args)
 }
 
 // the window's pool at the budget that its setting asks for, View's Memory Budget
-unsigned long long program_pool_bytes(void)
+unsigned long long program_pool_bytes(int count, char **words)
 {
+    (void)count;
+    (void)words;
     return cli_pool_budget_bytes();
 }
 

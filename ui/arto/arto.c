@@ -8,16 +8,17 @@
 // `arto -l <in.kcr>...` reads each crystal's head. A FITS source of two or more images goes into a shard, <out.ksh>, a
 // crystal for each image and the construction set they share.
 //
-// The flag -M bounds the memory one crystal codes in. An
-// image over it goes into a shard as a grid of square tiles. A tile that is not one value throughout has a crystal.
+// The flag -M is the memory arto works in. The platform places a pool of that many bytes, and the pool refuses a take
+// past it. A FITS image whose crystal does not fit it goes into a shard as a grid of square tiles. A tile that is not
+// one value throughout has a crystal.
 // Each call above takes a .ksh where it takes a .kcr
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/engine_crystal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-// a crystal holds a whole sample in memory while it codes, and the pool takes its pages only as the program
-// touches them
+// The pool where no -M names one. A crystal holds a whole sample in memory while it codes, and the pool takes its
+// pages only as the program touches them
 const unsigned long long g_program_pool_bytes = 1ULL << 33;
 
 #define ARTO_LINE_BYTES 4096u
@@ -82,7 +83,8 @@ static void arto_usage(void)
                  "     arto -t <in.kcr>...\n"
                  "     arto -l <in.kcr>...\n"
                  "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
-                 "     -M bounds the bytes one crystal codes in; a FITS image over it goes into a shard as tiles\n");
+                 "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
+                 "     tiles\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -191,6 +193,15 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
     const int paths = argc - at;
     // a compress and a decompress take one path, since -o names one output
     return (paths >= 1) && ((args->mode == ARTO_TEST) || (args->mode == ARTO_LIST) || (paths == 1));
+}
+
+// The pool of the run: the bytes that -M names, as the window's pool is the budget its setting names. The words
+// parse before the pool is there, and the parse takes no cell. Words that do not parse leave the default, and
+// program_main then refuses them
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    ArtoArgs args;
+    return (arto_parsed(count, words, &args) && (args.memory != 0ULL)) ? args.memory : g_program_pool_bytes;
 }
 
 // `path` with `suffix` after it, into `out`. 0 where it does not fit
