@@ -915,3 +915,16 @@ The Tarantula mosaic at `-M 1073741824` gives the same shard, 1,301,886,848 byte
 The decode peak rises 512 KB, one fault of the program's file.
 
 The bench program `bench_kcr` from before and after gives the same bytes for the 5/3, 9/7-M, 13/7 and one-floor towers. It ran on two crops of the flat, 2,048 x 1,024 and 700 x 613, and each decodes back exactly.
+
+## The caller owns the coder's cells (R8)
+
+The coder kept the stream of its last encode in cells of its own until its next encode. They kept the whole stream of the last crystal through the check that reads the crystal back, and two threads could not encode at once. The caller now owns the cells. The ingest gives them back once the crystal is on the disk, and a part of a shard once the shard holds a copy.
+
+Over the 110 FITS files the bytes are the same for each file, 591,988,949 in all. The encode takes 388,156 ms against 388,455, and the decode 197,516 against 197,357. The peaks of the encode fall where the stream is large:
+
+| file | encode peak KB before | encode peak KB after |
+|---|---|---|
+| JWST frame 2,048 x 2,048 | 526,592 | 483,216 |
+| first AutoFlat flat | 193,408 | 173,424 |
+
+The decode reads no coder's cells, and its peaks are the same.

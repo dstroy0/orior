@@ -105,7 +105,12 @@ static long root_cost(const int *values, const unsigned long long extent[4], uns
         code.stream = &stream;
         code.error = error;
         code.planes = 1u;
+        // the sim keeps the bits alone, and so the stream's cells go back at once
+        CompressionCells cells;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+        code.cells = &cells;
         ok = compression_context_encode(&code) == 0L;
+        compression_cells_release(&cells);
     }
     platform_device_given(device_values, platform_place_g_program_owner);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);

@@ -44,8 +44,11 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-    ok = ok &&
-         (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &written, &floors, error) != 0);
+    // the stream lies in these cells until the crystal is on the disk, and the check reads it back from there
+    CompressionCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    ok = ok && (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &cells, &written, &floors,
+                                  error) != 0);
     written.lane_offset = lane_offset;
     written.leaves = side.leaves;
     written.parent = parent;
@@ -60,6 +63,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     ok = ok && (krep_crystal_write(&write) != 0) &&
          ((side.leaves == 0ULL) || (krep_construction_write(construction, &side, error) != 0));
     record->crystal_written = ok ? 1ULL : 0ULL;
+    compression_cells_release(&cells);
 
     EngineStream file;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
@@ -395,11 +399,15 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     unsigned long long extent[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
     unsigned int floors = 0u;
-    // the coder keeps the offsets and the stream as its own cells for its next call, and so the shard keeps a copy
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
+    // the part's own cells hold the stream until the shard's cell takes a copy. A part on a worker of its own then
+    // shares no cell with another
+    CompressionCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     int ok = ENGINE_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) &&
-             (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), written, &floors, error) != 0);
+             (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &cells, written, &floors,
+                                error) != 0);
     written->lane_offset = lane_offset;
     written->leaves = side->leaves;
     written->parent = parent;
@@ -412,6 +420,7 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     ok = ok && krep_crystal_put(&line, written, &seal, error) &&
          ENGINE_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == bytes), &line, error, ENGINE_ERROR_LOGIC);
     record->crystal_written = ok ? 1ULL : 0ULL;
+    compression_cells_release(&cells);
 
     EngineStream file;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);

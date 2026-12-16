@@ -17,10 +17,21 @@ extern "C"
 // The bits of one chunk of the crystal's stream, the span that the seal hashes as one leaf. The last chunk is shorter
 #define COMPRESSION_CONTEXT_CHUNK_BITS 32768ULL
 
+    // The host cells of an encode's answer, which the caller owns. The offsets and the stream stay readable until the
+    // next encode into the same cells. The cells grow and never shrink until compression_cells_release. Two threads
+    // that encode at once each hold cells of their own
+    typedef struct
+    {
+        unsigned long long *offsets;
+        unsigned int *stream;
+        unsigned long long offsets_room;
+        unsigned long long stream_room;
+    } CompressionCells;
+
     // The crystal's code on the host, in compression_context.c. It codes the coefficients of a lattice of `extent`,
     // lifted over every floor of the engine's tower, with the model mixed. The encode writes each value back as it
-    // reads it, unchanged. The offsets and the stream go into the host cells that compression keeps until its next
-    // encode. Each chunk is COMPRESSION_CONTEXT_CHUNK_BITS of the stream. The code is C and needs no device.
+    // reads it, unchanged. The offsets and the stream go into the caller's `cells`. Each chunk is
+    // COMPRESSION_CONTEXT_CHUNK_BITS of the stream. The code is C and needs no device.
     //
     // `planes` is the planes of 16-bit words of the parent's element, which lie along t. Each plane is a tower of its
     // own, of extent[0] / planes along t, and the stream codes them in turn. A word's high plane and its low plane
@@ -35,6 +46,7 @@ extern "C"
         const unsigned int **stream;
         EngineError *error;
         unsigned int planes;
+        CompressionCells *cells;
     } CompressionContextEncodeRequest;
 
     long compression_context_encode(const CompressionContextEncodeRequest *request);
@@ -57,8 +69,8 @@ extern "C"
     // evenly
     int compression_plane_extent(const unsigned long long extent[4], unsigned int planes, unsigned long long plane[4]);
 
-    // gives back the host cells of the last encode's answer
-    void compression_context_release(void);
+    // gives back the host cells of `cells`, and leaves them empty for a later encode
+    void compression_cells_release(CompressionCells *cells);
 
 #ifdef __cplusplus
 }

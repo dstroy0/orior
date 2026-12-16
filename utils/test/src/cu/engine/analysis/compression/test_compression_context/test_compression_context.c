@@ -19,6 +19,9 @@ static unsigned char s_bytes[CONTEXT_CODE_LANES * 8u];
 static KcrModel s_model;
 static unsigned long long s_state;
 static EngineError s_error;
+// the cells of each encode's answer, which tearDown gives back
+static CompressionCells s_cells;
+static CompressionCells s_other_cells;
 
 void setUp(void)
 {
@@ -31,7 +34,8 @@ void setUp(void)
 
 void tearDown(void)
 {
-    compression_context_release();
+    compression_cells_release(&s_cells);
+    compression_cells_release(&s_other_cells);
 }
 
 // a value in [-span, span] from xorshift64, the same draw on every run
@@ -60,7 +64,8 @@ static void context_code_round_trip(const unsigned long long extent[4], long lon
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
     const CompressionContextEncodeRequest code = {
-        s_coefficients, {extent[0], extent[1], extent[2], extent[3]}, chunks, bits, &offsets, &stream, &s_error, 1u};
+        s_coefficients, {extent[0], extent[1], extent[2], extent[3]}, chunks, bits, &offsets, &stream, &s_error, 1u,
+        &s_cells};
     TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&code));
     TEST_ASSERT_EQUAL_UINT64(0ULL, *bits % 8ULL);
     TEST_ASSERT_EQUAL_UINT64((*bits + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS, *chunks);
@@ -104,7 +109,7 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
     const CompressionContextEncodeRequest code = {
-        s_coefficients, {1ULL, 1ULL, 37ULL, 53ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
+        s_coefficients, {1ULL, 1ULL, 37ULL, 53ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u, &s_cells};
     TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&code));
     const KcrContextSource source = {0};
     KcrRange range;
@@ -131,7 +136,8 @@ void test_compression_context_encode_takes_a_larger_room_for_wide_values(void)
     TEST_ASSERT_GREATER_THAN_UINT64(8ULL * 2ULL * 1024ULL, bits);
 }
 
-// The encode refuses an extent with an axis of 0 and no coefficients. The decode refuses bits that are no whole bytes
+// The encode refuses an extent with an axis of 0, no coefficients and no cells. The decode refuses bits that are no
+// whole bytes
 void test_compression_context_refuses_an_empty_extent_and_a_part_byte(void)
 {
     unsigned long long bits = 0ULL;
@@ -139,12 +145,64 @@ void test_compression_context_refuses_an_empty_extent_and_a_part_byte(void)
     const unsigned long long *offsets = 0;
     const unsigned int *stream = 0;
     const CompressionContextEncodeRequest empty = {
-        s_coefficients, {1ULL, 0ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
+        s_coefficients, {1ULL, 0ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u, &s_cells};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_encode(&empty));
     const CompressionContextEncodeRequest none = {
-        0, {1ULL, 1ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u};
+        0, {1ULL, 1ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u, &s_cells};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_encode(&none));
+    const CompressionContextEncodeRequest no_cells = {
+        s_coefficients, {1ULL, 1ULL, 4ULL, 4ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u, 0};
+    TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_encode(&no_cells));
     const unsigned int limbs[2] = {0u, 0u};
     const CompressionContextDecodeRequest part = {limbs, 12ULL, {1ULL, 1ULL, 4ULL, 4ULL}, s_decoded, &s_error, 1u};
     TEST_ASSERT_EQUAL_INT64(COMPRESSION_ERROR, compression_context_decode(&part));
+}
+
+// Two encodes into cells of their own each keep their stream: the second leaves the first's offsets and words as the
+// first wrote them. A worker of its own per tile rests on this
+void test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cells_as_they_were(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, 37ULL, 53ULL};
+    const unsigned int count = 37u * 53u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_coefficients[at] = context_code_draw(300LL);
+    }
+    unsigned long long bits = 0ULL;
+    unsigned long long chunks = 0ULL;
+    const unsigned long long *offsets = 0;
+    const unsigned int *stream = 0;
+    const CompressionContextEncodeRequest first = {
+        s_coefficients, {1ULL, 1ULL, 37ULL, 53ULL}, &chunks, &bits, &offsets, &stream, &s_error, 1u, &s_cells};
+    TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&first));
+    const unsigned long long limbs = (bits + 31ULL) / 32ULL;
+    TEST_ASSERT_TRUE(limbs <= CONTEXT_CODE_LANES);
+    for (unsigned long long at = 0ULL; at < limbs; at += 1ULL)
+    {
+        s_original[at] = (int)stream[at];
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        s_coefficients[at] = context_code_draw(2000LL);
+    }
+    unsigned long long other_bits = 0ULL;
+    unsigned long long other_chunks = 0ULL;
+    const unsigned long long *other_offsets = 0;
+    const unsigned int *other_stream = 0;
+    const CompressionContextEncodeRequest second = {s_coefficients, {extent[0], extent[1], extent[2], extent[3]},
+                                                    &other_chunks,  &other_bits,
+                                                    &other_offsets, &other_stream,
+                                                    &s_error,       1u,
+                                                    &s_other_cells};
+    TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&second));
+    TEST_ASSERT_TRUE(other_stream != stream);
+    TEST_ASSERT_TRUE(other_bits != bits);
+    for (unsigned long long at = 0ULL; at < limbs; at += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_UINT32((unsigned int)s_original[at], stream[at]);
+    }
+    for (unsigned long long chunk = 0ULL; chunk < chunks; chunk += 1ULL)
+    {
+        TEST_ASSERT_EQUAL_UINT64(chunk * COMPRESSION_CONTEXT_CHUNK_BITS, offsets[chunk]);
+    }
 }

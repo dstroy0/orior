@@ -13,6 +13,7 @@ extern void test_compression_context_encode_reads_back_a_lattice_of_four_axes(vo
 extern void test_compression_context_encode_writes_the_coder_bytes_least_first(void);
 extern void test_compression_context_encode_takes_a_larger_room_for_wide_values(void);
 extern void test_compression_context_refuses_an_empty_extent_and_a_part_byte(void);
+extern void test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cells_as_they_were(void);
 
 
 /*=======Mock Management=====*/
@@ -90,16 +91,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_compression_context_refuses_an_empty_extent_and_a_part_byte");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cells_as_they_were");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/src/cu/engine/analysis/compression/test_compression_context/test_compression_context.c");
-  run_test(test_compression_context_encode_reads_back_a_lattice_of_four_axes, "test_compression_context_encode_reads_back_a_lattice_of_four_axes", 80);
-  run_test(test_compression_context_encode_writes_the_coder_bytes_least_first, "test_compression_context_encode_writes_the_coder_bytes_least_first", 91);
-  run_test(test_compression_context_encode_takes_a_larger_room_for_wide_values, "test_compression_context_encode_takes_a_larger_room_for_wide_values", 125);
-  run_test(test_compression_context_refuses_an_empty_extent_and_a_part_byte, "test_compression_context_refuses_an_empty_extent_and_a_part_byte", 135);
+  run_test(test_compression_context_encode_reads_back_a_lattice_of_four_axes, "test_compression_context_encode_reads_back_a_lattice_of_four_axes", 85);
+  run_test(test_compression_context_encode_writes_the_coder_bytes_least_first, "test_compression_context_encode_writes_the_coder_bytes_least_first", 96);
+  run_test(test_compression_context_encode_takes_a_larger_room_for_wide_values, "test_compression_context_encode_takes_a_larger_room_for_wide_values", 130);
+  run_test(test_compression_context_refuses_an_empty_extent_and_a_part_byte, "test_compression_context_refuses_an_empty_extent_and_a_part_byte", 141);
+  run_test(test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cells_as_they_were, "test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cells_as_they_were", 163);
 
   return UNITY_END();
 }

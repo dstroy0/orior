@@ -367,9 +367,11 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
 }
 
 // The lattice `lanes` or `values` on the host lifted on the device, or on the host where there is none. The
-// coefficients then take the crystal's code on the host, its stream in `stream`. 1, or 0 with the error set
+// coefficients then take the crystal's code on the host, its stream in `stream` and in the caller's `cells`. 1, or 0
+// with the error set
 static int entry_lattice_encoded(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
-                                 unsigned int planes, EngineStream *stream, unsigned int *floors, EngineError *error)
+                                 unsigned int planes, CompressionCells *cells, EngineStream *stream,
+                                 unsigned int *floors, EngineError *error)
 {
     const unsigned long long count = entry_lanes(extent);
     unsigned long long plane[4];
@@ -429,17 +431,18 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     code.offsets = &stream->offsets;
     code.stream = &stream->stream;
     code.error = error;
+    code.cells = cells;
     ok = ok && (compression_context_encode(&code) == 0L);
     platform_cell_released(coefficients, platform_place_g_program_owner);
     return ok;
 }
 
 int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
-                      EngineStream *stream, unsigned int *floors, EngineError *error)
+                      CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
-    return entry_lattice_encoded(lanes, NULL, extent, planes, stream, floors, error);
+    return entry_lattice_encoded(lanes, NULL, extent, planes, cells, stream, floors, error);
 }
 
 long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
@@ -451,13 +454,15 @@ long engine_lattice_bits(const int *values, const unsigned long long extent[4], 
     }
     const unsigned long long lanes = (extent != NULL) ? entry_lanes(extent) : 0ULL;
     unsigned int floors = 0u;
-    // The offsets and the stream are the cells of compression, which it keeps for its next call. The call keeps the
-    // bits alone
+    // The call keeps the bits alone, and so its cells go back before it returns
+    CompressionCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     EngineStream stream;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
     const int ok =
         ENGINE_CHECK((values != NULL) && (bits != NULL) && (lanes != 0ULL), &values, error, ENGINE_ERROR_REQUEST) &&
-        entry_lattice_encoded(NULL, values, extent, 1u, &stream, &floors, error);
+        entry_lattice_encoded(NULL, values, extent, 1u, &cells, &stream, &floors, error);
+    compression_cells_release(&cells);
     if (ok != 0)
     {
         *bits = stream.bits;
