@@ -774,10 +774,11 @@ EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
 }
 
 // The session that the JSON object `value` starts. The session stops at the tree's breakpoints and the Debug pane's
-// exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows. The session's
-// number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session did not start.
-// The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for Restart, except
-// where `on` says that the session attaches below one that the reader began
+// exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows.
+//
+// The session's number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session
+// did not start. The request's JSON is in a cell of the temporary tier for this call alone. The pane keeps `value` for
+// Restart, except where `on` says that the session attaches below one that the reader began
 int window_debug_begin(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1891,14 +1892,14 @@ static void window_end_pushed(void *record)
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
         // A clone and a picker each push one record and start no other until the step takes it. Thus two records
         // wait at most, and the ring's four places always hold room
-        if (cli_ticket_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+        if (ticket_order_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, // GCOVR_EXCL_LINE
                    .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)record;
     embed_u64 found = 0u;
@@ -1917,7 +1918,7 @@ static void window_end_pushed(void *record)
 static void *window_end_taken(void)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
         return NULL;
     }

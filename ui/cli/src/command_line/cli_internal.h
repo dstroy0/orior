@@ -7,6 +7,7 @@
 #define CLI_INTERNAL_H
 #include "../../../../includes/file_defs/ksg/ksg_writing.h"
 #include "../../../../includes/platform/platform_internal.h"
+#include "../../../../includes/ticket_order/ticket_order.h"
 #include "../../../query/src/query_internal.h"
 #include "callback_cfg.h"
 #include "embed_dispatch_layout.h"
@@ -346,51 +347,6 @@ typedef struct
 
 #define CLI_WAKE_INIT {EMBED_ATOMIC_INIT(0u)}
 
-// the epoch a ticket ring's stamp carries: the clock in steps of about a second, in the stamp's sixteen bits
-EMBED_INLINE embed_u16 cli_ticket_epoch(void)
-{
-    // Explicit cast retains the low sixteen bits of the clock's steps
-    return (embed_u16)(embed_clock_ns() >> 30u);
-}
-
-// whether the ring entry of the ticket `next` carries that ticket, with its push landed and no pop yet. Its stamp, with
-// the flag bits clear, goes into `stamp_out`. A consumer tests this before it pops the next ticket in order
-EMBED_INLINE int cli_ticket_pushed(const EmbedTicketRing *ring, embed_u32 next, embed_word *stamp_out)
-{
-    const embed_u64 current =
-        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)next)->stamp);
-    *stamp_out = EMBED_CALL(embed_ticket_fields_of_stamp, EmbedTicketFieldsOfStampCfg, current);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == next) &&
-           ((current & EMBED_TICKET_PUSHED_BIT) != 0u) && ((current & EMBED_TICKET_POPPED_BIT) == 0u);
-}
-
-// Whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release. The
-// place lies in the ring's own memory. Thus a waiter that reads it reads nothing of the job
-EMBED_INLINE int cli_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
-{
-    const embed_u64 current =
-        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)ticket)->stamp);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
-           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
-}
-
-// Whether the place of the ticket `next` is ready for its grant on a ring whose consumer pops in ticket order. That is
-// a zero word on the first lap of the ring, else the released word of the ticket one lap before. The consumer waits for
-// the push of each ticket in turn, and so the producer grants each ticket that it takes, in its own place
-EMBED_INLINE int cli_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
-{
-    const embed_u64 current =
-        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)next)->stamp);
-    // Explicit cast narrows the count of ring entries, at max 2^31, to the ticket's width
-    const embed_u32 lap = (embed_u32)(ring->mask + 1u);
-    return ((current == 0u) && (next < lap)) ||
-           (((current & EMBED_TICKET_RELEASED_BIT) != 0u) &&
-            (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == next - lap));
-}
-
 // A place of the ring `ring` taken for a holder, on a ring with no consumer in ticket order. The places' records lie in
 // `records`, `record_bytes` each, one for each place. The call takes the next tickets, one lap of the ring at most. The
 // grant of a ticket lands on a zero or released place, and fails on a place that a holder has. The caller pushes the
@@ -406,7 +362,7 @@ EMBED_INLINE unsigned int cli_ticket_place_taken(EmbedTicketRing *ring, EmbedTur
     {
         const embed_u32 ticket =
             EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = next, .value = 1u);
-        const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+        const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
         embed_u64 found = 0u;

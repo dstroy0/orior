@@ -18,6 +18,7 @@
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_daemon_internal.h"
 
+#include "../../../../../includes/ticket_order/ticket_order.h"
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -36,53 +37,6 @@ static embed_atomic_u32 s_message_ticket;
 static embed_atomic_word s_daemon_wake;
 // 0 until the system asks the daemon to stop, then 1 for the rest of its life
 static embed_atomic_word s_daemon_stop;
-
-// the epoch of a stamp: the clock in steps of about a second, in the sixteen bits of the stamp
-static embed_u16 daemon_ticket_epoch(void)
-{
-    // Explicit cast keeps the low sixteen bits of the steps of the clock
-    return (embed_u16)(embed_clock_ns() >> 30u);
-}
-
-// the stamp in the place of the ticket `ticket` of `ring`
-static embed_word daemon_slot_stamp(const EmbedTicketRing *ring, embed_u32 ticket)
-{
-    return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
-                      .word =
-                          &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_word)ticket)->stamp);
-}
-
-// Whether the place of the ticket `ticket` carries that ticket, with its push landed and no pop yet. Its stamp, with
-// the flag bits clear, goes into `stamp_out`
-static int daemon_ticket_pushed(const EmbedTicketRing *ring, embed_u32 ticket, embed_word *stamp_out)
-{
-    const embed_word current = daemon_slot_stamp(ring, ticket);
-    *stamp_out = EMBED_CALL(embed_ticket_fields_of_stamp, EmbedTicketFieldsOfStampCfg, current);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == ticket) &&
-           ((current & EMBED_TICKET_PUSHED_BIT) != 0u) && ((current & EMBED_TICKET_POPPED_BIT) == 0u);
-}
-
-// Whether the place of the ticket `ticket` is ready for its grant. That is a zero word on the first lap of the ring,
-// else the released word of the ticket one lap before. Each live ticket then lies within one lap, as the proofs of the
-// ring need
-static int daemon_ticket_room(const EmbedTicketRing *ring, embed_u32 ticket)
-{
-    const embed_word current = daemon_slot_stamp(ring, ticket);
-    // Explicit cast narrows the place count, at max 2^31, to the width of the ticket
-    const embed_u32 lap = (embed_u32)(ring->mask + 1u);
-    return ((current == 0u) && (ticket < lap)) ||
-           (((current & EMBED_TICKET_RELEASED_BIT) != 0u) &&
-            (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == ticket - lap));
-}
-
-// Whether the daemon's thread ended the message of the ticket `ticket`: its place released, or given to a later
-// ticket after its release
-static int daemon_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
-{
-    const embed_word current = daemon_slot_stamp(ring, ticket);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
-           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
-}
 
 // the generation word read, before a test that a sleep follows
 static embed_atomic_word_value daemon_wake_read(void)
@@ -114,13 +68,13 @@ static embed_u32 daemon_message_sent(TesseraMessage *message)
     for (;;)
     {
         const embed_atomic_word_value seen = daemon_wake_read();
-        if (daemon_ticket_room(&s_messages, ticket))
+        if (ticket_order_room(&s_messages, ticket))
         {
             break;
         }
         daemon_wake_waited(seen, EMBED_WAIT_INFINITE);
     }
-    const embed_word stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, daemon_ticket_epoch(), ticket);
+    const embed_word stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the message as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)message;
     embed_word found = 0u;
@@ -192,13 +146,13 @@ static void daemon_peer_wake(const TesseraPeer *peer)
 static int daemon_peer_frame_pushed(TesseraPeer *peer, const TesseraFrame *frame)
 {
     const embed_u32 ticket = peer->out_ticket;
-    if (!daemon_ticket_room(&peer->out, ticket))
+    if (!ticket_order_room(&peer->out, ticket))
     {
         return 0;
     }
     TesseraFrame *const retained = &peer->out_frames[ticket & (TESSERA_PEER_OUT_SLOTS - 1u)];
     *retained = *frame;
-    const embed_word stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, daemon_ticket_epoch(), ticket);
+    const embed_word stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)retained;
     embed_word found = 0u;
@@ -244,7 +198,7 @@ static int daemon_peer_written(TesseraPeer *peer)
     for (;;)
     {
         embed_word stamp = 0u;
-        if (!daemon_ticket_pushed(&peer->out, peer->out_taken, &stamp))
+        if (!ticket_order_pushed(&peer->out, peer->out_taken, &stamp))
         {
             return 1;
         }
@@ -317,7 +271,7 @@ static void daemon_peer_gone(TesseraPeer *peer)
 static int daemon_message_received(embed_u32 ticket)
 {
     embed_word stamp = 0u;
-    if (!daemon_ticket_pushed(&s_messages, ticket, &stamp))
+    if (!ticket_order_pushed(&s_messages, ticket, &stamp))
     {
         return 0;
     }
@@ -370,7 +324,7 @@ int daemon_stopping(void)
 static int daemon_peer_settled(const TesseraPeer *peer)
 {
     return (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) && !peer->has_decisive && !peer->has_grew &&
-           ((peer->out_ticket == 0u) || daemon_ticket_done(&peer->out, peer->out_ticket - 1u));
+           ((peer->out_ticket == 0u) || ticket_order_done(&peer->out, peer->out_ticket - 1u));
 }
 
 // A step of the stop. The first says how many jobs the daemon waits for. The daemon ends once it holds no job and
@@ -455,7 +409,7 @@ static void daemon_frame_arrived(TesseraPeer *peer, const unsigned char bytes[TE
     for (;;)
     {
         const embed_atomic_word_value seen = daemon_wake_read();
-        if (!*sent || daemon_ticket_done(&s_messages, *last))
+        if (!*sent || ticket_order_done(&s_messages, *last))
         {
             break;
         }

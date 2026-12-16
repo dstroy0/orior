@@ -490,7 +490,7 @@ static void panels_hover_job(const CliServersJobCfg *args)
         return;
     }
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_hover_ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)landed;
     // the entry of the ticket a lap back comes free first. That keeps every live ticket within one lap of the ring, as
@@ -498,7 +498,7 @@ static void panels_hover_job(const CliServersJobCfg *args)
     for (;;)
     {
         const unsigned int woken = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hover_wake);
-        if (cli_ticket_room(&s_hover_ring, ticket))
+        if (ticket_order_room(&s_hover_ring, ticket))
         {
             break;
         }
@@ -524,7 +524,7 @@ void panels_hover_answers_taken(const PanelsCtx *args)
     // Explicit cast carries the ring's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_hover_ring;
     embed_word stamp = 0u;
-    while (cli_ticket_pushed(&s_hover_ring, s_hover_taken, &stamp))
+    while (ticket_order_pushed(&s_hover_ring, s_hover_taken, &stamp))
     {
         void *job = NULL;
         embed_u64 seen = 0u;

@@ -20,7 +20,7 @@ static int job_ring_claimed(const CliJobRing *ring)
 static int job_ring_one(CliJobRing *ring)
 {
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&ring->jobs, ring->taken, &stamp))
+    if (!ticket_order_pushed(&ring->jobs, ring->taken, &stamp))
     {
         return 0;
     }
@@ -56,13 +56,13 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &ring->wake);
-        if (cli_ticket_room(&ring->jobs, ticket))
+        if (ticket_order_room(&ring->jobs, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &ring->wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the job as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&job;
     embed_u64 found = 0u;
@@ -74,7 +74,7 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &ring->wake);
-        if (cli_ticket_done(&ring->jobs, ticket))
+        if (ticket_order_done(&ring->jobs, ticket))
         {
             return;
         }

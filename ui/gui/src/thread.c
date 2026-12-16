@@ -343,7 +343,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
     // Explicit cast carries the transfer's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)transfer;
     embed_word stamp = 0u;
-    while (cli_ticket_pushed(&transfer->ring, transfer->taken, &stamp))
+    while (ticket_order_pushed(&transfer->ring, transfer->taken, &stamp))
     {
         void *job = NULL;
         embed_u64 seen = 0u;
@@ -369,7 +369,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
 static CliViewHits *view_hits_next(const ViewThreadCtx *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), transfer->ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), transfer->ticket);
     embed_u64 seen = 0u;
     // Explicit cast carries the transfer's address as the pass's entry
     if (!EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_view.hits_turnstiles,

@@ -185,13 +185,13 @@ EMBED_INLINE int message_sent(const NotebookCellsCtx *args)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &model->message_wake);
-        if (cli_ticket_room(&model->messages, ticket))
+        if (ticket_order_room(&model->messages, ticket))
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &model->message_wake, .seen = seen);
     }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
@@ -208,7 +208,7 @@ EMBED_INLINE const CarcerMovableEntry *message_taken(const NotebookCellsCtx *arg
 {
     CliNotebookModel *const model = args->model;
     embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&model->messages, model->message_taken, &stamp))
+    if (!ticket_order_pushed(&model->messages, model->message_taken, &stamp))
     {
         return NULL;
     }
