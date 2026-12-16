@@ -304,7 +304,7 @@ template <unsigned int place_> static __device__ __forceinline__ void monolith_s
     const unsigned long long began = monolith_clock();
     for (unsigned int turn = 0u; turn < run.turns; turn += 1u)
     {
-#pragma unroll
+        EMBED_UNROLL(MONOLITH_BLOCK)
         for (unsigned int step = 0u; step < MONOLITH_BLOCK; step += 1u)
         {
             monolith_step<MONOLITH_COSTED(place_)>(word, right, count, run.flag);
@@ -329,7 +329,7 @@ static __device__ __forceinline__ void monolith_pair(const MonolithRun &run)
     const unsigned long long began = monolith_clock();
     for (unsigned int turn = 0u; turn < run.turns; turn += 1u)
     {
-#pragma unroll
+        EMBED_UNROLL(MONOLITH_BLOCK)
         for (unsigned int step = 0u; step < MONOLITH_BLOCK; step += 1u)
         {
             monolith_step<MONOLITH_COSTED(first_)>(one, right, right_count, run.flag);

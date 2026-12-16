@@ -54,7 +54,7 @@ embed_u32 anchor_sift_measure_departure(const embed_u32 *topology_space)
 {
     // Computes topological entropy departure across the 4096-bit representation grid
     embed_u32 departure_sum = 0;
-#pragma unroll
+    EMBED_UNROLL((REPRESENTATION_SIZE_WORDS / 4))
     for (int i = 0; i < REPRESENTATION_SIZE_WORDS; i += 4)
     {
         departure_sum ^= topology_space[i] + topology_space[i + 1];
@@ -122,7 +122,7 @@ void run_legacy_engine(const embed_u32 *midstate, embed_u32 remaining_merkle, em
         __m256i crease_2 = _mm256_xor_si256(crease_1, fold_b);
 
         __m256i *space_ptr = (__m256i *)topology_space;
-#pragma unroll
+        EMBED_UNROLL((REPRESENTATION_SIZE_WORDS / 8))
         for (int i = 0; i < (REPRESENTATION_SIZE_WORDS / 8); i++)
         {
             _mm256_store_si256(&space_ptr[i], crease_2);

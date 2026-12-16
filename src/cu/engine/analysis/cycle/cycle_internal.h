@@ -99,7 +99,7 @@ __device__ static inline void cycle_rows_multiply(const unsigned int *row, unsig
     for (unsigned int tap = 0u; tap < taps; tap += 1u)
     {
         const unsigned int sample = (unsigned int)source[fold[tap]];
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             cycle_multiply_add(row[(each * taps) + tap], sample, sum[each][0], sum[each][1], sum[each][2]);
@@ -117,7 +117,7 @@ __device__ static inline void cycle_rows_land(const CycleLaunch &launch, const D
     for (unsigned int input_limb = 0u; input_limb < sweep.in_limbs; input_limb += 1u)
     {
         unsigned int sum[ROWS][3];
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             sum[each][0] = 0u;
@@ -136,7 +136,7 @@ __device__ static inline void cycle_rows_land(const CycleLaunch &launch, const D
                                 line],
                 fold, sum);
         }
-#pragma unroll
+        EMBED_UNROLL(ROWS)
         for (unsigned int each = 0u; each < ROWS; each += 1u)
         {
             const unsigned int at = first_row + each + input_limb;
