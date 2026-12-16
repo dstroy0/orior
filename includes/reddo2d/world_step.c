@@ -215,12 +215,27 @@ static void step_view(Reddo2dWorld *world)
     world->view_y = step_inside(world->view_y, world->room_height - world->view_height);
 }
 
+// each layer of the room moved by its speed, as GameMaker moves a layer in each step
+static void step_layers(Reddo2dWorld *world)
+{
+    for (unsigned int layer = 0u; layer < REDDO2D_MAP_LAYERS; layer += 1u)
+    {
+        // a sum wraps through 32 bits without a fault, as the motion adds
+        world->layer_x[layer] = (embed_i32)((embed_u32)world->layer_x[layer] + (embed_u32)world->layer_hspeed[layer]);
+        world->layer_y[layer] = (embed_i32)((embed_u32)world->layer_y[layer] + (embed_u32)world->layer_vspeed[layer]);
+    }
+}
+
 unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;
     const unsigned int count = world->count;
     world->view_xprevious = world->view_x;
     world->view_yprevious = world->view_y;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_xprevious, .src = world->layer_x,
+               .bytes = sizeof(world->layer_x));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_yprevious, .src = world->layer_y,
+               .bytes = sizeof(world->layer_y));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->xprevious, .src = world->x, .bytes = count * sizeof(embed_i32));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->yprevious, .src = world->y, .bytes = count * sizeof(embed_i32));
     step_alarms(world, count);
@@ -244,6 +259,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
                             .friction = world->friction,
                             .count = count};
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
+    step_layers(world);
     step_walls(world, count);
     step_frames(world, count);
     step_collisions(world, world->count);

@@ -87,6 +87,22 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row)
     world_variable_put(world, row, action->variable, (action->verb == REDDO2D_VERB_ADD) ? added : value);
 }
 
+// The speed of the layer of the action `action` of the rule `rule` set or added. An action whose layer the room does
+// not hold moves nothing
+static void rule_layer_put(Reddo2dWorld *world, unsigned int rule, const Reddo2dAction *action)
+{
+    const unsigned int layer = world->rule_layer[rule];
+    if (layer == REDDO2D_NONE)
+    {
+        return;
+    }
+    embed_i32 *const speed =
+        (action->variable == REDDO2D_VARIABLE_HSPEED) ? &world->layer_hspeed[layer] : &world->layer_vspeed[layer];
+    // a sum wraps through 32 bits without a fault, as the motion adds
+    const embed_i32 added = (embed_i32)((embed_u32)*speed + (embed_u32)action->value[0]);
+    *speed = (action->verb == REDDO2D_VERB_LAYER_ADD) ? added : action->value[0];
+}
+
 // the action of the game of the rule `rule`
 static void rule_world_put(Reddo2dWorld *world, unsigned int rule)
 {
@@ -107,6 +123,10 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule)
         break;
     case REDDO2D_VERB_ROOM_GOTO:
         world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;
+        break;
+    case REDDO2D_VERB_LAYER_SET:
+    case REDDO2D_VERB_LAYER_ADD:
+        rule_layer_put(world, rule, action);
         break;
     default:
         world->ended = 1u;

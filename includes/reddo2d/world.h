@@ -105,6 +105,12 @@ typedef struct
     embed_i32 view_yprevious;
     embed_i32 view_width;
     embed_i32 view_height;
+    embed_i32 layer_x[REDDO2D_MAP_LAYERS];
+    embed_i32 layer_y[REDDO2D_MAP_LAYERS];
+    embed_i32 layer_xprevious[REDDO2D_MAP_LAYERS];
+    embed_i32 layer_yprevious[REDDO2D_MAP_LAYERS];
+    embed_i32 layer_hspeed[REDDO2D_MAP_LAYERS];
+    embed_i32 layer_vspeed[REDDO2D_MAP_LAYERS];
     unsigned int view_follow;
     embed_i32 room_width;
     embed_i32 room_height;
@@ -125,6 +131,7 @@ typedef struct
     unsigned int rule_sprite[REDDO2D_EVENTS];
     unsigned int rule_key[REDDO2D_EVENTS];
     unsigned int rule_flag[REDDO2D_EVENTS];
+    unsigned int rule_layer[REDDO2D_EVENTS];
     embed_u32 touched[REDDO2D_INSTANCES];
     PhysicsBox boxes[REDDO2D_INSTANCES];
     PhysicsBox boxes_spare[REDDO2D_INSTANCES];

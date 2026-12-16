@@ -3,6 +3,7 @@
 // world_room.c: the rooms of a world, each a map of its game. The begin checks each map once, and so the entry to a
 // room cannot fail. An entry takes the size and the solid tiles of the map, and the bit in the map of the flag of each
 // tile rule. Then each object of the map whose type names an object of the game comes, with its create event
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
@@ -44,6 +45,32 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
     return REDDO2D_READ;
 }
 
+// The places and the speeds of the layers of the room of `map` at 0, and the layer that each action of a layer
+// names. An action whose layer the map does not hold names none, and moves nothing in the room
+static void room_layers_begun(Reddo2dWorld *world, const Reddo2dMap *map)
+{
+    const Reddo2dGame *const game = world->game;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_x, .val = 0, .bytes = sizeof(world->layer_x));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_y, .val = 0, .bytes = sizeof(world->layer_y));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_xprevious, .val = 0, .bytes = sizeof(world->layer_xprevious));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_yprevious, .val = 0, .bytes = sizeof(world->layer_yprevious));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_hspeed, .val = 0, .bytes = sizeof(world->layer_hspeed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = world->layer_vspeed, .val = 0, .bytes = sizeof(world->layer_vspeed));
+    for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
+    {
+        const Reddo2dAction *const action = &game->rules[rule].action;
+        const int layer = (action->verb == REDDO2D_VERB_LAYER_SET) || (action->verb == REDDO2D_VERB_LAYER_ADD);
+        world->rule_layer[rule] = REDDO2D_NONE;
+        for (unsigned int at = 0u; layer && (at < map->layers_count); at += 1u)
+        {
+            const int named = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = map->layers[at].name, .other = action->name,
+                                         .cap = REDDO2D_CHAIN_BYTES);
+            world->rule_layer[rule] =
+                (named && (world->rule_layer[rule] == REDDO2D_NONE)) ? at : world->rule_layer[rule];
+        }
+    }
+}
+
 void world_room_entered(Reddo2dWorld *world, unsigned int room)
 {
     const Reddo2dGame *const game = world->game;
@@ -54,6 +81,7 @@ void world_room_entered(Reddo2dWorld *world, unsigned int room)
     // a room of 32767 pixels at most, as the begin checks
     world->room_width = REDDO2D_FIXED(map->width * map->tile_size);
     world->room_height = REDDO2D_FIXED(map->height * map->tile_size);
+    room_layers_begun(world, map);
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         world->rule_flag[rule] =

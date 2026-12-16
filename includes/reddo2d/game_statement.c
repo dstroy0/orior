@@ -14,7 +14,7 @@ static const char *const s_statements[GAME_STATEMENTS] = {"game", "view",   "spe
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
-static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game"};
+static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // The keys of an object. The sprite and the mask are texts, and each other key is a value of REDDO2D_OBJECT_*

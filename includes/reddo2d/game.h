@@ -99,6 +99,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_VERB_VIEW_SET 8u
 #define REDDO2D_VERB_ROOM_GOTO 9u
 #define REDDO2D_VERB_GAME_END 10u
+#define REDDO2D_VERB_LAYER_SET 11u
+#define REDDO2D_VERB_LAYER_ADD 12u
 
 // Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
 // no instance
@@ -155,7 +157,7 @@ typedef struct
 
 // An action or a condition: who it moves and the object of REDDO2D_TARGET_OBJECT, its verb, and its variable. Then its
 // values in 16.16, the unit of its values, and the name that it takes, a sprite. For an action of the game, `object`
-// is the object or the map that it names
+// is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed
 typedef struct
 {
     unsigned int target;

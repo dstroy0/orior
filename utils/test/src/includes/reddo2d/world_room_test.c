@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room_test.c: the check of the rooms of a world. The first map of a game is the first room, with its size and
 // the objects of its object layers. An instance over a tile with a flag runs its tile event. A move to the next room
-// ends each instance with no destroy event, and the next room comes with its own objects. Last, the begin refuses a
-// map with an object of no type that the game knows, and a map too large for a room
+// ends each instance with no destroy event, and the next room comes with its own objects. A layer moves by its speed
+// in each step, and a new room puts each layer back. Last, the begin refuses a map with an object of no type that
+// the game knows, and a map too large for a room
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/world.h"
 #include "../../ui/cli/cli_check.h"
@@ -27,7 +28,10 @@ static const char s_text[] = "game rooms\n"
                              "tile.hero.spike self.health.add(-1)\n"
                              "key.Right.down hero.x.add(px 30)\n"
                              "step.hero self.x.above(px 40) room.goto(two)\n"
-                             "destroy.coin game.end\n";
+                             "destroy.coin game.end\n"
+                             "create layer.ground.hspeed.set(px 2)\n"
+                             "create layer.sky.vspeed.set(px 1)\n"
+                             "step layer.ground.hspeed.add(px 1)\n";
 
 // a room of 4 by 3 tiles of 16 pixels, with a spike at the column 1 of the row 1, and three objects
 static const char s_one_text[] =
@@ -139,6 +143,9 @@ static void rooms_checked(void)
               "each object of the map whose type names an object comes as an instance, and one of no type does not");
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
     cli_check(s_world.variable[0][hero] == REDDO2D_FIXED(2), "an instance over a spike runs its tile event");
+    cli_check((s_world.layer_hspeed[0] == REDDO2D_FIXED(3)) && (s_world.layer_x[0] == REDDO2D_FIXED(3)) &&
+                  (s_world.layer_xprevious[0] == 0) && (s_world.layer_y[0] == 0) && (s_world.layer_vspeed[1] == 0),
+              "a layer moves by its speed in each step, and a layer that the room does not hold moves nothing");
     EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &s_world, .name = "Right", .down = 1u);
     const unsigned int ended = EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
     const unsigned int next = row_of("hero");
@@ -147,6 +154,8 @@ static void rooms_checked(void)
                   (s_world.variable[0][next] == REDDO2D_FIXED(3)),
               "room.goto ends the room, and the next room comes with its own objects");
     cli_check((ended == 0u) && (s_world.ended == 0u), "the end of a room runs no destroy event");
+    cli_check((s_world.layer_x[0] == 0) && (s_world.layer_hspeed[0] == 0) && (s_world.layer_xprevious[0] == 0),
+              "a new room puts each layer at its place, and still");
 }
 
 static void refusals_checked(void)
@@ -165,6 +174,11 @@ static void refusals_checked(void)
               "a tile event of no object is refused");
     cli_check(game_of("game g\nobject hero\nobject rock\ncollision.hero self.x.set(px 1)\n") == REDDO2D_NAME_UNKNOWN,
               "a collision with no other object is refused");
+    cli_check(game_of("game g\ncreate layer.ground.hspeed.set(px 1 2)\n") == REDDO2D_WORD_COUNT,
+              "a speed of a layer takes one value");
+    cli_check(game_of("game g\nobject hero\nstep.hero layer.ground.hspeed.below(1) self.x.set(px 1)\n") ==
+                  REDDO2D_UNKNOWN,
+              "a layer is no condition");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_two, .owner = g_cli_view_owner);
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_one, .owner = g_cli_view_owner);
 }

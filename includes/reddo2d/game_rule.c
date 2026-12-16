@@ -16,8 +16,13 @@ static const char s_links_end[] = " \t\r(";
 // The code of the verb that sets an alarm. The read gives it as REDDO2D_VERB_SET with an alarm for its variable
 #define GAME_VERB_ALARM 16u
 
+// The codes of the verbs of a layer, from GAME_VERB_LAYER: hspeed.add, hspeed.set, vspeed.add and vspeed.set. The
+// read gives each as REDDO2D_VERB_LAYER_ADD or REDDO2D_VERB_LAYER_SET, with hspeed or vspeed for its variable
+#define GAME_VERB_LAYER 17u
+#define GAME_LAYER_VERBS 4u
+
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 12u
+#define GAME_VERBS 16u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -27,6 +32,10 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"destroy", REDDO2D_VERB_DESTROY},
                                                    {"game.end", REDDO2D_VERB_GAME_END},
                                                    {"instance.create", REDDO2D_VERB_INSTANCE_CREATE},
+                                                   {"layer.*.hspeed.add", GAME_VERB_LAYER},
+                                                   {"layer.*.hspeed.set", GAME_VERB_LAYER + 1u},
+                                                   {"layer.*.vspeed.add", GAME_VERB_LAYER + 2u},
+                                                   {"layer.*.vspeed.set", GAME_VERB_LAYER + 3u},
                                                    {"room.goto", REDDO2D_VERB_ROOM_GOTO},
                                                    {"view.follow", REDDO2D_VERB_VIEW_FOLLOW},
                                                    {"view.set", REDDO2D_VERB_VIEW_SET}};
@@ -78,7 +87,7 @@ int game_verbs_sorted(void)
 }
 
 // the terminated text as a word
-static StatementWord game_word(const char *text)
+StatementWord game_word(const char *text)
 {
     // a name is far below 2^32 bytes, which REDDO2D_CHAIN_BYTES bounds
     return (StatementWord){
@@ -86,7 +95,7 @@ static StatementWord game_word(const char *text)
 }
 
 // the place of the thing of the kind `kind` that the terminated `name` names, REDDO2D_NONE where none
-static unsigned int game_named(const Reddo2dGame *game, const char *name, unsigned int kind)
+unsigned int game_named(const Reddo2dGame *game, const char *name, unsigned int kind)
 {
     const unsigned int place = EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = game->names,
                                           .names_count = game->count.names, .name = name);
@@ -322,58 +331,6 @@ static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dChain 
     return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
 }
 
-// The values of an action of the game. The answer is REDDO2D_READ, or a refusal
-static unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain, Reddo2dAction *action)
-{
-    const unsigned int count = chain->arguments;
-    unsigned int first = 0u;
-    switch (action->verb)
-    {
-    case REDDO2D_VERB_INSTANCE_CREATE:
-        if ((count != 3u) && (count != 4u))
-        {
-            return REDDO2D_WORD_COUNT;
-        }
-        action->object = game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT);
-        if ((count == 4u) && !statement_word_is(game_word(chain->argument[1]), "px"))
-        {
-            return REDDO2D_UNKNOWN;
-        }
-        first = count - 2u;
-        break;
-    case REDDO2D_VERB_VIEW_FOLLOW:
-    case REDDO2D_VERB_ROOM_GOTO:
-        if (count != 1u)
-        {
-            return REDDO2D_WORD_COUNT;
-        }
-        action->object = game_named(game, chain->argument[0],
-                                    (action->verb == REDDO2D_VERB_ROOM_GOTO) ? REDDO2D_GAME_MAP : REDDO2D_GAME_OBJECT);
-        return (action->object != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
-    case REDDO2D_VERB_VIEW_SET:
-        if ((count != 2u) || ((chain->unit != REDDO2D_UNIT_NONE) && (chain->unit != REDDO2D_UNIT_PX)))
-        {
-            return (count != 2u) ? REDDO2D_WORD_COUNT : REDDO2D_UNKNOWN;
-        }
-        break;
-    default:
-        return ((count == 0u) && (chain->unit == REDDO2D_UNIT_NONE)) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
-    }
-    if ((action->verb == REDDO2D_VERB_INSTANCE_CREATE) && (action->object == REDDO2D_NONE))
-    {
-        return REDDO2D_NAME_UNKNOWN;
-    }
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 2u); at += 1u)
-    {
-        double number = 0.0;
-        answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = first + at,
-                            .low = -32768.0, .high = 32767.0, .value_out = &number);
-        answer = (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[at]) : answer;
-    }
-    return answer;
-}
-
 // Who the chain of the name `name` moves, into `action`. In an event of the game, the object of the action becomes
 // the subject of the rule. The answer is REDDO2D_READ, or a refusal
 static unsigned int game_target_read(Reddo2dRule *rule, unsigned int name, int condition, Reddo2dAction *action)
@@ -419,7 +376,11 @@ static unsigned int game_action_read(const Reddo2dGame *game, Reddo2dRule *rule,
         return answer;
     }
     const int alarm = chain.verb == GAME_VERB_ALARM;
-    action->verb = alarm ? REDDO2D_VERB_SET : chain.verb;
+    // a verb below GAME_VERB_LAYER wraps past the verbs of a layer
+    const unsigned int layer = chain.verb - GAME_VERB_LAYER;
+    const unsigned int layer_verb = ((layer & 1u) != 0u) ? REDDO2D_VERB_LAYER_SET : REDDO2D_VERB_LAYER_ADD;
+    action->verb = alarm ? REDDO2D_VERB_SET : ((layer < GAME_LAYER_VERBS) ? layer_verb : chain.verb);
+    action->variable = (layer < 2u) ? REDDO2D_VARIABLE_HSPEED : REDDO2D_VARIABLE_VSPEED;
     const int world = action->verb >= REDDO2D_VERB_INSTANCE_CREATE;
     const int asks = (action->verb >= REDDO2D_VERB_BELOW) && (action->verb <= REDDO2D_VERB_EQUAL);
     if ((world != (action->target == REDDO2D_TARGET_GAME)) || (condition != asks) || (world && condition))

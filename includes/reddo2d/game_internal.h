@@ -50,5 +50,12 @@ unsigned int game_rule_read(const Reddo2dGame *game, const char *text, unsigned 
 unsigned int game_variable_kept(StatementWord word);
 // whether the rows of the verbs are in the order of their bytes: 1, or 0 (game_rule.c)
 int game_verbs_sorted(void);
+// the terminated text as a word (game_rule.c)
+StatementWord game_word(const char *text);
+// the place of the thing of the kind `kind` that the terminated `name` names, REDDO2D_NONE where none (game_rule.c)
+unsigned int game_named(const Reddo2dGame *game, const char *name, unsigned int kind);
+// The values of the action of the game of the chain `chain` into `action`, whose verb the read found. The answer is
+// REDDO2D_READ, or a refusal (game_world.c)
+unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dChain *chain, Reddo2dAction *action);
 
 #endif

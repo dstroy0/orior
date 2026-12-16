@@ -384,6 +384,8 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     }
     const embed_i32 view[2] = {world->view_x, world->view_y};
     blake3_taken(&hash, view, sizeof(view));
+    blake3_taken(&hash, world->layer_x, sizeof(world->layer_x));
+    blake3_taken(&hash, world->layer_y, sizeof(world->layer_y));
     blake3_taken(&hash, &world->room, sizeof(world->room));
     blake3_taken(&hash, &world->step, sizeof(world->step));
     blake3_digest(&hash, args->digest_out);

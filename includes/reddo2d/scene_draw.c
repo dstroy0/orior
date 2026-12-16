@@ -65,12 +65,17 @@ static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32
     draw->refused += recorded ? 0u : 1u;
 }
 
-// the top left in 16.16 of the layer `layer`, moved by the share of the view that its parallax gives
-static void draw_origin(const SceneDraw *draw, const Reddo2dMapLayer *layer, embed_i32 *x, embed_i32 *y)
+// The top left in 16.16 of the layer `at` of `map`, moved by the share of the view that its parallax gives. It also
+// moves by the place that its speed gives, between the two steps
+static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned int at, embed_i32 *x, embed_i32 *y)
 {
+    const Reddo2dMapLayer *const layer = &map->layers[at];
+    const Reddo2dWorld *const world = draw->world;
+    const embed_i32 moved_x = draw_between(world->layer_xprevious[at], world->layer_x[at], draw->alpha);
+    const embed_i32 moved_y = draw_between(world->layer_yprevious[at], world->layer_y[at], draw->alpha);
     // a view inside 32767 pixels times a parallax stays inside 32 bits after the shift
-    *x = layer->offset_x - (embed_i32)(((embed_i64)draw->view_x * layer->parallax_x) / DRAW_WHOLE);
-    *y = layer->offset_y - (embed_i32)(((embed_i64)draw->view_y * layer->parallax_y) / DRAW_WHOLE);
+    *x = layer->offset_x + moved_x - (embed_i32)(((embed_i64)draw->view_x * layer->parallax_x) / DRAW_WHOLE);
+    *y = layer->offset_y + moved_y - (embed_i32)(((embed_i64)draw->view_y * layer->parallax_y) / DRAW_WHOLE);
 }
 
 // The tile of the gid `raw` of `map`, with its flips, at the top left of its cell `x`, `y` in 16.16. A tile taller
@@ -110,7 +115,7 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
     const embed_i32 reach = (embed_i32)draw->scene->reach[file];
     embed_i32 origin_x = 0;
     embed_i32 origin_y = 0;
-    draw_origin(draw, layer, &origin_x, &origin_y);
+    draw_origin(draw, map, at, &origin_x, &origin_y);
     const embed_i32 left = draw_inside(draw_floored(-origin_x, size) - reach, 0, columns);
     const embed_i32 right = draw_inside(draw_floored(draw->world->view_width - 1 - origin_x, size) + 1, 0, columns);
     const embed_i32 top = draw_inside(draw_floored(-origin_y, size), 0, rows);
@@ -142,7 +147,7 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
     const Reddo2dSceneFrame frame = {image, 0u, 0u, held->width, held->height, 0, 0};
     embed_i32 origin_x = 0;
     embed_i32 origin_y = 0;
-    draw_origin(draw, layer, &origin_x, &origin_y);
+    draw_origin(draw, map, at, &origin_x, &origin_y);
     draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, &frame, draw_light(layer->opacity), 0u);
 }
 

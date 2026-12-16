@@ -234,8 +234,14 @@ These actions name no instance.
 | `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
 | `view.follow(<object>)` | the view follows the first instance of the object |
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
+| `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
+| `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `game.end` | the game ends |
+
+A layer is a layer of the map of the room, by its name in the map. Each layer of a room is at its place and still as
+the room begins. An action whose layer the room does not hold moves nothing, as a line can name a layer of another
+room.
 
 ## The answers
 

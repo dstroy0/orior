@@ -3,8 +3,8 @@
 // scene_test.c: the check of the scene of a game. The make gives the sprites in the order of their names. Each has
 // its frames, its time and its box, and each image comes once with its path. The draw records a room and its instances
 // into the compositor, and the compose gives the pixels of each. The deeper instance draws first, a negative scale
-// flips, and a draw between two steps puts an instance between its two places. Last, the make refuses a turned
-// region, a tile turned across its diagonal, a sprite name past its bound, and a tileset with no image
+// flips, and a draw between two steps puts an instance and a layer between their two places. Last, the make refuses a
+// turned region, a tile turned across its diagonal, a sprite name past its bound, and a tileset with no image
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/scene.h"
 #include "../../ui/cli/cli_check.h"
@@ -258,6 +258,11 @@ static void drawn_checked(void)
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
     (void)drawn(REDDO2D_FIXED(1) / 2);
     cli_check(layer->shown[1].x == REDDO2D_FIXED(13), "a draw between two steps puts an instance between its places");
+    s_world.layer_xprevious[0] = REDDO2D_FIXED(8);
+    s_world.layer_x[0] = REDDO2D_FIXED(16);
+    (void)drawn(REDDO2D_FIXED(1) / 2);
+    cli_check((pixel_at(13u, 1u) == CHECK_WHITE) && (pixel_at(1u, 1u) != CHECK_WHITE),
+              "a layer draws between the two places that its speed gives");
 }
 
 static void refusals_checked(void)
