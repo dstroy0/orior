@@ -10,6 +10,7 @@
 #include "../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../ui/gui/src/thread.h"
 #include "embed_dispatch_layout.h"
+#include "gamepad.h"
 #include "input_event.h"
 #include "pointer.h"
 
@@ -21,6 +22,7 @@ typedef struct GuiSystemAreasCfg GuiSystemAreasCfg;
 typedef struct GuiSystemWidthCfg GuiSystemWidthCfg;
 typedef struct GuiSystemPositionCfg GuiSystemPositionCfg;
 typedef struct GuiSystemPointerCfg GuiSystemPointerCfg;
+typedef struct GuiSystemPadsCfg GuiSystemPadsCfg;
 
 // A system window, as its body defines it
 typedef struct GuiSystem GuiSystem;
@@ -275,5 +277,28 @@ typedef struct
 EMBED_TABLE_LAYOUT(GuiSystemTitleIconNs, icon);
 EMBED_TABLE_STORAGE GuiSystemTitleIconNs gui_system_title_icon EMBED_UNUSED = {
     .icon = gui_system_icon,
+};
+
+// The pads read for the window `system`, or not read where `on` is 0. Each pad goes on as the window's inputs, a
+// pad joined and gone, and its buttons and axes. A device takes the first of the `mappings_count` sorted
+// `mappings` of the program that names it, then a line of the system's own. The system sorts its own lines through a
+// cell from `owner`. Call it on the thread of the window. The answer is 1 where the system reads pads, else 0
+int gui_system_pads(const GuiSystemPadsCfg *args);
+struct GuiSystemPadsCfg
+{
+    GuiSystem *system;
+    int on;
+    const GuiGamepadMapping *mappings;
+    unsigned int mappings_count;
+    const CellOwner *owner;
+};
+
+typedef struct
+{
+    int (*pads)(const GuiSystemPadsCfg *args);
+} GuiSystemPadsNs;
+EMBED_TABLE_LAYOUT(GuiSystemPadsNs, pads);
+EMBED_TABLE_STORAGE GuiSystemPadsNs gui_system_gamepads EMBED_UNUSED = {
+    .pads = gui_system_pads,
 };
 #endif

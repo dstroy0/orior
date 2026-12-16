@@ -12,7 +12,9 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 // the wheel turned, a key pressed, text typed, and the system's gesture for a menu at the pointer. That gesture is the
 // right button let go on Windows and pressed on X11, as a browser on each opens one. Then the keys gone to another
 // window and come back, and the mouse's own motion while the window reads raw input. Then a key pressed and a key let
-// go, by the bare name of the key, for a game. Last, the modifier keys down, as bits
+// go, by the bare name of the key, for a game.
+//
+// Then a button and an axis of a pad, a pad joined and a pad gone (gamepad.h). Last, the modifier keys down, as bits
 #define GUI_INPUT_MOVED 0u
 #define GUI_INPUT_DOWN 1u
 #define GUI_INPUT_UP 2u
@@ -26,7 +28,11 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 #define GUI_INPUT_RELATIVE 10u
 #define GUI_INPUT_KEY_PRESSED 11u
 #define GUI_INPUT_KEY_RELEASED 12u
-#define GUI_INPUT_TYPES 13u
+#define GUI_INPUT_PAD_BUTTON 13u
+#define GUI_INPUT_PAD_AXIS 14u
+#define GUI_INPUT_PAD_JOINED 15u
+#define GUI_INPUT_PAD_LEFT 16u
+#define GUI_INPUT_TYPES 17u
 #define GUI_MOD_SHIFT 1u
 #define GUI_MOD_CONTROL 2u
 #define GUI_MOD_ALT 4u
@@ -46,7 +52,11 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 //
 // A key pressed or let go has the bare name of the key in `name`, with no modifier before it, `Left` or `A`. A modifier
 // key is a key here, `Shift`, `Control` or `Alt`. `repeat` is 1 where the system sends the press again while the key
-// stays down, else 0
+// stays down, else 0.
+//
+// An input of a pad has the pad in `pad`, from 0, and its button or its axis in `control`, in the order of the standard
+// pad. `value` holds a button from 0 to GUI_GAMEPAD_FULL, or an axis from -GUI_GAMEPAD_FULL to GUI_GAMEPAD_FULL. A pad
+// joined has the name of its device in `name`, which lasts while its handler runs
 typedef struct
 {
     unsigned int type;
@@ -64,6 +74,9 @@ typedef struct
     // from 1
     unsigned int hand;
     unsigned int repeat;
+    unsigned int pad;
+    unsigned int control;
+    int value;
 } GuiInput;
 
 // the wheel's units in one notch, as Win32 counts them; X11 turns a whole notch at a press of a wheel button
@@ -85,7 +98,8 @@ typedef struct
 #define GUI_TEXT_INPUT(text_, size_) (&(GuiInput){.type = GUI_INPUT_TEXT, .text = (text_), .size = (size_)})
 #define GUI_KEY_PRESSED_INPUT(name_, mods_, repeat_)                                                                   \
     (&(GuiInput){.type = GUI_INPUT_KEY_PRESSED, .name = (name_), .mods = (mods_), .repeat = (repeat_)})
-#define GUI_KEY_RELEASED_INPUT(name_, mods_) (&(GuiInput){.type = GUI_INPUT_KEY_RELEASED, .name = (name_), .mods = (mods_)})
+#define GUI_KEY_RELEASED_INPUT(name_, mods_)                                                                           \
+    (&(GuiInput){.type = GUI_INPUT_KEY_RELEASED, .name = (name_), .mods = (mods_)})
 
 // What answers an input: the window's own record and the input
 struct GuiWindow;

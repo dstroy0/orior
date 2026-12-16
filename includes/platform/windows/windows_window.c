@@ -16,6 +16,7 @@
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/messages/messages.h"
 #include "../../window/system.h"
+#include "windows_pad.h"
 
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -629,8 +630,8 @@ EMBED_INLINE void system_key_moved(const SystemWindowsCtx *args)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
-    const GuiInput *const input = args->down ? GUI_KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat)
-                                             : GUI_KEY_RELEASED_INPUT(bare, mods);
+    const GuiInput *const input =
+        args->down ? GUI_KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat) : GUI_KEY_RELEASED_INPUT(bare, mods);
     EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
 }
 
@@ -1088,8 +1089,22 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                    .input = &(GuiInput){.type = GUI_INPUT_BLUR});
         return 0;
     case WM_INPUT:
-        EMBED_CALL(system_raw_read, SystemWindowsCtx, .system_read = system, .raw = (HRAWINPUT)low);
+        // a raw input of the HID is a pad's, and any other is the mouse's
+        if (!EMBED_CALL(windows_pads_read, WindowsPadsCfg, .raw = (HRAWINPUT)low))
+        {
+            EMBED_CALL(system_raw_read, SystemWindowsCtx, .system_read = system, .raw = (HRAWINPUT)low);
+        }
         return DefWindowProcW(window, message, pixel_width, low);
+    case WM_INPUT_DEVICE_CHANGE:
+        EMBED_CALL(windows_pads_changed, WindowsPadsCfg, .change = pixel_width, .device = (HANDLE)low);
+        return 0;
+    case WM_TIMER:
+        if (pixel_width != WINDOWS_PADS_TIMER)
+        {
+            return DefWindowProcW(window, message, pixel_width, low);
+        }
+        EMBED_CALL(windows_pads_polled, WindowsPadsCfg, .window = window);
+        return 0;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
         // Alt+F4 belongs to the system, as a browser leaves it to the system. The system closes the window as it closes
@@ -1380,8 +1395,27 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
     return (void *)args->system_read->window;
 }
 
+// an input of a pad given to the window `context` as its other inputs go
+static void system_pad_input(void *context, const GuiInput *input)
+{
+    const GuiSystem *const system = (const GuiSystem *)context;
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+}
+
+int gui_system_pads(const GuiSystemPadsCfg *args)
+{
+    if (!args->on)
+    {
+        EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
+        return 0;
+    }
+    return EMBED_CALL(windows_pads_on, WindowsPadsCfg, .window = args->system->window, .each = system_pad_input,
+                      .context = args->system, .pads = args);
+}
+
 void gui_system_close(const GuiSystemCfg *args)
 {
+    EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
     EMBED_CALL(system_device_release, SystemWindowsCtx, .device = &args->system->device);
     // The owner of a modal window takes input again before the modal window goes. Thus the system gives it the focus
     if (args->system->modal_owner != NULL)
@@ -1657,8 +1691,9 @@ void gui_system_act(const GuiSystemCfg *args)
         const LONG_PTR kept =
             GetWindowLongPtrW(args->system->window, GWL_STYLE) & (LONG_PTR)(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
         const LONG_PTR style =
-            args->system->decorated ? (LONG_PTR)WS_OVERLAPPEDWINDOW
-                                    : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+            args->system->decorated
+                ? (LONG_PTR)WS_OVERLAPPEDWINDOW
+                : (LONG_PTR)(WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
         SetWindowLongPtrW(args->system->window, GWL_STYLE, style | kept);
         SetWindowPos(args->system->window, NULL, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);

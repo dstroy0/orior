@@ -12,6 +12,7 @@
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../window/system.h"
+#include "macos_pad.h"
 
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 
@@ -609,8 +610,8 @@ EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
     if (((BOOL (*)(id, SEL, SEL))objc_msgSend)(event, system_selector("respondsToSelector:"),
                                                system_selector("charactersByApplyingModifiers:")))
     {
-        plain = ((id (*)(id, SEL, unsigned long))objc_msgSend)(
-            event, system_selector("charactersByApplyingModifiers:"), 0UL);
+        plain = ((id (*)(id, SEL, unsigned long))objc_msgSend)(event, system_selector("charactersByApplyingModifiers:"),
+                                                               0UL);
     }
     else
     {
@@ -625,8 +626,8 @@ EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
-    const GuiInput *const input = args->down ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
-                                             : GUI_KEY_RELEASED_INPUT(own, mods);
+    const GuiInput *const input =
+        args->down ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat) : GUI_KEY_RELEASED_INPUT(own, mods);
     EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = args->system);
 }
 
@@ -1355,6 +1356,23 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
     return (void *)args->system_read->window;
 }
 
+// an input of a pad given to the window `context` as its other inputs go
+static void system_pad_input(void *context, const GuiInput *input)
+{
+    const GuiSystem *const system = (const GuiSystem *)context;
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+}
+
+int gui_system_pads(const GuiSystemPadsCfg *args)
+{
+    if (!args->on)
+    {
+        EMBED_CALL(macos_pads_off, MacosPadsCfg, .context = args->system);
+        return 0;
+    }
+    return EMBED_CALL(macos_pads_on, MacosPadsCfg, .each = system_pad_input, .context = args->system, .pads = args);
+}
+
 void gui_system_close(const GuiSystemCfg *args)
 {
     GuiSystem *const system = args->system;
@@ -1362,6 +1380,7 @@ void gui_system_close(const GuiSystemCfg *args)
     {
         return;
     }
+    EMBED_CALL(macos_pads_off, MacosPadsCfg, .context = system);
     system->closed = 1;
     const id pool = system_pool_open();
     if (system->locked)
@@ -1585,9 +1604,10 @@ void gui_system_act(const GuiSystemCfg *args)
         // AppKit's title bar with its close, minimize and zoom buttons, or none. The content view then takes the frame
         // less the title bar, and the window hears of its new size
         system->decorated = args->act == GUI_ACT_DECORATED;
-        const unsigned long style = system->decorated ? (SYSTEM_STYLE_TITLED | SYSTEM_STYLE_CLOSABLE |
-                                                         SYSTEM_STYLE_MINIATURIZABLE | SYSTEM_STYLE_RESIZABLE)
-                                                      : (SYSTEM_STYLE_RESIZABLE | SYSTEM_STYLE_MINIATURIZABLE);
+        const unsigned long style =
+            system->decorated
+                ? (SYSTEM_STYLE_TITLED | SYSTEM_STYLE_CLOSABLE | SYSTEM_STYLE_MINIATURIZABLE | SYSTEM_STYLE_RESIZABLE)
+                : (SYSTEM_STYLE_RESIZABLE | SYSTEM_STYLE_MINIATURIZABLE);
         ((void (*)(id, SEL, unsigned long))objc_msgSend)(system->window, system_selector("setStyleMask:"), style);
         EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
         (void)system_send(system->window, "invalidateShadow");

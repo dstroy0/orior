@@ -27,17 +27,20 @@ CC="${CC:-clang}"
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
-                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
+                          BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
+                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
+            BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                       -framework CoreServices) ;;
+                       -framework CoreServices -framework IOKit) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
        BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
-       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"; LIBRARIES=(-nostdlib -static) ;;
+       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"
+       BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"
@@ -103,6 +106,7 @@ MODULES=()
 [ -n "$BODY" ] && MODULES+=("$BODY")
 [ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
 [ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
+[ -n "${BODY_PADS:-}" ] && MODULES+=("$BODY_PADS")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;

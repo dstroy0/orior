@@ -16,6 +16,7 @@
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../ui/gui/src/xsettings.h"
 #include "../posix_kernel.h"
+#include "linux_pad.h"
 #include "x11_wire.h"
 
 struct GuiSystem
@@ -320,9 +321,10 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 }
 
 // The window's border of one pixel along its outline on the back, in the theme's color for whether the window has the
-// focus. A maximized window has none, as on Windows 11, and a decorated one has the window manager's. A row of a corner covers the columns from its inset to the row
-// above's, and thus the border runs unbroken round each corner. The border lies on the window's sides, which can be
-// larger than the back's while the window changes size. The server clips the part off the back
+// focus. A maximized window has none, as on Windows 11, and a decorated one has the window manager's. A row of a corner
+// covers the columns from its inset to the row above's, and thus the border runs unbroken round each corner. The border
+// lies on the window's sides, which can be larger than the back's while the window changes size. The server clips the
+// part off the back
 EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
 {
     GuiSystem *const system = args->system;
@@ -446,8 +448,8 @@ EMBED_INLINE void system_back_shown(const SystemX11Ctx *args)
     {
         return;
     }
-    EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->back, .dst = system->window,
-               .from = 0u, .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
+    EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->back, .dst = system->window, .from = 0u,
+               .rows = system->frame_height, .left = 0u, .columns = system->frame_width);
     (void)x11_wire_flush(system->display);
 }
 
@@ -584,8 +586,8 @@ EMBED_INLINE void system_hints_written(const SystemX11Ctx *args)
 {
     X11Wire *const display = args->system->display;
     const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
-    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u,
-                                0u, 0u};
+    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u, 0u,
+                                0u};
     x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
 }
 
@@ -1370,8 +1372,8 @@ static void system_events_taken(const SystemX11Ctx *args)
 
 void gui_system_run(const GuiSystemCfg *args)
 {
-    KernelWait waited[2] = {{x11_wire_descriptor(args->system->display), KERNEL_POLLIN, 0},
-                            {args->system->wake_pipe[0], KERNEL_POLLIN, 0}};
+    // the connection to the server, the pipe that wakes the thread, then the descriptors of the pads
+    KernelWait waited[2u + LINUX_PADS_WAITS];
     while (!args->system->closed)
     {
         EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
@@ -1379,12 +1381,14 @@ void gui_system_run(const GuiSystemCfg *args)
         {
             break;
         }
-        waited[0].revents = 0;
-        waited[1].revents = 0;
-        if (kernel_poll(waited, 2u, -1) < 0)
+        waited[0] = (KernelWait){x11_wire_descriptor(args->system->display), KERNEL_POLLIN, 0};
+        waited[1] = (KernelWait){args->system->wake_pipe[0], KERNEL_POLLIN, 0};
+        const unsigned int pads = EMBED_CALL(linux_pads_waits, LinuxPadsCfg, .waits = waited + 2);
+        if (kernel_poll(waited, 2u + pads, -1) < 0)
         {
             continue;
         }
+        EMBED_CALL(linux_pads_ready, LinuxPadsCfg, .waits_read = waited + 2, .count = pads);
         if (waited[1].revents & KERNEL_POLLIN)
         {
             char drained[64];
@@ -1407,9 +1411,27 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
     return (void *)(unsigned long)args->system_read->window;
 }
 
+// an input of a pad given to the window `context` as its other inputs go
+static void system_pad_input(void *context, const GuiInput *input)
+{
+    const GuiSystem *const system = (const GuiSystem *)context;
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+}
+
+int gui_system_pads(const GuiSystemPadsCfg *args)
+{
+    if (!args->on)
+    {
+        EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
+        return 0;
+    }
+    return EMBED_CALL(linux_pads_on, LinuxPadsCfg, .each = system_pad_input, .context = args->system, .pads = args);
+}
+
 void gui_system_close(const GuiSystemCfg *args)
 {
     args->system->closed = 1;
+    EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
     if (args->system->display == NULL)
     {
         return;
