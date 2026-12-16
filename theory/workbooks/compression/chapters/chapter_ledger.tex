@@ -1716,3 +1716,25 @@ A walk of each block's sections finds where the two writers part. Both code the 
 libzstd 1.5.7 then coded three chunks at level 3 under one changed setting at a time. It tried 1, 2 and 4 worker threads, each of the 9 strategies, and each hash, chain and search log. It also tried each minimum match and window. No setting writes the level 4 frame of (t 1, c 0) or the level 3 frame of (t 0, c 0) again. Level 3 writes the level 4 frame of (t 0, c 0) again, and there most settings change nothing. The double-fast search of level 3 reads neither the search log nor a large chain log.
 
 The next test is an older libzstd, which numcodecs and c-blosc carry inside them.
+
+This run built six releases from their tags: 1.4.9, 1.5.0, 1.5.2, 1.5.4, 1.5.5 and 1.5.6. A harness calls each library once a chunk, as a zarr codec does, at level 3 with no checksum. It tries both \texttt{ZSTD\_\allowbreak{}compress} and \texttt{ZSTD\_\allowbreak{}compress2}, and the two give the same frames in every release.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4904\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5096\linewidth-2\tabcolsep\relax}}
+\toprule
+libzstd & frames back byte for byte, of 50 \\
+\midrule
+\endhead
+1.5.2 & 50 \\
+1.5.4 & 50 \\
+1.5.5 & 50 \\
+1.5.6 & 50 \\
+1.5.7 & 8 \\
+\bottomrule
+\end{longtable}
+}
+
+The command lines of 1.4.9 and 1.5.0 write none of the frames again, under the same level and with no checksum. The command lines of 1.5.2 to 1.5.6 write every frame of levels 2 to 4 again, but none of levels 0 and 1. Those chunks hold 36,068,080 and 8,993,840 bytes, and the command line reads its input in pieces. With \texttt{-\allowbreak{}-\allowbreak{}single-\allowbreak{}thread} the result is the same.
+
+The store's writer thus used a libzstd from 1.5.2 to 1.5.6, in one call a chunk. 1.5.7 changed the search of level 3, and this run did not try 1.5.1. A zarr bridge for this store must code each chunk as those releases code it, and record which search it took. Status: measured.
