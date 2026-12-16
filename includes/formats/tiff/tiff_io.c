@@ -472,3 +472,21 @@ int tiff_ifd_next(TiffFile *file, unsigned long long ifd, unsigned long long *ne
 {
     return tiff_ifd_link(file, ifd, next) && tiff_ifd_full(file, next);
 }
+
+int tiff_ifd_overview(TiffFile *file, unsigned long long ifd, unsigned long long *next)
+{
+    static const unsigned long long tags[3u] = {254ULL, 255ULL, 256ULL};
+    TiffEntry found[3u];
+    unsigned long long new_kind = 0ULL;
+    unsigned long long old_kind = 0ULL;
+    if (!tiff_ifd_link(file, ifd, next) || (*next == 0ULL) || !tiff_ifd_find(file, *next, tags, 3u, found) ||
+        !tiff_entry_scalar(file, &found[0u], 0ULL, &new_kind) || !tiff_entry_scalar(file, &found[1u], 0ULL, &old_kind))
+    {
+        *next = 0ULL;
+        return file->reason == NULL;
+    }
+    // a mask (bit 2) is no overview, though it may also carry the reduced bit (TIFF 6.0, Section 8)
+    const unsigned int reduced = ((new_kind & 1ULL) != 0ULL) || (old_kind == 2ULL);
+    *next = (reduced && ((new_kind & 4ULL) == 0ULL) && found[2u].present) ? *next : 0ULL;
+    return file->reason == NULL;
+}

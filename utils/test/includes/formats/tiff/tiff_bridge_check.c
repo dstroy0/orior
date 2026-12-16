@@ -19,6 +19,11 @@
 // chunk. They also come under the old code 32946, and in a stack. A file of stored blocks that zlib does not write
 // reads, but keeps no side bytes.
 //
+// Overviews chain after a page as GDAL writes them for a cloud-optimized GeoTIFF. The first is the mean of 2 by 2 of
+// the page, each later one the mean of 3 by 3 of the one above. A GDAL_NODATA of "0" leaves zeros out of the means. The
+// side bytes derive each overview its rule gives, up to the first one off its rule. A no-data text that is no integer,
+// or strips of an odd count of rows, derive none.
+//
 //     utils/test/includes/formats/tiff/tiff_bridge_check.sh
 #include "../../../../../includes/codecs/deflate/deflate.h"
 #include "../../../../../includes/codecs/inflate/inflate.h"
@@ -63,6 +68,14 @@ typedef struct
     // The samples of a chunk outside the image. 0: a new value each. 1: zero throughout. 2: the nearest sample of the
     // image, as a writer that repeats the edge gives
     unsigned int pad;
+    // the overviews after the page, each the mean of 2 by 2 of the page, then of 3 by 3 about (2x, 2y) of the one above
+    unsigned int overviews;
+    // the overview, from 1, whose first sample is one off its rule, or 0
+    unsigned int overview_break;
+    // 1: a GDAL_NODATA of "0", and zero samples that the means leave out. 2: a GDAL_NODATA of "nan"
+    unsigned int nodata;
+    // the overviews the side bytes should derive
+    unsigned int derived;
 } CheckCase;
 
 static unsigned int check_compression(const CheckCase *one, unsigned int page)
@@ -71,35 +84,203 @@ static unsigned int check_compression(const CheckCase *one, unsigned int page)
 }
 
 static const CheckCase s_cases[] = {
-    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 0u, 0u},
-    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u},
-    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u, 0u, 0u},
-    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u, 0u, 0u},
-    {"deflate_tiles", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u, 0u},
-    {"deflate_strips_32946", 0u, 8u, 32946u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u},
-    {"deflate_stack", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 1u, 0u},
-    {"deflate_stored", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 2u, 0u},
-    {"tiles16_pad_zero", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u},
-    {"tiles16_pad_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 2u},
-    {"packed12_tiles_pad_edge", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 2u},
-    {"ljpeg_tiles_pad_zero", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u},
-    {"deflate_tiles_pad_zero", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u, 1u}};
+    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"ljpeg_two_components",
+     0u,
+     16u,
+     7u,
+     21u,
+     13u,
+     8u,
+     0u,
+     1u,
+     0u,
+     0u,
+     2u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u, 0u, 0u, 0u, 0u, 0u, 0u},
+    {"deflate_tiles", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u},
+    {"deflate_strips_32946",
+     0u,
+     8u,
+     32946u,
+     9u,
+     7u,
+     0u,
+     3u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"deflate_stack", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u},
+    {"deflate_stored", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u},
+    {"tiles16_pad_zero", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u},
+    {"tiles16_pad_edge_be",
+     1u,
+     16u,
+     1u,
+     21u,
+     13u,
+     8u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     2u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"packed12_tiles_pad_edge",
+     0u,
+     12u,
+     1u,
+     21u,
+     13u,
+     8u,
+     0u,
+     1u,
+     0u,
+     1u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     2u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"ljpeg_tiles_pad_zero",
+     0u,
+     16u,
+     7u,
+     21u,
+     13u,
+     8u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"deflate_tiles_pad_zero",
+     1u,
+     16u,
+     8u,
+     21u,
+     13u,
+     8u,
+     0u,
+     2u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     1u,
+     1u,
+     0u,
+     0u,
+     0u,
+     0u},
+    {"cog_deflate_nodata",
+     0u,
+     16u,
+     8u,
+     21u,
+     13u,
+     8u,
+     0u,
+     2u,
+     0u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     0u,
+     1u,
+     0u,
+     0u,
+     1u,
+     3u,
+     0u,
+     1u,
+     3u},
+    {"cog_tiles_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 3u, 0u, 0u, 3u},
+    {"cog_tiles8", 0u, 8u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 0u, 2u},
+    {"cog_second_off", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 3u, 2u, 1u, 1u},
+    {"cog_first_off", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 3u, 1u, 1u, 0u},
+    {"cog_nodata_nan", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 2u, 0u},
+    {"cog_strips_odd", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 2u, 0u, 0u, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_at;
@@ -132,10 +313,15 @@ static void put_word(unsigned long long at, unsigned long long value, unsigned i
     }
 }
 
-// the sample at (x, y) of page `page`: spread over the bits, with a 32768 step in the first row where it fits
+// The sample at (x, y) of page `page`, spread over the bits, with a 32768 step in the first row where it fits. A case
+// with a no-data value of 0 holds zeros too
 static unsigned int check_sample(const CheckCase *one, unsigned int page, unsigned int x, unsigned int y)
 {
     const unsigned int mask = (1u << one->bits) - 1u;
+    if ((one->nodata == 1u) && (((x + (2u * y)) % 7u) == 0u))
+    {
+        return 0u;
+    }
     if (one->shared != 0u)
     {
         y %= one->chunk_height;
@@ -149,6 +335,72 @@ static unsigned int check_sample(const CheckCase *one, unsigned int page, unsign
     return (unsigned int)(spread & mask);
 }
 
+// The overview that put_raw writes in place of the page where s_level_on is 1: its sides and samples in C order
+static unsigned int s_level[CHECK_SAMPLES_MAX];
+static unsigned int s_level_width;
+static unsigned int s_level_height;
+static unsigned int s_level_on;
+
+static unsigned int image_width(const CheckCase *one)
+{
+    return (s_level_on != 0u) ? s_level_width : one->width;
+}
+
+static unsigned int image_height(const CheckCase *one)
+{
+    return (s_level_on != 0u) ? s_level_height : one->height;
+}
+
+static unsigned int image_sample(const CheckCase *one, unsigned int page, unsigned int x, unsigned int y)
+{
+    return (s_level_on != 0u) ? s_level[(y * s_level_width) + x] : check_sample(one, page, x, y);
+}
+
+// Overview `level`, from 1, into s_level from the image above it. The first takes the mean of rows 2y..2y+1 and
+// columns 2x..2x+1 of the page. Each later one takes rows 2y-1..2y+1 and columns 2x-1..2x+1 of the one above. The
+// image cuts each window, which leaves out zeros where the case has a no-data value of 0. Each mean rounds half up
+static void make_level(const CheckCase *one, unsigned int level)
+{
+    static unsigned int above[CHECK_SAMPLES_MAX];
+    const unsigned int width = (level == 1u) ? one->width : s_level_width;
+    const unsigned int height = (level == 1u) ? one->height : s_level_height;
+    for (unsigned int at = 0u; at < (width * height); at += 1u)
+    {
+        above[at] = (level == 1u) ? check_sample(one, 0u, at % width, at / width) : s_level[at];
+    }
+    s_level_width = (width + 1u) / 2u;
+    s_level_height = (height + 1u) / 2u;
+    const unsigned int before = (level == 1u) ? 0u : 1u;
+    for (unsigned int y = 0u; y < s_level_height; y += 1u)
+    {
+        for (unsigned int x = 0u; x < s_level_width; x += 1u)
+        {
+            unsigned long long sum = 0ULL;
+            unsigned long long count = 0ULL;
+            for (unsigned int row = ((2u * y) >= before) ? ((2u * y) - before) : 0u;
+                 (row <= ((2u * y) + 1u)) && (row < height); row += 1u)
+            {
+                for (unsigned int column = ((2u * x) >= before) ? ((2u * x) - before) : 0u;
+                     (column <= ((2u * x) + 1u)) && (column < width); column += 1u)
+                {
+                    const unsigned int value = above[(row * width) + column];
+                    if ((one->nodata == 1u) && (value == 0u))
+                    {
+                        continue;
+                    }
+                    sum += value;
+                    count += 1ULL;
+                }
+            }
+            s_level[(y * s_level_width) + x] = (count == 0ULL) ? 0u : (unsigned int)((sum + (count / 2ULL)) / count);
+        }
+    }
+    if (one->overview_break == level)
+    {
+        s_level[0] ^= 1u;
+    }
+}
+
 // The sample at (x, y) of a chunk outside the image, which only the file holds. `index` counts such samples in the
 // chunk
 static unsigned int check_padding(const CheckCase *one, unsigned int page, unsigned int x, unsigned int y,
@@ -160,8 +412,8 @@ static unsigned int check_padding(const CheckCase *one, unsigned int page, unsig
     }
     if (one->pad == 2u)
     {
-        return check_sample(one, page, (x < one->width) ? x : (one->width - 1u),
-                            (y < one->height) ? y : (one->height - 1u));
+        return image_sample(one, page, (x < image_width(one)) ? x : (image_width(one) - 1u),
+                            (y < image_height(one)) ? y : (image_height(one) - 1u));
     }
     return (0x1234u + (index * 291u)) & ((1u << one->bits) - 1u);
 }
@@ -334,13 +586,13 @@ static unsigned long long check_deflated(const CheckCase *one, unsigned int inde
 // The chunk at (across, down) of page `page` into the file at s_at, under the case's compression. Returns its bytes
 static unsigned long long put_chunk(const CheckCase *one, unsigned int page, unsigned int across, unsigned int down)
 {
-    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : one->width;
+    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : image_width(one);
     const unsigned int chunk_height = (one->tile != 0u) ? one->tile : one->chunk_height;
     const unsigned int top = down * chunk_height;
     const unsigned int left = across * chunk_width;
     // a strip ends at the image's last row; a tile keeps its whole size
     const unsigned int rows =
-        ((one->tile == 0u) && ((top + chunk_height) > one->height)) ? (one->height - top) : chunk_height;
+        ((one->tile == 0u) && ((top + chunk_height) > image_height(one))) ? (image_height(one) - top) : chunk_height;
     unsigned int samples[CHECK_SAMPLES_MAX];
     unsigned int padding = 0u;
     for (unsigned int row = 0u; row < rows; row += 1u)
@@ -349,9 +601,9 @@ static unsigned long long put_chunk(const CheckCase *one, unsigned int page, uns
         {
             const unsigned int x = left + column;
             const unsigned int y = top + row;
-            const unsigned int inside = (x < one->width) && (y < one->height);
+            const unsigned int inside = (x < image_width(one)) && (y < image_height(one));
             samples[(row * chunk_width) + column] =
-                inside ? check_sample(one, page, x, y) : check_padding(one, page, x, y, padding);
+                inside ? image_sample(one, page, x, y) : check_padding(one, page, x, y, padding);
             padding += inside ? 0u : 1u;
         }
     }
@@ -447,7 +699,7 @@ typedef struct
 
 static unsigned int check_type_bytes(unsigned int type)
 {
-    return (type == 3u) ? 2u : ((type == 1u) ? 1u : 4u);
+    return (type == 3u) ? 2u : (((type == 1u) || (type == 2u)) ? 1u : 4u);
 }
 
 // An IFD of the entries, sorted by tag, at s_at. A value too wide for the entry sits at `values`, the place
@@ -466,9 +718,9 @@ static unsigned long long put_ifd(const CheckEntry *entries, unsigned int count,
         {
             put_word(entry + 8ULL, entries[at].value, 4u);
         }
-        else if (entries[at].type == 1u)
+        else if ((entries[at].type == 1u) || (entries[at].type == 2u))
         {
-            // bytes inline, in order whatever the byte order
+            // bytes and text inline, in order whatever the byte order
             for (unsigned int place = 0u; place < 4u; place += 1u)
             {
                 s_file[entry + 8ULL + place] = (unsigned char)((entries[at].value >> (8u * place)) & 0xFFULL);
@@ -490,10 +742,10 @@ static unsigned long long put_ifd(const CheckEntry *entries, unsigned int count,
 // offset sits, and the IFD's place in `ifd_at`
 static unsigned long long put_raw(const CheckCase *one, unsigned int page, unsigned long long *ifd_at)
 {
-    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : one->width;
+    const unsigned int chunk_width = (one->tile != 0u) ? one->tile : image_width(one);
     const unsigned int chunk_height = (one->tile != 0u) ? one->tile : one->chunk_height;
-    const unsigned int across = (one->width + chunk_width - 1u) / chunk_width;
-    const unsigned int down = (one->height + chunk_height - 1u) / chunk_height;
+    const unsigned int across = (image_width(one) + chunk_width - 1u) / chunk_width;
+    const unsigned int down = (image_height(one) + chunk_height - 1u) / chunk_height;
     unsigned long long offsets[CHECK_CHUNKS_MAX];
     unsigned long long counts[CHECK_CHUNKS_MAX];
     for (unsigned int chunk = 0u; chunk < (across * down); chunk += 1u)
@@ -519,14 +771,15 @@ static unsigned long long put_raw(const CheckCase *one, unsigned int page, unsig
     const unsigned int chunks = across * down;
     const unsigned long long offsets_value = (chunks == 1u) ? offsets[0] : offsets_at;
     const unsigned long long counts_value = (chunks == 1u) ? counts[0] : (offsets_at + (4ULL * chunks));
-    CheckEntry entries[16];
+    CheckEntry entries[17];
     unsigned int count = 0u;
-    if (one->dng != 0u)
+    // an overview is a reduced-resolution image, NewSubfileType bit 0
+    if ((one->dng != 0u) || (s_level_on != 0u))
     {
-        entries[count++] = (CheckEntry){254u, 4u, 1u, 0u};
+        entries[count++] = (CheckEntry){254u, 4u, 1u, s_level_on};
     }
-    entries[count++] = (CheckEntry){256u, 3u, 1u, one->width};
-    entries[count++] = (CheckEntry){257u, 3u, 1u, one->height};
+    entries[count++] = (CheckEntry){256u, 3u, 1u, image_width(one)};
+    entries[count++] = (CheckEntry){257u, 3u, 1u, image_height(one)};
     entries[count++] = (CheckEntry){258u, 3u, 1u, one->bits};
     entries[count++] = (CheckEntry){259u, 3u, 1u, check_compression(one, page)};
     entries[count++] = (CheckEntry){262u, 3u, 1u, 1u};
@@ -550,6 +803,15 @@ static unsigned long long put_raw(const CheckCase *one, unsigned int page, unsig
         entries[count++] = (CheckEntry){323u, 3u, 1u, one->tile};
         entries[count++] = (CheckEntry){324u, 4u, chunks, offsets_value};
         entries[count++] = (CheckEntry){325u, 4u, chunks, counts_value};
+    }
+    // GDAL keeps the no-data value as text: "0" and its terminator, or "nan" and its terminator
+    if ((s_level_on == 0u) && (one->nodata == 1u))
+    {
+        entries[count++] = (CheckEntry){42113u, 2u, 2u, 0x30u};
+    }
+    if ((s_level_on == 0u) && (one->nodata == 2u))
+    {
+        entries[count++] = (CheckEntry){42113u, 2u, 4u, 0x6E616EULL};
     }
     return put_ifd(entries, count, ifd_at);
 }
@@ -576,6 +838,44 @@ static void check_side_release(EngineSideBytes *side)
     platform_cell_released(side->names, platform_place_g_program_owner);
     platform_cell_released(side->member_crc, platform_place_g_program_owner);
     platform_cell_released(side->member_bytes, platform_place_g_program_owner);
+}
+
+// a LEB128 number at `*at` in `bytes`, and `*at` past it
+static unsigned long long side_number(const unsigned char *bytes, unsigned long long *at)
+{
+    unsigned long long value = 0ULL;
+    for (unsigned int shift = 0u; shift < 64u; shift += 7u)
+    {
+        const unsigned long long byte = bytes[*at];
+        *at += 1ULL;
+        value |= (byte & 0x7FULL) << shift;
+        if ((byte & 0x80ULL) == 0ULL)
+        {
+            break;
+        }
+    }
+    return value;
+}
+
+// The count of derived pages that a whole leaf's side bytes hold. The table of holes comes first, then the file less
+// them, then the head of the derived pages (tiff_derived.c), where the stored word names one
+static unsigned int side_derived(const EngineSideBytes *side)
+{
+    if ((side->pixel_stored[0] & TIFF_STORED_DERIVED) == 0ULL)
+    {
+        return 0u;
+    }
+    const unsigned char *const bytes = side->bytes + side->byte_start[0];
+    unsigned long long at = 0ULL;
+    const unsigned long long holes = side_number(bytes, &at);
+    unsigned long long held = 0ULL;
+    for (unsigned long long hole = 0ULL; hole < holes; hole += 1ULL)
+    {
+        (void)side_number(bytes, &at);
+        held += side_number(bytes, &at);
+    }
+    at += side->member_bytes[0] - held;
+    return (unsigned int)side_number(bytes, &at);
 }
 
 // the whole file: its header, a DNG preview where the case has one, the raw pages and an EXIF IFD where it has one
@@ -612,6 +912,17 @@ static void put_file(const CheckCase *one)
     {
         unsigned long long ifd = 0ULL;
         const unsigned long long next_at = put_raw(one, page, &ifd);
+        put_word(link, ifd, 4u);
+        link = next_at;
+    }
+    // the overviews chain after the page, each made from the one above
+    for (unsigned int level = 1u; level <= one->overviews; level += 1u)
+    {
+        make_level(one, level);
+        s_level_on = 1u;
+        unsigned long long ifd = 0ULL;
+        const unsigned long long next_at = put_raw(one, 0u, &ifd);
+        s_level_on = 0u;
         put_word(link, ifd, 4u);
         link = next_at;
     }
@@ -685,6 +996,13 @@ static void check_case(const CheckCase *one, const char *folder)
     }
     check_line(one->name, "the side bytes hold the file's bytes and CRC-32",
                (side.member_bytes[0] == s_at) && (side.member_crc[0] == zip_crc32(s_file, s_at)));
+    if (one->overviews != 0u)
+    {
+        check_line(one->name,
+                   (one->derived != 0u) ? "the side bytes derive the overviews that their rules give"
+                                        : "the side bytes derive no overview",
+                   side_derived(&side) == one->derived);
+    }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
     const long long written =
         tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
@@ -703,6 +1021,12 @@ static void check_case(const CheckCase *one, const char *folder)
         tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
     side.byte_start[1] += 1ULL;
     check_line(one->name, "side bytes cut short give an error", cut < 0LL);
+    // the stored word names the head of the derived pages: one that names it wrongly reads the parts out of place
+    side.pixel_stored[0] ^= TIFF_STORED_DERIVED;
+    const long long misnamed =
+        tiff_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, sizeof(s_rebuilt), &error);
+    side.pixel_stored[0] ^= TIFF_STORED_DERIVED;
+    check_line(one->name, "a stored word that names derived pages wrongly gives an error", misnamed < 0LL);
     check_side_release(&side);
 }
 

@@ -267,10 +267,20 @@ to check it. Uncompressed, lossless JPEG and Deflate chunks thus come back from 
 or zstd chunks keeps no side bytes. Nor does a Deflate file with a chunk that zlib 1.3.1 does not write, or a file
 whose chunks share bytes. Such a file then goes whole, with no grid.
 
+A cloud-optimized GeoTIFF keeps overviews after its image, each at half the size of the one above. GDAL gives the
+first as the mean of 2 by 2 samples of the image, and each later one the mean of 3 by 3 of the one above.
+Both leave out the no-data value and round half up. The read takes each overview from these rules and compares it with
+the file (`tiff_derived_begun`, `tiff_derived_record`). An overview that matches keeps only the parts of its chunks,
+and its samples come from the array. The first overview that does not match keeps its bytes with all that follow it.
+
 A TIFF whose crystal does not fit `-M` goes into a shard too, as a grid of tiles. A tile holds whole chunks on every
 page. Only chunks that come back from their samples take a grid, and every page must cut its chunks alike. The ingest
 builds the construction set first, and the run holds its bytes to the end. The grid then takes the rest of the lanes
 under `-M` (`tiff_shard_side`, `tiff_grid_cut`). A budget with no room for one row of chunks refuses the file.
+
+The levels of derived overviews count against `-M` too (`tiff_grid_working`). Where they leave no room for a row of
+chunks, the ingest builds the construction set again with no derived overviews. The bridge writes the chunks of the
+derived overviews after the last tile.
 
 The grid record keeps a kind and a first element for each chunk, in the file's order. A tile of one value throughout
 has no crystal. The bridge (`tiff_shard_begun`, `tiff_shard_tile`, `tiff_shard_ended`) parses the tags from the kept

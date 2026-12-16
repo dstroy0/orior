@@ -72,12 +72,18 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
                                .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
                                .bytes = row_bytes);
                 }
+                // the encode turns the samples to the file's order, and so the first derived level takes them first
+                tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
                 tiff_chunk_encode(file, page, scratch, file->image + offsets[chunk], counts[chunk], rows, columns);
                 continue;
             }
-            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows) ||
-                ((scratch->record != 0u) &&
-                 !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns)))
+            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows))
+            {
+                break;
+            }
+            tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
+            if ((scratch->record != 0u) &&
+                !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns))
             {
                 break;
             }

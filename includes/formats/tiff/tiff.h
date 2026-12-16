@@ -27,8 +27,12 @@ extern "C"
     // holds at most `side` squared samples of a page, `side` the square tile's side that the budget gives.
     //
     // With no `side_bytes` the call asks only that. With them it fills the construction set, and its grid stays uncut.
-    // The construction set takes its own bytes of the budget for the whole run. tiff_grid_cut then cuts the grid from
-    // the rest of the budget. 0, or -1 with the error set
+    // The construction set takes its own bytes of the budget for the whole run. The levels of its derived pages take
+    // theirs too (tiff_grid_working). tiff_grid_cut then cuts the grid from the rest of the budget.
+    //
+    // Where `derive` is 1, the overviews that a rule rebuilds come back from the array. The construction set then
+    // holds the rule in place of their bytes. A caller whose budget cannot hold their levels asks again with 0. 0, or
+    // -1 with the error set
     typedef struct
     {
         const char *path;
@@ -37,6 +41,7 @@ extern "C"
         EngineSideBytes *side_bytes;
         int *gridded;
         EngineError *error;
+        unsigned int derive;
     } TiffShardRequest;
 
     long tiff_shard_side(const TiffShardRequest *request);
@@ -44,12 +49,18 @@ extern "C"
     // The grid leaf's word in the side's pixel_stored: this bit, and the bytes of its record. The record leads the
     // leaf's bytes.
     //
-    // Its head holds 8 words of 8 bytes, least first. They give a tile's rows and columns, 0 until the cut, then the
-    // array's bytes and a chunk's columns and rows. The chunks across and down a page and the pages follow. Next comes
-    // a kind for each chunk, page after page in each page's order. Each chunk's first element in the image comes last,
-    // least byte first as the read gives it. A tile holds one value where each of its chunks holds the same one
+    // Its head holds 9 words of 8 bytes, least first. They give a tile's rows and columns, 0 until the cut, then the
+    // array's bytes and a chunk's columns and rows. The chunks across and down a page and the pages follow, and then
+    // the bytes the levels of the derived pages hold at once. Next comes a kind for each chunk, page after page in
+    // each page's order. Each chunk's first element in the image comes last, least byte first as the read gives it.
+    // A tile holds one value where each of its chunks holds the same one
 #define TIFF_STORED_GRID (1ULL << 63u)
-#define TIFF_GRID_HEAD 64ULL
+    // The bit of a leaf's stored word that names derived pages, whose head then leads the parts (tiff_derived.c). The
+    // word is 8 bytes in every crystal. A file with no derived pages thus holds no byte for them
+#define TIFF_STORED_DERIVED (1ULL << 62u)
+    // the bits of the stored word that name no bytes
+#define TIFF_STORED_FLAGS (TIFF_STORED_GRID | TIFF_STORED_DERIVED)
+#define TIFF_GRID_HEAD 72ULL
     // a chunk or tile that a crystal holds, and one of one element throughout, which the record alone gives back
 #define TIFF_GRID_CRYSTAL 0u
 #define TIFF_GRID_CONSTANT 1u
@@ -60,6 +71,10 @@ extern "C"
 
     // the crystals the shard holds for the grid leaf `leaf`: its tiles less its constant ones, and 0 for another leaf
     unsigned long long tiff_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf);
+
+    // The bytes the bridge of the grid leaf `leaf` holds past its tile for the levels of its derived pages, and 0 for
+    // another leaf. The budget holds them for the whole run, as it does the construction set
+    unsigned long long tiff_grid_working(const EngineSideBytes *side, unsigned long long leaf);
 
     // A grid of an array: a tile's rows and columns, its tiles along y and x, and the axes above y as one count.
     // `kinds` and `values` give each tile's kind and first element. They point into a writer's cells

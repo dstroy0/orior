@@ -8,6 +8,10 @@
 // the record's chunks lie in the file's own order, page after page. No part of the construction set thus depends on
 // the grid.
 //
+// Overviews that rules derive from the array are no tiles (tiff_derived.c). Their parts follow page 0's, and the end
+// writes their chunks after the last tile. The first level builds tile by tile and the later ones at the end. The
+// record's ninth word gives the bytes the levels hold, which the ingest takes from the budget.
+//
 // The ingest builds the construction set first and cuts the grid from the rest of the budget. The bridge parses the
 // file's tags from the kept bytes, finds each chunk's part, and never holds the whole file
 #include "../../codecs/zip/zip.h"
@@ -36,6 +40,7 @@ typedef struct
     unsigned long long chunks_across;
     unsigned long long chunks_down;
     unsigned long long pages;
+    unsigned long long working;
     unsigned long long chunks;
     unsigned long long element_bytes;
     unsigned char *head;
@@ -63,6 +68,10 @@ struct TiffShardState
     unsigned long long *part_at;
     unsigned char *tile_kinds;
     unsigned char *tile_values;
+    // The pages the bridge rebuilds from the array, and where their parts start, past the array's. The tiles build the
+    // first level, and the end writes the pages
+    TiffDerived derived;
+    unsigned long long derived_parts_at;
 };
 
 static void tiff_word_put(unsigned char *out, unsigned long long value)
@@ -234,7 +243,7 @@ static unsigned int tiff_record_read(const EngineSideBytes *side, unsigned long 
     {
         return 0u;
     }
-    const unsigned long long bytes = side->pixel_stored[leaf] & ~TIFF_STORED_GRID;
+    const unsigned long long bytes = side->pixel_stored[leaf] & ~TIFF_STORED_FLAGS;
     const unsigned long long length = side->byte_start[leaf + 1ULL] - side->byte_start[leaf];
     unsigned char *const head = side->bytes + side->byte_start[leaf];
     if ((bytes > length) || (bytes < TIFF_GRID_HEAD))
@@ -249,6 +258,7 @@ static unsigned int tiff_record_read(const EngineSideBytes *side, unsigned long 
     record->chunks_across = tiff_word_get(head + 40u);
     record->chunks_down = tiff_word_get(head + 48u);
     record->pages = tiff_word_get(head + 56u);
+    record->working = tiff_word_get(head + 64u);
     // each chunk has a kind and an element of at least a byte, and so each count stays under the record's bytes
     const unsigned long long room = (bytes - TIFF_GRID_HEAD) / 2ULL;
     const unsigned int sized = (record->chunks_across != 0ULL) && (record->chunks_down != 0ULL) &&
@@ -348,9 +358,13 @@ static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned lon
         unsigned long long rows = 0ULL;
         unsigned long long columns = 0ULL;
         tiff_chunk_inside(&page, index, &rows, &columns);
+        if (!tiff_chunk_decode(file, &page, &read->scratch, offsets[index], counts[index], rows))
+        {
+            break;
+        }
+        tiff_derived_chunk(read->scratch.derived, &page, read->scratch.chunk, index, rows, columns);
         // a Deflate chunk that zlib did not write ends the record, and with it the grid
-        if (!tiff_chunk_decode(file, &page, &read->scratch, offsets[index], counts[index], rows) ||
-            !tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns) ||
+        if (!tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns) ||
             (read->scratch.record == 0u))
         {
             break;
@@ -389,6 +403,7 @@ static void tiff_state_released(TiffShardState *state)
     platform_cell_released(state->part_at, platform_place_g_program_owner);
     platform_cell_released(state->tile_kinds, platform_place_g_program_owner);
     platform_cell_released(state->tile_values, platform_place_g_program_owner);
+    tiff_derived_release(&state->derived);
     platform_cell_released(state, platform_place_g_program_owner);
 }
 
@@ -437,12 +452,22 @@ long tiff_shard_side(const TiffShardRequest *request)
         {
             tiff_fail(file, "out of memory");
         }
-        // The scan decodes each chunk once, in the file's own order, and keeps its part, its kind and first element
+        // The scan decodes each chunk once, in the file's own order, and keeps its part, its kind and first element.
+        // The overviews of a one-page array derive from it, and the scan builds the first one (tiff_derived.c)
         read.scratch.record = 1u;
+        read.scratch.derived = &read.derived;
+        if ((request->derive != 0u) && (planes == 1ULL))
+        {
+            tiff_derived_begun(file, first, file->first_ifd, &read.derived);
+        }
         for (unsigned long long plane = 0ULL; (file->reason == NULL) && (read.scratch.record != 0u) && (plane < planes);
              plane += 1ULL)
         {
             tiff_plane_scanned(file, &read, plane, record + TIFF_GRID_HEAD, record + TIFF_GRID_HEAD + chunks);
+        }
+        if ((file->reason == NULL) && (read.scratch.record != 0u))
+        {
+            tiff_derived_record(file, &read.scratch, &read.derived);
         }
         // A file with no bridge takes no grid, and the whole read then reads it as one crystal, as a file of
         // another compression
@@ -459,6 +484,7 @@ long tiff_shard_side(const TiffShardRequest *request)
             tiff_word_put(record + 40u, first->chunks_across);
             tiff_word_put(record + 48u, first->chunks_down);
             tiff_word_put(record + 56u, planes);
+            tiff_word_put(record + 64u, (read.derived.count != 0u) ? read.derived.working : 0ULL);
             tiff_side_fill(file, &read.scratch, tiff_leaf_name(request->path), record, record_bytes,
                            request->side_bytes);
         }
@@ -470,6 +496,7 @@ long tiff_shard_side(const TiffShardRequest *request)
     }
     platform_cell_released(record, platform_place_g_program_owner);
     platform_cell_released(read.chain.offsets, platform_place_g_program_owner);
+    tiff_derived_release(&read.derived);
     tiff_scratch_release(&read.scratch);
     if (file->reason != NULL)
     {
@@ -515,6 +542,12 @@ unsigned long long tiff_leaf_crystals(const EngineSideBytes *side, unsigned long
         crystals += tiff_record_constant(&record, tiles_x, tile, &value) ? 0ULL : 1ULL;
     }
     return crystals;
+}
+
+unsigned long long tiff_grid_working(const EngineSideBytes *side, unsigned long long leaf)
+{
+    TiffRecord record;
+    return tiff_record_read(side, leaf, &record) ? record.working : 0ULL;
 }
 
 void tiff_grid_tile_extent(const TiffGrid *grid, unsigned long long tile, EngineArrayExtent *extent,
@@ -611,10 +644,8 @@ static int tiff_parts_found(TiffShardState *state, unsigned long long planes)
         state->part_at[chunk] = at;
         tiff_part_skipped(file, first, state->scratch.parts_in, state->scratch.parts_in_bytes, &at, rows, columns);
     }
-    if ((file->reason == NULL) && (at != state->scratch.parts_in_bytes))
-    {
-        tiff_fail(file, "the side bytes hold more parts than the file has chunks");
-    }
+    // the derived pages' parts follow, which the end takes in their order
+    state->derived_parts_at = at;
     return file->reason == NULL;
 }
 
@@ -677,7 +708,7 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
         return -1L;
     }
     writer->state = state;
-    const unsigned long long record_bytes = side->pixel_stored[0] & ~TIFF_STORED_GRID;
+    const unsigned long long record_bytes = side->pixel_stored[0] & ~TIFF_STORED_FLAGS;
     const unsigned char *const bytes = side->bytes + side->byte_start[0];
     const unsigned long long whole = side->member_bytes[0];
     const unsigned long long length = side->byte_start[1] - side->byte_start[0];
@@ -702,9 +733,9 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
             tiff_fail(file, "the pages differ in their chunks");
         }
         tiff_writer_grid(writer, &record);
-        // a piece for each chunk of every page, which the tiles write in turn, and each chunk's part
+        // A piece for each hole, which the tiles and then the derived pages write in turn, and each array chunk's part
         const unsigned long long chunks = record.chunks;
-        state->pieces = (TiffPiece *)platform_cell_cleared((size_t)chunks + 1u, sizeof(TiffPiece),
+        state->pieces = (TiffPiece *)platform_cell_cleared((size_t)state->hole_count + 1u, sizeof(TiffPiece),
                                                            platform_place_g_program_owner, 0);
         state->part_at = (unsigned long long *)platform_cell_cleared((size_t)chunks + 1u, sizeof(unsigned long long),
                                                                      platform_place_g_program_owner, 0);
@@ -712,11 +743,23 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
         {
             tiff_fail(file, "out of memory");
         }
-        state->piece_capacity = chunks;
+        state->piece_capacity = state->hole_count;
         state->scratch.write = 1u;
         state->scratch.parts_in = bytes;
         state->scratch.parts_in_at = at + kept_bytes;
         state->scratch.parts_in_bytes = length;
+        // the head of the derived pages leads the parts where the stored word names it, and the tiles build the first
+        // derived level
+        if ((side->pixel_stored[0] & TIFF_STORED_DERIVED) != 0ULL)
+        {
+            tiff_derived_head_read(file, bytes, length, &state->scratch.parts_in_at, &state->first, file->first_ifd,
+                                   &state->derived);
+        }
+        if ((file->reason == NULL) && (state->derived.count != 0u) && (record.pages != 1ULL))
+        {
+            tiff_fail(file, "the side bytes derive pages from an array of more than one page");
+        }
+        state->scratch.derived = &state->derived;
         if (file->reason == NULL)
         {
             tiff_parts_found(state, record.pages);
@@ -786,6 +829,8 @@ static int tiff_tile_written(TiffShardWriter *writer, unsigned long long plane, 
             }
         }
         state->scratch.parts_in_at = state->part_at[(plane * per_page) + chunk.index];
+        // the encode turns the samples to the file's order, and so the first derived level takes them first
+        tiff_derived_chunk(state->scratch.derived, &page, state->scratch.chunk, chunk.index, chunk.rows, chunk.columns);
         if (!tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, chunk.rows, chunk.columns))
         {
             break;
@@ -851,6 +896,57 @@ void tiff_shard_released(TiffShardWriter *writer)
     }
 }
 
+// The derived pages written once the tiles built the first level. Each level comes from the one above. Each chunk codes
+// again from it with its part, goes to the sink and stays as a piece. The file's order puts the overviews before the
+// array, and the sink takes each chunk at its own place
+static int tiff_derived_written(TiffShardWriter *writer)
+{
+    TiffShardState *const state = writer->state;
+    TiffFile *const file = &state->file;
+    TiffDerived *const derived = &state->derived;
+    state->scratch.parts_in_at = state->derived_parts_at;
+    for (unsigned int page_at = 0u; (file->reason == NULL) && (page_at < derived->count); page_at += 1u)
+    {
+        TiffPage page;
+        unsigned long long *offsets = NULL;
+        unsigned long long *counts = NULL;
+        tiff_derived_next(file, derived, &page);
+        tiff_page_chunks(file, &page, &offsets, &counts);
+        const unsigned long long chunks = (file->reason == NULL) ? (page.chunks_across * page.chunks_down) : 0ULL;
+        for (unsigned long long index = 0ULL; (file->reason == NULL) && (index < chunks); index += 1ULL)
+        {
+            unsigned long long rows = 0ULL;
+            unsigned long long columns = 0ULL;
+            tiff_chunk_inside(&page, index, &rows, &columns);
+            const unsigned long long bytes = counts[index];
+            if (!tiff_derived_fill(file, derived, &page, &state->scratch, index, rows, columns) ||
+                !tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL) ||
+                !tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, rows, columns))
+            {
+                break;
+            }
+            if (state->piece_count >= state->piece_capacity)
+            {
+                tiff_fail(file, "the derived pages write more chunks than the file holds");
+                break;
+            }
+            state->pieces[state->piece_count] = (TiffPiece){offsets[index], bytes, zip_crc32(state->out, bytes)};
+            state->piece_count += 1ULL;
+            if ((writer->sink != NULL) && !writer->sink(writer->context, offsets[index], state->out, bytes))
+            {
+                tiff_fail(file, "the sink refused a chunk");
+            }
+        }
+        platform_cell_released(offsets, platform_place_g_program_owner);
+        platform_cell_released(counts, platform_place_g_program_owner);
+    }
+    if ((file->reason == NULL) && (state->scratch.parts_in_at != state->scratch.parts_in_bytes))
+    {
+        tiff_fail(file, "the side bytes hold more parts than the file has chunks");
+    }
+    return file->reason == NULL;
+}
+
 static int tiff_piece_order(const void *left, const void *right)
 {
     const unsigned long long left_offset = ((const TiffPiece *)left)->offset;
@@ -867,6 +963,10 @@ long long tiff_shard_ended(TiffShardWriter *writer, EngineError *error)
     TiffShardState *const state = writer->state;
     TiffFile *const file = &state->file;
     const unsigned long long whole = file->file_bytes;
+    if ((file->reason == NULL) && (writer->tile == (writer->grid.tiles_y * writer->grid.tiles_x)))
+    {
+        tiff_derived_written(writer);
+    }
     // every tile written, and a chunk for each hole
     if ((writer->tile != (writer->grid.tiles_y * writer->grid.tiles_x)) || (state->piece_count != state->hole_count))
     {

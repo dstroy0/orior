@@ -366,19 +366,32 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
     {
         return ok;
     }
-    const TiffShardRequest request = {source, entry_ingest_tools(), tile_side, side, tiled, error};
-    if (tiff_shard_side(&request) != 0L)
+    // The construction set and the levels of the derived pages hold their bytes for the whole run, and the grid takes
+    // the rest. Where that leaves no row of chunks, the overviews keep their own bytes and the levels go
+    unsigned long long cut_side = 0ULL;
+    unsigned long long held = 0ULL;
+    for (unsigned int derive = 1u; cut_side == 0ULL; derive -= 1u)
     {
-        return 0;
+        const TiffShardRequest request = {source, entry_ingest_tools(), tile_side, side, tiled, error, derive};
+        if (tiff_shard_side(&request) != 0L)
+        {
+            return 0;
+        }
+        if ((side == NULL) || (*tiled == 0))
+        {
+            return 1;
+        }
+        const unsigned long long working = tiff_grid_working(side, 0ULL);
+        held = krep_construction_bytes(side) + working;
+        const unsigned long long held_lanes = (held + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
+        const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
+        cut_side = (left != 0ULL) ? entry_tile_side(&extent, left) : 0ULL;
+        if ((cut_side != 0ULL) || (working == 0ULL) || (derive == 0u))
+        {
+            break;
+        }
+        krep_side_release(side);
     }
-    if ((side == NULL) || (*tiled == 0))
-    {
-        return 1;
-    }
-    const unsigned long long held = krep_construction_bytes(side);
-    const unsigned long long held_lanes = (held + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
-    const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
-    const unsigned long long cut_side = (left != 0ULL) ? entry_tile_side(&extent, left) : 0ULL;
     const int cut = (cut_side != 0ULL) && (tiff_grid_cut(side, cut_side, error) == 0L);
     if (!cut)
     {

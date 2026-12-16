@@ -5,7 +5,8 @@
 //
 // The side bytes of a file are one leaf. First comes a table of the holes that the array's chunks leave in the
 // file. It holds their count, then each hole's distance past the last hole and its bytes, all in LEB128. The file less
-// the holes follows, and then each chunk's part in the order of the read.
+// the holes follows, then each chunk's part in the order of the read. Where the read derived pages (tiff_derived.c),
+// their head comes ahead of the parts, and their chunks' parts come last, page by page.
 //
 // A part is the count of the chunk's samples, its samples outside the image, the count of its other bytes, and those
 // bytes. Samples outside the image follow a form byte, as they sit or as runs of one value (tiff_padding_put). For an
@@ -17,12 +18,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tiff_internal.h"
 
-// a LEB128 number holds 7 bits a byte, and thus 64 bits take 10 bytes
-#define TIFF_NUMBER_BYTES 10ULL
 // the block that the side fill reads the file in, for its CRC-32 and the bytes outside the holes
 #define TIFF_FILL_BLOCK 4194304ULL
 
-static unsigned long long tiff_number_put(unsigned char *out, unsigned long long value)
+unsigned long long tiff_number_put(unsigned char *out, unsigned long long value)
 {
     unsigned long long at = 0ULL;
     while (value >= 0x80ULL)
@@ -35,9 +34,8 @@ static unsigned long long tiff_number_put(unsigned char *out, unsigned long long
     return at + 1ULL;
 }
 
-// The number at `*at` in `bytes`, and `*at` past it. 0 where it runs past `end` or past 64 bits
-static int tiff_number_get(const unsigned char *bytes, unsigned long long end, unsigned long long *at,
-                           unsigned long long *value)
+int tiff_number_get(const unsigned char *bytes, unsigned long long end, unsigned long long *at,
+                    unsigned long long *value)
 {
     *value = 0ULL;
     for (unsigned int shift = 0u; (shift < 64u) && (*at < end); shift += 7u)
@@ -783,8 +781,12 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
         }
     }
     platform_cell_released(merge, platform_place_g_program_owner);
+    // the head of the derived pages leads the parts where the read derived any, and the stored word names it
+    const unsigned int any_derived = (scratch->derived != NULL) && (scratch->derived->count != 0u);
+    const unsigned char *const head = any_derived ? scratch->derived->head : NULL;
+    const unsigned long long head_bytes = any_derived ? scratch->derived->head_bytes : 0ULL;
     const unsigned long long kept = file->file_bytes - held;
-    const unsigned long long total = record_bytes + table_bytes + kept + scratch->parts_bytes;
+    const unsigned long long total = record_bytes + table_bytes + kept + head_bytes + scratch->parts_bytes;
     unsigned long long name_length = 0ULL;
     while (name[name_length] != '\0')
     {
@@ -873,6 +875,11 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
         tiff_side_release(side);
         return tiff_fail(file, "the file read for its side bytes gave other than its bytes outside the chunks");
     }
+    if (head_bytes > 0ULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + out_at, .src = head, .bytes = (size_t)head_bytes);
+        out_at += head_bytes;
+    }
     if (scratch->parts_bytes > 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + out_at, .src = scratch->parts,
@@ -883,7 +890,8 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     side->name_start[1] = name_length;
     side->member_crc[0] = crc;
     side->member_bytes[0] = file->file_bytes;
-    side->pixel_stored[0] = (record_bytes != 0ULL) ? (TIFF_STORED_GRID | record_bytes) : 0ULL;
+    side->pixel_stored[0] = ((record_bytes != 0ULL) ? (TIFF_STORED_GRID | record_bytes) : 0ULL) |
+                            (any_derived ? TIFF_STORED_DERIVED : 0ULL);
     side->leaves = 1ULL;
     return file->reason == NULL;
 }
@@ -962,10 +970,12 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
     TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
     TiffPage first;
     TiffLayout layout;
+    TiffDerived derived;
     unsigned long long parts_at = 0ULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &laid, .bytes = sizeof(laid), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = sizeof(derived), .val = 0);
     tiff_member_laid(&laid, bytes, length, whole, out, &parts_at);
     // The file's IFDs sit outside its chunks, and thus the file parses again before its chunks are back. Its pages
     // give the layout of the array as the read found it
@@ -997,14 +1007,32 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
         scratch.parts_in = bytes;
         scratch.parts_in_at = parts_at;
         scratch.parts_in_bytes = length;
+        // the head of the derived pages leads the parts where the stored word names it. The walk of the array's page
+        // builds the first derived level, and each later one comes from the level above
+        if ((side->pixel_stored[leaf] & TIFF_STORED_DERIVED) != 0ULL)
+        {
+            tiff_derived_head_read(&file, bytes, length, &scratch.parts_in_at, &first, file.first_ifd, &derived);
+        }
+        if ((file.reason == NULL) && (derived.count != 0u) && (layout.leading != 0u))
+        {
+            tiff_fail(&file, "the side bytes derive pages from an array of more than one page");
+        }
+        scratch.derived = &derived;
         const unsigned long long planes = (layout.leading == 0u) ? first.height : layout.extent[0u];
         tiff_planes(&file, &first, &layout, &scratch, 0ULL, planes, NULL, pixels);
+        for (unsigned int page_at = 0u; (file.reason == NULL) && (page_at < derived.count); page_at += 1u)
+        {
+            TiffPage page;
+            tiff_derived_next(&file, &derived, &page);
+            tiff_page_rows(&file, &page, &scratch, 0ULL, page.height, NULL, derived.level);
+        }
         if ((file.reason == NULL) && (scratch.parts_in_at != length))
         {
             tiff_fail(&file, "the side bytes hold more parts than the file has chunks");
         }
         laid.reason = file.reason;
     }
+    tiff_derived_release(&derived);
     tiff_scratch_release(&scratch);
     if (laid.reason != NULL)
     {

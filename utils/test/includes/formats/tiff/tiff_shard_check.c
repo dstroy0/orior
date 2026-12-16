@@ -10,6 +10,9 @@
 // last tile, cut side bytes and a damaged record each give an error. A file whose chunks share bytes has no grid.
 // Deflate files that zlib wrote take a grid, and one of stored blocks that zlib did not write goes whole.
 //
+// A file with overviews that rules derive from the array holds their levels in its bridge, and the end writes them
+// after the tiles. Without derived overviews it holds none, and the file still comes back.
+//
 //     utils/test/includes/formats/tiff/tiff_shard_check.sh
 #include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/formats/tiff/tiff.h"
@@ -28,38 +31,46 @@ typedef struct
     unsigned int gridded;
     // 1 where this check writes the file, and 0 where tiff_bridge_check did
     unsigned int made;
+    // 1 where the grid derives overviews from the array, and its bridge holds their levels
+    unsigned int derives;
 } CheckCase;
 
-static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u},
-                                    {"strips16_be", 6ULL, 1u, 0u},
-                                    {"tiles16_edge", 8ULL, 1u, 0u},
-                                    {"tiles16_edge_be", 8ULL, 1u, 0u},
-                                    {"predictor2", 6ULL, 1u, 0u},
-                                    {"predictor2_be", 6ULL, 1u, 0u},
-                                    {"strips8_tail", 6ULL, 1u, 0u},
-                                    {"packed12", 6ULL, 1u, 0u},
-                                    {"packed12_spare", 6ULL, 1u, 0u},
-                                    {"packed12_tiles", 8ULL, 1u, 0u},
-                                    {"ljpeg_tiles", 8ULL, 1u, 0u},
-                                    {"ljpeg_two_components", 8ULL, 1u, 0u},
-                                    {"ljpeg_strips12", 6ULL, 1u, 0u},
-                                    {"dng_subifd", 8ULL, 1u, 0u},
-                                    {"dng_10", 8ULL, 1u, 0u},
-                                    {"exif_after", 6ULL, 1u, 0u},
-                                    {"stack", 8ULL, 1u, 0u},
-                                    {"tiles16_constant", 8ULL, 1u, 1u},
-                                    {"packbits", 6ULL, 0u, 0u},
-                                    {"shared", 6ULL, 2u, 0u},
-                                    {"stack_mixed", 6ULL, 0u, 0u},
-                                    {"deflate_tiles", 8ULL, 1u, 0u},
-                                    {"deflate_strips_32946", 6ULL, 1u, 0u},
-                                    {"deflate_stack", 8ULL, 1u, 0u},
-                                    {"deflate_stored", 6ULL, 3u, 0u},
-                                    {"tiles16_pad_zero", 8ULL, 1u, 0u},
-                                    {"tiles16_pad_edge_be", 8ULL, 1u, 0u},
-                                    {"packed12_tiles_pad_edge", 8ULL, 1u, 0u},
-                                    {"ljpeg_tiles_pad_zero", 8ULL, 1u, 0u},
-                                    {"deflate_tiles_pad_zero", 8ULL, 1u, 0u}};
+static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u, 0u},
+                                    {"strips16_be", 6ULL, 1u, 0u, 0u},
+                                    {"tiles16_edge", 8ULL, 1u, 0u, 0u},
+                                    {"tiles16_edge_be", 8ULL, 1u, 0u, 0u},
+                                    {"predictor2", 6ULL, 1u, 0u, 0u},
+                                    {"predictor2_be", 6ULL, 1u, 0u, 0u},
+                                    {"strips8_tail", 6ULL, 1u, 0u, 0u},
+                                    {"packed12", 6ULL, 1u, 0u, 0u},
+                                    {"packed12_spare", 6ULL, 1u, 0u, 0u},
+                                    {"packed12_tiles", 8ULL, 1u, 0u, 0u},
+                                    {"ljpeg_tiles", 8ULL, 1u, 0u, 0u},
+                                    {"ljpeg_two_components", 8ULL, 1u, 0u, 0u},
+                                    {"ljpeg_strips12", 6ULL, 1u, 0u, 0u},
+                                    {"dng_subifd", 8ULL, 1u, 0u, 0u},
+                                    {"dng_10", 8ULL, 1u, 0u, 0u},
+                                    {"exif_after", 6ULL, 1u, 0u, 0u},
+                                    {"stack", 8ULL, 1u, 0u, 0u},
+                                    {"tiles16_constant", 8ULL, 1u, 1u, 0u},
+                                    {"packbits", 6ULL, 0u, 0u, 0u},
+                                    {"shared", 6ULL, 2u, 0u, 0u},
+                                    {"stack_mixed", 6ULL, 0u, 0u, 0u},
+                                    {"deflate_tiles", 8ULL, 1u, 0u, 0u},
+                                    {"deflate_strips_32946", 6ULL, 1u, 0u, 0u},
+                                    {"deflate_stack", 8ULL, 1u, 0u, 0u},
+                                    {"deflate_stored", 6ULL, 3u, 0u, 0u},
+                                    {"tiles16_pad_zero", 8ULL, 1u, 0u, 0u},
+                                    {"tiles16_pad_edge_be", 8ULL, 1u, 0u, 0u},
+                                    {"packed12_tiles_pad_edge", 8ULL, 1u, 0u, 0u},
+                                    {"ljpeg_tiles_pad_zero", 8ULL, 1u, 0u, 0u},
+                                    {"deflate_tiles_pad_zero", 8ULL, 1u, 0u, 0u},
+                                    {"cog_deflate_nodata", 8ULL, 1u, 0u, 1u},
+                                    {"cog_tiles_be", 8ULL, 1u, 0u, 1u},
+                                    {"cog_tiles8", 8ULL, 1u, 0u, 1u},
+                                    {"cog_second_off", 8ULL, 1u, 0u, 1u},
+                                    {"cog_first_off", 8ULL, 1u, 0u, 0u},
+                                    {"cog_strips_odd", 6ULL, 1u, 0u, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_file_bytes;
@@ -299,10 +310,10 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int gridded = -1;
-    const TiffShardRequest whole = {path, &tools, 64ULL, NULL, &gridded, &error};
+    const TiffShardRequest whole = {path, &tools, 64ULL, NULL, &gridded, &error, 1u};
     check_line(one->name, "a budget that holds the whole file asks no grid",
                (tiff_shard_side(&whole) == 0L) && (gridded == 0));
-    const TiffShardRequest ask = {path, &tools, one->side, NULL, &gridded, &error};
+    const TiffShardRequest ask = {path, &tools, one->side, NULL, &gridded, &error, 1u};
     check_line(one->name, (one->gridded != 0u) ? "the budget asks a grid" : "the file takes no grid",
                (tiff_shard_side(&ask) == 0L) && (gridded == (one->gridded != 0u)));
     if (one->gridded == 0u)
@@ -311,7 +322,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     }
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const TiffShardRequest fill = {path, &tools, one->side, &side, &gridded, &error};
+    const TiffShardRequest fill = {path, &tools, one->side, &side, &gridded, &error, 1u};
     const long filled = tiff_shard_side(&fill);
     if (one->gridded == 2u)
     {
@@ -327,11 +338,35 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
         return;
     }
     check_line(one->name, "the construction set fills", (filled == 0L) && (gridded == 1));
+    check_line(one->name,
+               (one->derives != 0u) ? "the bridge holds the levels of the derived overviews"
+                                    : "the bridge holds no derived level",
+               (filled == 0L) && ((tiff_grid_working(&side, 0ULL) != 0ULL) == (one->derives != 0u)) &&
+                   (tiff_grid_working(&side, 1ULL) == 0ULL));
     if (filled == 0L)
     {
         check_grid(one, path, &tools, &side);
     }
     check_side_release(&side);
+    if (one->derives == 0u)
+    {
+        return;
+    }
+    // a budget that cannot hold the levels asks again without them, and the overviews keep their own bytes
+    EngineSideBytes kept;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &kept, .bytes = sizeof(kept), .val = 0);
+    const TiffShardRequest underived = {path, &tools, one->side, &kept, &gridded, &error, 0u};
+    const long kept_filled = tiff_shard_side(&underived);
+    unsigned long long crystals = 0ULL;
+    const long long written = ((kept_filled == 0L) && (tiff_grid_cut(&kept, one->side, &error) == 0L))
+                                  ? check_written(path, &tools, &kept, 0u, 0u, &crystals)
+                                  : -1LL;
+    check_line(one->name, "without derived overviews the bridge holds no level, and the tiles write the file back",
+               (kept_filled == 0L) && (tiff_grid_working(&kept, 0ULL) == 0ULL) &&
+                   (written == (long long)s_file_bytes) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_sink.bytes, .other = s_file,
+                               .bytes = (size_t)s_file_bytes) == 0));
+    check_side_release(&kept);
 }
 
 int program_main(int count, char **words)

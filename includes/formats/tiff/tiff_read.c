@@ -249,14 +249,24 @@ long long tiff_read(const EngineArrayRead *request)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = request->side, .bytes = sizeof(*request->side), .val = 0);
     }
+    // the overviews of a one-page array derive from it, and its walk builds the first one (tiff_derived.c)
+    TiffDerived derived;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &derived, .bytes = sizeof(derived), .val = 0);
+    scratch.derived = &derived;
+    if (writing && (scratch.record != 0u) && (layout.leading == 0u))
+    {
+        tiff_derived_begun(&file, &first, file.first_ifd, &derived);
+    }
     if (writing)
     {
         tiff_planes(&file, &first, &layout, &scratch, request->first, request->end, request->out, NULL);
     }
     if ((file.reason == NULL) && (scratch.record != 0u))
     {
+        tiff_derived_record(&file, &scratch, &derived);
         tiff_side_fill(&file, &scratch, tiff_leaf_name(request->path), NULL, 0ULL, request->side);
     }
+    tiff_derived_release(&derived);
     tiff_scratch_release(&scratch);
     if (file.reason != NULL)
     {
