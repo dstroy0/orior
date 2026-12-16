@@ -50,7 +50,7 @@
 // - a text past its bound, a name that comes twice, and a name that names nothing.
 // - a block left open or an `end` at the top, a result past its budget, and a table past its bound.
 // - markup that does not close, or an end tag that names another element.
-// - a file that does not write
+// - a file that does not write, and a file that does not read
 #define REDDO2D_READ 0u
 #define REDDO2D_NO_CELL 1u
 #define REDDO2D_TOO_LARGE 2u
@@ -68,6 +68,7 @@
 #define REDDO2D_TABLE_FULL 14u
 #define REDDO2D_MARKUP 15u
 #define REDDO2D_UNWRITTEN 16u
+#define REDDO2D_UNREAD 17u
 
 // the place that names no record of a table
 #define REDDO2D_NONE 0xffffffffu

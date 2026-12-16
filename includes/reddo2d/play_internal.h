@@ -13,7 +13,7 @@
 // for a path past REDDO2D_MAP_PATH_BYTES (play.c)
 unsigned int play_beside(char *out, const char *file, const char *name);
 // The file at `path` read into one cell from `owner` on the temporary tier, with a 0 after its bytes. The cell goes
-// into `text_out` and its bytes into `length_out`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a file that
+// into `text_out` and its bytes into `length_out`. The answer is REDDO2D_READ, REDDO2D_UNREAD for a file that
 // does not read, REDDO2D_TOO_LARGE, or REDDO2D_NO_CELL (play.c)
 unsigned int play_file_read(const char *path, const CellOwner *owner, char **text_out, unsigned int *length_out);
 // The refusal `answer` of the file `path` at `line` put into `play`. The answer is `answer` (play.c)

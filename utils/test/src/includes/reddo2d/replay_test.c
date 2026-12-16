@@ -132,7 +132,7 @@ static void refusals_checked(void)
         "a step before the step of the line before it stops at its line");
     cli_check((text_read("word.replay", "replay demo\n0 pad 0 wobble 1 2\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
               "a word of no form of the record stops at its line");
-    cli_check((read_of("gone.replay", &line) == REDDO2D_NAME_UNKNOWN) && (s_replay.lines == NULL),
+    cli_check((read_of("gone.replay", &line) == REDDO2D_UNREAD) && (s_replay.lines == NULL),
               "a record that is not there takes no cell");
 }
 

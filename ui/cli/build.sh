@@ -153,6 +153,8 @@ while IFS= read -r source; do
     # the code compiles the program's own source apart, for the program alone, not into the library
     case "$source" in
         */command_line/impero.c) ;;
+        # the game compositor is a program of its own, which links the library
+        */reddo2d/game_compositor/*) ;;
         *) SOURCES+=("$source") ;;
     esac
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \

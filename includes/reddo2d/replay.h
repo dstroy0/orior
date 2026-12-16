@@ -64,7 +64,7 @@ unsigned int reddo2d_replay_written(const Reddo2dReplayCfg *args);
 // The record at `path` read into `replay` for the game `game_read`. Its lines go in a cell from `owner` on the
 // persistent tier, as the play again keeps them while the game runs. The answer is REDDO2D_READ, or a refusal at the
 // line in `line_out`:
-// - REDDO2D_NAME_UNKNOWN for a file that does not read, and REDDO2D_TOO_LARGE for a file past REDDO2D_REPLAY_BYTES.
+// - REDDO2D_UNREAD for a file that does not read, and REDDO2D_TOO_LARGE for a file past REDDO2D_REPLAY_BYTES.
 // - REDDO2D_NO_HEAD for a record of another game, and REDDO2D_UNKNOWN for a line of no form of the record.
 // - REDDO2D_NUMBER for a number or a digest that does not read, and REDDO2D_TEXT_LONG for a name past its bound.
 // - REDDO2D_RANGE for a step before the step of the line before it, and REDDO2D_NO_CELL.

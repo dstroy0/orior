@@ -110,6 +110,7 @@ MODULES=()
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;
+        */reddo2d/game_compositor/*) ;;
         *) MODULES+=("$source") ;;
     esac
 done < <(find "$WINDOW" "${VIEW[@]}" -name '*.c' | sort)

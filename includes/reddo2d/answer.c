@@ -21,10 +21,11 @@ static const char *const s_reasons[] = {
     "a result passes its budget",
     "the records of a table pass its bound",
     "markup does not close, or an end tag names another element",
-    "a file of the bake does not write",
+    "a file does not write",
+    "a file does not read",
 };
 
-_Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_UNWRITTEN + 1u),
+_Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_UNREAD + 1u),
                "each answer of reddo2d.h must have its reason");
 
 const char *reddo2d_answer_reason(const Reddo2dAnswerCfg *args)

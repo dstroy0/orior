@@ -47,7 +47,7 @@ typedef struct
 // The game at `path` made into `play`, with its cells from `owner`. The answer is REDDO2D_READ, or a refusal of a read
 // of game_format.md, of atlas.h, of map.h, of sheet.h or of scene.h. A refusal puts the path of its file into the
 // path of the play. It puts its line into the line of the play, 0 where it names no line. A file that does not read is
-// REDDO2D_NAME_UNKNOWN, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
+// REDDO2D_UNREAD, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
 unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
 // Each image of the scene of `play_read` given to `compositor` at its handle
 void reddo2d_play_shown(const Reddo2dPlayCfg *args);

@@ -173,14 +173,14 @@ static void made_checked(void)
 static void refusals_checked(void)
 {
     text_written("game.game", "game play\nview 32 24\natlas a gone.atlas\n");
-    cli_check((play_of() == REDDO2D_NAME_UNKNOWN) && refused_at("gone.atlas") && (s_play.line == 0u),
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.atlas") && (s_play.line == 0u),
               "an atlas that is not there stops the play at its path");
     text_written("game.game", "game play\nview 32 24\natlas a a.atlas\n");
     text_written("a.atlas", "a.png\nsize: 8, 4\nhero\n  bounds: 0, 0\n");
     cli_check((play_of() == REDDO2D_WORD_COUNT) && refused_at("a.atlas") && (s_play.line == 4u),
               "a line of an atlas that does not read stops the play at its path and its line");
     text_written("a.atlas", "gone.png\nsize: 8, 4\nhero\n  bounds: 0, 0, 4, 4\n");
-    cli_check((play_of() == REDDO2D_NAME_UNKNOWN) && refused_at("gone.png"),
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.png"),
               "a page that is not there stops the play at its path");
     text_written("game.game", "game play\nview 32 24\nobject hero\nobject hero\n");
     cli_check((play_of() == REDDO2D_TWICE) && refused_at("game.game") && (s_play.line == 4u),

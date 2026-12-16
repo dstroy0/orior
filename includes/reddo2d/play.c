@@ -43,7 +43,7 @@ unsigned int play_file_read(const char *path, const CellOwner *owner, char **tex
     unsigned long long size = 0ULL;
     if (!platform_file_size(path, &size))
     {
-        return REDDO2D_NAME_UNKNOWN;
+        return REDDO2D_UNREAD;
     }
     if (size > PLAY_FILE_BYTES)
     {
@@ -58,7 +58,7 @@ unsigned int play_file_read(const char *path, const CellOwner *owner, char **tex
     if (!platform_file_read(path, text, size, &got) || (got != size))
     {
         g_platform_guard->buf_release(text, owner);
-        return REDDO2D_NAME_UNKNOWN;
+        return REDDO2D_UNREAD;
     }
     text[size] = '\0';
     *text_out = text;

@@ -279,4 +279,5 @@ names them. The direction is `forward`, `reverse` or `pingpong`.
 | `REDDO2D_BUDGET` | a result passes its budget |
 | `REDDO2D_TABLE_FULL` | the records of a table pass its bound |
 | `REDDO2D_MARKUP` | markup does not close, or an end tag names another element |
-| `REDDO2D_UNWRITTEN` | a file of the bake does not write |
+| `REDDO2D_UNWRITTEN` | a file does not write |
+| `REDDO2D_UNREAD` | a file does not read |

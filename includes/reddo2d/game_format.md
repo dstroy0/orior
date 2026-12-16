@@ -108,6 +108,36 @@ The instances draw in the order of their depth, the greatest depth first. A nega
 draws the instances and the view between their places before the step and after it, so that the motion is smooth
 at any speed of the monitor.
 
+## The run
+
+The game compositor runs a game in a window of its own:
+
+```text
+reddo2d <game> [--record <replay> | --replay <replay>]
+```
+
+The window opens at the largest whole scale of the view that fits three quarters of the largest monitor. The game
+steps `speed` times each second, and at most 8 steps come between two frames. The game ends where the window
+closes, or where an action ends it.
+
+`--record` puts the inputs and the digest of each step into the replay file as the game ends. `--replay` takes the
+inputs from the replay file in place of the keys and the pads. It ends after the last step of the file, or at the
+first step whose digest differs, and it says which.
+
+A replay file is a text of lines. Its head names the game. Each input comes before its step, and the digest of the
+world comes after the step:
+
+```text
+replay demo
+0 key Left pressed
+0 pad 0 axis 0 -12000
+0 digest 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+1 key Left released
+```
+
+A key is `pressed` or `released`. A pad input is `button`, `axis`, `joined` or `left`, with its pad, its control and
+its value. A digest is 64 hex digits. A step with no digest goes on with no check.
+
 ## Objects
 
 `object <chain>` and the keys of the object. The parent of an object is the object of the longest front of its chain,
@@ -224,3 +254,4 @@ These actions name no instance.
 | `REDDO2D_TWICE` | a name comes twice |
 | `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or an object comes before its parent |
 | `REDDO2D_TABLE_FULL` | the records of a table pass its bound |
+| `REDDO2D_UNREAD` | a file does not read |

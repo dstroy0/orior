@@ -223,7 +223,7 @@ unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
     unsigned long long size = 0ULL;
     if (!platform_file_size(args->path, &size))
     {
-        return REDDO2D_NAME_UNKNOWN;
+        return REDDO2D_UNREAD;
     }
     if (size > REDDO2D_REPLAY_BYTES)
     {
@@ -234,7 +234,7 @@ unsigned int reddo2d_replay_read(const Reddo2dReplayCfg *args)
     if ((text == NULL) || !platform_file_read(args->path, text, size, &got) || (got != size))
     {
         g_platform_guard->buf_release(text, args->owner);
-        return (text == NULL) ? REDDO2D_NO_CELL : REDDO2D_NAME_UNKNOWN;
+        return (text == NULL) ? REDDO2D_NO_CELL : REDDO2D_UNREAD;
     }
     // a record is 256 MiB at most, which an unsigned int holds
     const unsigned int length = (unsigned int)size;
