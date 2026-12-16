@@ -240,11 +240,11 @@ long long tiff_read(const EngineArrayRead *request)
         tiff_fail(&file, "the output buffer is smaller than the range");
     }
     // The side bytes hold the file less every chunk of the array. A read that fills them thus takes the whole array.
-    // Only uncompressed and lossless JPEG chunks come back from their samples. A file of other chunks keeps no side
-    // bytes, and its crystal no bridge
+    // Only uncompressed, lossless JPEG and zlib's Deflate chunks come back from their samples. A file of other chunks
+    // keeps no side bytes, and its crystal no bridge
     const unsigned int whole = (request->first == 0ULL) && (request->end == expected.sizes[0u]);
     const unsigned int writing = (file.reason == NULL);
-    scratch.record = (request->side != NULL) && whole && ((first.compression == 1ULL) || (first.compression == 7ULL));
+    scratch.record = (request->side != NULL) && whole && tiff_compression_bridged(first.compression);
     if (request->side != NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = request->side, .bytes = sizeof(*request->side), .val = 0);

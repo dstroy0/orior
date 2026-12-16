@@ -222,7 +222,8 @@ order with the little end first.
 member against its CRC-32 before it writes it, and refuses a name that would leave the folder. DICOM, FITS and TIFF
 have bridges. `utils/test/includes/formats/dicom/dicom_write_check.sh`,
 `utils/test/includes/formats/fits/fits_read_check.sh` and `utils/test/includes/formats/tiff/tiff_bridge_check.sh` hold
-them to the bytes that went in.
+them to the bytes that went in. `utils/test/includes/codecs/deflate/deflate_zlib_check.sh` holds the zlib writer to
+the streams of zlib 1.3.1 itself.
 
 The construction set of a FITS file keeps the file less its image as side bytes, its other units whole among them.
 For a tile-compressed image it keeps one byte a tile, then the file less every tile the coder writes again from its
@@ -256,12 +257,16 @@ CRC-32 for each row piece and folds them in file order (`zip_crc32_combined`). T
 CRC-32 that the ingest recorded. Neither side holds more than one tile and its band of rows.
 
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
-the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
-uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks
-keeps no side bytes, and nor does one whose chunks share bytes.
+the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. For a
+Deflate chunk they are the four settings under which zlib 1.3.1 writes its stream (`deflate_zlib_encode`).
+
+The read finds a Deflate chunk's settings by a search that the stream's header narrows, and writes every chunk again
+to check it. Uncompressed, lossless JPEG and Deflate chunks thus come back from their samples. A TIFF of LZW, PackBits
+or zstd chunks keeps no side bytes. Nor does a Deflate file with a chunk that zlib 1.3.1 does not write, or a file
+whose chunks share bytes. Such a file then goes whole, with no grid.
 
 A TIFF whose crystal does not fit `-M` goes into a shard too, as a grid of tiles. A tile holds whole chunks on every
-page. Only uncompressed and lossless JPEG chunks take a grid, and every page must cut its chunks alike. The ingest
+page. Only chunks that come back from their samples take a grid, and every page must cut its chunks alike. The ingest
 builds the construction set first, and the run holds its bytes to the end. The grid then takes the rest of the lanes
 under `-M` (`tiff_shard_side`, `tiff_grid_cut`). A budget with no room for one row of chunks refuses the file.
 
@@ -501,6 +506,7 @@ never touch the device, and they submit nothing.
 | `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/fits/fits_internal.h`, `formats/fits/fits_tiles.c`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
 | `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c`, `codecs/rice/rice.{c,h}`, `codecs/plio/plio.{c,h}`, `codecs/hcompress/hcompress.{c,h}` | 1: the codecs the readers call. Rice, PLIO and H-compress write the FITS tile streams as cfitsio writes them |
 | `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
+| `codecs/deflate/deflate.h`, `codecs/deflate/deflate_zlib.c` | 1: zlib streams as zlib 1.3.1 writes them, for the TIFF reader's record and its bridge |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
 | `runtime/obsignatio/obsignatio.h`, `runtime/obsignatio/obsignatio_*.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |

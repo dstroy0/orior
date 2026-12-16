@@ -348,8 +348,10 @@ static int tiff_plane_scanned(TiffFile *file, TiffShardState *read, unsigned lon
         unsigned long long rows = 0ULL;
         unsigned long long columns = 0ULL;
         tiff_chunk_inside(&page, index, &rows, &columns);
+        // a Deflate chunk that zlib did not write ends the record, and with it the grid
         if (!tiff_chunk_decode(file, &page, &read->scratch, offsets[index], counts[index], rows) ||
-            !tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns))
+            !tiff_chunk_record(file, &page, &read->scratch, offsets[index], counts[index], rows, columns) ||
+            (read->scratch.record == 0u))
         {
             break;
         }
@@ -412,7 +414,7 @@ long tiff_shard_side(const TiffShardRequest *request)
     // Only chunks the bridge writes again take a grid, and only where every page cuts them alike. One tile must also
     // hold less than the whole array
     const TiffPage *const first = &read.first;
-    const unsigned int bridged = (first->compression == 1ULL) || (first->compression == 7ULL);
+    const unsigned int bridged = tiff_compression_bridged(first->compression);
     unsigned long long down = 0ULL;
     unsigned long long across = 0ULL;
     if ((file->reason == NULL) && bridged && alike && (first->chunk_width != 0ULL) && (first->chunk_height != 0ULL))
@@ -437,11 +439,18 @@ long tiff_shard_side(const TiffShardRequest *request)
         }
         // The scan decodes each chunk once, in the file's own order, and keeps its part, its kind and first element
         read.scratch.record = 1u;
-        for (unsigned long long plane = 0ULL; (file->reason == NULL) && (plane < planes); plane += 1ULL)
+        for (unsigned long long plane = 0ULL; (file->reason == NULL) && (read.scratch.record != 0u) && (plane < planes);
+             plane += 1ULL)
         {
             tiff_plane_scanned(file, &read, plane, record + TIFF_GRID_HEAD, record + TIFF_GRID_HEAD + chunks);
         }
-        if (file->reason == NULL)
+        // A file with no bridge takes no grid, and the whole read then reads it as one crystal, as a file of
+        // another compression
+        if (read.scratch.record == 0u)
+        {
+            *request->gridded = 0;
+        }
+        else if (file->reason == NULL)
         {
             // the tile's sides stay 0 until tiff_grid_cut
             tiff_word_put(record + 16u, planes * first->height * first->width * element_bytes);
@@ -454,7 +463,7 @@ long tiff_shard_side(const TiffShardRequest *request)
                            request->side_bytes);
         }
         // chunks that share bytes leave no side bytes, and a grid without its bridge is no grid
-        if ((file->reason == NULL) && (request->side_bytes->leaves != 1ULL))
+        if ((file->reason == NULL) && (read.scratch.record != 0u) && (request->side_bytes->leaves != 1ULL))
         {
             tiff_fail(file, "the file's chunks share bytes, and its grid has no bridge");
         }

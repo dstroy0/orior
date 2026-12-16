@@ -14,6 +14,44 @@ extern "C"
 
     long long deflate_raw_encode(const EngineBytesRequest *request);
 
+    // The strategies of zlib's deflateInit2, by zlib's own numbers
+#define DEFLATE_ZLIB_DEFAULT 0u
+#define DEFLATE_ZLIB_FILTERED 1u
+#define DEFLATE_ZLIB_HUFFMAN_ONLY 2u
+#define DEFLATE_ZLIB_RLE 3u
+#define DEFLATE_ZLIB_FIXED 4u
+
+    // the result of deflate_zlib_encode where the stream it writes is not the one it must match
+#define DEFLATE_ZLIB_DIFFERS (-2LL)
+
+    // The settings zlib takes in deflateInit2: a level from 1 to 9, a memLevel from 1 to 9, the window's bits from 8
+    // to 15, and a strategy. A file's zlib stream comes back byte for byte only from the settings that wrote it
+    typedef struct
+    {
+        unsigned int level;
+        unsigned int memory_level;
+        unsigned int window_bits;
+        unsigned int strategy;
+    } DeflateZlibRecipe;
+
+    // The bytes `in` as a zlib stream (RFC 1950) into `out`, as zlib 1.3.1 writes them under `recipe` with the input
+    // whole. `against`, where not NULL, holds the stream the writer must give, and bytes past it may follow. The writer
+    // then stops at the first byte that differs, and `out` may be NULL
+    typedef struct
+    {
+        const unsigned char *in;
+        unsigned long long in_bytes;
+        unsigned char *out;
+        unsigned long long out_capacity;
+        const unsigned char *against;
+        unsigned long long against_bytes;
+        DeflateZlibRecipe recipe;
+    } DeflateZlibRequest;
+
+    // The bytes of the stream, or DEFLATE_ZLIB_DIFFERS where it is not the start of `against`. ENGINE_BYTES_ERROR
+    // marks a request out of range, no memory, or a stream past `out_capacity`
+    long long deflate_zlib_encode(const DeflateZlibRequest *request);
+
 #ifdef __cplusplus
 }
 #endif

@@ -4,6 +4,7 @@
 #ifndef TIFF_INTERNAL_H
 #define TIFF_INTERNAL_H
 
+#include "../../codecs/deflate/deflate.h"
 #include "../../codecs/ljpeg/ljpeg.h"
 #include "tiff.h"
 
@@ -146,6 +147,11 @@ typedef struct
     unsigned long long parts_capacity;
     unsigned char *recipe;
     unsigned long long recipe_capacity;
+    // A Deflate chunk's bytes as its stream holds them, before the read undid its Predictor and byte order. The
+    // record writes them again as zlib 1.3.1 does, first under the settings of the chunk before (tiff_bridge.c)
+    unsigned char *inflated;
+    unsigned long long inflated_capacity;
+    DeflateZlibRecipe deflate_recipe;
     // Where `write` is 1, the walk goes the other way. It takes each chunk's samples from the array and its part
     // from `parts_in`, and writes the chunk into the file's image
     unsigned int write;
@@ -243,7 +249,11 @@ const char *tiff_leaf_name(const char *path);
 int tiff_layout(TiffFile *file, const TiffPage *page, const char *text, unsigned long long pages,
                 unsigned int pages_known, TiffLayout *layout);
 
-// The part of the chunk that the last decode gave, kept where the scratch records (tiff_bridge.c)
+// 1 where the bridge writes chunks of `compression` again from their samples: uncompressed, lossless JPEG and Deflate
+int tiff_compression_bridged(unsigned long long compression);
+
+// The part of the chunk that the last decode gave, kept where the scratch records (tiff_bridge.c). A Deflate chunk
+// that zlib 1.3.1 did not write sets `record` to 0, and the file then keeps no side bytes
 int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
                       unsigned long long bytes, unsigned long long rows, unsigned long long columns);
 

@@ -9,7 +9,9 @@
 //
 // A part is the count of the chunk's samples, its samples outside the image, the count of its other bytes, and those
 // bytes. For an uncompressed chunk
-// they are the bytes past its samples. For a lossless JPEG chunk they are the recipe of its stream (ljpeg.h)
+// they are the bytes past its samples. For a lossless JPEG chunk they are the recipe of its stream (ljpeg.h). For a
+// Deflate chunk they are the level, memLevel, window bits and strategy under which zlib 1.3.1 writes its stream
+// (deflate.h)
 #include "../../codecs/zip/zip.h"
 #include "../../platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -230,63 +232,6 @@ static int tiff_packed_encode(TiffFile *file, const TiffPage *page, const TiffSc
     return file->reason == NULL;
 }
 
-int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
-                      unsigned long long bytes, unsigned long long rows, unsigned long long columns)
-{
-    const unsigned long long element_bytes = page->element_bytes;
-    const unsigned long long samples = scratch->chunk_bytes / element_bytes;
-    const unsigned long long data_bytes = samples * element_bytes;
-    // a page of another compression has no record, and leaves the file without side bytes
-    if ((page->compression != 1ULL) && (page->compression != 7ULL))
-    {
-        scratch->record = 0u;
-        return file->reason == NULL;
-    }
-    if (!tiff_grow(file, &scratch->holes, &scratch->hole_capacity, scratch->hole_count * sizeof(TiffHole),
-                   sizeof(TiffHole)))
-    {
-        return file->reason == NULL;
-    }
-    TiffHole *const hole = (TiffHole *)scratch->holes + scratch->hole_count;
-    hole->offset = offset;
-    hole->bytes = bytes;
-    hole->held_before = 0ULL;
-    scratch->hole_count += 1ULL;
-    tiff_part_number(file, scratch, samples);
-    tiff_padding(file, page, scratch, samples, rows, columns, NULL);
-    if ((page->compression == 1ULL) && (page->bits < 16ULL) && (page->bits > 8ULL))
-    {
-        return tiff_packed_record(file, page, scratch, offset, bytes, samples);
-    }
-    if (page->compression == 1ULL)
-    {
-        // the bytes of the strip or tile past its whole samples, which no sample gives
-        const unsigned long long extra = bytes - data_bytes;
-        tiff_part_number(file, scratch, extra);
-        if (tiff_grow(file, &scratch->parts, &scratch->parts_capacity, scratch->parts_bytes, extra) &&
-            tiff_fetch(file, offset + data_bytes, extra, scratch->parts + scratch->parts_bytes))
-        {
-            scratch->parts_bytes += extra;
-        }
-        return file->reason == NULL;
-    }
-    const unsigned long long capacity = (2ULL * bytes) + TIFF_RECIPE_MARGIN;
-    if (!tiff_reserve(file, &scratch->recipe, &scratch->recipe_capacity, capacity))
-    {
-        return file->reason == NULL;
-    }
-    const char *reason = NULL;
-    const EngineBytesRequest request = {scratch->packed, bytes, scratch->recipe, capacity};
-    const long long recipe = ljpeg_record(&request, scratch->chunk, data_bytes, &file->rules, &reason);
-    if (recipe < 0LL)
-    {
-        return tiff_fail_named(file, "a lossless JPEG chunk gives no recipe:",
-                               (reason != NULL) ? reason : "no reason given");
-    }
-    tiff_part_number(file, scratch, (unsigned long long)recipe);
-    return tiff_part_put(file, scratch, scratch->recipe, (unsigned long long)recipe);
-}
-
 // Each sample's difference from the one before it in its row, the Predictor 2 that the read undid (TIFF 6.0,
 // Section 14). The sample sits low byte first in the chunk, as the read leaves it
 static void tiff_redo_differencing(unsigned char *chunk, unsigned long long rows, unsigned long long row_samples,
@@ -324,6 +269,221 @@ static void tiff_swap_back(unsigned char *chunk, unsigned long long elements, un
             bytes[high] = swapped;
         }
     }
+}
+
+// The chunk's samples as the file stores them. The read swapped the bytes and then summed the differences of the
+// first `rows` rows, and this undoes the two in turn
+static void tiff_stored_order(const TiffFile *file, const TiffPage *page, unsigned char *chunk, unsigned long long rows)
+{
+    if (page->predictor == 2ULL)
+    {
+        tiff_redo_differencing(chunk, rows, page->chunk_width, page->element_bytes);
+    }
+    if (file->big_endian && (page->element_bytes > 1ULL))
+    {
+        tiff_swap_back(chunk, rows * page->chunk_width, page->element_bytes);
+    }
+}
+
+int tiff_compression_bridged(unsigned long long compression)
+{
+    return (compression == 1ULL) || (compression == 7ULL) || (compression == 8ULL) || (compression == 32946ULL);
+}
+
+// The bytes of zlib's settings in a Deflate chunk's part
+#define TIFF_DEFLATE_SETTINGS 4ULL
+
+// zlib's memory levels, its default first and then its largest, the two that writers most often take
+static const unsigned char tiff_deflate_memory_order[9] = {8u, 9u, 7u, 6u, 5u, 4u, 3u, 2u, 1u};
+
+// The level flags that zlib 1.3.1 writes in the stream's header for `level` and `strategy` (deflate.c, deflate()).
+// A strategy from Huffman-only on, the fixed one too, writes 0 at every level
+static unsigned int tiff_deflate_flags(unsigned int level, unsigned int strategy)
+{
+    if ((strategy >= DEFLATE_ZLIB_HUFFMAN_ONLY) || (level < 2u))
+    {
+        return 0u;
+    }
+    return (level < 6u) ? 1u : ((level == 6u) ? 2u : 3u);
+}
+
+// The stream that `recipe` writes from the inflated chunk, against the chunk's own
+static long long tiff_deflate_tried(const TiffScratch *scratch, unsigned long long inflated_bytes,
+                                    unsigned long long bytes, const DeflateZlibRecipe *recipe)
+{
+    const DeflateZlibRequest request = {scratch->inflated, inflated_bytes, NULL, 0ULL, scratch->packed, bytes, *recipe};
+    return deflate_zlib_encode(&request);
+}
+
+// The settings under which zlib 1.3.1 writes the chunk's stream, in `scratch->deflate_recipe`, and the stream's
+// bytes. The settings of the chunk before come first, since a file's writer most often keeps one. The rest are those
+// whose window and level flags the stream's header names (RFC 1950, Section 2.2). A level of 1 to 3 takes no account
+// of the filtered strategy, and Huffman-only and RLE no account of the level. The search thus tries one of each twin
+static long long tiff_deflate_matched(TiffScratch *scratch, unsigned long long inflated_bytes, unsigned long long bytes)
+{
+    if (scratch->deflate_recipe.level != 0u)
+    {
+        const long long written = tiff_deflate_tried(scratch, inflated_bytes, bytes, &scratch->deflate_recipe);
+        if (written != DEFLATE_ZLIB_DIFFERS)
+        {
+            return written;
+        }
+    }
+    const unsigned char *const header = scratch->packed;
+    // a stream of another method, a window past 15 bits or a preset dictionary is none that this writer gives
+    if ((bytes < 2ULL) || ((header[0] & 0x0Fu) != 8u) || ((header[0] >> 4u) > 7u) || ((header[1] & 0x20u) != 0u))
+    {
+        return DEFLATE_ZLIB_DIFFERS;
+    }
+    const unsigned int window_bits = (header[0] >> 4u) + 8u;
+    const unsigned int flags = header[1] >> 6u;
+    const unsigned int strategies[5] = {DEFLATE_ZLIB_DEFAULT, DEFLATE_ZLIB_FIXED, DEFLATE_ZLIB_FILTERED,
+                                        DEFLATE_ZLIB_HUFFMAN_ONLY, DEFLATE_ZLIB_RLE};
+    for (unsigned int memory = 0u; memory < 9u; memory += 1u)
+    {
+        for (unsigned int level = 1u; level <= 9u; level += 1u)
+        {
+            for (unsigned int strategy = 0u; strategy < 5u; strategy += 1u)
+            {
+                const DeflateZlibRecipe recipe = {level, tiff_deflate_memory_order[memory], window_bits,
+                                                  strategies[strategy]};
+                const unsigned int level_blind =
+                    (recipe.strategy == DEFLATE_ZLIB_HUFFMAN_ONLY) || (recipe.strategy == DEFLATE_ZLIB_RLE);
+                // settings whose header is not this one, a twin past its first, and the settings tried first
+                const unsigned int skipped = (tiff_deflate_flags(level, recipe.strategy) != flags) ||
+                                             ((recipe.strategy == DEFLATE_ZLIB_FILTERED) && (level <= 3u)) ||
+                                             (level_blind && (level != 1u)) ||
+                                             ((recipe.level == scratch->deflate_recipe.level) &&
+                                              (recipe.memory_level == scratch->deflate_recipe.memory_level) &&
+                                              (recipe.window_bits == scratch->deflate_recipe.window_bits) &&
+                                              (recipe.strategy == scratch->deflate_recipe.strategy));
+                if (skipped)
+                {
+                    continue;
+                }
+                const long long written = tiff_deflate_tried(scratch, inflated_bytes, bytes, &recipe);
+                if (written != DEFLATE_ZLIB_DIFFERS)
+                {
+                    scratch->deflate_recipe = recipe;
+                    return written;
+                }
+            }
+        }
+    }
+    return DEFLATE_ZLIB_DIFFERS;
+}
+
+// 1 where zlib 1.3.1 writes the whole chunk the last decode gave under some settings, which the scratch then keeps.
+// The chunk's compressed bytes sit in the scratch's packed bytes. The engine's inflate reads no bytes past a stream,
+// and thus a chunk that the stream does not fill never comes here
+static int tiff_deflate_found(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long bytes,
+                              unsigned long long rows, unsigned long long data_bytes)
+{
+    if (!tiff_reserve(file, &scratch->inflated, &scratch->inflated_capacity, data_bytes))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch->inflated, .src = scratch->chunk, .bytes = (size_t)data_bytes);
+    tiff_stored_order(file, page, scratch->inflated, rows);
+    const long long written = tiff_deflate_matched(scratch, data_bytes, bytes);
+    if (written == ENGINE_BYTES_ERROR)
+    {
+        tiff_fail(file, "out of memory");
+    }
+    return (written >= 0LL) && ((unsigned long long)written == bytes);
+}
+
+int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long offset,
+                      unsigned long long bytes, unsigned long long rows, unsigned long long columns)
+{
+    const unsigned long long element_bytes = page->element_bytes;
+    const unsigned long long samples = scratch->chunk_bytes / element_bytes;
+    const unsigned long long data_bytes = samples * element_bytes;
+    const unsigned int deflated = (page->compression == 8ULL) || (page->compression == 32946ULL);
+    // a page of another compression, or a Deflate chunk no zlib setting writes, has no record and leaves the file
+    // without side bytes
+    const int found = !deflated || tiff_deflate_found(file, page, scratch, bytes, rows, data_bytes);
+    if (!tiff_compression_bridged(page->compression) || !found)
+    {
+        scratch->record = 0u;
+        return file->reason == NULL;
+    }
+    if (!tiff_grow(file, &scratch->holes, &scratch->hole_capacity, scratch->hole_count * sizeof(TiffHole),
+                   sizeof(TiffHole)))
+    {
+        return file->reason == NULL;
+    }
+    TiffHole *const hole = (TiffHole *)scratch->holes + scratch->hole_count;
+    hole->offset = offset;
+    hole->bytes = bytes;
+    hole->held_before = 0ULL;
+    scratch->hole_count += 1ULL;
+    tiff_part_number(file, scratch, samples);
+    tiff_padding(file, page, scratch, samples, rows, columns, NULL);
+    if ((page->compression == 1ULL) && (page->bits < 16ULL) && (page->bits > 8ULL))
+    {
+        return tiff_packed_record(file, page, scratch, offset, bytes, samples);
+    }
+    if (page->compression == 1ULL)
+    {
+        // the bytes of the strip or tile past its whole samples, which no sample gives
+        const unsigned long long extra = bytes - data_bytes;
+        tiff_part_number(file, scratch, extra);
+        if (tiff_grow(file, &scratch->parts, &scratch->parts_capacity, scratch->parts_bytes, extra) &&
+            tiff_fetch(file, offset + data_bytes, extra, scratch->parts + scratch->parts_bytes))
+        {
+            scratch->parts_bytes += extra;
+        }
+        return file->reason == NULL;
+    }
+    if (deflated)
+    {
+        const unsigned char settings[TIFF_DEFLATE_SETTINGS] = {
+            (unsigned char)scratch->deflate_recipe.level, (unsigned char)scratch->deflate_recipe.memory_level,
+            (unsigned char)scratch->deflate_recipe.window_bits, (unsigned char)scratch->deflate_recipe.strategy};
+        tiff_part_number(file, scratch, TIFF_DEFLATE_SETTINGS);
+        return tiff_part_put(file, scratch, settings, TIFF_DEFLATE_SETTINGS);
+    }
+    const unsigned long long capacity = (2ULL * bytes) + TIFF_RECIPE_MARGIN;
+    if (!tiff_reserve(file, &scratch->recipe, &scratch->recipe_capacity, capacity))
+    {
+        return file->reason == NULL;
+    }
+    const char *reason = NULL;
+    const EngineBytesRequest request = {scratch->packed, bytes, scratch->recipe, capacity};
+    const long long recipe = ljpeg_record(&request, scratch->chunk, data_bytes, &file->rules, &reason);
+    if (recipe < 0LL)
+    {
+        return tiff_fail_named(file, "a lossless JPEG chunk gives no recipe:",
+                               (reason != NULL) ? reason : "no reason given");
+    }
+    tiff_part_number(file, scratch, (unsigned long long)recipe);
+    return tiff_part_put(file, scratch, scratch->recipe, (unsigned long long)recipe);
+}
+
+// The Deflate chunk written again from its samples under the zlib settings its part holds
+static int tiff_deflate_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, const unsigned char *other,
+                               unsigned long long extra, unsigned char *target, unsigned long long bytes,
+                               unsigned long long rows, unsigned long long data_bytes)
+{
+    if (extra != TIFF_DEFLATE_SETTINGS)
+    {
+        return tiff_fail(file, "a Deflate chunk's part does not hold zlib's settings");
+    }
+    tiff_stored_order(file, page, scratch->chunk, rows);
+    const DeflateZlibRequest request = {scratch->chunk,
+                                        data_bytes,
+                                        target,
+                                        bytes,
+                                        NULL,
+                                        0ULL,
+                                        (DeflateZlibRecipe){other[0], other[1], other[2], other[3]}};
+    const long long written = deflate_zlib_encode(&request);
+    if ((written < 0LL) || ((unsigned long long)written != bytes))
+    {
+        return tiff_fail(file, "a Deflate chunk writes again to other than its bytes");
+    }
+    return file->reason == NULL;
 }
 
 int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned char *target,
@@ -367,22 +527,17 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
         {
             return tiff_fail(file, "an uncompressed chunk's part does not fill its strip or tile");
         }
-        // the read swapped the bytes and then summed the differences of the first `rows` rows; the write undoes the
-        // two in turn
-        if (page->predictor == 2ULL)
-        {
-            tiff_redo_differencing(scratch->chunk, rows, page->chunk_width, page->element_bytes);
-        }
-        if (file->big_endian && (element_bytes > 1ULL))
-        {
-            tiff_swap_back(scratch->chunk, rows * page->chunk_width, page->element_bytes);
-        }
+        tiff_stored_order(file, page, scratch->chunk, rows);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = scratch->chunk, .bytes = (size_t)data_bytes);
         if (extra > 0ULL)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target + data_bytes, .src = other, .bytes = (size_t)extra);
         }
         return file->reason == NULL;
+    }
+    if ((page->compression == 8ULL) || (page->compression == 32946ULL))
+    {
+        return tiff_deflate_encode(file, page, scratch, other, extra, target, bytes, rows, data_bytes);
     }
     const char *reason = NULL;
     const EngineBytesRequest request = {other, extra, target, bytes};
@@ -404,6 +559,7 @@ void tiff_scratch_release(TiffScratch *scratch)
     platform_cell_released(scratch->holes, platform_place_g_program_owner);
     platform_cell_released(scratch->parts, platform_place_g_program_owner);
     platform_cell_released(scratch->recipe, platform_place_g_program_owner);
+    platform_cell_released(scratch->inflated, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = scratch, .bytes = sizeof(*scratch), .val = 0);
 }
 

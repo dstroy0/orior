@@ -8,8 +8,10 @@
 // cover a DNG raw image in a SubIFD, an EXIF IFD after the raw image, and a stack of two pages. A file whose first tile
 // holds one value gives a constant tile, which the writer takes from the record. A changed sample, a stop before the
 // last tile, cut side bytes and a damaged record each give an error. A file whose chunks share bytes has no grid.
+// Deflate files that zlib wrote take a grid, and one of stored blocks that zlib did not write goes whole.
 //
 //     utils/test/includes/formats/tiff/tiff_shard_check.sh
+#include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/formats/tiff/tiff.h"
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
@@ -21,20 +23,38 @@ typedef struct
     const char *name;
     // the square tile's side that the budget gives
     unsigned long long side;
-    // 1 where the file takes a grid at that side, 2 where it asks for one but its chunks share bytes
+    // 1 where the file takes a grid at that side. 2 where it asks for one but its chunks share bytes, and 3 where it
+    // asks for one but a chunk has no bridge
     unsigned int gridded;
     // 1 where this check writes the file, and 0 where tiff_bridge_check did
     unsigned int made;
 } CheckCase;
 
-static const CheckCase s_cases[] = {
-    {"strips16", 6ULL, 1u, 0u},        {"strips16_be", 6ULL, 1u, 0u}, {"tiles16_edge", 8ULL, 1u, 0u},
-    {"tiles16_edge_be", 8ULL, 1u, 0u}, {"predictor2", 6ULL, 1u, 0u},  {"predictor2_be", 6ULL, 1u, 0u},
-    {"strips8_tail", 6ULL, 1u, 0u},    {"packed12", 6ULL, 1u, 0u},    {"packed12_spare", 6ULL, 1u, 0u},
-    {"packed12_tiles", 8ULL, 1u, 0u},  {"ljpeg_tiles", 8ULL, 1u, 0u}, {"ljpeg_two_components", 8ULL, 1u, 0u},
-    {"ljpeg_strips12", 6ULL, 1u, 0u},  {"dng_subifd", 8ULL, 1u, 0u},  {"dng_10", 8ULL, 1u, 0u},
-    {"exif_after", 6ULL, 1u, 0u},      {"stack", 8ULL, 1u, 0u},       {"tiles16_constant", 8ULL, 1u, 1u},
-    {"packbits", 6ULL, 0u, 0u},        {"shared", 6ULL, 2u, 0u},      {"stack_mixed", 6ULL, 0u, 0u}};
+static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u},
+                                    {"strips16_be", 6ULL, 1u, 0u},
+                                    {"tiles16_edge", 8ULL, 1u, 0u},
+                                    {"tiles16_edge_be", 8ULL, 1u, 0u},
+                                    {"predictor2", 6ULL, 1u, 0u},
+                                    {"predictor2_be", 6ULL, 1u, 0u},
+                                    {"strips8_tail", 6ULL, 1u, 0u},
+                                    {"packed12", 6ULL, 1u, 0u},
+                                    {"packed12_spare", 6ULL, 1u, 0u},
+                                    {"packed12_tiles", 8ULL, 1u, 0u},
+                                    {"ljpeg_tiles", 8ULL, 1u, 0u},
+                                    {"ljpeg_two_components", 8ULL, 1u, 0u},
+                                    {"ljpeg_strips12", 6ULL, 1u, 0u},
+                                    {"dng_subifd", 8ULL, 1u, 0u},
+                                    {"dng_10", 8ULL, 1u, 0u},
+                                    {"exif_after", 6ULL, 1u, 0u},
+                                    {"stack", 8ULL, 1u, 0u},
+                                    {"tiles16_constant", 8ULL, 1u, 1u},
+                                    {"packbits", 6ULL, 0u, 0u},
+                                    {"shared", 6ULL, 2u, 0u},
+                                    {"stack_mixed", 6ULL, 0u, 0u},
+                                    {"deflate_tiles", 8ULL, 1u, 0u},
+                                    {"deflate_strips_32946", 6ULL, 1u, 0u},
+                                    {"deflate_stack", 8ULL, 1u, 0u},
+                                    {"deflate_stored", 6ULL, 3u, 0u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_file_bytes;
@@ -270,6 +290,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
+    tools.decode[ENGINE_CODEC_ZLIB] = inflate_zlib_decode;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int gridded = -1;
@@ -290,6 +311,13 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     if (one->gridded == 2u)
     {
         check_line(one->name, "chunks that share bytes give an error and no grid", (filled != 0L) && (gridded == 0));
+        check_side_release(&side);
+        return;
+    }
+    if (one->gridded == 3u)
+    {
+        check_line(one->name, "a Deflate chunk zlib did not write gives no grid, no side bytes and no error",
+                   (filled == 0L) && (gridded == 0) && (side.leaves == 0ULL));
         check_side_release(&side);
         return;
     }

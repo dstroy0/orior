@@ -11,9 +11,16 @@
 //
 // A DNG layout keeps its raw image in a SubIFD of a preview. An EXIF IFD
 // chains after the raw image, and a stack has two pages. A PackBits file, a stack whose second page is PackBits, and a
-// file whose strips share bytes read, but keep no side bytes. A changed sample gives another file. Side bytes cut short give an error and no file.
+// file whose strips share bytes read, but keep no side bytes. A changed sample gives another file. Side bytes cut short
+// give an error and no file.
+//
+// Deflate chunks come as zlib 1.3.1 writes them, under its defaults or under settings that change from chunk to
+// chunk. They also come under the old code 32946, and in a stack. A file of stored blocks that zlib does not write
+// reads, but keeps no side bytes.
 //
 //     utils/test/includes/formats/tiff/tiff_bridge_check.sh
+#include "../../../../../includes/codecs/deflate/deflate.h"
+#include "../../../../../includes/codecs/inflate/inflate.h"
 #include "../../../../../includes/codecs/zip/zip.h"
 #include "../../../../../includes/formats/tiff/tiff.h"
 #include "../../../../../includes/platform/platform.h"
@@ -49,6 +56,9 @@ typedef struct
     unsigned int bridged;
     // the compression of every page past the first, 0 for the first page's
     unsigned int later_compression;
+    // The writer of a Deflate chunk's stream. 0: zlib's defaults. 1: zlib settings that change from chunk to chunk.
+    // 2: two stored blocks, which zlib 1.3.1 never writes for so few bytes
+    unsigned int stream;
 } CheckCase;
 
 static unsigned int check_compression(const CheckCase *one, unsigned int page)
@@ -57,26 +67,30 @@ static unsigned int check_compression(const CheckCase *one, unsigned int page)
 }
 
 static const CheckCase s_cases[] = {
-    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u},
-    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u},
-    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u},
-    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u},
-    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u},
-    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u},
-    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u},
-    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u}};
+    {"strips16", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"strips16_be", 1u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"tiles16_edge", 0u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"tiles16_edge_be", 1u, 16u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"predictor2", 0u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"predictor2_be", 1u, 16u, 1u, 9u, 7u, 0u, 4u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"strips8_tail", 0u, 8u, 1u, 9u, 7u, 0u, 3u, 1u, 3u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"packed12", 0u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"packed12_spare", 1u, 12u, 1u, 9u, 7u, 0u, 3u, 1u, 2u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"packed12_tiles", 0u, 12u, 1u, 21u, 13u, 8u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"ljpeg_tiles", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"ljpeg_two_components", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"ljpeg_strips12", 1u, 12u, 7u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"dng_subifd", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 2u, 1u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"dng_10", 0u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 2u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"exif_after", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 1u, 0u, 0u},
+    {"stack", 1u, 16u, 7u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 0u},
+    {"packbits", 0u, 16u, 32773u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u},
+    {"shared", 0u, 16u, 1u, 9u, 8u, 0u, 4u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 1u, 0u, 0u, 0u},
+    {"stack_mixed", 0u, 16u, 1u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 0u, 32773u, 0u},
+    {"deflate_tiles", 1u, 16u, 8u, 21u, 13u, 8u, 0u, 2u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 1u},
+    {"deflate_strips_32946", 0u, 8u, 32946u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 1u, 0u, 0u},
+    {"deflate_stack", 0u, 16u, 8u, 21u, 13u, 8u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 2u, 0u, 1u, 0u, 1u},
+    {"deflate_stored", 0u, 16u, 8u, 9u, 7u, 0u, 3u, 1u, 0u, 0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 2u}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_at;
@@ -251,6 +265,52 @@ static unsigned long long check_frame(const CheckCase *one, const unsigned int *
     return bits.at;
 }
 
+// The chunk's `data` bytes as a zlib stream into `out`. The chunk's index picks its zlib settings where they change
+// from chunk to chunk. Returns the bytes
+static unsigned long long check_deflated(const CheckCase *one, unsigned int index, const unsigned char *raw,
+                                         unsigned long long data, unsigned char *out, unsigned long long capacity)
+{
+    unsigned long long put = 0ULL;
+    if (one->stream == 2u)
+    {
+        // the header of a stream at level 0, then two stored blocks, the second the last
+        out[0] = 0x78u;
+        out[1] = 0x01u;
+        put = 2ULL;
+        const unsigned long long half = data / 2ULL;
+        for (unsigned int block = 0u; block < 2u; block += 1u)
+        {
+            const unsigned long long from = (block == 0u) ? 0ULL : half;
+            const unsigned long long length = (block == 0u) ? half : (data - half);
+            out[put] = (unsigned char)block;
+            out[put + 1ULL] = (unsigned char)(length & 0xFFULL);
+            out[put + 2ULL] = (unsigned char)((length >> 8u) & 0xFFULL);
+            out[put + 3ULL] = (unsigned char)(~length & 0xFFULL);
+            out[put + 4ULL] = (unsigned char)((~length >> 8u) & 0xFFULL);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &out[put + 5ULL], .src = &raw[from], .bytes = length);
+            put += 5ULL + length;
+        }
+        const unsigned long long adler = zip_adler32(raw, data);
+        for (unsigned int place = 0u; place < 4u; place += 1u)
+        {
+            out[put + place] = (unsigned char)((adler >> (24u - (8u * place))) & 0xFFULL);
+        }
+        put += 4ULL;
+    }
+    else
+    {
+        DeflateZlibRecipe recipe = {6u, 8u, 15u, DEFLATE_ZLIB_DEFAULT};
+        if (one->stream == 1u)
+        {
+            recipe = (DeflateZlibRecipe){1u + (index % 9u), 1u + ((index * 4u) % 9u), 9u + (index % 7u), index % 5u};
+        }
+        const DeflateZlibRequest request = {raw, data, out, capacity, NULL, 0ULL, recipe};
+        const long long written = deflate_zlib_encode(&request);
+        put = (written > 0LL) ? (unsigned long long)written : 0ULL;
+    }
+    return put;
+}
+
 // The chunk at (across, down) of page `page` into the file at s_at, under the case's compression. Returns its bytes
 static unsigned long long put_chunk(const CheckCase *one, unsigned int page, unsigned int across, unsigned int down)
 {
@@ -331,6 +391,10 @@ static unsigned long long put_chunk(const CheckCase *one, unsigned int page, uns
         }
     }
     const unsigned long long data = (unsigned long long)rows * chunk_width * element_bytes;
+    if ((check_compression(one, page) == 8u) || (check_compression(one, page) == 32946u))
+    {
+        return check_deflated(one, (page * 7u) + (down * 3u) + across, raw, data, &s_file[at], CHECK_FILE_BYTES - at);
+    }
     if (check_compression(one, page) == 32773u)
     {
         // literal runs of at most 128 bytes, each after its count less 1
@@ -558,6 +622,7 @@ static void check_case(const CheckCase *one, const char *folder)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tools, .bytes = sizeof(tools), .val = 0);
     tools.read = check_read;
     tools.size = check_size;
+    tools.decode[ENGINE_CODEC_ZLIB] = inflate_zlib_decode;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     EngineArrayExtent extent;
