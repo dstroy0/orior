@@ -63,49 +63,6 @@ typedef struct
     unsigned int *previous;
 } ZstdMatcher;
 
-// The bits written forward, the low bit of each byte first
-typedef struct
-{
-    unsigned char *out;
-    unsigned long long capacity;
-    unsigned long long written;
-    unsigned long long bits;
-    unsigned int count;
-    int overflow;
-} ZstdWriter;
-
-// the low `count` bits of `value` put after the bits before them, `count` 32 at most
-static void zstd_bits_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
-{
-    const unsigned long long kept = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
-    writer->bits |= (value & kept) << writer->count;
-    writer->count += count;
-    while (writer->count >= 8u)
-    {
-        if (writer->written < writer->capacity)
-        {
-            // the low eight bits, one byte
-            writer->out[writer->written] = (unsigned char)(writer->bits & 0xFFULL);
-            writer->written += 1ULL;
-        }
-        else
-        {
-            writer->overflow = 1;
-        }
-        writer->bits >>= 8u;
-        writer->count -= 8u;
-    }
-}
-
-// `value` put as `count` whole bytes, the low byte first
-static void zstd_bytes_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
-{
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        zstd_bits_put(writer, (value >> (8u * at)) & 0xFFULL, 8u);
-    }
-}
-
 // The table of `type`'s predefined distribution built for the encoder. The decoder's build gives its cells. Each cell
 // of a symbol then claims the span of next states that it reads, from its baseline for 2 to the power of its bits
 static int zstd_encode_table_built(ZstdEncodeTable *encode, const ZstdTableType *type)
@@ -143,9 +100,8 @@ static unsigned int zstd_code_of(const unsigned int *baselines, unsigned int sym
 // the key of the 4 bytes at `at`, below 2 to the power of ZSTD_ENCODE_KEY_BITS
 static unsigned int zstd_key(const ZstdMatcher *matcher, unsigned long long at)
 {
-    const unsigned char *const four = &matcher->in[at];
-    const unsigned int word = (unsigned int)four[0] | ((unsigned int)four[1] << 8) | ((unsigned int)four[2] << 16) |
-                              ((unsigned int)four[3] << 24);
+    const unsigned int word =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &matcher->in[at], .width = MMGR_ENDIAN_32);
     // the product of Knuth's multiplicative hash, its high bits the key
     return (unsigned int)(((unsigned long long)word * 2654435761ULL) & 0xFFFFFFFFULL) >> (32u - ZSTD_ENCODE_KEY_BITS);
 }

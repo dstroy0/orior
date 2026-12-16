@@ -1061,3 +1061,17 @@ This run built six releases from their tags: 1.4.9, 1.5.0, 1.5.2, 1.5.4, 1.5.5 a
 The command lines of 1.4.9 and 1.5.0 write none of the frames again, under the same level and with no checksum. The command lines of 1.5.2 to 1.5.6 write every frame of levels 2 to 4 again, but none of levels 0 and 1. Those chunks hold 36,068,080 and 8,993,840 bytes, and the command line reads its input in pieces. With `--single-thread` the result is the same.
 
 The store's writer thus used a libzstd from 1.5.2 to 1.5.6, in one call a chunk. 1.5.7 changed the search of level 3, and this run did not try 1.5.1. A zarr bridge for this store must code each chunk as those releases code it, and record which search it took. Status: measured.
+
+## orior writes libzstd's level 3 frames again (R8)
+
+`zstd_libzstd_encode` in `includes/codecs/zstd` follows the level 3 path of libzstd 1.5.2 to 1.5.6 step for step. That path is the double-fast search, then the Huffman and FSE stages. Its recipe is the level and the checksum flag, and it writes a frame or stops at the first byte that differs from the original.
+
+`zstd_libzstd_check` runs 39 checks against each of the libzstd builds 1.5.2, 1.5.4, 1.5.5 and 1.5.6. Over 17 inputs, levels -1 to 5, with and without a checksum, libzstd chose the double-fast search for 90 frames. The port writes all 90 again byte for byte, and refuses the other 148 records, which take another search. The decoder of orior reads all 90 frames. The encoder of orior takes each of the 17 inputs back and forth.
+
+| writer, the 50 zstd chunks of the organoid store, 112,500,084 bytes | frames back byte for byte | time of 3 runs, ms | peak memory, KiB |
+|---|---|---|---|
+| orior, clang 19 with thin LTO | 50 | 3,660 to 3,670 | 45,568 |
+| orior, gcc 14 with LTO | 50 | 4,430 to 4,460 | 45,568 |
+| libzstd 1.5.6, one call a chunk | 50 | 2,720 to 2,800 | 64,496 to 64,880 |
+
+Each byte order read and write of the zstd coders now goes through MMgr's endian tables, and the two timings above include that change. Before it, clang took 4,090 ms and gcc 4,550 ms. Under LTO each read of a fixed width becomes one load, and no call of the encoder stays out of line. Status: measured; the zarr reader does not yet record a recipe for each chunk.
