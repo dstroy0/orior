@@ -245,7 +245,10 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     {
         return hdf5_walk_error(file, "an empty symbol table node");
     }
-    const size_t entry_bytes = (2u * (size_t)file->offset_bytes) + 24u;
+    // libhdf5 writes each entry's name offset at the size of a length. The object header address and 24 bytes of
+    // cache type, reserved bytes and scratch pad follow it
+    const size_t name_bytes = file->length_bytes;
+    const size_t entry_bytes = name_bytes + (size_t)file->offset_bytes + 24u;
     unsigned char *const node = hdf5_load(file, address, sizeof(head) + (count * entry_bytes));
     if (node == NULL)
     {
@@ -256,11 +259,11 @@ static Hdf5Walk hdf5_table_symbols(Hdf5File *file, Hdf5GroupWalk *walk, const un
     {
         const unsigned char *const symbol = &node[sizeof(head) + (entry * entry_bytes)];
         const unsigned long long name_offset =
-            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = symbol, .width = (mmgr_endian_width)file->offset_bytes);
-        const unsigned long long object = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &symbol[file->offset_bytes],
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = symbol, .width = (mmgr_endian_width)name_bytes);
+        const unsigned long long object = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &symbol[name_bytes],
                                                      .width = (mmgr_endian_width)file->offset_bytes);
-        const unsigned long long cache = EMBED_CALL(parva_extremitas.rd, EndianCfg,
-                                                    .src = &symbol[2u * file->offset_bytes], .width = MMGR_ENDIAN_32);
+        const unsigned long long cache = EMBED_CALL(
+            parva_extremitas.rd, EndianCfg, .src = &symbol[name_bytes + file->offset_bytes], .width = MMGR_ENDIAN_32);
         const unsigned char *const name = (name_offset < names_length) ? &names[name_offset] : NULL;
         const unsigned char *const end =
             (name != NULL) ? (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = name,
