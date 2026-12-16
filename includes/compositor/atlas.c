@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// atlas.c: the compositor's glyph atlas. Pages of coverage bytes, each packed by a skyline: a list of segments across
-// the page, each with the height the glyphs under it reach. A glyph goes where it sits lowest, then furthest left. The
+// atlas.c: the compositor's glyph atlas. Pages of coverage bytes, each packed by a skyline (skyline.c). The
 // place of a glyph of a reserved range in the range finds it, and a hash of its key finds any other. A page with no
 // room lets the page drawn from least recently go, unless a range keeps it. The contrast tables lift a byte of coverage
 // more where the text's brightness is near its ground's
 #include "atlas_internal.h"
+#include "skyline.h"
 
 #include "../arith/arith.h"
 
@@ -13,10 +13,6 @@
 #define ATLAS_ALIGN 64ULL
 #define ATLAS_ALIGNED(bytes_) ((((embed_u64)(bytes_)) + ATLAS_ALIGN - 1ULL) & ~(ATLAS_ALIGN - 1ULL))
 #define ATLAS_GUTTER 1u
-// The places of each skyline array of a page. Each segment is at least a pixel wide. Thus a page holds at most `side`
-// segments. The call atlas_page_take puts the new segment in before it takes out the ones it covers. It needs one place
-// more
-#define ATLAS_SEGMENT_SLOTS(side_) ((embed_u64)(side_) + 1ULL)
 
 // the gamma that each contrast band lifts coverage through, the band of the most contrast first. That band lifts text
 // as the text gamma of the window lifts it. Each band of less contrast lifts it more
@@ -26,7 +22,6 @@ typedef struct
 {
     GuiCompositor *compositor;
     const GuiCompositor *compositor_read;
-    GuiCompositorPage *page;
     embed_u64 key;
     embed_u32 width;
     embed_u32 height;
@@ -57,20 +52,9 @@ embed_u64 gui_compositor_atlas_bytes(const GuiCompositorLimitsCfg *limits)
     }
     const embed_u64 pages = limits->atlas_pages;
     return ATLAS_ALIGNED(pages * side * side) + ATLAS_ALIGNED(pages * sizeof(GuiCompositorPage)) +
-           ATLAS_ALIGNED(pages * 3ULL * ATLAS_SEGMENT_SLOTS(side) * sizeof(embed_u16)) +
+           ATLAS_ALIGNED(pages * 3ULL * GUI_SKYLINE_SLOTS(side) * sizeof(embed_u16)) +
            ATLAS_ALIGNED((embed_u64)limits->glyphs_max * sizeof(GuiCompositorGlyphEntry)) +
            ATLAS_ALIGNED((embed_u64)atlas_hash_size(limits->glyphs_max) * sizeof(embed_u32));
-}
-
-// the page's skyline made one segment across it at height 0
-EMBED_INLINE void atlas_page_clear(const AtlasCtx *args)
-{
-    GuiCompositorPage *const page = args->page;
-    page->segments = 1u;
-    page->segment_x[0] = 0u;
-    page->segment_y[0] = 0u;
-    // a page's side is at most 4096, inside 16 bits
-    page->segment_width[0] = (embed_u16)args->compositor_read->limits.atlas_side;
 }
 
 unsigned char *gui_compositor_atlas_place(GuiCompositor *compositor, unsigned char *place)
@@ -82,17 +66,21 @@ unsigned char *gui_compositor_atlas_place(GuiCompositor *compositor, unsigned ch
     compositor->page = (GuiCompositorPage *)(void *)place;
     place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * sizeof(GuiCompositorPage));
     embed_u16 *const segments = (embed_u16 *)(void *)place;
-    const embed_u64 slots = ATLAS_SEGMENT_SLOTS(side);
+    const embed_u64 slots = GUI_SKYLINE_SLOTS(side);
     place += ATLAS_ALIGNED((embed_u64)limits->atlas_pages * 3ULL * slots * sizeof(embed_u16));
     for (embed_u32 at = 0u; at < limits->atlas_pages; at += 1u)
     {
         GuiCompositorPage *const page = &compositor->page[at];
-        page->segment_x = segments + ((embed_u64)at * 3ULL * slots);
-        page->segment_y = page->segment_x + slots;
-        page->segment_width = page->segment_y + slots;
+        GuiSkyline *const skyline = &page->skyline;
+        skyline->segment_x = segments + ((embed_u64)at * 3ULL * slots);
+        skyline->segment_y = skyline->segment_x + slots;
+        skyline->segment_width = skyline->segment_y + slots;
+        // a page's side is at most 4096, inside the 65535 of a skyline
+        skyline->page_width = limits->atlas_side;
+        skyline->page_height = limits->atlas_side;
         page->stamp = 0u;
         page->pinned = 0;
-        EMBED_CALL(atlas_page_clear, AtlasCtx, .page = page, .compositor_read = compositor);
+        EMBED_CALL(gui_skyline.cleared, GuiSkylineCfg, .skyline = skyline);
     }
     compositor->entry = (GuiCompositorGlyphEntry *)(void *)place;
     place += ATLAS_ALIGNED((embed_u64)limits->glyphs_max * sizeof(GuiCompositorGlyphEntry));
@@ -217,113 +205,12 @@ int gui_compositor_glyph_range(const GuiCompositorGlyphRangeCfg *args)
     return 1;
 }
 
-// The place on the page where a glyph `width` by `height` sits lowest, then furthest left, into `x_out` and `y_out`.
-// The result is the segment where it starts, or the segments of the page where it fits nowhere
-EMBED_INLINE embed_u32 atlas_page_fit(const AtlasCtx *args)
-{
-    const GuiCompositorPage *const page = args->page;
-    const embed_u32 side = args->compositor_read->limits.atlas_side;
-    embed_u32 best = page->segments;
-    embed_u32 best_x = 0u;
-    embed_u32 best_y = side;
-    for (embed_u32 start = 0u; start < page->segments; start += 1u)
-    {
-        const embed_u32 x = page->segment_x[start];
-        if ((x + args->width) > side)
-        {
-            break;
-        }
-        embed_u32 y = 0u;
-        embed_u32 covered = 0u;
-        embed_u32 at = start;
-        while ((covered < args->width) && (at < page->segments))
-        {
-            y = (page->segment_y[at] > y) ? page->segment_y[at] : y;
-            covered += page->segment_width[at];
-            at += 1u;
-        }
-        if ((covered >= args->width) && ((y + args->height) <= side) && (y < best_y))
-        {
-            best = start;
-            best_x = x;
-            best_y = y;
-        }
-    }
-    *args->x_out = best_x;
-    *args->y_out = best_y;
-    return best;
-}
-
-// The box of the glyph, `width` by `height`, put on the skyline of the page at the segment `at`. It starts at the left
-// of that segment, and sits on its height at `y_out`.
-// A new segment goes on its top, and the segments under it get shorter or go. Segments side by side of one height join
-EMBED_INLINE void atlas_page_take(const AtlasCtx *args)
-{
-    GuiCompositorPage *const page = args->page;
-    const embed_u32 x = page->segment_x[args->at];
-    const embed_u32 right = x + args->width;
-    for (embed_u32 move = page->segments; move > args->at; move -= 1u)
-    {
-        page->segment_x[move] = page->segment_x[move - 1u];
-        page->segment_y[move] = page->segment_y[move - 1u];
-        page->segment_width[move] = page->segment_width[move - 1u];
-    }
-    page->segments += 1u;
-    // a page's places are at most 4096, inside 16 bits
-    page->segment_x[args->at] = (embed_u16)x;
-    page->segment_y[args->at] = (embed_u16)(*args->y_out + args->height);
-    page->segment_width[args->at] = (embed_u16)args->width;
-    embed_u32 next = args->at + 1u;
-    // the segments that the run covers go, until one starts past it or reaches past it
-    int covered = 1;
-    while (covered && (next < page->segments))
-    {
-        const embed_u32 start = page->segment_x[next];
-        const embed_u32 end = start + page->segment_width[next];
-        if (start >= right)
-        {
-            covered = 0;
-            continue;
-        }
-        if (end > right)
-        {
-            page->segment_x[next] = (embed_u16)right;
-            page->segment_width[next] = (embed_u16)(end - right);
-            covered = 0;
-            continue;
-        }
-        for (embed_u32 move = next; (move + 1u) < page->segments; move += 1u)
-        {
-            page->segment_x[move] = page->segment_x[move + 1u];
-            page->segment_y[move] = page->segment_y[move + 1u];
-            page->segment_width[move] = page->segment_width[move + 1u];
-        }
-        page->segments -= 1u;
-    }
-    for (embed_u32 at = 0u; (at + 1u) < page->segments;)
-    {
-        if (page->segment_y[at] == page->segment_y[at + 1u])
-        {
-            page->segment_width[at] = (embed_u16)(page->segment_width[at] + page->segment_width[at + 1u]);
-            for (embed_u32 move = at + 1u; (move + 1u) < page->segments; move += 1u)
-            {
-                page->segment_x[move] = page->segment_x[move + 1u];
-                page->segment_y[move] = page->segment_y[move + 1u];
-                page->segment_width[move] = page->segment_width[move + 1u];
-            }
-            page->segments -= 1u;
-            continue;
-        }
-        at += 1u;
-    }
-}
-
 // The page `at` let go: its skyline cleared, every glyph baked on it no longer baked, and the hash made again from
 // the glyphs left
 EMBED_INLINE void atlas_page_evict(const AtlasCtx *args)
 {
     GuiCompositor *const compositor = args->compositor;
-    EMBED_CALL(atlas_page_clear, AtlasCtx, .page = &compositor->page[args->at], .compositor_read = compositor);
+    EMBED_CALL(gui_skyline.cleared, GuiSkylineCfg, .skyline = &compositor->page[args->at].skyline);
     for (embed_u32 entry = 0u; entry < compositor->limits.glyphs_max; entry += 1u)
     {
         if (compositor->entry[entry].baked && (compositor->entry[entry].page == args->at))
@@ -348,9 +235,9 @@ EMBED_INLINE embed_u32 atlas_room(const AtlasCtx *args)
     GuiCompositor *const compositor = args->compositor;
     for (embed_u32 page = 0u; page < compositor->limits.atlas_pages; page += 1u)
     {
-        if (EMBED_CALL(atlas_page_fit, AtlasCtx, .page = &compositor->page[page], .compositor_read = compositor,
+        if (EMBED_CALL(gui_skyline.fit, GuiSkylineCfg, .skyline_read = &compositor->page[page].skyline,
                        .width = args->width, .height = args->height, .x_out = args->x_out,
-                       .y_out = args->y_out) < compositor->page[page].segments)
+                       .y_out = args->y_out) < compositor->page[page].skyline.segments)
         {
             return page;
         }
@@ -370,9 +257,9 @@ EMBED_INLINE embed_u32 atlas_room(const AtlasCtx *args)
     }
     EMBED_CALL(atlas_page_evict, AtlasCtx, .compositor = compositor, .at = oldest);
     const embed_u32 fit =
-        EMBED_CALL(atlas_page_fit, AtlasCtx, .page = &compositor->page[oldest], .compositor_read = compositor,
+        EMBED_CALL(gui_skyline.fit, GuiSkylineCfg, .skyline_read = &compositor->page[oldest].skyline,
                    .width = args->width, .height = args->height, .x_out = args->x_out, .y_out = args->y_out);
-    return (fit < compositor->page[oldest].segments) ? oldest : compositor->limits.atlas_pages;
+    return (fit < compositor->page[oldest].skyline.segments) ? oldest : compositor->limits.atlas_pages;
 }
 
 // a free entry past the ranges: GUI_COMPOSITOR_NO_GLYPH where every one holds a glyph
@@ -450,10 +337,10 @@ embed_u32 gui_compositor_glyph_bake(const GuiCompositorGlyphBakeCfg *args)
         // a page let go to make room can have had this glyph's own entry: the entry is this glyph's again below
         GuiCompositorPage *const taken = &compositor->page[page];
         embed_u32 x_found = x;
-        const embed_u32 at = EMBED_CALL(atlas_page_fit, AtlasCtx, .page = taken, .compositor_read = compositor,
+        const embed_u32 at = EMBED_CALL(gui_skyline.fit, GuiSkylineCfg, .skyline_read = &taken->skyline,
                                         .width = args->width + ATLAS_GUTTER, .height = args->height + ATLAS_GUTTER,
                                         .x_out = &x_found, .y_out = &y);
-        EMBED_CALL(atlas_page_take, AtlasCtx, .page = taken, .width = args->width + ATLAS_GUTTER,
+        EMBED_CALL(gui_skyline.taken, GuiSkylineCfg, .skyline = &taken->skyline, .width = args->width + ATLAS_GUTTER,
                    .height = args->height + ATLAS_GUTTER, .at = at, .y_out = &y);
         x = x_found;
         unsigned char *const bytes = compositor->coverage + ((embed_u64)page * side * side);

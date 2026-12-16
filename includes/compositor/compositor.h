@@ -22,6 +22,7 @@
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "skyline.h"
 
 typedef struct GuiCompositorLimitsCfg GuiCompositorLimitsCfg;
 typedef struct GuiCompositorInitCfg GuiCompositorInitCfg;
@@ -205,14 +206,11 @@ typedef struct
     embed_u32 base;
 } GuiCompositorGlyphRange;
 
-// An atlas page. It holds how many segments its skyline has, and the segments, each a left, a height and a width. It
-// holds when a run last drew from it. It holds whether a reserved range keeps the compositor from a release of it
+// An atlas page. It holds its skyline (skyline.h), and when a run last drew from it. It holds whether a reserved range
+// keeps the compositor from a release of it
 typedef struct
 {
-    embed_u32 segments;
-    embed_u16 *segment_x;
-    embed_u16 *segment_y;
-    embed_u16 *segment_width;
+    GuiSkyline skyline;
     embed_u32 stamp;
     int pinned;
 } GuiCompositorPage;

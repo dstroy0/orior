@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compositor_test.c: the compositor's check, with no window: the block it is placed in, a surface opened all dirty,
-// a compose that makes the dirty tiles alone, the same commands recorded again that change nothing, a fill's edge
-// covered by its 16.16 share, the layers in their order, the clip ring and its fold, a list recorded on one surface
-// replayed on another to the same pixels, an image put, the retained tiles given back, and the vector blend the same
-// as the scalar blend. Then the atlas: a reserved range found by its place, a glyph past it by the hash, a run drawn at
-// its pens, a run recorded again that changes nothing, the contrast bands, and a full atlas that lets its oldest page
-// go and keeps the page a range holds
+// compositor_test.c: the check of the compositor, with no window. The compositor takes its place in a block.
+//
+// A surface opens all dirty. A compose makes the dirty tiles alone, and the same commands again change nothing. A fill
+// covers each edge pixel by its 16.16 share, and the layers go in their order. The clip ring folds. A list that one
+// surface records gives the same pixels on another surface. An image goes in, the retained tiles go back, and the
+// vector blend gives the pixels of the scalar blend.
+//
+// Then the atlas. A reserved range finds its glyph by its place, and the hash finds a glyph past it. A run draws at
+// its pens, and the same run again changes nothing. The contrast bands lift the text. A full atlas lets its oldest
+// page go, and keeps the page that a range holds
 #include "../../../../../includes/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
@@ -155,14 +158,14 @@ static void glyphs_checked(void)
               "a glyph past the ranges takes an entry after them and is found by the hash");
     // the same glyph baked again with other coverage: it keeps its box, and the page's skyline does not grow
     const GuiCompositorGlyphEntry kept = s_compositor.entry[hashed];
-    const embed_u32 segments_kept = s_compositor.page[kept.page].segments;
+    const embed_u32 segments_kept = s_compositor.page[kept.page].skyline.segments;
     const embed_u32 side = s_compositor.limits.atlas_side;
     const unsigned char *const kept_byte =
         s_compositor.coverage + ((embed_u64)kept.page * side * side) + ((embed_u64)kept.y * side) + kept.x;
     const embed_u32 again = baked(1u, 1000u, 0u, s_quarter, 1u, 1u);
     const GuiCompositorGlyphEntry rebaked = s_compositor.entry[hashed];
     cli_check((again == hashed) && (rebaked.page == kept.page) && (rebaked.x == kept.x) && (rebaked.y == kept.y) &&
-                  (s_compositor.page[kept.page].segments == segments_kept) && (*kept_byte == 64u) &&
+                  (s_compositor.page[kept.page].skyline.segments == segments_kept) && (*kept_byte == 64u) &&
                   (gui_compositor_atlas.find(&hashed_find) == hashed),
               "a glyph baked again writes its new coverage over its own box, and takes no new room");
     (void)baked(1u, 1000u, 0u, s_half, 1u, 1u);
@@ -238,30 +241,30 @@ static void inserted_checked(void)
 // each segment after the last, and no height is past the glyph's top
 static void fragmented_checked(void)
 {
-    GuiCompositorPage *const page = &s_compositor.page[0];
+    GuiSkyline *const skyline = &s_compositor.page[0].skyline;
     const embed_u32 side = s_compositor.limits.atlas_side;
-    const embed_u16 next_page_x = s_compositor.page[1].segment_x[0];
-    page->segments = side;
+    const embed_u16 next_page_x = s_compositor.page[1].skyline.segment_x[0];
+    skyline->segments = side;
     for (embed_u32 at = 0u; at < side; at += 1u)
     {
         // a page's places are at most 4096, inside 16 bits
-        page->segment_x[at] = (embed_u16)at;
-        page->segment_width[at] = 1u;
-        page->segment_y[at] = (embed_u16)(((at & 1u) != 0u) ? 11u : 10u);
+        skyline->segment_x[at] = (embed_u16)at;
+        skyline->segment_width[at] = 1u;
+        skyline->segment_y[at] = (embed_u16)(((at & 1u) != 0u) ? 11u : 10u);
     }
     const embed_u32 entry = baked(3u, 7u, 0u, s_half, 1u, 1u);
     embed_u32 total = 0u;
     embed_u32 highest = 0u;
     int contiguous = 1;
-    for (embed_u32 at = 0u; at < page->segments; at += 1u)
+    for (embed_u32 at = 0u; at < skyline->segments; at += 1u)
     {
-        contiguous &= (page->segment_x[at] == total);
-        total += page->segment_width[at];
-        highest = (page->segment_y[at] > highest) ? page->segment_y[at] : highest;
+        contiguous &= (skyline->segment_x[at] == total);
+        total += skyline->segment_width[at];
+        highest = (skyline->segment_y[at] > highest) ? skyline->segment_y[at] : highest;
     }
-    cli_check((entry != GUI_COMPOSITOR_NO_GLYPH) && (s_compositor.entry[entry].page == 0u) && (page->segments < side) &&
-                  contiguous && (total == side) && (highest <= 13u) &&
-                  (s_compositor.page[1].segment_x[0] == next_page_x),
+    cli_check((entry != GUI_COMPOSITOR_NO_GLYPH) && (s_compositor.entry[entry].page == 0u) &&
+                  (skyline->segments < side) && contiguous && (total == side) && (highest <= 13u) &&
+                  (s_compositor.page[1].skyline.segment_x[0] == next_page_x),
               "a glyph put on a page of as many segments as pixels keeps its skyline whole and writes past no array");
 }
 
