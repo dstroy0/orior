@@ -14,6 +14,7 @@
 #include "../../platform/platform.h"
 #include "../zip/zip.h"
 #include "deflate.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 // zlib's sizes, as unsigned int: zlib does its window and match arithmetic in 32 bits
@@ -705,8 +706,8 @@ static void deflate_zlib_symbols_sent(DeflateZlibState *s, const DeflateZlibNode
     unsigned int sx = 0u;
     while (sx < s->sym_next)
     {
-        unsigned int dist = s->sym_buf[sx];
-        dist += (unsigned int)s->sym_buf[sx + 1u] << 8u;
+        unsigned int dist =
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = s->sym_buf + sx, .width = MMGR_ENDIAN_16);
         unsigned int lc = s->sym_buf[sx + 2u];
         sx += 3u;
         if (dist == 0u)
@@ -783,8 +784,8 @@ static unsigned int deflate_zlib_flushed(DeflateZlibState *s, unsigned int last)
 
 static unsigned int deflate_zlib_literal(DeflateZlibState *s, unsigned int c)
 {
-    s->sym_buf[s->sym_next] = 0u;
-    s->sym_buf[s->sym_next + 1u] = 0u;
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s->sym_buf + s->sym_next, .val = 0u,
+                     .width = MMGR_ENDIAN_16);
     s->sym_buf[s->sym_next + 2u] = (unsigned char)c;
     s->sym_next += 3u;
     s->dyn_ltree[c].freq = (unsigned short)(s->dyn_ltree[c].freq + 1u);
@@ -795,8 +796,8 @@ static unsigned int deflate_zlib_match(DeflateZlibState *s, unsigned int distanc
 {
     const unsigned char len = (unsigned char)length;
     unsigned short dist = (unsigned short)distance;
-    s->sym_buf[s->sym_next] = (unsigned char)(dist & 0xFFu);
-    s->sym_buf[s->sym_next + 1u] = (unsigned char)(dist >> 8u);
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = s->sym_buf + s->sym_next, .val = dist,
+                     .width = MMGR_ENDIAN_16);
     s->sym_buf[s->sym_next + 2u] = len;
     s->sym_next += 3u;
     dist = (unsigned short)(dist - 1u);

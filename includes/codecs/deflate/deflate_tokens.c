@@ -3,6 +3,7 @@
 // deflate_tokens.c: matching, tokens and Huffman code lengths
 #include "../../platform/platform.h"
 #include "deflate_internal.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 unsigned int deflate_length_code(unsigned int length)
@@ -27,8 +28,9 @@ unsigned int deflate_distance_code(unsigned int distance)
 
 static unsigned long long deflate_key(const DeflateMatcher *matcher, unsigned long long at)
 {
-    const unsigned long long key = ((unsigned long long)matcher->in[at] << 16u) |
-                                   ((unsigned long long)matcher->in[at + 1ULL] << 8u) | matcher->in[at + 2ULL];
+    // the three bytes high first. The hash heads, and each stream the encoder writes, follow from this order
+    const unsigned long long key =
+        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = matcher->in + at, .width = MMGR_ENDIAN_24);
     unsigned long long folded = 0ULL;
     for (unsigned long long rest = key; rest != 0ULL; rest >>= matcher->key_bits)
     {
