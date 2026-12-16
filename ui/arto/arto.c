@@ -3,7 +3,8 @@
 // arto.c: the compressor of a source into its crystal, on the host. It links the engine's crystal pieces, which are C,
 // and runs the bodies the engine runs: the same read, code, seal, read back and bridge. It links no C library.
 //
-// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source.
+// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source, a
+// file or a folder that is one store, such as a zarr.
 // `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
 // `arto -l <in.kcr>...` reads each crystal's head. A FITS source of two or more images goes into a shard, <out.ksh>, a
 // crystal for each image and the construction set they share.
@@ -79,6 +80,7 @@ static void arto_text(int errors, const char *text)
 static void arto_usage(void)
 {
     arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>\n"
+                 "     a source is a file, or a folder that is one store, such as a zarr\n"
                  "     arto -d [-o <folder>] <in.kcr>\n"
                  "     arto -t <in.kcr>...\n"
                  "     arto -l <in.kcr>...\n"
@@ -221,11 +223,27 @@ static int arto_compress(const ArtoArgs *args)
     char crystal[ENTRY_PATH_CAPACITY];
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    if (!entry_is_file(source))
+    // A parent is a file, or a folder that is one store, as zarr keeps its chunks. The read finds the source's format,
+    // and refuses a folder that holds none it reads
+    if (!entry_exists(source))
     {
-        arto_failed(source, "no such file", &error);
+        arto_failed(source, "no such file or store", &error);
         return 0;
     }
+    // a store's path may end in slashes, and its crystal then belongs beside the store and not inside it
+    char stem[ENTRY_PATH_CAPACITY];
+    unsigned long long stem_length = arto_length(source);
+    while ((stem_length > 1ULL) && (source[stem_length - 1ULL] == '/'))
+    {
+        stem_length -= 1ULL;
+    }
+    if (stem_length >= sizeof(stem))
+    {
+        arto_failed(source, "the crystal's path is too long", &error);
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stem, .src = source, .bytes = (size_t)stem_length);
+    stem[stem_length] = '\0';
     // A parent of many images goes into a shard, a crystal for each image. An image over the memory budget goes into
     // one too, a crystal for each tile. A member names one image, and its crystal thus stands alone
     const unsigned long long lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
@@ -244,7 +262,7 @@ static int arto_compress(const ArtoArgs *args)
     }
     const int sharded = (images >= 2ULL) || (tiled != 0);
     const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
-                                          : arto_suffixed(crystal, sizeof(crystal), source,
+                                          : arto_suffixed(crystal, sizeof(crystal), stem,
                                                           sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);
     if (named == 0)
     {
