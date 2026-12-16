@@ -1,0 +1,233 @@
+# The skeleton
+
+A skeleton is a text file in UTF-8 with the extension `.skeleton`. It holds the art of one character or one scene: its
+bones, its `slot` records, its skins and their attachments, its constraints, its events and its animations. The words are the
+words of the Spine JSON format, and a dot chain takes the place of each `parent` and `bone` field. The read
+(`skeleton.c`) checks each statement and refuses the whole file at the first fault. A refusal gives a reason and the
+number of the line. No part of a refused file stays.
+
+```text
+skeleton hero
+fps 12
+size 64 64
+images hero.svg
+bone hero x 32 y 60
+bone hero.arm.left x 4 y -30 length 18 inherit noScale
+slot hero.arm.left.sleeve attachment sleeve
+skin default
+attachment hero.arm.left.sleeve.sleeve region path arm-left
+attachment hero.arm.left.sleeve.hat region
+circle 0 0 6 color c03030ff
+end
+attachment hero.arm.left.sleeve.hitbox boundingbox
+vertices 8 4 24 4 24 32 8 32
+end
+end
+ik hero.leg.left.ik bones hero.leg.left hero.leg.left.lower target hero.foot.left.target bendPositive true
+event step
+animation walk
+time 0
+hero.arm.left.rotate(deg -20)
+time 0.333 curve stepped
+hero.arm.left.rotate(deg 20)
+hero.arm.left.sleeve.attachment(hat)
+event step
+end
+```
+
+## Lines and words
+
+The read splits a line into words at spaces and tabs. A word in double quotes holds its spaces, and the quotes do not
+belong to the word. A line with no words, and a line whose first word begins with `;`, hold no statement.
+
+A number is decimal, with `-` before it where it is below 0, and with `.` before its fraction. A truth is `true` or
+`false`. A color is 8 hex digits, `rrggbbaa`, and a dark color is 6 hex digits, `rrggbb`, as Spine writes them.
+
+## Places and turns
+
+A place is in pixels, with x to the right and y down, as the pixels of the bake go. A turn is in degrees, and a turn
+above 0 goes clockwise on the screen.
+
+## The chain is the hierarchy
+
+Each bone, `slot` and constraint has a dot chain for a name. The parent of a bone is the bone of the longest front of its
+chain. The bone of a `slot` is the bone of the longest front of the `slot`'s chain. The `slot` of an attachment is the `slot`
+of the longest front of the attachment's chain, and the rest of the chain is the name of the attachment.
+
+A bone comes after its parent. A fact that a bone leaves out comes from its parent. A fact that a root bone leaves out
+takes the value that Spine gives it.
+
+Bones, `slot` records, constraints, skins, events and animations share one table of names. Thus two of them must not share a
+name.
+
+## The bounds
+
+| Bound | Value |
+|---|---|
+| bytes of a file | 64 MiB |
+| bytes of a line | 1023 |
+| words of a statement | 32 |
+| bytes of a name or a chain | 63 |
+| words in the brackets of a chain | 8 |
+| bones | 256 |
+| `slot` records | 256 |
+| skins | 16 |
+| attachments | 1024 |
+| constraints | 64 |
+| animations | 1024 |
+| keys of all the timelines | 65536 |
+| shapes of all the attachments | 16384 |
+
+## The head
+
+The first statement is `skeleton` and the name of the skeleton. These statements can follow it at the top.
+
+| Statement | Meaning |
+|---|---|
+| `x <x>` and `y <y>` | the place of the box round the setup pose |
+| `size <width> <height>` | the size of the box round the setup pose, and the size of each frame of the bake |
+| `fps <frames>` | the frames of each second of the bake, from 1 to 240 |
+| `images <path>` | the SVG file or the folder of PNG files that holds the art |
+| `audio <path>` | the folder of the audio of the events |
+| `referenceScale <scale>` | the pixels of one unit of the physics |
+
+## Bones
+
+`bone <chain>` and the keys of the bone.
+
+| Key | Value | Value of a root |
+|---|---|---|
+| `x`, `y` | the place, from the parent | 0 |
+| `rotation` | the turn in degrees | 0 |
+| `scaleX`, `scaleY` | the scale | 1 |
+| `shearX`, `shearY` | the shear in degrees | 0 |
+| `length` | the length | 0 |
+| `inherit` | `normal`, `onlyTranslation`, `noRotationOrReflection`, `noScale` or `noScaleOrReflection` | `normal` |
+| `transform` | the older key of `inherit` | |
+| `skin` | a truth: whether the bone is only in the skins that name it | `false` |
+| `color` | the color of the bone in the editor | `989898ff` |
+| `icon` | the icon of the bone in the editor | none |
+| `visible` | a truth | `true` |
+
+## `slot` records
+
+`slot <chain>` and the keys of the `slot`. The `slot` records draw in the order of the file.
+
+| Key | Value | Value where it is absent |
+|---|---|---|
+| `attachment` | the name of the attachment of the setup pose | none |
+| `color` | the tint | `ffffffff` |
+| `dark` | the dark color of a tint of two colors | none |
+| `blend` | `normal`, `additive`, `multiply` or `screen` | `normal` |
+| `visible` | a truth | `true` |
+
+## Skins and attachments
+
+A skin block begins with `skin`, its name and its keys, and ends with `end`. The key `bones` names the bones of the
+skin, and the keys `ik`, `transform`, `path` and `physics` name the constraints of the skin. Each takes the words after
+it up to the next key.
+
+A skin block holds its attachments. An attachment is `attachment <slot chain>.<name> <type>` and the keys of the type.
+The statements of its body follow it on their own lines. An attachment with a body ends with `end`.
+
+| Type | Keys | Body |
+|---|---|---|
+| `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color` | shapes |
+| `boundingbox` | `color` | `vertices` |
+| `point` | `x`, `y`, `rotation`, `color` | none |
+| `clipping` | `end`, `color` | `vertices` |
+
+`path` names the image of a region: a group of the SVG file, or a PNG file. A region with no `path` has its own name
+for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip stops.
+
+`vertices` and its numbers give x and y of each point. More lines of `vertices` add more points.
+
+A shape draws with its color, `color <rrggbbaa>`, and fills. With `stroke <width>`, a shape draws its edge with a
+round pen of that width.
+
+| Shape | Meaning |
+|---|---|
+| `line x0 y0 x1 y1` | a straight line |
+| `quad x0 y0 cx cy x1 y1` | a quadratic curve |
+| `cubic x0 y0 cx0 cy0 cx1 cy1 x1 y1` | a cubic curve |
+| `dot x y` | a dot as wide as the pen |
+| `rect x y width height` | a rectangle |
+| `circle x y radius` | a circle |
+| `ellipse x y across down` | an ellipse |
+| `path "<data>"` | the path data of SVG |
+
+## Constraints
+
+A constraint is `ik`, `transform`, `path` or `physics`, its chain, and its keys. Each kind takes `order`, the place of
+the constraint in the order of the pose, and `skin`, a truth. `bones` takes the words after it up to the next key.
+
+| Kind | Keys |
+|---|---|
+| `ik` | `bones` (1 or 2), `target`, `mix`, `softness`, `bendPositive`, `compress`, `stretch`, `uniform` |
+| `transform` | `bones`, `target`, `rotation`, `x`, `y`, `scaleX`, `scaleY`, `shearY`, `mixRotate`, `mixX`, `mixY`, `mixScaleX`, `mixScaleY`, `mixShearY`, `local`, `relative` |
+| `path` | `bones`, `target` (a `slot`), `positionMode`, `spacingMode`, `rotateMode`, `rotation`, `position`, `spacing`, `mixRotate`, `mixX`, `mixY` |
+| `physics` | `bone`, `x`, `y`, `rotate`, `scaleX`, `shearX`, `limit`, `fps`, `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix`, and the same seven with `Global` after them |
+
+`positionMode` is `fixed` or `percent`. `spacingMode` is `length`, `fixed`, `percent` or `proportional`. `rotateMode` is
+`tangent`, `chain` or `chainScale`. A value that a constraint leaves out takes the value that Spine gives it.
+
+## Events
+
+`event <name>` at the top, and the keys `int`, `float`, `string`, `audio`, `volume` and `balance`, declares an event.
+
+## Animations
+
+An animation block begins with `animation` and its name, and ends with `end`. A `time` statement gives the time in
+seconds of the keys after it. A time comes after the time before it.
+
+`time <seconds> curve <curve>` gives the curve from each key at that time to the next key of its timeline. The curve
+is `linear`, `stepped`, or `bezier cx1 cy1 cx2 cy2`. The four numbers of a bezier go from 0 to 1 across the time and
+the value of the step. A time with no curve is linear.
+
+A key is a chain: the name of a bone, a `slot` or a constraint, a dot, the timeline, and the values in brackets. The
+values of a bone go from its setup pose, as Spine gives them. A turn, a place and a shear add to the setup pose, and a
+scale multiplies it. A timeline holds the setup pose before its first key.
+
+| Of | Timeline | Values |
+|---|---|---|
+| a bone | `rotate` | `deg` or `rad` and the turn |
+| a bone | `translate`, `scale`, `shear` | x and y; `px` before the place, and `deg` before the shear |
+| a bone | `translatex`, `translatey`, `scalex`, `scaley`, `shearx`, `sheary` | one value |
+| a bone | `inherit` | a word of `inherit` |
+| a `slot` | `attachment` | the name of an attachment, or none |
+| a `slot` | `rgba`, `rgb`, `alpha` | a color, a color of 6 digits, or a number from 0 to 1 |
+| a `slot` | `rgba2`, `rgb2` | a color and a dark color |
+| a `slot` | `draworder` | the places that the `slot` moves in the draw order |
+| an `ik` | `mix` | mix, softness, bendPositive, compress and stretch |
+| a `transform` | `mix` | mixRotate, mixX, mixY, mixScaleX, mixScaleY and mixShearY |
+| a `path` | `position`, `spacing` | one value |
+| a `path` | `mix` | mixRotate, mixX and mixY |
+| a `physics` | `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix` | one value |
+| a `physics` | `reset` | none |
+
+`event <name>` in an animation is a key of the event at that time. It takes the keys `int`, `float`, `string`, `volume`
+and `balance`, and each key that it leaves out takes the value of the event.
+
+## Tags
+
+`tag <name> from <frame> to <frame> direction <direction>` names frames of a sheet drawn frame by frame, as Aseprite
+names them. The direction is `forward`, `reverse` or `pingpong`.
+
+## The answers
+
+| Answer | Reason |
+|---|---|
+| `REDDO2D_READ` | the file reads whole |
+| `REDDO2D_NO_CELL` | the pool has no cell for the sort |
+| `REDDO2D_TOO_LARGE` | the file passes 64 MiB |
+| `REDDO2D_NOT_TEXT` | the file holds a 0 byte |
+| `REDDO2D_NO_HEAD` | a statement comes before `skeleton`, a key before `time`, or a shape before its attachment |
+| `REDDO2D_UNKNOWN` | a statement, a key, a word or a timeline has no meaning here |
+| `REDDO2D_WORD_COUNT` | a statement or a key has too many or too few words |
+| `REDDO2D_NUMBER` | a word is not a number, a truth or a color |
+| `REDDO2D_RANGE` | a number is past its range, or a time comes before the time before it |
+| `REDDO2D_TEXT_LONG` | a line, a name or a chain passes its bound |
+| `REDDO2D_TWICE` | a name, or an attachment of a `slot` in a skin, comes twice |
+| `REDDO2D_NAME_UNKNOWN` | a chain or a name names nothing, or a bone comes before its parent |
+| `REDDO2D_BLOCK` | a block stays open, or `end` comes at the top |
+| `REDDO2D_TABLE_FULL` | the records of a table pass its bound |

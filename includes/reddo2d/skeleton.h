@@ -1,0 +1,445 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton.h: the read of a `.skeleton` file, the grammar of the art of reddo2d (skeleton_format.md). The words are the
+// words of the Spine JSON format, and a dot chain is the hierarchy. The parent of a bone is the bone of the longest
+// front of its chain. A category of a font program finds its parent in the same way.
+//
+// A first pass counts the records of the text. The caller takes one cell at the bytes of those counts, and the lay of
+// the cell gives each table its place. The read fills the tables in two walks of the lines. The first walk takes the
+// statements that declare a name, then the read sorts the names once. The second walk takes the keys of the
+// animations, whose chains name the things of the first walk.
+//
+// Each record holds its values in a row of doubles, with a bit of `given` for each value that the file gives. A value
+// that a bone does not give comes from its parent. A value that a root bone or another record does not give takes the
+// value of Spine (skeleton.c, skeleton_words.c, skeleton_statement.c, skeleton_attachment.c, skeleton_resolve.c,
+// skeleton_animation.c)
+#ifndef REDDO2D_SKELETON_H
+#define REDDO2D_SKELETON_H
+#include "../platform/platform.h"
+#include "chain.h"
+#include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
+
+typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
+
+// The kind of a name of the table of names, in the top byte of its place, and the place of its record below that
+#define REDDO2D_SKELETON_BONE 1u
+#define REDDO2D_SKELETON_SLOT 2u
+#define REDDO2D_SKELETON_CONSTRAINT 3u
+#define REDDO2D_SKELETON_EVENT 4u
+#define REDDO2D_SKELETON_SKIN 5u
+#define REDDO2D_SKELETON_ANIMATION 6u
+#define REDDO2D_SKELETON_PLACE(kind_, index_) (((kind_) << 24u) | (index_))
+#define REDDO2D_SKELETON_KIND(place_) ((place_) >> 24u)
+#define REDDO2D_SKELETON_INDEX(place_) ((place_) & 0xffffffu)
+
+// The values of a bone. `inherit` is a code of REDDO2D_INHERIT_*, and `color` is 0xRRGGBBAA
+#define REDDO2D_BONE_X 0u
+#define REDDO2D_BONE_Y 1u
+#define REDDO2D_BONE_ROTATION 2u
+#define REDDO2D_BONE_SCALE_X 3u
+#define REDDO2D_BONE_SCALE_Y 4u
+#define REDDO2D_BONE_SHEAR_X 5u
+#define REDDO2D_BONE_SHEAR_Y 6u
+#define REDDO2D_BONE_LENGTH 7u
+#define REDDO2D_BONE_INHERIT 8u
+#define REDDO2D_BONE_SKIN 9u
+#define REDDO2D_BONE_COLOR 10u
+#define REDDO2D_BONE_VISIBLE 11u
+#define REDDO2D_BONE_VALUES 12u
+
+// the codes of `inherit`, in the order of their words in skeleton_format.md
+#define REDDO2D_INHERIT_NORMAL 0u
+#define REDDO2D_INHERIT_ONLY_TRANSLATION 1u
+#define REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION 2u
+#define REDDO2D_INHERIT_NO_SCALE 3u
+#define REDDO2D_INHERIT_NO_SCALE_OR_REFLECTION 4u
+
+// The values of a `slot`. `color` is 0xRRGGBBAA, `dark` is 0xRRGGBB, and `blend` is a code of REDDO2D_BLEND_*
+#define REDDO2D_SLOT_COLOR 0u
+#define REDDO2D_SLOT_DARK 1u
+#define REDDO2D_SLOT_BLEND 2u
+#define REDDO2D_SLOT_VISIBLE 3u
+#define REDDO2D_SLOT_VALUES 4u
+
+#define REDDO2D_BLEND_NORMAL 0u
+#define REDDO2D_BLEND_ADDITIVE 1u
+#define REDDO2D_BLEND_MULTIPLY 2u
+#define REDDO2D_BLEND_SCREEN 3u
+
+// The kinds of a constraint. Each kind holds `order` and `skin` first
+#define REDDO2D_CONSTRAINT_IK 0u
+#define REDDO2D_CONSTRAINT_TRANSFORM 1u
+#define REDDO2D_CONSTRAINT_PATH 2u
+#define REDDO2D_CONSTRAINT_PHYSICS 3u
+#define REDDO2D_CONSTRAINT_ORDER 0u
+#define REDDO2D_CONSTRAINT_SKIN 1u
+
+// the values of an `ik`
+#define REDDO2D_IK_MIX 2u
+#define REDDO2D_IK_SOFTNESS 3u
+#define REDDO2D_IK_BEND_POSITIVE 4u
+#define REDDO2D_IK_COMPRESS 5u
+#define REDDO2D_IK_STRETCH 6u
+#define REDDO2D_IK_UNIFORM 7u
+
+// the values of a `transform`
+#define REDDO2D_TRANSFORM_ROTATION 2u
+#define REDDO2D_TRANSFORM_X 3u
+#define REDDO2D_TRANSFORM_Y 4u
+#define REDDO2D_TRANSFORM_SCALE_X 5u
+#define REDDO2D_TRANSFORM_SCALE_Y 6u
+#define REDDO2D_TRANSFORM_SHEAR_Y 7u
+#define REDDO2D_TRANSFORM_MIX_ROTATE 8u
+#define REDDO2D_TRANSFORM_MIX_X 9u
+#define REDDO2D_TRANSFORM_MIX_Y 10u
+#define REDDO2D_TRANSFORM_MIX_SCALE_X 11u
+#define REDDO2D_TRANSFORM_MIX_SCALE_Y 12u
+#define REDDO2D_TRANSFORM_MIX_SHEAR_Y 13u
+#define REDDO2D_TRANSFORM_LOCAL 14u
+#define REDDO2D_TRANSFORM_RELATIVE 15u
+
+// The values of a `path`. The modes are codes in the order of their words in skeleton_format.md
+#define REDDO2D_PATH_POSITION_MODE 2u
+#define REDDO2D_PATH_SPACING_MODE 3u
+#define REDDO2D_PATH_ROTATE_MODE 4u
+#define REDDO2D_PATH_ROTATION 5u
+#define REDDO2D_PATH_POSITION 6u
+#define REDDO2D_PATH_SPACING 7u
+#define REDDO2D_PATH_MIX_ROTATE 8u
+#define REDDO2D_PATH_MIX_X 9u
+#define REDDO2D_PATH_MIX_Y 10u
+
+// The values of a `physics`. The seven values from REDDO2D_PHYSICS_INERTIA_GLOBAL are whether each of the seven from
+// REDDO2D_PHYSICS_INERTIA takes the value of the whole skeleton
+#define REDDO2D_PHYSICS_X 2u
+#define REDDO2D_PHYSICS_Y 3u
+#define REDDO2D_PHYSICS_ROTATE 4u
+#define REDDO2D_PHYSICS_SCALE_X 5u
+#define REDDO2D_PHYSICS_SHEAR_X 6u
+#define REDDO2D_PHYSICS_LIMIT 7u
+#define REDDO2D_PHYSICS_FPS 8u
+#define REDDO2D_PHYSICS_INERTIA 9u
+#define REDDO2D_PHYSICS_STRENGTH 10u
+#define REDDO2D_PHYSICS_DAMPING 11u
+#define REDDO2D_PHYSICS_MASS 12u
+#define REDDO2D_PHYSICS_WIND 13u
+#define REDDO2D_PHYSICS_GRAVITY 14u
+#define REDDO2D_PHYSICS_MIX 15u
+#define REDDO2D_PHYSICS_INERTIA_GLOBAL 16u
+#define REDDO2D_CONSTRAINT_VALUES 23u
+
+// The types of an attachment, and its values. `color` is 0xRRGGBBAA
+#define REDDO2D_ATTACHMENT_REGION 0u
+#define REDDO2D_ATTACHMENT_BOUNDINGBOX 1u
+#define REDDO2D_ATTACHMENT_POINT 2u
+#define REDDO2D_ATTACHMENT_CLIPPING 3u
+#define REDDO2D_ATTACHMENT_X 0u
+#define REDDO2D_ATTACHMENT_Y 1u
+#define REDDO2D_ATTACHMENT_ROTATION 2u
+#define REDDO2D_ATTACHMENT_SCALE_X 3u
+#define REDDO2D_ATTACHMENT_SCALE_Y 4u
+#define REDDO2D_ATTACHMENT_WIDTH 5u
+#define REDDO2D_ATTACHMENT_HEIGHT 6u
+#define REDDO2D_ATTACHMENT_COLOR 7u
+#define REDDO2D_ATTACHMENT_VALUES 8u
+
+// The kinds of a shape, and the numbers that each takes, in the order of their words in skeleton_format.md
+#define REDDO2D_SHAPE_LINE 0u
+#define REDDO2D_SHAPE_QUAD 1u
+#define REDDO2D_SHAPE_CUBIC 2u
+#define REDDO2D_SHAPE_DOT 3u
+#define REDDO2D_SHAPE_RECT 4u
+#define REDDO2D_SHAPE_CIRCLE 5u
+#define REDDO2D_SHAPE_ELLIPSE 6u
+#define REDDO2D_SHAPE_PATH 7u
+#define REDDO2D_SHAPE_NUMBERS 8u
+
+// The timelines of a key. The values of a key are at most REDDO2D_KEY_VALUES
+#define REDDO2D_TIMELINE_ROTATE 0u
+#define REDDO2D_TIMELINE_TRANSLATE 1u
+#define REDDO2D_TIMELINE_TRANSLATE_X 2u
+#define REDDO2D_TIMELINE_TRANSLATE_Y 3u
+#define REDDO2D_TIMELINE_SCALE 4u
+#define REDDO2D_TIMELINE_SCALE_X 5u
+#define REDDO2D_TIMELINE_SCALE_Y 6u
+#define REDDO2D_TIMELINE_SHEAR 7u
+#define REDDO2D_TIMELINE_SHEAR_X 8u
+#define REDDO2D_TIMELINE_SHEAR_Y 9u
+#define REDDO2D_TIMELINE_INHERIT 10u
+#define REDDO2D_TIMELINE_ATTACHMENT 11u
+#define REDDO2D_TIMELINE_RGBA 12u
+#define REDDO2D_TIMELINE_RGB 13u
+#define REDDO2D_TIMELINE_ALPHA 14u
+#define REDDO2D_TIMELINE_RGBA2 15u
+#define REDDO2D_TIMELINE_RGB2 16u
+#define REDDO2D_TIMELINE_DRAWORDER 17u
+#define REDDO2D_TIMELINE_MIX 18u
+#define REDDO2D_TIMELINE_POSITION 19u
+#define REDDO2D_TIMELINE_SPACING 20u
+#define REDDO2D_TIMELINE_INERTIA 21u
+#define REDDO2D_TIMELINE_STRENGTH 22u
+#define REDDO2D_TIMELINE_DAMPING 23u
+#define REDDO2D_TIMELINE_MASS 24u
+#define REDDO2D_TIMELINE_WIND 25u
+#define REDDO2D_TIMELINE_GRAVITY 26u
+#define REDDO2D_TIMELINE_RESET 27u
+#define REDDO2D_TIMELINE_EVENT 28u
+#define REDDO2D_KEY_VALUES 6u
+
+// the curves of a key
+#define REDDO2D_CURVE_LINEAR 0u
+#define REDDO2D_CURVE_STEPPED 1u
+#define REDDO2D_CURVE_BEZIER 2u
+
+// the directions of a tag
+#define REDDO2D_TAG_FORWARD 0u
+#define REDDO2D_TAG_REVERSE 1u
+#define REDDO2D_TAG_PINGPONG 2u
+
+// The values of an event, and of a key of an event. Then the texts of an event: its string and its audio. Each text
+// is a place in the text of the file, with its length after it
+#define REDDO2D_EVENT_INT 0u
+#define REDDO2D_EVENT_FLOAT 1u
+#define REDDO2D_EVENT_VOLUME 2u
+#define REDDO2D_EVENT_BALANCE 3u
+#define REDDO2D_EVENT_VALUES 4u
+#define REDDO2D_EVENT_STRING 0u
+#define REDDO2D_EVENT_AUDIO 1u
+
+// A bone: its chain, its icon, the place of its parent, REDDO2D_NONE for a root, its given values, and its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char icon[REDDO2D_CHAIN_BYTES];
+    unsigned int parent;
+    unsigned int given;
+    unsigned int line;
+    double value[REDDO2D_BONE_VALUES];
+} Reddo2dBone;
+
+// A `slot`: its chain, and the name of the attachment of the setup pose, empty for none. Then the place of its bone,
+// its given values, and its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char attachment[REDDO2D_CHAIN_BYTES];
+    unsigned int bone;
+    unsigned int given;
+    unsigned int line;
+    double value[REDDO2D_SLOT_VALUES];
+} Reddo2dSlot;
+
+// A skin: its name, the places of the names that its keys give in the table of links, and its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int first_link;
+    unsigned int links;
+    unsigned int line;
+} Reddo2dSkin;
+
+// A constraint: its kind, its chain, and the chain of its target with the place of the target. Then its bones in the
+// table of links, its given values, and its line
+typedef struct
+{
+    unsigned int kind;
+    char name[REDDO2D_CHAIN_BYTES];
+    char target_name[REDDO2D_CHAIN_BYTES];
+    unsigned int target;
+    unsigned int first_link;
+    unsigned int links;
+    unsigned int given;
+    unsigned int line;
+    double value[REDDO2D_CONSTRAINT_VALUES];
+} Reddo2dConstraint;
+
+// An attachment: its type, its name in the `slot`, the image that `path` names, or for a clip the `slot` where it
+// ends. Then the places of its `slot` and its skin, its shapes, and its x and y in the table of numbers. Last come its
+// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name
+typedef struct
+{
+    unsigned int type;
+    char name[REDDO2D_CHAIN_BYTES];
+    char path[REDDO2D_CHAIN_BYTES];
+    unsigned int slot;
+    unsigned int skin;
+    unsigned int end_slot;
+    unsigned int first_shape;
+    unsigned int shapes;
+    unsigned int first_number;
+    unsigned int numbers;
+    unsigned int given;
+    unsigned int line;
+    double value[REDDO2D_ATTACHMENT_VALUES];
+} Reddo2dAttachment;
+
+// A shape: its kind, its numbers, its color 0xRRGGBBAA, and the width of its pen, 0 for a fill. A `path` holds the
+// place and the length of its data in the text of the file. Last comes its line
+typedef struct
+{
+    unsigned int kind;
+    float number[REDDO2D_SHAPE_NUMBERS];
+    unsigned int color;
+    float stroke;
+    unsigned int data;
+    unsigned int data_length;
+    unsigned int line;
+} Reddo2dShape;
+
+// An event: its name, its values, its texts, and its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    double value[REDDO2D_EVENT_VALUES];
+    unsigned int text[4];
+    unsigned int line;
+} Reddo2dEvent;
+
+// An animation: its name, its keys in the table of keys, the time of its last key, and its line. Then the bytes of its
+// block in the text, from the line after its head to its `end`
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int first_key;
+    unsigned int keys;
+    double duration;
+    unsigned int line;
+    unsigned int from;
+    unsigned int to;
+} Reddo2dAnimation;
+
+// A key. It holds the place of its bone, `slot`, constraint or event in the table of names, and its timeline. Then come
+// its time, its curve, the four numbers of a bezier, its values, and its line. `name` is the attachment of an
+// attachment key.
+//
+// For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
+// of its string, 0 for none
+typedef struct
+{
+    unsigned int target;
+    unsigned int timeline;
+    double time;
+    unsigned int curve;
+    float bezier[4];
+    double value[REDDO2D_KEY_VALUES];
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int given;
+    unsigned int text[2];
+    unsigned int line;
+} Reddo2dKey;
+
+// a tag of frames: its name, its first and last frame, and its direction
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int from;
+    unsigned int to;
+    unsigned int direction;
+    unsigned int line;
+} Reddo2dTag;
+
+// The counts of the records of a text, which the first pass gives. Each is the room of its table, at or above the count
+// that the read fills. `names` is the room of the table of names
+typedef struct
+{
+    unsigned int bones;
+    unsigned int slots;
+    unsigned int skins;
+    unsigned int constraints;
+    unsigned int attachments;
+    unsigned int shapes;
+    unsigned int numbers;
+    unsigned int links;
+    unsigned int events;
+    unsigned int animations;
+    unsigned int keys;
+    unsigned int tags;
+    unsigned int names;
+} Reddo2dSkeletonCounts;
+
+// A skeleton as the read gives it. It holds its name and its head, and the text of the file, whose bytes `path` data
+// and event strings borrow. Then come its tables, each with its count, at the room of `room`. The names are in the
+// order of their bytes, and the attachments are in the order of skin, `slot` and name
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char images[REDDO2D_CHAIN_BYTES];
+    char audio[REDDO2D_CHAIN_BYTES];
+    double x;
+    double y;
+    double width;
+    double height;
+    double fps;
+    double reference_scale;
+    const char *text;
+    Reddo2dSkeletonCounts room;
+    Reddo2dSkeletonCounts count;
+    Reddo2dBone *bones;
+    Reddo2dSlot *slots;
+    Reddo2dSkin *skins;
+    Reddo2dConstraint *constraints;
+    Reddo2dAttachment *attachments;
+    Reddo2dShape *shapes;
+    float *numbers;
+    unsigned int *links;
+    Reddo2dEvent *events;
+    Reddo2dAnimation *animations;
+    Reddo2dKey *keys;
+    Reddo2dTag *tags;
+    Reddo2dNameKey *names;
+} Reddo2dSkeleton;
+
+// The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,
+// REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for a text or a count past its bound
+unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args);
+// The bytes of a cell that holds each table of `counts`, each at the alignment of a double
+unsigned long long reddo2d_skeleton_bytes(const Reddo2dSkeletonCfg *args);
+// The tables of `skeleton` laid in the cell at `cell` of the bytes of `counts`, each at the room of `counts`
+void reddo2d_skeleton_laid(const Reddo2dSkeletonCfg *args);
+// The `length` bytes at `text` read into `skeleton`, which the lay gave its tables. The sorts take cells from `owner`,
+// and the read gives each back. The answer is REDDO2D_READ, or a refusal of skeleton_format.md at the line in
+// `line_out`. The line is 0 for a refusal that names no line. A refusal leaves the counts of the tables at 0
+unsigned int reddo2d_skeleton_read(const Reddo2dSkeletonCfg *args);
+// The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it
+unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
+// The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
+// REDDO2D_NONE where none has it
+unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args);
+
+struct Reddo2dSkeletonCfg
+{
+    const char *text;
+    unsigned int length;
+    Reddo2dSkeletonCounts *counts_out;
+    const Reddo2dSkeletonCounts *counts;
+    void *cell;
+    Reddo2dSkeleton *skeleton;
+    const Reddo2dSkeleton *skeleton_read;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    const char *name;
+    unsigned int skin;
+    unsigned int slot;
+};
+
+typedef struct
+{
+    unsigned int (*counted)(const Reddo2dSkeletonCfg *args);
+    unsigned long long (*bytes)(const Reddo2dSkeletonCfg *args);
+    void (*laid)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*read)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*found)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
+} Reddo2dSkeletonNs;
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment);
+EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
+    .counted = reddo2d_skeleton_counted,
+    .bytes = reddo2d_skeleton_bytes,
+    .laid = reddo2d_skeleton_laid,
+    .read = reddo2d_skeleton_read,
+    .found = reddo2d_skeleton_found,
+    .attachment = reddo2d_skeleton_attachment,
+};
+
+#endif

@@ -1,0 +1,281 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// pose_animation.c: the keys of an animation put on a pose at one time. The keys of a timeline lie together in the
+// order of their time, as the read sorts them. A binary search finds the last key at or before the time. The value
+// goes from that key to the next through the curve of the key, as the timelines of Spine give it. A bone takes its
+// values from its setup pose: a turn, a place and a shear add to it, and a scale multiplies it
+#include "pose_internal.h"
+
+// the keys of one timeline: the first, and the place after the last
+typedef struct
+{
+    const Reddo2dKey *keys;
+    unsigned int first;
+    unsigned int end;
+} PoseTimeline;
+
+// The last key of the timeline at or before `time`, by a binary search, REDDO2D_NONE where the first comes after it
+static unsigned int pose_key_found(const PoseTimeline *timeline, double time)
+{
+    unsigned int low = timeline->first;
+    unsigned int high = timeline->end;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int after = timeline->keys[middle].time > time;
+        low = after ? low : (middle + 1u);
+        high = after ? middle : high;
+    }
+    return (low == timeline->first) ? REDDO2D_NONE : (low - 1u);
+}
+
+// The share of the way from the key `at` to the next key at `time`, through the curve of the key. A last key holds
+// its own value, and the share is 0
+static float pose_share(const PoseTimeline *timeline, unsigned int at, double time)
+{
+    if ((at + 1u) >= timeline->end)
+    {
+        return 0.0f;
+    }
+    const Reddo2dKey *const key = &timeline->keys[at];
+    // the time of a step lies inside the range of a float
+    const float percent = (float)((time - key->time) / (timeline->keys[at + 1u].time - key->time));
+    return EMBED_CALL(reddo2d_pose.curved, Reddo2dPoseCfg, .key_read = key, .percent = percent);
+}
+
+// the value `value` of the key `at` and of the next at the share `share`
+static float pose_between(const PoseTimeline *timeline, unsigned int at, unsigned int value, float share)
+{
+    const float from = (float)timeline->keys[at].value[value];
+    return (share == 0.0f) ? from : (from + (((float)timeline->keys[at + 1u].value[value] - from) * share));
+}
+
+// The color of the value `value` of the key `at` and of the next at the share `share`, as `count` channels
+static void pose_color_between(const PoseTimeline *timeline, unsigned int at, unsigned int value, float share,
+                               unsigned int count, float *channels)
+{
+    // a color is 32 bits, which the read holds, and a dark color sits in the low 24
+    const unsigned int shift = (count == 3u) ? 8u : 0u;
+    const unsigned int from = (unsigned int)timeline->keys[at].value[value] << shift;
+    const unsigned int to = (share == 0.0f) ? from : ((unsigned int)timeline->keys[at + 1u].value[value] << shift);
+    for (unsigned int channel = 0u; channel < count; channel += 1u)
+    {
+        const float one = (float)((from >> (24u - (8u * channel))) & 0xffu) / 255.0f;
+        const float other = (float)((to >> (24u - (8u * channel))) & 0xffu) / 255.0f;
+        channels[channel] = one + ((other - one) * share);
+    }
+}
+
+// the key `at` of a timeline of a bone put on its bone at the share `share`
+static void pose_bone_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsigned int at, float share)
+{
+    const Reddo2dKey *const key = &timeline->keys[at];
+    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    Reddo2dPoseValues *const bone = &pose->bones[index].local;
+    const double *const setup = pose->skeleton->bones[index].value;
+    const float first = pose_between(timeline, at, 0u, share);
+    const float second = pose_between(timeline, at, 1u, share);
+    const unsigned int line = key->timeline;
+    const int both =
+        (line == REDDO2D_TIMELINE_TRANSLATE) || (line == REDDO2D_TIMELINE_SCALE) || (line == REDDO2D_TIMELINE_SHEAR);
+    // the second value of a pair, or the one value of a timeline of y
+    const float y_value = both ? second : first;
+    switch (line)
+    {
+    case REDDO2D_TIMELINE_ROTATE:
+        bone->rotation = (float)setup[REDDO2D_BONE_ROTATION] + first;
+        break;
+    case REDDO2D_TIMELINE_TRANSLATE:
+    case REDDO2D_TIMELINE_TRANSLATE_X:
+    case REDDO2D_TIMELINE_TRANSLATE_Y:
+        bone->x = (line != REDDO2D_TIMELINE_TRANSLATE_Y) ? ((float)setup[REDDO2D_BONE_X] + first) : bone->x;
+        bone->y = (line != REDDO2D_TIMELINE_TRANSLATE_X) ? ((float)setup[REDDO2D_BONE_Y] + y_value) : bone->y;
+        break;
+    case REDDO2D_TIMELINE_SCALE:
+    case REDDO2D_TIMELINE_SCALE_X:
+    case REDDO2D_TIMELINE_SCALE_Y:
+        bone->scale_x =
+            (line != REDDO2D_TIMELINE_SCALE_Y) ? ((float)setup[REDDO2D_BONE_SCALE_X] * first) : bone->scale_x;
+        bone->scale_y =
+            (line != REDDO2D_TIMELINE_SCALE_X) ? ((float)setup[REDDO2D_BONE_SCALE_Y] * y_value) : bone->scale_y;
+        break;
+    case REDDO2D_TIMELINE_SHEAR:
+    case REDDO2D_TIMELINE_SHEAR_X:
+    case REDDO2D_TIMELINE_SHEAR_Y:
+        bone->shear_x =
+            (line != REDDO2D_TIMELINE_SHEAR_Y) ? ((float)setup[REDDO2D_BONE_SHEAR_X] + first) : bone->shear_x;
+        bone->shear_y =
+            (line != REDDO2D_TIMELINE_SHEAR_X) ? ((float)setup[REDDO2D_BONE_SHEAR_Y] + y_value) : bone->shear_y;
+        break;
+    default:
+        // an inherit is a code below 5, and goes in steps
+        bone->inherit = (unsigned int)key->value[0];
+        break;
+    }
+}
+
+// the key `at` of a timeline of a `slot` put on its `slot` at the share `share`
+static void pose_slot_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsigned int at, float share)
+{
+    const Reddo2dKey *const key = &timeline->keys[at];
+    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    Reddo2dPoseSlot *const slot = &pose->slots[index];
+    switch (key->timeline)
+    {
+    case REDDO2D_TIMELINE_ATTACHMENT:
+        slot->attachment = pose_attachment_found(pose, index, key->name);
+        break;
+    case REDDO2D_TIMELINE_RGBA:
+    case REDDO2D_TIMELINE_RGBA2:
+        pose_color_between(timeline, at, 0u, share, 4u, slot->color);
+        break;
+    case REDDO2D_TIMELINE_ALPHA:
+        slot->color[3] = pose_between(timeline, at, 0u, share);
+        break;
+    default:
+        pose_color_between(timeline, at, 0u, share, 3u, slot->color);
+        break;
+    }
+    if ((key->timeline == REDDO2D_TIMELINE_RGBA2) || (key->timeline == REDDO2D_TIMELINE_RGB2))
+    {
+        pose_color_between(timeline, at, 1u, share, 3u, slot->dark);
+        slot->has_dark = 1u;
+    }
+}
+
+// the key `at` of a timeline of a constraint put on its values at the share `share`
+static void pose_constraint_put(Reddo2dPose *pose, const PoseTimeline *timeline, unsigned int at, float share)
+{
+    const Reddo2dKey *const key = &timeline->keys[at];
+    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    const unsigned int kind = pose->skeleton->constraints[index].kind;
+    float *const values = pose->constraint[index];
+    static const unsigned int first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
+                                         REDDO2D_PHYSICS_MIX};
+    static const unsigned int count[] = {5u, 6u, 3u, 1u};
+    if (key->timeline == REDDO2D_TIMELINE_MIX)
+    {
+        for (unsigned int value = 0u; value < count[kind]; value += 1u)
+        {
+            // the bend, the compress and the stretch of an ik go in steps
+            const int stepped = (kind == REDDO2D_CONSTRAINT_IK) && (value >= 2u);
+            values[first[kind] + value] = stepped ? (float)key->value[value] : pose_between(timeline, at, value, share);
+        }
+        return;
+    }
+    const unsigned int place = (key->timeline == REDDO2D_TIMELINE_POSITION) ? REDDO2D_PATH_POSITION
+                               : (key->timeline == REDDO2D_TIMELINE_SPACING)
+                                   ? REDDO2D_PATH_SPACING
+                                   : (REDDO2D_PHYSICS_INERTIA + (key->timeline - REDDO2D_TIMELINE_INERTIA));
+    values[place] = (key->timeline == REDDO2D_TIMELINE_RESET) ? values[place] : pose_between(timeline, at, 0u, share);
+}
+
+// The draw order at the keys of one time, from `first` to `end`, as DrawOrderTimeline of Spine gives it. Each key
+// moves its `slot` by its places, and the `slot` records that no key moves fill the places left, in their order
+static void pose_order_put(Reddo2dPose *pose, const Reddo2dKey *keys, unsigned int first, unsigned int end)
+{
+    const unsigned int slots = pose->skeleton->count.slots;
+    unsigned int order[REDDO2D_SLOTS];
+    unsigned int unmoved[REDDO2D_SLOTS];
+    unsigned int unmoved_count = 0u;
+    unsigned int original = 0u;
+    for (unsigned int at = 0u; at < slots; at += 1u)
+    {
+        order[at] = REDDO2D_NONE;
+    }
+    for (unsigned int at = first; at < end; at += 1u)
+    {
+        const unsigned int slot = REDDO2D_SKELETON_INDEX(keys[at].target);
+        while (original < slot)
+        {
+            unmoved[unmoved_count] = original;
+            unmoved_count += 1u;
+            original += 1u;
+        }
+        // a place in the draw order is a whole number far inside 32 bits
+        const long long place = (long long)original + (long long)keys[at].value[0];
+        if ((place >= 0) && (place < (long long)slots) && (order[place] == REDDO2D_NONE))
+        {
+            order[place] = original;
+            original += 1u;
+        }
+    }
+    while (original < slots)
+    {
+        unmoved[unmoved_count] = original;
+        unmoved_count += 1u;
+        original += 1u;
+    }
+    for (unsigned int at = slots; at > 0u; at -= 1u)
+    {
+        if ((order[at - 1u] == REDDO2D_NONE) && (unmoved_count > 0u))
+        {
+            unmoved_count -= 1u;
+            order[at - 1u] = unmoved[unmoved_count];
+        }
+    }
+    for (unsigned int at = 0u; at < slots; at += 1u)
+    {
+        pose->order[at] = order[at];
+    }
+}
+
+// The keys of the draw order from `first` to `end`, which go by time: the keys of the last time at or before `time`
+// put on the pose
+static void pose_orders_put(Reddo2dPose *pose, const Reddo2dKey *keys, unsigned int first, unsigned int end,
+                            double time)
+{
+    const PoseTimeline timeline = {.keys = keys, .first = first, .end = end};
+    const unsigned int last = pose_key_found(&timeline, time);
+    if (last == REDDO2D_NONE)
+    {
+        return;
+    }
+    unsigned int from = last;
+    while ((from > first) && (keys[from - 1u].time == keys[last].time))
+    {
+        from -= 1u;
+    }
+    pose_order_put(pose, keys, from, last + 1u);
+}
+
+void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
+{
+    Reddo2dPose *const pose = args->pose;
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    const Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
+    unsigned int at = 0u;
+    while (at < animation->keys)
+    {
+        const unsigned int line = keys[at].timeline;
+        const int whole = (line == REDDO2D_TIMELINE_DRAWORDER) || (line == REDDO2D_TIMELINE_EVENT);
+        unsigned int end = at + 1u;
+        while ((end < animation->keys) && (keys[end].timeline == line) &&
+               (whole || (keys[end].target == keys[at].target)))
+        {
+            end += 1u;
+        }
+        const PoseTimeline timeline = {.keys = keys, .first = at, .end = end};
+        const unsigned int key = whole ? REDDO2D_NONE : pose_key_found(&timeline, args->time);
+        const float share = (key == REDDO2D_NONE) ? 0.0f : pose_share(&timeline, key, args->time);
+        const unsigned int kind = REDDO2D_SKELETON_KIND(keys[at].target);
+        if (line == REDDO2D_TIMELINE_DRAWORDER)
+        {
+            pose_orders_put(pose, keys, at, end, args->time);
+        }
+        else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_BONE))
+        {
+            pose_bone_put(pose, &timeline, key, share);
+        }
+        else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_SLOT))
+        {
+            pose_slot_put(pose, &timeline, key, share);
+        }
+        else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_CONSTRAINT))
+        {
+            pose_constraint_put(pose, &timeline, key, share);
+        }
+        at = end;
+    }
+}

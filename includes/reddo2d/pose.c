@@ -1,0 +1,333 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// pose.c: the setup of a pose, its world, and the matrix of each bone. The matrix of a bone follows
+// Bone.updateWorldTransform of the runtimes of Spine, and its applied values follow Bone.updateAppliedTransform. The
+// skeleton is at a scale of 1. The world takes each matrix in the order of the bones, and a parent comes before its
+// child. Then each constraint applies, and each bone under a bone that it moved takes its matrix again
+#include "memoria_operor/memoria_operor.h"
+#include "pose_internal.h"
+
+// the least scale that the matrix of a bone divides by
+#define POSE_SMALL 0.0001f
+
+// the color of 0xRRGGBBAA as red, green, blue and alpha from 0 to 1, into `channels`, `count` of them
+static void pose_color(double packed, float *channels, unsigned int count)
+{
+    // a color is 32 bits, which the read holds, and a dark color sits in the low 24
+    const unsigned int bits = (unsigned int)packed << ((count == 3u) ? 8u : 0u);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        channels[at] = (float)((bits >> (24u - (8u * at))) & 0xffu) / 255.0f;
+    }
+}
+
+unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, const char *name)
+{
+    if (name[0] == '\0')
+    {
+        return REDDO2D_NONE;
+    }
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    unsigned int found = (pose->skin == REDDO2D_NONE)
+                             ? REDDO2D_NONE
+                             : EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                          .skin = pose->skin, .slot = slot, .name = name);
+    const unsigned int place =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    if ((found == REDDO2D_NONE) && (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_SKIN))
+    {
+        found = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                           .skin = REDDO2D_SKELETON_INDEX(place), .slot = slot, .name = name);
+    }
+    return found;
+}
+
+// a constraint and its `order`, for the sort of the setup
+typedef struct
+{
+    double order;
+    unsigned int constraint;
+} PoseOrder;
+
+// the order of two constraints: by `order`, then by their place in the file
+static int pose_order(const void *left, const void *right)
+{
+    const PoseOrder *const one = (const PoseOrder *)left;
+    const PoseOrder *const other = (const PoseOrder *)right;
+    if (one->order != other->order)
+    {
+        return (one->order < other->order) ? -1 : 1;
+    }
+    return (one->constraint < other->constraint) ? -1 : ((one->constraint > other->constraint) ? 1 : 0);
+}
+
+void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    Reddo2dPose *const pose = args->pose;
+    pose->skeleton = skeleton;
+    pose->skin = args->skin;
+    pose->x = args->x;
+    pose->y = args->y;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        const double *const value = skeleton->bones[at].value;
+        // the values of a bone are far inside the range of a float, and its inherit is a code below 5
+        pose->bones[at].local = (Reddo2dPoseValues){.x = (float)value[REDDO2D_BONE_X],
+                                                    .y = (float)value[REDDO2D_BONE_Y],
+                                                    .rotation = (float)value[REDDO2D_BONE_ROTATION],
+                                                    .scale_x = (float)value[REDDO2D_BONE_SCALE_X],
+                                                    .scale_y = (float)value[REDDO2D_BONE_SCALE_Y],
+                                                    .shear_x = (float)value[REDDO2D_BONE_SHEAR_X],
+                                                    .shear_y = (float)value[REDDO2D_BONE_SHEAR_Y],
+                                                    .inherit = (unsigned int)value[REDDO2D_BONE_INHERIT]};
+    }
+    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
+    {
+        const Reddo2dSlot *const slot = &skeleton->slots[at];
+        Reddo2dPoseSlot *const put = &pose->slots[at];
+        pose_color(slot->value[REDDO2D_SLOT_COLOR], put->color, 4u);
+        pose_color(slot->value[REDDO2D_SLOT_DARK], put->dark, 3u);
+        put->has_dark = ((slot->given & (1u << REDDO2D_SLOT_DARK)) != 0u) ? 1u : 0u;
+        put->attachment = pose_attachment_found(pose, at, slot->attachment);
+        pose->order[at] = at;
+    }
+    PoseOrder orders[REDDO2D_CONSTRAINTS];
+    PoseOrder spare[REDDO2D_CONSTRAINTS];
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        for (unsigned int value = 0u; value < REDDO2D_CONSTRAINT_VALUES; value += 1u)
+        {
+            // the values of a constraint are far inside the range of a float
+            pose->constraint[at][value] = (float)skeleton->constraints[at].value[value];
+        }
+        orders[at] = (PoseOrder){.order = skeleton->constraints[at].value[REDDO2D_CONSTRAINT_ORDER], .constraint = at};
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = sizeof(PoseOrder), .scratch = spare,
+                     .count = skeleton->count.constraints, .order = pose_order);
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        pose->constraints[at] = orders[at].constraint;
+    }
+}
+
+// The four numbers of the local matrix of a turn of x and a turn of y in degrees, each at its scale
+static PoseMatrix pose_local(float rotation_x, float rotation_y, float scale_x, float scale_y)
+{
+    return (PoseMatrix){.a = pose_cos(rotation_x) * scale_x,
+                        .b = pose_cos(rotation_y) * scale_y,
+                        .c = pose_sin(rotation_x) * scale_x,
+                        .d = pose_sin(rotation_y) * scale_y};
+}
+
+// The product of the matrix `left` and the matrix `right`, into the bone `bone`
+static void pose_product(Reddo2dPoseBone *bone, PoseMatrix left, PoseMatrix right)
+{
+    bone->a = (left.a * right.a) + (left.b * right.c);
+    bone->b = (left.a * right.b) + (left.b * right.d);
+    bone->c = (left.c * right.a) + (left.d * right.c);
+    bone->d = (left.c * right.b) + (left.d * right.d);
+}
+
+// The matrix of the parent `parent` with its scale taken out along the turn `rotation`, as a bone of the inherit
+// noScale or noScaleOrReflection reads it. A bone of noScale keeps the reflection of the parent
+static PoseMatrix pose_unscaled(PoseMatrix parent, float rotation, unsigned int inherit)
+{
+    const float cos = pose_cos(rotation);
+    const float sin = pose_sin(rotation);
+    float za = (parent.a * cos) + (parent.b * sin);
+    float zc = (parent.c * cos) + (parent.d * sin);
+    float scale = arith_hypot_f32(za, zc);
+    scale = (scale > 0.00001f) ? (1.0f / scale) : scale;
+    za *= scale;
+    zc *= scale;
+    scale = arith_hypot_f32(za, zc);
+    const int reflected = ((parent.a * parent.d) - (parent.b * parent.c)) < 0.0f;
+    scale = ((inherit == REDDO2D_INHERIT_NO_SCALE) && reflected) ? -scale : scale;
+    const float turn = (float)(ARITH_PI / 2.0) + arith_atan2_f32(zc, za);
+    return (PoseMatrix){.a = za, .b = arith_cos_f32(turn) * scale, .c = zc, .d = arith_sin_f32(turn) * scale};
+}
+
+void pose_bone_world(Reddo2dPose *pose, unsigned int bone_at)
+{
+    Reddo2dPoseBone *const bone = &pose->bones[bone_at];
+    const Reddo2dPoseValues *const value = &bone->applied;
+    const PoseMatrix parent = pose_parent(pose, bone_at);
+    const PoseMatrix local = pose_local(value->rotation + value->shear_x, value->rotation + 90.0f + value->shear_y,
+                                        value->scale_x, value->scale_y);
+    bone->world_x = (parent.a * value->x) + (parent.b * value->y) + parent.x;
+    bone->world_y = (parent.c * value->x) + (parent.d * value->y) + parent.y;
+    if ((pose->skeleton->bones[bone_at].parent == REDDO2D_NONE) || (value->inherit == REDDO2D_INHERIT_ONLY_TRANSLATION))
+    {
+        bone->a = local.a;
+        bone->b = local.b;
+        bone->c = local.c;
+        bone->d = local.d;
+    }
+    else if (value->inherit == REDDO2D_INHERIT_NORMAL)
+    {
+        pose_product(bone, parent, local);
+    }
+    else if (value->inherit == REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION)
+    {
+        PoseMatrix turned = parent;
+        float scale = (parent.a * parent.a) + (parent.c * parent.c);
+        float turn = 0.0f;
+        if (scale > POSE_SMALL)
+        {
+            scale = arith_abs_f32((parent.a * parent.d) - (parent.b * parent.c)) / scale;
+            turned.b = parent.c * scale;
+            turned.d = parent.a * scale;
+            turn = arith_atan2_f32(parent.c, parent.a) * POSE_DEGREES;
+        }
+        else
+        {
+            turned.a = 0.0f;
+            turned.c = 0.0f;
+            turn = 90.0f - (arith_atan2_f32(parent.d, parent.b) * POSE_DEGREES);
+        }
+        turned.b = -turned.b;
+        pose_product(bone, turned,
+                     pose_local(value->rotation + value->shear_x - turn,
+                                value->rotation + value->shear_y - turn + 90.0f, value->scale_x, value->scale_y));
+    }
+    else
+    {
+        pose_product(bone, pose_unscaled(parent, value->rotation, value->inherit),
+                     pose_local(value->shear_x, 90.0f + value->shear_y, value->scale_x, value->scale_y));
+    }
+}
+
+// The inverse of the parent `parent` as a bone of the values `value` reads it, as Bone.updateAppliedTransform takes
+// it. A bone of noRotationOrReflection changes the first row of the inverse alone, as the runtimes do
+static PoseMatrix pose_parent_inverse(PoseMatrix parent, const Reddo2dPoseValues *value)
+{
+    float whole = 1.0f / ((parent.a * parent.d) - (parent.b * parent.c));
+    PoseMatrix inverse = {.a = parent.d * whole, .b = parent.b * whole, .c = parent.c * whole, .d = parent.a * whole};
+    if (value->inherit == REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION)
+    {
+        const float scale = arith_abs_f32((parent.a * parent.d) - (parent.b * parent.c)) /
+                            ((parent.a * parent.a) + (parent.c * parent.c));
+        const float pb = -parent.c * scale;
+        const float pd = parent.a * scale;
+        whole = 1.0f / ((parent.a * pd) - (pb * parent.c));
+        inverse.a = pd * whole;
+        inverse.b = pb * whole;
+    }
+    else if ((value->inherit == REDDO2D_INHERIT_NO_SCALE) || (value->inherit == REDDO2D_INHERIT_NO_SCALE_OR_REFLECTION))
+    {
+        const PoseMatrix unscaled = pose_unscaled(parent, value->rotation, value->inherit);
+        whole = 1.0f / ((unscaled.a * unscaled.d) - (unscaled.b * unscaled.c));
+        inverse = (PoseMatrix){
+            .a = unscaled.d * whole, .b = unscaled.b * whole, .c = unscaled.c * whole, .d = unscaled.a * whole};
+    }
+    return inverse;
+}
+
+void pose_bone_applied(Reddo2dPose *pose, unsigned int bone_at)
+{
+    Reddo2dPoseBone *const bone = &pose->bones[bone_at];
+    Reddo2dPoseValues *const value = &bone->applied;
+    const PoseMatrix parent = pose_parent(pose, bone_at);
+    if (pose->skeleton->bones[bone_at].parent == REDDO2D_NONE)
+    {
+        value->x = bone->world_x - parent.x;
+        value->y = bone->world_y - parent.y;
+        value->rotation = arith_atan2_f32(bone->c, bone->a) * POSE_DEGREES;
+        value->scale_x = arith_hypot_f32(bone->a, bone->c);
+        value->scale_y = arith_hypot_f32(bone->b, bone->d);
+        value->shear_x = 0.0f;
+        value->shear_y =
+            arith_atan2_f32((bone->a * bone->b) + (bone->c * bone->d), (bone->a * bone->d) - (bone->b * bone->c)) *
+            POSE_DEGREES;
+        return;
+    }
+    const float whole = 1.0f / ((parent.a * parent.d) - (parent.b * parent.c));
+    const float across = bone->world_x - parent.x;
+    const float down = bone->world_y - parent.y;
+    value->x = ((across * parent.d) - (down * parent.b)) * whole;
+    value->y = ((down * parent.a) - (across * parent.c)) * whole;
+    PoseMatrix relative = {.a = bone->a, .b = bone->b, .c = bone->c, .d = bone->d};
+    if (value->inherit != REDDO2D_INHERIT_ONLY_TRANSLATION)
+    {
+        const PoseMatrix inverse = pose_parent_inverse(parent, value);
+        relative = (PoseMatrix){.a = (inverse.a * bone->a) - (inverse.b * bone->c),
+                                .b = (inverse.a * bone->b) - (inverse.b * bone->d),
+                                .c = (inverse.d * bone->c) - (inverse.c * bone->a),
+                                .d = (inverse.d * bone->d) - (inverse.c * bone->b)};
+    }
+    value->shear_x = 0.0f;
+    value->scale_x = arith_hypot_f32(relative.a, relative.c);
+    if (value->scale_x > POSE_SMALL)
+    {
+        const float determinant = (relative.a * relative.d) - (relative.b * relative.c);
+        value->scale_y = determinant / value->scale_x;
+        value->shear_y =
+            -arith_atan2_f32((relative.a * relative.b) + (relative.c * relative.d), determinant) * POSE_DEGREES;
+        value->rotation = arith_atan2_f32(relative.c, relative.a) * POSE_DEGREES;
+        return;
+    }
+    value->scale_x = 0.0f;
+    value->scale_y = arith_hypot_f32(relative.b, relative.d);
+    value->shear_y = 0.0f;
+    value->rotation = 90.0f - (arith_atan2_f32(relative.d, relative.b) * POSE_DEGREES);
+}
+
+void reddo2d_pose_world(const Reddo2dPoseCfg *args)
+{
+    Reddo2dPose *const pose = args->pose;
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        pose->bones[at].applied = pose->bones[at].local;
+        pose_bone_world(pose, at);
+    }
+    unsigned char moved[REDDO2D_BONES];
+    unsigned char under[REDDO2D_BONES];
+    for (unsigned int each = 0u; each < skeleton->count.constraints; each += 1u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = moved, .val = 0, .bytes = skeleton->count.bones);
+        pose_constraint_applied(pose, pose->constraints[each], moved);
+        for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+        {
+            const unsigned int parent = skeleton->bones[at].parent;
+            const int below = (parent != REDDO2D_NONE) && ((under[parent] != 0u) || (moved[parent] != 0u));
+            under[at] = below ? 1u : 0u;
+            if (below && (moved[at] == 0u))
+            {
+                pose_bone_world(pose, at);
+            }
+        }
+    }
+}
+
+// the place across a cubic from 0 to 1 at `t`, with its two inner points at `one` and `two`
+static float pose_cubic(float one, float two, float t)
+{
+    const float back = 1.0f - t;
+    return (3.0f * back * back * t * one) + (3.0f * back * t * t * two) + (t * t * t);
+}
+
+float reddo2d_pose_curved(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dKey *const key = args->key_read;
+    if (key->curve == REDDO2D_CURVE_STEPPED)
+    {
+        return 0.0f;
+    }
+    if (key->curve == REDDO2D_CURVE_LINEAR)
+    {
+        return args->percent;
+    }
+    // the x of the curve rises from 0 to 1, and each step halves the range of the t of the percent across it
+    float low = 0.0f;
+    float high = 1.0f;
+    for (unsigned int step = 0u; step < 24u; step += 1u)
+    {
+        const float middle = (low + high) * 0.5f;
+        const int below = pose_cubic(key->bezier[0], key->bezier[2], middle) < args->percent;
+        low = below ? middle : low;
+        high = below ? high : middle;
+    }
+    return pose_cubic(key->bezier[1], key->bezier[3], (low + high) * 0.5f);
+}
