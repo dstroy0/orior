@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster.h: pixels, and all that the code draws into them. A raster is BGRA words over pixels that its caller passes
 // it. The calls fill a rectangle, blend it by its color's alpha and clip it to the raster. They fill a rectangle with
-// round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot, and
-// the stamp of one. Nothing else touches a pixel (includes_raster.c)
+// round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot, the
+// stamp of one, and a raster at a whole factor into a larger one. Nothing else touches a pixel (includes_raster.c,
+// raster_scaled.c)
 #ifndef GUI_RASTER_H
 #define GUI_RASTER_H
 // a scale that leaves a size as it is: every scale is a percent
@@ -29,6 +30,7 @@ typedef struct GuiRasterReachCfg GuiRasterReachCfg;
 typedef struct GuiRasterRectCfg GuiRasterRectCfg;
 typedef struct GuiRasterCfg GuiRasterCfg;
 typedef struct GuiRasterOneCfg GuiRasterOneCfg;
+typedef struct GuiRasterScaledCfg GuiRasterScaledCfg;
 
 // A color: alpha, red, green and blue, each a byte, as 0xAARRGGBB, the word a BGRA pixel holds in memory on a
 // little-endian machine
@@ -93,8 +95,8 @@ int gui_raster_init(const GuiRasterWidthXCfg *args);
 // The third call draws a line from x0, y0 to x1, y1 in `color`, one pixel wide
 void gui_raster_fill(const GuiRasterRectColorCfg *args);
 void gui_raster_round(const GuiRasterRectColorCfg *args);
-// The ground that a cut lays bare. It is the source raster, pixel for pixel, or `color` where the raster is NULL. `over`
-// goes over it by its alpha.
+// The ground that a cut lays bare. It is the source raster, pixel for pixel, or `color` where the raster is NULL.
+// `over` goes over it by its alpha.
 //
 // Where the caller gives a grain, `grain_color` goes over that. Its alpha is the alpha that the tile of `grain` bytes,
 // `tile` a side, gives the pixel, at the alpha of the grain color. The tile starts from the top left of the raster and
@@ -117,8 +119,8 @@ void gui_raster_corners_cut(const GuiRasterRectRadiusBackgroundCfg *args);
 // a pane of `inner` tint on the table that `background_fill` positions. It writes each pixel of `rect`, or of the
 // squares of its corners alone where `corners_only` is on.
 //
-// Each pixel is the pixel of the ground with the ink. Outside the arcs of `radius` of the pane, the ink has the alpha of
-// the tint of the table. Inside them it has the alpha of `inner`, by the share of the pixel inside. The grain of the
+// Each pixel is the pixel of the ground with the ink. Outside the arcs of `radius` of the pane, the ink has the alpha
+// of the tint of the table. Inside them it has the alpha of `inner`, by the share of the pixel inside. The grain of the
 // ground goes over that.
 //
 // The two tints share one ink. The edge of a pane is where the ink gets thicker, and never a second layer
@@ -138,8 +140,8 @@ typedef struct
 } GuiOutline;
 
 // the outline of the work. `work` gets its corners cut round by `radius` to the `table`. `inside`, the work less its
-// lines, gets its corners cut round by a pixel less to the `clear` ground. The lines go between the two, along each edge
-// and round each corner.
+// lines, gets its corners cut round by a pixel less to the `clear` ground. The lines go between the two, along each
+// edge and round each corner.
 //
 // The parts make `count` holes in the work. The corners of each hole inside the work get a fillet of the radius, with
 // the table inside the arc of each fillet. The corners of the work on the hole turn out to the table.
@@ -190,16 +192,16 @@ unsigned int gui_raster_arc_cover(const GuiRasterReachCfg *args);
 // alpha, straight over nothing. The raster has the size of the mask. This is for an icon that the system takes with
 // its own alpha
 void gui_raster_stencil(const GuiRasterXYColorCfg *args);
-// `mask` in `color` positioned at x, y over a picture that saves its own alpha, straight, no further than the picture. And
-// such a picture positioned on `raster` at x, y, no further than the raster, each pixel blended by its alpha and `opacity`
-// of 255
+// `mask` in `color` positioned at x, y over a picture that saves its own alpha, straight, no further than the picture.
+// And such a picture positioned on `raster` at x, y, no further than the raster, each pixel blended by its alpha and
+// `opacity` of 255
 void gui_raster_stenciled_over(const GuiRasterXYCfg *args);
 void gui_raster_picture_layout(const GuiRasterXCfg *args);
 // the 4 by 4 ordered threshold at x, y, 0 to 15, in the order of the shader of the page. The parity of the pixel across
 // and down weighs most, and the parity of its pair weighs the rest
 unsigned int gui_raster_order(const GuiRasterRectCfg *args);
-// a soft dot about x, y of `radius`, each in pixels. Each pixel takes `color` by the alpha of the color and the share of
-// the pixel inside the dot.
+// a soft dot about x, y of `radius`, each in pixels. Each pixel takes `color` by the alpha of the color and the share
+// of the pixel inside the dot.
 //
 // The share is a ramp one pixel wide, from all of it at the edge of the dot to none a pixel out. A 4 by 4 ordered
 // threshold below one level of 255 dithers the share. A share between two levels then goes down as both. The dot cuts
@@ -376,9 +378,9 @@ struct GuiRasterXYCfg
     GuiRaster *picture;
 };
 
-// The corners that a rounded fill rounds, a bit each. With no bit on, it rounds all four. A rounded fill with a `stroke`
-// draws a line that many pixels wide, in place of the whole fill. The line runs along each edge that meets a rounded
-// corner, and round those corners
+// The corners that a rounded fill rounds, a bit each. With no bit on, it rounds all four. A rounded fill with a
+// `stroke` draws a line that many pixels wide, in place of the whole fill. The line runs along each edge that meets a
+// rounded corner, and round those corners
 #define GUI_RASTER_CORNER_TOP_LEFT 1u
 #define GUI_RASTER_CORNER_TOP_RIGHT 2u
 #define GUI_RASTER_CORNER_BOTTOM_LEFT 4u
@@ -426,6 +428,19 @@ struct GuiRasterOneCfg
 {
     GuiRect one;
     GuiRect other;
+};
+
+// The raster `source` put into `target` at the largest whole factor that fits. Each pixel is a square of the factor's
+// side, with no blend. The scaled picture is at the middle of the target, and the bands round it
+// are `clear`. The result is the factor. It is 0 where the source is larger than the target or either has no pixels,
+// and then the target does not change (raster_scaled.c)
+unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args);
+
+struct GuiRasterScaledCfg
+{
+    GuiRaster *target;
+    const GuiRaster *source;
+    GuiColor clear;
 };
 
 typedef struct
@@ -602,6 +617,15 @@ typedef struct
 EMBED_TABLE_LAYOUT(GuiRasterColorNs, dot);
 EMBED_TABLE_STORAGE GuiRasterColorNs gui_raster_color EMBED_UNUSED = {
     .dot = gui_raster_dot,
+};
+
+typedef struct
+{
+    unsigned int (*scaled)(const GuiRasterScaledCfg *args);
+} GuiRasterScaledNs;
+EMBED_TABLE_LAYOUT(GuiRasterScaledNs, scaled);
+EMBED_TABLE_STORAGE GuiRasterScaledNs gui_raster_scale EMBED_UNUSED = {
+    .scaled = gui_raster_scaled,
 };
 
 #endif

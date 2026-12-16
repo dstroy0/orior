@@ -602,11 +602,28 @@ BUTTON_MESSAGES = {"left": (WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON), "right": 
                    "middle": (0x0207, 0x0208, 0x0010)}
 
 
-def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
+def pointer_sent(handle, x, y, down, up, moved=(), button="left", held=()):
     """A press of `button`, left, right or middle, at x, y of the window's client, posted to its queue where `down`.
-    Then the moves `moved` with the button down, and the release where `up`."""
+    Then the moves `moved` with the button down, and the release where `up`. The modifiers `held`, as Shift, go down
+    before the press and up after the release, as a person holds them through a click."""
     import time
 
+    modifiers = [MODIFIER_OF[name] for name in held]
+    if modifiers:
+        thread = user32.GetWindowThreadProcessId(handle, None)
+        mine, attached = _keyboard_state(thread, modifiers)
+        for modifier in modifiers:
+            message, low = _key_message(modifier, modifier == VK_LWIN, True, False)
+            user32.PostMessageW(handle, message, modifier, low)
+        time.sleep(0.02)
+        try:
+            pointer_sent(handle, x, y, down, up, moved, button)
+            time.sleep(0.03)
+        finally:
+            _modifiers_up(handle, thread, modifiers, False)
+            time.sleep(0.02)
+            _keyboard_left(mine, thread, attached)
+        return
     pressed, released, down_bit = BUTTON_MESSAGES[button]
     place = (y << 16) | (x & 0xFFFF)
     if down:

@@ -39,11 +39,11 @@ EMBED_INLINE void cli_status_err_write(const TlsMacosCtx *args)
 
 // what came, read for Secure Transport, all that it asked for where it came. Closed where the peer closed, and
 // would-block where the wait ran out
-static OSStatus cli_read_from(SSLConnectionRef connection, void *data, embed_word *length)
+static OSStatus cli_read_from(SSLConnectionRef connection, void *data, size_t *length)
 {
     const CliTls *const tls = (const CliTls *)connection;
-    const embed_word wanted = *length;
-    embed_word got = 0u;
+    const size_t wanted = *length;
+    size_t got = 0u;
     OSStatus status = noErr;
     while (got < wanted)
     {
@@ -52,7 +52,7 @@ static OSStatus cli_read_from(SSLConnectionRef connection, void *data, embed_wor
         if (read > 0LL)
         {
             // a count read is below what Secure Transport asked for
-            got += (embed_word)read;
+            got += (size_t)read;
             continue;
         }
         status = (read == CLI_SOCKET_CLOSED)   ? errSSLClosedGraceful
@@ -64,7 +64,7 @@ static OSStatus cli_read_from(SSLConnectionRef connection, void *data, embed_wor
     return status;
 }
 
-static OSStatus cli_write_to(SSLConnectionRef connection, const void *data, embed_word *length)
+static OSStatus cli_write_to(SSLConnectionRef connection, const void *data, size_t *length)
 {
     const CliTls *const tls = (const CliTls *)connection;
     if (EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = tls->socket, .bytes = data,
@@ -129,8 +129,8 @@ CliTls *cli_tls_connect(const CliTlsCfg *args)
 
 long long cli_tls_read(const CliTlsOutCfg *args)
 {
-    embed_word processed = 0u;
-    const OSStatus status = SSLRead(args->tls->context, args->out, (embed_word)args->capacity, &processed);
+    size_t processed = 0u;
+    const OSStatus status = SSLRead(args->tls->context, args->out, (size_t)args->capacity, &processed);
     if ((status == noErr) || (status == errSSLClosedGraceful) || (status == errSSLClosedAbort) ||
         ((status == errSSLWouldBlock) && (processed > 0u)))
     {
@@ -147,8 +147,8 @@ long long cli_tls_read(const CliTlsOutCfg *args)
 
 long long cli_tls_write(const CliTlsDataCfg *args)
 {
-    embed_word processed = 0u;
-    const OSStatus status = SSLWrite(args->tls->context, args->data, (embed_word)args->size, &processed);
+    size_t processed = 0u;
+    const OSStatus status = SSLWrite(args->tls->context, args->data, (size_t)args->size, &processed);
     if (status == noErr)
     {
         return (long long)processed;

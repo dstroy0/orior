@@ -145,25 +145,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/test_query_commands/test_query_commands.c");
-  run_test(test_leave_is_read_off_the_words, "test_leave_is_read_off_the_words", 295);
-  run_test(test_an_unknown_leave_is_refused, "test_an_unknown_leave_is_refused", 313);
-  run_test(test_no_leave_sent_is_none, "test_no_leave_sent_is_none", 325);
-  run_test(test_an_unknown_command_is_refused_with_the_list, "test_an_unknown_command_is_refused_with_the_list", 338);
-  run_test(test_no_command_is_refused_with_the_list, "test_no_command_is_refused_with_the_list", 350);
-  run_test(test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console, "test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console", 402);
-  run_test(test_a_folder_under_the_tree_is_joined_with_a_slash, "test_a_folder_under_the_tree_is_joined_with_a_slash", 422);
-  run_test(test_a_run_starts_under_its_folder_or_joins_the_run_open, "test_a_run_starts_under_its_folder_or_joins_the_run_open", 437);
-  run_test(test_a_tool_is_built_by_its_name, "test_a_tool_is_built_by_its_name", 449);
-  run_test(test_a_teed_program_runs_after_the_settings_go_to_its_run, "test_a_teed_program_runs_after_the_settings_go_to_its_run", 474);
-  run_test(test_a_program_run_as_its_own_sets_the_runs_names_and_answers_its_code, "test_a_program_run_as_its_own_sets_the_runs_names_and_answers_its_code", 488);
-  run_test(test_a_dispatched_programs_output_goes_to_its_run_whole, "test_a_dispatched_programs_output_goes_to_its_run_whole", 507);
-  run_test(test_a_dispatched_program_that_does_not_start_or_whose_output_is_not_stored_fails, "test_a_dispatched_program_that_does_not_start_or_whose_output_is_not_stored_fails", 522);
-  run_test(test_a_run_ends_with_the_contexts_leave, "test_a_run_ends_with_the_contexts_leave", 545);
-  run_test(test_each_leave_is_read_and_a_leave_with_no_word_is_refused, "test_each_leave_is_read_and_a_leave_with_no_word_is_refused", 564);
-  run_test(test_the_words_name_a_loop_with_its_leave_and_its_console, "test_the_words_name_a_loop_with_its_leave_and_its_console", 605);
-  run_test(test_a_loop_that_fails_prints_its_why_whole_or_as_much_as_fits, "test_a_loop_that_fails_prints_its_why_whole_or_as_much_as_fits", 624);
-  run_test(test_words_that_name_no_loop_print_why, "test_words_that_name_no_loop_print_why", 644);
-  run_test(test_words_past_the_room_are_dropped, "test_words_past_the_room_are_dropped", 654);
+  run_test(test_leave_is_read_off_the_words, "test_leave_is_read_off_the_words", 297);
+  run_test(test_an_unknown_leave_is_refused, "test_an_unknown_leave_is_refused", 315);
+  run_test(test_no_leave_sent_is_none, "test_no_leave_sent_is_none", 327);
+  run_test(test_an_unknown_command_is_refused_with_the_list, "test_an_unknown_command_is_refused_with_the_list", 340);
+  run_test(test_no_command_is_refused_with_the_list, "test_no_command_is_refused_with_the_list", 352);
+  run_test(test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console, "test_a_line_goes_to_the_sink_and_to_the_members_run_as_its_console", 404);
+  run_test(test_a_folder_under_the_tree_is_joined_with_a_slash, "test_a_folder_under_the_tree_is_joined_with_a_slash", 424);
+  run_test(test_a_run_starts_under_its_folder_or_joins_the_run_open, "test_a_run_starts_under_its_folder_or_joins_the_run_open", 439);
+  run_test(test_a_tool_is_built_by_its_name, "test_a_tool_is_built_by_its_name", 451);
+  run_test(test_a_teed_program_runs_after_the_settings_go_to_its_run, "test_a_teed_program_runs_after_the_settings_go_to_its_run", 476);
+  run_test(test_a_program_run_as_its_own_sets_the_runs_names_and_answers_its_code, "test_a_program_run_as_its_own_sets_the_runs_names_and_answers_its_code", 490);
+  run_test(test_a_dispatched_programs_output_goes_to_its_run_whole, "test_a_dispatched_programs_output_goes_to_its_run_whole", 509);
+  run_test(test_a_dispatched_program_that_does_not_start_or_whose_output_is_not_stored_fails, "test_a_dispatched_program_that_does_not_start_or_whose_output_is_not_stored_fails", 524);
+  run_test(test_a_run_ends_with_the_contexts_leave, "test_a_run_ends_with_the_contexts_leave", 547);
+  run_test(test_each_leave_is_read_and_a_leave_with_no_word_is_refused, "test_each_leave_is_read_and_a_leave_with_no_word_is_refused", 566);
+  run_test(test_the_words_name_a_loop_with_its_leave_and_its_console, "test_the_words_name_a_loop_with_its_leave_and_its_console", 607);
+  run_test(test_a_loop_that_fails_prints_its_why_whole_or_as_much_as_fits, "test_a_loop_that_fails_prints_its_why_whole_or_as_much_as_fits", 626);
+  run_test(test_words_that_name_no_loop_print_why, "test_words_that_name_no_loop_print_why", 646);
+  run_test(test_words_past_the_room_are_dropped, "test_words_past_the_room_are_dropped", 656);
 
   return UNITY_END();
 }

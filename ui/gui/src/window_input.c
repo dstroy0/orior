@@ -1475,7 +1475,7 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
-    // the share that the drag of the preview's edge left is saved once, at the release
+    // the window saves the share that the drag of the preview's edge left once, at the release
     if (window->preview_gripped)
     {
         window->preview_gripped = 0;
@@ -1521,8 +1521,8 @@ static void window_release(const GuiInputHandlerCfg *args)
     }
 }
 
-// The keys that the input of the fonts takes while it composes, by name in the order of their bytes, and the kind of
-// each (font_input.h)
+// The keys that the input of the fonts takes while it composes, by name in the order of their bytes. Then the kind
+// of each (font_input.h)
 #define WINDOW_INPUT_KEYS 9u
 static const char *const s_input_key_names[WINDOW_INPUT_KEYS] = {"Backspace", "Down",   "Enter", "Escape", "Left",
                                                                  "PageDown",  "PageUp", "Right", "Up"};
@@ -1578,11 +1578,11 @@ EMBED_INLINE int window_input_typed(const GuiWindowCtx *args)
 static void window_key(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    // the text of the last key is gone where a key comes, and this key can end a chord
+    // a key that comes clears the text of the last key, and this key can end a chord
     window->chord_ended = 0;
     // While a chord's first stroke waits, the system repeats only that stroke as the reader holds it. The chord waits
     // on
-    if (args->input->repeated && (window->chord[0] != '\0'))
+    if (args->input->repeat && (window->chord[0] != '\0'))
     {
         return;
     }

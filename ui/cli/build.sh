@@ -156,14 +156,15 @@ while IFS= read -r source; do
         *) SOURCES+=("$source") ;;
     esac
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
-              "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/file_paging" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
+              "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/file_paging" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
-# system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11 is the
-# window's alone
+# system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11 and
+# the pads of each system are the window's alone
 while IFS= read -r source; do
     SOURCES+=("$source")
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_gcov.c' | sort)
+              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
+              -not -name '*_gcov.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
           "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
           "$TOP/includes/platform/platform_process.c")
@@ -196,6 +197,10 @@ for source in "$TOP/includes/codecs/inflate"/*.c; do
     SOURCES+=("$source")
 done
 SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/codecs/zip/zip_crc.c")
+# the deflate that the pages of an atlas of reddo2d go through as PNG files
+for source in "$TOP/includes/codecs/deflate"/*.c; do
+    SOURCES+=("$source")
+done
 # the exact integers that the palette places its colors with
 for source in "$TOP/includes/exact_types/integers"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c; do
     SOURCES+=("$source")
@@ -482,12 +487,15 @@ fi
 # of the windows subsystem that enters at main, which opens no console with it
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
-        *windows*) BODY=("windows/windows_window.c"); GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
+        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c")
+                   GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
         # the window of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-        *darwin*) BODY=("posix/macos/macos_window.c")
-                  GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation) ;;
+        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c")
+                  GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
+                                 -framework IOKit) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
-        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c"); GUI_LIBRARIES=() ;;
+        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c" "posix/linux/linux_pad.c")
+           GUI_LIBRARIES=() ;;
     esac
     GUI_SOURCES=()
     for part in "${BODY[@]}"; do

@@ -1,19 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_expand.c: a LaTeX text with its own macros expanded, before the layout reads it. A first walk reads each
-// definition of the text into a table, sorted once by name, where the later of two definitions of a name wins. A
-// second walk writes the text with each use of a macro in its place, its arguments in the places of its parameters.
+// definition of the text into a table, sorted once by name. The later of two definitions of a name wins. A second walk
+// writes the text with each use of a macro in its place, its arguments in the places of its parameters.
 //
 // The expansion keeps each newline of the text. A use of a macro whose arguments run over lines writes its newlines
-// after its expansion, and a newline inside a macro's body is a space. Thus a line of the expanded text is the line of
-// the source. A comment goes, and its newline stays after LATEX_JOIN. The bodies of verbatim environments and of \verb
-// stay as they are, and a comment environment keeps its newlines alone
+// after its expansion. A newline inside a macro's body is a space. Thus a line of the expanded text is the line of the
+// source. A comment goes, and its newline stays after LATEX_JOIN. The bodies of verbatim environments and of \verb stay
+// as they are, and a comment environment keeps its newlines alone
 #include "latex_internal.h"
 
 #include "../text/sort.h"
 #include "../text/text.h"
 
-// the kinds of macro: a body that takes arguments, an operator's name, an operator's name with limits, and an
+// the kinds of macro: a body that takes arguments, an operator's name, and an operator's name with limits. Then an
 // environment with the code of its start and of its end
 #define EXPAND_BODY 0u
 #define EXPAND_OPERATOR 1u
@@ -72,6 +72,7 @@ typedef struct
     unsigned long long length;
     int record;
     const ExpandMacro *macro;
+    unsigned int *named_out;
 } ExpandCtx;
 
 // `length` bytes of `bytes` put after the expanded text, counted alone where `out` is NULL
@@ -155,7 +156,7 @@ EMBED_INLINE const ExpandMacro *expand_macro_found(const ExpandCtx *args)
     return NULL;
 }
 
-// the macro `macro` kept where the walk records and the table has room, its name `length` bytes of `bytes` behind
+// the macro `macro` kept where the walk records and the table has room. Its name is `length` bytes of `bytes`, behind
 // `name_end` bytes of a prefix of a brace for an environment
 EMBED_INLINE void expand_recorded(const ExpandCtx *args)
 {
@@ -206,8 +207,9 @@ static unsigned int expand_token(unsigned int from, unsigned int to, unsigned in
     return range_out[1];
 }
 
-// the definition whose command's name runs from `name` to before `name_end` read, and kept where `record`: the place
-// past it, LATEX_NONE where the command defines nothing
+// The definition whose command's name runs from `name` to before `name_end` read, and kept where `record`. The return
+// is the place past it, LATEX_NONE where the command defines nothing. The name that it defines goes into `named_out`
+// where that is not NULL
 static unsigned int expand_definition(const ExpandCtx *args)
 {
     const char *const text = g_cli_latex.text;
@@ -352,11 +354,16 @@ static unsigned int expand_definition(const ExpandCtx *args)
     }
     EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = text + named[0],
                .length = named[1] - named[0]);
+    if (args->named_out != NULL)
+    {
+        args->named_out[0] = named[0];
+        args->named_out[1] = named[1];
+    }
     return at;
 }
 
-// the place past the verbatim environment `bytes` whose \begin starts at `from`, its body put where `length` is 1, or
-// its newlines alone where it is 0. LATEX_NONE where the environment is no verbatim one
+// the place past the verbatim environment `bytes` whose \begin starts at `from`. Its body goes out where `length` is 1,
+// or its newlines alone where it is 0. LATEX_NONE where the environment is no verbatim one
 static unsigned int expand_verbatim(const ExpandCtx *args)
 {
     const char *const text = g_cli_latex.text;
@@ -483,12 +490,23 @@ static unsigned int expand_command(const ExpandCtx *args)
             return past;
         }
     }
-    const unsigned int defined =
-        expand_definition(&(ExpandCtx){.to = args->to, .name = name, .name_end = name_end, .record = 0});
+    unsigned int named[2] = {0u, 0u};
+    const unsigned int defined = expand_definition(
+        &(ExpandCtx){.to = args->to, .name = name, .name_end = name_end, .record = 0, .named_out = named});
     if (defined != LATEX_NONE)
     {
-        EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = defined,
-                   .depth = args->depth);
+        // A definition of \arraystretch stays in the text. The layout reads it where it stands, and the end of its
+        // group takes it back. Every other definition leaves its newlines alone
+        if (EMBED_CALL(expand_named, ExpandCtx, .name = named[0], .name_end = named[1], .bytes = "arraystretch"))
+        {
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                       .length = defined - args->from);
+        }
+        else
+        {
+            EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = defined,
+                       .depth = args->depth);
+        }
         return defined;
     }
     // an environment of the text's own: its name read from its braces, the macro found under the brace's prefix

@@ -13,7 +13,7 @@
 #include "../../cli/src/command_line/job_ring.h"
 #include "../../cli/src/command_line/rings.h"
 #include "../../cli/src/messages/messages.h"
-#include "system.h"
+#include "../../../includes/window/system.h"
 #include "window.h"
 
 EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= CLI_VIEW_EVENT_SEGMENT,

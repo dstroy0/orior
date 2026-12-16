@@ -114,7 +114,8 @@ void window_key_take(const GuiWindowCtx *args)
         return;
     }
     // The first stroke of a chord waits for the next, as Ctrl+K of Ctrl+K V. The next stroke joins it after a space,
-    // and the two go on as one key. A chord that names no command does nothing
+    // and the two go on as one key. A chord that names no command does nothing. The last stroke types text only with no
+    // Ctrl and no Alt down. Only then does the window drop the text that comes after it
     if ((cli_menus_levels() == 0u) && !args->on && (window->chord[0] != '\0'))
     {
         char joined[2u * GUI_WINDOW_CHORD];
@@ -123,7 +124,11 @@ void window_key_take(const GuiWindowCtx *args)
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, name);
         window->chord[0] = '\0';
-        window->chord_ended = 1;
+        window->chord_ended =
+            !cellul.has(&(CatenaFinitaCfg){
+                .src = name, .cap = GUI_WINDOW_CHORD, .other = "Mod+", .other_cap = sizeof("Mod+")}) &&
+            !cellul.has(
+                &(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_CHORD, .other = "Alt+", .other_cap = sizeof("Alt+")});
         window->pending = 1;
         if (mmgr_line_finish(&line) != 0ULL)
         {
@@ -168,8 +173,8 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    // the panel gives a key that the catalog binds to its menu's command back as that command's ID, and the window runs
-    // it as it runs any command
+    // the panel gives a key that the catalog binds to its menu's command back as that command's ID. The window runs it
+    // as it runs any command
     const char *terminal_command = NULL;
     if ((cli_menus_levels() == 0u) && !args->on &&
         cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name, .command_out = &terminal_command}))

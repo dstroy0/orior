@@ -369,6 +369,17 @@ void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id 
     }
 }
 
+void x11_send_event(X11Wire *wire, X11Id destination, embed_u32 mask, const unsigned char event[32])
+{
+    if (!x11_request(wire, 25u, 0u, 11ULL))
+    {
+        return;
+    }
+    x11_put32(wire, destination);
+    x11_put32(wire, mask);
+    x11_put_bytes(wire, event, 32ULL);
+}
+
 int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int mask, X11Id confine)
 {
     unsigned char head[32];

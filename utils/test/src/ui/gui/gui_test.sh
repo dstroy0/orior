@@ -15,25 +15,32 @@ fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
+# The folder of the checks, and the folder under build/ that they run in. A caller such as reddo2d_test.sh sets
+# ORIOR_CHECKS and ORIOR_CHECKS_RUN, and the script runs the checks of that folder in place of its own
+CHECKS="${ORIOR_CHECKS:-$HERE}"
+CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
-VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor")
+VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" "$TOP/includes/vector" "$TOP/includes/reddo2d")
 CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
-                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
+                          BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
+                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
+            BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                       -framework CoreServices) ;;
+                       -framework CoreServices -framework IOKit) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
        BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
-       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"; LIBRARIES=(-nostdlib -static) ;;
+       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"
+       BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"
@@ -79,12 +86,15 @@ bash "$TOP/ui/cli/build.sh" "$HOST" || { echo "test exit 1"; exit 1; }
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
 export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
-RUN="$TOP/build/gui_test$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
+RUN="$TOP/build/$CHECKS_RUN$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
 mkdir -p "$RUN"
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
 # reads what another saved
 export ORIOR_HOME="$RUN/home"
+# Each git that a check starts signs no commit, whatever the reader's own git sets. A commit of a check is in a tree of
+# the check, and a key of the reader has no part in it
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=false
 # the checks run the tree's language server, which reads the database under build/, and a tree new to this machine has none
 if [ ! -f "$TOP/build/compile_commands.json" ]; then
     "$(command -v python3 || command -v python)" "$TOP/utils/maint/engine/clangd_database.py" > /dev/null || exit 1
@@ -96,6 +106,7 @@ MODULES=()
 [ -n "$BODY" ] && MODULES+=("$BODY")
 [ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
 [ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
+[ -n "${BODY_PADS:-}" ] && MODULES+=("$BODY_PADS")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;
@@ -106,13 +117,13 @@ done < <(find "$WINDOW" "${VIEW[@]}" -name '*.c' | sort)
 # a name is a check, `<name>_test.c`, or a program of its own here, `<name>.c`, as the frame bench is
 TESTS=()
 for named in "$@"; do
-    if [ -f "$HERE/$named.c" ]; then
-        TESTS+=("$HERE/$named.c")
+    if [ -f "$CHECKS/$named.c" ]; then
+        TESTS+=("$CHECKS/$named.c")
     else
-        TESTS+=("$HERE/${named}_test.c")
+        TESTS+=("$CHECKS/${named}_test.c")
     fi
 done
-[ "${#TESTS[@]}" -gt 0 ] || TESTS=("$HERE"/*_test.c)
+[ "${#TESTS[@]}" -gt 0 ] || TESTS=("$CHECKS"/*_test.c)
 
 # A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2. A coverage
 # build keeps them. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
