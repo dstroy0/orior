@@ -4,6 +4,7 @@
 // answers read, the container out, and a dry run written.
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
+#include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -295,6 +296,40 @@ CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, 
 
 // 1 once a question first passed the gate and the fault telemetry opened beside the platform
 int s_driver_opened = 0;
+
+int cubin_run_driver_opened(int standby)
+{
+    if (s_driver_opened)
+    {
+        return 1;
+    }
+    PlatformDeviceFacts facts;
+    if (!platform_device_facts_read(&facts))
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "the driver was not reached");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
+    // the process is one job on the tessera daemon from here to its end. The facts above took the device storage, and
+    // the daemon counts it as located. A job that the daemon refuses stops the run, and the note gives why
+    if (!cubin_run_job_admitted(standby))
+    {
+        return 0;
+    }
+    // the fault telemetry of the part, opened beside the platform, for rule 8 to read after each launch. Where it is
+    // not there, a run goes on under rule 7 alone, and prints the warning
+    cubin_run_telemetry_open();
+    s_driver_opened = 1;
+    // the teacher starts its carriers on standby after this record (QRY_CARRIER_OPENED)
+    if (!standby)
+    {
+        (void)qry_member_append(QRY_CARRIER_OPENED, "", 0ULL, QRY_ORDINARY);
+    }
+    return 1;
+}
 
 // 1 where the run is dry. The program writes every question and checks it against the gate as always, and none
 // reaches the driver

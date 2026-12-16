@@ -45,7 +45,13 @@ int overseer_account(const QryShared *run, const char *identity, const char *exp
     {
         return 0;
     }
-    return (run != NULL) && (qry_member_append(name, account, (unsigned long long)line_length, QRY_ORDINARY) != 0);
+    if ((run == NULL) || (qry_member_append(name, account, (unsigned long long)line_length, QRY_ORDINARY) == 0))
+    {
+        return 0;
+    }
+    // the account goes to the conference that the round holds too, as the run holds it
+    overseer_round_appended(name, account, (unsigned long long)line_length);
+    return 1;
 }
 
 void overseer_located_joined(const char *located, char *joined)

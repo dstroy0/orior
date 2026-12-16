@@ -226,6 +226,10 @@ int sass_barrier_set(unsigned long long high, unsigned int first);
 // and a store leave SASS_STALL_MAX_LEN there
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest);
 
+// the schedule of `operation` from its name before the first dot alone: SASS_SCHEDULE_LATE, SASS_SCHEDULE_STORE, or
+// SASS_SCHEDULE_FIXED. It reads no machine. The run channel reads a probe's schedule by it, as the carrier does
+unsigned int sass_operation_schedule_named(const char *operation);
+
 // an instruction stored in `machine` as a form, where the machine has none of that form yet. `low` and `high` are its
 // encoding, and `text` is the instruction as the probe saw it. The form that it went in as, or the one already there,
 // goes through `taken`, and the caller fills its runs. The return is 1, or 0 where the machine is full, counted in
@@ -238,10 +242,15 @@ int sass_machine_take(SassMachine *machine, const char *text, unsigned long long
 // in a form of its own. Two relations of one shape are two forms of the protocol.
 //
 // A form at the encoding `low` and `high` that answers `relation` is the same question. The instruction replaces it at
-// its place, though its shape is another. The form goes through `taken`, and the caller fills its runs. The return is
-// 1, or 0 where the machine is full, counted in machine->refused
+// its place, though its shape is another. Where an earlier form of its shape takes the instruction, the same question
+// leaves the machine, and the forms after it move up one place. The form goes through `taken`, and the caller fills its
+// runs. The return is 1, or 0 where the machine is full, counted in machine->refused
 int sass_machine_take_related(SassMachine *machine, const char *text, unsigned long long low, unsigned long long high,
                               const char *relation, SassForm **taken);
+
+// the form of `machine` at the encoding `low` and `high` that answers `relation`, taken out. The forms after it move
+// up one place. The return is 1, or 0 where no form is that question
+int sass_machine_form_left(SassMachine *machine, unsigned long long low, unsigned long long high, const char *relation);
 
 // the form of `parts`, or NULL where the machine contains none
 const SassForm *sass_machine_form(const SassMachine *machine, const SassInstructionParts *parts);

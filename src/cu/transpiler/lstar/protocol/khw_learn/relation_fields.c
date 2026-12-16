@@ -57,6 +57,8 @@ static void khw_predicate_runs_read(KhwAnswered *form)
             form->place[run] = (form->swapped != 0) ? 0u : 1u;
         }
     }
+    // a register run at a place goes whole to its register field, as the register pass reads a ladder form
+    khw_register_runs_whole(form);
     form->phase = khw_places_whole(form->place, form->runs, words) ? KHW_PHASE_CLASSIFIED : KHW_PHASE_VOID;
 }
 
@@ -111,18 +113,22 @@ static unsigned int khw_staged_read(KhwStaged *staged_forms, unsigned int first,
 
 // the questions that a stage queries of `form`, pooled into `staged` where it is not NULL. For the first stage of a
 // frame form, they are two for each field of the form at the probe place. The field goes whole to the register of the
-// index, and to that of the record. A wide product form sets each whole register field of khw_wide_fields to each
-// setting of the stage. Otherwise they are the settings of each
-// run for the stage, with the run set to each. The return is the count
+// index, and to that of the record.
+//
+// A wide product form sets each whole register field of khw_register_fields to each setting of the stage. A ladder form
+// that is no predicate form does the same. Otherwise they are the settings of each run for the stage, with the run set
+// to each. The return is the count
 static unsigned int khw_stage_pooled(const KhwAnswered *form, unsigned int stage, const KhwStaged *staged)
 {
     unsigned int pooled = 0u;
-    if (khw_form_is_wide(form) && !khw_form_is_wide_frame(form))
+    const int ladder = (form->frame == (unsigned int)FRAME_RELATION_COUNT) && !khw_form_is_wide(form) &&
+                       !ladder_predicate(form->anchor);
+    if ((khw_form_is_wide(form) && !khw_form_is_wide_frame(form)) || ladder)
     {
         unsigned int first[KHW_RUNS];
         unsigned int bits[KHW_RUNS];
         unsigned int settings[KHW_SETTINGS];
-        const unsigned int fields = khw_wide_fields(form, first, bits);
+        const unsigned int fields = khw_register_fields(form, first, bits);
         const unsigned int probes = khw_run_settings(form, stage, 0u, settings);
         for (unsigned int field = 0u; field < fields; field += 1u)
         {
@@ -348,10 +354,12 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
                 continue;
             }
             // a wide frame form queries nothing in the first stage. Its address comes from the kept form, because a
-            // 64-bit access through the index or the record register is not always at a multiple of 8
+            // 64-bit access through the index or the record register is not always at a multiple of 8. Its register
+            // fields come whole, so that the second stage writes a whole register into each
             if ((stage_number == 0u) && khw_form_is_wide_frame(forms[at]))
             {
                 (void)khw_wide_address_read(forms[at]);
+                (void)khw_wide_frame_fields_read(forms[at]);
                 continue;
             }
             const unsigned int pooled = khw_stage_pooled(forms[at], stage_number, NULL);

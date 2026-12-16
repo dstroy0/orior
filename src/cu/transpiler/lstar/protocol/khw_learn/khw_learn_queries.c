@@ -201,7 +201,8 @@ unsigned int khw_wide_frame_kept(unsigned int relation, unsigned long long *low,
 //
 // - The load writes the low register of the pair, and its first offset run holds word 2. An offset run counts words,
 //   as the register pass reads it.
-// - The store stores the low register of the pair.
+// - The store stores the low register of the pair, and its first offset run holds 0. Thus the store writes the
+//   record's first two words (wide_recorded), at an offset that is a multiple of its size.
 int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, unsigned int *relation)
 {
     static const unsigned int s_wide[2] = {(unsigned int)WIDE_LOAD, (unsigned int)WIDE_STORE};
@@ -237,7 +238,7 @@ int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, uns
         }
         const unsigned int pair_place =
             (frame == (unsigned int)FRAME_LOAD) ? frame_place_destination(frame) : frame_place_register(frame);
-        int offset_written = (frame != (unsigned int)FRAME_LOAD);
+        int offset_written = 0;
         for (unsigned int run = 0u; run < runs; run += 1u)
         {
             if ((place[run] == pair_place) && fielded[run])
@@ -247,7 +248,8 @@ int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, uns
             }
             else if (!offset_written && (place[run] == frame_place_number(frame)))
             {
-                khw_run_write(&seeded_low, &seeded_high, first[run], last[run], WIDE_LOAD_WORD);
+                khw_run_write(&seeded_low, &seeded_high, first[run], last[run],
+                              (frame == (unsigned int)FRAME_LOAD) ? WIDE_LOAD_WORD : 0ULL);
                 offset_written = 1;
             }
         }

@@ -170,6 +170,115 @@ static void khw_seed_added(unsigned long long *seed_low, unsigned long long *see
     *count += 1u;
 }
 
+// The runs of a memory seed. The reader of the listing (orior_sass_listing_seeds) writes them after the two words of
+// the seed: `<L|S> <address first> <address bits> <offset first> <offset bits> <named low> <named high>`. The reader
+// learned them from the text of the compiler's listing against its encodings. An offset of 0 bits is no run. `access`
+// is '\0' where the line carries none
+typedef struct
+{
+    char access;
+    unsigned int address_first;
+    unsigned int address_bits;
+    unsigned int offset_first;
+    unsigned int offset_bits;
+    unsigned long long named_low;
+    unsigned long long named_high;
+} KhwSeedMemory;
+
+// The runs at `*cursor` into `memory`. The return is 1, or 0 with `access` '\0' where the line carries none or a run
+// lies past the two words
+static int khw_seed_memory_read(const char **cursor, KhwSeedMemory *memory)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = memory, .bytes = sizeof(*memory), .val = 0);
+    char access[2];
+    KhwSeedMemory read;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
+    if (!line_word(cursor, access, sizeof(access)) || ((access[0] != 'L') && (access[0] != 'S')) ||
+        !line_unsigned(cursor, &read.address_first) || !line_unsigned(cursor, &read.address_bits) ||
+        !line_unsigned(cursor, &read.offset_first) || !line_unsigned(cursor, &read.offset_bits) ||
+        !line_number(cursor, 1, &read.named_low) || !line_number(cursor, 1, &read.named_high))
+    {
+        return 0;
+    }
+    if ((read.address_bits == 0u) || (read.address_bits > 64u) || (read.address_first > 128u - read.address_bits) ||
+        (read.offset_bits > 64u) || (read.offset_first > 128u - read.offset_bits))
+    {
+        return 0;
+    }
+    read.access = access[0];
+    *memory = read;
+    return 1;
+}
+
+// The seed `low` and `high` pointed at the kernel's own addresses through `memory`. A register field of the layout,
+// `fields` of them from `field_first` to `field_last`, that holds a named bit is the field of that operand, whole. The
+// call keeps such a field as the rewrite set it. Each other bit goes back to the listing's `listed_low` and
+// `listed_high`, as the compiler wrote it. Where the call has no fields, each bit outside the named runs goes back.
+//
+// The address gets the register that the part answered as fixed, across the register field that holds the address
+// run, else across the run. That is the index register for a load, which the kernel reads its case through, and the
+// record register for a store. The offset run gets 0, inside the case and the record for every size. The return is 0
+// with the seed as it was, where the part answered no such register or the address cannot hold it
+static int khw_seed_memory_pointed(unsigned long long *low, unsigned long long *high, unsigned long long listed_low,
+                                   unsigned long long listed_high, const KhwSeedMemory *memory,
+                                   const unsigned int *field_first, const unsigned int *field_last, unsigned int fields)
+{
+    const unsigned int pair = khw_fixed_register((memory->access == 'L') ? "index" : "record");
+    unsigned int address_first = memory->address_first;
+    unsigned int address_last = memory->address_first + memory->address_bits - 1u;
+    unsigned long long kept_low = memory->named_low;
+    unsigned long long kept_high = memory->named_high;
+    for (unsigned int at = 0u; at < fields; at += 1u)
+    {
+        if (khw_run_read(memory->named_low, memory->named_high, field_first[at], field_last[at]) != 0ULL)
+        {
+            khw_run_write(&kept_low, &kept_high, field_first[at], field_last[at], ~0ULL);
+        }
+        if ((field_first[at] <= memory->address_first) && (field_last[at] >= address_last))
+        {
+            address_first = field_first[at];
+            address_last = field_last[at];
+        }
+    }
+    const unsigned int address_bits = address_last - address_first + 1u;
+    if ((memory->access == '\0') || (pair == KHW_FIXED_NONE) ||
+        ((address_bits < 64u) && ((unsigned long long)pair >= (1ULL << address_bits))))
+    {
+        return 0;
+    }
+    *low = (*low & kept_low) | (listed_low & ~kept_low);
+    *high = (*high & kept_high) | (listed_high & ~kept_high);
+    khw_run_write(low, high, address_first, address_last, pair);
+    if (memory->offset_bits != 0u)
+    {
+        khw_run_write(low, high, memory->offset_first, memory->offset_first + memory->offset_bits - 1u, 0ULL);
+    }
+    return 1;
+}
+
+// The guarded read of `question`, put at `low` and `high`, settled into `related`. A candidate whose plain read
+// answered is at `plain_place` in `related`. A candidate whose plain read answered none has `plain_place` at `count`,
+// and a guarded answer goes into a new place at `*found`. The return is 1 where the guarded read answered
+static int khw_guarded_settled(const RunQuestion *question, unsigned long long low, unsigned long long high,
+                               unsigned int plain_place, unsigned int count, KhwAnswered *related, unsigned int *found)
+{
+    KhwAnswered guarded;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = sizeof(guarded), .val = 0);
+    guarded.low = low;
+    guarded.high = high;
+    const int guarded_answered = khw_relation_of(question, &guarded, 1);
+    if (plain_place < count)
+    {
+        (void)khw_relation_settled(&related[plain_place], 1, &guarded, guarded_answered);
+    }
+    else if (guarded_answered)
+    {
+        related[*found] = guarded;
+        *found += 1u;
+    }
+    return guarded_answered;
+}
+
 // The forms of the round that answered a relation, carried into `related`. The round has the `count` questions of the
 // pool in their order, each put at the position with the encoding that `lows` and `highs` give.
 //
@@ -180,7 +289,8 @@ static void khw_seed_added(unsigned long long *seed_low, unsigned long long *see
 // the two reads. The return is the count related.
 //
 // In that round, the candidate writes P0 and combines PT. Its form in the machine file gives the bits of the two
-// predicates (khw_predicates_kept)
+// predicates (khw_predicates_kept). A candidate that answers no predicate relation there goes into one more guarded
+// round, with the not bit of its form turned
 static unsigned int khw_round_related(const unsigned long long *lows, const unsigned long long *highs, const int *frame,
                                       unsigned int count, KhwAnswered *related)
 {
@@ -189,6 +299,10 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     // the encoding of each candidate that goes again, with the predicates of its form in the machine file
     static unsigned long long s_again_low[SCHEDULER_ROUND_MAX];
     static unsigned long long s_again_high[SCHEDULER_ROUND_MAX];
+    // the place of the not bit of each candidate that goes again, KHW_NOT_NONE where its form has none
+    static unsigned int s_again_not[SCHEDULER_ROUND_MAX];
+    // the place in the guarded round of each candidate that goes again with its not bit turned
+    static unsigned int s_turned_again[SCHEDULER_ROUND_MAX];
     unsigned int found = 0u;
     unsigned int again = 0u;
     unsigned int again_none = 0u;
@@ -210,7 +324,7 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
             s_again_related[again] = answered ? (found - 1u) : count;
             s_again_low[again] = lows[at];
             s_again_high[again] = highs[at];
-            (void)khw_predicates_kept(KHW_TURN_FIRST, &s_again_low[again], &s_again_high[again]);
+            (void)khw_predicates_kept(KHW_TURN_FIRST, &s_again_low[again], &s_again_high[again], &s_again_not[again]);
             again += 1u;
             again_none += answered ? 0u : 1u;
         }
@@ -243,32 +357,51 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     khw_store_guarded(0);
     khw_round_carried();
     unsigned int predicates = 0u;
+    unsigned int turned = 0u;
     for (unsigned int at = 0u; at < again; at += 1u)
     {
-        KhwAnswered guarded;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = sizeof(guarded), .val = 0);
-        guarded.low = s_again_low[at];
-        guarded.high = s_again_high[at];
-        const int guarded_answered = khw_relation_of(&s_pool[at], &guarded, 1);
+        const int guarded_answered = khw_guarded_settled(&s_pool[at], s_again_low[at], s_again_high[at],
+                                                         s_again_related[at], count, related, &found);
         predicates += guarded_answered ? 1u : 0u;
-        // the call settles a candidate whose plain read answered in its own place. One that read none takes a new place
-        if (s_again_related[at] < count)
+        // a guarded read that answers none goes again with the not bit of its form turned
+        if (!guarded_answered && khw_not_turned(s_again_not[at], &s_again_low[at], &s_again_high[at]))
         {
-            (void)khw_relation_settled(&related[s_again_related[at]], 1, &guarded, guarded_answered);
+            s_turned_again[turned] = at;
+            turned += 1u;
         }
-        else if (guarded_answered)
+    }
+    unsigned int turned_answered = 0u;
+    if (turned != 0u)
+    {
+        khw_round_emptied();
+        khw_store_guarded(1);
+        for (unsigned int place = 0u; place < turned; place += 1u)
         {
-            related[found] = guarded;
-            found += 1u;
+            const unsigned int at = s_turned_again[place];
+            khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], s_union_word, s_union_cases);
+        }
+        khw_store_guarded(0);
+        khw_round_carried();
+        for (unsigned int place = 0u; place < turned; place += 1u)
+        {
+            const unsigned int at = s_turned_again[place];
+            turned_answered += khw_guarded_settled(&s_pool[place], s_again_low[at], s_again_high[at],
+                                                   s_again_related[at], count, related, &found)
+                                   ? 1u
+                                   : 0u;
         }
     }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  round: ");
-        mmgr_line_decimal(output_line, predicates, 1u);
+        mmgr_line_decimal(output_line, predicates + turned_answered, 1u);
         mmgr_line_put(output_line, " of the ");
         mmgr_line_decimal(output_line, again, 1u);
-        mmgr_line_put(output_line, " put again answered a predicate relation");
+        mmgr_line_put(output_line, " put again answered a predicate relation, ");
+        mmgr_line_decimal(output_line, turned_answered, 1u);
+        mmgr_line_put(output_line, " of the ");
+        mmgr_line_decimal(output_line, turned, 1u);
+        mmgr_line_put(output_line, " put with the not bit turned");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -573,6 +706,8 @@ unsigned int khw_seeds_queried(const char *name)
         }
         const unsigned long long listed_low = low;
         const unsigned long long listed_high = high;
+        KhwSeedMemory memory;
+        (void)khw_seed_memory_read(&cursor, &memory);
         unsigned int open_first[KHW_RUNS];
         unsigned int open_last[KHW_RUNS];
         unsigned int opens = 0u;
@@ -621,12 +756,19 @@ unsigned int khw_seeds_queried(const char *name)
                               khw_run_read(kernel->low, kernel->high, kernel->first[run], kernel->last[run]));
             }
         }
-        khw_seed_added(s_seed_low, s_seed_high, &seeds, low, high);
+        // a load or a store reads and writes through the kernel's own addresses, and keeps the compiler's other bits
+        unsigned long long pointed_low = low;
+        unsigned long long pointed_high = high;
+        (void)khw_seed_memory_pointed(&pointed_low, &pointed_high, listed_low, listed_high, &memory, field_first,
+                                      field_last, fields);
+        khw_seed_added(s_seed_low, s_seed_high, &seeds, pointed_low, pointed_high);
         for (unsigned int at = 0u; (zero != KHW_FIXED_NONE) && (at < opens); at += 1u)
         {
             unsigned long long zeroed_low = low;
             unsigned long long zeroed_high = high;
             khw_run_write(&zeroed_low, &zeroed_high, open_first[at], open_last[at], zero);
+            (void)khw_seed_memory_pointed(&zeroed_low, &zeroed_high, listed_low, listed_high, &memory, field_first,
+                                          field_last, fields);
             khw_seed_added(s_seed_low, s_seed_high, &seeds, zeroed_low, zeroed_high);
         }
         unsigned long long variant_low[KHW_WIDE_VARIANTS];

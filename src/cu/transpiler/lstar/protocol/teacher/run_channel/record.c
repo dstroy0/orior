@@ -3,18 +3,46 @@
 // record.c: the record. It holds a question's identity, the record's answer to it, and a question stored in the record.
 // Also the registers past, the record written, a line of the list, and the round passed.
 #include "../../../../../../../includes/platform/platform.h"
+#include "../../../../vendor_bin_layouts/nvidia/cubin_safe.h"
+#include "../../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "run_channel_internal.h"
 
+// 1 where the probe of `question` is a late operation. The carrier then gives it write barrier 0 (cubin_run_safe_word).
+// The vendor's tables name the operation, as the carrier reads them. Without the tables, no probe is late
+static int run_channel_probe_late(const RunQuestion *question)
+{
+    if ((question->place == RUN_PLACE_NONE) ||
+        ((((unsigned long long)question->place * 16ULL) + 16ULL) > question->code_size))
+    {
+        return 0;
+    }
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = question->code + ((size_t)question->place * 16u),
+               .bytes = sizeof(low));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = question->code + ((size_t)question->place * 16u) + 8u,
+               .bytes = sizeof(high));
+    const char *const operation = cubin_safe_mnemonic(low, high);
+    return (operation != NULL) && (sass_operation_schedule_named(operation) == SASS_SCHEDULE_LATE);
+}
+
 // the identity of a question as R stores it: the hash of its code, its registers, and its shape and launches. Then its
-// count of cases and the hash of its cases, into `identity`
+// count of cases and the hash of its cases, into `identity`.
+//
+// The hash goes on over the write barrier of a late probe, as the carrier sets it. R then holds no answer that the part
+// gave to a late probe with no barrier. The code of every other question hashes as the protocol sends it
 void run_channel_identity(const RunQuestion *question, KqrIdentity *identity)
 {
     unsigned long long code = 0xcbf29ce484222325ULL;
     for (unsigned long long at = 0ULL; at < question->code_size; at += 1ULL)
     {
         code = (code ^ question->code[at]) * 0x100000001b3ULL;
+    }
+    if (run_channel_probe_late(question))
+    {
+        code = (code ^ 0ULL) * 0x100000001b3ULL;
     }
     unsigned long long cases = 0xcbf29ce484222325ULL;
     const unsigned char *const words = (const unsigned char *)question->word;
@@ -185,6 +213,9 @@ int run_channel_record(const char *path, const char *member, const char *mode)
     // stored
     kqr_tabled(&s_record, qry_member_run(), path);
     kqr_mark(&s_record, KQR_CYCLE_RECORD, mode);
+    // the vendor's tables of the part `member`, which name a probe's operation (run_channel_probe_late). Where the
+    // tables step did not pull them, no probe reads as late, and the carrier gives none a barrier
+    (void)cubin_safe_tables_read(member);
     return 1;
 }
 

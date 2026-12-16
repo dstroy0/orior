@@ -437,7 +437,7 @@ static const char s_opcode_layouts[] = "CLASS \"high__R\"\n"
 // the class of an encoding where the classes lay out their opcodes in two ways, and where two classes have one opcode
 static void opcodes_checked(void)
 {
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     const int read = tables_set_read(&set, (const unsigned char *)s_opcode_layouts, sizeof(s_opcode_layouts) - 1u);
     check_that(read && (set.count == 4u) && (set.opcodes == 3u),
                "opcodes: the set keeps the opcode of each class with an opcode field, three of four");
@@ -470,7 +470,7 @@ static int text_is(const char *text, const char *other)
 // the encodings that the reader builds of the vendor's LDC, and the encodings it refuses
 static void encoded_checked(void)
 {
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     const int read = tables_set_read(&set, (const unsigned char *)s_encoded_text, sizeof(s_encoded_text) - 1u);
     check_that(read, "encoded: the text reads, a line of more than 1024 bytes and a list name of 97 bytes too");
     const TablesClass *const ldc = tables_class_named(&set, "ldc__RaRZ");
@@ -528,7 +528,7 @@ static void encoded_checked(void)
     check_that(tables_wide_parameter_seeded(&set, &low, &high, &failed) && (low == 0x00005800ff067b82ULL) &&
                    (high == 0x000fc00000000a00ULL),
                "encoded: the seed of a wide parameter is LDC.64 R6, c[0x0][0x160], its size the choice of 8 bytes");
-    const TablesSet empty = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    const TablesSet empty = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(!tables_wide_parameter_seeded(&empty, &low, &high, &failed) && text_is(failed, "ldc__RaRZ") &&
                    (low == 0x00005800ff067b82ULL),
                "encoded: a set with no class of the seed gives no seed, named by the class, the words as they were");
@@ -539,7 +539,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u), "classes: the text reads");
     check_that(set.count == 4u, "classes: four classes read, the alternate one of them");
     const TablesClass *const mov = &set.class_[0];
@@ -628,12 +628,14 @@ int program_main(int argc, char **argv)
                                .other = " -", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "described: an encoding no class reads is named -");
 
-    // the conditions: the move's one on its register's range, and the load's two on its registers. The reader passes
-    // over the one under ILLEGAL_INSTR_ENCODING_ERROR, which is no condition on the registers
-    check_that((mov->conditions == 1u) && (ldc->conditions == 2u) &&
+    // the conditions: the move's one on its register's range, and the load's three. The load's first two are on its
+    // registers. Its third, under ILLEGAL_INSTR_ENCODING_ERROR, is on the encoding, and the reader marks it so
+    check_that((mov->conditions == 1u) && (ldc->conditions == 3u) && !set.condition[ldc->condition_first].encoding &&
+                   !set.condition[ldc->condition_first + 1u].encoding &&
+                   set.condition[ldc->condition_first + 2u].encoding &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ldc->size_list, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "SZ_U8_S8_U16_S16_32_64", .ci = EMBED_FALSE)),
-               "conditions: the register conditions of each class are stored, under their list's name");
+               "conditions: the conditions of each class are stored, the encoding's marked, under their list's name");
     const char *failed = NULL;
     unsigned long long odd_low = read_low;
     unsigned long long odd_high = read_high;
@@ -759,7 +761,7 @@ int program_main(int argc, char **argv)
                    (set.row == NULL) && (set.rows == 0u),
                "classes: the set freed contains nothing");
 
-    TablesSet past = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet past = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     check_that(!tables_set_read(&past, (const unsigned char *)s_past_bound, sizeof(s_past_bound) - 1u) &&
                    (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = past.refused, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "FORMAT PREDICATE", .ci = EMBED_FALSE)),
@@ -773,7 +775,7 @@ int program_main(int argc, char **argv)
                "refused: a choice past the bound of a name refuses the text, and the set keeps no choice and no row");
     tables_set_freed(&past);
     {
-        TablesSet many = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+        TablesSet many = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
         const int read =
             tables_set_read(&many, (const unsigned char *)s_conditions_many, sizeof(s_conditions_many) - 1u);
         const TablesClass *const moved = read ? tables_class_named(&many, "mov__R") : NULL;
@@ -810,7 +812,7 @@ int program_main(int argc, char **argv)
         tables_set_freed(&past);
     }
     {
-        TablesSet wide = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+        TablesSet wide = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
         const int read = tables_set_read(&wide, (const unsigned char *)s_wide_class, sizeof(s_wide_class) - 1u);
         const TablesClass *const atom = read ? tables_class_named(&wide, "atom__R") : NULL;
         const TablesField *const sb = (atom != NULL) ? tables_field_named(atom, "Sb") : NULL;

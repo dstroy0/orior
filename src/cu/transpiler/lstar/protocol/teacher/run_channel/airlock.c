@@ -65,11 +65,15 @@ static int run_channel_airlock_passed(unsigned int questions)
                                                          .bytes = s_channel.list_size - at, .val = '\n');
         const size_t line_length = (end != NULL) ? (size_t)(end - line) : (s_channel.list_size - at);
         at += line_length + 1u;
-        // a line is `<code> <registers> <cases> <answers> <probe> <launches>`: the answers are its fourth word
+        // a line is `<code> <registers> <cases> <answers> <probe> <launches> <case bytes> <record bytes>`: the answers
+        // are its fourth word
         size_t fourth = 0u;
-        for (unsigned int spaces = 0u; (fourth < line_length) && (spaces < 3u); fourth += 1u)
+        // each of the first three spaces, reached from the one before it
+        for (unsigned int spaces = 0u; (fourth < line_length) && (spaces < 3u); spaces += 1u)
         {
-            spaces += (line[fourth] == ' ') ? 1u : 0u;
+            const char *const space = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line + fourth,
+                                                               .bytes = line_length - fourth, .val = ' ');
+            fourth = (space != NULL) ? ((size_t)(space - line) + 1u) : line_length;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = renamed + length, .src = line, .bytes = fourth);
         length += fourth;
@@ -187,8 +191,9 @@ void run_channel_named(unsigned int at, int alone, char *code_name, char *cases_
     }
 }
 
-// The line of the question `question` on the channel's list, `<code> <registers> <cases> <answers> <probe> <launches>`,
-// written into `line`, which has room for `room`: its length, or 0 where it did not fit
+// The line of the question `question` on the channel's list, `<code> <registers> <cases> <answers> <probe> <launches>
+// <case bytes> <record bytes>`, written into `line`, which has room for `room`: its length, or 0 where it did not fit.
+// The carrier reads no word past the launches
 size_t run_channel_list_line_written(char *line, size_t room, const char *code_name, const char *cases_name,
                                      const char *answers_name, const RunQuestion *question)
 {
@@ -204,6 +209,10 @@ size_t run_channel_list_line_written(char *line, size_t room, const char *code_n
     mmgr_line_decimal(&written, question->place, 0u);
     mmgr_line_ch(&written, ' ');
     mmgr_line_decimal(&written, question->launches, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, RUN_CASE_BYTES, 0u);
+    mmgr_line_ch(&written, ' ');
+    mmgr_line_decimal(&written, RUN_RECORD_BYTES, 0u);
     mmgr_line_ch(&written, '\n');
     return (size_t)mmgr_line_finish(&written);
 }
