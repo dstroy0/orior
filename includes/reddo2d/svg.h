@@ -11,6 +11,8 @@
 // svg_gradient.c, svg_paint.c)
 #ifndef REDDO2D_SVG_H
 #define REDDO2D_SVG_H
+#include "../font/font.h"
+#include "../font/font_program.h"
 #include "../raster/raster.h"
 #include "../vector/vector.h"
 #include "chain.h"
@@ -259,9 +261,11 @@ typedef struct Reddo2dSvgDocumentCfg Reddo2dSvgDocumentCfg;
 // - a circle: cx, cy and r. An ellipse: cx, cy, rx and ry. A line: x1, y1, x2 and y2.
 // - an image: x, y, width and height. Then 1 where the file gives the width and 1 where it gives the height, else 0
 //   for auto.
-// - a text: nothing, as its runs hold their own places.
+// - a run of the characters of a text: x, y, dx and dy. Then what gives x and what gives y: 0 for none, 1 for a
+//   `tspan`, and 2 for a `text`, whose first run it is.
 //
-// `data` is the `d` of a path, the `points` of a polyline or a polygon, or the href of an image. Last come the size of
+// `data` is the `d` of a path, or the `points` of a polyline or a polygon. It is the href of an image, or the
+// characters of a run with their entities. `node` is the node of the run of text for a run. Last come the size of
 // the viewport round the shape, and its style after the cascade. The opacity of the style is what the paint applies to
 // the shape alone, 1 where a layer of the shape holds it
 typedef struct
@@ -455,12 +459,19 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // An image draws a PNG. `images` holds the raster of the href of each image shape at the place of the shape, NULL for
 // none, and `images` can be NULL. An href of a data url in base64 needs no raster.
 //
+// A text draws each character from the first program of `programs` that its font-family names and that holds the
+// character, then from the code face `face`. `programs` holds `programs_count` programs in the order of their names,
+// and `face` can be NULL. A space that no font holds moves half an em. A font-weight widens the pen of a program, and
+// an italic slants each glyph.
+//
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
 // - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
 // - the refusal of a value of a gradient, and REDDO2D_NO_CELL where the pool has no cell.
 // - REDDO2D_NAME_UNKNOWN for an image with no raster, and REDDO2D_UNKNOWN for a data url that is not a PNG in base64.
 // - REDDO2D_NUMBER for a PNG that does not read, and REDDO2D_RANGE for one past REDDO2D_SVG_IMAGE_PIXELS.
+// - REDDO2D_NAME_UNKNOWN for a character that no font holds, and REDDO2D_UNKNOWN for a text that is not UTF-8 or an
+//   entity that names no character.
 unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args);
 
 struct Reddo2dSvgPaintCfg
@@ -471,6 +482,9 @@ struct Reddo2dSvgPaintCfg
     unsigned int first_shape;
     unsigned int shapes;
     const GuiRaster *const *images;
+    const FontProgram *const *programs;
+    unsigned int programs_count;
+    const Font *face;
     const CellOwner *owner;
     unsigned int *shape_out;
 };

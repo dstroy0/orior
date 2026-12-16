@@ -20,6 +20,8 @@
 #define ELEMENT_USE 5u
 #define ELEMENT_SHAPE 6u
 #define ELEMENT_RESOURCE 7u
+#define ELEMENT_TEXT 8u
+#define ELEMENT_TSPAN 9u
 
 // an element that draws: its name, its kind in the walk, and the kind of its shape or its resource
 typedef struct
@@ -29,7 +31,7 @@ typedef struct
     unsigned int shape;
 } ElementRow;
 
-#define ELEMENT_ROWS 20u
+#define ELEMENT_ROWS 21u
 static const ElementRow s_elements[ELEMENT_ROWS] = {
     {"a", ELEMENT_GROUP, 0u},
     {"circle", ELEMENT_SHAPE, REDDO2D_SVG_CIRCLE},
@@ -49,7 +51,8 @@ static const ElementRow s_elements[ELEMENT_ROWS] = {
     {"svg", ELEMENT_SVG, 0u},
     {"switch", ELEMENT_SWITCH, 0u},
     {"symbol", ELEMENT_SYMBOL, 0u},
-    {"text", ELEMENT_SHAPE, REDDO2D_SVG_TEXT},
+    {"text", ELEMENT_TEXT, REDDO2D_SVG_TEXT},
+    {"tspan", ELEMENT_TSPAN, REDDO2D_SVG_TEXT},
     {"use", ELEMENT_USE, 0u},
 };
 
@@ -359,7 +362,7 @@ static unsigned int element_use_opened(const SvgStep *step, unsigned int *drawn)
 
 // Whether the element draws at this step. It must have a row, and a `symbol` draws only as what a `use` names. A
 // `switch` draws its first child alone that asks for no extension. A resource draws only at the start of its own walk,
-// and a clip draws no container
+// and a clip draws no container. A `text` draws outside a `text` alone, and a `tspan` inside one alone
 static unsigned int element_drawn(const SvgWalk *walk, const ElementRow *row, const SvgOpen *top, unsigned int instance)
 {
     const unsigned int kind = (row == NULL) ? ELEMENT_NONE : row->kind;
@@ -368,19 +371,23 @@ static unsigned int element_drawn(const SvgWalk *walk, const ElementRow *row, co
         (kind == ELEMENT_GROUP) || (kind == ELEMENT_SWITCH) || (kind == ELEMENT_SVG) || (kind == ELEMENT_SYMBOL);
     const unsigned int resource_drawn = (kind != ELEMENT_RESOURCE) || (walk->node == walk->resource);
     const unsigned int clip_drawn = (walk->resource_kind != REDDO2D_SVG_CLIP) || (container == 0u);
+    const unsigned int text_drawn =
+        ((kind != ELEMENT_TEXT) || (top->text_inside == 0u)) && ((kind != ELEMENT_TSPAN) || (top->text_inside == 1u));
     return (kind != ELEMENT_NONE) && ((kind != ELEMENT_SYMBOL) || (instance == 1u)) && (top->switch_taken != 1u) &&
-           ((top->switch_taken != 0u) || (extension == 0u)) && (resource_drawn == 1u) && (clip_drawn == 1u);
+           ((top->switch_taken != 0u) || (extension == 0u)) && (resource_drawn == 1u) && (clip_drawn == 1u) &&
+           (text_drawn == 1u);
 }
 
 unsigned int svg_walk_step(SvgWalk *walk)
 {
     const Reddo2dXmlNode *const element = &walk->xml->nodes[walk->node];
     walk->next = walk->node + 1u;
+    SvgOpen *const top = &walk->open[walk->open_count - 1u];
     if (element->kind == REDDO2D_XML_TEXT)
     {
-        return REDDO2D_READ;
+        // a run of text draws inside a `text` alone
+        return (top->text_inside == 1u) ? svg_text_run_put(walk) : REDDO2D_READ;
     }
-    SvgOpen *const top = &walk->open[walk->open_count - 1u];
     const ElementRow *const row = element_row_found(walk->xml->text, element->name);
     const unsigned int instance =
         (walk->frames_count != 0u) && (walk->frames[walk->frames_count - 1u].target == walk->node);
@@ -422,6 +429,10 @@ unsigned int svg_walk_step(SvgWalk *walk)
     open->viewport_width = top->viewport_width;
     open->viewport_height = top->viewport_height;
     open->switch_taken = (row->kind == ELEMENT_SWITCH) ? 0u : REDDO2D_NONE;
+    open->text_inside = ((row->kind == ELEMENT_TEXT) || (row->kind == ELEMENT_TSPAN)) ? 1u : top->text_inside;
+    open->text_given[0] = 0u;
+    open->text_given[1] = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = open->text_place, .val = 0, .bytes = sizeof(open->text_place));
     answer = element_transform(&step);
     answer = (answer == REDDO2D_READ) ? element_group_opened(&step) : answer;
     open->layer = top->layer;
@@ -448,6 +459,12 @@ unsigned int svg_walk_step(SvgWalk *walk)
         // the paint places the units of a resource, with the transform of a clipPath
         open->transform = SVG_IDENTITY;
         walk->open_count += 1u;
+        break;
+    case ELEMENT_TEXT:
+    case ELEMENT_TSPAN:
+        answer = svg_layer_opened(&step, &container);
+        answer = (answer == REDDO2D_READ) ? svg_text_opened(&step) : answer;
+        walk->open_count += (answer == REDDO2D_READ) ? 1u : 0u;
         break;
     case ELEMENT_SHAPE:
         answer = svg_layer_opened(&step, &shape);

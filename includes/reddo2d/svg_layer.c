@@ -98,7 +98,8 @@ static void layer_box(SvgPaint *paint, const Reddo2dSvgLayer *layer, float *box)
     {
         const Reddo2dSvgShape *const shape = &paint->document->shapes[at];
         VectorOutline outline = svg_work_outline(paint->work, 0u);
-        const SvgOutlineCtx made = {.document = paint->document, .shape = shape, .outline = &outline, .pixels = 1.0f};
+        const SvgOutlineCtx made = {
+            .document = paint->document, .shape = shape, .outline = &outline, .pixels = 1.0f, .text = &paint->text};
         (void)svg_outline_made(&made);
         VectorTransform into = SVG_IDENTITY;
         EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = inverse, .then = shape->transform,

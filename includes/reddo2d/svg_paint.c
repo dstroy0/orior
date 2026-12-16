@@ -147,7 +147,8 @@ static unsigned int paint_part(SvgPaint *paint, const Reddo2dSvgShape *shape, un
     const Reddo2dSvgStyle *const style = &shape->style;
     VectorOutline outline = svg_work_outline(paint->work, 0u);
     VectorOutline line = svg_work_outline(paint->work, 1u);
-    const SvgOutlineCtx made = {.document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels};
+    const SvgOutlineCtx made = {
+        .document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels, .text = &paint->text};
     unsigned int answer = svg_outline_made(&made);
     if ((answer == REDDO2D_READ) && (stroke == 1u))
     {
@@ -196,8 +197,7 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
 {
     const Reddo2dSvgShape *const shape = &paint->document->shapes[at];
     const Reddo2dSvgStyle *const style = &shape->style;
-    if ((shape->kind == REDDO2D_SVG_TEXT) || (style->visible == 0u) ||
-        ((shape->kind == REDDO2D_SVG_IMAGE) && (paint->clip == 1u)))
+    if ((style->visible == 0u) || ((shape->kind == REDDO2D_SVG_IMAGE) && (paint->clip == 1u)))
     {
         return REDDO2D_READ;
     }
@@ -222,7 +222,8 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
     {
         // a url takes the box of the fill of the shape in its units
         VectorOutline outline = svg_work_outline(paint->work, 0u);
-        const SvgOutlineCtx made = {.document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels};
+        const SvgOutlineCtx made = {
+            .document = paint->document, .shape = shape, .outline = &outline, .pixels = pixels, .text = &paint->text};
         answer = svg_outline_made(&made);
         svg_outline_box(&outline, box);
     }
@@ -243,8 +244,10 @@ static unsigned int paint_shape(SvgPaint *paint, unsigned int at)
             g_platform_guard->buf_release(source.pattern.tile, paint->owner);
         }
     }
-    // the markers paint after the fill and the stroke, and a clip takes none of them
-    return ((answer == REDDO2D_READ) && (clip == 0u)) ? svg_markers_painted(paint, shape, to_pixels) : answer;
+    // the markers paint after the fill and the stroke, and a clip and a text take none of them
+    return ((answer == REDDO2D_READ) && (clip == 0u) && (shape->kind != REDDO2D_SVG_TEXT))
+               ? svg_markers_painted(paint, shape, to_pixels)
+               : answer;
 }
 
 unsigned int svg_paint_run(SvgPaint *paint)
@@ -348,6 +351,10 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
                       .first_shape = args->first_shape,
                       .end_shape = args->first_shape + args->shapes,
                       .images = args->images,
+                      .text = {.programs = args->programs,
+                               .programs_count = args->programs_count,
+                               .face = args->face,
+                               .owner = args->owner},
                       .width = raster->width,
                       .height = raster->height,
                       .left = clipped ? ((clip.x > 0) ? clip.x : 0) : 0,
@@ -373,14 +380,16 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
     paint.counts = (paint.row != NULL) ? (unsigned char *)(paint.row + raster->width) : NULL;
     // the first layer is the ground of the paint, and the stack starts at it
     paint.stack[0] = (paint.row != NULL) ? svg_layer_cell(&paint) : NULL;
-    unsigned int answer = (paint.stack[0] != NULL) ? svg_paint_run(&paint) : REDDO2D_NO_CELL;
+    unsigned int answer = (paint.stack[0] != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
+    answer = (answer == REDDO2D_READ) ? svg_text_placed(&paint.text, paint.document, &paint.refused_shape) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_paint_run(&paint) : answer;
     *args->shape_out = (answer == REDDO2D_READ) ? args->first_shape : paint.refused_shape;
     if (answer == REDDO2D_READ)
     {
         paint_raster_put(&paint, raster);
     }
-    void *const cells[4] = {paint.stack[0], paint.row, paint.cover, paint.work};
-    for (unsigned int at = 0u; at < 4u; at += 1u)
+    void *const cells[5] = {paint.text.places, paint.stack[0], paint.row, paint.cover, paint.work};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (cells[at] != NULL)
         {

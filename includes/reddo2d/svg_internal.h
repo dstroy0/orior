@@ -90,7 +90,11 @@ unsigned int svg_length_read(const SvgPropertyCfg *args);
 // its last child, REDDO2D_NONE for a `use`, which its frame closes. It holds its transform to the pixels of the top
 // `svg` and the size of its viewport. It holds its group and its layer, with 1 in `own_group` and `own_layer` where it
 // opens them. For a `switch`, `switch_taken` is 0 until a child draws and 1 after, and it is REDDO2D_NONE for another
-// element. Last come the chain of the ids of its groups, and its style
+// element. Then come the chain of the ids of its groups, and its style.
+//
+// `text_inside` is 1 for a `text` or a `tspan` and the elements inside it. The first run of text inside the element
+// takes its place: x, y, dx and dy. `text_given` holds 2 for each of x and y of a `text`. It holds 1 for each that a
+// `tspan` gives, and 0 for none. The run then sets each of them to 0
 typedef struct
 {
     unsigned int node;
@@ -106,6 +110,9 @@ typedef struct
     unsigned int chain_length;
     char chain[REDDO2D_CHAIN_BYTES];
     Reddo2dSvgStyle style;
+    unsigned int text_inside;
+    float text_place[4];
+    unsigned int text_given[2];
 } SvgOpen;
 
 // A `use` open in the walk: the element that it names, the node past the `use`, and the place of the `use` among the
@@ -266,6 +273,13 @@ unsigned int svg_step_length(const SvgStep *step, const char *name, float refere
 // (svg_shape.c). The answer is REDDO2D_READ, the answer of a read, REDDO2D_RANGE for a size below 0, or
 // REDDO2D_TABLE_FULL
 unsigned int svg_shape_put(const SvgStep *step, unsigned int kind);
+// The place of the `text` or the `tspan` of the step, from its x, y, dx and dy. It goes in its open element for its
+// first run (svg_shape.c). The answer is REDDO2D_READ, or the answer of a read
+unsigned int svg_text_opened(const SvgStep *step);
+// The run of text at the node of the walk put in the table of shapes as a shape of text. It takes the style of the
+// element round it, and the place that the elements round it give and have not given yet (svg_shape.c). The answer
+// is REDDO2D_READ or REDDO2D_TABLE_FULL
+unsigned int svg_text_run_put(SvgWalk *walk);
 
 // The step of the walk at the node `node` (svg_element.c). It takes the style, the transform and the group of the
 // element. It opens a container, opens a `use` with its frame, or puts a shape. It sets `next` to the node of the next
@@ -291,8 +305,32 @@ EMBED_INLINE SvgAttribute svg_attribute(const Reddo2dXml *xml, unsigned int node
                                        : (SvgAttribute){.value = xml->attributes[attribute].value, .found = 1u};
 }
 
+// The place of a run of text in the units of its shape: the pen on the baseline at its first character. Then the
+// move of the run. `lead_dropped` is 1 where a blank at the start of the run draws no space, as at the start of a text
+// or after a space. `trail_dropped` is 1 where a blank at its end draws no space, as at the end of a text
+typedef struct
+{
+    float x;
+    float y;
+    float advance;
+    unsigned int lead_dropped;
+    unsigned int trail_dropped;
+} SvgTextPlace;
+
+// The fonts of the text of a paint, as reddo2d_svg_painted gives them, and the owner of its cells. Then the place of
+// each run of the document at the place of its shape, NULL where the document has no text
+typedef struct
+{
+    const FontProgram *const *programs;
+    unsigned int programs_count;
+    const Font *face;
+    const CellOwner *owner;
+    SvgTextPlace *places;
+} SvgText;
+
 // The outline of a shape: the document and the shape, the outline that takes it, and the pixels of a unit of the shape.
-// Then the room of its vertices, NULL where the caller asks for none, and their count
+// Then the room of its vertices, NULL where the caller asks for none, and their count. Last come the fonts and the
+// places of the text, NULL where the caller draws no text
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -301,16 +339,54 @@ typedef struct
     float pixels;
     unsigned int *vertices;
     unsigned int *vertices_out;
+    const SvgText *text;
 } SvgOutlineCtx;
 
 // The outline of the shape in its own units, onto the emptied outline (svg_outline.c). A path that the path read
 // refuses keeps each part before the refusal, as SVG draws it. A vertex is the place of the point at the end of a
-// command of a path, or of each point of another shape. The vertices are REDDO2D_SVG_POINTS at most. The answer is
-// REDDO2D_READ,
-// REDDO2D_TABLE_FULL past the room of the outline, or the answer of the read of the points
+// command of a path, or of each point of another shape. The vertices are REDDO2D_SVG_POINTS at most. A run of text
+// gives the outlines of its glyphs (svg_text.c). The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the room of the
+// outline, or the answer of the read of the points or of the text
 unsigned int svg_outline_made(const SvgOutlineCtx *args);
 // the box of the points of `outline`, x, y, width and height into `box`, all 0 for an outline with no point
 void svg_outline_box(const VectorOutline *outline, float *box);
+// The point x, y put at the end of the outline: 1, or 0 where the outline has no room. Then the contour that runs from
+// the point `first` to the end of the outline, ended, and closed where `closed` is 1. A closed contour takes its first
+// point again at its end. The answer is 1, or 0 where the outline has no room
+unsigned int svg_outline_point_put(VectorOutline *outline, float x, float y);
+unsigned int svg_outline_contour_ended(VectorOutline *outline, unsigned int first, unsigned int closed);
+
+// The place of each run of text of the document into `places` of the text (svg_text.c). The places lie in a cell of
+// the temporary tier that the caller gives back, NULL where the document has no text. A text anchor moves each chunk of
+// runs. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a run at the shape in `refused_out`
+unsigned int svg_text_placed(SvgText *text, const Reddo2dSvgDocument *document, unsigned int *refused_out);
+// The outlines of the glyphs of the run of text `shape` onto the end of `outline`, at `pixels` pixels a unit
+// (svg_text.c). The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the room of the outline, or the refusal of a
+// character
+unsigned int svg_text_outline(const SvgText *text, const Reddo2dSvgDocument *document, const Reddo2dSvgShape *shape,
+                              VectorOutline *outline, float pixels);
+
+// The map of a glyph from its design units into the units of a text. It holds the pen on the baseline and the units of
+// the text in a design unit. Then the baseline from the top of a cell in design units, 0 for the code face. Then the
+// slant of an italic, and the pixels of a unit of the text
+typedef struct
+{
+    float x;
+    float y;
+    float scale;
+    float baseline;
+    float slant;
+    float pixels;
+} SvgGlyphMap;
+// The strokes of the glyph `glyph` of `program` onto the end of `outline`, through `map`, with the pen at `pen` times
+// its width. Each stroke of the pen is a contour that winds one way, and a stroke with an outline puts its edges
+// (svg_glyph.c). The answer is 1, or 0 where the outline has no room
+unsigned int svg_glyph_pen_put(const FontProgram *program, unsigned int glyph, const SvgGlyphMap *map, float pen,
+                               VectorOutline *outline);
+// The contours of the glyph `glyph` of the face onto the end of `outline`, through `map`, its curves cut into lines.
+// `contours` is room for the outline of the face (svg_glyph.c). The answer is 1, or 0 where the outline has no room
+unsigned int svg_glyph_face_put(const Font *face, unsigned int glyph, const SvgGlyphMap *map, FontContours *contours,
+                                VectorOutline *outline);
 
 // the kinds of a gradient: none, which paints nothing, one color, a line, and a pair of circles
 #define SVG_GRADIENT_NONE 0u
@@ -413,7 +489,7 @@ EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int str
 // It holds the transform from the units of the run to its pixels. Then come the run of shapes and the first layer that
 // the run can open. `clip` is 1 where the run gives the cover of a clip alone, and `nesting` counts the paints round
 // it. Then come the size of its pixels, the part that it writes, and the stack of layers with their records. Last come
-// the shape of a refusal and the rasters of the images
+// the shape of a refusal, the rasters of the images, and the fonts and the places of the text
 typedef struct
 {
     const Reddo2dSvgDocument *document;
@@ -439,6 +515,7 @@ typedef struct
     unsigned int depth;
     unsigned int refused_shape;
     const GuiRaster *const *images;
+    SvgText text;
 } SvgPaint;
 
 // What a clip or a mask applies to. It holds the transform from the units of the element to the pixels of the paint.

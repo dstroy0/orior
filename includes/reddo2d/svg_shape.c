@@ -165,8 +165,6 @@ unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
         drawn = (svg_trimmed(walk->xml->text, data.value).length != 0u) ? 1u : 0u;
         break;
     }
-    case REDDO2D_SVG_TEXT:
-        break;
     default:
         drawn = (svg_trimmed(walk->xml->text, data.value).length != 0u) ? 1u : 0u;
         break;
@@ -189,11 +187,76 @@ unsigned int svg_shape_put(const SvgStep *step, unsigned int kind)
         shape->group = step->open->group;
         shape->transform = step->open->transform;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = sizeof(numbers));
-        shape->data = (kind == REDDO2D_SVG_TEXT) ? (Reddo2dXmlPiece){.at = 0u, .length = 0u}
-                                                 : svg_trimmed(walk->xml->text, data.value);
+        shape->data = svg_trimmed(walk->xml->text, data.value);
         shape->viewport_width = across;
         shape->viewport_height = down;
         shape->style = step->open->style;
+    }
+    walk->shapes_count += 1u;
+    return REDDO2D_READ;
+}
+
+unsigned int svg_text_opened(const SvgStep *step)
+{
+    SvgOpen *const open = step->open;
+    const float across = step->top->viewport_width;
+    const float down = step->top->viewport_height;
+    // a `text` places its first run at 0, 0 where it gives no x or y
+    const unsigned int text = svg_is(step->walk->xml->text, step->element->name, "text") ? 1u : 0u;
+    unsigned int given[2] = {0u, 0u};
+    unsigned int answer = svg_step_length(step, "x", across, &open->text_place[0], &given[0]);
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "y", down, &open->text_place[1], &given[1]) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dx", across, &open->text_place[2], NULL) : answer;
+    answer = (answer == REDDO2D_READ) ? svg_step_length(step, "dy", down, &open->text_place[3], NULL) : answer;
+    open->text_given[0] = (text == 1u) ? 2u : given[0];
+    open->text_given[1] = (text == 1u) ? 2u : given[1];
+    return answer;
+}
+
+unsigned int svg_text_run_put(SvgWalk *walk)
+{
+    const Reddo2dXmlNode *const node = &walk->xml->nodes[walk->node];
+    if (node->text.length == 0u)
+    {
+        return REDDO2D_READ;
+    }
+    // x, y, dx, dy, then what gives x and what gives y, as SvgOpen gives them in `text_given`
+    float numbers[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    for (unsigned int at = walk->open_count; (at > 0u) && (walk->open[at - 1u].text_inside == 1u); at -= 1u)
+    {
+        SvgOpen *const open = &walk->open[at - 1u];
+        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+        {
+            // the element nearest the run that gives a place sets it, and a count of 2 is exact in a float
+            const unsigned int taken = (numbers[4u + axis] == 0.0f) && (open->text_given[axis] != 0u);
+            numbers[axis] = (taken == 1u) ? open->text_place[axis] : numbers[axis];
+            numbers[4u + axis] = (taken == 1u) ? (float)open->text_given[axis] : numbers[4u + axis];
+            numbers[2u + axis] += open->text_place[2u + axis];
+            open->text_given[axis] = 0u;
+            open->text_place[2u + axis] = 0.0f;
+        }
+    }
+    const unsigned int room = (walk->store == 1u) ? walk->document->shapes_room : REDDO2D_SHAPES;
+    walk->refused_at = node->at;
+    if (walk->shapes_count >= room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    if (walk->store == 1u)
+    {
+        const SvgOpen *const top = &walk->open[walk->open_count - 1u];
+        Reddo2dSvgShape *const shape = &walk->document->shapes[walk->shapes_count];
+        shape->kind = REDDO2D_SVG_TEXT;
+        shape->node = walk->node;
+        shape->group = top->group;
+        shape->transform = top->transform;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shape->numbers, .src = numbers, .bytes = sizeof(numbers));
+        shape->data = node->text;
+        shape->viewport_width = top->viewport_width;
+        shape->viewport_height = top->viewport_height;
+        shape->style = top->style;
+        // the layer of the `text` or the `tspan` holds its opacity
+        shape->style.opacity = 1.0f;
     }
     walk->shapes_count += 1u;
     return REDDO2D_READ;

@@ -123,15 +123,16 @@ static void walk_checked(void)
 {
     unsigned int line = 0u;
     cli_check(document_of(s_art, CHECK_SHAPES, &line) == REDDO2D_READ, "the art reads as a document");
-    cli_check((s_counts[0] == 8u) && (s_counts[1] == 5u) && (s_counts[2] == 7u) && (s_document.shapes_count == 8u) &&
+    cli_check((s_counts[0] == 9u) && (s_counts[1] == 5u) && (s_counts[2] == 7u) && (s_document.shapes_count == 9u) &&
                   (s_document.groups_count == 5u) && (s_document.ids_count == 7u),
               "the count gives the shapes, the groups and the ids that the read fills");
     cli_check(near(s_document.width, 200.0f) && near(s_document.height, 100.0f),
               "the top svg gives the size of the document");
-    const unsigned int kinds[8] = {REDDO2D_SVG_RECT, REDDO2D_SVG_PATH, REDDO2D_SVG_ELLIPSE, REDDO2D_SVG_CIRCLE,
-                                   REDDO2D_SVG_RECT, REDDO2D_SVG_LINE, REDDO2D_SVG_TEXT,    REDDO2D_SVG_IMAGE};
+    const unsigned int kinds[9] = {REDDO2D_SVG_RECT,   REDDO2D_SVG_PATH, REDDO2D_SVG_ELLIPSE,
+                                   REDDO2D_SVG_CIRCLE, REDDO2D_SVG_RECT, REDDO2D_SVG_LINE,
+                                   REDDO2D_SVG_TEXT,   REDDO2D_SVG_TEXT, REDDO2D_SVG_IMAGE};
     int each = 1;
-    for (unsigned int at = 0u; at < 8u; at += 1u)
+    for (unsigned int at = 0u; at < 9u; at += 1u)
     {
         each = each && (s_shapes[at].kind == kinds[at]);
     }
@@ -147,8 +148,12 @@ static void walk_checked(void)
     cli_check(moved(4u, 2.0f, 2.0f, 2.0f, 0.0f) && near(s_shapes[4].numbers[2], 4.0f),
               "a use draws an element of defs at its place");
     const VectorTransform *const text_place = &s_shapes[6].transform;
-    cli_check(near(text_place->scale_x, 2.0f) && (s_shapes[7].data.length == 5u) && near(s_shapes[7].numbers[2], 8.0f),
-              "a switch draws its first child that SVG draws, and a text and an image are shapes");
+    const float *const first = s_shapes[6].numbers;
+    const float *const second = s_shapes[7].numbers;
+    cli_check(near(text_place->scale_x, 2.0f) && (s_shapes[6].data.length == 2u) && near(first[0], 3.0f) &&
+                  near(first[1], 4.0f) && near(first[4], 2.0f) && (s_shapes[7].data.length == 5u) &&
+                  near(second[4], 0.0f) && (s_shapes[8].data.length == 5u) && near(s_shapes[8].numbers[2], 8.0f),
+              "a switch draws its first child that SVG draws, each run of a text is a shape, and so is an image");
 }
 
 static void groups_checked(void)

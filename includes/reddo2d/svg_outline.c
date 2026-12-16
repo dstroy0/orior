@@ -3,8 +3,8 @@
 // svg_outline.c: the outline of a shape of an SVG document, in the units of the shape. A path goes through the read of
 // the path language (vector_path.c). A rect, a circle and an ellipse are arcs of an ellipse, cut into lines a step of
 // VECTOR_STEP pixels apart at most. A line, a polyline and a polygon put their points as they are. An image is the rect
-// of its place, and a text has no outline here. A closed contour ends at its first point again, as the read of a path
-// closes one
+// of its place, and a run of text is the outlines of its glyphs (svg_text.c). A closed contour ends at its first point
+// again, as the read of a path closes one
 #include "../arith/arith.h"
 #include "svg_internal.h"
 
@@ -13,7 +13,7 @@
 #define OUTLINE_TURN (2.0f * OUTLINE_PI)
 
 // the point x, y put at the end of the outline: 1, or 0 where the outline has no room
-static unsigned int outline_point_put(VectorOutline *outline, float x, float y)
+unsigned int svg_outline_point_put(VectorOutline *outline, float x, float y)
 {
     if (outline->points_count >= outline->points_room)
     {
@@ -26,14 +26,14 @@ static unsigned int outline_point_put(VectorOutline *outline, float x, float y)
 
 // The contour that runs from the point `first` to the end of the outline, ended, and closed where `closed` is 1. A
 // closed contour takes its first point again at its end. The answer is 1, or 0 where the outline has no room
-static unsigned int outline_contour_ended(VectorOutline *outline, unsigned int first, unsigned int closed)
+unsigned int svg_outline_contour_ended(VectorOutline *outline, unsigned int first, unsigned int closed)
 {
     if ((outline->points_count == first) || (outline->contours_count >= outline->contours_room))
     {
         return (outline->points_count == first) ? 1u : 0u;
     }
     const VectorPoint start = outline->points[first];
-    if ((closed == 1u) && (outline_point_put(outline, start.x, start.y) == 0u))
+    if ((closed == 1u) && (svg_outline_point_put(outline, start.x, start.y) == 0u))
     {
         return 0u;
     }
@@ -56,8 +56,8 @@ static unsigned int outline_arc_put(VectorOutline *outline, const float *ellipse
     for (unsigned int step = 0u; (step <= steps) && (whole == 1u); step += 1u)
     {
         const double angle = (double)(from + (sweep * (float)step / (float)steps));
-        whole = outline_point_put(outline, ellipse[0] + (ellipse[2] * (float)arith_cos(angle)),
-                                  ellipse[1] + (ellipse[3] * (float)arith_sin(angle)));
+        whole = svg_outline_point_put(outline, ellipse[0] + (ellipse[2] * (float)arith_cos(angle)),
+                                      ellipse[1] + (ellipse[3] * (float)arith_sin(angle)));
     }
     return whole;
 }
@@ -73,8 +73,8 @@ static unsigned int outline_rect_put(VectorOutline *outline, const float *number
     const float ry = numbers[5];
     if ((rx <= 0.0f) || (ry <= 0.0f))
     {
-        return outline_point_put(outline, x, y) & outline_point_put(outline, x + width, y) &
-               outline_point_put(outline, x + width, y + height) & outline_point_put(outline, x, y + height);
+        return svg_outline_point_put(outline, x, y) & svg_outline_point_put(outline, x + width, y) &
+               svg_outline_point_put(outline, x + width, y + height) & svg_outline_point_put(outline, x, y + height);
     }
     const float corners[4][4] = {{x + width - rx, y + ry, rx, ry},
                                  {x + width - rx, y + height - ry, rx, ry},
@@ -123,7 +123,7 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
         return (answer == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
     }
     case REDDO2D_SVG_TEXT:
-        return REDDO2D_READ;
+        return svg_text_outline(args->text, args->document, shape, outline, args->pixels);
     case REDDO2D_SVG_IMAGE: {
         // an image is the box of its viewport, with no round corners
         const float box[6] = {numbers[0], numbers[1], numbers[2], numbers[3], 0.0f, 0.0f};
@@ -143,7 +143,8 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
         break;
     }
     case REDDO2D_SVG_LINE:
-        whole = outline_point_put(outline, numbers[0], numbers[1]) & outline_point_put(outline, numbers[2], numbers[3]);
+        whole = svg_outline_point_put(outline, numbers[0], numbers[1]) &
+                svg_outline_point_put(outline, numbers[2], numbers[3]);
         closed = 0u;
         break;
     default: {
@@ -156,7 +157,7 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
         break;
     }
     }
-    whole = (whole == 1u) ? outline_contour_ended(outline, 0u, closed) : 0u;
+    whole = (whole == 1u) ? svg_outline_contour_ended(outline, 0u, closed) : 0u;
     // each point of a shape that is not a path is a vertex, and the points have the room of the vertices
     for (unsigned int at = 0u; (args->vertices != NULL) && (at < outline->points_count); at += 1u)
     {
