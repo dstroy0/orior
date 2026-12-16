@@ -28,7 +28,8 @@ static int dicom_us(const DicomWalk *walk, const DicomElement *element, unsigned
         return 0;
     }
     // a US value is 16 bits, and fits an unsigned int exactly
-    *out = (unsigned int)dicom_little(walk->bytes + element->value_at, 2u);
+    *out = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk->bytes + element->value_at,
+                                    .width = MMGR_ENDIAN_16);
     return 1;
 }
 
@@ -67,7 +68,8 @@ static int dicom_meta(DicomWalk *walk, int *explicit_vr, unsigned int *encapsula
     walk->at = DICOM_PREAMBLE + 4ULL;
     *explicit_vr = -1;
     *encapsulated = 0u;
-    while (((walk->length - walk->at) >= 8ULL) && (dicom_little(bytes + walk->at, 2u) == 0x0002ULL))
+    while (((walk->length - walk->at) >= 8ULL) &&
+           (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + walk->at, .width = MMGR_ENDIAN_16) == 0x0002ULL))
     {
         DicomElement element;
         if (!dicom_element(walk, 1, &element, error) ||
@@ -109,7 +111,8 @@ int dicom_side_decimal_list(const EngineSideBytes *side, unsigned long long leaf
     while ((walk.length - walk.at) >= 8ULL)
     {
         const unsigned long long seen =
-            (dicom_little(walk.bytes + walk.at, 2u) << 16u) | dicom_little(walk.bytes + walk.at + 2u, 2u);
+            (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk.bytes + walk.at, .width = MMGR_ENDIAN_16) << 16u) |
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk.bytes + walk.at + 2u, .width = MMGR_ENDIAN_16);
         if ((seen > wanted) || (seen == 0x7FE00010ULL))
         {
             return 1;
@@ -332,7 +335,8 @@ void dicom_fragments_joined(const DicomSlice *slice, unsigned char *out)
     unsigned long long put = 0ULL;
     while (at < slice->stream_end)
     {
-        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = slice->member + at - 4ULL, .width = MMGR_ENDIAN_32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->member + at, .bytes = (size_t)length);
         put += length;
         at += length + 8ULL;

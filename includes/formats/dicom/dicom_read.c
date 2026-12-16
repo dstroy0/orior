@@ -212,7 +212,8 @@ static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned cha
     unsigned long long lengths = 0ULL;
     for (unsigned long long at = slice->stream_at; at < slice->stream_end;)
     {
-        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = slice->member + at - 4ULL, .width = MMGR_ENDIAN_32);
         fragments += 1ULL;
         lengths += dicom_number_put(NULL, length);
         at += length + 8ULL;
@@ -229,7 +230,8 @@ static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned cha
     put += dicom_number_put(out + put, fragments);
     for (unsigned long long at = slice->stream_at; at < slice->stream_end;)
     {
-        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = slice->member + at - 4ULL, .width = MMGR_ENDIAN_32);
         put += dicom_number_put(out + put, length);
         at += length + 8ULL;
     }

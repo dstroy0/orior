@@ -8,6 +8,7 @@
 
 #include "../../codecs/zip/zip.h"
 #include "../../exact_types/integers/exact_integer.h"
+#include "endian/endian.h"
 
 #define DICOM_CHECK(condition_, evacaddr_, error_, type_)                                                              \
     engine_error_check((condition_), (type_), ENGINE_MODULE_DICOM, (unsigned int)__LINE__, (const void *)(evacaddr_),  \
@@ -102,8 +103,6 @@ extern DicomResident g_dicom_resident;
 extern const DicomSlice *g_dicom_sorting;
 
 extern unsigned int g_dicom_keyed;
-
-unsigned long long dicom_little(const unsigned char *bytes, unsigned int count);
 
 int dicom_element(DicomWalk *walk, int explicit_vr, DicomElement *element, EngineError *error);
 

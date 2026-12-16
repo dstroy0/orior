@@ -9,16 +9,6 @@ const DicomSlice *g_dicom_sorting;
 
 unsigned int g_dicom_keyed;
 
-unsigned long long dicom_little(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = count; place > 0u; place -= 1u)
-    {
-        value = (value << 8u) | (unsigned long long)bytes[place - 1u];
-    }
-    return value;
-}
-
 static int dicom_long_form(const char vr[2])
 {
     static const char LONG_FORMS[13][2] = {{'O', 'B'}, {'O', 'D'}, {'O', 'F'}, {'O', 'L'}, {'O', 'V'},
@@ -43,16 +33,17 @@ int dicom_element(DicomWalk *walk, int explicit_vr, DicomElement *element, Engin
     }
     const unsigned char *const head = walk->bytes + walk->at;
     // a tag's group and element are 16 bit fields, and fit an unsigned int exactly
-    element->group = (unsigned int)dicom_little(head, 2u);
+    element->group = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head, .width = MMGR_ENDIAN_16);
     // a tag's group and element are 16 bit fields, and fit an unsigned int exactly
-    element->element = (unsigned int)dicom_little(head + 2u, 2u);
+    element->element =
+        (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 2u, .width = MMGR_ENDIAN_16);
     element->vr[0] = ' ';
     element->vr[1] = ' ';
     unsigned long long length = 0ULL;
     unsigned long long header = 8ULL;
     if (element->group == DICOM_ITEM_GROUP)
     {
-        length = dicom_little(head + 4u, 4u);
+        length = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 4u, .width = MMGR_ENDIAN_32);
     }
     else if (explicit_vr != 0)
     {
@@ -66,17 +57,17 @@ int dicom_element(DicomWalk *walk, int explicit_vr, DicomElement *element, Engin
             {
                 return 0;
             }
-            length = dicom_little(head + 8u, 4u);
+            length = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 8u, .width = MMGR_ENDIAN_32);
             header = 12ULL;
         }
         else
         {
-            length = dicom_little(head + 6u, 2u);
+            length = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 6u, .width = MMGR_ENDIAN_16);
         }
     }
     else
     {
-        length = dicom_little(head + 4u, 4u);
+        length = EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = head + 4u, .width = MMGR_ENDIAN_32);
     }
     element->value_at = walk->at + header;
     element->undefined = (length == DICOM_UNDEFINED) ? 1 : 0;
