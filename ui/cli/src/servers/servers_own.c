@@ -16,6 +16,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
+#include "sheets.h"
 
 // A check of one file: its tree, its path, its key, and its run. Also where its reports go, and its text's size, with
 // the text after it
@@ -37,11 +38,26 @@ typedef struct
     unsigned int count;
 } CliServersOwnTreeJob;
 
+// the end of the name of a skeleton, and its bytes
+static const char s_skeleton_end[] = ".skeleton";
+#define OWN_SKELETON_END_BYTES 9u
+
+// whether the file at `path` is a skeleton, by the end of its name in any case
+static int own_skeleton(const char *path)
+{
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    return (length > OWN_SKELETON_END_BYTES) &&
+           cellul.starts(&(CatenaFinitaCfg){.src = path + length - OWN_SKELETON_END_BYTES,
+                                            .cap = OWN_SKELETON_END_BYTES,
+                                            .other = s_skeleton_end,
+                                            .ci = 1});
+}
+
 int cli_servers_own_reads(const CliServersPathSizeRootSinkCtx *args)
 {
     const char *path = args->path;
     return (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u) ||
-           EMBED_CALL(cli_schema.reads, CliSchemaCfg, .path = path);
+           EMBED_CALL(cli_schema.reads, CliSchemaCfg, .path = path) || own_skeleton(path);
 }
 
 typedef struct
@@ -50,13 +66,15 @@ typedef struct
     const char *path;
     const char *text;
     unsigned long long size;
+    unsigned long long run;
     VerbaLinea *out;
     const char *key;
     int *written;
     PlatformText *items;
     VerbaLinea *found;
 } ServersOwnCtx;
-// the diagnostics orior's own reading of the file at `path` finds, written as an array
+// The diagnostics orior's own reading of the file at `path` finds, written as an array. A skeleton bakes once, and its
+// sheet goes to the store of the sheets with the count `run` of its check
 EMBED_INLINE void own_check(const ServersOwnCtx *args)
 {
     const char *root = args->root;
@@ -64,6 +82,12 @@ EMBED_INLINE void own_check(const ServersOwnCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     VerbaLinea *out = args->out;
+    if (own_skeleton(path))
+    {
+        EMBED_CALL(cli_servers_sheets.baked, CliServersSheetsCfg, .root = root, .path = path, .text = text,
+                   .size = size, .run = args->run, .out = out);
+        return;
+    }
     if (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u)
     {
         EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = root, .path = path, .text = text,
@@ -99,7 +123,7 @@ static void own_job(const CliServersJobCfg *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = own->path, .cap = CLI_POOL_BYTES}));
     mmgr_line_ch(&found.line, ',');
     EMBED_CALL(own_check, ServersOwnCtx, .root = own->root, .path = own->path, .text = text, .size = own->size,
-               .out = &found.line);
+               .run = own->run, .out = &found.line);
     mmgr_line_put(&found.line, "]]");
     if (mmgr_line_ok(&found.line) && EMBED_CALL(cli_servers_key_internal.run_last, CliServersKeyCtx, .key = own->key,
                                                 .id = CLI_SERVERS_OWN, .run_u64 = own->run))

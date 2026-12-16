@@ -16,8 +16,9 @@ static const char s_png_end[] = ".png";
 #define ART_END_BYTES 4u
 
 // A walk of a folder of PNG files. It holds the path of the file at hand, its bytes, and the bytes of the path of the
-// art with the slash after it. It holds the count of the PNG files and the bytes of the largest. It holds whether the
-// walk fills, and the place in the cell for the bytes of one file. Last come the art, the owner, and the answer
+// art with the slash after it. It holds the count of the PNG files, the bytes of the largest, and the newest time of
+// change. It holds whether the walk fills, and the place in the cell for the bytes of one file. Last come the art, the
+// owner, and the answer
 typedef struct
 {
     char path[REDDO2D_ART_PATH];
@@ -25,6 +26,7 @@ typedef struct
     unsigned int base;
     unsigned int count;
     unsigned long long largest;
+    unsigned long long newest;
     unsigned int filling;
     unsigned char *bytes;
     Reddo2dArt *art;
@@ -60,16 +62,18 @@ static int art_joined(ArtWalk *walk, const char *name)
     return 1;
 }
 
-// The PNG file at the path of the walk counted, with its size kept where it is the largest. The answer is
-// REDDO2D_READ, or REDDO2D_NAME_UNKNOWN where the disk gives no size
+// The PNG file at the path of the walk counted, with its size and its time of change kept where each is the largest.
+// The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN where the disk gives no size or no time
 static unsigned int art_png_counted(ArtWalk *walk)
 {
     unsigned long long size = 0ULL;
-    if (!platform_file_size(walk->path, &size))
+    unsigned long long changed = 0ULL;
+    if (!platform_file_size(walk->path, &size) || !platform_file_modified(walk->path, &changed))
     {
         return REDDO2D_NAME_UNKNOWN;
     }
     walk->largest = (size > walk->largest) ? size : walk->largest;
+    walk->newest = (changed > walk->newest) ? changed : walk->newest;
     return REDDO2D_READ;
 }
 
@@ -233,6 +237,50 @@ void reddo2d_art_ended(const Reddo2dArtCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = art, .val = 0u, .bytes = sizeof(Reddo2dArt));
 }
 
+// The path of the art that `images` names, from `folder`, put on the walk. 1, or 0 where it passes REDDO2D_ART_PATH
+static int art_path_put(ArtWalk *walk, const Reddo2dArtCfg *args)
+{
+    walk->length = art_length(args->folder);
+    if ((walk->length + 1u) > REDDO2D_ART_PATH)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk->path, .src = args->folder, .bytes = (size_t)walk->length + 1u);
+    if (!art_joined(walk, args->images))
+    {
+        return 0;
+    }
+    walk->base = walk->length + 1u;
+    return 1;
+}
+
+unsigned int reddo2d_art_stamp(const Reddo2dArtCfg *args)
+{
+    *args->stamp_out = (Reddo2dArtStamp){0};
+    const unsigned int images = art_length(args->images);
+    if (images == 0u)
+    {
+        return REDDO2D_READ;
+    }
+    ArtWalk stamped = {.answer = REDDO2D_READ};
+    ArtWalk *const walk = &stamped;
+    if (!art_path_put(walk, args))
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    if (art_ends(args->images, images, s_svg_end))
+    {
+        walk->count = 1u;
+        walk->answer = platform_file_modified(walk->path, &walk->newest) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+    }
+    else
+    {
+        art_listed(walk);
+    }
+    *args->stamp_out = (Reddo2dArtStamp){walk->newest, walk->count};
+    return walk->answer;
+}
+
 unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)
 {
     Reddo2dArt *const art = args->art;
@@ -244,17 +292,10 @@ unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)
         return REDDO2D_READ;
     }
     ArtWalk walk = {.art = art, .owner = args->owner, .answer = REDDO2D_READ};
-    walk.length = art_length(args->folder);
-    if ((walk.length + 1u) > REDDO2D_ART_PATH)
+    if (!art_path_put(&walk, args))
     {
         return REDDO2D_TEXT_LONG;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = walk.path, .src = args->folder, .bytes = (size_t)walk.length + 1u);
-    if (!art_joined(&walk, args->images))
-    {
-        return REDDO2D_TEXT_LONG;
-    }
-    walk.base = walk.length + 1u;
     const int svg = art_ends(args->images, images, s_svg_end);
     art->kind = svg ? REDDO2D_ART_SVG : REDDO2D_ART_PNG;
     const unsigned int answer = svg ? art_svg_read(&walk, args->line_out) : art_folder_read(&walk, args->line_out);

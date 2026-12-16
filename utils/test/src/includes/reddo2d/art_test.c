@@ -4,7 +4,8 @@
 // reads into its groups, and an SVG that does not close is a refusal at its line. A folder reads each PNG file of it
 // and of its folders into a part and a raster. The parts sort by name and index, and a file that is no PNG stays out.
 //
-// A path that names nothing is a refusal. Each read gives back each cell that it took
+// A path that names nothing is a refusal. Each read gives back each cell that it took. The stamp of an SVG is its time
+// of change. The stamp of a folder is the count and the newest time of its PNG files
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_pool.h"
 #include "../../../../../includes/reddo2d/answer.h"
@@ -53,6 +54,12 @@ static unsigned int art_read(const char *images, Reddo2dArt *art, unsigned int *
                       .owner = g_cli_view_owner, .line_out = line);
 }
 
+// the stamp of the art that `images` names into `stamp`
+static unsigned int art_stamp(const char *images, Reddo2dArtStamp *stamp)
+{
+    return EMBED_CALL(reddo2d_art.stamp, Reddo2dArtCfg, .folder = s_root, .images = images, .stamp_out = stamp);
+}
+
 // whether the part at `at` has the terminated name `name`, the index `index`, and a raster `width` wide
 static int part_is(const Reddo2dArt *art, unsigned int at, const char *name, embed_i32 index, unsigned int width)
 {
@@ -80,6 +87,12 @@ static void svg_checked(void)
     cli_check((art_read("broken.svg", &art, &line) == REDDO2D_MARKUP) && (line != 0u),
               "an SVG that does not close is a refusal at its line");
     cli_check(art_read("gone.svg", &art, &line) == REDDO2D_NAME_UNKNOWN, "an SVG that is not there is a refusal");
+    Reddo2dArtStamp stamp = {0};
+    cli_check((art_stamp("", &stamp) == REDDO2D_READ) && (stamp.count == 0u) && (stamp.newest == 0ULL),
+              "no images has the stamp 0");
+    cli_check((art_stamp("hero.svg", &stamp) == REDDO2D_READ) && (stamp.count == 1u) && (stamp.newest != 0ULL),
+              "the stamp of an SVG file is its time of change");
+    cli_check(art_stamp("gone.svg", &stamp) == REDDO2D_NAME_UNKNOWN, "the stamp of an SVG that is not there refuses");
 }
 
 static void png_checked(void)
@@ -107,6 +120,13 @@ static void png_checked(void)
         EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &art, .owner = g_cli_view_owner);
     }
     cli_check(art_read("missing", &art, &line) == REDDO2D_NAME_UNKNOWN, "a folder that is not there is a refusal");
+    Reddo2dArtStamp before = {0};
+    cli_check((art_stamp("parts", &before) == REDDO2D_READ) && (before.count == 3u) && (before.newest != 0ULL),
+              "the stamp of a folder counts its PNG files and keeps the newest time");
+    png_written("parts/hero/walk_2.png", 1u, 0xffff0000u);
+    Reddo2dArtStamp after = {0};
+    cli_check((art_stamp("parts", &after) == REDDO2D_READ) && (after.count == 4u),
+              "a new PNG file changes the stamp of its folder");
     file_written("parts/hero/bad name.png", "x", 1u);
     cli_check(art_read("parts", &art, &line) == REDDO2D_UNKNOWN, "a PNG that names no part is a refusal");
 }

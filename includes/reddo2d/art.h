@@ -47,6 +47,19 @@ unsigned int reddo2d_art_read(const Reddo2dArtCfg *args);
 // the cells of `art` given back to `owner`
 void reddo2d_art_ended(const Reddo2dArtCfg *args);
 
+// The stamp of art: the newest time of change of its files in microseconds, and the count of its files. A change of
+// a file, a new file and a file that goes each change the stamp
+typedef struct
+{
+    unsigned long long newest;
+    unsigned int count;
+} Reddo2dArtStamp;
+
+// The stamp of the art that `images` names, from the folder `folder`, into `stamp_out`. It reads no file and takes no
+// cell. An empty `images` has the stamp 0. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG for a path past
+// REDDO2D_ART_PATH, or REDDO2D_NAME_UNKNOWN for a file or a folder that the disk does not give
+unsigned int reddo2d_art_stamp(const Reddo2dArtCfg *args);
+
 struct Reddo2dArtCfg
 {
     const char *folder;
@@ -54,17 +67,20 @@ struct Reddo2dArtCfg
     Reddo2dArt *art;
     const CellOwner *owner;
     unsigned int *line_out;
+    Reddo2dArtStamp *stamp_out;
 };
 
 typedef struct
 {
     unsigned int (*read)(const Reddo2dArtCfg *args);
     void (*ended)(const Reddo2dArtCfg *args);
+    unsigned int (*stamp)(const Reddo2dArtCfg *args);
 } Reddo2dArtNs;
-EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended);
+EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp);
 EMBED_TABLE_STORAGE Reddo2dArtNs reddo2d_art EMBED_UNUSED = {
     .read = reddo2d_art_read,
     .ended = reddo2d_art_ended,
+    .stamp = reddo2d_art_stamp,
 };
 
 #endif

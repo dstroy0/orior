@@ -10,6 +10,7 @@
 #include "../../../includes/window/lights.h"
 #include "../../cli/src/editor/definitions.h"
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/servers/sheets.h"
 #include "definitions.h"
 #include "window_internal.h"
 
@@ -163,6 +164,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(cli_forge_comments.waited, CliForgeCommentsCfg, .at = 0u);
     cli_servers_problems_end();
     cli_servers_panels_end();
+    cli_servers_sheets_ended();
     cli_folder_watch_stop();
     cli_plugins_languages_end();
     cli_files_explorer_end();
@@ -314,8 +316,8 @@ const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 GuiPane *window_right_pane(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window->panes[(args->window->side_menu.right >= 0) ? (unsigned int)args->window->side_menu.right
-                                                                     : 0u];
+    return &args->window
+                ->panes[(args->window->side_menu.right >= 0) ? (unsigned int)args->window->side_menu.right : 0u];
 }
 
 const GuiPane *window_right_pane_read(const GuiWindowCtx *args)

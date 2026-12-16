@@ -1,0 +1,49 @@
+{
+  "id": "skeleton",
+  "name": "Skeleton",
+  "version": "1.0.0",
+  "type": "language",
+  "extensions": ["skeleton"],
+  "comments": {"line":";"},
+  "pairs": ["()"],
+  "quotes": ["\""],
+  "indentAfter": "^\\s*(?:skin|animation)\\b.*$",
+  "palette": {
+    "comment": "#6e6b99ff",
+    "delimiter": "#9e9bc4ff",
+    "keyword": "#a48cffff",
+    "number": "#f2d48aff",
+    "operator": "#ffffffff",
+    "string": "#9fe3c8ff",
+    "variable": "#a8c8ffff"
+  },
+  "grammar": {
+    "perLine": true,
+    "tokenizer": {
+      "root": [
+        ["^\\s*;.*$","comment"],
+        [
+          "^(\\s*)(skeleton|bone|slot|skin|animation|event|ik|transform|path|physics|tag)(\\s+)([^\\s\"]+)",
+          ["","keyword","","variable"]
+        ],
+        [
+          "^(\\s*)(attachment)(\\s+)([^\\s\"]+)(\\s+)(region|mesh|linkedmesh|boundingbox|point|clipping|path)\\b",
+          ["","keyword","","variable","","keyword"]
+        ],
+        [
+          "^(\\s*)([^\\s\"(]+)(\\.)([A-Za-z0-9]+)(\\()",
+          ["","variable","delimiter","keyword","delimiter.bracket.depth.open"]
+        ],
+        ["^\\s*(?:end|time|x|y|size|fps|images|audio|referenceScale|vertices|line|quad|cubic|dot|rect|circle|ellipse|color|stroke)\\b","keyword"],
+        ["\\b(?:true|false|deg|rad|px|linear|stepped|bezier|offset|forward|reverse|pingpong)\\b","keyword"],
+        ["\"(?:[^\"\\\\]|\\\\.)*\"","string"],
+        ["\\b[0-9a-fA-F]{8}\\b|\\b[0-9a-fA-F]{6}\\b","number"],
+        ["-?\\d+(?:\\.\\d+)?\\b","number"],
+        ["\\(","delimiter.bracket.depth.open"],
+        ["\\)","delimiter.bracket.depth.close"],
+        ["[A-Za-z][A-Za-z0-9]*","variable"],
+        ["[^\\s\"()A-Za-z0-9\\-]+|\\s+",""]
+      ]
+    }
+  }
+}

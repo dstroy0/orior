@@ -1,0 +1,306 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// servers_sheets.c: the store of the sheets that the servers bake. It is a static table of CLI_SHEETS places, one for
+// each file, as the problems keep theirs (servers_problems.c). A place holds the key of its file and the count of the
+// check that put it. It holds the mark of its bake and its head. It holds the movable cells of its pages, its frames
+// and its animations.
+//
+// Only a job of the ring of the sheets reads and writes the places. A put takes the place of its file, else an empty
+// place, else the place with the oldest read. A check of the tree takes no place of an open file. The put gives back
+// the cells of the sheet that it replaces. The count of every put is atomic, so that the preview loads it with no job
+#include "servers_sheets_internal.h"
+
+#include "../command_line/job_ring.h"
+#include "../command_line/pool.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "servers_internal.h"
+
+// A place of the store: whether a sheet is in it, the key of its file, and the count of the check that put it. Then
+// the time of its last read or put on the clock of the store, and the sheet
+typedef struct
+{
+    int used;
+    char key[CLI_PATH_MAX_LEN];
+    unsigned long long run;
+    unsigned long long read_at;
+    CliSheetMade made;
+} SheetsPlace;
+
+// The store: its places, and its clock, which a read or a put moves. Only a job of the ring reads and writes them.
+// Outside the ring lies the count of every put
+typedef struct
+{
+    SheetsPlace places[CLI_SHEETS];
+    unsigned long long clock;
+    embed_atomic_u64 count;
+} ServersSheets;
+
+static ServersSheets s_sheets;
+
+// the job ring of the store
+static CliJobRing s_sheets_jobs = CLI_JOB_RING_INIT(s_sheets_jobs);
+
+// One call of the store as a job: its key, its arguments and the sheet of a put, and the answer as the job ends
+typedef struct
+{
+    const char *key;
+    const CliServersSheetsCfg *args;
+    CliSheetMade *made;
+    CliSheetMark *mark_out;
+    unsigned long long run;
+    int answer;
+} SheetsJob;
+
+// the movable cell `cell` given back, none where it is NULL
+static void sheets_cell_released(const CarcerMovableEntry *cell)
+{
+    if (cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
+    }
+}
+
+void cli_servers_sheets_released(CliSheetMade *made)
+{
+    for (unsigned int page = 0u; page < REDDO2D_PAGES; page += 1u)
+    {
+        sheets_cell_released(made->pages[page]);
+        made->pages[page] = NULL;
+    }
+    sheets_cell_released(made->frames);
+    sheets_cell_released(made->spans);
+    made->frames = NULL;
+    made->spans = NULL;
+}
+
+// the place of the file of `key`, else NULL. The table holds CLI_SHEETS places, and each read walks it whole
+static SheetsPlace *sheets_found(const char *key)
+{
+    for (unsigned int at = 0u; at < CLI_SHEETS; at += 1u)
+    {
+        SheetsPlace *const place = &s_sheets.places[at];
+        if (place->used &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = place->key, .other = key, .cap = CLI_PATH_MAX_LEN))
+        {
+            return place;
+        }
+    }
+    return NULL;
+}
+
+// The place for a new file of the check `run`: an empty place, else the place with the oldest read, its sheet given
+// back. A check of the tree takes only a place of a check of the tree. Thus it gives back no sheet of an open file.
+// NULL where no place is free to it
+static SheetsPlace *sheets_freed(unsigned long long run)
+{
+    SheetsPlace *oldest = NULL;
+    for (unsigned int at = 0u; at < CLI_SHEETS; at += 1u)
+    {
+        SheetsPlace *const place = &s_sheets.places[at];
+        if (!place->used)
+        {
+            return place;
+        }
+        const int free_to_run = (run != 0ULL) || (place->run == 0ULL);
+        oldest = (free_to_run && ((oldest == NULL) || (place->read_at < oldest->read_at))) ? place : oldest;
+    }
+    if (oldest != NULL)
+    {
+        cli_servers_sheets_released(&oldest->made);
+        oldest->used = 0;
+    }
+    return oldest;
+}
+
+// the job of a mark: the mark of the place of the key copied out
+static void sheets_marked_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_found(job->key);
+    job->answer = (place != NULL) ? 1 : 0;
+    if (place != NULL)
+    {
+        *job->mark_out = place->made.mark;
+    }
+}
+
+int cli_servers_sheets_marked(const char *key, CliSheetMark *mark_out)
+{
+    SheetsJob job = {.key = key, .mark_out = mark_out};
+    cli_job_ring_run(&s_sheets_jobs, sheets_marked_job, &job);
+    return job.answer;
+}
+
+// The job of a put. A check of a lower count than the place's puts nothing. Thus a check of the tree, of count 0,
+// replaces no sheet of a check of an open file. Each put moves the count of every put, and the head takes that count
+static void sheets_put_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    SheetsPlace *place = sheets_found(job->key);
+    if ((place != NULL) && (job->run < place->run))
+    {
+        job->answer = 0;
+        return;
+    }
+    if (place == NULL)
+    {
+        place = sheets_freed(job->run);
+        if (place == NULL)
+        {
+            job->answer = 0;
+            return;
+        }
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = place->key, .src = job->key, .cap = CLI_PATH_MAX_LEN);
+    }
+    else
+    {
+        cli_servers_sheets_released(&place->made);
+    }
+    const unsigned long long count =
+        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_sheets.count) + 1ULL;
+    s_sheets.clock += 1ULL;
+    place->used = 1;
+    place->run = job->run;
+    place->read_at = s_sheets.clock;
+    place->made = *job->made;
+    place->made.head.puts = count;
+    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_sheets.count, .value = count);
+    job->answer = 1;
+}
+
+int cli_servers_sheets_put(const char *key, unsigned long long run, CliSheetMade *made)
+{
+    SheetsJob job = {.key = key, .made = made, .run = run};
+    cli_job_ring_run(&s_sheets_jobs, sheets_put_job, &job);
+    if (!job.answer)
+    {
+        cli_servers_sheets_released(made);
+    }
+    return job.answer;
+}
+
+unsigned long long cli_servers_sheets_count(void)
+{
+    return EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_sheets.count);
+}
+
+// The place of a read whose puts are the puts of the head that its reader holds, its clock moved. NULL where the store
+// keeps no such sheet
+static SheetsPlace *sheets_read(const SheetsJob *job)
+{
+    SheetsPlace *const place = sheets_found(job->key);
+    if ((place == NULL) || (place->made.head.puts != job->args->puts))
+    {
+        return NULL;
+    }
+    s_sheets.clock += 1ULL;
+    place->read_at = s_sheets.clock;
+    return place;
+}
+
+// the job of a head: the head of the place copied out, with no check of its puts
+static void sheets_head_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    SheetsPlace *const place = sheets_found(job->key);
+    job->answer = (place != NULL) ? 1 : 0;
+    if (place != NULL)
+    {
+        s_sheets.clock += 1ULL;
+        place->read_at = s_sheets.clock;
+        *job->args->head_out = place->made.head;
+    }
+}
+
+// the job of an animation: its record read from the cell of the animations
+static void sheets_span_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_read(job);
+    job->answer = (place != NULL) && (job->args->at < place->made.head.spans) &&
+                  g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.spans,
+                                                                         .offset = job->args->at * sizeof(CliSheetSpan),
+                                                                         .dst = job->args->span_out,
+                                                                         .bytes = sizeof(CliSheetSpan)});
+}
+
+// the job of a frame: its record read from the cell of the frames
+static void sheets_frame_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_read(job);
+    job->answer =
+        (place != NULL) && (job->args->at < place->made.head.frames) &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.frames,
+                                                               .offset = job->args->at * sizeof(CliSheetFrame),
+                                                               .dst = job->args->frame_out,
+                                                               .bytes = sizeof(CliSheetFrame)});
+}
+
+// the job of a row: its pixels read from the cell of its page, inside the page
+static void sheets_row_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const CliServersSheetsCfg *const args = job->args;
+    const SheetsPlace *const place = sheets_read(job);
+    const CliSheetHead *const head = (place != NULL) ? &place->made.head : NULL;
+    const unsigned int page = args->page;
+    if ((head == NULL) || (page >= head->pages) || (place->made.pages[page] == NULL) ||
+        (args->y >= head->page_height[page]) || (args->x > head->page_width[page]) ||
+        (args->width > head->page_width[page] - args->x))
+    {
+        job->answer = 0;
+        return;
+    }
+    job->answer = g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = place->made.pages[page],
+                            .offset = (((size_t)args->y * head->page_width[page]) + args->x) * sizeof(embed_u32),
+                            .dst = args->row_out,
+                            .bytes = (size_t)args->width * sizeof(embed_u32)});
+}
+
+// The job `run` of the store for the file of the path of `args`. Its answer
+static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
+{
+    char key[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
+    SheetsJob job = {.key = key, .args = args};
+    cli_job_ring_run(&s_sheets_jobs, run, &job);
+    return job.answer;
+}
+
+int cli_servers_sheets_head(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_head_job);
+}
+
+int cli_servers_sheets_span(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_span_job);
+}
+
+int cli_servers_sheets_frame(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_frame_job);
+}
+
+int cli_servers_sheets_row(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_row_job);
+}
+
+// the job of the end: each place given back
+static void sheets_end_job(void *context)
+{
+    (void)context;
+    for (unsigned int at = 0u; at < CLI_SHEETS; at += 1u)
+    {
+        cli_servers_sheets_released(&s_sheets.places[at].made);
+        s_sheets.places[at].used = 0;
+    }
+}
+
+void cli_servers_sheets_ended(void)
+{
+    cli_job_ring_run(&s_sheets_jobs, sheets_end_job, NULL);
+}

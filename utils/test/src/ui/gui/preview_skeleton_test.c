@@ -1,16 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_skeleton_test.c: the preview of a skeleton of reddo2d on a tree of its own, open as a view beside its text.
-// With the cursor in no animation, the first animation plays under its name. Its frame is an image, and its page
-// stands under the name of the page. The frame draws in its red.
+// The check bakes each text through the store of the servers, as the own check of the servers does. Before a bake
+// the preview shows nothing. A bake of a skeleton that reads whole has no diagnostics, and a second bake of the same
+// text puts nothing.
 //
-// The next frame is due at the end of the duration of the frame. The preview is due at the earlier of that and the
-// next look. The step at that time moves the image. A cursor in the block of another animation plays that animation.
-// A text that the read refuses shows one run: the path, the line and the reason
+// With the cursor in no animation, the first animation plays under its name. Its frame is an image, and its page
+// stands under the name of the page. The frame draws in its red. The next frame is due at the end of the duration of
+// the frame. The preview is due at the earlier of that and the next look. The step at that time moves the image.
+//
+// A cursor in the block of another animation plays that animation. A text that the read refuses shows one run: the
+// path, the line and the reason. Its diagnostic is at its line
 #include "../../../../../includes/reddo2d/answer.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/preview/preview_skeleton.h"
+#include "../../../../../ui/cli/src/servers/sheets.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
@@ -55,6 +60,16 @@ static void file_written(const char *relative, const char *text)
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u})),
               relative);
+}
+
+// The text `text` of the file `relative` baked by the check `run`, as the own check of the servers bakes it. The
+// window has no tree, and so the preview names the file by `relative`. Its diagnostics go into `found`, terminated
+static void baked(const char *relative, const char *text, unsigned long long run, char *found, unsigned int room)
+{
+    VerbaLinea out = {found, room, 0ULL};
+    EMBED_CALL(cli_servers_sheets.baked, CliServersSheetsCfg, .path = relative, .text = text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u}), .run = run, .out = &out);
+    cli_check(mmgr_line_finish(&out) != 0ULL, "the bake writes its diagnostics");
 }
 
 // the key of the view of the file `relative`, opened, into `key`, CLI_NAME_MAX_LEN bytes
@@ -157,7 +172,17 @@ int program_main(int word_count, char **words)
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     cli_check(EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "skel/dot.skeleton") == CLI_PREVIEW_SKELETON,
               "a .skeleton has the preview of a skeleton");
-    cli_check(stepped(key, &frame, now_ms), "the step sets the skeleton out as the preview shows");
+    (void)stepped(key, &frame, now_ms);
+    cli_check(EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u) == 0u,
+              "before the bake the preview shows nothing");
+    char found[4096];
+    baked("skel/dot.skeleton", s_square, 1ULL, found, sizeof(found));
+    cli_check(text_is(found, "[]"), "a skeleton that reads whole has no diagnostics");
+    const unsigned long long count = cli_servers_sheets_count();
+    baked("skel/dot.skeleton", s_square, 2ULL, found, sizeof(found));
+    cli_check((cli_servers_sheets_count() == count) && text_is(found, "[]"), "a second bake of the text puts nothing");
+    now_ms += 1ULL;
+    cli_check(stepped(key, &frame, now_ms), "the step after the bake sets the skeleton out");
 
     char text[CLI_PATH_MAX_LEN + 256u];
     const CliPreviewItem title = item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
@@ -180,7 +205,7 @@ int program_main(int word_count, char **words)
     const unsigned long long due =
         EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .now_ms = now_ms);
     cli_check(due == now_ms + 500ULL, "the next frame is due at the end of the duration of the frame");
-    cli_check(EMBED_CALL(cli_preview.deadline_ms, CliPreviewCfg, .now_ms = now_ms) == now_ms + CLI_PREVIEW_LOOK_MS,
+    cli_check(EMBED_CALL(cli_preview.deadline_ms, CliPreviewCfg, .now_ms = now_ms) == 1000ULL + CLI_PREVIEW_LOOK_MS,
               "the next look comes first where it is before the next frame");
     cli_check(!stepped(key, &frame, due - 1ULL), "before the next frame nothing moves");
     cli_check(stepped(key, &frame, due), "the step at that time draws anew");
@@ -196,6 +221,10 @@ int program_main(int word_count, char **words)
 
     char bad_text[CLI_NAME_MAX_LEN];
     const char *const bad = view_opened("skel/bad.skeleton", bad_text);
+    baked("skel/bad.skeleton", s_bad, 1ULL, found, sizeof(found));
+    cli_check(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = found, .cap = sizeof(found),
+                         .other = "{\"range\":{\"start\":{\"line\":4,\"character\":0}"),
+              "the diagnostic of a refusal is at its line");
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(bad, &frame, now_ms);
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));

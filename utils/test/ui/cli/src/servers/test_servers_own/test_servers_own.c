@@ -6,7 +6,7 @@
 //
 // The checks of a build file and of JSON are stand-ins, as are the names that a build gives a file. A job runs at once
 // on the case's thread, and the findings stored land in the case's record. A file's key is its path. The stores of the
-// servers are real, and so are the files of a tree, which a folder of the case holds
+// servers are real, and so are the files of a tree, which a folder of the case holds. The bake of a skeleton is real
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
@@ -20,7 +20,8 @@ static int ends(const char *path, const char *end)
 {
     const unsigned long long size = CLI_UNITY_LENGTH(path);
     const unsigned long long length = CLI_UNITY_LENGTH(end);
-    return (size >= length) && (memor.cmp(&(MemoriaCfg){.src = path + size - length, .other = end, .bytes = length}) == 0);
+    return (size >= length) &&
+           (memor.cmp(&(MemoriaCfg){.src = path + size - length, .other = end, .bytes = length}) == 0);
 }
 
 // the findings of a check: `[]` for a path of `empty`, past a line's room for one of `big`, else `[1]`
@@ -139,8 +140,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given,
-                                             .build_check = build_check_given};
+static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given, .build_check = build_check_given};
 static const CliSchemaNs s_test_schema = {.reads = schema_reads_given, .check = schema_check_given};
 static const CliBuildsPathTextNs s_test_names = {.build_input_names = input_names_given};
 static const CliServersKeyNs s_test_key = {.run_count = run_count_given, .run_last = run_last_given};
@@ -174,16 +174,18 @@ static CliServersSink s_sink;
 // the text the store `keyed` keeps under `key`, into `out` with a 0 after it, sized 256: 1, or 0 where it keeps none
 static int stored(const CliKeyed *keyed, const char *key, char *out)
 {
-    const unsigned int place = EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
+    const unsigned int place =
+        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
     if (place == CLI_KEYED_NONE)
     {
         return 0;
     }
     CliKeyedEntry one = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = keyed->page[place / CLI_KEYED_PAGE],
-                                                                 .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
-                                                                 .dst = &one,
-                                                                 .bytes = sizeof(one)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = keyed->page[place / CLI_KEYED_PAGE],
+                            .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+                            .dst = &one,
+                            .bytes = sizeof(one)});
     TEST_ASSERT_TRUE(one.text_size < 256ULL);
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = one.cell, .offset = (embed_word)one.text_at, .dst = out, .bytes = (embed_word)one.text_size});
@@ -194,16 +196,18 @@ static int stored(const CliKeyed *keyed, const char *key, char *out)
 // the checked findings of `key` stored as `text`
 static void checked_put(const char *key, const char *text)
 {
-    TEST_ASSERT_TRUE(cli_servers_store_put(&(CliKeyedKeyAdjacentCfg){.keyed_out = &g_cli_servers_checked, .key = key,
-                                                                     .adjacent_value = "", .text = text,
+    TEST_ASSERT_TRUE(cli_servers_store_put(&(CliKeyedKeyAdjacentCfg){.keyed_out = &g_cli_servers_checked,
+                                                                     .key = key,
+                                                                     .adjacent_value = "",
+                                                                     .text = text,
                                                                      .size_value = CLI_UNITY_LENGTH(text)}));
 }
 
 // the file at `path` checked as its text `text` is
 static void own_checked(const char *path, const char *text, unsigned long long size)
 {
-    cli_servers_check_own(&(CliServersPathSizeRootSinkCtx){
-        .path = path, .size = size, .root = "/tree", .sink = &s_sink, .text = text});
+    cli_servers_check_own(
+        &(CliServersPathSizeRootSinkCtx){.path = path, .size = size, .root = "/tree", .sink = &s_sink, .text = text});
 }
 
 // the full path of `name` in the case's tree
@@ -250,7 +254,21 @@ void test_orior_reads_build_files_and_json_itself(void)
 {
     TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/CMakeLists.txt"}));
     TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/a.json"}));
+    TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/hero.SKELETON"}));
     TEST_ASSERT_FALSE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/a.py"}));
+}
+
+void test_a_skeleton_bakes_and_its_refusal_is_a_diagnostic_at_its_line(void)
+{
+    static const char s_bad[] = "skeleton bad\nwobble 3\n";
+    own_checked("/tree/bad.skeleton", s_bad, sizeof(s_bad) - 1ULL);
+    TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = s_found,
+                                         .cap = sizeof(s_found),
+                                         .other = "[[\"/tree/bad.skeleton\",[{\"range\":{\"start\":{\"line\":1,"}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_found, .cap = sizeof(s_found), .other = "\"code\":\"reddo2d\""}));
 }
 
 // ---- cli_servers_check_own and own_job ----
@@ -353,8 +371,8 @@ void test_a_file_had_findings_only_where_orior_s_were_a_list_of_some(void)
 {
     cli_unity_file(s_root, "had.json", "{}");
     const char *const files[1] = {"had.json"};
-    static const char *const s_records[5] = {"{\"orior\":[]}", "{\"orior\":[ ]}", "{\"orior\":\"x\"}", "{\"other\":[1]}",
-                                             "{\"orior\":  "};
+    static const char *const s_records[5] = {"{\"orior\":[]}", "{\"orior\":[ ]}", "{\"orior\":\"x\"}",
+                                             "{\"other\":[1]}", "{\"orior\":  "};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         checked_put(full_of("had.json"), s_records[at]);

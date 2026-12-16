@@ -69,15 +69,14 @@ static void laid_image(SkeletonLaid *laid, CliPreviewItem item, const CliPreview
     laid->text_bytes += (unsigned int)sizeof(*source);
 }
 
-void preview_skeleton_frame_placed(const PreviewSkeletonFrame *frame, CliPreviewItem *item_out,
-                                   CliPreviewImage *source_out)
+void preview_skeleton_frame_placed(const CliSheetFrame *frame, CliPreviewItem *item_out, CliPreviewImage *source_out)
 {
     const PreviewSkeleton *const state = &g_preview_skeleton;
     // a size of a frame and a place in it are a few thousand pixels, and their products are far inside a long long
     const long long across = state->box_width;
     const long long down = state->box_height;
-    const long long width = (state->width != 0u) ? state->width : 1;
-    const long long height = (state->height != 0u) ? state->height : 1;
+    const long long width = (state->head.width != 0u) ? state->head.width : 1;
+    const long long height = (state->head.height != 0u) ? state->head.height : 1;
     const long long top = height - (long long)frame->offset_y - (long long)frame->height;
     *item_out = (CliPreviewItem){.type = CLI_PREVIEW_ITEM_IMAGE,
                                  .x = state->box_x + (int)(((long long)frame->offset_x * across) / width),
@@ -98,8 +97,8 @@ static void frame_boxed(int y)
     PreviewSkeleton *const state = &g_preview_skeleton;
     const int room = (state->width_px - (2 * CLI_PREVIEW_PAD) > 0) ? state->width_px - (2 * CLI_PREVIEW_PAD) : 1;
     // a frame is inside a page, a few thousand pixels at most
-    const int width = (int)state->width;
-    const int height = (int)state->height;
+    const int width = (int)state->head.width;
+    const int height = (int)state->head.height;
     const int zoom = (width <= room) ? (room / width) : 1;
     const int whole = (zoom < CLI_PREVIEW_SKELETON_ZOOM) ? zoom : CLI_PREVIEW_SKELETON_ZOOM;
     state->box_x = CLI_PREVIEW_PAD;
@@ -109,27 +108,31 @@ static void frame_boxed(int y)
     state->box_height = (state->box_height > 0) ? state->box_height : 1;
 }
 
-// The items filled into `laid`: a refusal, or the name of the animation, its frame and the pages. The answer is the
-// height that the items fill
+// The items filled into `laid`: none before the first sheet, a refusal, or the name of the animation, its frame and
+// the pages. The answer is the height that the items fill
 static int skeleton_laid(SkeletonLaid *laid)
 {
     PreviewSkeleton *const state = &g_preview_skeleton;
     int y = CLI_PREVIEW_PAD_TOP;
-    if (state->refusal_length != 0u)
+    if (state->head.puts == 0ULL)
     {
-        laid_text(laid, y, state->refusal, state->refusal_length, CLI_PREVIEW_ROLE_SIGNAL);
+        return y + CLI_PREVIEW_PAD_FOOT;
+    }
+    if (state->head.refusal_length != 0u)
+    {
+        laid_text(laid, y, state->head.refusal, state->head.refusal_length, CLI_PREVIEW_ROLE_SIGNAL);
         return y + CLI_PREVIEW_SKELETON_LINE + CLI_PREVIEW_PAD_FOOT;
     }
-    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->name;
+    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->head.name;
     laid_text(laid, y, title, name_length(title), CLI_PREVIEW_ROLE_TEXT);
     y += CLI_PREVIEW_SKELETON_LINE;
-    if ((state->span.frames != 0u) && (state->width != 0u) && (state->height != 0u))
+    if ((state->span.frames != 0u) && (state->head.width != 0u) && (state->head.height != 0u))
     {
         frame_boxed(y);
         laid_ground(laid, state->box_x, state->box_y, state->box_width, state->box_height);
         state->image_item = laid->items;
         state->image_text = laid->text_bytes;
-        const PreviewSkeletonFrame frame = preview_skeleton_frame_read(state->frame);
+        const CliSheetFrame frame = preview_skeleton_frame_read(state->frame);
         CliPreviewItem item;
         CliPreviewImage source;
         preview_skeleton_frame_placed(&frame, &item, &source);
@@ -137,17 +140,18 @@ static int skeleton_laid(SkeletonLaid *laid)
         y += state->box_height + CLI_PREVIEW_SKELETON_LINE;
     }
     const int room = (state->width_px - (2 * CLI_PREVIEW_PAD) > 0) ? state->width_px - (2 * CLI_PREVIEW_PAD) : 1;
-    for (unsigned int page = 0u; page < state->pages_count; page += 1u)
+    for (unsigned int page = 0u; page < state->head.pages; page += 1u)
     {
-        const char *const name = state->page_names[page];
+        const char *const name = state->head.page_names[page];
         laid_text(laid, y, name, name_length(name), CLI_PREVIEW_ROLE_QUIET);
         y += CLI_PREVIEW_SKELETON_LINE;
         // a page is at most a few thousand pixels a side, and its products fit a long long
-        const int page_width = (int)state->page_width[page];
+        const int page_width = (int)state->head.page_width[page];
         const int width = (page_width < room) ? page_width : room;
-        const int height = (int)(((long long)state->page_height[page] * width) / ((page_width > 0) ? page_width : 1));
+        const int height =
+            (int)(((long long)state->head.page_height[page] * width) / ((page_width > 0) ? page_width : 1));
         laid_ground(laid, CLI_PREVIEW_PAD, y, width, height);
-        const CliPreviewImage source = {page, 0u, 0u, state->page_width[page], state->page_height[page]};
+        const CliPreviewImage source = {page, 0u, 0u, state->head.page_width[page], state->head.page_height[page]};
         laid_image(laid,
                    (CliPreviewItem){.type = CLI_PREVIEW_ITEM_IMAGE,
                                     .x = CLI_PREVIEW_PAD,
@@ -167,25 +171,48 @@ static int skeleton_laid(SkeletonLaid *laid)
 static SkeletonLaid skeleton_counted(void)
 {
     const PreviewSkeleton *const state = &g_preview_skeleton;
-    if (state->refusal_length != 0u)
+    if (state->head.puts == 0ULL)
     {
-        return (SkeletonLaid){NULL, 1u, NULL, state->refusal_length};
+        return (SkeletonLaid){NULL, 0u, NULL, 0u};
     }
-    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->name;
-    const int framed = (state->span.frames != 0u) && (state->width != 0u) && (state->height != 0u);
+    if (state->head.refusal_length != 0u)
+    {
+        return (SkeletonLaid){NULL, 1u, NULL, state->head.refusal_length};
+    }
+    const char *const title = (state->playing != PREVIEW_SKELETON_NONE) ? state->span.name : state->head.name;
+    const int framed = (state->span.frames != 0u) && (state->head.width != 0u) && (state->head.height != 0u);
     SkeletonLaid counted = {NULL, framed ? 3u : 1u, NULL,
                             name_length(title) + (framed ? (unsigned int)sizeof(CliPreviewImage) : 0u)};
-    for (unsigned int page = 0u; page < state->pages_count; page += 1u)
+    for (unsigned int page = 0u; page < state->head.pages; page += 1u)
     {
         counted.items += 3u;
-        counted.text_bytes += name_length(state->page_names[page]) + (unsigned int)sizeof(CliPreviewImage);
+        counted.text_bytes += name_length(state->head.page_names[page]) + (unsigned int)sizeof(CliPreviewImage);
     }
     return counted;
+}
+
+// the cells of `items` given back, with no items left
+static void items_released(CliPreviewItems *items)
+{
+    if (items->cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+    }
+    if (items->text_cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+    }
+    *items = (CliPreviewItems){0};
 }
 
 int preview_skeleton_items_built(CliPreviewItems *items)
 {
     const SkeletonLaid counted = skeleton_counted();
+    if (counted.items == 0u)
+    {
+        items_released(items);
+        return 1;
+    }
     const size_t item_bytes = (size_t)CLI_PREVIEW_ITEM_AT(counted.items);
     unsigned char *const filling =
         g_platform_guard->temporary_buf_alloc(item_bytes + counted.text_bytes + 8u, g_cli_preview_owner);
@@ -213,14 +240,7 @@ int preview_skeleton_items_built(CliPreviewItems *items)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = text_cell, .offset = 0u, .src = laid.text, .bytes = laid.text_bytes});
     g_platform_guard->buf_release(filling, g_cli_preview_owner);
-    if (items->cell != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
-    }
-    if (items->text_cell != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
-    }
+    items_released(items);
     *items = (CliPreviewItems){.cell = cell,
                                .items = laid.items,
                                .block_at = item_bytes,

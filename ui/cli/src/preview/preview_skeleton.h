@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_skeleton.h: a skeleton of reddo2d set out as the preview's items. A change of the text makes its sheet once
-// (sheet.h). The pages of the sheet and its frames then stay in movable cells, and each frame plays from them.
+// preview_skeleton.h: a skeleton of reddo2d set out as the preview's items. The servers bake the sheet of each text
+// once, and keep it in their store (sheets.h). Each frame plays from the store.
 //
 // The animation whose block holds the cursor's line plays alone. With the cursor outside every animation, the first
 // plays. Under it stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
@@ -13,23 +13,23 @@
 typedef struct CliPreviewSkeletonCfg CliPreviewSkeletonCfg;
 
 // The sizes of a run of text in unscaled pixels, and the height of its line. Then the most times that a frame grows
-// to fill the width. Last, the bytes that the bake of a preview takes at most
+// to fill the width
 #define CLI_PREVIEW_SKELETON_TEXT 14u
 #define CLI_PREVIEW_SKELETON_LINE 22
 #define CLI_PREVIEW_SKELETON_ZOOM 8
-#define CLI_PREVIEW_SKELETON_BUDGET (1ULL << 28u)
 
-// The `length` bytes at `text`, the skeleton at the path `path` from the top of the tree `root`, set out `width_px`
-// unscaled pixels wide into `items`, which holds no cell. The call gives back the pages and the frames of the last
-// sheet first. 1, or 0 where the call cannot take a cell for the items
+// The skeleton at the path `path` from the top of the tree `root`, set out `width_px` unscaled pixels wide into
+// `items`, which holds no cell, with the cursor at `line`. The store of the servers keeps the sheet of the file. Where
+// the store keeps none, the items are empty until a step finds one. 1, or 0 where the call cannot take a cell for the
+// items
 int cli_preview_skeleton_layout(const CliPreviewSkeletonCfg *args);
-// The step at `now_ms` with the cursor at the line `line`, from 0, and the rectangle `width_px` wide. A move of the
-// cursor into another animation, or a new width, sets the items out again into `items`. The time of the next frame
-// moves the frame on. 1 where the items changed
+// The step at `now_ms` with the cursor at the line `line`, from 0, and the rectangle `width_px` wide. A new sheet of
+// the file, a move of the cursor into another animation, or a new width sets the items out again into `items`. The
+// time of the next frame moves the frame on. 1 where the items changed
 int cli_preview_skeleton_step(const CliPreviewSkeletonCfg *args);
 // the time of the next frame, 0 where nothing plays
 unsigned long long cli_preview_skeleton_deadline_ms(const CliPreviewSkeletonCfg *args);
-// the pages and the frames given back
+// the play and the head of the sheet forgotten
 void cli_preview_skeleton_ended(const CliPreviewSkeletonCfg *args);
 
 struct CliPreviewSkeletonCfg
