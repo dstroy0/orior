@@ -18,6 +18,7 @@
 #include "chain.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
+#include "png_art.h"
 #include "reddo2d.h"
 #include "xml.h"
 
@@ -450,7 +451,7 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 #define REDDO2D_SVG_STOPS 64u
 #define REDDO2D_SVG_LAYERS 16u
 #define REDDO2D_SVG_PRIMITIVES 16u
-#define REDDO2D_SVG_IMAGE_PIXELS (1u << 24u)
+#define REDDO2D_SVG_IMAGE_PIXELS REDDO2D_PNG_PIXELS
 
 // The shapes of `document_read` from `first_shape`, `shapes` of them, painted over `raster`. `transform` takes the
 // pixels of the document to the pixels of the raster. A shape draws its fill, then its stroke, each through its paint:

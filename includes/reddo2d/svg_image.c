@@ -6,8 +6,8 @@
 // The words of preserveAspectRatio map the size of the image into its viewport. A width or a height of auto takes the
 // size of the image, or keeps its shape where the file gives the other. The image then fills the box where its viewport
 // and its own box meet, from its tile
-#include "../formats/png/png.h"
 #include "../platform/platform_pool.h"
+#include "png_art.h"
 #include "svg_internal.h"
 
 // the codes of the table of base64 that are not digits: a blank, the pad `=`, and a byte that base64 does not hold
@@ -94,47 +94,6 @@ static unsigned int image_decoded(const SvgPaint *paint, const char *text, Reddo
     return REDDO2D_READ;
 }
 
-// The PNG of `count` bytes read into `raster`, at its own size, with its pixels in a cell of the temporary tier. The
-// answer is REDDO2D_READ, REDDO2D_NUMBER for a PNG that does not read, REDDO2D_RANGE past REDDO2D_SVG_IMAGE_PIXELS,
-// or REDDO2D_NO_CELL
-static unsigned int image_png_read(const SvgPaint *paint, const unsigned char *bytes, size_t count, GuiRaster *raster)
-{
-    if (count < 24u)
-    {
-        return REDDO2D_NUMBER;
-    }
-    // the width and the height of the head chunk of a PNG, each four bytes with the high byte first
-    const embed_u32 width = ((embed_u32)bytes[16] << 24u) | ((embed_u32)bytes[17] << 16u) |
-                            ((embed_u32)bytes[18] << 8u) | (embed_u32)bytes[19];
-    const embed_u32 height = ((embed_u32)bytes[20] << 24u) | ((embed_u32)bytes[21] << 16u) |
-                             ((embed_u32)bytes[22] << 8u) | (embed_u32)bytes[23];
-    if ((width == 0u) || (height == 0u) || (width > GUI_PNG_SIDE_MAX) || (height > GUI_PNG_SIDE_MAX))
-    {
-        return REDDO2D_NUMBER;
-    }
-    const embed_u64 pixels = (embed_u64)width * height;
-    if (pixels > REDDO2D_SVG_IMAGE_PIXELS)
-    {
-        return REDDO2D_RANGE;
-    }
-    // the pixels of an image are far inside the range of a size
-    *raster =
-        (GuiRaster){.pixels = g_platform_guard->temporary_buf_alloc((size_t)pixels * sizeof(GuiColor), paint->owner)};
-    if (raster->pixels == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
-    const unsigned int answer =
-        EMBED_CALL(gui_png_read, GuiPngCfg, .bytes = bytes, .size = count, .raster = raster, .capacity = pixels,
-                   .width_max = width, .height_max = height, .owner = paint->owner);
-    if (answer != GUI_PNG_READ)
-    {
-        g_platform_guard->buf_release(raster->pixels, paint->owner);
-        raster->pixels = NULL;
-    }
-    return (answer == GUI_PNG_READ) ? REDDO2D_READ : ((answer == GUI_PNG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_NUMBER);
-}
-
 // The raster of the image of the shape into `raster`: the raster of the caller, or the PNG of its data url. `taken` is
 // 1 where the pixels lie in a cell that the caller gives back. The answer is REDDO2D_READ, or a refusal
 static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *shape, GuiRaster *raster,
@@ -160,7 +119,9 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
     unsigned int answer =
         image_decoded(paint, text, (Reddo2dXmlPiece){.at = shape->data.at + head, .length = shape->data.length - head},
                       &bytes, &count);
-    answer = (answer == REDDO2D_READ) ? image_png_read(paint, bytes, count, raster) : answer;
+    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = bytes,
+                                                   .size = count, .raster_out = raster, .owner = paint->owner)
+                                      : answer;
     if (bytes != NULL)
     {
         g_platform_guard->buf_release(bytes, paint->owner);
