@@ -35,26 +35,6 @@ unsigned int zarr_crc32c(const unsigned char *bytes, unsigned long long count)
     return crc ^ 0xFFFFFFFFu;
 }
 
-unsigned long long zarr_little(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = 0u; place < count; place += 1u)
-    {
-        value |= (unsigned long long)bytes[place] << (8u * place);
-    }
-    return value;
-}
-
-unsigned long long zarr_big(const unsigned char *bytes, unsigned int count)
-{
-    unsigned long long value = 0ULL;
-    for (unsigned int place = 0u; place < count; place += 1u)
-    {
-        value = (value << 8u) | (unsigned long long)bytes[place];
-    }
-    return value;
-}
-
 int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned long long wanted)
 {
     if (wanted <= *capacity)
@@ -146,7 +126,8 @@ long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, const unsig
             return ZARR_ERROR;
         }
         data_bytes -= 4ULL;
-        if (zarr_crc32c(raw, data_bytes) != (unsigned int)zarr_little(&raw[data_bytes], 4u))
+        if (zarr_crc32c(raw, data_bytes) !=
+            (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &raw[data_bytes], .width = MMGR_ENDIAN_32))
         {
             return ZARR_ERROR;
         }

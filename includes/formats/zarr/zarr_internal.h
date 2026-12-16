@@ -6,6 +6,8 @@
 
 #include "zarr.h"
 
+#include "endian/endian.h"
+
 #define ZARR_PATH_CAPACITY ENGINE_PATH_CAPACITY
 
 #define ZARR_N5_HEAD_MAX (4u + (4u * ENGINE_ARRAY_RANK))
@@ -31,10 +33,6 @@ typedef struct
 } ZarrWalk;
 
 unsigned int zarr_crc32c(const unsigned char *bytes, unsigned long long count);
-
-unsigned long long zarr_little(const unsigned char *bytes, unsigned int count);
-
-unsigned long long zarr_big(const unsigned char *bytes, unsigned int count);
 
 int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned long long wanted);
 
