@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_blend_test.c: the check of the blend modes, the two-color tint and the regions of the compositor. The
 // vector row gives the same pixels as the scalar row, in each mode, with a tint and without. Each mode gives the
-// pixels of its formula. The tint gives the dark color to the dark parts and the light color to the light parts.
+// pixels of its formula. The tint gives the dark color to the dark parts and the light color to the light parts. A
+// cover keeps each channel of a pixel by its share.
 //
 // A region draws its rectangle of an image at its place, turned over as its flip says, across the edge of a tile. A
 // region recorded again marks nothing, and one with another tint marks its tile. A region past its image, or with a
@@ -125,6 +126,11 @@ static void formulas_checked(void)
               "the alpha of the light color is the opacity");
     cli_check(tinted(0xff123456u, GUI_COMPOSITOR_LIGHT_NONE, GUI_COMPOSITOR_DARK_NONE) == 0xff123456u,
               "the tint of no change changes nothing");
+    embed_u32 pixels[3] = {0xff804020u, 0xff804020u, 0xff804020u};
+    const float cover[3] = {1.0f, 0.5f, 0.0f};
+    EMBED_CALL(gui_compositor_blend.covered, GuiCompositorCoverCfg, .target = pixels, .cover = cover, .count = 3u);
+    cli_check((pixels[0] == 0xff804020u) && (pixels[1] == 0x80402010u) && (pixels[2] == 0u),
+              "a cover keeps each channel of a pixel by its share");
 }
 
 // the regions of the image, composed

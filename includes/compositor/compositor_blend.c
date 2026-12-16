@@ -282,3 +282,19 @@ void gui_compositor_region_draw(const GuiCompositorDrawCfg *args)
                    .light = GUI_COMPOSITOR_LIGHT_NONE, .dark = GUI_COMPOSITOR_DARK_NONE, .mode = command->mode);
     }
 }
+
+void gui_compositor_covered_row(const GuiCompositorCoverCfg *args)
+{
+    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    {
+        // a cover of 0 to 1 is a share of 255 once scaled and rounded
+        const embed_u32 retain = (embed_u32)((args->cover[at] * 255.0f) + 0.5f);
+        const embed_u32 pixel = args->target[at];
+        embed_u32 kept = 0u;
+        for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
+        {
+            kept |= compositor_scaled((pixel >> shift) & 0xffu, retain) << shift;
+        }
+        args->target[at] = kept;
+    }
+}

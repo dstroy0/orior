@@ -303,8 +303,9 @@ void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner)
     inner->clip = 0u;
 }
 
-// the first layer of the paint put over the raster, each pixel that it covers multiplied by its alpha and back
-static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster)
+// The first layer of the paint put over the raster. A raster of straight pixels takes each pixel that the layer
+// covers multiplied by its alpha and back. A raster of `premultiplied` pixels takes the layer over it as it is
+static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster, unsigned int premultiplied)
 {
     const embed_u32 *const pixels = paint->stack[0];
     // the part that the paint writes lies inside the raster: its places are not negative
@@ -312,6 +313,12 @@ static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster)
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
         const size_t start = ((size_t)y * raster->width) + (unsigned int)paint->left;
+        if (premultiplied != 0u)
+        {
+            EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = raster->pixels + start,
+                       .source = pixels + start, .count = width);
+            continue;
+        }
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             paint->row[x] = svg_premultiplied(raster->pixels[start + x]);
@@ -386,7 +393,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
     *args->shape_out = (answer == REDDO2D_READ) ? args->first_shape : paint.refused_shape;
     if (answer == REDDO2D_READ)
     {
-        paint_raster_put(&paint, raster);
+        paint_raster_put(&paint, raster, args->premultiplied);
     }
     void *const cells[5] = {paint.text.places, paint.stack[0], paint.row, paint.cover, paint.work};
     for (unsigned int at = 0u; at < 5u; at += 1u)

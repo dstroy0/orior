@@ -33,6 +33,7 @@ typedef struct GuiCompositorFillCfg GuiCompositorFillCfg;
 typedef struct GuiCompositorPutCfg GuiCompositorPutCfg;
 typedef struct GuiCompositorRegionCfg GuiCompositorRegionCfg;
 typedef struct GuiCompositorBlendCfg GuiCompositorBlendCfg;
+typedef struct GuiCompositorCoverCfg GuiCompositorCoverCfg;
 typedef struct GuiCompositorLightsCfg GuiCompositorLightsCfg;
 typedef struct GuiCompositorLightRowCfg GuiCompositorLightRowCfg;
 typedef struct GuiCompositorNormalsCfg GuiCompositorNormalsCfg;
@@ -403,6 +404,9 @@ void gui_compositor_over_scalar(const GuiCompositorOverCfg *args);
 // The scalar form does one at a time and gives the same pixels
 void gui_compositor_blend_row(const GuiCompositorBlendCfg *args);
 void gui_compositor_blend_row_scalar(const GuiCompositorBlendCfg *args);
+// `count` pixels of `target`, each multiplied by its alpha, kept by the share of `cover` at its place, 0 to 1. Each
+// channel rounds as the blend rounds it
+void gui_compositor_covered_row(const GuiCompositorCoverCfg *args);
 
 struct GuiCompositorInitCfg
 {
@@ -623,6 +627,13 @@ struct GuiCompositorOverCfg
     embed_u32 count;
 };
 
+struct GuiCompositorCoverCfg
+{
+    embed_u32 *target;
+    const float *cover;
+    embed_u32 count;
+};
+
 typedef struct
 {
     embed_u64 (*bytes)(const GuiCompositorLimitsCfg *args);
@@ -691,13 +702,15 @@ typedef struct
     void (*over_scalar)(const GuiCompositorOverCfg *args);
     void (*row)(const GuiCompositorBlendCfg *args);
     void (*row_scalar)(const GuiCompositorBlendCfg *args);
+    void (*covered)(const GuiCompositorCoverCfg *args);
 } GuiCompositorBlendNs;
-EMBED_TABLE_LAYOUT(GuiCompositorBlendNs, over, over_scalar, row, row_scalar);
+EMBED_TABLE_LAYOUT(GuiCompositorBlendNs, over, over_scalar, row, row_scalar, covered);
 EMBED_TABLE_STORAGE GuiCompositorBlendNs gui_compositor_blend EMBED_UNUSED = {
     .over = gui_compositor_over,
     .over_scalar = gui_compositor_over_scalar,
     .row = gui_compositor_blend_row,
     .row_scalar = gui_compositor_blend_row_scalar,
+    .covered = gui_compositor_covered_row,
 };
 
 typedef struct

@@ -125,6 +125,9 @@ unsigned int reddo2d_atlas_frames(const Reddo2dAtlasCfg *args);
 // The text of `atlas_read` put on `text_out`, page after page, each region in the order of the table. A key with the
 // value that the read takes where the key is absent does not go
 void reddo2d_atlas_written(const Reddo2dAtlasCfg *args);
+// The regions of `atlas` sorted by name and index once, through a cell from `owner`. The answer is REDDO2D_READ,
+// REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice
+unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args);
 
 struct Reddo2dAtlasCfg
 {
@@ -148,14 +151,16 @@ typedef struct
     unsigned int (*found)(const Reddo2dAtlasCfg *args);
     unsigned int (*frames)(const Reddo2dAtlasCfg *args);
     void (*written)(const Reddo2dAtlasCfg *args);
+    unsigned int (*sorted)(const Reddo2dAtlasCfg *args);
 } Reddo2dAtlasNs;
-EMBED_TABLE_LAYOUT(Reddo2dAtlasNs, counted, read, found, frames, written);
+EMBED_TABLE_LAYOUT(Reddo2dAtlasNs, counted, read, found, frames, written, sorted);
 EMBED_TABLE_STORAGE Reddo2dAtlasNs reddo2d_atlas EMBED_UNUSED = {
     .counted = reddo2d_atlas_counted,
     .read = reddo2d_atlas_read,
     .found = reddo2d_atlas_found,
     .frames = reddo2d_atlas_frames,
     .written = reddo2d_atlas_written,
+    .sorted = reddo2d_atlas_sorted,
 };
 
 #endif

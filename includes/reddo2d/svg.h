@@ -465,6 +465,9 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // and `face` can be NULL. A space that no font holds moves half an em. A font-weight widens the pen of a program, and
 // an italic slants each glyph.
 //
+// The pixels of `raster` are straight, or multiplied by their alpha where `premultiplied` is 1. The paint leaves them
+// in the same form.
+//
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
 // - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
@@ -488,6 +491,7 @@ struct Reddo2dSvgPaintCfg
     const Font *face;
     const CellOwner *owner;
     unsigned int *shape_out;
+    unsigned int premultiplied;
 };
 
 #endif

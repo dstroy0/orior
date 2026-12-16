@@ -1,0 +1,278 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake_test.c: the check of the bake. A skeleton of a square of inline shapes bakes a frame at each step of its fps.
+// The trim cuts each frame to its square, and the atlas holds a region for each frame, with its offsets, its pivot and
+// its box. The page holds the pixels of each frame at its region. A clip keeps the part of the square inside its
+// polygon, and the color of a `slot` tints the square. A budget and an image that no art has each refuse the bake
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/reddo2d/bake.h"
+#include "../../../../../includes/reddo2d/svg_file.h"
+#include "../../ui/cli/cli_check.h"
+
+// the cell of the tables of the check, at the alignment of a double
+#define CHECK_CELL_DOUBLES (1u << 16u)
+// the regions of the atlas of the check
+#define CHECK_REGIONS 16u
+// the most pixels of a page that the check keeps
+#define CHECK_PAGE_PIXELS 4096u
+
+static double s_cell[CHECK_CELL_DOUBLES];
+static Reddo2dSkeleton s_skeleton;
+static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static Reddo2dAtlas s_atlas;
+static GuiColor s_page[CHECK_PAGE_PIXELS];
+static unsigned int s_page_width;
+static unsigned int s_page_height;
+static unsigned int s_pages;
+
+// a square of 8 pixels in red on the root, which moves 4 pixels across in a second. A box of 4 pixels rides on the root
+static const char s_square[] = "skeleton dot\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 2\n"
+                               "bone root\n"
+                               "slot root.body attachment square\n"
+                               "slot root.hit attachment box\n"
+                               "skin default\n"
+                               "attachment root.body.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "attachment root.hit.box boundingbox\n"
+                               "vertices -2 -2 2 -2 2 2 -2 2\n"
+                               "end\n"
+                               "end\n"
+                               "animation move\n"
+                               "time 0\n"
+                               "root.translate(px 0 0)\n"
+                               "time 1\n"
+                               "root.translate(px 4 0)\n"
+                               "end\n";
+
+// the square under a clip that keeps its left half, with the tint of half its red
+static const char s_clipped[] = "skeleton cut\n"
+                                "x -8\n"
+                                "y -8\n"
+                                "size 16 16\n"
+                                "fps 1\n"
+                                "bone root\n"
+                                "slot root.mask attachment half\n"
+                                "slot root.body attachment square color 808080ff\n"
+                                "skin default\n"
+                                "attachment root.mask.half clipping end root.body\n"
+                                "vertices -8 -8 0 -8 0 8 -8 8\n"
+                                "end\n"
+                                "attachment root.body.square region\n"
+                                "rect -4 -4 8 8 color ff0000ff\n"
+                                "end\n"
+                                "end\n"
+                                "animation still\n"
+                                "time 0\n"
+                                "end\n";
+
+// a region whose image no art has
+static const char s_lost[] = "skeleton lost\n"
+                             "size 8 8\n"
+                             "fps 1\n"
+                             "bone root\n"
+                             "slot root.body attachment face\n"
+                             "skin default\n"
+                             "attachment root.body.face region path face\n"
+                             "end\n"
+                             "animation still\n"
+                             "time 0\n"
+                             "end\n";
+
+// a region from the image `face`, and the same region at a size of 4 by 4
+static const char s_face[] = "skeleton face\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 1\n"
+                             "bone root\n"
+                             "slot root.body attachment face\n"
+                             "skin default\n"
+                             "attachment root.body.face region\n"
+                             "end\n"
+                             "animation still\n"
+                             "time 0\n"
+                             "end\n";
+static const char s_sized[] = "skeleton sized\n"
+                              "x -8\n"
+                              "y -8\n"
+                              "size 16 16\n"
+                              "fps 1\n"
+                              "bone root\n"
+                              "slot root.body attachment face\n"
+                              "skin default\n"
+                              "attachment root.body.face region width 4 height 4\n"
+                              "end\n"
+                              "animation still\n"
+                              "time 0\n"
+                              "end\n";
+
+// the art of SVG: a green box of 6 by 4 in the group `face`, away from the top left of the file
+static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\">"
+                            "<g id=\"face\"><rect x=\"10\" y=\"12\" width=\"6\" height=\"4\" fill=\"#00ff00\"/></g>"
+                            "</svg>";
+
+// the length of a terminated text of the check, a few hundred bytes at most
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+}
+
+// the text read into the skeleton of the check. The answer is the answer of the read
+static unsigned int read_of(const char *text)
+{
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text,
+                                            .length = length_of(text), .counts_out = &counts);
+    if (counted != REDDO2D_READ)
+    {
+        return counted;
+    }
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length_of(text),
+                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+}
+
+// the page that the bake gives, kept where it fits the check
+static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
+{
+    (void)context;
+    (void)page;
+    s_pages += 1u;
+    s_page_width = raster->width;
+    s_page_height = raster->height;
+    const unsigned long long pixels = (unsigned long long)raster->width * raster->height;
+    if (pixels <= CHECK_PAGE_PIXELS)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
+                   .bytes = (size_t)pixels * sizeof(GuiColor));
+    }
+}
+
+// The bake of the skeleton of the check with the budget `budget`, into the atlas of the check. The answer is the
+// answer of the bake
+static unsigned int baked(unsigned long long budget, unsigned int *refused)
+{
+    s_pages = 0u;
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
+                      .page_side = 64u, .budget = budget, .atlas = &s_atlas, .page_put = page_kept,
+                      .owner = g_cli_view_owner, .refused_out = refused);
+}
+
+// the pixel of the page at x, y of the region `at`
+static GuiColor pixel_of(unsigned int at, unsigned int x, unsigned int y)
+{
+    const Reddo2dAtlasRegion *const region = &s_regions[at];
+    return s_page[((region->y + y) * s_page_width) + region->x + x];
+}
+
+static void square_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_square) == REDDO2D_READ, "the skeleton of the square reads");
+    cli_check(EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = &s_skeleton) == 2u,
+              "an animation of a second at 2 fps has 2 frames");
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the square bakes");
+    cli_check((s_atlas.pages_count == 1u) && (s_pages == 1u), "the frames go on one page, and the caller takes it");
+    cli_check(s_atlas.regions_count == 2u, "the atlas holds a region for each frame");
+    const Reddo2dAtlasRegion *const first = &s_regions[0];
+    const Reddo2dAtlasRegion *const second = &s_regions[1];
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first->name, .other = "dot.move", .bytes = 9u) == 0,
+              "a region is named for the skeleton and its animation");
+    cli_check((first->index == 0) && (second->index == 1), "the regions are in the order of their indexes");
+    cli_check((first->width == 8u) && (first->height == 8u), "the trim cuts a frame to its square");
+    cli_check((first->offset_x == 4) && (first->offset_y == 4), "the offsets give the place of the trim in the frame");
+    cli_check(second->offset_x == 6, "the second frame holds the square 2 pixels further across");
+    cli_check((first->original_width == 16u) && (first->original_height == 16u),
+              "a region keeps the size of its frame");
+    cli_check((first->pivot_x == 4) && (first->pivot_y == 4), "the pivot is the place of the root in the region");
+    cli_check((first->duration == 500u), "a frame at 2 fps lasts 500 ms");
+    cli_check((first->box[0] == 2) && (first->box[1] == 2) && (first->box[2] == 4) && (first->box[3] == 4),
+              "the box of the boundingbox is in the region");
+    cli_check((pixel_of(0u, 0u, 0u) == 0xffff0000u) && (pixel_of(1u, 7u, 7u) == 0xffff0000u),
+              "the page holds the red of each square at its region");
+    cli_check(baked(1ULL, &refused) == REDDO2D_BUDGET, "a budget below the bytes of the bake refuses it");
+}
+
+static void clip_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_clipped) == REDDO2D_READ, "the skeleton of the clip reads");
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the clipped square bakes");
+    cli_check((s_regions[0].width == 4u) && (s_regions[0].height == 8u), "the clip keeps the left half of the square");
+    const GuiColor pixel = pixel_of(0u, 1u, 1u);
+    const unsigned int red = (pixel >> 16u) & 0xffu;
+    cli_check(((pixel >> 24u) == 0xffu) && (red >= 0x7fu) && (red <= 0x81u) && ((pixel & 0xffffu) == 0u),
+              "the color of the slot tints the square");
+}
+
+static void lost_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_lost) == REDDO2D_READ, "the skeleton of the lost image reads");
+    cli_check(baked(0ULL, &refused) == REDDO2D_NAME_UNKNOWN, "a region whose image no art has refuses the bake");
+    cli_check(refused == 7u, "the refusal gives the line of the attachment");
+}
+
+static void art_checked(void)
+{
+    unsigned int refused = 0u;
+    Reddo2dSvgFile file;
+    cli_check(EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art, .length = length_of(s_art),
+                         .file = &file, .owner = g_cli_view_owner, .line_out = &refused) == REDDO2D_READ,
+              "the file of the art reads");
+    cli_check(read_of(s_face) == REDDO2D_READ, "the skeleton of the art reads");
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = &file.document,
+                   .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept,
+                   .owner = g_cli_view_owner, .refused_out = &refused);
+    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = g_cli_view_owner);
+    cli_check(answer == REDDO2D_READ, "a region from a group of the art bakes");
+    cli_check((s_regions[0].width == 6u) && (s_regions[0].height == 4u), "the image of a group is its covered box");
+    cli_check((s_regions[0].offset_x == 5) && (s_regions[0].offset_y == 6),
+              "the middle of the image of a group is at the place of its region");
+    cli_check(pixel_of(0u, 0u, 0u) == 0xff00ff00u, "the page holds the green of the group");
+}
+
+static void part_checked(void)
+{
+    unsigned int refused = 0u;
+    static GuiColor blue[4] = {0xff0000ffu, 0xff0000ffu, 0xff0000ffu, 0xff0000ffu};
+    const GuiRaster raster = {.width = 2u, .height = 2u, .pixels = blue};
+    const GuiRaster *const rasters[1] = {&raster};
+    const Reddo2dPngPart part = {.name = "face", .index = -1, .file = 0u};
+    cli_check(read_of(s_sized) == REDDO2D_READ, "the skeleton of the PNG part reads");
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    cli_check(EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .parts_read = &part,
+                         .parts_count = 1u, .rasters = rasters, .skin = REDDO2D_NONE, .page_side = 64u,
+                         .atlas = &s_atlas, .page_put = page_kept, .owner = g_cli_view_owner,
+                         .refused_out = &refused) == REDDO2D_READ,
+              "a region from a PNG part bakes");
+    cli_check((s_regions[0].width == 4u) && (s_regions[0].height == 4u) && (s_regions[0].offset_x == 6),
+              "a PNG part takes the size of its region, with its middle at the place of the region");
+    cli_check(pixel_of(0u, 3u, 3u) == 0xff0000ffu, "the page holds the blue of the part");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    square_checked();
+    clip_checked();
+    lost_checked();
+    art_checked();
+    part_checked();
+    return cli_on_check();
+}

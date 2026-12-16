@@ -67,10 +67,10 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args)
     return REDDO2D_READ;
 }
 
-// The regions of the atlas sorted by name and index, through a cell from `owner`. The answer is REDDO2D_READ,
-// REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice
-static unsigned int atlas_regions_sorted(Reddo2dAtlas *atlas, const CellOwner *owner)
+unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args)
 {
+    Reddo2dAtlas *const atlas = args->atlas;
+    const CellOwner *const owner = args->owner;
     if (atlas->regions_count < 2u)
     {
         return REDDO2D_READ;
@@ -140,7 +140,7 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
     }
     if (answer == REDDO2D_READ)
     {
-        answer = atlas_regions_sorted(atlas, args->owner);
+        answer = EMBED_CALL(reddo2d_atlas.sorted, Reddo2dAtlasCfg, .atlas = atlas, .owner = args->owner);
         line = (answer == REDDO2D_READ) ? line : 0u;
     }
     if ((answer != REDDO2D_READ) && (args->line_out != NULL))

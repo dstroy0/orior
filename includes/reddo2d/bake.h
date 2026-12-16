@@ -1,0 +1,81 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake.h: the bake of a skeleton into the frames of an atlas. Each animation gives a frame at each step of the `fps` of
+// the skeleton, and each frame is the size of the box of the head. The pose of a frame comes once (pose.h). Each
+// `slot` in the draw order paints its attachment through the SVG paint into a layer. Then the blend row of the
+// compositor tints the layer and blends it into the frame by the mode of the `slot`.
+//
+// A region of the art is a group of the SVG file, or a PNG part of the folder of the art. A region of inline shapes is
+// a group of a small SVG document that the bake writes once. The trim cuts each frame to its covered pixels. The pack
+// puts the frames on the skyline of the compositor, and gives each page to the caller. The atlas holds one region for
+// each frame: the name of its animation and its index (bake.c, bake_art.c, bake_frame.c, bake_pack.c)
+#ifndef REDDO2D_BAKE_H
+#define REDDO2D_BAKE_H
+#include "atlas.h"
+#include "png_art.h"
+#include "skeleton.h"
+#include "svg.h"
+
+typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
+
+// The side of a page where the caller gives none, as the texture packer of Spine takes it at most. Then the pixels
+// between two frames of a page, as that packer pads them
+#define REDDO2D_BAKE_SIDE 2048u
+#define REDDO2D_BAKE_PADDING 2u
+
+// The call that takes the page `page` of a bake. Each pixel holds its colors multiplied by its alpha. The raster lasts
+// until the call returns
+typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const GuiRaster *raster);
+
+// The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each
+unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
+// The bytes of the cells that the bake of `skeleton_read` takes at most, for pages of `page_side`. They are the frame,
+// its layer, its clip, and the records and the pixels of the frames. Then they are a page, the text of the document
+// of its shapes, and the paint of the art. The tables of that document, and the cells of each paint, are not among
+// them
+unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
+// The bake of `skeleton_read` in the skin `skin`, REDDO2D_NONE for the default skin alone. The art is the SVG document
+// `art_read`, or the `parts_count` sorted PNG parts of `parts_read` with the raster of each file in `rasters`. Either
+// can be NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each frame.
+// The cells come from `owner` on the temporary tier and the movable tier, and each goes back before the bake returns.
+//
+// A `budget` of 0 sets no bound. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_RANGE for a skeleton with no size or no fps, or a size past a page.
+// - REDDO2D_BUDGET where the bytes of the bake pass `budget`.
+// - REDDO2D_NAME_UNKNOWN for a region whose image no group and no part has, at the line in `refused_out`.
+// - REDDO2D_TABLE_FULL for frames past the room of the regions of the atlas, or pages past REDDO2D_PAGES.
+// - REDDO2D_TEXT_LONG for the name of a region or of a page past REDDO2D_CHAIN_BYTES.
+// - REDDO2D_NO_CELL where the pool has no cell, and the refusal of a paint at the line in `refused_out`.
+unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
+
+struct Reddo2dBakeCfg
+{
+    const Reddo2dSkeleton *skeleton_read;
+    const Reddo2dSvgDocument *art_read;
+    const Reddo2dPngPart *parts_read;
+    unsigned int parts_count;
+    const GuiRaster *const *rasters;
+    unsigned int skin;
+    unsigned int page_side;
+    unsigned long long budget;
+    Reddo2dAtlas *atlas;
+    Reddo2dBakePagePut page_put;
+    void *context;
+    const CellOwner *owner;
+    unsigned int *refused_out;
+};
+
+typedef struct
+{
+    unsigned int (*frames)(const Reddo2dBakeCfg *args);
+    unsigned long long (*bytes)(const Reddo2dBakeCfg *args);
+    unsigned int (*baked)(const Reddo2dBakeCfg *args);
+} Reddo2dBakeNs;
+EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked);
+EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
+    .frames = reddo2d_bake_frames,
+    .bytes = reddo2d_bake_bytes,
+    .baked = reddo2d_bake_baked,
+};
+
+#endif
