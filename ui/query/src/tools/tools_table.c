@@ -200,6 +200,10 @@ static const char *const s_khw_learn[] = {"src/cu/transpiler/lstar/protocol/khw_
                                           "includes/file_defs/khw/khw_write/*.c",
                                           "includes/file_defs/vendor_writer_run.c",
                                           "src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
                                           "src/cu/transpiler/lstar/protocol/overseer/*.c",
                                           "src/cu/transpiler/lstar/protocol/query/answer_read.c",
                                           "src/cu/transpiler/lstar/protocol/gate/survivors.c",
@@ -223,9 +227,11 @@ static const char *const s_khw_machine_write[] = {"includes/file_defs/khw/khw_ma
                                                   NULL};
 
 static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds.c",
+                                                   "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds/*.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.c",
-                                                   "includes/parsers/line_read.c", NULL};
+                                                   "includes/parsers/line_read.c",
+                                                   NULL};
 
 static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", "includes/file_defs/krs/krs_write/*.c",
                                           "includes/file_defs/vendor_writer_run.c", NULL};
@@ -253,6 +259,10 @@ static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/proto
                                                   "src/cu/transpiler/lstar/protocol/table", NULL};
 
 static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
+                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
                                                "src/cu/transpiler/lstar/protocol/overseer/*.c",
                                                "src/cu/transpiler/lstar/protocol/gate/chain_build.c",
                                                "src/cu/transpiler/lstar/protocol/gate/descent_placed.c",

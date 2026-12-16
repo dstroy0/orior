@@ -206,6 +206,26 @@ unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
 // The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. A form that
 // `forms` holds already does not go in again. The return is the count with them
 unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
+// The classified forms of the working set that have a register run at a place in part of a register field. They go
+// into `forms` after its `count` (khw_register_fields). A form that `forms` holds already does not go in again. The
+// return is the count with them
+unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count);
+// 1 where `kept`, a form of the machine file that the pass keeps, goes into the working set again. It is a ladder form
+// that the working set does not hold, with a register run at a place in part of a register field
+int khw_form_kept_asked(const KhwAnswered *kept);
+// 1 where `asked`, the answer of the part for `kept`, answers a relation. `answered` is 1 where a read answered. A copy
+// is the answer of the plain read where the probe writes no register. Thus a predicate line that answers a register
+// relation answers no relation
+int khw_form_kept_answered(const KhwAnswered *kept, int answered, const KhwAnswered *asked);
+// 1 where the line of `kept` leaves the machine file. That is where `answered` is 0, or where `asked`, the answer of
+// the part, has another relation or another encoding
+int khw_form_kept_left(const KhwAnswered *kept, int answered, const KhwAnswered *asked);
+// Each form of the machine file that the pass keeps and khw_form_kept_asked takes, put into the working set as a
+// classified form. The call queries its relation first. The form goes in at the relation and the encoding that the
+// part answers, with the runs of its line. Where khw_form_kept_left takes its line, the line goes into KHW_LEFT_NAME,
+// and the final mode takes it out of the machine file. The registers pass then reads the fields of the form whole
+// (khw_forms_parted). The return is the count put in
+unsigned int khw_forms_kept_queried(void);
 unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
 unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count);
 void khw_plan_passed(const char *pass, unsigned long long questions);
@@ -284,6 +304,10 @@ unsigned long long khw_stage_expected(const KhwStaged *stage, const RunQuestion 
 // inside that field give way to one run, the field, at the address place and typed an address. The return is 1, or 0
 // where the relation has no address or the pass keeps no such form, and the form stays as it was
 int khw_wide_address_read(KhwAnswered *form);
+// The register fields of the wide frame form `form`, with no question (khw_register_fields). The runs that the turns
+// found inside such a field give way to one run, the whole field, typed a register with no place. The second stage then
+// writes each register of its settings into the whole field. The return is 1, or 0 where `form` is no wide frame form
+int khw_wide_frame_fields_read(KhwAnswered *form);
 // The runs of the frame form that the pass keeps for the wide frame relation `relation` (khw_frame_runs_kept). That
 // form is the load for the wide load, and the store for the wide store. The return is the count of runs, or 0 where
 // the relation is neither of the two or the pass keeps no such form
@@ -300,11 +324,17 @@ unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsig
 unsigned int khw_probe_fields(unsigned int *first, unsigned int *bits);
 // the bits of a register's number, from the `register last` row of the .ksc at `ksc`, or 0 where it has none
 unsigned int khw_register_bits(const char *ksc);
-// The register fields of the wide form `form`, each once, into `first` and `bits`, KHW_RUNS of each. A register field
-// is a field of the .ksc as wide as `register last` that holds a run of the form. In the encoding of the form, it
-// holds the low register, the high register or the zero register, as the wide seed round writes one. The return is
+// The register fields of `form`, each once, into `first` and `bits`, KHW_RUNS of each. A register field is a field of
+// the .ksc as wide as `register last` that holds a run of the form. In the encoding of the form, it holds a register
+// of the kernel or the zero register.
+//
+// For a wide form, the registers of the kernel are the two registers of the pair.
+// The wide seed round writes one of them. For any other form, they are the registers of the two words. The return is
 // the count
-unsigned int khw_wide_fields(const KhwAnswered *form, unsigned int *first, unsigned int *bits);
+unsigned int khw_register_fields(const KhwAnswered *form, unsigned int *first, unsigned int *bits);
+// Each register field of `form` (khw_register_fields) that holds a register run at a place, as one run. The runs inside
+// the field give way to it, at the place of the first of them that has one, typed a register. The other runs stay
+void khw_register_runs_whole(KhwAnswered *form);
 unsigned int khw_staged_pooled(const KhwStaged *stage, unsigned long long low, unsigned long long high);
 extern unsigned int s_frame_word[FRAME_CASES][2];
 

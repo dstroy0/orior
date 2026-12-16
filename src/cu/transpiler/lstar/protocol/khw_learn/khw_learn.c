@@ -465,6 +465,19 @@ static int khw_learn_run(int count, char **word)
             }
             return 0;
         }
+        // the forms of the machine file with register runs in parts of their fields, which the working set does not
+        // hold, go into it again. The pass then reads their fields whole at their own encodings
+        const unsigned int kept = khw_forms_kept_queried();
+        if (kept != 0u)
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  registers: ");
+            mmgr_line_decimal(output_line, kept, 1u);
+            mmgr_line_put(output_line,
+                          " form(s) of the machine file with register runs in parts of their fields put in");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
         // the register-runs of every turned form, queried at once in shared rounds. The program records its operand
         // runs and classifies its phase. Then the vendor arranges what the part answered for whole
         static KhwAnswered *s_forms[KHW_FORMS];
@@ -481,8 +494,10 @@ static int khw_learn_run(int count, char **word)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        // the program puts again each classified predicate form with no tied run, so that the tie round reads it
-        const unsigned int placed = khw_forms_untied(s_forms, twice);
+        // the program puts again each classified predicate form with no tied run, so that the tie round reads it. It
+        // puts again each classified form with a register run in part of a register field. The pass reads its fields
+        // whole
+        const unsigned int placed = khw_forms_parted(s_forms, khw_forms_untied(s_forms, twice));
         unsigned long long settings = 0ULL;
         for (unsigned int at = 0u; at < placed; at += 1u)
         {

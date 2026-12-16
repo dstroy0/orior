@@ -32,6 +32,20 @@ typedef struct
     unsigned int at;
 } QryNamed;
 
+// The longest name that qry_member_named_counted gathers. The name of a conference of the overseer is no longer
+#define QRY_GATHERED_MAX_LEN 159u
+
+// A name whose records qry_member_named_filled gathers, zeros after its end, and the place of the caller that it goes
+// to. Then the offset of its bytes in the room of the caller, the bytes of its records, and the bytes filled
+typedef struct
+{
+    char name[QRY_GATHERED_MAX_LEN + 1u];
+    unsigned int at;
+    unsigned long long offset;
+    unsigned long long size;
+    unsigned long long filled;
+} QryGathered;
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -51,6 +65,18 @@ extern "C"
 // it. A record of the list after the round is the next round. The carrier waits for it, and ends at the end record
 #define QRY_ROUND_CARRIED "round_carried"
 #define QRY_ROUND_END "round_end"
+
+// A carrier on standby (--standby <serial> <place>) opens the driver at its start, then waits in the run from <place>
+// on. The record QRY_STANDBY_CALLED with the text <serial> calls it. It then carries the latest list and follows the
+// list as a carrier with --follow does. The record QRY_STANDBY_END ends every carrier on standby, and a carrier on
+// standby does not read QRY_ROUND_END. A carrier on standby that carried no round exits with QRY_STANDBY_UNCARRIED
+#define QRY_STANDBY_CALLED "standby_called"
+#define QRY_STANDBY_END "standby_end"
+#define QRY_STANDBY_UNCARRIED 3
+// A carrier that is not on standby passes QRY_CARRIER_OPENED once, when its device and its job are its own. The teacher
+// starts no carrier on standby before that record. Thus a carrier on standby does not hold the room that the carrier
+// which follows the list waits for
+#define QRY_CARRIER_OPENED "carrier_opened"
 
     // the shared memory of the run that QRY in the environment names, mapped once a process. The result is NULL where
     // QRY names none, or where its writer made none
@@ -137,6 +163,21 @@ extern "C"
     unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigned int count,
                                          unsigned long long from, const QryRecord **records,
                                          unsigned long long *places);
+
+    // The bytes of the records of each of the `count` names of `named`. The call first waits until the writer takes
+    // what this thread passed, and puts the places of the schedule then into `*to`. It sorts `named` once, with
+    // `scratch` as the room of the sort, which holds `count` names. It then reads the schedule once up to `*to`, with a
+    // binary search for each record. Each name gets the bytes of its records in `size`, and 0 in `filled`. The result
+    // is the sum of the sizes
+    unsigned long long qry_member_named_counted(QryGathered *named, QryGathered *scratch, unsigned int count,
+                                                unsigned long long *to);
+
+    // The blobs of the records of each of the `count` names of `named`, which qry_member_named_counted sorted, before
+    // the place `to` of the schedule. The blobs of a name go into `gathered` from its `offset` on, in the order of the
+    // schedule, `size` bytes at max. `filled` counts them. The call reads the schedule once, with a binary search for
+    // each record
+    void qry_member_named_filled(QryGathered *named, unsigned int count, unsigned long long to,
+                                 unsigned char *gathered);
 
     // the blob of the latest record of `name` where it is, its bytes, and its place where `place` is not NULL: 1,
     // or 0 where the run contains none

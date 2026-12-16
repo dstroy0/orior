@@ -591,8 +591,55 @@ static int overseer_carrier_listed(int count, char **words, const char *mode)
                        .other = "--follow", .ci = EMBED_FALSE));
 }
 
+// The wait of a carrier on standby (`--standby <serial> <place>`) for its call, as orior_cubin_run waits. The call
+// reads the run from <place> on. The record QRY_STANDBY_CALLED with the text <serial> calls it, and the return is 1.
+// The record QRY_STANDBY_END, or a writer that stops, ends it, and the return is 0
+static int overseer_carrier_standby_called(const char *serial, const char *place_text)
+{
+    QryShared *const run = qry_member_run();
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = serial, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    unsigned long long at = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = place_text, .end = NULL, .base = 10);
+    while ((run != NULL) && qry_member_viewed_writing(run))
+    {
+        const QryRecord *record = NULL;
+        if (!qry_member_read(&at, &record))
+        {
+            platform_paused(1ULL);
+            continue;
+        }
+        if (overseer_carrier_named(record, QRY_STANDBY_CALLED) && (record->blob_length == length) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_BLOB(record), .other = serial, .bytes = length) == 0))
+        {
+            return 1;
+        }
+        if (overseer_carrier_named(record, QRY_STANDBY_END))
+        {
+            return 0;
+        }
+    }
+    return 0;
+}
+
 int program_main(int count, char **words)
 {
+    // a carrier on standby waits for its call, then carries as the words after the standby's own words say
+    if ((count >= 5) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = "--standby", .ci = EMBED_FALSE))
+    {
+        if (!overseer_carrier_standby_called(words[2], words[3]))
+        {
+            return QRY_STANDBY_UNCARRIED;
+        }
+        words[3] = words[0];
+        words += 3;
+        count -= 3;
+    }
+    else if (qry_member_run() != NULL)
+    {
+        // a carrier that is not on standby holds what it needs from its start, and passes QRY_CARRIER_OPENED as
+        // orior_cubin_run does
+        (void)qry_member_append(QRY_CARRIER_OPENED, "", 0ULL, QRY_ORDINARY);
+    }
     if (overseer_carrier_listed(count, words, "follow"))
     {
         return overseer_carrier_following(words[count - 1]);

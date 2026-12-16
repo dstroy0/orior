@@ -268,6 +268,19 @@ int khw_answers_written(void)
     return khw_text_passed(KHW_FORMS_NAME);
 }
 
+int khw_forms_left_written(const KhwLeft *left, unsigned int count)
+{
+    static char s_left_bytes[KHW_FORMS * (sizeof(left[0].relation) + 36u)];
+    text_begun(s_left_bytes, sizeof(s_left_bytes));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        text_put(left[at].relation);
+        khw_encoding_printed(left[at].low, left[at].high);
+        text_character('\n');
+    }
+    return khw_text_passed(KHW_LEFT_NAME);
+}
+
 // The working set, passed to the run as KHW_WORK_NAME. Each form of it is a line, and khw_forms_read reads it back the
 // next pass. The line holds its phase, the read order of its words, the relation, the signedness and the encoding.
 // It also holds its runs with their places.

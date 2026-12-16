@@ -63,6 +63,8 @@
 
 // the blob of the run that holds the machine file as the pass found it. The final mode begins from its forms
 #define KHW_FOUND_NAME "machine_found.txt"
+// the blob of the run that names the found forms that the pass lets go. The final mode takes them out of the machine
+#define KHW_LEFT_NAME "machine_left.txt"
 
 // What the protocol answered of one form, read from the answers file:
 //   - the relation that each case of it answered.
@@ -109,6 +111,10 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
 // it. These are the forms that the part answered for before the pass. Where `found` is NULL, the machine begins with
 // no form. The result is 1, or 0 where the bytes do not read as a machine file
 int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part);
+// The forms of `machine` that the `size` bytes at `left` name, taken out (sass_machine_form_left). Each line of them is
+// `<relation> <low> <high>`, the encoding in hex. A line names the form of that relation at that encoding, and no
+// other. The return is the count taken out
+unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, unsigned long long size);
 int khw_kernel_read(const char *path);
 unsigned int khw_kernel_forms_store(void);
 // the bits of the low word that hold the key of a form, as the teacher reads the key

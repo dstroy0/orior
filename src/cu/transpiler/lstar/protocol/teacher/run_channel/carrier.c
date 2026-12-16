@@ -10,8 +10,9 @@
 
 int run_channel_open(const char *const *carrier, unsigned long long limit_microseconds)
 {
-    // a carrier that follows the rounds of the channel before ends with it
+    // a carrier that follows the rounds of the channel before ends with it, and so does each carrier on standby
     run_channel_follower_ended();
+    run_channel_standbys_ended();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_channel, .bytes = sizeof(s_channel), .val = 0);
     // the carrier's words, then the pop's after `--pop` and the cross's after `--cross`, each from 1 to
     // RUN_CARRIER_WORDS
@@ -58,7 +59,7 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
         run_channel_trace_line(message);
         return 0;
     }
-    // the gated list the carrier reads, named after its `--gated`
+    // the gated list the carrier reads, named after its `--gated`, and the faulted table after its `--faulted`
     for (unsigned int at = 0u; (at + 1u) < words; at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_channel.word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -68,6 +69,14 @@ int run_channel_open(const char *const *carrier, unsigned long long limit_micros
             mmgr_line_put_max(&gated_line, s_channel.word[at + 1u], sizeof(s_channel.gated_list) - 1u);
             mmgr_line_finish(&gated_line);
             s_channel.gated_given = 1;
+        }
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_channel.word[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                       .other = "--faulted", .ci = EMBED_FALSE))
+        {
+            VerbaLinea faulted_line = {s_channel.faulted_table, sizeof(s_channel.faulted_table), 0ULL};
+            mmgr_line_put_max(&faulted_line, s_channel.word[at + 1u], sizeof(s_channel.faulted_table) - 1u);
+            mmgr_line_finish(&faulted_line);
+            s_channel.faulted_given = 1;
         }
     }
     if ((s_channel.pop_words != 0u) && !s_channel.gated_given)
@@ -321,8 +330,10 @@ void run_channel_dry_written(RunQuestion *question)
 
 void run_channel_close(void)
 {
-    // the carrier that follows the rounds ends first, so that what it passed is in the run before the lessons
+    // the carrier that follows the rounds ends first, so that what it passed is in the run before the lessons. Each
+    // carrier on standby ends with it
     run_channel_follower_ended();
+    run_channel_standbys_ended();
     // the lessons the run does not hold, passed whole, so that the run ends with every lesson that it taught
     if (s_channel.open && (s_channel.buffer != NULL) && !overseer_lessons_passed(s_channel.buffer))
     {

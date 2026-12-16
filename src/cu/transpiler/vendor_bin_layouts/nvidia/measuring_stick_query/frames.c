@@ -58,6 +58,7 @@ static int msq_piece_read(MsqReader *reader, MsqPool *pool, const MsqPiece *piec
         return 1;
     }
     msq_addresses(&listing, 0u, listing.count, &pool->addressed[piece->index]);
+    msq_descriptors_encoded(msq_tables(), &piece->bytes, &pool->addressed[piece->index]);
     msq_listing_free(&listing);
     return 1;
 }

@@ -134,8 +134,11 @@ extern "C"
         char mnemonic[TABLES_NAME];
         char sidl[TABLES_NAME];
         // The expression of PREDICATES `MASK_INSTR_PREDICATE`, with no `;`. The vendor prints no line for an encoding
-        // where the expression is true. It is empty where the class gives none
+        // where the expression is true. It is empty where the class gives none. The steps of the expression are a run
+        // of the steps of the set, from `mask_step_first`. `mask_steps` is 0 where the class gives no mask
         char mask[TABLES_MASK_TEXT];
+        unsigned int mask_step_first;
+        unsigned int mask_steps;
         // the FORMAT text past `FORMAT `, its lines joined by a space and its `$( ... )$` groups left out
         char format[TABLES_FORMAT_TEXT];
         // 1 where the head is `ALTERNATE CLASS`. The vendor reads such a class from assembly text, and its
@@ -146,12 +149,31 @@ extern "C"
     // One condition of a class. It is an expression over the operands of the class that is true for a legal encoding.
     // The reader stores it as the text gives it, with no closing colon. `encoding` is 0 where the condition is on the
     // registers, under OOR_REG_ERROR or MISALIGNED_REG_ERROR. It is 1 where the condition is on the encoding, under
-    // ILLEGAL_INSTR_ENCODING_ERROR or ILLEGAL_INSTR_ENCODING_SASS_ONLY_ERROR
+    // ILLEGAL_INSTR_ENCODING_ERROR or ILLEGAL_INSTR_ENCODING_SASS_ONLY_ERROR. The steps of the condition are a run of
+    // the steps of the set, from `step_first`
     typedef struct
     {
         char text[TABLES_CONDITION_TEXT];
         int encoding;
+        unsigned int step_first;
+        unsigned int steps;
     } TablesClassCondition;
+
+    // One step of a condition or a mask, which the reader compiles once from its text. The steps of an expression run
+    // in order over a stack of values, and the last leaves the value of the expression.
+    //
+    // A step pushes a value: a number, a field of the encoding, or a value that a row of a table gives. Or it takes
+    // values off the stack and pushes the value of an operation on them. `field` is the field that the step reads.
+    // The first `length` bytes of the operand of the field name the table of a row, and `place` is the place of the
+    // value in the row. The reader does not judge an expression where a step reads a row that the table does not hold
+    typedef struct
+    {
+        unsigned int kind;
+        unsigned int place;
+        long long number;
+        const TablesField *field;
+        size_t length;
+    } TablesStep;
 
     // An operand that the caller gives for an encoding of a class, and its value. The name is the operand's name in
     // the FORMAT, `Rd`, or the name of its modifier, `Pg@not`
@@ -179,8 +201,9 @@ extern "C"
     // Then the conditions on the registers of every class and the fields of every class, each in the order of the
     // text. The conditions of one class are one run, and so are its fields.
     //
-    // Last are the opcodes of the classes with an opcode field. They are in the order of the runs of the field, then
-    // the opcode, then the place of the class
+    // Then the opcodes of the classes with an opcode field. They are in the order of the runs of the field, then the
+    // opcode, then the place of the class. Last are the steps of every condition and every mask, compiled once from
+    // their text. The steps of one condition or one mask are one run
     typedef struct TablesSetTag
     {
         TablesClass *class_;
@@ -197,6 +220,8 @@ extern "C"
         unsigned int fields;
         TablesOpcode *opcode;
         unsigned int opcodes;
+        TablesStep *step;
+        unsigned int steps;
     } TablesSet;
 
     // Every CLASS of the instruction set `text`, `size` long, read into `set`. The set also gets the choices and the
@@ -309,6 +334,13 @@ extern "C"
     // other rules. The call judges the conditions only where `rules` holds REGISTER or ENCODING
     void tables_encoding_judged(const TablesSet *set, unsigned long long low, unsigned long long high,
                                 unsigned int rules, TablesJudgment *judgment);
+
+    // The values of the run of `width` bits from bit `first` that tables_encoding_judged reads legal under `rules`.
+    // The other bits are those of the encoding `low` and `high`. Bit `v` of the return holds 1 where the encoding with
+    // `v` in the run is legal. The run is at most 6 bits wide, and its values fit the 64 bits of the return. The call
+    // judges once each field that the value does not change
+    unsigned long long tables_values_legal(const TablesSet *set, unsigned long long low, unsigned long long high,
+                                           unsigned int first, unsigned int width, unsigned int rules);
 
     // The encoding `low` and `high` judged by `class_` alone under every rule, into `judgment`. 1, or 0 where the
     // opcode of the class does not read the encoding

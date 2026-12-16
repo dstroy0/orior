@@ -25,8 +25,9 @@
 //
 //   Final    The final mode begins from the forms of the machine file as the pass found it. A form of the pass
 //            goes in beside them. An answer at the encoding and the relation of a found form replaces that form at
-//            its place, though it prints another text. Where the pass found no machine file, the machine begins
-//            with no form.
+//            its place, though it prints another text. Where that answer prints the text of an earlier form, the
+//            found form leaves the machine. Where the pass found no machine file, the machine begins with no form.
+//            A line of the forms that the pass lets go takes out the found form of its relation and its encoding.
 //
 //   Gate     The gate's file holds the wide places of the kernel whole. These are the first load to the low
 //            register of the pair, and the store of that register. Their fields come from the frame forms of the
@@ -563,6 +564,72 @@ int program_main(int count, char **words)
                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = whole_text, .ci = EMBED_FALSE)) &&
             (s_answered_machine.form[1].high == 0x000fc80003f05100ULL),
         "final: an answer at the encoding and relation of a found form replaces that form at its place");
+    // The machine file holds a wide load with runs in no whole register field. Its text names the register from bit
+    // 15. The pass answers the same encoding with whole fields. The operand types stay, and the text finds the same
+    // form
+    static const char s_parted[] =
+        "forms 2\npart sm_86\nform LD register,address,immediate 0x0000080402067981 0x000ea2000c1e1b00 "
+        "8:12-14:-;0:15-15:2;8:18-18:-;1:24-31:0;2:43-44:1;0:67-67:2;8:75-75:- wide.load 0 LD R0, [R2.64], 0x1\n";
+    const HandRun load_runs[4] = {{12u, 14u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                  {16u, 23u, 2u, KHW_TYPE_REGISTER},
+                                  {24u, 31u, 0u, KHW_TYPE_ADDRESS},
+                                  {43u, 44u, 1u, KHW_TYPE_IMMEDIATE}};
+    KhwForm load;
+    hand_form(&load, "wide.load", 0x0000080402067981ULL, 0x000ea2000c1e1b00ULL, load_runs, 4u);
+    char load_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&load, load_text, sizeof(load_text));
+    check_text(&load, "LD R6, [R2.64], 0x1", "final: the wide load prints the register of the field at 16 to 23");
+    static SassMachine s_parted_machine;
+    check_that(
+        khw_machine_begun(&s_parted_machine, (const unsigned char *)s_parted, sizeof(s_parted) - 1u, "sm_86") &&
+            khw_form_store(&s_parted_machine, &load, load_text) && (s_parted_machine.forms == 1u) &&
+            (s_parted_machine.form[0].runs == 4u) && (s_parted_machine.form[0].run[1].first == 16u) &&
+            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_parted_machine.form[0].text,
+                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = load_text, .ci = EMBED_FALSE)),
+        "final: an answer at the encoding of a found form with the same operand types takes the text of the answer");
+    // A ladder add with whole register fields, then the add at another encoding with its runs in parts of the fields.
+    // The pass answers that second encoding again with whole fields. It then prints the text of the first form
+    const HandRun whole_add_runs[3] = {
+        {16u, 23u, 2u, KHW_TYPE_REGISTER}, {24u, 31u, 0u, KHW_TYPE_REGISTER}, {32u, 39u, 1u, KHW_TYPE_REGISTER}};
+    const HandRun stale_add_runs[4] = {{12u, 12u, 2u, KHW_TYPE_REGISTER},
+                                       {18u, 18u, 2u, KHW_TYPE_REGISTER},
+                                       {63u, 63u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER},
+                                       {72u, 72u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
+    KhwForm first_add;
+    KhwForm stale_add;
+    KhwForm answered_add;
+    hand_form(&first_add, "ladder.add", 0x0000000700077210ULL, 0x004fca0007ffe0ffULL, whole_add_runs, 3u);
+    hand_form(&stale_add, "ladder.add", 0x0020800700077210ULL, 0x004fca0007ffe2ffULL, stale_add_runs, 4u);
+    hand_form(&answered_add, "ladder.add", 0x0020800700077210ULL, 0x004fca0007ffe2ffULL, whole_add_runs, 3u);
+    char first_add_text[SASS_MACHINE_TEXT];
+    char stale_add_text[SASS_MACHINE_TEXT];
+    char answered_add_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&first_add, first_add_text, sizeof(first_add_text));
+    khw_text_composed(&stale_add, stale_add_text, sizeof(stale_add_text));
+    khw_text_composed(&answered_add, answered_add_text, sizeof(answered_add_text));
+    static SassMachine s_stale_machine;
+    check_that(khw_machine_begun(&s_stale_machine, NULL, 0ULL, "sm_86") &&
+                   khw_form_store(&s_stale_machine, &first_add, first_add_text) &&
+                   khw_form_store(&s_stale_machine, &stale_add, stale_add_text) && (s_stale_machine.forms == 2u),
+               "final: a form at another encoding that prints another text goes in beside the first");
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answered_add_text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                          .other = first_add_text, .ci = EMBED_FALSE) &&
+                   khw_form_store(&s_stale_machine, &answered_add, answered_add_text) &&
+                   (s_stale_machine.forms == 1u) && (s_stale_machine.form[0].low == 0x0000000700077210ULL) &&
+                   (s_stale_machine.form[0].run[0].first == 16u),
+               "final: an answer at the encoding and relation of a stored form, with the text of an earlier form, lets "
+               "the stored form go");
+    // the forms that the pass lets go: a line of the relation and the encoding of a found form takes that form out. A
+    // line of another relation at that encoding takes nothing out
+    static SassMachine s_left_machine;
+    static const char s_left[] = "ladder.add 0020800700077210 004fca0007ffe2ff\n"
+                                 "ladder.take 0000000700077210 004fca0007ffe0ff\n";
+    check_that(khw_machine_begun(&s_left_machine, NULL, 0ULL, "sm_86") &&
+                   khw_form_store(&s_left_machine, &first_add, first_add_text) &&
+                   khw_form_store(&s_left_machine, &stale_add, stale_add_text) && (s_left_machine.forms == 2u) &&
+                   (khw_machine_left(&s_left_machine, (const unsigned char *)s_left, sizeof(s_left) - 1u) == 1u) &&
+                   (s_left_machine.forms == 1u) && (s_left_machine.form[0].low == 0x0000000700077210ULL),
+               "final: a line of the forms let go takes out the found form of its relation and encoding, and no other");
     check_that(khw_machine_begun(&s_final_machine, NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),

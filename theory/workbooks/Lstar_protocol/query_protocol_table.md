@@ -162,6 +162,12 @@ It is one job of the catalog. First it writes the bridge over the two rulesets (
 | `frame_check.c` | the halving walk, the frame's rows written and read back, the head and the fixed lines of the ruleset (Open 6.2, 6.3) |
 | `../parser/frame_relation_check.c`, `../parser/turning_check.c` | the frame relations' host answers; a ladder form's turning case and whether its runs are whole (Open 6.4) |
 | `../../vendor_bin_layouts/nvidia/naming_check.c`, `../../vendor_bin_layouts/nvidia/cubin_listing_check.c` | the vendor's writer's texts on forms written by hand (Open 6.4); a cubin's listing cut into each kernel's as the vendor prints it read alone |
+| `../parser/relation_check.c`, `../parser/halted_round_check.c` | the register fields asked whole, the stored forms asked again and the lines they leave; a stage that reaches no part leaves its form as it was (Open 6.4) |
+| `../../vendor_bin_layouts/nvidia/address_check.c` | the address flow of a probe, through general and uniform registers and the descriptor; a load or store at the probe against its registers, its bound and its alignment |
+| `../../vendor_bin_layouts/nvidia/constant_check.c`, `../../vendor_bin_layouts/nvidia/gate_lists_check.c` | the greatest legal stall of a class, the probe's barriers and the constant read's bank and alignment; the gated and admitted lists sorted and searched |
+| `../../vendor_bin_layouts/nvidia/seeds_check.c` | a memory class's address and offset runs learned from the stick's text against its encodings |
+| `record_identity_check.c` | the identity of a question in R, one byte more where the probe is a late operation |
+| `../../../types/file_defs/qry/qry_named_check.c`, `../../../types/file_defs/qry/qry_settled_check.c` | the latest record of each name of a round in one walk of the run; the writer's pause after an append |
 
 **The record, checked.** `utils/test/src/cu/types/file_defs/kqr/kqr_check.c`, built and run by `chain_check.sh`: R read whole and written whole, an ask it holds not put again (Q9).
 
@@ -1775,12 +1781,12 @@ A run that the loop started, and did not join, stops its writer however the loop
 | `decode --table <table> <run.qry>`, `decode [--latest] --blob <name> <run.qry>` | `orior_kdecode` | none | nothing | a run's table as `orior_kdecode` selects it, or a blob of the run by its name printed whole |
 | `tables [<arch>...]` | `orior_tables_funnel` | `build/vendor/nvidia/qry` | the key cubins, the vendor's disassembler for Linux and the captures under `build/vendor/nvidia`; leaves the two tables of each architecture under `build/vendor/nvidia/tables` | nvcc over the key kernel for each architecture it lists, the disassembler in the harness's Ubuntu image with `tables_intercept.so` loaded before the C library, `tables_capture.sh`, and the funnel over each capture, each teed through the writer, the capture as `tables_capture.console` and the funnel as `orior_tables_funnel.console`; the step's own lines go to the run as `tables.console` as each is said |
 | `course [--from <step>]` | each step's own | each step's own | each step's own; `--leave` holds for every step | the steps in order: vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, and it stops at the first that does not end with 0 |
-| `learn discover`, `seed`, `turns`, `registers`, `costs`, each `[--base <cu>]` | the writer, the carrier, the cross, `orior_khw_learn`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `faulted.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc` and `.kqr` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `orior_khw_learn` with the pass's words and the carrier's, teed as `orior_khw_learn.console` |
+| `learn discover`, `seed`, `turns`, `registers`, `costs`, each `[--base <cu>]` | the writer, the carrier, the cross, `orior_khw_learn`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc`, `.kqr` and `.faulted.txt` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `orior_khw_learn` with the pass's words and the carrier's, teed as `orior_khw_learn.console` |
 | `learn clock [<from> [<words>]]` | `orior_bus_clock` | `build/engine/khw/qry` | the part's .ksc | the ADVANCES qualifier at each register of the span through the BAR0 driver, the first that advances kept as `run answers <offset> clock address` (the timer register, found by asking) |
 | `learn rounds <n>`, `learn dry [<n>]`, `learn enumerate <place>` | the same | the same | the same, the machine file under `build/engine/khw` for `dry` and `enumerate` | `orior_khw_learn` with the rounds; for `dry`, `-- dry`, then the vendor's writer in its `gate` mode to `sm_86_gate.khw` under the working folder, the carrier `--dry --list questions.txt` against that file, and the gate's counts read off `dry.txt` |
 | `cross [--base <cu>]` | the writer, the carrier, the cross | `build/engine/khw/qry` | the latest run holding `questions.txt` carried in with every code and cases it lists; `forms_work.txt`, `forms.txt`, `gated.txt` | the carrier `--dry --full --list`, then the cross over it |
 | `write bridge [<ruleset>...]` | `orior_klq_write` | `build/engine/klq/qry` | reads each ruleset and `Lstar.klq` | `orior_klq_write`, teed |
-| `pairs <mode> [<words>] --part <part> --to <language> [--dry] [--seed <n>] [--trace <folder>]` | `orior_klq_identity`, the carrier, the cross; `orior_klq_decoder` after `pair`; the engine's stick for `text_identity` | the trace folder, else `build/engine/qry` | `host_answers.txt`, `overseer.txt`, `faulted.txt`; the part's files, the bridge, the rulesets and the stick's tsv; the `.kdm` for `cost` | every mode, traced |
+| `pairs <mode> [<words>] --part <part> --to <language> [--dry] [--seed <n>] [--trace <folder>]` | `orior_klq_identity`, the carrier, the cross; `orior_klq_decoder` after `pair`; the engine's stick for `text_identity` | the trace folder, else `build/engine/qry` | `host_answers.txt`, `overseer.txt`; the part's files with its `.faulted.txt`, the bridge, the rulesets and the stick's tsv; the `.kdm` for `cost` | every mode, traced |
 | `write krs`, `write gsm` | `orior_krs_write` or `orior_gsm_write`, `orior_khw_machine_write` | `build/engine/krs/qry`, `build/engine/gsm/qry` | reads the part's files and the rulesets | the writer, teed |
 | `stick`, `stick engine`, `stick read <words>` | `orior_measuring_stick_read`; the engine's stick | `build/measuring_stick/qry`, `build/measuring_stick/engine/qry` | the generator's `.cu` and tsv; nvcc only where the text changed; cuobjdump; leaves `sass.krs`, `measuring_stick.md` and `engine.tsv` | the read; the engine, its readings read back at one start of nvdisasm |
 | `retention`, `sweep` | `qry_crystal` where it can be; the sweep runs in the query's own process | `build/qry_retention/qry`, `build/qry_sweep/qry` | the writers' accounts, the crystals, the runs kept and the sweep, each passed under its name | as the keepers do |
@@ -2204,8 +2210,8 @@ The reader `mmio_read_check` proves BAR0 live by the chip name at offset 0.
 ## The airlock holds the run (the pass stop)
 
 **A panic ends the pass.** A launch that faulted the part, or hung, is a panic. The carrier hands its answer on as one. The line halts, and the conference that the refusal calls rules on it.
-- The ruling closes the line where each party reads the cause as the question's own. R then holds the encoding off the part for good.
-- After the ruling, the run carries no further question. Each question put after it is withheld, as the run stopped on a panic. That holds in a dry run as in a live one.
+- The overseer closes the line where each party reads the cause as the question's own. R then holds the encoding off the part for good.
+- After the overseer rules, the run carries no further question. Each question put after it is withheld, as the run stopped on a panic. That holds in a dry run as in a live one.
 - Each pass of the teacher ends with what the rounds before the panic left.
 - One panic a run. A pass that stopped says so once on its console.
 
@@ -2280,3 +2286,185 @@ The pool of the program is 256 MB and holds no round.
   - `overseer_check` holds it, 64 checks. Its R holds the question under rule 2, its pop blocks by the key rule, and its cross reads it clear. `chain_check.sh` passes.
 - **Built.** A process that faults the part can corrupt its context before the fault shows. Thus the channel lets go of each answer that the process gave before the fault, and a new process carries those questions again. The faulted question keeps its refusal, and the list of the round leaves it out.
   - Each question keeps its place in the round, and thus its name on the gated list of the airlock. `scheduler_check` holds it with the `fault` carrier of the checks, 26 checks. `chain_check.sh` passes.
+- **Built.** A ruled stop lets go of the same answers as a clean refusal does. Where a panic is on the line or ruled on, each answer before the faulted question takes the reason of the halt. R stores none of them.
+  - `scheduler_check` holds it with the `fault_address` carrier, whose address cause leaves the conference no clean refusal ("fault stop"). `chain_check.sh` passes, 2185 checks.
+- **Built.** A stage that reaches no part leaves its form as it was. `khw_round_reached` reads 1 where no question of the stage came back as no channel. The staged record keeps the form's phase and its place in the pass.
+  - The turns read gives an unreached form its staged phase back, and a discovered form no run. The registers read reads no form with an unreached question.
+  - `khw_forms_runless` puts each turned form with no run in the next turns pass. `halted_round_check` holds the reach on the `frame_halt` carrier, and `relation_check` holds the runless forms.
+- **Measured** live (run 222, `learn turns`): 83 forms turn in 60444 queries, and no turned form has 0 runs. The 8 wide forms have 5 to 8 runs each.
+- **Built.** The machine writer stores the runs of an answer only where its form is new, or where the form holds the encoding of the answer (`khw_form_store`). There it also takes the text of the answer. `naming_check` holds both.
+- **Built.** A register field of a wide form goes in whole, with three settings: R6, R7 and the zero register. The part says which field holds a pair. `khw_register_fields` gives each field that holds a turned run. A run in no register field leaves the form. `relation_check` holds it.
+  - Where no stored form has the shape of an answer, the answer takes the place of the form at its encoding and relation (`sass_machine_take_related`). `naming_check` holds it.
+- **Measured** live (runs 227 and 228, `learn registers`): IMUL.WIDE.U32 R6, R6, R7 reads 16-23 answer, 24-31 first and 32-39 second. IMAD.WIDE.U32 R6, R6, R7, R6 adds 64-71 added. No guard run comes in.
+  - `write krs` gives `form wide_mul_word_add to left right added = IMAD.WIDE.U32 {to}, {left}, {right}, {added}`.
+  - The stick engine writes `wide_mul_word_add %w6 %r9 %r10 %w11` in kernel 0000. Its first word with no form is `parameter_load_wide`. 656 kernels stop there.
+
+## The carrier as one job (Q1, the device half)
+
+**The carrier holds one job for its process.** The process keeps its context, its device pool and its device stack from one question to the next. Thus its tessera job covers the process, and not a launch.
+- The carrier declares 0 bytes. Its process holds what it needs before it submits, and its module loads are growth that the sweeps measure.
+- The ledger refuses a job in the queue whose located bytes and rest are more than the device's measured capacity. The client gets the notice with the bytes needed and the room. The carrier notes both and exits 2.
+- A job in the queue carries a sweep deadline. Each sweep reads every device again. Thus room that a process outside the ledger frees admits the job within one sweep.
+- The budget weighs located plus declared bytes against the recorded peak. A job that declares 0 asks the ledger for nothing. Thus it is never over budget.
+
+**The device stack is the program's.** `g_device_stack_bytes` sets the stack of each device thread, and 0 reads as `PLATFORM_DEVICE_STACK_BYTES`, 64 KB. The carrier declares 2048 bytes: its question code makes no calls.
+
+- **Built.** `test_refused` (three cases), `tessera_job_test` section 5, `tessera_frame_test` type 22 and `test_budget` "holding". `harness.py run daemon` passes, 43 checks.
+- **Measured** on the RTX 3070: the ledger refuses at once a job that declares twice the device. It needs 17178558464 bytes, and the device can give 3617873920, after 1108 us.
+- **Measured** by process (typeperf, the dedicated use of each process). A carrier at 64 KB of stack holds 4741 MiB of the part's 8192, and at 2048 bytes it holds 463 MiB. Three carriers fit at once.
+
+## The run holds a question once
+
+**A run is 1 GiB.** The rings take half, the places 32 MiB, and the records the rest. The run places no record past the room, and a run with one such record places no file.
+
+**Each question goes in once.**
+- The airlock's pop hands the cross the code alone, `<answers stem>.code`: the code after the carrier's safety word. The cross reads that code.
+- The airlock's pop writes no `dry.txt`. Only the dry pass and the gate check write one.
+- The channel passes `overseer.txt` only where the run lacks a lesson.
+- The code and the cases of each question go into the run once a round. A carrier process after a fault reads the latest record of each name.
+
+- **Built.** `overseer_check` holds the pop's code and the lessons passed once. `test_learn_files`, `test_pairs` and `test_cross` hold the pop's words. `chain_check.sh` passes, 2180 checks.
+- **Measured** off run 211, which filled its 570 MB of records: the cubins 183.6 MB, `dry.txt` 127.0 MB, `overseer.txt` 107.4 MB. The questions are 7 percent of the run.
+- **Measured** on the same 2232 questions, the cross's run holds 8.1 MB, and 12.1 MB with `dry.txt`. A question holds its code of 544 bytes twice, before and after the safety word, as the cross must read the second.
+
+## The carrier follows the rounds
+
+**The reader reads the run in order.** `qry_member_latest_named` takes the names of a round and sorts them once. It walks the schedule once, from its end back to a place, with a binary search for each record. The carrier reads its list's code and cases so, the teacher its answers, and the airlock its pop's answers.
+
+**One carrier follows the rounds.** `orior_cubin_run --follow <list>` carries the latest list and appends `round_carried` with its clock line. Then it reads the run forward for the next list of the name.
+- `round_end`, a fault, a panic, a single question, and the open and close of the channel each end the follower.
+- The round's place is the list's own place plus 1. The follower's end has the limit of the last round that it carried.
+
+**Standby carriers.** The teacher keeps 2 carriers on standby beside the follower (`RUN_STANDBY_COUNT`). After a fault, a called standby takes the round.
+- `--standby <serial> <place>` opens the driver at its start, then waits for its call in the run. A standby that carries no round exits 3.
+- A carrier that is no standby appends `QRY_CARRIER_OPENED` once its device and its job are its own. The teacher fills the standbys only after that record.
+- The teacher ends the standbys before any new follower starts, and before a question runs alone in its own process.
+- A standby submits with a wait of 1 s and no override. Where it finds no room, it ends and holds nothing.
+
+**The faulted table is a file of the tree.** `src/cu/transpiler/lstar/protocol/table/sm_86.faulted.txt` holds each encoding that faulted the part. A live carrier refuses to start without `--faulted`. The carrier adds each new fault as a critical addition, and the run leaves the table to the tree.
+
+**The likely faulters go last.** A round carries first each question whose probe's opcode class has no line in the faulted table. The class is the low 12 bits of the first word. The likely faulters follow as a second carried pass.
+
+**The writer's pause is 1 ms.** On Windows the writer waits on a timer of high resolution, as the window's refresh timer does. The system's own sleep ends at the next step of its timer, 15.6 ms.
+
+- **Built.** `scheduler_check` holds two rounds on one follower, the called standby after a fault, the close that ends the standbys and the faulters last, 44 checks. `qry_named_check` holds the reader, 11 checks. `qry_settled_check` holds 64 appends each with a settle, at a mean under 4 ms. `chain_check.sh` passes.
+- **Measured** dry, the replay of 6055 questions: input 2.6 us and gate 0.53 ms a question, 1865 questions a second. A walk of the schedule for each name gives 10.2 ms and 5.7 ms, 63 a second.
+- **Measured** by `qry_settled_check`: a mean settle of 1.579 ms, the slowest 1.812 ms. The system's sleep gives 15.704 ms.
+- **Measured** live, `learn seed` with the standbys and the faulters last (seed_kept): the seed round of 1483 in 109.65 s, the rounds of 3744 in 116.36 s and 163.11 s. With the standbys alone, they take 148.77 s, 168.92 s and 257.31 s.
+  - A fault costs one restart. The telemetry wait of about 1 s is a fence: the next process reads only later events. Thus the system's report of the fault must land first.
+- **Measured** live, the airlock's conferences (`learn turns`): 0.77 ms a conference with the round's gather, against 2.5 ms with a walk of the run for each.
+
+**The tool build reads dependencies.** Each compile writes `<object>.d` beside its object. An object is fresh where its `.d` exists and no file that it lists is newer. The device link runs only where a device object is newer than the cubin. `test_tools` holds it, 22 checks. A touch of one carrier header compiles 7 of 120 objects in 39 s, with no device link.
+
+## The gate's cost
+
+**The gate searches each table once sorted.** Each rule of the gate reads every instruction of each question. Thus each table that it reads is whole before the search, sorted once, and binary searched.
+- `tables_class_of` searches the classes by layout and opcode in one persistent cell, at the count of the classes. A walk of the 1271 classes crosses about 10 MB for each instruction.
+- The gated list and the admitted lessons are one record array each, sorted once and searched by halves (`verdicts.c`).
+- `tables_set_read` compiles every condition and every mask once into postfix steps. The gate runs the steps and parses no text.
+- `tables_values_legal` gives the legal values of a run of bits in one walk of the classes. The carrier takes the greatest legal stall from it.
+- The admission gathers the conferences of a round in one read of the run (`overseer/round.c`), and not a walk of the run for each.
+
+- **Built.** `tables_read_check` holds the opcode search, 83 checks. `gate_lists_check` holds the lists, 22 checks. `constant_check` holds the values equal to 16 judgments over the known answers of sm_86, 10168 encodings. `overseer_check` holds the round's gather, 75 checks.
+- **Measured.** The gate over 2232 questions: 0.087 s with the opcode search, and 0.937 s with the walk.
+- **Measured** by `gate_lists_check`, 150691 asks against 11306 encodings: the gated list 11147 us sorted and 363498 us walked, the admitted 10110 us and 358601 us.
+- **Measured** over 86428 asks, the verdicts equal both ways: `tables_class_legal` 28665 us with the steps and 2372093 us with the parse. The gate takes 4469 ns an instruction, and 16029 ns with the parse.
+- **Measured** by `overseer_check`, 192 admissions over 20000 records of other names: 9313 us gathered once a round, and 378611 us gathered for each.
+
+## The tables read an encoding as the vendor does
+
+**The cross reads no vendor tool in its path.** The cross prints each encoding from the vendor's tables as nvdisasm prints it (`tables/nvidia_print.c`). The FORMAT of the class gives the text. Each encoding prints as text, as silent, as illegal, or past the tables.
+- The mask 0x96 judges an encoding by four parts: the decode, the fixed fields, the starred fields and the table rows. The vendor's nvdisasm reads no unused bit and no condition.
+- Twelve classes print the head of their SIDL name and not their mnemonic: IADD32I prints IADD3, and LOP32I prints LOP3.LUT.
+- A class whose properties mask its predicate prints no line for some values of its size field. Thus silence is the mask, and not the verdict.
+
+**The cross holds the tables to the part's known answers at start.** The cross builds 4 variants of each class, and holds them against `build/vendor/nvidia/tables/sm_86_known.txt`. Each line must agree in kind, and a text line in guard, operation, registers, memory, control and addresses. A difference is exit 2, with a note that names the encoding and both answers. The file stays in `build/`, as its data is the vendor's.
+
+**The safety word keeps the probe legal.** The carrier's safety word sets the probe's stall. A stall of 15 reads illegal in many classes: SHF reads legal at stalls 1 to 11 only. Thus the carrier sets the greatest stall that the class reads legal (`cubin_stall_longest`). Rule 2 holds an instruction that no form matches to that stall. The cross's report prints the word that the cross judged.
+
+- **Built.** `tables_read_check` holds four defects of the reader: a starred list, a starred number, a dotted name and a size list's constant. `constant_check` holds the stall, 21 checks. `chain_check.sh` passes.
+- **Measured** against nvdisasm. Of 3675 probe encodings, 3675 agree, 70 illegal and 3605 legal. Of 10931 turned encodings, 10930 agree. In the one left, nvdisasm stops inside itself on an undefined table.
+- **Measured.** 174672 instructions of every sm_86 cubin under `build/` read legal under mask 0x96. The judge reads 3675 encodings in 1.155 s on one thread. nvdisasm takes 381.89 s for them in a round.
+- **Measured.** `imp protocol cross` takes 1.94 s, and 7.1 s with nvdisasm. Both give the same report.
+- **Measured.** Of 1325 distinct probe words of run 239, 1099 read illegal as launched at stall 15, and 12 at the greatest legal stall. nvdisasm stops at the same 12.
+
+## The device lets go before the pool
+
+**The device closes before the host pool.** The device layer pins the 16 MiB stage from the host pool and maps it for the part. `platform_close` gives the whole pool back to the system after its hooks.
+- `platform_device_driver_opened` places `platform_device_closed` as a close hook. The hook unregisters the stage and releases the primary context.
+- A page that the system frees while the driver keeps it locked corrupts the list of physical pages. The host stops with bug check 0x4E, PFN_LIST_CORRUPT.
+- `rank_sift.cu` unpins its pinned cell on every path, and then folds the result.
+
+- **Built.** `platform_device_test` places a hook before the device opens. That hook runs after the device's, and requires an inactive primary context. It passes 18 checks and the close check.
+- **Measured.** Every carrier process frees the pool at its exit. A seed round of 1808 s ran enough carrier processes to stop the host.
+
+## The address flow
+
+**A probe must not write a register that the code after it addresses through.** The cross reads the registers of each address bracket of the tail, and the registers that the probe writes. Where they meet, the cross blocks the probe.
+- `msq_addresses_added` reads every register of a bracket, `R<n>` and `UR<n>`. A bank opens only at the whole word `c` or `C`: `desc[UR4][R4.64]` is an address.
+- `msq_registers_encoded` reads the Rd, Rd2 and URd fields of the probe's own encoding through the tables. RZ and URZ are no write. Text cannot tell a predicate destination from a source.
+- A uniform register has the place `MSQ_UNIFORM_FIRST`, 384, past R254 and its widest operand.
+- The descriptor of a load or store is the pair that its Ra_URb, Ra_URc or Ra_URd field names. It counts only where the class has `e_desc` and bit 101 is on, as the printer shows it (`msq_descriptors_encoded`).
+
+**A load or store at the probe stays in its thread's own memory.** The cross passes it only where each address register holds an address that the code before the probe set and used. A load stays inside the thread's case, and a store inside its record (`msq_access_bounded`).
+- The access is of the probe's kind and space, with no guard. Each line before the probe then takes out what its encoding writes.
+- The teacher writes the case's bytes, 32, and the record's, 16, after the launches of each list line.
+- An offset that is no multiple of the access's size refuses.
+
+**A constant read stays aligned.** Rule 13 of the gate blocks a constant read past its bank, and a read whose byte offset is no multiple of its size (`cubin_constant_unsafe`).
+
+- **Built.** `address_check` holds the address flow and the bounds, 29 checks. `constant_check` holds rule 13, 32 checks. `chain_check.sh` passes.
+- **Measured** live. A LOP3 that turns its destination to R5, the record pair, faults the part with an illegal address (run 254). The cross blocks it.
+- **Measured** live. ULDC.64 UR4, c[0x0][0x119] and c[0x0][0x11a] write the kernel's memory descriptor at an odd offset, and fault the part misaligned (runs 257, 260, 272). The cross blocks the first two, and rule 13 blocks the third.
+- **Measured** live (run 262, `learn turns`): every round runs, with no panic and no refusal of the part. 1020 blocks of the address flow name UR4.
+
+## The memory seeds learned from the stick
+
+**The stick's disassembly gives the memory fields.** The vendor's tables give no field position to the protocol: the protocol learns them. `seed_fields_learned` reads each memory class of the stick, its text against its encodings. A value's run lies where every instruction that names the value holds it.
+- An offset run grows while each instruction holds its sign in the next bit.
+- `orior_sass_listing_seeds --modifiers` writes the runs on the seed line: LDG 0x981 at (24,6) and (40,32), STG 0x986 at (24,5), STL 0x387 at (24,6) and (40,33), LDL 0x983 at (24,6) and (40,24).
+- The teacher writes the case pair R2 for a load, and the record pair R4 for a store, with an offset inside the bound. A register field that holds a named bit is that operand's field whole.
+- The wide store's first offset run takes 0, as the wide load's takes word 2.
+
+**The probe's barriers.** The carrier gives the probe the assembler's barriers (`sass_control_safe`). A late operation sets write barrier 0, and a store read barrier 1. The class's name in the vendor's tables gives the operation.
+
+**R keys a late probe apart.** `run_channel_identity` hashes one byte more, the write barrier, where the probe is a late operation. Thus R answers no late probe from a question that the part ran with no barrier.
+
+- **Built.** `seeds_check` holds the learned runs, 18 checks. `relation_check` holds the store at offset 0, 87 checks. `constant_check` holds the barriers, 27 checks. `record_identity_check` holds the identity, 8 checks. `chain_check.sh` passes.
+- **Measured** live, `learn seed` (runs 269 and 270). The wide frame round enters `STG.E.64 [R4.64], R6` as wide.store, and `LDG.E.64 R6, [R2.64+0x8]` twice as wide.load. The pass has no fault and no panic.
+  - The cross refuses `LDG.E.128.CONSTANT R6, [R2.64+0x8]`: R6 is no multiple of 4, and 8 is no multiple of 16.
+  - The frame round's 94 variants answer no frame relation.
+
+## The register fields asked whole
+
+**A register run is a whole field.** The registers pass sets each whole register field of a form, and never a part of one.
+- A ladder form takes R0, R7 and the zero register in each field (Doug: "Query whole fields"). A wide form takes the low and the high register of the pair.
+- A predicate form widens its register runs to their whole field after its read (`khw_register_runs_whole`).
+- A classified form with a register run in part of a field goes into the registers pass again (`khw_forms_parted`).
+- A wide frame form keeps its guard as a predicate with no place, and drops each other run with no setting.
+
+**The pass asks a stored form again.** A ladder line of the machine file with a register run in part of a field takes a question at its own encoding (`khw_forms_kept_queried`).
+- The form goes in at the relation and the encoding that the part answers, with the runs of its line.
+- A line leaves the machine file where the part answers no relation, another relation, a frame, a wide relation or another encoding. The run holds those lines as `machine_left.txt`, and the final mode takes each out.
+
+**The guarded read copies the combined predicate only.** The combined predicate is the predicate run with no place that a tied run follows. Only that run takes the bits of the tied form. Every other predicate run keeps the bits of the seed.
+
+**A guarded read that answers none goes again with the not bit turned.** The not bit is the tied run of the form next to the combined predicate, bit 90 on ISETP. The form's bit goes into the seed. Where the part answers no relation, the seed goes once more with that bit turned (`khw_not_turned`), and the answer of the part settles the form.
+- Thus the answer does not rest on which tied form comes first in the machine file. Each form takes one more question at most.
+- A form with no tied run has no not bit (`KHW_NOT_NONE`), and goes once.
+- The read of one form (`khw_relation_queried`) and the round of the discover (`khw_round_related`) both turn the bit. The round puts all the seeds that answered none into one more guarded round.
+
+**A stored predicate form that answers copy answers no relation.** A copy is the plain read's answer where the probe writes no register. Thus a stored predicate line that answers a register relation does not enter the working set, and its line leaves (`khw_form_kept_answered`).
+
+- **Built.** `relation_check` holds the fields, the stored forms, the joined seed, the not bit, the turned bit, the stored copy and the lines that leave, 114 checks. `naming_check` holds the text of the answer and the final mode's let-go, 49 checks. `chain_check.sh` passes.
+- **Measured** live, `learn registers` (runs 276 to 283).
+  - The wide store reads its address at 24-31 and its register at 32-39. The wide load reads its register at 16-23 and its address at 24-31. Its line prints `LD.E.64 R6, [R2.64], 0x1`.
+  - Each classified ladder form reads 16-23, 24-31 and 32-39 whole. IMUL prints `IMUL R7, R0, R7`.
+  - Nine ISETP lines read 24-31 and 32-39 whole. 0x000fc60003701970 answers at_max at 0x000fc60007f01970, and that line takes its place.
+  - Before the turned read (run 282), the two four-register IADD takes answer no relation and leave. Eight predicate lines answer copy at their own encoding and leave. The machine file goes from 46 forms to 36.
+  - With the turned read (run 283), from the same 46 forms and the same first tied form, 0x004fc80003f04070 with bit 90 off: the two IADD takes leave. 0x000fda0000704770 answers at_max at 0x000fda0007f04770, and 0x000fc60003701970 at 0x000fc60007f01970. Each answer takes the place of its line, and the eight predicate lines answer their own relation at their own encoding and stay. The machine file goes from 46 forms to 44. The vendor's table names 59 of the 67 forms that the part answers for. The pass asks 141 queries, and no question faults.
+
+**Open.**
+- The wide load's offset run is 43-44, and the store's is 43. The turns reach no lower bit, as an offset under 8 is no multiple of the size.
+- The frame round's variants answer no frame relation in the runs after 253.
+- The round's one cell for the conferences counts conferences past their bound, and the pool refuses it at 20774880 bytes (run 271). The admissions then read each conference from the run.

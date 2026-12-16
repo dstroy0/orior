@@ -32,6 +32,16 @@ static const char *const s_control[] = {"BRA",   "BRX",   "JMP",  "JMX",      "C
 // the max registers a kernel allots a thread, R254 the highest a field names short of RZ
 #define MSQ_ALLOTTED_MAX 255u
 
+// the value of a register field that names RZ, the register that reads zero and keeps no write
+#define MSQ_REGISTER_RZ 255ULL
+
+// The place of UR0 in a register set. The uniform registers come after every general register that a reading names,
+// R254 and the widest operand past it
+#define MSQ_UNIFORM_FIRST 384u
+
+// the value of a uniform register field that names URZ, the uniform register that reads zero and keeps no write
+#define MSQ_UNIFORM_RZ 63ULL
+
 // the bytes that the vendor prints for one instruction of a raw run, one line with its offset and its text. A line
 // of the vendor is at max 84 bytes. A reading that prints more grows its room (msq_read)
 #define MSQ_PRINTED_INSTRUCTION 256ULL
@@ -84,13 +94,16 @@ typedef struct
 } MsqBytes;
 
 // a question: the stem of its answers, the name of its code, its position, and the registers that its kernel allots.
-// Then the code of its container, and its probe instruction as the part would get it, where the code holds the probe
+// Then the bytes of a thread's case and of its record, 0 where the list gives none. Then the code of its container,
+// and its probe instruction as the part would get it, where the code holds the probe
 typedef struct
 {
     char stem[256];
     char code_name[256];
     unsigned long long place;
     unsigned int registers;
+    unsigned long long case_bytes;
+    unsigned long long record_bytes;
     MsqBytes code;
     int placed;
     unsigned char word[16];
@@ -247,7 +260,14 @@ void msq_addresses(const MsqListing *listing, size_t first, size_t end, MsqRegis
 size_t msq_first_word(const char *text, size_t *start);
 int msq_register_reached(const char *body, unsigned int registers, unsigned long long *reached);
 void msq_registers_written(const char *body, MsqRegisters *set);
+struct TablesSetTag;
+void msq_registers_encoded(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
+                           const char *body, MsqRegisters *set);
+void msq_descriptors_encoded(const struct TablesSetTag *tables, const MsqBytes *piece, MsqRegisters *set);
+const struct TablesSetTag *msq_tables(void);
 int msq_memory(const char *body);
+int msq_access_bounded(const struct TablesSetTag *tables, const MsqQuestion *question, const MsqListing *listing,
+                       const char *body);
 int msq_distinct_made(MsqDistinct *set, size_t max);
 void msq_distinct_put(MsqDistinct *set, const MsqBytes *item, size_t *index);
 int msq_distinct_sorted(MsqDistinct *set);

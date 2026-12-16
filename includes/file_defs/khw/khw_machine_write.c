@@ -300,6 +300,13 @@ int program_main(int count, char **word)
         {
             return 1;
         }
+        // the found forms that the pass asked again and lets go. Where the run holds no such blob, none goes
+        const unsigned char *left = NULL;
+        unsigned long long left_size = 0ULL;
+        if (qry_member_blob(KHW_LEFT_NAME, &left, &left_size, NULL))
+        {
+            (void)khw_machine_left(&s_machine, left, left_size);
+        }
     }
     // the kernel's places, one form a place, where the gate reads questions against them
     unsigned int kernel_forms = 0u;

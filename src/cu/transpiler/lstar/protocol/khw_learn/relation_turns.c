@@ -292,6 +292,145 @@ unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count)
     return count;
 }
 
+// 1 where `form` has a register run at a place that is not a whole register field of khw_register_fields
+static int khw_form_parted(const KhwAnswered *form)
+{
+    unsigned int first[KHW_RUNS];
+    unsigned int bits[KHW_RUNS];
+    const unsigned int fields = khw_register_fields(form, first, bits);
+    int parted = 0;
+    for (unsigned int run = 0u; run < form->runs; run += 1u)
+    {
+        int whole = 0;
+        for (unsigned int field = 0u; field < fields; field += 1u)
+        {
+            whole =
+                whole || ((form->first[run] == first[field]) && (form->last[run] == (first[field] + bits[field] - 1u)));
+        }
+        parted = parted || ((form->type[run] == KHW_TYPE_REGISTER) && (form->place[run] != KHW_PLACE_NONE) && !whole);
+    }
+    return parted;
+}
+
+int khw_form_kept_asked(const KhwAnswered *kept)
+{
+    return (kept->frame == (unsigned int)FRAME_RELATION_COUNT) && (kept->anchor < (unsigned int)LADDER_ANCHOR_COUNT) &&
+           !khw_named_already(kept->low, kept->high) && khw_form_parted(kept);
+}
+
+int khw_form_kept_answered(const KhwAnswered *kept, int answered, const KhwAnswered *asked)
+{
+    return answered && (!ladder_predicate(kept->anchor) || ladder_predicate(asked->anchor));
+}
+
+int khw_form_kept_left(const KhwAnswered *kept, int answered, const KhwAnswered *asked)
+{
+    return !answered || (asked->anchor != kept->anchor) || (asked->frame != kept->frame) ||
+           (asked->wide != kept->wide) || (asked->low != kept->low) || (asked->high != kept->high);
+}
+
+// the line of `kept` that leaves the machine file, printed with the answer of the part. Where `answered` is 0, that is
+// no relation. Else it is the relation and the encoding of `asked`
+static void khw_kept_left_printed(const KhwAnswered *kept, int answered, const KhwAnswered *asked)
+{
+    char relation[64];
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "  registers: the machine file's ");
+    mmgr_line_put(output_line, khw_relation_named(kept, 0, relation, sizeof(relation)));
+    mmgr_line_put(output_line, " at 0x");
+    mmgr_line_hex(output_line, kept->low, 16u);
+    mmgr_line_put(output_line, " 0x");
+    mmgr_line_hex(output_line, kept->high, 16u);
+    mmgr_line_put(output_line, answered ? " answers " : " answers no relation");
+    if (answered)
+    {
+        mmgr_line_put(output_line, khw_relation_named(asked, 0, relation, sizeof(relation)));
+        mmgr_line_put(output_line, " at 0x");
+        mmgr_line_hex(output_line, asked->low, 16u);
+        mmgr_line_put(output_line, " 0x");
+        mmgr_line_hex(output_line, asked->high, 16u);
+    }
+    mmgr_line_put(output_line, ", and its line leaves");
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
+unsigned int khw_forms_kept_queried(void)
+{
+    // the lines that leave the machine file, at most one for each form that the working set can hold
+    static KhwLeft s_left[KHW_FORMS];
+    unsigned int left = 0u;
+    unsigned int entered = 0u;
+    unsigned long long at = 0ULL;
+    KhwAnswered kept;
+    while ((s_names < KHW_FORMS) && (left < KHW_FORMS) && khw_form_kept_next(&at, &kept))
+    {
+        if (!khw_form_kept_asked(&kept))
+        {
+            continue;
+        }
+        KhwAnswered asked;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &asked, .bytes = sizeof(asked), .val = 0);
+        const int answered = khw_form_kept_answered(&kept, khw_relation_queried(kept.low, kept.high, &asked), &asked);
+        if (khw_form_kept_left(&kept, answered, &asked))
+        {
+            s_left[left].low = kept.low;
+            s_left[left].high = kept.high;
+            (void)khw_relation_named(&kept, 0, s_left[left].relation, sizeof(s_left[left].relation));
+            left += 1u;
+            khw_kept_left_printed(&kept, answered, &asked);
+        }
+        if (!answered || khw_named_already(asked.low, asked.high))
+        {
+            continue;
+        }
+        // the form goes in at the encoding and the relation that the part answered, with the runs of its line
+        kept.low = asked.low;
+        kept.high = asked.high;
+        kept.anchor = asked.anchor;
+        kept.frame = asked.frame;
+        kept.wide = asked.wide;
+        kept.reading = asked.reading;
+        kept.swapped = asked.swapped;
+        kept.signed_read = asked.signed_read;
+        kept.signedness_queried = asked.signedness_queried;
+        kept.survivors = asked.survivors;
+        s_named[s_names] = kept;
+        s_names += 1u;
+        entered += 1u;
+    }
+    // a write that fails prints its reason, and the final mode then keeps every found line
+    if (left != 0u)
+    {
+        (void)khw_forms_left_written(s_left, left);
+    }
+    return entered;
+}
+
+// The classified forms of the working set with a register run at a place that is part of a register field, added to
+// `forms` after its `count`. A form that `forms` holds already does not go in again. The registers pass reads the
+// register fields of a form whole. A form that an earlier pass classified from parts of its fields then reads again. R
+// answers each question that a pass put before. The return is the count with them
+unsigned int khw_forms_parted(KhwAnswered **forms, unsigned int count)
+{
+    const unsigned int listed = count;
+    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
+    {
+        KhwAnswered *const form = &s_named[at];
+        int held = 0;
+        for (unsigned int each = 0u; each < listed; each += 1u)
+        {
+            held = held || (forms[each] == form);
+        }
+        if ((form->phase == KHW_PHASE_CLASSIFIED) && khw_form_parted(form) && !held)
+        {
+            forms[count] = form;
+            count += 1u;
+        }
+    }
+    return count;
+}
+
 // the forms of `staged` from `first` to `count` whose turn cases the carried round answered as the host expected.
 // Each keeps the answer of the part as its base and goes on. The call leaves a form that the part answered otherwise,
 // or not at all, where it is. The return is the count that go on

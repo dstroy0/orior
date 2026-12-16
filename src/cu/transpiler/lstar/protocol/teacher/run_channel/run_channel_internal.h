@@ -71,6 +71,9 @@ typedef struct
     unsigned int cross_words;
     char gated_list[RUN_PATH_MAX_LEN];
     int gated_given;
+    // the faulted table of the part that the carrier reads, named by its `--faulted`, and 1 where the carrier gets one
+    char faulted_table[RUN_PATH_MAX_LEN];
+    int faulted_given;
     // the sequence of the list the airlock last read: what its cross passes comes after it
     unsigned long long airlock_began;
     // the nanoseconds that the airlock, its pop and its cross within it, and the carrier took since the channel opened
@@ -180,6 +183,8 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
 // the limit of the last round that it carried. Then the call ends it, and passes its output to the run. Where no
 // carrier follows, the call does nothing
 void run_channel_follower_ended(void);
+// every carrier on standby ended: the record QRY_STANDBY_END, then the wait for each to end
+void run_channel_standbys_ended(void);
 // the host's clock in nanoseconds, read only against itself
 unsigned long long run_channel_now(void);
 

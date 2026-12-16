@@ -44,9 +44,12 @@ int khw_machine_kept(const char *path)
     return 1;
 }
 
-int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high)
+int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high,
+                        unsigned int *not_place)
 {
-    return (s_machine_kept != NULL) && khw_predicates_listed(s_machine_kept, s_machine_kept_size, key_bits, low, high);
+    *not_place = KHW_NOT_NONE;
+    return (s_machine_kept != NULL) &&
+           khw_predicates_listed(s_machine_kept, s_machine_kept_size, key_bits, low, high, not_place);
 }
 
 int khw_frame_run_kept(const char *relation, unsigned int place, unsigned long long *low, unsigned long long *high,
@@ -62,6 +65,19 @@ unsigned int khw_frame_runs_kept(const char *relation, unsigned long long *low, 
     return (s_machine_kept != NULL) ? khw_frame_runs_listed(s_machine_kept, s_machine_kept_size, relation, low, high,
                                                             first, last, place, type)
                                     : 0u;
+}
+
+int khw_form_kept_next(unsigned long long *at, KhwAnswered *answered)
+{
+    char line[512];
+    while ((s_machine_kept != NULL) && line_read(s_machine_kept, s_machine_kept_size, at, line, sizeof(line)))
+    {
+        if (khw_machine_form_answered(line, answered))
+        {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // A mode that writes no machine file, as the kernel mode does, changes nothing

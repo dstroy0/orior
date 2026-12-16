@@ -81,4 +81,23 @@ void overseer_trimmed(const char *from, const char *to, char *into, size_t room)
 void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, unsigned long long size,
                             const unsigned char *before, unsigned long long before_size, unsigned long long conference);
 
+// the room of a conference gathered, half a ring, as a record of the run fits half a ring
+#define OVERSEER_CONFERENCE_BYTES (QRY_WRITER_RING_BYTES / 2ULL)
+
+// the text of the conference that the overseer reads, gathered from the run or from the conferences that the round
+// keeps
+extern unsigned char s_conference[OVERSEER_CONFERENCE_BYTES];
+
+// The text of the conference `name` in s_conference, and its bytes in `*size`, where the round holds it (round.c). NULL
+// where the round does not hold it, and the caller then gathers it from the run into s_conference
+const unsigned char *overseer_round_conference(const char *name, unsigned long long *size);
+
+// the account `account` of `length` bytes, which the run took into the conference `name`, added to that conference
+// where the round holds it
+void overseer_round_appended(const char *name, const char *account, unsigned long long length);
+
+// s_conference let go by the conferences that the round keeps, before a caller gathers a conference from the run into
+// it
+void overseer_round_left(void);
+
 #endif

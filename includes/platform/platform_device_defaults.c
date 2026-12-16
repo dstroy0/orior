@@ -11,3 +11,7 @@ EMBED_WEAK_ZERO(const unsigned long long, g_device_wait_ns)
 
 // the bytes of the pool of the device where the program declares none: 0, which reads as PLATFORM_DEVICE_POOL_BYTES
 EMBED_WEAK_ZERO(const unsigned long long, g_device_pool_bytes)
+
+// the bytes of the stack of each device thread where the program declares none: 0, which reads as
+// PLATFORM_DEVICE_STACK_BYTES
+EMBED_WEAK_ZERO(const unsigned long long, g_device_stack_bytes)

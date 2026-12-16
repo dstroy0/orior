@@ -508,6 +508,12 @@ int msq_tables_read(void)
     return s_tables_state > 0;
 }
 
+// the instruction set of the part, which msq_tables_read reads
+const struct TablesSetTag *msq_tables(void)
+{
+    return &s_tables;
+}
+
 // 1 where a class of the instruction set of the vendor reads every instruction of `piece`, where its opcode field holds
 // the opcode of the class. Then the disassembler reads each, and stops at none
 int msq_vendor_reads(const MsqBytes *piece)

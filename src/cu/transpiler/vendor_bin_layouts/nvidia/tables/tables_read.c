@@ -301,7 +301,7 @@ int program_main(int count, char **words)
     // it. A file that the process holds in one cell has a size that a size_t counts
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
-    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u};
+    TablesSet set = {NULL, 0u, 0u, NULL, 0u, NULL, 0u, {0}, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u};
     if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (size_t)size) ||
         (set.count == 0u))
     {
@@ -381,9 +381,9 @@ int program_main(int count, char **words)
         const char *verdict = "";
         if (constant)
         {
-            verdict = (bank_size == 0ULL)                                      ? " unknown"
-                      : cubin_constant_out_of_bank(&set, low, high, bank_size) ? " gated"
-                                                                               : " passes";
+            verdict = (bank_size == 0ULL)                                 ? " unknown"
+                      : cubin_constant_unsafe(&set, low, high, bank_size) ? " gated"
+                                                                          : " passes";
         }
         {
             VerbaLinea *const output_line = platform_line_out();

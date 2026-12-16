@@ -408,6 +408,101 @@ unsigned int qry_member_latest_named(QryNamed *named, QryNamed *scratch, unsigne
     return found;
 }
 
+// the order of two names of qry_member_named_counted, their bytes with the zeros after each end
+static int qry_member_gathered_order(const void *left, const void *right)
+{
+    const embed_iword order =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QryGathered *)left)->name,
+                   .other = ((const QryGathered *)right)->name, .bytes = sizeof(((const QryGathered *)left)->name));
+    return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
+}
+
+// The first of the `count` sorted names of `named` that does not come before the name of `record`, and the key of that
+// name in `key`. The result is `count` where the name of the record is longer than a name of the table
+static unsigned int qry_member_gathered_first(const QryGathered *named, unsigned int count, const QryRecord *record,
+                                              QryGathered *key)
+{
+    if (record->name_length > QRY_GATHERED_MAX_LEN)
+    {
+        return count;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key->name, .bytes = sizeof(key->name), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->name, .src = QRY_RECORD_NAME(record), .bytes = record->name_length);
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (qry_member_gathered_order(&named[middle], key) < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+unsigned long long qry_member_named_counted(QryGathered *named, QryGathered *scratch, unsigned int count,
+                                            unsigned long long *to)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        named[at].size = 0ULL;
+        named[at].filled = 0ULL;
+    }
+    // what this thread passed taken into the run first, so that the walk reads what this thread wrote
+    qry_member_settled();
+    QryShared *const run = qry_member_run();
+    *to = qry_member_scheduled(run);
+    if ((run == NULL) || (count == 0u) ||
+        !EMBED_CALL(memor.sort, MemoriaCfg, .dst = named, .scratch = scratch, .count = count,
+                    .bytes = sizeof(QryGathered), .order = qry_member_gathered_order))
+    {
+        *to = 0ULL;
+        return 0ULL;
+    }
+    unsigned long long sum = 0ULL;
+    for (unsigned long long at = 0ULL; at < *to; at += 1ULL)
+    {
+        const QryRecord *const record = (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at]);
+        QryGathered key;
+        // each entry of the name counts the bytes of the record
+        for (unsigned int low = qry_member_gathered_first(named, count, record, &key);
+             (low < count) && (qry_member_gathered_order(&named[low], &key) == 0); low += 1u)
+        {
+            named[low].size += record->blob_length;
+            sum += record->blob_length;
+        }
+    }
+    return sum;
+}
+
+void qry_member_named_filled(QryGathered *named, unsigned int count, unsigned long long to, unsigned char *gathered)
+{
+    QryShared *const run = qry_member_run();
+    const unsigned long long scheduled = qry_member_scheduled(run);
+    const unsigned long long end = (to < scheduled) ? to : scheduled;
+    for (unsigned long long at = 0ULL; at < end; at += 1ULL)
+    {
+        const QryRecord *const record = (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at]);
+        QryGathered key;
+        for (unsigned int low = qry_member_gathered_first(named, count, record, &key);
+             (low < count) && (qry_member_gathered_order(&named[low], &key) == 0); low += 1u)
+        {
+            // the count pass gave each name the room of its records. The call fills no record past that room
+            if (record->blob_length <= (named[low].size - named[low].filled))
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gathered + named[low].offset + named[low].filled,
+                           .src = QRY_RECORD_BLOB(record), .bytes = (size_t)record->blob_length);
+                named[low].filled += record->blob_length;
+            }
+        }
+    }
+}
+
 int qry_member_file(const char *path, const QryRecord **record)
 {
     // a file that the run takes in fits half a ring, as each record does. The code appends it from its mapped bytes

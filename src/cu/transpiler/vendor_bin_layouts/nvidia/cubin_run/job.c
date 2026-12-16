@@ -20,6 +20,9 @@
 // the grace of a reservation and the sweep of the measure, as a sim takes them
 #define CUBIN_RUN_JOB_GRACE_MICROSECONDS 2000000ULL
 #define CUBIN_RUN_JOB_SWEEP_MICROSECONDS 20000ULL
+// the max wait of a carrier on standby for the room of the part. The daemon admits a job that fits at its submit. A
+// carrier on standby that finds no room in this wait holds no job and ends
+#define CUBIN_RUN_STANDBY_WAIT_MICROSECONDS 1000000ULL
 
 // the text that the signum of the job hashes. Each process of the carrier is the same job
 static const unsigned char s_job_name[] = "cubin_run";
@@ -65,7 +68,7 @@ static void cubin_run_job_noted(const TesseraTicket *ticket, const EngineError *
     engine_note_written(&engine_note);
 }
 
-int cubin_run_job_admitted(void)
+int cubin_run_job_admitted(int standby)
 {
     if (s_job != NULL)
     {
@@ -96,11 +99,13 @@ int cubin_run_job_admitted(void)
     submit.override_budget =
         (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
     submit.error = &error;
-    // the submit waits until the job fits the room of the part. A job over its recorded peak waits for the override
+    submit.waiting_microseconds = standby ? CUBIN_RUN_STANDBY_WAIT_MICROSECONDS : 0ULL;
+    // the submit waits until the job fits the room of the part. A job over its recorded peak waits for the override. A
+    // carrier on standby waits for neither: it holds no place that the carrier which follows the list waits behind
     TesseraClient *client = NULL;
     const int submitted = tessera_job_submit(&submit, &client, &ticket) == 0L;
-    int admitted = submitted;
-    if (submitted && (ticket.over_budget != 0u))
+    int admitted = submitted && (!standby || (ticket.over_budget == 0u));
+    if (submitted && !standby && (ticket.over_budget != 0u))
     {
         admitted = (tessera_job_wait(client, &ticket, &error) == 0L) && (ticket.lost == 0u);
     }

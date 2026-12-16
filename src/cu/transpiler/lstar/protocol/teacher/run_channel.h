@@ -44,9 +44,19 @@ extern "C"
 #define RUN_OUT_WORDS 2u
 #define RUN_CASES_MAX 4096u
 
+// the bytes of a thread's case, and the bytes between the records of two threads. The kernel puts 0x10 in R5, and
+// multiplies the thread by it into the address of its record. The cross passes a load at the probe inside the case,
+// and a store inside the record (msq_access_bounded)
+#define RUN_CASE_BYTES (RUN_IN_WORDS * 4u)
+#define RUN_RECORD_BYTES 16u
+
 // a question's probe place where its code contains none: the carrier makes no place conservative past the wait on all
 // six
 #define RUN_PLACE_NONE 0xffffffffu
+
+// the opcode class of an instruction: the low twelve bits of its first word, as the faulted table of the part keeps the
+// word (cubin_run.c). The channel carries each question whose probe has a faulted class in a round after the others
+#define RUN_CLASS_MASK 0xfffULL
 
 // what the carrier leaves in a record that no lane wrote, and the threads a block that it launches where a question
 // fixes no shape. Each is the carrier's own number (cubin_run_internal.h). The queries of the frame read a lane that
@@ -140,9 +150,9 @@ typedef struct
 //
 // A carrier whose first word is `dry` is a dry run: nothing carries a question, and nothing answers it. The channel
 // writes a round as it writes a live round. Each question goes as question<n>.bin and cases<n>.txt, and the round as
-// questions.txt in the form of a carrier's list, `<code> <registers> <cases> <answers> <probe> <launches>`. The round
-// passes the airlock that the words after `dry` open, as a live round does. Each question then reads RUN_GATED, and the
-// channel passes the list of the last round whole once it closes.
+// questions.txt. That is a carrier's list, `<code> <registers> <cases> <answers> <probe> <launches> <case bytes>
+// <record bytes>`. The round passes the airlock that the words after `dry` open, as a live round does. Each question
+// then reads RUN_GATED, and the channel passes the list of the last round whole once it closes.
 //
 // A carrier that stops before the part then checks what the protocol put, from that list. A question queried alone on a
 // dry channel goes to disk and to the gate with no airlock. A carrier whose own words include --dry stops before the

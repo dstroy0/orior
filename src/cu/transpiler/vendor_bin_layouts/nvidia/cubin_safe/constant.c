@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // constant.c: rule 13. It blocks a read of the constant bank before the part, where the read reaches a bank that the
-// container has no section for. It also blocks a read past the bank's end. The gate reads the instruction through the
-// vendor's own instruction set.
+// container has no section for. It also blocks a read past the bank's end, and a read at an offset that is no multiple
+// of its size. The part faults on that read with a misaligned address. The gate reads the instruction through the
+// vendor's own instruction set. That set also gives the longest stall that an encoding's class reads, for rule 2 and
+// the safety word.
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cubin_safe_internal.h"
@@ -51,8 +53,8 @@ const TablesSet *cubin_safe_tables(void)
     return &s_tables;
 }
 
-int cubin_constant_out_of_bank(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
-                               unsigned long long bank_size)
+int cubin_constant_unsafe(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high,
+                          unsigned long long bank_size)
 {
     const TablesClass *const class_ = tables_class_of(tables, low, high);
     if ((class_ == NULL) || (class_->bank[0] == '\0'))
@@ -70,9 +72,45 @@ int cubin_constant_out_of_bank(const struct TablesSetTag *tables, unsigned long 
     {
         return 1;
     }
-    // the read must end inside the bank, where the call knows the size of the bank. It starts at the byte offset that
-    // the offset field of the class scales to (tables_class_offset). It reads as many bytes as its size operand says,
-    // four where it names none
+    // the read starts at the byte offset that the offset field of the class scales to (tables_class_offset). It reads
+    // as many bytes as its size operand says, four where it names none. The offset must be a multiple of that size.
+    // The read must also end inside the bank, where the call knows the size of the bank
     const unsigned long long bytes = tables_class_offset(class_, low, high);
-    return (bank_size != 0ULL) && (bytes + (unsigned long long)tables_class_bytes(class_, low, high) > bank_size);
+    const unsigned long long size = (unsigned long long)tables_class_bytes(class_, low, high);
+    if ((size != 0ULL) && ((bytes % size) != 0ULL))
+    {
+        return 1;
+    }
+    return (bank_size != 0ULL) && (bytes + size > bank_size);
+}
+
+unsigned int cubin_stall_longest(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
+{
+    // the stalls that the vendor's disassembler reads legal, then the longest of them
+    const unsigned long long legal =
+        (tables != NULL) ? tables_values_legal(tables, low, high, SASS_STALL_FIRST, 4u, TABLES_PRINT_RULES) : 0ULL;
+    for (unsigned int count = SASS_STALL_MAX_LEN + 1u; count > 0u; count -= 1u)
+    {
+        if ((legal & (1ULL << (count - 1u))) != 0ULL)
+        {
+            return count - 1u;
+        }
+    }
+    return SASS_STALL_MAX_LEN;
+}
+
+unsigned int cubin_safe_stall_longest(unsigned long long low, unsigned long long high)
+{
+    return cubin_stall_longest(s_tables_ready ? &s_tables : NULL, low, high);
+}
+
+const char *cubin_class_mnemonic(const struct TablesSetTag *tables, unsigned long long low, unsigned long long high)
+{
+    const TablesClass *const class_ = (tables != NULL) ? tables_class_of(tables, low, high) : NULL;
+    return (class_ != NULL) ? class_->mnemonic : NULL;
+}
+
+const char *cubin_safe_mnemonic(unsigned long long low, unsigned long long high)
+{
+    return cubin_class_mnemonic(s_tables_ready ? &s_tables : NULL, low, high);
 }

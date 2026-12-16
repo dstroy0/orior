@@ -108,7 +108,8 @@ typedef struct
 // the max lines of a list, a question each, as many as a round of the run channel puts (RUN_QUESTIONS_MAX)
 #define CUBIN_RUN_LIST_MAX 65536u
 
-// a line of a list, `<code> <registers> <cases> <answers> <probe> [<launches>]`
+// a line of a list, `<code> <registers> <cases> <answers> <probe> [<launches>]`. The carrier reads no word past the
+// launches
 typedef struct
 {
     char code_path[CUBIN_RUN_LINE];
@@ -250,9 +251,16 @@ void cubin_run_telemetry_drain(void);
 int cubin_run_telemetry_faulted(CubinRunStatus status);
 // The process as one job on the tessera daemon of the part (job.c). The return is 1 where the daemon admitted the job.
 // Else it is 0, and a note gives the cause. The first call submits the job, and each later call finds it admitted. The
-// release gives the job back at the end of the process, and does nothing where no job is under way
-int cubin_run_job_admitted(void);
+// release gives the job back at the end of the process, and does nothing where no job is under way.
+//
+// A carrier on standby (`standby` 1) waits at max CUBIN_RUN_STANDBY_WAIT_MICROSECONDS for the room of the part. It does
+// not wait for an override of the budget. Thus it takes only the room that is free, and holds no place in the queue
+int cubin_run_job_admitted(int standby);
 void cubin_run_job_released(void);
+// The driver opened once a process: the facts of the part, the job on the tessera daemon, then the fault telemetry. The
+// return is 1 where the driver is open. It is 0 where the driver or the daemon refused, and a note gives the cause. A
+// carrier that is not on standby then passes QRY_CARRIER_OPENED
+int cubin_run_driver_opened(int standby);
 
 CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
                                 unsigned long long *nanoseconds);

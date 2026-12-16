@@ -169,6 +169,19 @@ extern "C"
     // Returns 1 where it admitted the question, and 0 where it did not or received no account
     int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling);
 
+    // The conferences of the questions of a round, gathered in one read of the run before the round passes accounts.
+    // `identities` is a table of `count` identities, each in a record of `stride` bytes, and the call skips an empty
+    // one. Until overseer_conferences_dropped, an admission reads its conference from them and from the accounts of the
+    // round. Only the round passes accounts to these conferences until then. Returns 1, or 0 where the pool cannot
+    // meet the cells, and each admission then reads the run
+    int overseer_conferences_gathered(const char *identities, size_t stride, unsigned int count);
+
+    // 1 where the round holds the conference of the question `identity`, and 0 where its admissions read the run
+    int overseer_conference_kept(const char *identity);
+
+    // the conferences of the round let go, before the round ends
+    void overseer_conferences_dropped(void);
+
     // 1 where a lesson admits the probe encoding `low` and `high` past the gate's rule 3. The match is by its two
     // words, in the form that a lesson of the cause admitted writes them. 0 where none does
     int overseer_admits(unsigned long long low, unsigned long long high);

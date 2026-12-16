@@ -119,6 +119,7 @@ void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, M
         else
         {
             msq_addresses(listing, line, last, &addressed[one->index]);
+            msq_descriptors_encoded(msq_tables(), &one->bytes, &addressed[one->index]);
         }
         line = last;
     }
