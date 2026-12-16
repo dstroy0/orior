@@ -117,9 +117,12 @@ static void gravity_checked(void)
     (void)played(1.0 / 60.0, 5.0);
     cli_check(place_near(arm()->world_y, 10.0, 0.05),
               "gravity pulls the bone down, to rest at the force over the strength");
+    const float axes[4] = {arm()->a, arm()->b, arm()->c, arm()->d};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = sizeof(s_pose));
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     cli_check(place_near(arm()->world_y, 0.0, 1e-6), "a world with no physics leaves the bone");
+    cli_check((axes[0] == arm()->a) && (axes[1] == arm()->b) && (axes[2] == arm()->c) && (axes[3] == arm()->d),
+              "a spring of x and y alone leaves the axes of the bone exactly as the world gives them");
     cli_check((read_of(text_of(" y 1 gravity 10 damping 0.9 mix 0", CHECK_IDLE)) == REDDO2D_READ),
               "a physics constraint with a mix of 0 reads");
     begun();

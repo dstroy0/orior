@@ -4,8 +4,8 @@
 // tiles that the edge of the box enters, in the order that it enters them. The first line with a solid tile under the
 // box stops the move at its edge.
 //
-// A row of the grid lies in order in memory, and memor.run finds a solid tile in it. A column lies across the rows, and
-// the move looks at each of its tiles in turn
+// A row lies in order in `solid`, and a column lies in order in `solid_down`. Thus memor.run finds a solid tile in
+// each line that a move enters, a word at a time
 #include "memoria_operor/memoria_operor.h"
 #include "physics.h"
 
@@ -15,47 +15,24 @@ static embed_i64 tiles_index(embed_i64 place, embed_i64 size)
     return (place >= 0) ? (place / size) : -(((-place) + size - 1) / size);
 }
 
-// whether a tile of the column `column` is solid, in the rows from `first` to `last`
-static int tiles_column_solid(const PhysicsTiles *tiles, embed_i64 column, embed_i64 first, embed_i64 last)
-{
-    const embed_i64 top = (first < 0) ? 0 : first;
-    const embed_i64 bottom = (last >= (embed_i64)tiles->rows) ? ((embed_i64)tiles->rows - 1) : last;
-    if ((column < 0) || (column >= (embed_i64)tiles->columns))
-    {
-        return 0;
-    }
-    // each tile of a column is a step of the move, and the tiles of a column lie a row apart
-    for (embed_i64 row = top; row <= bottom; row += 1)
-    {
-        if (tiles->solid[(row * (embed_i64)tiles->columns) + column] != 0u)
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// whether a tile of the row `row` is solid, in the columns from `first` to `last`
-static int tiles_row_solid(const PhysicsTiles *tiles, embed_i64 row, embed_i64 first, embed_i64 last)
-{
-    const embed_i64 left = (first < 0) ? 0 : first;
-    const embed_i64 right = (last >= (embed_i64)tiles->columns) ? ((embed_i64)tiles->columns - 1) : last;
-    if ((row < 0) || (row >= (embed_i64)tiles->rows) || (left > right))
-    {
-        return 0;
-    }
-    // the columns of a row fit the grid, and their count is far below the range of a size_t
-    const size_t count = (size_t)(right - left + 1);
-    const size_t open =
-        EMBED_CALL(memor.run, MemoriaCfg, .src = &tiles->solid[(row * (embed_i64)tiles->columns) + left],
-                   .bytes = count, .val = 0u);
-    return open < count;
-}
-
-// whether a tile of the line `line` is solid, in the lines across it from `first` to `last`
+// Whether a tile of the line `line` is solid, in the tiles of the line from `first` to `last`. A line is a column
+// where `across` is 1, else a row. A line outside the grid, and the part of a line outside it, are open
 static int tiles_line_solid(const PhysicsTiles *tiles, int across, embed_i64 line, embed_i64 first, embed_i64 last)
 {
-    return across ? tiles_column_solid(tiles, line, first, last) : tiles_row_solid(tiles, line, first, last);
+    const embed_i64 lines = across ? (embed_i64)tiles->columns : (embed_i64)tiles->rows;
+    const embed_i64 length = across ? (embed_i64)tiles->rows : (embed_i64)tiles->columns;
+    const unsigned char *const grid = across ? tiles->solid_down : tiles->solid;
+    const embed_i64 from = (first < 0) ? 0 : first;
+    const embed_i64 to = (last >= length) ? (length - 1) : last;
+    if ((line < 0) || (line >= lines) || (from > to))
+    {
+        return 0;
+    }
+    // the tiles of a line fit the grid, and their count is far below the range of a size_t
+    const size_t count = (size_t)(to - from + 1);
+    const size_t open =
+        EMBED_CALL(memor.run, MemoriaCfg, .src = &grid[(line * length) + from], .bytes = count, .val = 0u);
+    return open < count;
 }
 
 // The move `move` of a box along one axis, across where `across` is 1, else down. `edges` holds the low edge of the

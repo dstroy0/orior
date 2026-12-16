@@ -146,6 +146,7 @@ static void sweep_checked(void)
 
 // a grid of 8 by 8 tiles of 16 pixels: a wall down column 4 above the floor, and a floor along row 7
 static unsigned char s_grid[64];
+static unsigned char s_grid_down[64];
 
 // the box from `left`, `top` to `right`, `bottom` in pixels
 static PhysicsBox box_of(embed_i32 left, embed_i32 top, embed_i32 right, embed_i32 bottom)
@@ -162,8 +163,11 @@ static void tiles_checked(void)
     {
         s_grid[(at * 8u) + 4u] = 1u;
         s_grid[56u + at] = 1u;
+        s_grid_down[32u + at] = 1u;
+        s_grid_down[(at * 8u) + 7u] = 1u;
     }
-    const PhysicsTiles tiles = {.solid = s_grid, .columns = 8u, .rows = 8u, .size = CHECK_PIXELS(16)};
+    const PhysicsTiles tiles = {
+        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = CHECK_PIXELS(16)};
     PhysicsBox box = box_of(16, 16, 32, 32);
     unsigned int hit =
         EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(100));

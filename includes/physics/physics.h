@@ -65,12 +65,14 @@ typedef struct
     unsigned int other;
 } PhysicsPair;
 
-// A grid of tiles, `columns` across and `rows` down, a byte for each tile row by row. A byte of 0 is open, and any
-// other byte is solid. `size` is the side of a tile in 16.16, above 0. The grid starts at the place 0, 0, and a place
-// outside it is open
+// A grid of tiles, `columns` across and `rows` down. `solid` holds a byte for each tile row by row, and `solid_down`
+// holds the same bytes column by column. The reader of the map fills both as it reads each tile. A byte of 0 is open,
+// and any other byte is solid. `size` is the side of a tile in 16.16, above 0. The grid starts at the place 0, 0, and
+// a place outside it is open
 typedef struct
 {
     const unsigned char *solid;
+    const unsigned char *solid_down;
     unsigned int columns;
     unsigned int rows;
     embed_i32 size;

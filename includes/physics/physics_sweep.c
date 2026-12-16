@@ -20,26 +20,22 @@ unsigned int physics_sweep_pairs(const PhysicsCfg *args)
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = boxes, .scratch = args->scratch, .count = args->count,
                      .bytes = sizeof(PhysicsBox), .order = sweep_order);
     unsigned int found = 0u;
+    // the store of a pair that does not overlap, or of a pair past the room
+    PhysicsPair spare;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const PhysicsBox *const box = &boxes[at];
         for (unsigned int next = at + 1u; (next < args->count) && (boxes[next].left < box->right); next += 1u)
         {
             const PhysicsBox *const other = &boxes[next];
-            // a box with no width or no height overlaps nothing
-            const int empty =
-                (other->left >= other->right) || (other->top >= other->bottom) || (box->top >= box->bottom);
-            if (empty || (other->top >= box->bottom) || (box->top >= other->bottom))
-            {
-                continue;
-            }
-            if (found < args->room)
-            {
-                const int lower = box->body < other->body;
-                args->pairs_out[found] =
-                    (PhysicsPair){.one = lower ? box->body : other->body, .other = lower ? other->body : box->body};
-            }
-            found += 1u;
+            // each box has width and height, and each starts before the other ends down
+            const unsigned int overlap =
+                (unsigned int)((other->left < other->right) & (other->top < other->bottom) & (box->top < box->bottom) &
+                               (other->top < box->bottom) & (box->top < other->bottom));
+            const unsigned int lower = (unsigned int)(box->body < other->body);
+            PhysicsPair *const to = ((overlap != 0u) && (found < args->room)) ? &args->pairs_out[found] : &spare;
+            *to = (PhysicsPair){.one = lower ? box->body : other->body, .other = lower ? other->body : box->body};
+            found += overlap;
         }
     }
     *args->pairs_count_out = found;

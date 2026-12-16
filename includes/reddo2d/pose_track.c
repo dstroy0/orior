@@ -29,10 +29,59 @@ void reddo2d_track_begun(const Reddo2dPoseCfg *args)
     }
 }
 
-// whether the time `time` lies in the times that a step from `last` to `now` passes, where a loop wraps past the end
-static int track_passed(double time, double last, double now)
+// Whether the key `key` comes after the timeline `timeline`, the target `target` and the time `time`. The keys of an
+// animation go by timeline, then by target, then by time
+static int track_after(const Reddo2dKey *key, unsigned int timeline, unsigned int target, double time)
 {
-    return (now >= last) ? ((time > last) && (time <= now)) : ((time > last) || (time <= now));
+    const int later_line = key->timeline > timeline;
+    const int same_line = key->timeline == timeline;
+    const int later_target = key->target > target;
+    const int same_target = key->target == target;
+    return later_line | (same_line & (later_target | (same_target & (key->time > time))));
+}
+
+// The first key from `low` up to `high` that comes after the timeline `timeline`, the target `target` and the time
+// `time`, by a binary search of the sorted keys `keys`. The answer is `high` where no key comes after them
+static unsigned int track_first_after(const Reddo2dKey *keys, unsigned int low, unsigned int high,
+                                      unsigned int timeline, unsigned int target, double time)
+{
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int after = track_after(&keys[middle], timeline, target, time);
+        low = after ? low : (middle + 1u);
+        high = after ? middle : high;
+    }
+    return low;
+}
+
+// The constraints of the reset keys that a step of `animation` passes, from the time `last` to the time `now`. Each
+// comes to rest at the time `track_time` of the play. A step that wraps past the end passes the keys after `last` and
+// the keys up to `now`. The reset keys of one constraint lie together in the order of their times
+static void track_resets_passed(const Reddo2dSkeleton *skeleton, const Reddo2dAnimation *animation,
+                                Reddo2dPhysics *physics, double last, double now, double track_time)
+{
+    const Reddo2dKey *const keys = &skeleton->keys[animation->first_key];
+    const double end = ARITH_F64_MAX;
+    const unsigned int first =
+        track_first_after(keys, 0u, animation->keys, REDDO2D_TIMELINE_RESET - 1u, REDDO2D_NONE, end);
+    const unsigned int after =
+        track_first_after(keys, first, animation->keys, REDDO2D_TIMELINE_RESET, REDDO2D_NONE, end);
+    const int wraps = now < last;
+    unsigned int run = first;
+    while (run < after)
+    {
+        const unsigned int target = keys[run].target;
+        const unsigned int run_end = track_first_after(keys, run, after, REDDO2D_TIMELINE_RESET, target, end);
+        const unsigned int passed = track_first_after(keys, run, run_end, REDDO2D_TIMELINE_RESET, target, last);
+        const int straight = (passed < run_end) && (keys[passed].time <= now);
+        const int wrapped = (keys[run_end - 1u].time > last) || (keys[run].time <= now);
+        if (wraps ? wrapped : straight)
+        {
+            pose_physics_reset(&physics->constraints[REDDO2D_SKELETON_INDEX(target)], track_time);
+        }
+        run = run_end;
+    }
 }
 
 double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
@@ -48,13 +97,9 @@ double reddo2d_track_stepped(const Reddo2dPoseCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
     EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = args->pose,
                .animation = track->animation, .time = time);
-    for (unsigned int at = 0u; (args->physics != NULL) && (at < animation->keys); at += 1u)
+    if (args->physics != NULL)
     {
-        const Reddo2dKey *const key = &skeleton->keys[animation->first_key + at];
-        if ((key->timeline == REDDO2D_TIMELINE_RESET) && track_passed(key->time, track->last, time))
-        {
-            pose_physics_reset(&args->physics->constraints[REDDO2D_SKELETON_INDEX(key->target)], track->track_time);
-        }
+        track_resets_passed(skeleton, animation, args->physics, track->last, time, track->track_time);
     }
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = args->pose, .physics = args->physics,
                .physics_mode = REDDO2D_PHYSICS_UPDATE, .time = track->track_time);

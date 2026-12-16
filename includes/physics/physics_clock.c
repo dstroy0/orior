@@ -12,16 +12,12 @@ unsigned int physics_clock_steps(const PhysicsCfg *args)
     {
         return 0u;
     }
-    const unsigned int cap = (clock->cap == 0u) ? PHYSICS_STEPS : clock->cap;
-    clock->remaining += args->elapsed;
-    unsigned int steps = 0u;
-    while ((clock->remaining >= clock->step) && (steps < cap))
-    {
-        clock->remaining -= clock->step;
-        steps += 1u;
-    }
-    // the whole steps past the cap go, and the part of a step stays
-    clock->remaining =
-        (clock->remaining >= clock->step) ? arith_remainder_f32(clock->remaining, clock->step) : clock->remaining;
-    return steps;
+    // a cap is far below the range of the whole numbers that a float holds
+    const float cap = (float)((clock->cap == 0u) ? PHYSICS_STEPS : clock->cap);
+    const float whole = arith_floor_f32((clock->remaining + args->elapsed) / clock->step);
+    const float steps = arith_min_f32(whole, cap);
+    // the part of a step stays, and the whole steps past the cap go
+    clock->remaining = arith_max_f32((clock->remaining + args->elapsed) - (whole * clock->step), 0.0f);
+    // the steps are a whole number from 0 up to the cap
+    return (unsigned int)steps;
 }
