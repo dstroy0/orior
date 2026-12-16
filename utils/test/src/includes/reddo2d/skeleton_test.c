@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_test.c: the check of the read of a skeleton. A skeleton reads whole with its head, its bones, its `slot`
 // records, a skin with three attachments, four constraints, an event, a tag and an animation. A bone finds its parent
-// through its chain and takes each value that it leaves out from it. A `slot` and an attachment find theirs too. Each
-// constraint finds its bones and its target, and takes the values of Spine that it leaves out.
+// through its chain, and each value that it leaves out takes the default of Spine. A `slot` and an attachment find
+// their parents too. Each constraint finds its bones and its target, and takes the defaults of Spine that it leaves out.
 //
 // The keys of the animation sort by timeline, and each holds its time, its curve and its values. A turn in radians
 // goes as degrees. An event key takes the values of its event that it leaves out. Each refusal names its line
@@ -141,14 +141,13 @@ static void bones_checked(void)
                   near(hero->value[REDDO2D_BONE_VISIBLE], 1.0),
               "a root has no parent, and takes the values of Spine that it leaves out");
     cli_check((arm->parent == 0u) && near(arm->value[REDDO2D_BONE_X], 4.0) &&
-                  near(arm->value[REDDO2D_BONE_LENGTH], 10.0) &&
-                  near(arm->value[REDDO2D_BONE_INHERIT], (double)REDDO2D_INHERIT_NO_SCALE) &&
-                  near(arm->value[REDDO2D_BONE_COLOR], (double)0xff0000ffu),
-              "a bone with no bone of its whole front finds its parent past the gap, and takes what it leaves out");
-    cli_check((hand->parent == 1u) && near(hand->value[REDDO2D_BONE_X], 4.0) &&
+                  near(arm->value[REDDO2D_BONE_INHERIT], (double)REDDO2D_INHERIT_NO_SCALE),
+              "a bone with no bone of its whole front finds its parent past the gap");
+    cli_check((hand->parent == 1u) && near(hand->value[REDDO2D_BONE_X], 0.0) &&
                   near(hand->value[REDDO2D_BONE_ROTATION], 15.0) && near(hand->value[REDDO2D_BONE_LENGTH], 6.0) &&
-                  near(hand->value[REDDO2D_BONE_INHERIT], (double)REDDO2D_INHERIT_NO_SCALE),
-              "a child takes the values of its parent that it leaves out, and keeps those that it gives");
+                  near(hand->value[REDDO2D_BONE_INHERIT], (double)REDDO2D_INHERIT_NORMAL) &&
+                  near(hand->value[REDDO2D_BONE_COLOR], (double)0x989898ffu),
+              "a child takes the default of Spine for each value that it leaves out, and keeps those that it gives");
     cli_check(REDDO2D_SKELETON_KIND(place_of("walk")) == REDDO2D_SKELETON_ANIMATION, "an animation is a name");
 }
 

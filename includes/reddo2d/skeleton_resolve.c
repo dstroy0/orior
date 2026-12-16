@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_resolve.c: the names of the first walk of a skeleton found in its sorted names. A bone, a `slot` and an
 // attachment each find their parent through the longest front of their chain that names a thing of the right kind. A
-// link and a target find the thing of their whole name. Then each value that a record leaves out takes its value. A
-// bone takes it from its parent, and each other record takes the value of Spine
+// link and a target find the thing of their whole name. Then each value that a record leaves out takes the default of
+// Spine. A bone takes from its parent through its matrix alone, as its `inherit` gives it
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
@@ -11,8 +11,8 @@
 // the blanks that end a word of a link
 static const char s_blanks[] = " \t\r\n";
 
-// the values of a root bone, of a `slot` and of an attachment, where they leave a value out
-static const double s_root[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
+// the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
+static const double s_bone[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
 static const double s_slot[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu};
 
@@ -108,9 +108,7 @@ static unsigned int skeleton_bones_resolved(Reddo2dSkeleton *skeleton, unsigned 
             *line_out = bone->line;
             return REDDO2D_NAME_UNKNOWN;
         }
-        skeleton_values_filled(bone->value, bone->given,
-                               (bone->parent == REDDO2D_NONE) ? s_root : skeleton->bones[bone->parent].value,
-                               REDDO2D_BONE_VALUES);
+        skeleton_values_filled(bone->value, bone->given, s_bone, REDDO2D_BONE_VALUES);
     }
     return REDDO2D_READ;
 }

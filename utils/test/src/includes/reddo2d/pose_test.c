@@ -18,8 +18,8 @@ static Reddo2dPose s_pose;
 // the skeleton of the setup and of the animation
 static const char s_wave[] = "skeleton wave\n"
                              "bone root x 10 y 20 rotation 90\n"
-                             "bone root.arm x 5 y 0 rotation 0 length 10\n"
-                             "bone root.arm.hand x 10 y 0 rotation 0 length 4\n"
+                             "bone root.arm x 5 length 10\n"
+                             "bone root.arm.hand x 10 length 4\n"
                              "slot root.arm.skin attachment open\n"
                              "slot root.body\n"
                              "skin default\n"

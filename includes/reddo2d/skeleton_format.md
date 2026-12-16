@@ -54,8 +54,8 @@ Each bone, `slot` and constraint has a dot chain for a name. The parent of a bon
 chain. The bone of a `slot` is the bone of the longest front of the `slot`'s chain. The `slot` of an attachment is the `slot`
 of the longest front of the attachment's chain, and the rest of the chain is the name of the attachment.
 
-A bone comes after its parent. A fact that a bone leaves out comes from its parent. A fact that a root bone leaves out
-takes the value that Spine gives it.
+A bone comes after its parent. A bone takes from its parent through the matrix of the parent alone, as its `inherit`
+gives it. A value that a bone leaves out takes the default of Spine.
 
 Bones, `slot` records, constraints, skins, events and animations share one table of names. Thus two of them must not share a
 name.
@@ -95,7 +95,7 @@ The first statement is `skeleton` and the name of the skeleton. These statements
 
 `bone <chain>` and the keys of the bone.
 
-| Key | Value | Value of a root |
+| Key | Value | Default |
 |---|---|---|
 | `x`, `y` | the place, from the parent | 0 |
 | `rotation` | the turn in degrees | 0 |
