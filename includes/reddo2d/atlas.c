@@ -4,9 +4,9 @@
 // one line end to the next and gives each line to atlas_read.c. The sort is the sort of the decoder through a cell of
 // the temporary tier (decoder_internal.h), and each find is a binary search (chain.c)
 #include "../platform/platform_pool.h"
-#include "atlas_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "spine_atlas_internal.h"
 
 // the blanks at the ends of a line
 static const char s_blanks[] = " \t\r";

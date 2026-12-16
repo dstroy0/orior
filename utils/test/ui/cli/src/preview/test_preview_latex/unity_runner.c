@@ -5,6 +5,7 @@
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_latex.h"
 #include "ui/cli/src/preview/preview_markdown.h"
+#include "verba_scribo/verba_linea.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -129,21 +130,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/preview/test_preview_latex/test_preview_latex.c");
-  run_test(test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_top, "test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_top", 104);
-  run_test(test_a_paragraph_justifies_each_line_but_its_last, "test_a_paragraph_justifies_each_line_but_its_last", 152);
-  run_test(test_a_macro_of_the_text_expands_where_it_is_used, "test_a_macro_of_the_text_expands_where_it_is_used", 189);
-  run_test(test_lists_label_each_item_and_a_table_rules_its_rows, "test_lists_label_each_item_and_a_table_rules_its_rows", 203);
-  run_test(test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_both_sides, "test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_both_sides", 235);
-  run_test(test_implies_sets_the_long_double_arrow_as_a_relation, "test_implies_sets_the_long_double_arrow_as_a_relation", 255);
-  run_test(test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_atom, "test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_atom", 271);
-  run_test(test_a_command_the_layout_does_not_know_shows_in_the_signal, "test_a_command_the_layout_does_not_know_shows_in_the_signal", 300);
-  run_test(test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_number_at_its_foot, "test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_number_at_its_foot", 323);
-  run_test(test_the_words_of_a_last_line_stand_a_space_of_the_face_apart, "test_the_words_of_a_last_line_stand_a_space_of_the_face_apart", 351);
-  run_test(test_a_size_option_a_paper_and_a_set_length_move_the_text_block, "test_a_size_option_a_paper_and_a_set_length_move_the_text_block", 374);
-  run_test(test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines, "test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines", 399);
-  run_test(test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back, "test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back", 423);
-  run_test(test_arraystretch_scales_the_rows_of_a_table, "test_arraystretch_scales_the_rows_of_a_table", 467);
-  run_test(test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot, "test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot", 489);
+  run_test(test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_top, "test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_top", 105);
+  run_test(test_a_paragraph_justifies_each_line_but_its_last, "test_a_paragraph_justifies_each_line_but_its_last", 153);
+  run_test(test_a_macro_of_the_text_expands_where_it_is_used, "test_a_macro_of_the_text_expands_where_it_is_used", 190);
+  run_test(test_lists_label_each_item_and_a_table_rules_its_rows, "test_lists_label_each_item_and_a_table_rules_its_rows", 204);
+  run_test(test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_both_sides, "test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_both_sides", 236);
+  run_test(test_implies_sets_the_long_double_arrow_as_a_relation, "test_implies_sets_the_long_double_arrow_as_a_relation", 256);
+  run_test(test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_atom, "test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_atom", 272);
+  run_test(test_a_command_the_layout_does_not_know_shows_in_the_signal, "test_a_command_the_layout_does_not_know_shows_in_the_signal", 301);
+  run_test(test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_number_at_its_foot, "test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_number_at_its_foot", 324);
+  run_test(test_the_words_of_a_last_line_stand_a_space_of_the_face_apart, "test_the_words_of_a_last_line_stand_a_space_of_the_face_apart", 352);
+  run_test(test_a_size_option_a_paper_and_a_set_length_move_the_text_block, "test_a_size_option_a_paper_and_a_set_length_move_the_text_block", 378);
+  run_test(test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines, "test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines", 403);
+  run_test(test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back, "test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back", 427);
+  run_test(test_arraystretch_scales_the_rows_of_a_table, "test_arraystretch_scales_the_rows_of_a_table", 471);
+  run_test(test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot, "test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot", 493);
 
   return UNITY_END();
 }

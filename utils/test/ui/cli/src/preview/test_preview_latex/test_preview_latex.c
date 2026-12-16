@@ -11,7 +11,7 @@
 #include "ui/cli/src/preview/preview_latex.h"
 #include "ui/cli/src/preview/preview_markdown.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
-
+#include "verba_scribo/verba_linea.h"
 
 void setUp(void)
 {
@@ -360,7 +360,10 @@ void test_the_words_of_a_last_line_stand_a_space_of_the_face_apart(void)
     {
         CliPreviewItem word = {0};
         char shown[64];
-        snprintf(shown, sizeof(shown), "the word %s", s_words[at]);
+        VerbaLinea line = {.out = shown, .capacity = sizeof(shown)};
+        mmgr_line_put(&line, "the word ");
+        mmgr_line_put(&line, s_words[at]);
+        (void)mmgr_line_finish(&line);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, runs_reading(&items, s_words[at], &word), shown);
         if (at > 0u)
         {

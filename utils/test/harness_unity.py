@@ -138,9 +138,10 @@ def window_libraries(target):
     """The system's libraries that the window links on `target`, as ui/cli/build.sh links them, without the program's
     own subsystem and entry."""
     if "windows" in target:
-        return ["-lgdi32", "-ldwmapi", "-ld3d12", "-ldxgi", "-ldxguid"]
+        return ["-lgdi32", "-ldwmapi", "-ld3d12", "-ldxgi", "-ldxguid", "-lhid"]
     if "darwin" in target:
-        return ["-lobjc", "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics", "-framework", "CoreFoundation"]
+        return ["-lobjc", "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+                "-framework", "IOKit"]
     return []
 
 
