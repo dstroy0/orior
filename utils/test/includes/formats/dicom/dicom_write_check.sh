@@ -15,7 +15,7 @@ source "$TOP/includes/exact_types/exact_types.sh"
 # the series' zips go through the tree's own zip and DICOM modules, as an ingest reads them
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/dicom_write_check" "$HERE/dicom_write_check.c" \
-    "$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/zip"/zip_*.c \
+    "$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip"/zip_*.c \
     "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: dicom_write_check did not compile"; exit 2; }
 "$OUT/dicom_write_check" "$OUT/series"

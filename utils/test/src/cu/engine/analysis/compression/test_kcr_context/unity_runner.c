@@ -103,13 +103,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/cu/engine/analysis/compression/test_kcr_context/test_kcr_context.c");
-  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 90);
-  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 98);
-  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 113);
-  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 123);
-  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 134);
-  run_test(test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds, "test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds", 184);
-  run_test(test_kcr_context_code_reads_back_a_frame_of_each_ruleset, "test_kcr_context_code_reads_back_a_frame_of_each_ruleset", 220);
+  run_test(test_kcr_context_code_reads_back_a_lifted_frame, "test_kcr_context_code_reads_back_a_lifted_frame", 91);
+  run_test(test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context, "test_kcr_context_code_reads_back_a_volume_with_the_previous_lattice_in_its_context", 99);
+  run_test(test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes, "test_kcr_context_code_packs_a_lattice_of_zeros_into_a_few_bytes", 114);
+  run_test(test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length, "test_kcr_context_code_reads_back_one_value_and_a_line_of_odd_length", 124);
+  run_test(test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two, "test_kcr_context_code_reads_back_a_tower_of_one_floor_and_of_two", 135);
+  run_test(test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds, "test_kcr_context_walk_visits_each_value_once_in_contexts_a_decoder_rebuilds", 185);
+  run_test(test_kcr_context_code_reads_back_a_frame_of_each_ruleset, "test_kcr_context_code_reads_back_a_frame_of_each_ruleset", 221);
 
   return UNITY_END();
 }

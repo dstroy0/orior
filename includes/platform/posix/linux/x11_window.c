@@ -72,6 +72,14 @@ struct GuiSystem
     unsigned int input_opcode;
     int focused;
     int locked;
+    // The keycode down now, 0 for none. Then the keycode of the last key up and the server's time of it. A server
+    // repeats a key that stays down as a key up and a key down at one time. Another server repeats it as a key down
+    // alone
+    unsigned int key_held;
+    unsigned int key_released;
+    embed_u32 key_released_time;
+    // 1 while a shift key is down with no other key or button since it came down, as a tap of the shift key starts
+    int shift_alone;
     // The window's outline and its border, as Windows 11 gives a window its own. The opcode of SHAPE on the
     // connection, 0 where the server has none. Whether the window manager keeps the window maximized. The corners'
     // radius in pixels that the outline has now, and the sides that it has it for. Last, the theme's colors of the
@@ -714,6 +722,15 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     const unsigned int wrote =
         x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
+    // the key that is down still, or that came up at the time that it comes down again, comes again as the reader holds
+    // it
+    const int repeated =
+        (args->event->detail == args->system->key_held) ||
+        ((args->event->detail == args->system->key_released) && (args->event->time == args->system->key_released_time));
+    args->system->key_held = args->event->detail;
+    // a shift key down with no modifier down starts a tap, and every other key ends one
+    const int shift = (key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R);
+    args->system->shift_alone = shift && (repeated ? args->system->shift_alone : (mods == 0u));
     char own[32];
     VerbaLinea named = {own, sizeof(own), 0ULL};
     const int has_name = EMBED_CALL(system_key_named, SystemX11Ctx, .key = key, .line = &named);
@@ -727,7 +744,8 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_KEY_INPUT(whole));
+                   // a repeat is 0 or 1
+                   .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = whole, .repeat = (unsigned int)repeated});
     }
     if ((wrote > 0u) && !(mods & GUI_MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) &&
         ((unsigned char)text[0] != 0x7fu))
@@ -742,6 +760,26 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         }
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
                    .input = GUI_TEXT_INPUT(utf8, line.at));
+    }
+}
+
+// A key up given to the window. It keeps the key and its time, and a key down at that time reads as the server's
+// repeat of the key. A shift key up that ends a tap goes to the window as the key `Shift`, as Shift Shift names two
+// taps
+EMBED_INLINE void system_key_release(const SystemX11Ctx *args)
+{
+    char text[8];
+    embed_u32 key = X11_NO_SYMBOL;
+    (void)x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
+    const int tapped = args->system->shift_alone && ((key == SYSTEM_XK_SHIFT_L) || (key == SYSTEM_XK_SHIFT_R));
+    args->system->shift_alone = 0;
+    args->system->key_held = 0u;
+    args->system->key_released = args->event->detail;
+    args->system->key_released_time = args->event->time;
+    if (tapped)
+    {
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                   .input = GUI_KEY_INPUT("Shift"));
     }
 }
 
@@ -1005,8 +1043,10 @@ static void system_event(const SystemX11Ctx *args)
         break;
     case X11_KEY_RELEASE:
         EMBED_CALL(system_key_moved, SystemX11Ctx, .system = args->system, .event = event);
+        EMBED_CALL(system_key_release, SystemX11Ctx, .system = args->system, .event = event);
         break;
     case X11_FOCUS_OUT:
+        args->system->shift_alone = 0;
         args->system->focused = 0;
         // the border takes the color of a window without the focus
         EMBED_CALL(system_border_shown, SystemX11Ctx, .system = args->system);
@@ -1022,6 +1062,8 @@ static void system_event(const SystemX11Ctx *args)
                    .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
         break;
     case X11_BUTTON_PRESS:
+        // a press of a button or a turn of the wheel with the shift key down is no tap of the shift key
+        args->system->shift_alone = 0;
         EMBED_CALL(system_button_press, SystemX11Ctx, .system = args->system, .event = event);
         break;
     case X11_BUTTON_RELEASE:

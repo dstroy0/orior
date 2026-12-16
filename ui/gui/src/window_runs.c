@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks and the print.
-// Also the line history, the workspace's folders, the clone of a repository, the trust and the jobs.
+// window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
+// the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
+// jobs.
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
@@ -1439,6 +1441,56 @@ int window_print_run(const GuiWindowCtx *args)
         .text =
             printed ? whole : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.print-failed")),
         .failed = !printed});
+    return 1;
+}
+
+// Export as PDF for the displayed TeX file. Its PDF goes beside it, with .pdf in place of the file's ending, and a
+// notice tells where the PDF went or why it failed. 1 where `name` is the command
+int window_export_run(const GuiWindowCtx *args)
+{
+    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "export-as-pdf"))
+    {
+        return 0;
+    }
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
+                                     .value_out = path, .row_out = &row))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
+        return 1;
+    }
+    // the file's ending starts at the last dot after the last slash, and a name with no dot keeps all of it
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '/'});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '.'});
+    const size_t stem = ((dot != NULL) && ((slash == NULL) || (dot > slash)))
+                            ? (size_t)(dot - path)
+                            : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
+    char whole[CLI_PATH_MAX_LEN];
+    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
+    mmgr_line_put(&pdf, (cli_command_line_root() != NULL) ? cli_command_line_root() : "");
+    mmgr_line_ch(&pdf, '/');
+    (void)mmgr_line_put_n(&pdf, path, stem);
+    mmgr_line_put(&pdf, ".pdf");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int written = 0;
+    if (mmgr_line_finish(&pdf) == 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-write",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
+    }
+    else
+    {
+        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .title = path,
+                             .err_msg = &err_msg);
+    }
+    (void)mmgr_line_finish(&err_msg);
+    cli_notice_post(&(CliNoticesCfg){.text = written ? whole : why, .failed = !written});
     return 1;
 }
 

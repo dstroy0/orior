@@ -3,10 +3,16 @@
 // dicom_write_check.c: the bridge from a crystal to its DICOM parent, byte for byte. Each case writes a series as a
 // zip of its own, its slices stored and in an order that their positions sort differently. The DICOM read gives the
 // pixels and the side bytes, as an ingest takes them. dicom_member_write then writes every member again from them.
-// Each must equal the member that went in, its bytes and its CRC-32. A pixel changed by one must not pass as the member.
+// Each must equal the member that went in, its bytes and its CRC-32. A pixel changed by one must not pass as the
+// member.
 //
 // One case is an unsigned 16-bit series. Two hold signed fields, at bit 0 and at the top of the word. In one more, the
 // read keeps each member whole for its high bits. Two are 8-bit series with a padded pixel value.
+//
+// Four series hold each slice as a lossless JPEG frame (PS3.5 A.4.3), which a small encoder here writes (ITU-T T.81
+// Annex H). Its one Huffman table gives each difference category a code of 5 bits. The frames lie in 1 to 3 fragments
+// after an offset table. One frame holds 8-bit samples in 16-bit words. One holds signed words, coded at 16 bits. One
+// pixel data element states its length in place of the sequence delimiter of A.4.
 //
 //     utils/test/includes/formats/dicom/dicom_write_check.sh
 #include "../../../../../includes/codecs/zip/zip.h"
@@ -31,12 +37,19 @@ typedef struct
     unsigned int representation;
     // 1 where the high bits above a signed field are not its sign: the read keeps such a member whole
     unsigned int foreign_high;
+    // the lossless JPEG frame of an encapsulated series: its sample precision, 0 for a native series, and its
+    // fragments. `stated` gives the pixel data element a length in place of the undefined one
+    unsigned int precision;
+    unsigned int fragments;
+    unsigned int stated;
 } CheckSeries;
 
 static const CheckSeries s_series[] = {
-    {"unsigned16", 16u, 16u, 15u, 0u, 0u}, {"signed16low", 16u, 12u, 11u, 1u, 0u},
-    {"signed16raised", 16u, 12u, 15u, 1u, 0u}, {"signed16whole", 16u, 12u, 11u, 1u, 1u},
-    {"unsigned8", 8u, 8u, 7u, 0u, 0u}, {"signed8", 8u, 6u, 6u, 1u, 0u}};
+    {"unsigned16", 16u, 16u, 15u, 0u, 0u, 0u, 0u, 0u},     {"signed16low", 16u, 12u, 11u, 1u, 0u, 0u, 0u, 0u},
+    {"signed16raised", 16u, 12u, 15u, 1u, 0u, 0u, 0u, 0u}, {"signed16whole", 16u, 12u, 11u, 1u, 1u, 0u, 0u, 0u},
+    {"unsigned8", 8u, 8u, 7u, 0u, 0u, 0u, 0u, 0u},         {"signed8", 8u, 6u, 6u, 1u, 0u, 0u, 0u, 0u},
+    {"ljpeg12", 16u, 12u, 11u, 0u, 0u, 12u, 1u, 0u},       {"ljpegsigned", 16u, 12u, 11u, 1u, 0u, 16u, 3u, 0u},
+    {"ljpeg8in16", 16u, 8u, 7u, 0u, 0u, 8u, 2u, 0u},       {"ljpeg8stated", 8u, 8u, 7u, 0u, 0u, 8u, 2u, 1u}};
 
 static unsigned char s_members[CHECK_SLICES][CHECK_MEMBER_BYTES];
 static unsigned long long s_member_bytes[CHECK_SLICES];
@@ -133,6 +146,135 @@ static unsigned long long check_stored(const CheckSeries *series, unsigned int s
     return (extended << low) & width_mask;
 }
 
+typedef struct
+{
+    unsigned char *out;
+    unsigned long long at;
+    unsigned int pending;
+    unsigned int pending_bits;
+} CheckBits;
+
+// F.1.2.3: a 0xFF of entropy-coded data takes a stuffed zero after it
+static void check_bits(CheckBits *bits, unsigned int value, unsigned int count)
+{
+    for (unsigned int taken = count; taken > 0u; taken -= 1u)
+    {
+        bits->pending = (bits->pending << 1u) | ((value >> (taken - 1u)) & 1u);
+        bits->pending_bits += 1u;
+        if (bits->pending_bits == 8u)
+        {
+            bits->out[bits->at] = (unsigned char)bits->pending;
+            bits->at += 1ULL;
+            if (bits->pending == 0xFFu)
+            {
+                bits->out[bits->at] = 0u;
+                bits->at += 1ULL;
+            }
+            bits->pending = 0u;
+            bits->pending_bits = 0u;
+        }
+    }
+}
+
+static void check_bytes(CheckBits *bits, const unsigned char *bytes, unsigned int count)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bits->out + bits->at, .src = bytes, .bytes = count);
+    bits->at += count;
+}
+
+// The slice's stored words as one lossless JPEG frame (T.81 Annex H). It holds SOI, DHT, SOF3 and SOS with
+// predictor 1, then the differences, 1-bits to the byte (B.1.1.5) and EOI. A 0 after EOI pads the stream to even, as a
+// fragment's value must be. Returns its bytes
+static unsigned long long check_frame(const CheckSeries *series, unsigned int slice, unsigned char *out)
+{
+    CheckBits bits = {out, 0ULL, 0u, 0u};
+    static const unsigned char start[2] = {0xFFu, 0xD8u};
+    check_bytes(&bits, start, 2u);
+    unsigned char table[4u + 1u + 16u + 17u] = {0xFFu, 0xC4u, 0u, 2u + 1u + 16u + 17u, 0u};
+    table[4u + 1u + 4u] = 17u;
+    for (unsigned int category = 0u; category <= 16u; category += 1u)
+    {
+        table[4u + 1u + 16u + category] = (unsigned char)category;
+    }
+    check_bytes(&bits, table, sizeof(table));
+    const unsigned char frame[4u + 6u + 3u] = {
+        0xFFu, 0xC3u, 0u, 11u, (unsigned char)series->precision, 0u, CHECK_ROWS, 0u, CHECK_COLUMNS, 1u, 1u, 0x11u, 0u};
+    check_bytes(&bits, frame, sizeof(frame));
+    static const unsigned char scan[4u + 1u + 2u + 3u] = {0xFFu, 0xDAu, 0u, 8u, 1u, 1u, 0u, 1u, 0u, 0u};
+    check_bytes(&bits, scan, sizeof(scan));
+    long previous = 1L << (series->precision - 1u);
+    for (unsigned int index = 0u; index < (CHECK_ROWS * CHECK_COLUMNS); index += 1u)
+    {
+        const long word = (long)check_stored(series, slice, index);
+        // the first sample of a later line predicts from above; every other sample of predictor 1 from the left
+        const long predicted =
+            ((index % CHECK_COLUMNS) == 0u)
+                ? ((index == 0u) ? previous : (long)check_stored(series, slice, index - CHECK_COLUMNS))
+                : previous;
+        long difference = (word - predicted) & 0xFFFFL;
+        difference = (difference >= 32768L) ? (difference - 65536L) : difference;
+        const unsigned long magnitude = (unsigned long)((difference < 0L) ? -difference : difference);
+        unsigned int category = 0u;
+        while ((magnitude >> category) != 0UL)
+        {
+            category += 1u;
+        }
+        check_bits(&bits, category, 5u);
+        if ((category != 0u) && (category != 16u))
+        {
+            const long written = (difference < 0L) ? (difference + (1L << category) - 1L) : difference;
+            check_bits(&bits, (unsigned int)written, category);
+        }
+        previous = word;
+    }
+    while (bits.pending_bits != 0u)
+    {
+        check_bits(&bits, 1u, 1u);
+    }
+    static const unsigned char end[2] = {0xFFu, 0xD9u};
+    check_bytes(&bits, end, 2u);
+    if ((bits.at & 1ULL) != 0ULL)
+    {
+        static const unsigned char pad[1] = {0u};
+        check_bytes(&bits, pad, 1u);
+    }
+    return bits.at;
+}
+
+// The pixel data element of an encapsulated slice (PS3.5 A.4). An offset table of one offset follows its header.
+// Then come the frame in the series' fragments, each of an even length, and the sequence delimiter. Returns its bytes
+static unsigned long long check_encapsulated(const CheckSeries *series, unsigned int slice, unsigned char *at)
+{
+    unsigned char stream[CHECK_MEMBER_BYTES / 2u];
+    const unsigned long long stream_bytes = check_frame(series, slice, stream);
+    put_word(at, 0x7FE0u, 2u);
+    put_word(at + 2u, 0x0010u, 2u);
+    at[4] = 'O';
+    at[5] = 'B';
+    put_word(at + 6u, 0ULL, 2u);
+    unsigned long long put = 12ULL;
+    put_word(at + put, 0xE000FFFEULL, 4u);
+    put_word(at + put + 4u, 4ULL, 4u);
+    put_word(at + put + 8u, 0ULL, 4u);
+    put += 12ULL;
+    unsigned long long taken = 0ULL;
+    for (unsigned int fragment = 0u; fragment < series->fragments; fragment += 1u)
+    {
+        const unsigned long long share = ((stream_bytes / series->fragments) & ~1ULL);
+        const unsigned long long length = ((fragment + 1u) == series->fragments) ? (stream_bytes - taken) : share;
+        put_word(at + put, 0xE000FFFEULL, 4u);
+        put_word(at + put + 4u, length, 4u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + put + 8u, .src = stream + taken, .bytes = (size_t)length);
+        put += 8ULL + length;
+        taken += length;
+    }
+    put_word(at + put, 0xE0DDFFFEULL, 4u);
+    put_word(at + put + 4u, 0ULL, 4u);
+    put += 8ULL;
+    put_word(at + 8u, (series->stated != 0u) ? (put - 12ULL) : 0xFFFFFFFFULL, 4u);
+    return put;
+}
+
 // slice `slice` of the series written as one DICOM file into s_members, its position 6 units a slice from the last
 static void check_member(const CheckSeries *series, unsigned int slice)
 {
@@ -140,7 +282,10 @@ static void check_member(const CheckSeries *series, unsigned int slice)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .bytes = CHECK_MEMBER_BYTES, .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + 128u, .src = "DICM", .bytes = 4u);
     unsigned long long at = 132ULL;
-    at += put_text(bytes + at, 0x0002u, 0x0010u, "UI", "1.2.840.10008.1.2.1", 0u);
+    const char *const syntax = (series->precision == 0u)   ? "1.2.840.10008.1.2.1"
+                               : (series->fragments == 1u) ? "1.2.840.10008.1.2.4.57"
+                                                           : "1.2.840.10008.1.2.4.70";
+    at += put_text(bytes + at, 0x0002u, 0x0010u, "UI", syntax, 0u);
     char text[64];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, "1.2.3.");
@@ -158,6 +303,10 @@ static void check_member(const CheckSeries *series, unsigned int slice)
     at += put_text(bytes + at, 0x0020u, 0x0032u, "DS", text, ' ');
     at += put_text(bytes + at, 0x0020u, 0x0037u, "DS", "1\\0\\0\\0\\1\\0", ' ');
     at += put_us(bytes + at, 0x0002u, 1u);
+    if (series->precision != 0u)
+    {
+        at += put_text(bytes + at, 0x0028u, 0x0008u, "IS", "1", ' ');
+    }
     at += put_us(bytes + at, 0x0010u, CHECK_ROWS);
     at += put_us(bytes + at, 0x0011u, CHECK_COLUMNS);
     at += put_us(bytes + at, 0x0100u, series->bits_allocated);
@@ -170,7 +319,9 @@ static void check_member(const CheckSeries *series, unsigned int slice)
     {
         put_word(pixels + (index * element_bytes), check_stored(series, slice, index), element_bytes);
     }
-    at += put_element(bytes + at, 0x7FE0u, 0x0010u, "OW", pixels, CHECK_ROWS * CHECK_COLUMNS * element_bytes, 0u);
+    at += (series->precision != 0u)
+              ? check_encapsulated(series, slice, bytes + at)
+              : put_element(bytes + at, 0x7FE0u, 0x0010u, "OW", pixels, CHECK_ROWS * CHECK_COLUMNS * element_bytes, 0u);
     // the data set's trailing padding: bytes after the pixels, which the side bytes must keep
     const unsigned char trailing[4] = {0x5Au, 0xA5u, 0x00u, 0xFFu};
     at += put_element(bytes + at, 0xFFFCu, 0xFFFCu, "OB", trailing, 4ULL, 0u);
@@ -306,8 +457,8 @@ static void check_series(const CheckSeries *series, const char *folder)
     const EngineDescribeRequest describe = {path, series->name, &tools, &extent, &error};
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const EngineArrayRead read = {path,          series->name, &tools, &extent, 0ULL, 1ULL,
-                                  s_pixels,      sizeof(s_pixels), &side, &error};
+    const EngineArrayRead read = {path, series->name, &tools,           &extent, 0ULL,
+                                  1ULL, s_pixels,     sizeof(s_pixels), &side,   &error};
     const long long pixel_total = (dicom_describe(&describe) == 0L) ? dicom_read(&read) : -1LL;
     check_line(series->name, "the series reads with its side bytes",
                (pixel_total > 0LL) && (side.leaves == CHECK_SLICES));
@@ -318,6 +469,7 @@ static void check_series(const CheckSeries *series, const char *folder)
     const unsigned long long slice_bytes = (unsigned long long)pixel_total / CHECK_SLICES;
     unsigned int same = 0u;
     unsigned int kept_whole = 0u;
+    unsigned int framed = 0u;
     for (unsigned long long leaf = 0ULL; leaf < side.leaves; leaf += 1ULL)
     {
         const char *const name = side.names + side.name_start[leaf];
@@ -330,21 +482,26 @@ static void check_series(const CheckSeries *series, const char *folder)
                  (zip_crc32(s_rebuilt, (unsigned long long)written) == side.member_crc[leaf]))
                     ? 1u
                     : 0u;
-        kept_whole += (side.pixel_stored[leaf] != 0ULL) ? 1u : 0u;
+        // 1 keeps the member whole, and 2 keeps the recipe of its frame (dicom_internal.h)
+        kept_whole += (side.pixel_stored[leaf] == 1ULL) ? 1u : 0u;
+        framed += (side.pixel_stored[leaf] == 2ULL) ? 1u : 0u;
     }
     check_line(series->name, "every member comes back byte for byte with its CRC-32", same == CHECK_SLICES);
+    check_line(series->name,
+               (series->precision != 0u) ? "the read keeps every frame's recipe" : "the read keeps no frame's recipe",
+               framed == ((series->precision != 0u) ? CHECK_SLICES : 0u));
     check_line(series->name,
                (series->foreign_high != 0u) ? "the read keeps every member whole" : "the read keeps no member whole",
                kept_whole == ((series->foreign_high != 0u) ? CHECK_SLICES : 0u));
     // a pixel one off must not come back as its member, unless the member is kept whole and takes no pixels
     s_pixels[0] ^= 0x01u;
-    const long long changed = dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, sizeof(s_rebuilt),
-                                                 &error);
+    const long long changed =
+        dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, sizeof(s_rebuilt), &error);
     s_pixels[0] ^= 0x01u;
-    const int caught = (changed < 0LL) ||
-                       (zip_crc32(s_rebuilt, (unsigned long long)changed) != side.member_crc[0]);
-    check_line(series->name, (series->foreign_high != 0u) ? "a changed pixel leaves a whole member as it was"
-                                                          : "a changed pixel does not pass as the member",
+    const int caught = (changed < 0LL) || (zip_crc32(s_rebuilt, (unsigned long long)changed) != side.member_crc[0]);
+    check_line(series->name,
+               (series->foreign_high != 0u) ? "a changed pixel leaves a whole member as it was"
+                                            : "a changed pixel does not pass as the member",
                (series->foreign_high != 0u) ? !caught : caught);
     check_side_released(&side);
 }

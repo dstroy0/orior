@@ -17,6 +17,7 @@ extern void test_tower_split_and_subband_place_each_subband_of_a_floor(void);
 extern void test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back(void);
 extern void test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3(void);
 extern void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void);
+extern void test_tower_host_scratch_ints_gives_two_lines_times_the_block_of_each_axis(void);
 
 
 /*=======Mock Management=====*/
@@ -104,6 +105,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_tower_host_scratch_ints_gives_two_lines_times_the_block_of_each_axis");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -113,12 +116,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_tower_floors_halves_each_extent_until_each_is_one, "test_tower_floors_halves_each_extent_until_each_is_one", 35);
   run_test(test_tower_host_lift_gives_the_5_3_of_a_line_worked_by_hand, "test_tower_host_lift_gives_the_5_3_of_a_line_worked_by_hand", 55);
   run_test(test_tower_host_lower_gives_back_each_lattice_that_the_lift_took, "test_tower_host_lower_gives_back_each_lattice_that_the_lift_took", 72);
-  run_test(test_tower_host_lift_refuses_a_coefficient_past_the_limit, "test_tower_host_lift_refuses_a_coefficient_past_the_limit", 94);
-  run_test(test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign, "test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign", 103);
-  run_test(test_tower_split_and_subband_place_each_subband_of_a_floor, "test_tower_split_and_subband_place_each_subband_of_a_floor", 115);
-  run_test(test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back, "test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back", 139);
-  run_test(test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3, "test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3", 165);
-  run_test(test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted, "test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted", 189);
+  run_test(test_tower_host_lift_refuses_a_coefficient_past_the_limit, "test_tower_host_lift_refuses_a_coefficient_past_the_limit", 95);
+  run_test(test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign, "test_tower_floor_shift_rounds_toward_minus_infinity_on_either_sign", 104);
+  run_test(test_tower_split_and_subband_place_each_subband_of_a_floor, "test_tower_split_and_subband_place_each_subband_of_a_floor", 116);
+  run_test(test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back, "test_tower_host_lift_by_caps_the_floors_and_the_lattice_reads_back", 140);
+  run_test(test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3, "test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3", 166);
+  run_test(test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted, "test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted", 190);
+  run_test(test_tower_host_scratch_ints_gives_two_lines_times_the_block_of_each_axis, "test_tower_host_scratch_ints_gives_two_lines_times_the_block_of_each_axis", 220);
 
   return UNITY_END();
 }

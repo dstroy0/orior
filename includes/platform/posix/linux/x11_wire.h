@@ -162,10 +162,10 @@ typedef struct
     X11Id visual_32;
 } X11Screen;
 
-// One event, decoded. `code` has the top bit taken off. The fields that the code of the event does not carry are 0.
-// `time` is the time of the server in milliseconds, for a key, a button and the pointer.
-// `record` points at the whole record of the event, `record_length` bytes. For a generic event, `body` points at the
-// bytes after the first 32 of the record, `body_length` of them [BORROWS: valid until the next call on the connection]
+// One event, decoded. `code` has the top bit taken off, and `time` is the server's time of an input event, in
+// milliseconds. The fields that the code of the event does not carry are 0. `record` points at the whole record of the
+// event, `record_length` bytes. For a generic event, `body` points at the bytes after the first 32 of the record,
+// `body_length` of them [BORROWS: valid until the next call on the connection]
 typedef struct
 {
     unsigned int code;

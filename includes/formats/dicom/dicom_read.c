@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dicom_read.c: the cache, the description and the read of a series
+#include "../../codecs/ljpeg/ljpeg.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dicom_internal.h"
@@ -183,6 +184,105 @@ static unsigned long long dicom_sign_extend(const DicomSlice *slice, unsigned ch
     return extended_any;
 }
 
+// LEB128, as the recipe writes its numbers: seven bits to a byte, low first, the top bit set on each byte but the last.
+// Returns the bytes; `out` NULL counts them only
+static unsigned long long dicom_number_put(unsigned char *out, unsigned long long value)
+{
+    unsigned long long bytes = 0ULL;
+    do
+    {
+        const unsigned long long low = value & 0x7FULL;
+        value >>= 7u;
+        if (out != NULL)
+        {
+            // seven bits and the flag of more fit one byte
+            out[bytes] = (unsigned char)(low | ((value != 0ULL) ? 0x80ULL : 0ULL));
+        }
+        bytes += 1ULL;
+    } while (value != 0ULL);
+    return bytes;
+}
+
+// The part of an encapsulated member's side bytes that stands for its fragments. The rebuild (dicom_write.c) reads it
+// back. It holds its own length, then the bytes of a sample in the stream, the count of fragments and each one's
+// length, then the recipe. Returns its bytes; `out` NULL counts them only
+static unsigned long long dicom_frame_part(const DicomSlice *slice, unsigned char *out)
+{
+    unsigned long long fragments = 0ULL;
+    unsigned long long lengths = 0ULL;
+    for (unsigned long long at = slice->stream_at; at < slice->stream_end;)
+    {
+        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        fragments += 1ULL;
+        lengths += dicom_number_put(NULL, length);
+        at += length + 8ULL;
+    }
+    const unsigned long long body = 1ULL + dicom_number_put(NULL, fragments) + lengths + slice->recipe_bytes;
+    if (out == NULL)
+    {
+        return dicom_number_put(NULL, body) + body;
+    }
+    unsigned long long put = dicom_number_put(out, body);
+    // a sample of the stream takes 1 or 2 bytes
+    out[put] = (unsigned char)slice->stream_sample_bytes;
+    put += 1ULL;
+    put += dicom_number_put(out + put, fragments);
+    for (unsigned long long at = slice->stream_at; at < slice->stream_end;)
+    {
+        const unsigned long long length = dicom_little(slice->member + at - 4ULL, 4u);
+        put += dicom_number_put(out + put, length);
+        at += length + 8ULL;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + put, .src = slice->recipe, .bytes = (size_t)slice->recipe_bytes);
+    return put + slice->recipe_bytes;
+}
+
+// The frame of an encapsulated member decoded into `pixels`, and its recipe kept. A stream of samples of 8 bits or
+// fewer gives one byte each. A slice of 16-bit words takes each such byte as the low byte of its word
+static int dicom_frame_decoded(DicomSlice *slice, unsigned char *pixels, EngineError *error)
+{
+    const unsigned long long slice_bytes = slice->pixel_bytes;
+    const unsigned int word_bytes = slice->bits_allocated / 8u;
+    unsigned char *const stream =
+        (unsigned char *)platform_cell_taken((size_t)slice->stream_bytes + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const narrow =
+        (unsigned char *)platform_cell_taken((size_t)slice_bytes + 1u, platform_place_g_program_owner, 0);
+    // a recipe holds the stream's bytes outside its segments, and its exceptions. Twice the stream and a page give
+    // the record room for any stream of a frame
+    const unsigned long long recipe_capacity = (2ULL * slice->stream_bytes) + 4096ULL;
+    slice->recipe = (unsigned char *)platform_cell_taken((size_t)recipe_capacity, platform_place_g_program_owner, 0);
+    int ok = DICOM_CHECK((stream != NULL) && (narrow != NULL) && (slice->recipe != NULL), slice, error,
+                         ENGINE_ERROR_RESOURCE);
+    if (ok)
+    {
+        dicom_fragments_joined(slice, stream);
+    }
+    const EngineBytesRequest decode = {stream, slice->stream_bytes, narrow, slice_bytes};
+    const LjpegRules rules = {0u};
+    const char *reason = NULL;
+    const long long decoded = ok ? ljpeg_decode_rules(&decode, &rules, &reason) : ENGINE_BYTES_ERROR;
+    const unsigned long long samples = (unsigned long long)slice->rows * slice->columns * slice->samples;
+    slice->stream_sample_bytes = (decoded == (long long)samples) ? 1u : 2u;
+    ok = ok && DICOM_CHECK((decoded == (long long)(samples * slice->stream_sample_bytes)) &&
+                               (slice->stream_sample_bytes <= word_bytes),
+                           slice->member + slice->stream_at, error, ENGINE_ERROR_REQUEST);
+    const EngineBytesRequest record = {stream, slice->stream_bytes, slice->recipe, recipe_capacity};
+    const long long recipe = ok ? ljpeg_record(&record, narrow, (unsigned long long)decoded, &rules, &reason) : -1LL;
+    ok = ok && DICOM_CHECK(recipe >= 0LL, slice->member + slice->stream_at, error, ENGINE_ERROR_LOGIC);
+    slice->recipe_bytes = ok ? (unsigned long long)recipe : 0ULL;
+    for (unsigned long long sample = 0ULL; ok && (sample < samples); sample += 1ULL)
+    {
+        for (unsigned int place = 0u; place < word_bytes; place += 1u)
+        {
+            pixels[(sample * word_bytes) + place] =
+                (place < slice->stream_sample_bytes) ? narrow[(sample * slice->stream_sample_bytes) + place] : 0u;
+        }
+    }
+    platform_cell_released(stream, platform_place_g_program_owner);
+    platform_cell_released(narrow, platform_place_g_program_owner);
+    return ok;
+}
+
 static void dicom_side_release(EngineSideBytes *side)
 {
     platform_cell_released(side->pixel_at, platform_place_g_program_owner);
@@ -204,7 +304,10 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
     for (unsigned long long at = 0ULL; at < resident->count; at += 1ULL)
     {
         const DicomSlice *const slice = &resident->slices[at];
-        byte_total += slice->member_bytes - ((slice->pixel_stored != 0ULL) ? 0ULL : slice->pixel_bytes);
+        byte_total +=
+            (slice->pixel_stored == DICOM_STORED_LJPEG)
+                ? ((slice->member_bytes - (slice->stream_end - slice->stream_at)) + dicom_frame_part(slice, NULL))
+                : (slice->member_bytes - ((slice->pixel_stored != 0ULL) ? 0ULL : slice->pixel_bytes));
         named += slice->name_length;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
@@ -235,14 +338,19 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
     for (unsigned long long place = 0ULL; place < resident->count; place += 1ULL)
     {
         const DicomSlice *const slice = &resident->slices[resident->order[place]];
-        const unsigned long long after =
-            (slice->pixel_stored != 0ULL) ? slice->pixel_at : (slice->pixel_at + slice->pixel_bytes);
-        side->pixel_at[place] = slice->pixel_at;
+        // an encapsulated member keeps its bytes up to its first fragment's value, its frame's part, and its bytes
+        // after its last fragment
+        const int framed = slice->pixel_stored == DICOM_STORED_LJPEG;
+        const unsigned long long split = framed ? slice->stream_at : slice->pixel_at;
+        const unsigned long long after = framed                          ? slice->stream_end
+                                         : (slice->pixel_stored != 0ULL) ? slice->pixel_at
+                                                                         : (slice->pixel_at + slice->pixel_bytes);
+        side->pixel_at[place] = split;
         side->pixel_stored[place] = slice->pixel_stored;
         side->byte_start[place] = byte_at;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member,
-                   .bytes = (size_t)slice->pixel_at);
-        byte_at += slice->pixel_at;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member, .bytes = (size_t)split);
+        byte_at += split;
+        byte_at += framed ? dicom_frame_part(slice, side->bytes + byte_at) : 0ULL;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + byte_at, .src = slice->member + after,
                    .bytes = (size_t)(slice->member_bytes - after));
         byte_at += slice->member_bytes - after;
@@ -292,12 +400,32 @@ long long dicom_read(const EngineArrayRead *request)
     {
         DicomSlice *const slice = &resident->slices[resident->order[place]];
         unsigned char *const pixels = request->out + (place * slice_bytes);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = slice->member + slice->pixel_at,
-                   .bytes = (size_t)slice_bytes);
+        if (slice->encapsulated != 0u)
+        {
+            if (!dicom_frame_decoded(slice, pixels, error))
+            {
+                dicom_resident_release();
+                return -1LL;
+            }
+        }
+        else
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = slice->member + slice->pixel_at,
+                       .bytes = (size_t)slice_bytes);
+        }
         if (slice->pixel_representation != 0u)
         {
             slice->pixel_stored = dicom_sign_extend(slice, pixels);
         }
+        // the rebuild undoes the sign extension of a frame's words before it codes them again. Thus the undo must
+        // give back each word as the decoder gave it
+        if ((slice->encapsulated != 0u) &&
+            !DICOM_CHECK(slice->pixel_stored == DICOM_STORED_PIXELS, slice, error, ENGINE_ERROR_REQUEST))
+        {
+            dicom_resident_release();
+            return -1LL;
+        }
+        slice->pixel_stored = (slice->encapsulated != 0u) ? DICOM_STORED_LJPEG : slice->pixel_stored;
     }
     const int sided = (request->side == NULL) || dicom_side_fill(request->side, error);
     dicom_resident_release();

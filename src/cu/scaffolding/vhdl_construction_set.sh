@@ -35,14 +35,14 @@ BINARY="$OUT/vhdl_construction_set"
 rm -f "$BINARY"
 OBJECTS=()
 for source in "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" \
-              "$CYCLE/cycle.c"; do
+              "$CYCLE/cycle.c" "$KREP"/krep_{io,sections}.c; do
     object="$OUT/$(basename "$source" .c)_kcs.o"
     rm -f "$object"
     cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" -c "$source" -o "$object"
     [ -f "$object" ] || { echo "  build failed: $(basename "$source") did not compile"; exit 1; }
     OBJECTS+=("$object")
 done
-for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$KREP_CU"/krep_{io,sections}.cu \
+for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu \
               "$TEST/vhdl_target.cu" "$TEST/yosys_script.cu" "$TEST/vhdl_construction_set.cpp"; do
     object="$OUT/$(basename "$source")_kcs.o"
     rm -f "$object"

@@ -230,7 +230,7 @@ def cmd_keys(a):
     if not found:
         return 1
     process_id, handle, _ = found
-    if not win.keys_sent(handle, a.names):
+    if not win.keys_sent(handle, a.names, a.repeats):
         print("window %d could not be brought to the front; nothing sent" % process_id)
         return 1
     print("window %d sent %d keys" % (process_id, len(a.names)))
@@ -1683,6 +1683,7 @@ def register(sub):
     p = window.add_parser("keys", help="keys pressed in the window as the keyboard presses them, each named as the editor names a key")
     p.add_argument("names", nargs="+",
                    help="the keys in order: Right, Mod+Shift+Z, Alt+F4, Numpad7, 0x5B, or one character; window keymap lists them")
+    p.add_argument("--repeats", type=int, default=0, help="the times the system repeats each key while it is held down, before it goes up")
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.add_argument("--title", default="", help="another window of the process by its title, as Preferences")
     p.set_defaults(fn=cmd_keys)

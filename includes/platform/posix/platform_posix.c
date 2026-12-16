@@ -366,6 +366,29 @@ int platform_file_written(const char *path, const void *data, unsigned long long
     return platform_file_put(path, data, count, 1);
 }
 
+int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count)
+{
+    const int file = kernel_open(path, KERNEL_O_WRONLY, 0u);
+    if (file < 0)
+    {
+        return 0;
+    }
+    // Explicit cast reads the source as its bytes
+    const char *const from = (const char *)data;
+    unsigned long long put = 0ULL;
+    int ok = 1;
+    while (ok && (put < count))
+    {
+        // a write's count and its place are what the system's types represent
+        const kernel_ssize wrote = kernel_pwrite(file, from + put, (size_t)(count - put), (kernel_offset)(at + put));
+        ok = wrote > 0;
+        // a write that put bytes answers a positive count
+        put += ok ? (unsigned long long)wrote : 0ULL;
+    }
+    ok = (kernel_close(file) == 0) && ok;
+    return ok;
+}
+
 int platform_file_appended(const char *path, const void *data, unsigned long long count)
 {
     return platform_file_put(path, data, count, 0);

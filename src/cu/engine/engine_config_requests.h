@@ -123,6 +123,8 @@ extern "C"
         unsigned long long chunks;
         unsigned long long bits;
         unsigned long long lane_offset;
+        // the parent's members that the crystal's construction set rebuilds, 0 where it has none (kcr.h)
+        unsigned long long leaves;
         EngineParent parent;
         const unsigned long long *offsets;
         const unsigned int *stream;
@@ -229,9 +231,7 @@ extern "C"
         ENGINE_SEAL_STREAM = 1,
         ENGINE_SEAL_SIDE = 2,
         ENGINE_SEAL_MEMBERS = 3,
-        ENGINE_SEAL_SIDE_STORED = 4,
-        ENGINE_SEAL_SIDE_INFLATED = 5,
-        ENGINE_SEAL_ROOTS = 6
+        ENGINE_SEAL_ROOTS = 4
     } EngineSealRoot;
 
     typedef struct
@@ -377,13 +377,6 @@ extern "C"
         unsigned long long *pixel_stored;
         unsigned long long lane_offset;
     } EngineSideBytes;
-
-    typedef struct
-    {
-        EngineSideBytes side;
-        unsigned char *packed;
-        unsigned long long packed_bytes;
-    } EngineSideSection;
 
     typedef struct
     {

@@ -577,7 +577,7 @@ def _pressed(window, keycodes_and_bits, keycode, state_before):
     x.synced()
 
 
-def keys_sent(handle, names):
+def keys_sent(handle, names, repeats=0):
     """The keys `names` pressed in the window as the keyboard presses them. Each is a chord that the window names, as
     Mod+Shift+Z, F5 or Right. It can also be a Windows virtual key by its number, as 0x5B, or one character.
 
@@ -586,6 +586,8 @@ def keys_sent(handle, names):
     chord whose key no keyboard key holds.
 
     Each event goes to the window's own queue. The window needs no focus, and nothing reaches another window."""
+    if repeats:
+        raise SystemExit("the repeats of a key held down go to the window on Windows alone")
     _per, table, bits = _keyboard()
     for name in names:
         modifiers, keysym = _chord(name)

@@ -403,6 +403,8 @@ int kcr_plane_code(const KcrPlane *plane, int *values, KcrModel *model, KcrRange
             contexts.third = kcr_lengths_context(has_west ? residual_here[x - 1ULL] : 0,
                                                  has_north ? residual_above[x] : 0);
             contexts.sign = (3u * kcr_sign_of(predicted)) + kcr_sign_of(west);
+            // a plane has no floor above it
+            contexts.parent = 0u;
             // each sample before this one is inside the limit. Thus the prediction and the residual fit an int
             if ((range->role == KCR_ROLE_ENCODE) && !kcr_plane_inside((long long)values[at]))
             {

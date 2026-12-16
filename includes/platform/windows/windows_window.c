@@ -67,6 +67,8 @@ struct GuiSystem
     int closed;
     unsigned short high_surrogate;
     unsigned int mods;
+    // the modifier that went down with no other modifier down, and with no key or button since. 0 for none
+    unsigned int mods_alone;
     unsigned int frame_ms;
     SystemDevice device;
     int device_tried;
@@ -125,6 +127,7 @@ typedef struct
     GuiSystem *system;
     const GuiSystem *system_read;
     WPARAM key;
+    int repeated;
     int down;
     int repeat;
     char *name;
@@ -538,7 +541,21 @@ EMBED_INLINE int system_modifier_key(const SystemWindowsCtx *args)
     {
         return 0;
     }
+    // A modifier that comes down alone and goes up with no key or button between is a tap. A tap of the shift key
+    // goes to the window as the key `Shift`, as Shift Shift names two taps. A modifier that stays down repeats, and
+    // stays alone
+    if (args->down && ((args->system->mods & bit) == 0u))
+    {
+        args->system->mods_alone = (args->system->mods == 0u) ? bit : 0u;
+    }
+    const int tapped = !args->down && (args->system->mods_alone == GUI_MOD_SHIFT) && (bit == GUI_MOD_SHIFT);
+    args->system->mods_alone = args->down ? args->system->mods_alone : 0u;
     args->system->mods = args->down ? (args->system->mods | bit) : (args->system->mods & ~bit);
+    if (tapped)
+    {
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                   .input = GUI_KEY_INPUT("Shift"));
+    }
     return 1;
 }
 
@@ -585,7 +602,8 @@ EMBED_INLINE int system_key_by_name(const SystemWindowsCtx *args)
     return 0;
 }
 
-// a key press passed to the window, the modifier keys down written before its name
+// a key press passed to the window, the modifier keys down written before its name. `repeated` is 1 where the reader
+// holds the key down and the system sends it again
 EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
 {
     char own[32];
@@ -602,7 +620,8 @@ EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
     mmgr_line_put(&line, own);
     (void)mmgr_line_finish(&line);
     EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-               .input = GUI_KEY_INPUT(named));
+               // a repeat is 0 or 1
+               .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = named, .repeat = (unsigned int)args->repeated});
 }
 
 // A key pressed, `down` 1, or let go, `down` 0, given to the window by the bare name of the key. A modifier key goes
@@ -998,12 +1017,15 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_LBUTTONDOWN:
+        // a press of a button with the shift key down extends a selection, and the shift key is no tap
+        system->mods_alone = 0u;
         SetCapture(window);
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = GUI_DOWN_INPUT(GET_X_LPARAM(low), GET_Y_LPARAM(low),
                                            EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)));
         return 0;
     case WM_MBUTTONDOWN:
+        system->mods_alone = 0u;
         // the capture brings the middle button's release and the moves before it in from outside the window
         SetCapture(window);
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
@@ -1027,6 +1049,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONDOWN:
+        system->mods_alone = 0u;
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_DOWN,
                                         .x = GET_X_LPARAM(low),
@@ -1084,6 +1107,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                    .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
         return 0;
     case WM_KILLFOCUS:
+        system->mods_alone = 0u;
         system->mods = 0u;
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_BLUR});
@@ -1119,7 +1143,12 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                    .repeat = ((((unsigned long long)low) >> 30u) & 1ULL) != 0ULL);
         if (!EMBED_CALL(system_modifier_key, SystemWindowsCtx, .system = system, .key = pixel_width, .down = 1))
         {
-            EMBED_CALL(system_key_press, SystemWindowsCtx, .system = system, .key = pixel_width);
+            // a key that is no modifier ends the tap of a modifier
+            system->mods_alone = 0u;
+            // Bit 30 of the message is the key's state before it: 1 where the system repeats a key that stays down.
+            // Explicit cast reads the bits of the message as unsigned
+            EMBED_CALL(system_key_press, SystemWindowsCtx, .system = system, .key = pixel_width,
+                       .repeated = (((unsigned long long)low >> 30u) & 1ULL) != 0ULL);
         }
         return 0;
     case WM_KEYUP:
@@ -1131,6 +1160,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         EMBED_CALL(system_char_type, SystemWindowsCtx, .system = system, .unit = pixel_width);
         return 0;
     case WM_MOUSEWHEEL: {
+        // a turn of the wheel with the shift key down scrolls, and the shift key is no tap
+        system->mods_alone = 0u;
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // A notch is WHEEL_DELTA, positive away from the user, which scrolls up. A touchpad and a free wheel send
@@ -1144,6 +1175,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return 0;
     }
     case WM_MOUSEHWHEEL: {
+        system->mods_alone = 0u;
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // the sideways wheel, positive to the right; it turns no rows

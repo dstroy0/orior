@@ -958,16 +958,17 @@ void window_reader_bar_follow(const GuiWindowCtx *args)
 
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. It is off where
-// it needs a file's view on display and none is. It is off where it needs changes, the view on display has none, and
-// no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or merge view is
-// over the editor. Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where the bar
-// has it off. Start of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on. Else it
-// is off where the reader can never choose it
+// none is. It is off where it needs a file of SQL, of requests or of TeX on display and the file is not of it. It is
+// off where it needs a file's view on display and none is. It is off where it needs changes, the view on display has
+// none, and no diff view or merge view is over the editor. It is off where it needs a compare and no diff view or merge
+// view is over the editor. Play and Retain are off with no macro recorded. A step of the Debug pane's bar is off where
+// the bar has it off. Start of the Run menu is off with no job chosen, and its Stop with no displayed run that goes on.
+// Else it is off where the reader can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
     const int needs_language = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "sql") ||
+                               EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tex") ||
                                EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "http");
     const int needs_editor = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "editor") ||
                              EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tab");

@@ -87,6 +87,10 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 #define GUI_FRAME_PREVIEW_OFF 0
 #define GUI_FRAME_PREVIEW_BESIDE 1
 #define GUI_FRAME_PREVIEW_ALONE 2
+// The least width that the preview beside the text leaves to itself and to the editor, in the pixels of the page. Then
+// how far either side of the preview's left edge its grip reaches
+#define GUI_PREVIEW_MIN 160
+#define GUI_PREVIEW_GRIP 3
 
 // The editor's split: none, two halves side by side, or two halves one over the other. Then the gap between the
 // halves in the pixels of the page
@@ -195,8 +199,9 @@ typedef struct
 //     there.
 //   - the shown share of the panel, its opacity at those parts.
 //   - the mode of the preview, one of GUI_FRAME_PREVIEW_*, with its rectangle. It has none while it is off.
-//   - beside the text, the preview has the right half of the editor. Alone, it has the whole rectangle of the editor,
-//     and the editor keeps no width under it.
+//   - beside the text, the preview has its share of the editor's width at the right, in thousandths, 0 for half. Each
+//     side keeps GUI_PREVIEW_MIN. Alone, it has the whole rectangle of the editor, and the editor keeps no width under
+//     it.
 //   - the split of the editor, one of GUI_FRAME_SPLIT_*, and whether the editor takes the second half, with the
 //     rectangle of the other half. The other half has none while the split is off.
 //   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
@@ -216,8 +221,8 @@ typedef struct
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
 //     number of pixels of the side_menu left of the row. The window sets it, and the layout does not change it.
 //   - whether the tabs go down the side, View's Tabs Down the Side. The tabs are then a column left of the editor, in
-//     place of the row above it. `tabs` and `tabs_row` are the column, and `tabs_left` counts the pixels of the column's
-//     tabs above it. The column narrows to the tabs' marks while the editor splits.
+//     place of the row above it. `tabs` and `tabs_row` are the column, and `tabs_left` counts the pixels of the
+//     column's tabs above it. The column narrows to the tabs' marks while the editor splits.
 typedef struct
 {
     unsigned int width;
@@ -226,6 +231,7 @@ typedef struct
     int side_displayed;
     int terminal_height;
     int preview_mode;
+    int preview_share;
     GuiRect preview;
     int split_mode;
     int split_second;

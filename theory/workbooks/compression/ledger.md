@@ -497,4 +497,421 @@ One arithmetic stream codes each slice to that count. The decode puts each value
 | what | samples | result | settles |
 |---|---|---|---|
 | F3 against F2 | the 557 slices | 12,767,798 bytes under the code of F2, smaller on each of the 15 series. C0 falls by 182,328,694 bits, and the counts and the heads rise by 80,358,954 | measured: kcr's contexts take bits that the levels alone do not take |
-| kcr against F3 | the 557 slices | 7,832,694 bytes under the code of F3, smaller on each of the 15 series; 661 s on the Pi for the three codes and the read of the zip | measured: F3 over whole values bounds no coder of kcr's kind. Not measured yet: kcr codes a value as its bit length and its low bits, and near values share counts. It also mixes three models. A bound over kcr's tokens is the next count |
+| kcr against F3 | the 557 slices | 7,832,694 bytes under the code of F3, smaller on each of the 15 series; 661 s on the Pi for the three codes and the read of the zip | refuted: the claim that F3 over whole values bounds no coder of kcr's kind. It is one measurement on 15 series, and no proof holds it. On these series kcr came in under the code of F3, and that says nothing of other data |
+
+## 2026-12-14
+
+## kcr's speed, its output the same bit for bit
+
+Each change must make kcr faster and leave its output the same bit for bit. The bench, bench_kcr, runs on HeLa sequence 01, 92 frames of 1100 × 700, on the Pi. It encodes with the tower and its mixed model, then with the first model alone, and decodes each. The byte counts stay 45,650,810 and 45,833,677, and cmp finds each output equal to the one before. Each frame decodes back exactly.
+
+A driver links the same sources with libc. Thus perf can see kcr's own functions. It lifts each frame with the tower, codes it with kcr_context_code, decodes it, and compares each value. It writes its bytes, and cmp compares them with the bytes of the commit before. It runs 20 frames of HeLa sequence 01, 10 frames of bp2 at 1920 × 1080 and 33 frames of at at 640 × 360. The decode times below are the driver's sums.
+
+The driver broke a rule of orior. No program of orior links the C library, and a tool that measures obeys that rule too. The driver no longer exists. Its numbers below stay as the driver took them, and no program of orior took them again. The verdicts that rest on the driver alone rest on a tool outside the rule. The times of bench_kcr on 92 frames, and its byte counts, come from a program of the platform with no C library.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| each probability in 16, 16 and 8 bits, not 3 words of 32 (d5e900bcf) | HeLa, 92 frames | the mixed model encodes in 19.20 s against 20.14 s and decodes in 19.99 s against 20.82 s; the first model alone, 10.52 s against 10.81 s and 10.97 s against 11.37 s | measured, kept: each estimate stays from 1 to 65535, and the count stops at 128 |
+| the mixer's four inputs in registers (08ce556fa) | HeLa, 92 frames | the mixed model encodes in 17.97 s against 19.20 s and decodes in 18.66 s against 19.99 s | measured, kept: the compiler stored the inputs as four words and read them back as one vector, and the core cannot forward that |
+| each model's row of steps taken once a value, and the helpers of one decision inlined (c18b2094d) | HeLa, 92 frames; the driver on all three | the mixed model encodes in 15.84 s against 17.97 s and decodes in 16.37 s against 18.66 s; the first model alone, 9.17 s against 10.65 s and 9.40 s against 11.05 s | measured, kept: the full index of each table at each step took a fifth of the coder's instructions |
+| the code of a value compiled once for each role (0fa3647d3) | HeLa, 92 frames; the driver on all three | the first model alone decodes in 9.01 s against 9.40 s; the mixed model stays at 15.89 s and 16.44 s | measured, kept: the range coder tested the role at each decision |
+| the four together | HeLa, 92 frames | the mixed model encodes in 15.89 s against 20.14 s and decodes in 16.44 s against 20.82 s; the first model alone, 9.11 s against 10.81 s and 9.01 s against 11.37 s. The peak RSS is 14,848 KB to encode, against 15,360 KB, and 11,264 KB to decode, against 11,776 KB | measured |
+| the bit length by the leading zero count | the driver, HeLa | 31,317,079,679 instructions against 31,322,766,734 | refuted: GCC already compiles kcr_bit_length's loop to one clz |
+| each probability in 8 bytes, its count in 32 bits | the driver on all three | HeLa decodes in 1,620 ms against 1,663 ms with the first model alone, and in 3,096 ms against 3,161 ms mixed; the tables take a third more memory | refuted: the gain stays within the spread of one run to the next, for a third more memory |
+| the estimate's step by a reciprocal: the gap's magnitude times ceil(2^32 / d), shifted down 32 | the driver on all three | the quotient equals C's quotient in each of the 16,515,198 cases, each gap from −65536 to 65536 and each divisor from 2 to 127. HeLa decodes in 1,854 ms against 1,663 ms with the first model alone, and in 3,449 ms against 3,161 ms mixed | refuted: exact, and slower. The branches of the step it replaces predict well, and the table read and the multiply come at each step |
+| the estimate's step with no branch on the gap's sign: a mask from the coded bit | the driver on all three | HeLa decodes in 1,699 ms against 1,582 ms with the first model alone. The missed branches are 136,748,529 against 130,119,575 | refuted: the compiler had already made a select of that branch |
+| the missed branches of the first model alone | the driver, HeLa | 130,119,575 for 30,800,000 values coded, an encode and a decode of each | measured: about 4 a value. The value's own bits are a little over 5, and the decoder's split and the unary code's end miss on them. No change of form takes those away |
+| the guessed length code: it starts at the running mean of the lengths of the value's class and bucket, asks "equal?", then "longer?", then steps one length a decision | the driver on all three | mixed: HeLa 9,769,706 bytes against 9,786,540, decode 3,115 ms against 3,716 ms; bp2 5,605,780 against 5,610,468, 2,563 ms against 2,617 ms; at 2,655,961 against 2,654,282, 1,134 ms against 1,161 ms. First model alone: HeLa 9,816,010 against 9,827,906, 1,978 ms against 2,062 ms; bp2 5,638,086 against 5,638,988, 1,576 ms against 1,510 ms; at 2,696,733 against 2,689,182, 682 ms against 663 ms. The model grows by 998,080 bytes from 366,676 | measured: it changes the output, and it is not kept. It gains on HeLa, where most lengths are 2 to 4, and next to nothing on bp2 and at, where most are 0 or 1. Every model pays its tables at each reset |
+| the walk's window: west, north-west, north and north-east carried along the row, not loaded at each value | HeLa, 92 frames; the driver on all three | the mixed model encodes in 15.65 s against 15.89 s and decodes in 16.02 s against 16.44 s; the first model alone, 8.76 s against 9.11 s and 8.75 s against 9.01 s. In three runs of the driver each, HeLa decodes in 1,520 to 1,548 ms against 1,580 to 1,593 ms with the first model alone, and in 3,090 to 3,100 ms against 3,150 to 3,153 ms mixed | measured, kept: the visit writes values[at], and the compiler cannot carry the neighbors across it |
+| a bound: a copy that never divides in the estimate's step, its output different | the driver, HeLa | the first model alone decodes in 1,452 ms against 1,520 to 1,548 ms, and the mixed model in 2,991 ms against 3,090 to 3,100 ms | measured: the step's divides cost at most that much |
+| the step's divide in 32 bits, not 64 | the driver on all three | HeLa decodes in 1,525 ms with the first model alone and in 3,110 ms mixed, against 1,520 to 1,548 ms and 3,090 to 3,100 ms | refuted: no gain past the spread of one run to the next |
+| the mix of step k + 1 taken before the decision of step k, in the unary code | HeLa, 92 frames; the driver on all three | the mixed model encodes in 14.98 s against 15.65 s and decodes in 14.93 s against 16.02 s; the first model alone, 8.59 s against 8.76 s and 8.53 s against 8.75 s. In three runs of the driver each, HeLa decodes in 2,846 to 2,849 ms mixed against 3,090 to 3,100 ms, and in 1,478 to 1,481 ms against 1,520 to 1,548 ms with the first model alone | measured, kept: step k + 1 reads rows and weights that the update of step k leaves alone. A missed prediction of the decision then waits on the range alone, not on the whole mix again |
+| the chance of step k + 1 taken before the decision of step k, with the first model alone | the driver on all three | HeLa decodes in 1,503 to 1,505 ms against 1,478 ms; bp2 in 1,156 ms against 1,133 ms | refuted: one model's chance is a read and a clamp, a short chain, and the extra read at each value costs more than it saves |
+| the clamps of kcr_one_4096 and kcr_squash taken out, since their inputs stay inside them | the driver on all three | 41,639,335,574 instructions mixed on HeLa against 41,639,335,787, and the same times | refuted: the compiler had already proved them dead and taken them out |
+| a short path for a probability whose count is at its cap: one test, then both shifts | HeLa, 92 frames; the driver on all three | the mixed model encodes in 14.26 s against 14.98 s and decodes in 14.31 s against 14.93 s; the first model alone, 8.21 s against 8.59 s and 8.44 s against 8.53 s. The driver's HeLa decodes in 2,718 to 2,721 ms mixed against 2,845 ms, with 38,238,660,615 instructions against 41,639,335,787 | measured, kept: the general path tested the count three times at each update, and a hot context reaches the cap soon |
+| the walk in two passes over chunks of 256: the sums of the neighbors from rows coded before, then the two west terms at each value | the driver on all three | HeLa decodes in 1,497 ms against 1,460 ms with the first model alone, and in 2,759 ms against 2,720 ms mixed; bp2 and at slower too | refuted: the stores and loads through the chunk's arrays cost more than the chain they take the sums off |
+| the tower's frames on 1 to 4 threads: `kcr frames` in bench_kcr. Each worker is a job on a ticket ring of embedded_types, as the command line starts its jobs. A worker takes its next frame by one atomic add, and no thread takes a lock | HeLa, 92 frames | mixed, on 1, 2, 3 and 4 threads: encode 14,132, 7,177, 4,870 and 3,685 ms; decode 14,169, 7,167, 4,855 and 3,679 ms. The first model alone: encode 8,122, 4,175, 2,908 and 2,146 ms; decode 8,276, 4,229, 2,860 and 2,179 ms. Each frame equals the bytes of senc's stream and the samples of the input. The peak RSS is 8,704, 17,920, 26,624 and 35,328 KB, against 14,848 KB for senc and 11,264 KB for sdec | measured: a tower frame resets its model and reads no other frame. Thus the frames code apart, and the output stays the same bit for bit. Each thread holds the cells of one frame, about 8,700 KB |
+| kcr's output at the seven kept commits, by bench_kcr alone. The commits are d5e900bcf, 08ce556fa, c18b2094d, 0fa3647d3, 54b09e48e, a2aacd5cd and 26aefaf99, each against the commit before d5e900bcf. Each builds in its own worktree | bp2 and at, 33 frames each; HeLa, 92 frames | each stream equals the base's, byte for byte, at both levels. Mixed, then the first model alone: bp2 18,903,491 and 19,000,538 bytes; at 2,654,459 and 2,689,356 bytes. HeLa, at the base and at 26aefaf99: 45,650,810 and 45,833,677 bytes | measured: the same bit for bit at each commit. A program with no C library now holds the claim on bp2 and at. Before, the driver alone checked it |
+
+## Where kcr's bytes go, and the coder check of its even bits (arto, R6)
+
+A scratch copy of kcr_range.c codes each part of a value into a range stream of its own at the coder's own odds. It builds like bench_kcr, with no C library. The parts are the bit length in unary, the two modeled mantissa bits, the mantissa bits at even odds, and the sign. The stream itself stays the same: cmp finds it equal to bench_kcr's, byte for byte, on each set. 
+
+The same copy codes the even bits again under five models, the coder check of the noise floor (build plan, R6). Three take kcr's adaptive probability, in context: the depth under the leading one with the bit length, then the bucket too, then the bit above. Two take the frame's exact counts, (2 n0 + 1) / (2 n + 2): by length and depth, then by depth alone. Every model resets with each frame, as kcr's own do. The tower codes each set, mixed.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the parts of the stream | HeLa, 92 frames: 45,650,810 bytes | length 20,421,281, mantissa 12,736,358, even bits 4,507,391, sign 7,984,733 bytes | measured: the even bits hold 4,507,391 bytes of 45,650,810 |
+| the parts of the stream | bp2, 33 frames: 18,903,491 bytes | length 11,408,755, mantissa 3,052,848, even bits 855,604, sign 3,585,929 bytes | measured |
+| the parts of the stream | at, 33 frames: 2,654,459 bytes | length 1,406,714, mantissa 534,039, even bits 290,198, sign 423,183 bytes | measured |
+| the even bits under kcr's adaptive probability: by depth, by bucket, by the bit above | HeLa; bp2; at | HeLa 4,519,648, 4,548,207 and 4,525,916 bytes against 4,507,391. bp2 858,632, 865,079 and 859,828 against 855,604. at 293,382, 299,598 and 294,477 against 290,198 | measured: each adaptive model costs bytes on these bits |
+| the even bits under the frame's exact counts: by length and depth, by depth alone | HeLa; bp2; at | HeLa 4,478,211 and 4,479,582 bytes against 4,507,391. bp2 850,800 and 850,891 against 855,604. at 289,605 and 289,538 against 290,198 | refuted: the even bits as irreducible noise. A coder shortens them on all three sets, by 29,180, 4,804 and 660 bytes. At depth 2 under the leading one HeLa holds 11,462,631 ones in 25,531,119 bits, bp2 2,033,905 in 4,526,630, and at 577,079 in 1,244,536. A magnitude of noise is likelier small than large, and its bits below the lead lean to zero |
+
+The even bits are no cut for the `.knf`. They hold 4,507,391 bytes of HeLa's 45,650,810, and the table's F4 for HeLa puts most of the stream at the floor. The cut of R6 thus runs through the whole value: its length, its mantissa and its sign at the voxel's level on the transfer line.
+
+The even bits then go into kcr's own stream under the frame's counts, by length and depth, in place of even odds. A scratch copy of kcr_range.c does it, and bench_kcr times it against kcr on HeLa's 92 frames, two rounds each. Each decode equals the input.
+
+The exact division of orior's integers (`orior_exact_divide_exact`, by the 2-adic inverse of the odd part) gives a quotient only where the remainder is zero. The odds (2 n0 + 1) / (2 n + 2) seldom divide evenly. The second copy thus takes no divide at all. It halves both counts at 4,096 and reads 2^47 / (n + 1) from a table: one product and a shift.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the even bits by the frame's counts, a divide for each bit | HeLa, 92 frames | 45,621,464 bytes against 45,650,810. Encode 14.42 s in both rounds against 14.09 and 14.13 s; decode 14.68 and 14.69 s against 14.19 and 14.22 s | measured: 29,346 bytes fewer and slower each way |
+| the even bits by counts halved at 4,096, the odds by a table of reciprocals, no divide | HeLa, 92 frames | 45,617,322 bytes. Encode 14.43 s in both rounds against 14.09 and 14.11 s; decode 14.70 and 14.69 s against 14.21 and 14.20 s | measured: 33,488 bytes fewer, and the same time as the divide |
+| the decodes under perf stat | HeLa, 92 frames | kcr 33,912,930,744 cycles, 91,798,707,284 instructions, 270,971,086 branch misses. The divide 34,966,737,252, 94,557,487,892 and 291,964,438. The table 35,088,749,694, 94,791,571,984 and 287,726,046 | refuted: the divide as the cost. The model of the even bits costs about 2,760,000,000 instructions and 21,000,000 branch misses. With no model their odds are a constant, and the coder's product reduces to a shift |
+
+## The noise floor of HeLa in exact integers (arto, R6)
+
+A scratch program, ptl, reads HeLa sequence 01 two frames at a time, with no C library. Take a voxel v, its x neighbor w and frames t and t + 1. It forms d = x[t+1][v] - x[t][v], d_x the same at w, and dd = d - d_x (C5). The bin is the sum of the four samples less 128,000, in steps of 64. Each bin keeps the exact sums of dd, dd^2, d d_x, d^2 and d_x^2, and the exact median of |dd| (C6, C8).
+
+ptl also codes each dd as kcr binarizes a value: its bit length in unary, each bit under the leading one, and the sign. Each decision takes the exact counts of its bin and its place. The range coder counts the bytes it would write.
+
+For white Gaussian noise of variance σ², dd holds four draws and has variance 4σ². The double difference is then the noise doubled, and its code takes one bit a voxel more than the noise. Structure left in dd only adds bits. Thus 8 times the bytes of dd, less one bit a voxel, bounds the floor from above.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the sums by level | HeLa, 91 pairs of frames, 70,006,300 voxels | 63,501,695 voxels sit in the six background bins 63 to 68. There Σdd² / n runs from 2,058,435 / 18,306 to 3,971,081,197 / 27,236,437 and climbs with the level, and the median of |dd| is 7 to 9. Over the cells it climbs further, and the median reaches 82 by bin 184. In bin 66 Σ d d_x is 3,169,486,678 against Σ d^2 of 4,984,652,225 | measured: the frame difference carries a part common to neighbors, which dd takes out (C5, C6). In the background the noise grows with the level. The quiet static pixels hold one dark level only (above), and these bins read no line of the camera (C7) |
+| dd coded by the exact counts of its bin | the same | 50,758,071 bytes. 8 times that, less 70,006,300, is 336,058,268 bits | measured |
+| the floor against kcr | HeLa, 92 frames, 70,840,000 voxels | the bound at kcr's voxels: 336,058,268 x 70,840,000 / 70,006,300 bits, which is 42,507,545 bytes. kcr takes 45,650,810 | measured, an upper bound: kcr sits at least 3,143,265 bytes above the floor of these frames. The floor holds at most 42,507,545 of kcr's bytes, and nearly all of it is the background's |
+
+## The shared terms of the camera cut out of HeLa (arto, R6; rows 8, 9 and 10)
+
+A scratch program, cut, with no C library, takes the noise detector's quiet static mask: 194,586 pixels, means up to 33,066. A static pixel's departure in frame f is F x_f(v) less its total over the F frames, an exact integer. The plane term of a frame is that departure's mean over the static pixels, rounded to an integer. Each row's term is the mean of the rest over its static pixels, and then each column's. Every pixel of the frame loses its plane, row and column terms.
+
+The terms go through a range coder by the exact counts of their kind. kcr codes the frames that remain. Its decode equals the cut frames in each run. No program yet adds the terms back to check the cut itself.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| plane, row and column terms together | HeLa, 92 frames | 92 plane terms, 28 nonzero; 64,400 row terms, 47,366 nonzero; 101,200 column terms, 69,485 nonzero. The terms take 56,197 bytes, and kcr 45,724,361 on the frames left: 45,780,558 against 45,650,810 | refuted: the split costs 129,748 bytes |
+| the plane term alone | the same | 46 bytes of terms, and kcr 45,650,810 | refuted: kcr takes the same bytes for a frame less a constant |
+| the row terms alone | the same | 23,999 bytes of terms, 47,147 of them nonzero, and kcr 45,661,643 | refuted: 34,832 bytes over |
+| the column terms alone | the same | 32,919 bytes of terms, 67,960 of them nonzero, and kcr 45,713,329 | refuted: 95,438 bytes over |
+
+The same program then takes a fixed image out of every frame before its terms, paid once (C2). For DSNU (row 18) a static pixel loses its rounded mean over the frames less the static pixels' rounded mean, and other pixels lose nothing. For the mean image every pixel loses its rounded mean over the frames. kcr prices the image as one frame. Each decode equals what kcr coded.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| the static pixels' fixed pattern (DSNU), no terms | HeLa, 92 frames | kcr 45,787,049 bytes on the frames and 88,423 on the image: 45,875,472 against 45,650,810 | refuted: 224,662 bytes over. A static mean over 92 frames still holds a share of the noise |
+| each pixel's mean image, no terms | the same | kcr 45,784,916 bytes on the frames and 238,748 on the image: 46,023,664 | refuted: 372,854 bytes over. The mean holds the cells that move, and each frame takes it out where they are not |
+
+## 2026-12-15
+
+## The camera cut on nine sets beyond microscopy (arto, R6 and R8)
+
+The sets come from public sources with their SHA-256 sums (`compress_bench/corpus/fetch_corpus.sh`). The CCD set is Zenodo 3245296 (CC BY 4.0): bias, dark, flat and light frames of one thermoelectric camera. Raw HST ACS, JWST NIRCam, Keck LRIS and SDSS frames come from AstroCompress (MIT). The CT set is Zenodo 18225140 (CC0), one series of 107 slices. Each set is one stack of 16-bit lanes, the files in turn.
+
+| set | lanes | raw bytes | kcr bytes | encode | decode |
+|---|---|---|---|---|---|
+| ccd_bias | 4109 x 4096 x 10 | 336,609,280 | 110,096,395 | 35.36 s | 35.28 s |
+| ccd_dark | 4109 x 4096 x 10 | 336,609,280 | 113,426,247 | 36.84 s | 36.00 s |
+| ccd_flat | 4109 x 4096 x 10 | 336,609,280 | 206,914,467 | 57.83 s | 58.04 s |
+| ccd_light | 4109 x 4096 x 2 | 67,321,856 | 25,388,274 | 7.82 s | 7.85 s |
+| hst_acs | 4144 x 2068 x 8 | 137,116,672 | 47,152,752 | 14.57 s | 14.65 s |
+| jwst_nircam | 2048 x 2048 x 12 | 100,663,296 | 70,951,554 | 24.84 s | 24.86 s |
+| keck_lris | 2248 x 2048 x 4 | 36,831,232 | 19,183,025 | 5.48 s | 5.50 s |
+| sdss_cube | 800 x 800 x 10 | 12,800,000 | 3,810,967 | 1.24 s | 1.22 s |
+| ct_torso | 512 x 512 x 107 | 56,098,816 | 15,845,001 | 5.43 s | 5.44 s |
+
+Every decode equals its stack. The cut runs as on HeLa, with two changes. A pixel that leaves the lane wraps modulo 65,536, and the program counts the wraps. The program then adds the terms and the image back to the frames that kcr codes, and every pixel must come back. Each run below passes that check.
+
+| what | samples | result | settles |
+|---|---|---|---|
+| plane, row and column terms | the nine sets | Over kcr's baseline by 82,773 (ccd_bias), 70,219 (ccd_dark), 24,807 (ccd_flat), 56,775 (ccd_light), 69,366 (hst_acs), 30,117 (jwst_nircam), 90,854 (keck_lris), 4,877 (sdss_cube) and 250,574 (ct_torso) bytes | refuted on every set |
+| the static pixels' fixed pattern (DSNU) | the same | Over by 3,704,104 (ccd_bias), 3,879,318 (ccd_dark), 55,568, 79,118, 27,257, 479,964, 162,116, 103,189 and 16,805 bytes, in the same order | refuted on every set |
+| each pixel's mean image | the same | Over by 5,871,213 (ccd_bias), 4,181,095 (ccd_dark), 11,444,606 (ccd_flat), 9,674,799 (ccd_light), 20,110,402 (hst_acs), 2,851,566 (keck_lris) and 204,946 (sdss_cube) bytes. Under by 24,233,594 on jwst_nircam (46,717,960 against 70,951,554) and by 857,863 on ct_torso (14,987,138 against 15,845,001) | refuted on seven sets; open on two |
+
+The JWST set is an uncalibrated ramp: 2 integrations of 6 groups each, every group a read of the same pixels. Each pixel keeps its reset level through the ramp. The CT slices keep the outline of one body. In both sets one image holds in every frame, and kcr's frames do not take it. A coder that takes it is shorter. The mean image is thus structure (C6).
+
+The open question is the predictor: a prediction from the frame before may take the same bytes without an image paid once.
+
+## FITS read and written back by the engine (R8)
+
+The engine reads FITS now (`includes/formats/fits`, FITS Standard 4.0), and its bridge writes each file back. The side bytes hold the file less its image, its other units whole. The program arto encodes each file and decodes it. Then `cmp` compares the decode with the file.
+
+| file | bytes | arto bytes | encode | decode | settles |
+|---|---|---|---|---|---|
+| ccd Bias C001 | 33,670,080 | 11,249,942 | 7,779 ms | 3,977 ms | byte for byte |
+| ccd AutoFlat 001 | 33,670,080 | 21,259,108 | 12,655 ms | 6,405 ms | byte for byte |
+| HST j6la01umq, unit 1 | 34,344,000 | 18,176,833 | 10,831 ms | 2,849 ms | byte for byte. The side bytes hold the other units |
+| JWST nrca1 uncal | 100,716,480 | 45,518,352 | 34,854 ms | 17,304 ms | byte for byte |
+| Keck LR.20051204.41155 | 9,221,760 | 4,909,520 | 3,005 ms | 1,525 ms | byte for byte |
+| SDSS cube | 12,810,240 | 4,182,077 | 2,985 ms | 1,541 ms | byte for byte |
+
+All 21 files of the corpus come back byte for byte, the rows above among them. `fits_read_check` passed 74 checks at this point, and 242 after the tile-compressed images and the unit forms below.
+
+## Lossless JPEG decoded at the speed of libjpeg-turbo (R8)
+
+The decoder (`includes/codecs/ljpeg`) reads ITU-T T.81 process 14. The test stream comes from a GE DX image of GDCM's test data. It holds 1410 by 1480 samples of 14 bits. libjpeg-turbo 3.2.1 encoded it under predictor 1, and the stream holds 2,000,071 bytes. Each row times one decode in a loop of 20 on the Pi 5. Every version writes the same 4,173,600 bytes.
+
+| decoder | one decode |
+|---|---|
+| one bit at a time, F.16 over each code length | 71 ms |
+| a 64-bit bit buffer, a 9-bit lookahead of code and category, loops by line | 34 ms |
+| the lookahead also holds the difference where the code and its extra bits fit in 9 bits, and 8 bytes refill at once where none is 0xFF | 27.5 ms |
+| the bit state and the output in locals of the scan, out of reach of the sample stores | 22.5 ms |
+| libjpeg-turbo 3.2.1, `tjbench -pixelformat gray` | 23.0 ms |
+
+The last step came from the profile. A store through `unsigned char *` may alias any object, and the bit state sat in the walk on the stack. Thus each sample store forced a reload of the buffer and the walk's fields. Before the step, two of those reloads were the hottest instructions of the profile after the lookahead load.
+
+The streams of others decode as their own decoders do: 114 frames of the pydicom and GDCM test files as GDCM, and 113 as DCMTK. 112 DCMTK encodings over predictors 1 to 7 decode as both. 336 libjpeg-turbo encodings with restart intervals decode as `djpeg`. 10 DNG raw images, 1,435 tiles, decode as LibRaw. The tallies stay the same at each step of the table.
+
+## TIFF and DNG files written back from their crystals (R8)
+
+The TIFF reader keeps the file less its strips and tiles as side bytes, with a part for each chunk. The part holds the chunk's samples outside the image and the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. The bridge codes each chunk again from the array and its part. The reader now also reads lossless JPEG chunks, packed samples of 9 to 15 bits, and DNG raw images in SubIFDs.
+
+| files | read | back byte for byte | differ | bytes of files | bytes of crystals |
+|---|---|---|---|---|---|
+| raw.pixls.us DNGs | 40 of 45 | 40 | 0 | 869,018,207 | 474,305,296 |
+| libtiff and GDAL test TIFFs | 138 of 444 | 114 | 0 | | |
+
+Of the 45 DNGs, 3 hold RGB samples and 2 are JPEG files under a DNG name. The 24 TIFFs that read but have no bridge hold LZW (12), Deflate (7), zstd (3) or PackBits (2) chunks. Their crystals keep no side bytes, as before. Each array matches an independent decode: all 40 DNGs agree with LibRaw's `raw_image` once each file's LinearizationTable maps the stored samples (4 files). The 139 TIFFs the reader takes agree with GDAL's decode.
+
+One XIAOYI YI 4K file, a DNG 1.0 of lossless JPEG tiles, gives a crystal of 8,091,507 bytes from a file of 8,035,462. The Google Pixel 4 XL gives 11,001,546 from 11,402,436. Where the file already holds lossless JPEG, the crystal gains little over it.
+
+## The parent's container moved out of the crystal into its construction set (R8)
+
+Until this step the crystal kept the parent's side bytes and the members' tables, after a deflate pass over the side bytes. The side bytes are the file less its samples. The deflate pass came in with the first import, and the TIFF bridge put its container data there too. That placement was wrong. A crystal holds information at its complexity. What rebuilds the parent around it is its construction set, `.kcs` ([gnascor.md](../../../src/cu/transpiler/gnascor.md)).
+
+The deflate pass was the wrong tool as well. The embedded previews are JPEG files and do not shrink. The recipes of lossless JPEG chunks shrink because they are redundant. That asks for a coder of their structure and not for a generic LZ pass.
+
+The side bytes of the 40 DNGs that read, measured before the move. The parts are the chunks' samples outside the image and the bytes their samples do not give.
+
+| chunks | files | bytes of files | side bytes | of which parts | deflated |
+|---|---|---|---|---|---|
+| uncompressed | 30 | 766,788,532 | 13,784,907 | 158,893 | 10,823,735 |
+| lossless JPEG | 10 | 102,229,675 | 11,216,395 | 9,176,449 | 1,827,561 |
+
+For an uncompressed DNG the side bytes are the file's other content: previews, EXIF and maker notes. They run from 459 bytes (FIMI X8SE) to 2,774,614 after deflate (Lumia 950 XL). For a lossless JPEG DNG the parts are most of them. The Panasonic DMC-LX1 has 2,150,642 bytes of recipes in 2,271,114 side bytes, and deflate takes the whole to 119,956.
+
+Now the crystal holds the samples, its seal and the count of the parent's members. The construction set lies beside it, `<name>.kcs` for `<name>.kcr`. It holds the members' tables, their names, and the side bytes as the reader kept them, with no deflate pass. The seal's side root is over those bytes and its members root over the tables, and the sample root seals both roots. A construction set thus verifies against its crystal, and the crystal's samples verify without one. A crystal with no members has no construction set.
+
+The HTC 10 DNG gives a crystal of 10,865,392 bytes and a construction set of 48,334 bytes, and comes back byte for byte. `arto -t` refuses the pair in five states. Its construction set is absent, or one byte short, or another crystal's. One side byte differs, or one word of a member table does. `arto -d` writes nothing in each case. An ingest over an old pair takes the old set away.
+
+`tiff_bridge_check` (128), `tiff_subfile_check` (11), `dicom_write_check` (50), `fits_read_check` (74), `ljpeg_check` (67) and the seal's own test (1,008 cases) pass. The four corpora ran again on the pair. No verdict changed, and no file differs.
+
+| corpus | files | same | refused | unbridged |
+|---|---|---|---|---|
+| DNG | 45 | 40 | 5 | 0 |
+| TIFF | 444 | 114 | 305 | 24 |
+| DICOM | 30 | 28 | 2 | 0 |
+| FITS | 110 | 54 | 56 | 0 |
+
+The FITS refusals at this point were files the reader did not take. They carried 32-bit and 64-bit floats, 32-bit integers, scaled 16-bit images, or tile-compressed tables. The rest were files of tables with no image. The section on every unit of a FITS file, below, takes them all. arto says "not compressed" for each failed ingest, whatever the cause. The side bytes still go into the construction set as the reader kept them: the measurement above, less its deflate column. A coder for the recipes and one for the embedded JPEG previews are the open work.
+
+## The whole file as one lattice (R8)
+
+The question was what happens when the whole file, container and all, goes through the tower and the context coder. A scratch driver put each file in a lattice of 2,880 lanes a row for FITS and 4,096 for the DNG. It coded two forms of each: one lane a byte, and one lane a big-endian 16-bit word.
+
+| file | source | crystal and set | one lane a byte | one lane a word | xz -9 |
+|---|---|---|---|---|---|
+| NICMOS mosaic FITS, 32-bit floats | 1,198,080 | 1,071,224 | 776,983 | 832,143 | 473,804 |
+| WFPC2 FITS, refused | 699,840 | none | 696,780 | 699,605 | 584,272 |
+| Autel 16-bit DNG | 24,130,901 | 12,203,636 | 23,202,716 | 24,498,115 | 10,613,100 |
+| JWST NIRCam uncal FITS | 100,716,480 | 45,561,862 | 95,658,593 | 73,528,838 | 78,718,348 |
+
+The container bytes do not lift. Headers, tag tables and float words have no neighbor that a 5/3 lift predicts, and the coder spends about a byte on each. The samples lose their lattice, because a file row is not an image row. On the DNG the byte form costs 1.9 times the crystal. The JWST word form beats xz only because 99.9 percent of that file is 16-bit samples on 2,880-byte rows. It still costs 1.6 times the crystal.
+
+Where the crystal loses, as on the NICMOS floats, xz wins with a model of IEEE floats, which the tower lacks. The container goes to the construction set and the samples go to the tower. A float coder is the open work. The driver, on the JWST file, took 679 MB: four bytes a lane for the whole file beside the coder's two.
+
+## Every unit of a FITS file read and written back (R8)
+
+The reader took an image unit alone. With every BITPIX read, the 110 FITS files of the corpus gave 70 the same and 40 refused. The refusals: 9 images in tiles, 19 tables, 3 random groups, 8 units of no data, and 1 file that is not FITS. The work below takes every legal unit. Only the file that is not FITS stays refused.
+
+A tile-compressed image (FITS Standard 4.0, Sect. 10.1) is a binary table, a row a tile, the tile's stream in the heap. Three coders now write the streams as cfitsio writes them: Rice at BYTEPIX 1, 2 and 4 with any BLOCKSIZE, PLIO, and H-compress at scale 0 (`includes/codecs/rice`, `plio`, `hcompress`). The read decodes each tile into the lattice, codes it again, and compares. A tile that comes back byte for byte is a hole in the side bytes, and the bridge codes it again from the lattice. A tile of raw words, NOCOMPRESS or the UNCOMPRESSED_DATA column, is a hole too.
+
+Every other tile stays in the side bytes whole. A gzip tile stays until deflate replays. A quantized H-compress tile stays because its pixels do not give its coefficients back.
+
+Every other unit has a lattice too. Random groups (Sect. 6) read as a row per group, its parameters then its elements. A table, or any other unit of data, reads as its rows of bytes, and its heap stays in the side bytes. A unit of no data reads as its header, rows of 80 bytes.
+
+The reader takes the first image unit, else the first unit of data, else the first header. Bytes after the last unit that form no unit are special records (Sect. 3.5), and the side bytes keep them.
+
+| step | same | differs | refused | time |
+|---|---|---|---|---|
+| every BITPIX, image units alone | 70 | 0 | 40 | 566.88 s |
+| tile-compressed images added | 79 | 0 | 31 | 568.86 s |
+| every unit a lattice | 109 | 0 | 1 | 568.51 s |
+| raw tiles coded again, the final reader | 109 | 0 | 1 | 567.68 s |
+
+The nine tile-compressed files of the corpus, astropy's test data, each come back byte for byte. The table gives the file, the crystal and construction set together, and what the tiles are.
+
+| file | bytes | crystal and set | tiles |
+|---|---|---|---|
+| m13, no tiles | 184,320 | 56,050 | none: BITPIX 16 image |
+| m13_rice | 69,120 | 64,400 | Rice, coded again |
+| m13_hcomp | 69,120 | 62,708 | H-compress, coded again |
+| m13_plio | 178,560 | 64,979 | PLIO, coded again |
+| m13_gzip | 123,840 | 175,875 | gzip, kept whole |
+| comp | 86,400 | 87,184 | Rice, coded again |
+| compressed_image | 8,640 | 9,478 | Rice, coded again |
+| compressed_float_bzero | 8,640 | 9,227 | Rice, coded again |
+| double_ext | 11,520 | 12,216 | Rice, coded again |
+| compressed_with_nan | 11,520 | 14,108 | Rice, coded again |
+
+The m13 image in Rice tiles costs 64,400 bytes against 56,050 for the plain image. The tower codes the same pixels, and the construction set adds the table and headers. The gzip file costs more than itself, since its tiles stay whole in the set and the lattice holds the pixels a second time.
+
+The corpus has few tile files. `utils/test/includes/formats/fits/fits_tiled_made.py` writes 26 more with astropy 7.0.1, which carries cfitsio's own tile code. They cover Rice at every BYTEPIX and at BLOCKSIZE 16, tiles across rows and over a cube, GZIP_1 and GZIP_2, and lossless gzip of floats. They cover PLIO masks, H-compress lossless and quantized with and without smoothing, quantized and dithered floats with and without NaN, and NOCOMPRESS. All 26 come back byte for byte. The construction set against the file less its heap says which tiles the bridge codes again.
+
+| file | bytes | heap | set | crystal | tiles |
+|---|---|---|---|---|---|
+| rice_i16_rows | 17,280 | 10,057 | 7,450 | 12,136 | coded again |
+| rice_i16_tiles, 16 by 32 | 17,280 | 10,638 | 6,808 | 12,136 | coded again |
+| rice_u16, BZERO 32768 | 17,280 | 10,009 | 7,404 | 12,160 | coded again |
+| rice_u8_bytepix1 | 8,640 | 1,537 | 7,333 | 4,012 | coded again |
+| rice_i32 | 34,560 | 25,914 | 8,781 | 57,288 | coded again |
+| rice_block16 | 17,280 | 10,020 | 7,396 | 12,136 | coded again |
+| rice_cube, 3 planes | 34,560 | 28,462 | 6,239 | 32,976 | coded again |
+| rice_f32_quant | 23,040 | 11,980 | 11,288 | 27,876 | coded again |
+| rice_f32_dither | 25,920 | 11,981 | 14,168 | 28,480 | coded again |
+| rice_f32_nan | 25,920 | 13,160 | 12,986 | 28,100 | coded again |
+| rice_f64_quant | 17,280 | 9,998 | 7,418 | 30,220 | coded again |
+| plio_u8 | 11,520 | 3,528 | 8,213 | 4,012 | coded again |
+| plio_i16_mask | 8,640 | 892 | 7,883 | 4,472 | coded again |
+| hcomp_i16_lossless | 17,280 | 10,159 | 7,257 | 12,136 | coded again |
+| hcomp_i16_rows | 17,280 | 10,559 | 6,856 | 12,136 | coded again |
+| hcomp_i32 | 34,560 | 27,035 | 7,655 | 57,288 | coded again |
+| hcomp_u8 | 8,640 | 941 | 7,827 | 4,012 | coded again |
+| hcomp_f32_quant | 20,160 | 11,705 | 8,588 | 27,184 | coded again |
+| hcomp_scaled, scale 3 | 17,280 | 9,350 | 17,413 | 12,120 | kept whole |
+| hcomp_scaled_nosmooth, scale 2 | 17,280 | 9,812 | 17,420 | 12,152 | kept whole |
+| nocompress_i16 | 34,560 | 25,414 | 9,374 | 12,136 | raw words, coded again |
+| gzip1_i16 | 31,680 | 23,642 | 31,903 | 12,136 | kept whole |
+| gzip2_i16 | 20,160 | 14,003 | 20,291 | 12,136 | kept whole |
+| gzip2_i32 | 40,320 | 33,387 | 40,543 | 57,288 | kept whole |
+| gzip1_f32_lossless | 57,600 | 49,613 | 57,832 | 57,980 | kept whole |
+| gzip2_f64_lossless | 97,920 | 89,153 | 98,152 | 117,380 | kept whole |
+
+Every Rice, PLIO, lossless H-compress and raw tile comes back from the lattice, the quantized floats among them. The lattice of a quantized float image holds the quantized integers under a float element type, and the stream codes again from those. The scaled H-compress tiles stay whole, since their pixels are not their coefficients. The gzip tiles wait on the deflate recorder. The 32-bit crystals cost more than the 16-bit ones on the same field. The planes split a 32-bit element into two 16-bit words, and the tower codes both.
+
+`fits_read_check` passes 258 checks. They cover every BITPIX, the units of a file, and Rice, PLIO, H-compress and raw tiles with a short last tile. They cover a tile with a foreign byte, random groups, a table, and headers of no data.
+
+## Each image a lattice of its own, in a shard (R8)
+
+A FITS file of many images gave one crystal of its first image. The construction set kept every other image raw. A trial stacked the images of one shape along t, and the tower lifted each chip against the next. On j6la01umq_raw that cost 760,468 bytes over a lattice for each image. Encode time doubled and peak memory rose by 51,248 KB. The trial went back out.
+
+A shard (`.ksh`) now holds such a file. It holds a crystal for each image in the file's order, then one construction set, the file less every image. Each crystal's seal holds the roots of that set. A start tag, the part's kind and its bytes, opens each part, and an end tag stops the shard.
+
+The encoder puts each crystal on the disk once it checks, and so holds one image at a time. The bridge writes the file again one span at a time and checks its CRC-32 over the spans. A decode streams the file to the disk and never holds it whole. A member, `-m`, still gives one crystal of one image.
+
+The table gives the 11 files of the corpus that hold two or more images. Bytes are the crystal and set, or the shard. Peak memory is in kilobytes.
+
+| file | bytes | before | shard | encode ms, before | encode ms, shard | peak, before | peak, shard |
+|---|---|---|---|---|---|---|---|
+| j6la01umq_raw | 34,344,000 | 25,365,158 | 16,401,002 | 5,190 | 10,070 | 134,032 | 124,288 |
+| j6lk02wkq_raw | 34,344,000 | 24,891,314 | 15,485,914 | 4,970 | 9,590 | 133,024 | 121,296 |
+| j6mf10a2q_raw | 34,344,000 | 21,317,238 | 8,266,066 | 3,400 | 6,410 | 125,840 | 108,720 |
+| j6mf19qdq_raw | 34,344,000 | 21,312,682 | 8,252,958 | 3,380 | 6,400 | 125,840 | 108,704 |
+| o4sp040b0_raw | 74,880 | 72,477 | 70,113 | 0 | 10 | 512 | 528 |
+| test0 | 57,600 | 56,749 | 54,169 | 0 | 10 | 512 | 528 |
+| test1 | 57,600 | 56,749 | 54,169 | 0 | 10 | 512 | 528 |
+| ie6d07ujq_wcs | 28,800 | 31,749 | 34,725 | 0 | 10 | 528 | 528 |
+| j94f05bgq_flt | 83,520 | 84,189 | 84,845 | 0 | 20 | 528 | 528 |
+| EUVEngc4151imgx | 4,291,200 | 3,802,628 | 577,100 | 110 | 640 | 15,216 | 8,032 |
+| NICMOSn4hk12010_mos | 1,198,080 | 1,219,632 | 827,996 | 170 | 460 | 5,024 | 4,160 |
+| total | 143,167,680 | 98,210,565 | 50,109,057 | 17,220 | 33,630 | | |
+
+Encode and decode time doubles, since the coder now codes every image and not the first alone. Peak memory falls, since the construction set no longer holds the other images raw.
+
+Two files grow. The images of ie6d07ujq are 32-bit floats, and the coder spends about 11,000 bytes on each 8,192. The images of j94f05bgq are one pixel each, and a crystal's head and seal cost 528 bytes. Both wait on the float coder. The 93 files of one image give the crystal and set they gave before, byte for byte.
+
+Over the 92 files that every codec gives back, the shard build takes 591,763,235 bytes against 639,867,719 before. fpack's best form takes 636,338,880, bzip2 -9 642,130,982, xz -9 662,643,656 and zstd -19 718,842,789. File by file, arto is the smallest on 39 files, up from 37. It loses to xz -9 on 29, to zstd -19 on 19 and to bzip2 -9 on 5.
+
+`fits_read_check` passes 282 checks. The shard case holds a tiled image, a plain image, a table and a plain image in one file. The writer gives the file back whole or a span at a time. An element one off in any image fails, and so does a leaf left out. A tiled image of 4,800 bytes behind one block of table and heap holds the bridge to an image larger than the file after its data.
+
+## Each plane of a wide element a tower of its own (R8)
+
+An element of 32 or 64 bits goes into the lattice as planes of 16-bit words along t. The tower lifted every axis of two or more, t among them. It thus lifted each high word against its low word, which is no neighbor of it. Now each plane is a tower of its own, and the coder codes the planes in turn, each with a new model. The lift along t stays inside a plane, where a real t axis keeps its lift.
+
+A trial that lifted no t at all cut the float files as much. It also cost the JWST ramps 6,943,052 bytes and cube_center 218,380, both 16-bit files of a real t axis. One model shared across the planes came within 688 bytes of a model for each, over 15 files.
+
+| file | element | before | a tower a plane |
+|---|---|---|---|
+| FGSf64y0106m_a1f | 32-bit integer | 1,133,713 | 649,817 |
+| FOCx38i0101t_c0f | 32-bit float | 4,258,433 | 3,480,585 |
+| NICMOSn4hk12010_mos | 32-bit float | 827,996 | 664,580 |
+| DDTSUVDATA | 32-bit float | 1,015,927 | 967,975 |
+| modeling 1904-66_AZP | 32-bit float | 150,264 | 141,888 |
+| jw01018003001 nrca1_uncal | 16-bit, t of 12 | 45,561,862 | 45,561,862 |
+| cube_center_run1752 | 16-bit, t of 10 | 4,190,161 | 4,190,161 |
+
+Over the 110 FITS files, 17 fall, 92 give the same crystal and set byte for byte, and none grows. The total falls from 593,495,425 bytes to 591,988,949. Encode time and peak memory do not move. Every file comes back byte for byte, but for idcompspec, which stays refused.
+
+## A shard read one part at a time (R8)
+
+The reader of a shard took the whole file into memory before it parsed any part. Now it finds the parts from their tags alone (`krep_shard_indexed`). It reads each part from the disk as it reaches it (`krep_shard_part_read`), and lets the part go before it reads the next. The decode of a shard thus holds one crystal at a time.
+
+| file | decode peak KB, whole | a part at a time |
+|---|---|---|
+| j6la01umq_raw | 99,376 | 91,136 |
+| j6lk02wkq_raw | 97,840 | 89,600 |
+| j6mf19qdq_raw | 83,472 | 79,360 |
+| NICMOSn4hk12010_mos | 3,104 | 2,560 |
+| EUVEngc4151imgx | 6,160 | 5,632 |
+
+The peaks of j6mf19qdq repeat over five runs of each build. Over the 110 FITS files, the bytes are the same for each file, 591,988,949 in all. Every file comes back byte for byte, but for idcompspec, which both builds refuse. The new build refuses a shard cut short, made long or with one bit flipped, and leaves no file.
+
+## A large image in a grid of tiles (R8)
+
+arto's `-M` now sets a memory budget for one crystal, at 16 bytes a lane. An image over the budget goes into a shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget.
+
+The ingest reads each tile from the file by bands of rows. The decode writes each row of a tile at its place in the file. It folds the CRC-32 of each row piece into the file's CRC-32 in file order. A tile of one value throughout has no crystal, and the construction set's grid record holds that value.
+
+The Tarantula mosaic is one float image of 32,000 x 30,000, 3,840,000,000 bytes of data in a file of 3,841,153,920. At `-M 1073741824` the side is 4,096, and the grid has 64 tiles. 18 tiles hold only one value, and so the shard holds 46 crystals. The file comes back byte for byte. Each run is one thread on the Pi 5.
+
+| codec | bytes | encode s | encode peak KB | decode s | decode peak KB |
+|---|---|---|---|---|---|
+| arto, 4,096 tiles | 1,301,886,848 | 1,061 | 489,088 | 515 | 399,872 |
+| xz -9 | 1,362,943,616 | 2,590 | 690,272 | | |
+| fpack, lossless | 1,467,748,800 | | 11,488 | | |
+| zstd -19 | 1,671,251,046 | 1,801 | 258,656 | | |
+| bzip2 -9 | 1,703,503,384 | 2,261 | 7,168 | | |
+
+The tiles cost bytes and time on an image that fits whole. The first AutoFlat flat is 4,109 x 4,096 of 16-bit words. Each run below gives the file back byte for byte.
+
+| budget | bytes | encode ms | encode peak KB | decode ms | decode peak KB |
+|---|---|---|---|---|---|
+| none, whole | 21,266,567 | 12,680 | 194,352 | 6,410 | 173,392 |
+| 67,108,864 | 21,457,721 | 14,570 | 59,856 | 7,180 | 48,640 |
+| 16,777,216 | 21,707,399 | 13,800 | 16,592 | 6,830 | 12,288 |
+
+A tile 2,048 lanes wide puts each column's lanes 8,192 bytes apart. The tower's y pass then reads each value from 2 sets of the Pi's L1 cache. Its share of the encode rises from 7 to 20 of each 100 samples. A gather of 16 columns at once removes that cost, and a later entry measures it.
+
+The file read skips the page cache (`O_DIRECT`), and each read waits on the disk. A read of one row at a time took 16,453 waits. A band of rows at a time takes 202.
+
+Over the 110 FITS files with no budget, the bytes are the same for each file, 591,988,949 in all. Both builds refuse idcompspec. The encode takes 392,939 ms against 395,459, and the decode 201,308 against 200,348. The encode peak of the m13 files rises from 1,024 KB to 1,536 KB in 9 runs of 10. The pool's pages are the same in both builds. The new build touches two more pages of its own code, and each fault maps 512 KB of the program's file.
+
+A test file of four images holds tiles of one value in each image. Under two budgets it gives 90 and 309 crystals and comes back byte for byte. A flip of any of 40 bytes across its construction set makes the decode refuse it and leave no file.
+
+
+## The host's tower lifts 16 columns at once (R8)
+
+The host's tower lifted one line at a time along each axis. Along y the values of a line lie a row apart. In a row of a power-of-two width they fall in 2 sets of the Pi's L1 cache, and each value missed. The next column shares those cache lines and missed again.
+
+Along each axis but x the tower now gathers up to 16 neighbor lines along x at once. It steps each line by itself and scatters them back together. The arithmetic of each line is the same, and so are the coefficients. The scratch of a lift is `tower_host_scratch_ints(extent)`: two lines along each axis, times the lines lifted at once there. It is never past two ints a lane, and every caller sizes its scratch by it.
+
+Over the 110 FITS files the bytes are the same for each file, 591,988,949 in all. Each run is one thread on the Pi 5.
+
+| run | encode ms | decode ms | largest encode peak KB |
+|---|---|---|---|
+| 110 files, one line at a time | 401,369 | 200,065 | 526,608 |
+| 110 files, 16 columns at once | 387,767 | 196,969 | 527,552 |
+| JWST frame 2,048 x 2,048, one line | 34,090 | | 527,552 |
+| JWST frame 2,048 x 2,048, 16 columns | 30,210 | | 527,552 |
+
+The 944 KB rise of the largest peak is the scratch of 16 columns of a whole image of 4,096 rows.
+
+The AutoFlat flat in tiles, before and after. The bytes and peaks are the same, and each run gives the file back byte for byte.
+
+| budget | encode ms before | encode ms after | decode ms before | decode ms after |
+|---|---|---|---|---|
+| 67,108,864 | 14,550 | 13,140 | 7,190 | 6,480 |
+| 16,777,216 | 13,780 | 13,230 | 6,750 | 6,460 |
+
+The Tarantula mosaic at `-M 1073741824` gives the same shard, 1,301,886,848 bytes in 46 crystals, and comes back byte for byte.
+
+| run | encode s | encode peak KB | decode s | decode peak KB |
+|---|---|---|---|---|
+| one line at a time | 1,061 | 489,088 | 515 | 399,872 |
+| 16 columns at once | 929 | 488,320 | 449 | 400,384 |
+
+The decode peak rises 512 KB, one fault of the program's file.
+
+The bench program `bench_kcr` from before and after gives the same bytes for the 5/3, 9/7-M, 13/7 and one-floor towers. It ran on two crops of the flat, 2,048 x 1,024 and 700 x 613, and each decodes back exactly.

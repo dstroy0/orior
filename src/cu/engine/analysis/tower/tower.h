@@ -46,9 +46,18 @@ extern "C"
 
     long tower_lift(const TowerLiftRequest *request);
 
+    // The most lines the host lifts at once along an axis other than x, neighbors along x. Their values share cache
+    // lines, and one gather of them all reads each cache line once: 16 ints are 64 bytes
+#define TOWER_HOST_BLOCK 16ULL
+
+    // The ints of scratch for a host lift or lower of `extent`. It is two lines along each axis, times the lines
+    // the host lifts at once there. Each caller sizes its scratch by this count. The count is at most twice the
+    // lattice's lanes: a block of lines across x holds no more lines than x has values
+    unsigned long long tower_host_scratch_ints(const unsigned long long extent[4]);
+
     // The lift of tower_lift on the host, with no edge, for a host with no device. `values`, the lattice of `extent`,
-    // lifts in place into its coefficients. `scratch` holds two lines of the longest extent, since the host lifts one
-    // line at a time. The floors go to `*floors`. 0, or TOWER_ERROR where a coefficient passes ENGINE_COEFFICIENT_LIMIT
+    // lifts in place into its coefficients. `scratch` holds tower_host_scratch_ints(extent) ints. The floors go to
+    // `*floors`. 0, or TOWER_ERROR where a coefficient passes ENGINE_COEFFICIENT_LIMIT
     long tower_host_lift(const unsigned long long extent[4], int *values, int *scratch, unsigned int *floors);
 
     // The lower of tower_lower on the host: the coefficients `values` of `extent` back to their lattice in place
@@ -157,9 +166,9 @@ extern "C"
     extern const TowerLiftingStep TOWER_RULESET_137[2];
 
     // The lift on the host by `rules`, `rule_count` steps, over at max `floors_max` floors, the finest first. NULL
-    // rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds two lines
-    // of the longest extent. The count of floors that the lift ran goes to `*floors`. 0, or TOWER_ERROR where a
-    // coefficient passes ENGINE_COEFFICIENT_LIMIT, and the lift then stops with the values part done
+    // rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds
+    // tower_host_scratch_ints(extent) ints. The count of floors that the lift ran goes to `*floors`. 0, or TOWER_ERROR
+    // where a coefficient passes ENGINE_COEFFICIENT_LIMIT, and the lift then stops with the values part done
     long tower_host_lift_by(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
                             unsigned int floors_max, int *values, int *scratch, unsigned int *floors);
 

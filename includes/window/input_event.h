@@ -51,8 +51,8 @@ typedef struct GuiInputEventCfg GuiInputEventCfg;
 // positive.
 //
 // A key pressed or let go has the bare name of the key in `name`, with no modifier before it, `Left` or `A`. A modifier
-// key is a key here, `Shift`, `Control` or `Alt`. `repeat` is 1 where the system sends the press again while the key
-// stays down, else 0.
+// key is a key here, `Shift`, `Control` or `Alt`. A key, and a key pressed, have `repeat` 1 where the system sends the
+// press again while the reader holds the key down, else 0.
 //
 // An input of a pad has the pad in `pad`, from 0, and its button or its axis in `control`, in the order of the standard
 // pad. `value` holds a button from 0 to GUI_GAMEPAD_FULL, or an axis from -GUI_GAMEPAD_FULL to GUI_GAMEPAD_FULL. A pad

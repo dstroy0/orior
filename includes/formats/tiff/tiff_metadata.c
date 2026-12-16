@@ -28,7 +28,7 @@ static inline int tiff_metadata_text_order(const char *left, const char *right, 
 }
 
 int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, unsigned long long row_first,
-                   unsigned long long row_end, unsigned char *out)
+                   unsigned long long row_end, unsigned char *out, const unsigned char *in)
 {
     if ((file->reason != NULL) || (row_first >= row_end))
     {
@@ -53,19 +53,39 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
         for (unsigned long long across = 0ULL; (file->reason == NULL) && (across < page->chunks_across); across += 1ULL)
         {
             const unsigned long long chunk = (down * page->chunks_across) + across;
-            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows))
-            {
-                break;
-            }
             const unsigned long long left = across * page->chunk_width;
             const unsigned long long columns_left = page->width - left;
             const unsigned long long columns = (columns_left < page->chunk_width) ? columns_left : page->chunk_width;
+            const size_t row_bytes = (size_t)(columns * element_bytes);
+            if (scratch->write != 0u)
+            {
+                // the write takes whole pages, and thus `in` holds every row of the chunk
+                if (!tiff_reserve(file, &scratch->chunk, &scratch->chunk_capacity,
+                                  page->chunk_width * page->chunk_height * element_bytes))
+                {
+                    break;
+                }
+                for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
+                {
+                    EMBED_CALL(memor.cpy, MemoriaCfg,
+                               .dst = &scratch->chunk[(row - top) * page->chunk_width * element_bytes],
+                               .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
+                               .bytes = row_bytes);
+                }
+                tiff_chunk_encode(file, page, scratch, offsets[chunk], counts[chunk], rows, columns);
+                continue;
+            }
+            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows) ||
+                ((scratch->record != 0u) &&
+                 !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns)))
+            {
+                break;
+            }
             for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
             {
                 const unsigned char *const source = &scratch->chunk[(row - top) * page->chunk_width * element_bytes];
                 unsigned char *const target = &out[(((row - row_first) * page->width) + left) * element_bytes];
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source,
-                           .bytes = (size_t)(columns * element_bytes));
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = row_bytes);
             }
         }
     }

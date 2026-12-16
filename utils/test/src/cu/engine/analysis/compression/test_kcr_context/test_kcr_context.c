@@ -15,7 +15,7 @@ static int s_original[CONTEXT_TEST_VALUES];
 static int s_lifted[CONTEXT_TEST_VALUES];
 static int s_previous[CONTEXT_TEST_VALUES];
 static int s_decoded[CONTEXT_TEST_VALUES];
-// the scratch of the tower, as many ints as the largest lattice
+// the scratch of the tower; each round trip checks that tower_host_scratch_ints fits it
 static int s_scratch[CONTEXT_TEST_VALUES];
 static unsigned char s_bytes[CONTEXT_TEST_BYTES];
 static unsigned long long s_state;
@@ -72,6 +72,7 @@ static unsigned long long context_round_trip(const unsigned long long extent[4],
         s_decoded[at] = 0;
     }
     unsigned int floors = 0u;
+    TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_scratch) / sizeof(s_scratch[0])));
     TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, s_rules, 2u, s_floors, s_lifted, s_scratch, &floors));
     const KcrContextSource source = {previous};
     KcrRange range;

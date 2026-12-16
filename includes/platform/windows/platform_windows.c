@@ -469,6 +469,37 @@ int platform_file_written(const char *path, const void *data, unsigned long long
     return platform_file_put(path, data, count, 1);
 }
 
+int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_WRITE, 0u, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                            : INVALID_HANDLE_VALUE;
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    // Explicit cast reads the source as its bytes
+    const char *const from = (const char *)data;
+    unsigned long long put = 0ULL;
+    int ok = 1;
+    while (ok && (put < count))
+    {
+        OVERLAPPED place;
+        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = sizeof(place)});
+        // the offset's low and high words, each what a DWORD stores
+        place.Offset = (DWORD)((at + put) & 0xffffffffULL);
+        place.OffsetHigh = (DWORD)((at + put) >> 32u);
+        // a piece is a gibibyte at max, which a DWORD counts
+        const DWORD piece = (DWORD)(((count - put) < (1ULL << 30u)) ? (count - put) : (1ULL << 30u));
+        DWORD wrote = 0u;
+        ok = (WriteFile(file, from + put, piece, &wrote, &place) != 0) && (wrote != 0u);
+        put += wrote;
+    }
+    ok = (CloseHandle(file) != 0) && ok;
+    return ok;
+}
+
 int platform_file_appended(const char *path, const void *data, unsigned long long count)
 {
     return platform_file_put(path, data, count, 0);

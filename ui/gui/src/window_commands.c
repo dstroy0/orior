@@ -1198,9 +1198,10 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
     }
-    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
+    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name) ||
+             EMBED_CALL(window_export_run, GuiWindowCtx, .window = window, .name = name))
     {
-        // a print command ran
+        // a print or an export command ran
         window->pending = 1;
     }
     else if (EMBED_CALL(window_debug_is, GuiWindowCtx, .name = name))
@@ -1402,8 +1403,9 @@ int window_command_run(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "menus-and-toolbar"))
     {
-        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as the
-        // reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the front
+        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as
+        // the reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the
+        // front
         char path[CLI_PATH_MAX_LEN];
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};

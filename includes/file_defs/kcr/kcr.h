@@ -6,8 +6,12 @@
 
 #define KREP_TYPE_CRYSTAL "KCR\0"
 
-#define KREP_CRYSTAL_HEAD_WORDS 17u
+#define KREP_CRYSTAL_HEAD_WORDS 14u
 
+// The crystal holds the samples alone. What rebuilds the parent's file around them is its construction set (kcs.h), a
+// file of its own beside it. The leaves word counts the parent's members that the construction set rebuilds, 0 where
+// the crystal has none. The seal's side and members roots are the construction set's, and the sample root seals them.
+// A construction set thus verifies against its crystal, and the crystal's samples verify without it
 typedef enum
 {
     KREP_HEAD_EXTENT = 0,
@@ -15,15 +19,12 @@ typedef enum
     KREP_HEAD_BITS = 5,
     KREP_HEAD_LANE_OFFSET = 6,
     KREP_HEAD_LEAVES = 7,
-    KREP_HEAD_SIDE_BYTES = 8,
-    KREP_HEAD_PACKED_BYTES = 9,
-    KREP_HEAD_NAMES_BYTES = 10,
-    KREP_HEAD_LANE_NODES = 11,
-    KREP_HEAD_PARENT = 12,
-    KREP_HEAD_PARENT_ELEMENT = 13,
-    KREP_HEAD_PARENT_AXES = 14,
-    KREP_HEAD_PARENT_CHANNELS = 15,
-    KREP_HEAD_PARENT_CHANNEL = 16
+    KREP_HEAD_LANE_NODES = 8,
+    KREP_HEAD_PARENT = 9,
+    KREP_HEAD_PARENT_ELEMENT = 10,
+    KREP_HEAD_PARENT_AXES = 11,
+    KREP_HEAD_PARENT_CHANNELS = 12,
+    KREP_HEAD_PARENT_CHANNEL = 13
 } KrepCrystalHead;
 
 // The format of the file that the crystal came from. A bridge writes that file again from the crystal, byte for byte.
@@ -39,11 +40,13 @@ typedef enum
     KREP_PARENT_STACK = 7,
     KREP_PARENT_DICOM = 8,
     KREP_PARENT_PARQUET = 9,
-    KREP_PARENT_LAST = 9
+    KREP_PARENT_FITS = 10,
+    KREP_PARENT_LAST = 10
 } KrepParent;
 
-// The parent's element word: its bytes in the low byte and its type above them, 0 unsigned and 1 signed, as the
-// engine's EngineElementType counts them. The lanes widen and offset the elements, and a bridge needs both to undo it
+// The parent's element word: its bytes in the low byte and its type above them, 0 unsigned, 1 signed and 2 float, as
+// the engine's EngineElementType counts them. The lanes widen and offset an element of a byte or two. They spread a
+// wider one over planes of 16-bit words along t, the most significant first. A bridge needs the word to undo it
 #define KREP_PARENT_ELEMENT_BYTES(word) ((unsigned int)((word) & 0xFFULL))
 #define KREP_PARENT_ELEMENT_TYPE(word) ((unsigned int)(((word) >> 8u) & 0xFFULL))
 #define KREP_PARENT_ELEMENT(bytes, type) ((unsigned long long)(bytes) | ((unsigned long long)(type) << 8u))

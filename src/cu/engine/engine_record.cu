@@ -48,26 +48,6 @@ extern "C" unsigned int engine_sort_unique(unsigned long long *keys, unsigned in
     return unique_count;
 }
 
-static EngineError s_engine_error;
-
-void engine_error_latch(const EngineError *error)
-{
-    if ((error->type != ENGINE_ERROR_NONE) && (s_engine_error.type == ENGINE_ERROR_NONE))
-    {
-        s_engine_error = *error;
-    }
-}
-
-extern "C" void engine_error_read(EngineError *error)
-{
-    *error = s_engine_error;
-}
-
-extern "C" void engine_error_clear(void)
-{
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_engine_error, .bytes = sizeof(s_engine_error), .val = 0);
-}
-
 extern "C" long engine_key_encode(const EngineStep *steps, unsigned int count, CycleKey **key, EngineError *error)
 {
     if (error == NULL)
