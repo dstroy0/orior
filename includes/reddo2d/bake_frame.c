@@ -6,7 +6,11 @@
 // the clipper of Spine keeps it. The tint and the blend of the `slot` take the layer into the frame through the blend
 // row of the compositor.
 //
-// The trim then finds the covered box of the frame, and the pixels of the box go onto the movable text of the bake
+// Each frame starts from a copy of the setup pose. The layer, the frame and the cover start clear. A paint, a clip
+// and a trim each clear only the box that they covered. The blend works only in the box of its layer.
+//
+// The trim then finds the covered box of the frame. The pixels of the box go onto the movable text of the bake. Their
+// digest goes on the frame, and the pack finds frames with the same pixels by it
 #include "../arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -69,15 +73,33 @@ static VectorPoint frame_vertex(const Bake *bake, const Reddo2dAttachment *attac
                          .y = (bone->c * number[0]) + (bone->d * number[1]) + bone->world_y};
 }
 
-// The cover of the polygon of the clip `attachment` on the bone `bone`, over the whole frame
+// a place across or down kept inside 0 to `side`, as a whole pixel
+static unsigned int frame_kept(float place, unsigned int side)
+{
+    const float kept = arith_min_f32(arith_max_f32(place, 0.0f), (float)side);
+    // a place inside a frame fits an unsigned int
+    return (unsigned int)kept;
+}
+
+// The cover of the polygon of the clip `attachment` on the bone `bone`. The cover is clear before, and the box of the
+// polygon in the frame goes on the clip for its end to clear
 static void frame_clip_filled(Bake *bake, const Reddo2dAttachment *attachment, const Reddo2dPoseBone *bone)
 {
     BakeClip *const clip = &bake->clip;
     const unsigned int points = attachment->numbers / 2u;
+    float reach[4] = {(float)bake->width, (float)bake->height, 0.0f, 0.0f};
     for (unsigned int at = 0u; at < points; at += 1u)
     {
         clip->points[at] = frame_vertex(bake, attachment, bone, at);
+        reach[0] = arith_min_f32(reach[0], clip->points[at].x);
+        reach[1] = arith_min_f32(reach[1], clip->points[at].y);
+        reach[2] = arith_max_f32(reach[2], clip->points[at].x);
+        reach[3] = arith_max_f32(reach[3], clip->points[at].y);
     }
+    clip->box[0] = frame_kept(arith_floor_f32(reach[0]), bake->width);
+    clip->box[1] = frame_kept(arith_floor_f32(reach[1]), bake->height);
+    clip->box[2] = frame_kept(arith_ceil_f32(reach[2]) + 1.0f, bake->width);
+    clip->box[3] = frame_kept(arith_ceil_f32(reach[3]) + 1.0f, bake->height);
     clip->points[points] = clip->points[0];
     clip->ends[0] = points + 1u;
     clip->closed[0] = 1u;
@@ -88,11 +110,20 @@ static void frame_clip_filled(Bake *bake, const Reddo2dAttachment *attachment, c
                                    .closed = clip->closed,
                                    .contours_room = 1u,
                                    .contours_count = 1u};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u,
-               .bytes = (size_t)bake->width * bake->height * sizeof(float));
     EMBED_CALL(vector_cover_fill, VectorCfg, .outline_read = &outline, .rule = VECTOR_NONZERO, .cover = bake->cover,
                .width = bake->width, .height = bake->height, .counts = clip->counts, .crossings = clip->crossings,
                .scratch = clip->scratch);
+}
+
+// the cover of the clip made clear again in the box of its polygon
+static void frame_clip_ended(Bake *bake)
+{
+    const BakeClip *const clip = &bake->clip;
+    for (unsigned int y = clip->box[1]; y < clip->box[3]; y += 1u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover + ((size_t)y * bake->width) + clip->box[0], .val = 0u,
+                   .bytes = (size_t)(clip->box[2] - clip->box[0]) * sizeof(float));
+    }
 }
 
 // the box of the vertices of the boundingbox `attachment` on the bone `bone` added to the box of the frame
@@ -112,18 +143,17 @@ static void frame_box_added(const Bake *bake, BakeFrame *frame, const Reddo2dAtt
 }
 
 // The region of the attachment `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
-// blended into the frame. The answer is REDDO2D_READ, or the refusal of the paint
+// blended into the frame. The clip and the blend work in the covered box of the layer alone, and the box goes clear
+// after. The answer is REDDO2D_READ, or the refusal of the paint
 static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     const BakeRegion *const region = &bake->regions[at];
     const Reddo2dPoseSlot *const posed = &bake->pose.slots[slot];
-    const size_t pixels = (size_t)bake->width * bake->height;
     VectorTransform transform;
     EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
                .first = frame_bone(&bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
                .transform_out = &transform);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->layer.pixels, .val = 0u, .bytes = pixels * sizeof(GuiColor));
     unsigned int shape = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
@@ -135,18 +165,27 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
         *args->refused_out = bake->skeleton->attachments[at].line;
         return answer;
     }
-    if (clipped != 0u)
+    unsigned int box[4];
+    if (bake_covered(&bake->layer, box) == 0u)
     {
-        // a frame of a page side holds fewer pixels than an embed_u32 counts
-        EMBED_CALL(gui_compositor_covered_row, GuiCompositorCoverCfg, .target = bake->layer.pixels,
-                   .cover = bake->cover, .count = (embed_u32)pixels);
+        return REDDO2D_READ;
     }
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
-    // a frame of a page side holds fewer pixels than an embed_u32 counts
-    EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg, .target = bake->frame.pixels,
-               .source = bake->layer.pixels, .count = (embed_u32)pixels,
-               .light = frame_light(posed, &bake->skeleton->attachments[at]), .dark = frame_dark(posed), .mode = mode);
+    const embed_u32 light = frame_light(posed, &bake->skeleton->attachments[at]);
+    const embed_u32 dark = frame_dark(posed);
+    for (unsigned int y = 0u; y < box[3]; y += 1u)
+    {
+        const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
+        if (clipped != 0u)
+        {
+            EMBED_CALL(gui_compositor_blend.covered, GuiCompositorCoverCfg, .target = bake->layer.pixels + start,
+                       .cover = bake->cover + start, .count = box[2]);
+        }
+        EMBED_CALL(gui_compositor_blend.row, GuiCompositorBlendCfg, .target = bake->frame.pixels + start,
+                   .source = bake->layer.pixels + start, .count = box[2], .light = light, .dark = dark, .mode = mode);
+    }
+    bake_cleared(&bake->layer, box);
     return REDDO2D_READ;
 }
 
@@ -179,13 +218,22 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         {
             return answer;
         }
-        clip_end = (slot == clip_end) ? REDDO2D_NONE : clip_end;
+        if (slot == clip_end)
+        {
+            frame_clip_ended(bake);
+            clip_end = REDDO2D_NONE;
+        }
+    }
+    if (clip_end != REDDO2D_NONE)
+    {
+        frame_clip_ended(bake);
     }
     return REDDO2D_READ;
 }
 
-// The covered box of the frame onto the record and its pixels onto the text, row after row. A frame with no covered
-// pixel keeps one clear pixel. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text cannot grow
+// The covered box of the frame onto the record, and its pixels onto the text and into the digest, row after row. The
+// box then goes clear. A frame with no covered pixel keeps one clear pixel. The answer is REDDO2D_READ, or
+// REDDO2D_NO_CELL where the text cannot grow
 static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
 {
     unsigned int box[4];
@@ -202,6 +250,8 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
     frame->height = box[3];
     frame->pixels = platform_text_size(&bake->pixels);
     const size_t row_bytes = (size_t)box[2] * sizeof(GuiColor);
+    Blake3 digest;
+    blake3_begun(&digest);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
         const GuiColor *const row = bake->frame.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
@@ -209,7 +259,10 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
         {
             return REDDO2D_NO_CELL;
         }
+        blake3_taken(&digest, row, row_bytes);
     }
+    blake3_digest(&digest, frame->digest);
+    bake_cleared(&bake->frame, box);
     // the place of the root is the place of the pose less the box of the trim
     frame->pivot_x = bake->pose.x - (float)box[0];
     frame->pivot_y = bake->pose.y - (float)box[1];
@@ -226,14 +279,10 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    // the place of the box of a skeleton is far inside the range of a float
-    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->pose,
-               .skin = bake->args->skin, .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = &bake->setup, .bytes = sizeof(Reddo2dPose));
     EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->pose,
                .animation = animation, .time = time);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->pose);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->frame.pixels, .val = 0u,
-               .bytes = (size_t)bake->width * bake->height * sizeof(GuiColor));
     BakeFrame *const frame = &bake->frames[bake->frames_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));
     frame->animation = animation;

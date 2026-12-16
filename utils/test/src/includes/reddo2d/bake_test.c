@@ -3,7 +3,10 @@
 // bake_test.c: the check of the bake. A skeleton of a square of inline shapes bakes a frame at each step of its fps.
 // The trim cuts each frame to its square, and the atlas holds a region for each frame, with its offsets, its pivot and
 // its box. The page holds the pixels of each frame at its region. A clip keeps the part of the square inside its
-// polygon, and the color of a `slot` tints the square. A budget and an image that no art has each refuse the bake
+// polygon, and the color of a `slot` tints the square.
+//
+// Two frames of the same pixels share one place on the page. A budget and an image that no art has each refuse the
+// bake
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/bake.h"
 #include "../../../../../includes/reddo2d/svg_file.h"
@@ -69,6 +72,26 @@ static const char s_clipped[] = "skeleton cut\n"
                                 "animation still\n"
                                 "time 0\n"
                                 "end\n";
+
+// a square that holds still for a second at 2 fps, which gives two frames of the same pixels
+static const char s_held[] = "skeleton held\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root\n"
+                             "slot root.body attachment square\n"
+                             "skin default\n"
+                             "attachment root.body.square region\n"
+                             "rect -4 -4 8 8 color ff0000ff\n"
+                             "end\n"
+                             "end\n"
+                             "animation hold\n"
+                             "time 0\n"
+                             "root.translate(px 0 0)\n"
+                             "time 1\n"
+                             "root.translate(px 0 0)\n"
+                             "end\n";
 
 // a region whose image no art has
 static const char s_lost[] = "skeleton lost\n"
@@ -216,6 +239,16 @@ static void clip_checked(void)
               "the color of the slot tints the square");
 }
 
+static void held_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_held) == REDDO2D_READ, "the skeleton of the held square reads");
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the held square bakes");
+    cli_check((s_atlas.regions_count == 2u) && (s_regions[0].x == s_regions[1].x) && (s_regions[0].y == s_regions[1].y),
+              "two frames of the same pixels share one place on the page");
+    cli_check((s_page_width == 8u) && (s_page_height == 8u), "the page holds the pixels of the two frames once");
+}
+
 static void lost_checked(void)
 {
     unsigned int refused = 0u;
@@ -271,6 +304,7 @@ int program_main(int word_count, char **words)
     (void)cli_pool_made(CLI_POOL_BYTES);
     square_checked();
     clip_checked();
+    held_checked();
     lost_checked();
     art_checked();
     part_checked();
