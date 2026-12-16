@@ -22,7 +22,7 @@ extern void test_the_words_of_a_last_line_stand_a_space_of_the_face_apart(void);
 extern void test_a_size_option_a_paper_and_a_set_length_move_the_text_block(void);
 extern void test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines(void);
 extern void test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back(void);
-extern void test_arraystretch_scales_the_rows_of_a_table(void);
+extern void test_arraystretch_scales_the_rows_of_a_table_inside_its_group(void);
 extern void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot(void);
 
 
@@ -119,7 +119,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_arraystretch_scales_the_rows_of_a_table");
+      UnityPrint("  test_arraystretch_scales_the_rows_of_a_table_inside_its_group");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot");
       UNITY_PRINT_EOL();
@@ -142,8 +142,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_size_option_a_paper_and_a_set_length_move_the_text_block, "test_a_size_option_a_paper_and_a_set_length_move_the_text_block", 374);
   run_test(test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines, "test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_baselines", 399);
   run_test(test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back, "test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts_the_first_back", 423);
-  run_test(test_arraystretch_scales_the_rows_of_a_table, "test_arraystretch_scales_the_rows_of_a_table", 467);
-  run_test(test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot, "test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot", 489);
+  run_test(test_arraystretch_scales_the_rows_of_a_table_inside_its_group, "test_arraystretch_scales_the_rows_of_a_table_inside_its_group", 463);
+  run_test(test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot, "test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_its_page_foot", 502);
 
   return UNITY_END();
 }

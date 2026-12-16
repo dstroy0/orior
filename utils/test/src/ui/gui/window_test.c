@@ -2700,6 +2700,13 @@ static void fold_all_checked(void)
     cli_check(tab_opened("folded.c"), "the file to fold opens");
     cli_check(asked("fold-all", NULL) && (folds_closed() != 0u), "Fold All closes the file's folds");
     cli_check(asked("unfold-all", NULL) && (folds_closed() == 0u), "Unfold All opens them");
+    // the keys of two strokes run the same commands
+    key_pressed("Mod+K");
+    key_pressed("Mod+0");
+    cli_check(folds_closed() != 0u, "Ctrl+K Ctrl+0 runs Fold All");
+    key_pressed("Mod+K");
+    key_pressed("Mod+J");
+    cli_check(folds_closed() == 0u, "Ctrl+K Ctrl+J runs Unfold All");
 }
 
 // Run, Attach to Address. The window takes the command. Through the door with no words, it refuses with a notice that
@@ -4935,6 +4942,20 @@ static void hover_checked(void)
     }
     cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
               "Show or Focus Hover brings the hover of the word at the cursor");
+    key_pressed("Escape");
+    // its keys of two strokes, Ctrl+K Ctrl+I, ask the same hover
+    cli_check(s_window.hover.panel == NULL, "Escape closes the hover");
+    cursor_put(3ULL, 12ULL);
+    key_pressed("Mod+K");
+    key_pressed("Mod+I");
+    waits = 0u;
+    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    {
+        stepped_for(50ULL);
+        waits += 1u;
+    }
+    cli_check((s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+              "Ctrl+K Ctrl+I brings the hover of the word at the cursor");
     key_pressed("Escape");
     // Trigger Parameter Hints asks the signature of the call the cursor is in, inside its brackets. The symbols check
     // before it can rename area to extent, and the bracket then stands two columns on

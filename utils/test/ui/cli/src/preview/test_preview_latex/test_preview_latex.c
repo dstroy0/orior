@@ -450,35 +450,48 @@ void test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts
     released(&items);
 }
 
-// the distance between the baselines of the rows `a` and `c` of the table that `text` sets
-static int rows_apart(const char *text)
+// the distance between the baselines of the runs `upper` and `lower` that `items` sets
+static int rows_apart(const CliPreviewItems *items, const char *upper, const char *lower)
 {
-    CliPreviewItems items;
-    positioned(text, &items);
     CliPreviewItem first = {0};
     CliPreviewItem second = {0};
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "a", &first));
-    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "c", &second));
-    const int apart = baseline_of(&second) - baseline_of(&first);
-    released(&items);
-    return apart;
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(items, upper, &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(items, lower, &second));
+    return baseline_of(&second) - baseline_of(&first);
 }
 
-void test_arraystretch_scales_the_rows_of_a_table(void)
+void test_arraystretch_scales_the_rows_of_a_table_inside_its_group(void)
 {
-    static const char s_plain[] = "\\begin{tabular}{ll}\n"
-                                  "a & b \\\\\n"
-                                  "c & d \\\\\n"
-                                  "\\end{tabular}\n";
-    static const char s_stretched[] = "\\renewcommand{\\arraystretch}{2}\n"
-                                      "\\begin{tabular}{ll}\n"
-                                      "a & b \\\\\n"
-                                      "c & d \\\\\n"
-                                      "\\end{tabular}\n";
-    const int plain = rows_apart(s_plain);
-    // a row's strut is 0.7 and 0.3 of the 12pt baselineskip, and a stretch of 2 doubles it
+    static const char s_text[] = "\\begin{tabular}{ll}\n"
+                                 "a & b \\\\\n"
+                                 "c & d \\\\\n"
+                                 "\\end{tabular}\n"
+                                 "\n"
+                                 "{\\renewcommand{\\arraystretch}{2}\n"
+                                 "\\begin{tabular}{ll}\n"
+                                 "e & f \\\\\n"
+                                 "g & h \\\\\n"
+                                 "\\end{tabular}}\n"
+                                 "\n"
+                                 "{\\def\\arraystretch{1.5}\n"
+                                 "\\begin{tabular}{ll}\n"
+                                 "i & j \\\\\n"
+                                 "k & l \\\\\n"
+                                 "\\end{tabular}}\n"
+                                 "\n"
+                                 "\\begin{tabular}{ll}\n"
+                                 "m & n \\\\\n"
+                                 "o & p \\\\\n"
+                                 "\\end{tabular}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // a row's strut is 0.7 and 0.3 of the 12pt baselineskip, and a stretch scales it inside its group alone
+    const int plain = rows_apart(&items, "a", "c");
     TEST_ASSERT_INT_WITHIN(1, 120, plain);
-    TEST_ASSERT_INT_WITHIN(1, 2 * plain, rows_apart(s_stretched));
+    TEST_ASSERT_INT_WITHIN(1, 2 * plain, rows_apart(&items, "e", "g"));
+    TEST_ASSERT_INT_WITHIN(1, (3 * plain) / 2, rows_apart(&items, "i", "k"));
+    TEST_ASSERT_INT_WITHIN(1, plain, rows_apart(&items, "m", "o"));
+    released(&items);
 }
 
 #define PAGE_PARAGRAPH "Another paragraph of the text.\n\n"
