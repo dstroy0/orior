@@ -9,6 +9,7 @@
 #include "../codecs/deflate/deflate.h"
 #include "../codecs/zip/zip.h"
 #include "../platform/platform_pool.h"
+#include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The signature of the file, and the bytes of the chunks round the rows. They are the IHDR chunk, the frame of the IDAT
@@ -33,20 +34,12 @@ typedef struct
     unsigned int at;
 } PngWriteCtx;
 
-// `value` at `out` as a big-endian word
-static void png_write_word(unsigned char *out, unsigned int value)
-{
-    out[0] = (unsigned char)(value >> 24u);
-    out[1] = (unsigned char)((value >> 16u) & 0xffu);
-    out[2] = (unsigned char)((value >> 8u) & 0xffu);
-    out[3] = (unsigned char)(value & 0xffu);
-}
-
 // the CRC of the chunk at `chunk`, whose data is `length` bytes, put after its data
 static void png_write_crc(unsigned char *chunk, unsigned int length)
 {
     // the CRC of a chunk is 32 bits, the low word of the call
-    png_write_word(chunk + 8u + length, (unsigned int)zip_crc32(chunk + 4u, 4ULL + length));
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = chunk + 8u + length,
+                     .val = (unsigned int)zip_crc32(chunk + 4u, 4ULL + length), .width = MMGR_ENDIAN_32);
 }
 
 // The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one
@@ -142,10 +135,10 @@ static void png_write_head(const Reddo2dPngCfg *args, unsigned char *out)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_signature, .bytes = sizeof(s_signature));
     unsigned char *const header = out + sizeof(s_signature);
-    png_write_word(header, 13u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header, .val = 13u, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 4u, .src = "IHDR", .bytes = 4u);
-    png_write_word(header + 8u, args->width);
-    png_write_word(header + 12u, args->height);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 8u, .val = args->width, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = header + 12u, .val = args->height, .width = MMGR_ENDIAN_32);
     // the bit depth, then RGBA, then the compress, the filters and the order of the format's one way, with no Adam7
     const unsigned char rest[5] = {8u, 6u, 0u, 0u, 0u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 16u, .src = rest, .bytes = sizeof(rest));
@@ -196,11 +189,12 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     }
     // the deflated rows fit the bound, below 2^31 bytes for a side of REDDO2D_PNG_SIDE
     const unsigned int length = (unsigned int)packed + 6u;
-    png_write_word(data, length);
-    png_write_word(data + 8u + length - 4u, adler);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data, .val = length, .width = MMGR_ENDIAN_32);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = data + 8u + length - 4u, .val = adler,
+                     .width = MMGR_ENDIAN_32);
     png_write_crc(data, length);
     unsigned char *const end = data + PNG_WRITE_FRAME + length;
-    png_write_word(end, 0u);
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = end, .val = 0u, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end + 4u, .src = "IEND", .bytes = 4u);
     png_write_crc(end, 0u);
     *args->size_out = (unsigned long long)(end - out) + PNG_WRITE_IEND;
