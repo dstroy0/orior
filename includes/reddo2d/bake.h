@@ -37,6 +37,9 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // The bake of `skeleton_read` in the skin `skin`, REDDO2D_NONE for the default skin alone. The art is the SVG document
 // `art_read`, or the `parts_count` sorted PNG parts of `parts_read` with the raster of each file in `rasters`. Either
 // can be NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each frame.
+//
+// A frame draws at the whole scale `scale`, 1 where it is 0: each unit of the skeleton is that many pixels across and
+// down. The places, the boxes and the pivots of the regions are in those pixels.
 // The cells come from `owner` on the temporary tier and the movable tier, and each goes back before the bake returns.
 //
 // A `budget` of 0 sets no bound. The answer is REDDO2D_READ, or one of these refusals:
@@ -57,6 +60,7 @@ struct Reddo2dBakeCfg
     const GuiRaster *const *rasters;
     unsigned int skin;
     unsigned int page_side;
+    unsigned int scale;
     unsigned long long budget;
     Reddo2dAtlas *atlas;
     Reddo2dBakePagePut page_put;

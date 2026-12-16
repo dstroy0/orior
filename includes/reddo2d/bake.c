@@ -15,11 +15,16 @@ static unsigned long long bake_part_bytes(unsigned long long count, unsigned lon
     return ((count * size) + 7ULL) & ~7ULL;
 }
 
-// the width or the height of a frame: the size of the skeleton, rounded up
-static unsigned int bake_frame_side(double size)
+unsigned int bake_scale(const Reddo2dBakeCfg *args)
+{
+    return (args->scale == 0u) ? 1u : args->scale;
+}
+
+// the width or the height of a frame: the size of the skeleton times the scale, rounded up
+static unsigned int bake_frame_side(double size, unsigned int scale)
 {
     // a size that passes the check of the bake is inside a page
-    return (unsigned int)arith_ceil_f32((float)size);
+    return (unsigned int)arith_ceil_f32((float)(size * (double)scale));
 }
 
 // the frames of the animation `at`: one for each step of the fps through its duration, and one at least
@@ -59,8 +64,8 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     measure->side = (args->page_side == 0u) ? REDDO2D_BAKE_SIDE : args->page_side;
-    measure->width = bake_frame_side(skeleton->width);
-    measure->height = bake_frame_side(skeleton->height);
+    measure->width = bake_frame_side(skeleton->width, bake_scale(args));
+    measure->height = bake_frame_side(skeleton->height, bake_scale(args));
     measure->frames = reddo2d_bake_frames(args);
     measure->points = bake_clip_points(skeleton);
     measure->vertices = bake_mesh_vertices(skeleton, &measure->triangles);
@@ -105,11 +110,14 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args)
     return measure.whole;
 }
 
-// Whether the frames of the skeleton fit a page of `side`: a size above 0, and a page at most 65535 on a side
-static int bake_sized(const Reddo2dSkeleton *skeleton, unsigned int side)
+// Whether the frames of the skeleton at `scale` fit a page of `side`: a size above 0, and a page at most 65535 on a
+// side
+static int bake_sized(const Reddo2dSkeleton *skeleton, unsigned int side, unsigned int scale)
 {
-    const int wide = (skeleton->width > 0.0) && ((skeleton->width + REDDO2D_BAKE_PADDING) <= (double)side);
-    const int tall = (skeleton->height > 0.0) && ((skeleton->height + REDDO2D_BAKE_PADDING) <= (double)side);
+    const double width = skeleton->width * (double)scale;
+    const double height = skeleton->height * (double)scale;
+    const int wide = (width > 0.0) && ((width + REDDO2D_BAKE_PADDING) <= (double)side);
+    const int tall = (height > 0.0) && ((height + REDDO2D_BAKE_PADDING) <= (double)side);
     return wide && tall && (skeleton->fps > 0.0) && (side <= 65535u);
 }
 
@@ -132,6 +140,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->skeleton = args->skeleton_read;
     bake->width = measure->width;
     bake->height = measure->height;
+    // a whole scale is small, and a float holds it whole
+    bake->scale = (float)bake_scale(args);
     bake->frame = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[1]};
     bake->layer = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[2]};
     bake->cover = (float *)(void *)parts[3];
@@ -175,7 +185,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     *args->refused_out = 0u;
     BakeMeasure measure;
     bake_measured(args, &measure);
-    if (!bake_sized(skeleton, measure.side))
+    if (!bake_sized(skeleton, measure.side, bake_scale(args)))
     {
         return REDDO2D_RANGE;
     }

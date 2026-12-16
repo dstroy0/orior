@@ -69,9 +69,9 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                      .page_side = args->page_side, .budget = args->budget, .atlas = &sheet->atlas,
-                      .page_put = args->page_put, .context = args->context, .owner = args->owner,
-                      .refused_out = args->line_out);
+                      .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
+                      .atlas = &sheet->atlas, .page_put = args->page_put, .context = args->context,
+                      .owner = args->owner, .refused_out = args->line_out);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

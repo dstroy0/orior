@@ -8,6 +8,8 @@
 
 // the bytes of an input file of a play at most
 #define PLAY_FILE_BYTES (64ULL << 20u)
+// the pixels of a drawn image at most
+#define PLAY_DRAWN_PIXELS (1ULL << 26u)
 
 // The path into `out` of `name` from the folder of the file `file`. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
 // for a path past REDDO2D_MAP_PATH_BYTES (play.c)
@@ -18,8 +20,18 @@ unsigned int play_beside(char *out, const char *file, const char *name);
 unsigned int play_file_read(const char *path, const CellOwner *owner, char **text_out, unsigned int *length_out);
 // The refusal `answer` of the file `path` at `line` put into `play`. The answer is `answer` (play.c)
 unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer);
-// Each image of the scene of `play` read, its colors multiplied by their alpha. The answer is REDDO2D_READ, or a
-// refusal put into the play (play_image.c)
+// The skeleton at `path` baked at the whole scale `scale` through the sheet of `play`, its pages put into `pages`. At
+// REDDO2D_READ the atlas of the sheet holds the regions, and the caller ends the sheet. Other answers put a refusal
+// into the play at the file, the skeleton or its art (play.c)
+unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, GuiRaster *pages,
+                              const CellOwner *owner);
+// Each PNG image of the scene of `play` read, its colors multiplied by their alpha. An SVG image waits for
+// play_images_drawn. The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);
+// Each image of the scene of `play` that is not the page of a skeleton made at the whole scale `scale` into the drawn
+// images. A PNG at the scale 1 is its read image. A PNG at a larger scale takes each pixel as a square of that side.
+// An SVG paints at the scale. At the scale 1 a page of a skeleton is its read page, too. The answer is REDDO2D_READ,
+// or a refusal put into the play (play_image.c)
+unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner);
 
 #endif

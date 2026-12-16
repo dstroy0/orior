@@ -3,7 +3,10 @@
 // game_compositor.h: the game compositor, the program that runs a .game in a window of its own. The play makes the
 // game ready once. Then the world runs on the thread of the window. A pacer thread waits for each refresh of the
 // display and wakes the window. Each wake steps the world on the fixed step of the game and draws the scene. It
-// composes the scene into the raster of the view, scales that raster into the frame, and presents the frame.
+// composes the scene into the raster of the view, copies that raster into the frame, and presents the frame.
+//
+// The raster of the view is the view of the game times the largest whole scale that the window holds. Its sprites and
+// tiles draw at the pixels of that scale.
 //
 // A record puts the inputs and the digest of each step into a replay file as the game ends. A play again takes the
 // inputs from a replay file in place of the window. It stops at the first step whose digest differs.
@@ -87,8 +90,8 @@ void game_paced(void *context);
 // The cells of the play of `game` given back, then the play made again from its files and the world begun again, as
 // a new run. The call says a refusal, and the refusal sets `refused` (main.c)
 void game_restarted(GameCompositor *game);
-// The texts of `game` baked again at the whole scale `scale` of the window. The call says a refusal, and the refusal
-// sets `refused` (main.c)
+// The view of `game`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale` of
+// the window. The world goes on. The call says a refusal, and the refusal sets `refused` (main.c)
 void game_rescaled(GameCompositor *game, unsigned int scale);
 
 #endif

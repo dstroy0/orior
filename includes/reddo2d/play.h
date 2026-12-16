@@ -5,9 +5,10 @@
 // `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads once. The
 // play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
 //
-// Each input file reads once into one cell at its size, and that cell goes back after the read. What the play keeps,
-// it keeps on the persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run
-// of impero and the preview of TABVLA each make a play through this one call (play.c, play_image.c)
+// Last, the play makes its drawn set at the scale of the window, where the caller gives that scale. Each input file
+// reads once into one cell at its size, and that cell goes back after the read. What the play keeps, it keeps on the
+// persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run of impero and the
+// preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
 #include "scene.h"
@@ -19,9 +20,10 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 // cell of its regions, and whether it is a skeleton that the play baked, with the pages of the bake. It holds each
 // map, and the list of the atlases and of the maps that the scene and the world take.
 //
-// It holds the scene, and the raster of each of its images, with whether the play took its cell. It holds the sheet
-// that a bake works through, and the atlases and the maps that it read. Then it holds the path of the file of a
-// refusal and its line. Last, it holds the font of the texts of the game, and whether the play read it
+// It holds the scene, and the raster of each of its images at the scale 1, with whether the play took its cell. Then
+// it holds the drawn images at the drawn scale of the scene, with whether the play took each cell and their count. It
+// holds the sheet that a bake works through, and the atlases and the maps that it read. Then it holds the path of the
+// file of a refusal and its line. Last, it holds the font of the texts of the game, and whether the play read it
 typedef struct
 {
     char game_path[REDDO2D_MAP_PATH_BYTES];
@@ -39,6 +41,9 @@ typedef struct
     Reddo2dScene scene;
     GuiRaster images[REDDO2D_SCENE_IMAGES];
     unsigned int taken[REDDO2D_SCENE_IMAGES];
+    GuiRaster drawn[REDDO2D_SCENE_IMAGES];
+    unsigned int drawn_taken[REDDO2D_SCENE_IMAGES];
+    unsigned int drawn_count;
     Reddo2dSheet sheet;
     unsigned int atlases_read;
     unsigned int maps_read;
@@ -46,13 +51,23 @@ typedef struct
     unsigned int line;
 } Reddo2dPlay;
 
-// The game at `path` made into `play`, with its cells from `owner`. The answer is REDDO2D_READ, or a refusal of a read
-// of game_format.md, of atlas.h, of map.h, of sheet.h or of scene.h. A refusal puts the path of its file into the
-// path of the play. It puts its line into the line of the play, 0 where it names no line. A file that does not read is
-// REDDO2D_UNREAD, and a file past 64 MiB is REDDO2D_TOO_LARGE. A refusal gives back each cell of the play
+// The game at `path` made into `play`, with its cells from `owner`. Its drawn set comes at the whole scale `scale` as
+// reddo2d_play_scaled makes it. A scale of 0 makes no drawn set, and the caller makes it through reddo2d_play_scaled
+// when it knows the scale of its window.
+//
+// The answer is REDDO2D_READ, or a refusal of a read of game_format.md, of atlas.h, of map.h, of sheet.h or of
+// scene.h. A refusal puts the path of its file into the path of the play. It puts its line into the line of the play,
+// 0 where it names no line. A file that does not read is REDDO2D_UNREAD, and a file past 64 MiB is REDDO2D_TOO_LARGE.
+// A refusal gives back each cell of the play
 unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
-// Each image of the scene of `play` given to `compositor` at its handle. Then the texts bake as reddo2d_play_texts
-// bakes them
+// The drawn images and the drawn frames of `play` made again at the whole scale `scale` of the window, 1 where it is
+// 0. The world keeps the boxes of its sprites at the scale 1. Thus a replay plays the same at each scale.
+//
+// At the scale 1 the drawn set is the set that the play read. At a larger scale each skeleton bakes again at the
+// scale, and each SVG paints at the scale. Each PNG takes each pixel as a square of that side. The cells of the last
+// drawn set go back first. The answer is REDDO2D_READ, or a refusal put into the play (play_scale.c)
+unsigned int reddo2d_play_scaled(const Reddo2dPlayCfg *args);
+// Each drawn image of `play` given to `compositor` at its handle. Then the texts bake as reddo2d_play_texts bakes them
 unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args);
 // Each glyph of the texts of the game baked once into the atlas of `compositor` at the whole scale `scale` of the
 // window. The bake takes one cell from `owner`, and the call gives it back. The answer is REDDO2D_READ, or a refusal of
@@ -74,13 +89,15 @@ struct Reddo2dPlayCfg
 typedef struct
 {
     unsigned int (*made)(const Reddo2dPlayCfg *args);
+    unsigned int (*scaled)(const Reddo2dPlayCfg *args);
     unsigned int (*shown)(const Reddo2dPlayCfg *args);
     unsigned int (*texts)(const Reddo2dPlayCfg *args);
     void (*ended)(const Reddo2dPlayCfg *args);
 } Reddo2dPlayNs;
-EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, shown, texts, ended);
+EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, scaled, shown, texts, ended);
 EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
     .made = reddo2d_play_made,
+    .scaled = reddo2d_play_scaled,
     .shown = reddo2d_play_shown,
     .texts = reddo2d_play_texts,
     .ended = reddo2d_play_ended,

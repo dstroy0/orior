@@ -104,7 +104,13 @@ moves a frame each step. A region that turns does not draw, and the game stops a
 The layers of a map below its first object layer draw under the instances, and the layers after it draw in front
 of them. A layer of tiles draws the tiles in the view alone. Its parallax moves it by that share of the moves of the
 view, and its opacity and its offset apply. A tile can flip across and down, and a tile that turns across its
-diagonal does not draw, and the game stops at its start. A tileset needs an image of its own.
+diagonal does not draw, and the game stops at its start. A tileset needs an image of its own. The image is a PNG file
+or an SVG file.
+
+The sprites and the tiles draw at the pixels of the window. The view shows at the largest whole scale that fits the
+window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square
+of that side. The game does this work once at its start, and again where the scale changes. The boxes of the sprites
+stay in the pixels of the view, and thus a replay gives the same steps at each size of the window.
 
 The instances draw in the order of their depth, the greatest depth first. A negative `image_xscale` or
 `image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. Each frame of the window

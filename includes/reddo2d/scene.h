@@ -64,8 +64,11 @@ typedef struct
 
 // A scene. It holds the sprites in the order of their names, which the world takes, and the first frame of each. It
 // holds the frames, then the images with the handle of each page, tileset and image layer. It holds the layer of the
-// compositor for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers. Then
-// it holds the order of the draw of the instances, with the room that its sort takes.
+// compositor for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
+//
+// The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
+// the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
+// the order of the draw of the instances, with the room that its sort takes.
 //
 // Last are the texts. A word that a rule draws is a run of glyphs in the atlas of the compositor. Each glyph has its
 // pen from the top left of the text, in the pixels of the window. Each rule holds the first glyph of its run and their
@@ -90,6 +93,8 @@ typedef struct
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned int reach[REDDO2D_MAPS];
+    Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
+    unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
     embed_u64 order_spare[REDDO2D_INSTANCES];
     GuiCompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
@@ -144,6 +149,9 @@ unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args);
 // The texts that the last lay put into `scene` drawn over `raster` in REDDO2D_TEXT_COLOR, inside `clip`. The answer is
 // the count of the texts whose glyphs the atlas of `compositor` does not hold
 unsigned int reddo2d_scene_shown(const Reddo2dSceneCfg *args);
+// The frame of the atlas region `region` on the image `image` into `frame_out`. Its origin is the pivot of the region,
+// else the top left of the frame before the trim
+void reddo2d_scene_framed(const Reddo2dSceneCfg *args);
 
 struct Reddo2dSceneCfg
 {
@@ -165,6 +173,9 @@ struct Reddo2dSceneCfg
     GuiRaster *raster;
     GuiCompositorRect clip;
     GuiCompositorRect *box_out;
+    const Reddo2dAtlasRegion *region;
+    unsigned int image;
+    Reddo2dSceneFrame *frame_out;
 };
 
 typedef struct
@@ -174,14 +185,16 @@ typedef struct
     unsigned int (*drawn)(const Reddo2dSceneCfg *args);
     unsigned int (*laid)(const Reddo2dSceneCfg *args);
     unsigned int (*shown)(const Reddo2dSceneCfg *args);
+    void (*framed)(const Reddo2dSceneCfg *args);
 } Reddo2dSceneNs;
-EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown);
+EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown, framed);
 EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .made = reddo2d_scene_made,
     .texts = reddo2d_scene_texts,
     .drawn = reddo2d_scene_drawn,
     .laid = reddo2d_scene_laid,
     .shown = reddo2d_scene_shown,
+    .framed = reddo2d_scene_framed,
 };
 
 #endif

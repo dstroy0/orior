@@ -4,8 +4,9 @@
 // world, and a record also puts it into the replay. A wake steps the world for the whole steps of the time since the
 // last wake, at most PHYSICS_STEPS. Then it draws the scene between the last two steps and composes the view.
 //
-// The box of the dirty tiles scales into the frame, and the texts draw over it at the pixels of the window. The system
-// shows that box. A wake after a save begins the game again first, and a wake while the files refuse does nothing
+// The view is at the pixels of the window. The box of its dirty tiles goes into the frame, and the texts draw over it.
+// The system shows that box. A wake after a save begins the game again first, and a wake while the files refuse does
+// nothing
 #include "game_compositor.h"
 
 // the nanoseconds of a second, and the pause of the pacer where the system has no refresh to wait for
@@ -78,39 +79,35 @@ static unsigned int game_stepped(GameCompositor *game)
     return ((ended == 0u) && (going != 0u) && !past) ? 1u : 0u;
 }
 
-// The box `box` of the window marked dirty on the view, which shows at the whole scale `scale` with its top left at
-// `left`, `top`. The box of the view takes each pixel that the box of the window touches
-static void game_damaged(GameCompositor *game, GuiCompositorRect box, embed_i32 scale, embed_i32 left, embed_i32 top)
+// The box `box` of the window marked dirty on the view, which shows at the pixels of the window with its top left at
+// `left`, `top`
+static void game_damaged(GameCompositor *game, GuiCompositorRect box, embed_i32 left, embed_i32 top)
 {
     if ((box.width <= 0) || (box.height <= 0))
     {
         return;
     }
-    // the box lies inside the view in the window, and thus each place from its top left is not negative
-    const embed_i32 from_x = (box.x - left) / scale;
-    const embed_i32 from_y = (box.y - top) / scale;
-    const embed_i32 to_x = ((box.x + box.width - left) + scale - 1) / scale;
-    const embed_i32 to_y = ((box.y + box.height - top) + scale - 1) / scale;
     EMBED_CALL(gui_compositor.damage, GuiCompositorDamageCfg, .compositor = &game->compositor, .surface = 0u,
-               .rect = {from_x, from_y, to_x - from_x, to_y - from_y});
+               .rect = {box.x - left, box.y - top, box.width, box.height});
 }
 
 // The view composed and shown in the frame, with the texts over it. The texts lay first, and a change of their glyphs
 // marks the box of the old and the new texts dirty. Only the dirty tiles of the view compose, and only their box
-// scales into the frame. The texts draw inside that box, and the system shows its rows alone. A start, or a change of
+// goes into the frame. The texts draw inside that box, and the system shows its rows alone. A start, or a change of
 // the size of the window, makes and shows the whole frame
 static void game_shown(GameCompositor *game)
 {
     GuiRaster *const frame = &game->frame;
-    const GuiRaster *const view = &game->view;
-    const unsigned int across = (frame->width >= view->width) ? (frame->width / view->width) : 0u;
-    const unsigned int down = (frame->height >= view->height) ? (frame->height / view->height) : 0u;
+    const unsigned int width = game->play.game.view_width;
+    const unsigned int height = game->play.game.view_height;
+    const unsigned int across = (frame->width >= width) ? (frame->width / width) : 0u;
+    const unsigned int down = (frame->height >= height) ? (frame->height / height) : 0u;
     const unsigned int scale = (across < down) ? across : down;
     if (scale == 0u)
     {
         return;
     }
-    if (scale != game->play.scene.text_scale)
+    if ((scale != game->play.scene.drawn_scale) || (scale != game->play.scene.text_scale))
     {
         game_rescaled(game, scale);
         game->whole = 1u;
@@ -119,17 +116,17 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
+    const GuiRaster *const view = &game->view;
     // the sides of a frame and a view are far inside an int
-    const embed_i32 left = (embed_i32)((frame->width - (view->width * scale)) / 2u);
-    const embed_i32 top = (embed_i32)((frame->height - (view->height * scale)) / 2u);
-    const GuiCompositorRect clip = {left, top, (embed_i32)(view->width * scale), (embed_i32)(view->height * scale)};
+    const embed_i32 left = (embed_i32)((frame->width - view->width) / 2u);
+    const embed_i32 top = (embed_i32)((frame->height - view->height) / 2u);
+    const GuiCompositorRect clip = {left, top, (embed_i32)view->width, (embed_i32)view->height};
     GuiCompositorRect texts = {0, 0, 0, 0};
     (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &game->play.scene, .world_read = &game->world,
                      .compositor = &game->compositor, .scale = scale, .left = left, .top = top, .clip = clip,
                      .box_out = &texts);
     const int whole = game->whole != 0u;
-    // a scale is far inside an int
-    game_damaged(game, whole ? (GuiCompositorRect){0, 0, 0, 0} : texts, (embed_i32)scale, left, top);
+    game_damaged(game, whole ? (GuiCompositorRect){0, 0, 0, 0} : texts, left, top);
     GuiCompositorRect made = {0, 0, 0, 0};
     (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &game->compositor, .surface = 0u,
                      .raster = &game->view, .made_out = &made);

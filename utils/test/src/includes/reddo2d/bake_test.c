@@ -204,6 +204,9 @@ static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
     }
 }
 
+// the scale of the bakes of the check, 0 for 1
+static unsigned int s_scale;
+
 // The bake of the skeleton of the check with the budget `budget`, into the atlas of the check. The answer is the
 // answer of the bake
 static unsigned int baked(unsigned long long budget, unsigned int *refused)
@@ -211,7 +214,7 @@ static unsigned int baked(unsigned long long budget, unsigned int *refused)
     s_pages = 0u;
     s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
-                      .page_side = 64u, .budget = budget, .atlas = &s_atlas, .page_put = page_kept,
+                      .page_side = 64u, .scale = s_scale, .budget = budget, .atlas = &s_atlas, .page_put = page_kept,
                       .owner = g_cli_view_owner, .refused_out = refused);
 }
 
@@ -248,6 +251,13 @@ static void square_checked(void)
     cli_check((pixel_of(0u, 0u, 0u) == 0xffff0000u) && (pixel_of(1u, 7u, 7u) == 0xffff0000u),
               "the page holds the red of each square at its region");
     cli_check(baked(1ULL, &refused) == REDDO2D_BUDGET, "a budget below the bytes of the bake refuses it");
+    s_scale = 2u;
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the square bakes at the scale 2");
+    cli_check((first->width == 16u) && (first->height == 16u) && (first->offset_x == 8) && (second->offset_x == 12) &&
+                  (first->original_width == 32u) && (first->pivot_x == 8) && (first->box[0] == 4) &&
+                  (first->box[2] == 8) && (pixel_of(1u, 15u, 15u) == 0xffff0000u),
+              "a bake at the scale 2 draws each unit as two pixels, and its places and boxes are in those pixels");
+    s_scale = 0u;
 }
 
 static void clip_checked(void)

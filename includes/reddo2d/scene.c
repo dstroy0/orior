@@ -90,6 +90,17 @@ static unsigned int scene_sprites_counted(const Reddo2dGame *game, const Reddo2d
     return count;
 }
 
+void reddo2d_scene_framed(const Reddo2dSceneCfg *args)
+{
+    const Reddo2dAtlasRegion *const region = args->region;
+    // the size of a region and of its frame lie inside a page, far inside an embed_i32
+    const embed_i32 trimmed = (embed_i32)region->original_height - region->offset_y - (embed_i32)region->height;
+    const embed_i32 origin_x = (region->has_pivot != 0u) ? region->pivot_x : -region->offset_x;
+    const embed_i32 origin_y = (region->has_pivot != 0u) ? region->pivot_y : -((trimmed > 0) ? trimmed : 0);
+    *args->frame_out =
+        (Reddo2dSceneFrame){args->image, region->x, region->y, region->width, region->height, -origin_x, -origin_y};
+}
+
 // The frame of `region` put at the end of the frames of `scene`, its page the image `image`. A new sprite takes the
 // box of the frame and its time into `made`. The answer is REDDO2D_READ, REDDO2D_RANGE for a turned region, or
 // REDDO2D_TABLE_FULL
@@ -107,11 +118,10 @@ static unsigned int scene_frame_put(Reddo2dScene *scene, const Reddo2dAtlasRegio
     // the size of a region and of its frame lie inside a page, far inside an embed_i32
     const embed_i32 width = (embed_i32)region->width;
     const embed_i32 height = (embed_i32)region->height;
-    const embed_i32 trimmed = (embed_i32)region->original_height - region->offset_y - height;
-    const embed_i32 origin_x = (region->has_pivot != 0u) ? region->pivot_x : -region->offset_x;
-    const embed_i32 origin_y = (region->has_pivot != 0u) ? region->pivot_y : -((trimmed > 0) ? trimmed : 0);
-    scene->frames[scene->frames_count] =
-        (Reddo2dSceneFrame){image, region->x, region->y, region->width, region->height, -origin_x, -origin_y};
+    Reddo2dSceneFrame *const frame = &scene->frames[scene->frames_count];
+    EMBED_CALL(reddo2d_scene_framed, Reddo2dSceneCfg, .region = region, .image = image, .frame_out = frame);
+    const embed_i32 origin_x = -frame->left;
+    const embed_i32 origin_y = -frame->top;
     if (made->sprite.frames == 0u)
     {
         const int boxed = region->has_box != 0u;
@@ -384,5 +394,8 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
         return answer;
     }
     scene_layers_placed(scene, args->game_read, args->maps);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
+               .bytes = (size_t)scene->frames_count * sizeof(Reddo2dSceneFrame));
+    scene->drawn_scale = 1u;
     return REDDO2D_READ;
 }

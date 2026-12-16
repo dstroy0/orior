@@ -30,7 +30,8 @@ typedef struct
 
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. The text stays in
 // place while the sheet lasts, as the skeleton holds its bytes. The bake gives each page of `page_side` to `page_put`
-// with `context`, and refuses a bake past `budget` bytes, 0 for no bound. The cells come from `owner` on the temporary
+// with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no bound. The
+// cells come from `owner` on the temporary
 // tier. They last until reddo2d_sheet_ended, which the caller calls before it returns.
 //
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
@@ -55,6 +56,7 @@ struct Reddo2dSheetCfg
     unsigned int length;
     const char *folder;
     unsigned int page_side;
+    unsigned int scale;
     unsigned long long budget;
     Reddo2dBakePagePut page_put;
     void *context;

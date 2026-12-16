@@ -8,7 +8,8 @@
 // keeps it. The tint and the blend of the `slot` take the layer into the frame through the blend row of the compositor.
 //
 // Each frame starts from a copy of the setup pose. The layer, the frame and the cover start clear. A paint, a clip
-// and a trim each clear only the box that they covered. The blend works only in the box of its layer.
+// and a trim each clear only the box that they covered. The blend works only in the box of its layer. Each place of
+// the pose goes into the pixels of the frame times the scale of the bake.
 //
 // The trim then finds the covered box of the frame. The pixels of the box go onto the movable text of the bake. Their
 // digest goes on the frame, and the pack finds frames with the same pixels by it
@@ -22,15 +23,17 @@ _Static_assert((REDDO2D_BLEND_NORMAL == GUI_COMPOSITOR_NORMAL) && (REDDO2D_BLEND
                    (REDDO2D_BLEND_SCREEN == GUI_COMPOSITOR_SCREEN),
                "the blend codes of a slot must be the modes of the compositor");
 
-// The matrix of a bone as a transform. A point of the bone goes to a x + b y + world x, c x + d y + world y
-static VectorTransform frame_bone(const Reddo2dPoseBone *bone)
+// The matrix of a bone as a transform into the pixels of the frame. A point of the bone goes to a x + b y + world x,
+// c x + d y + world y, times the scale of the bake
+static VectorTransform frame_bone(const Bake *bake, const Reddo2dPoseBone *bone)
 {
-    return (VectorTransform){.scale_x = bone->a,
-                             .skew_y = bone->c,
-                             .skew_x = bone->b,
-                             .scale_y = bone->d,
-                             .move_x = bone->world_x,
-                             .move_y = bone->world_y};
+    const float scale = bake->scale;
+    return (VectorTransform){.scale_x = bone->a * scale,
+                             .skew_y = bone->c * scale,
+                             .skew_x = bone->b * scale,
+                             .scale_y = bone->d * scale,
+                             .move_x = bone->world_x * scale,
+                             .move_y = bone->world_y * scale};
 }
 
 // a channel of 0 to 1 as a channel of 255, rounded
@@ -65,13 +68,13 @@ static embed_u32 frame_dark(const Reddo2dPoseSlot *slot)
     return (frame_channel(slot->dark[0]) << 16u) | (frame_channel(slot->dark[1]) << 8u) | frame_channel(slot->dark[2]);
 }
 
-// the point `at` of the vertices of an attachment, through the matrix of its bone, into the frame
+// the point `at` of the vertices of an attachment, through the matrix of its bone, into the pixels of the frame
 static VectorPoint frame_vertex(const Bake *bake, const Reddo2dAttachment *attachment, const Reddo2dPoseBone *bone,
                                 unsigned int at)
 {
     const float *const number = &bake->skeleton->numbers[attachment->first_number + (2u * at)];
-    return (VectorPoint){.x = (bone->a * number[0]) + (bone->b * number[1]) + bone->world_x,
-                         .y = (bone->c * number[0]) + (bone->d * number[1]) + bone->world_y};
+    return (VectorPoint){.x = ((bone->a * number[0]) + (bone->b * number[1]) + bone->world_x) * bake->scale,
+                         .y = ((bone->c * number[0]) + (bone->d * number[1]) + bone->world_y) * bake->scale};
 }
 
 // a place across or down kept inside 0 to `side`, as a whole pixel
@@ -188,6 +191,11 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
     const unsigned int vertices =
         EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = &bake->pose, .slot = slot,
                    .positions_out = bake->positions, .room = 2u * bake->measure->vertices);
+    // each place is a step of the scale: the units of the pose into the pixels of the frame
+    for (unsigned int place = 0u; place < (2u * vertices); place += 1u)
+    {
+        bake->positions[place] *= bake->scale;
+    }
     const int drawn =
         EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &bake->layer,
                    .source = &region->image, .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
@@ -210,7 +218,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     const BakeRegion *const region = &bake->regions[at];
     VectorTransform transform;
     EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
-               .first = frame_bone(&bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
+               .first = frame_bone(bake, &bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
                .transform_out = &transform);
     unsigned int shape = 0u;
     const unsigned int answer =
@@ -303,9 +311,9 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
     }
     blake3_digest(&digest, frame->digest);
     bake_cleared(&bake->frame, box);
-    // the place of the root is the place of the pose less the box of the trim
-    frame->pivot_x = bake->pose.x - (float)box[0];
-    frame->pivot_y = bake->pose.y - (float)box[1];
+    // the place of the root is the place of the pose in pixels less the box of the trim
+    frame->pivot_x = (bake->pose.x * bake->scale) - (float)box[0];
+    frame->pivot_y = (bake->pose.y * bake->scale) - (float)box[1];
     if (frame->has_box != 0u)
     {
         frame->box[0] -= (float)box[0];

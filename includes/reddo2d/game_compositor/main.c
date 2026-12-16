@@ -81,13 +81,14 @@ static unsigned int game_scale(const GameCompositor *game)
     return (factor == 0u) ? 1u : factor;
 }
 
-// The compositor of the view begun in a cell of its own, with its surface. Then it takes the images of the play and the
-// glyphs of its texts at the scale of the window. No layer of the view records a text, as the texts draw over the
-// window. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the play's show
-static unsigned int game_compositor_begun(GameCompositor *game)
+// The compositor of the view begun in a cell of its own, with its surface at the view times the whole scale `scale`.
+// Then the play makes its drawn set at the scale, and the compositor takes its images and the glyphs of its texts. No
+// layer of the view records a text, as the texts draw over the window. The answer is REDDO2D_READ, REDDO2D_NO_CELL
+// where the pool has no cell, or a refusal of the play
+static unsigned int game_compositor_begun(GameCompositor *game, unsigned int scale)
 {
-    const unsigned int width = game->play.game.view_width;
-    const unsigned int height = game->play.game.view_height;
+    const unsigned int width = game->play.game.view_width * scale;
+    const unsigned int height = game->play.game.view_height * scale;
     const unsigned int tiles = ((width + GAME_TILE - 1u) / GAME_TILE) * ((height + GAME_TILE - 1u) / GAME_TILE);
     const GuiCompositorLimitsCfg limits = {.width_max = width,
                                            .height_max = height,
@@ -106,17 +107,22 @@ static unsigned int game_compositor_begun(GameCompositor *game)
                       EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &game->compositor,
                                  .surface = 0u, .width = width, .height = height, .clear = GAME_CLEAR,
                                  .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
-    return begun ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &game->play, .compositor = &game->compositor,
-                              .owner = g_game_owner, .scale = game_scale(game))
-                 : REDDO2D_NO_CELL;
+    unsigned int answer = begun ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &game->play, .scale = scale,
+                                             .owner = g_game_owner)
+                                : REDDO2D_NO_CELL;
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &game->play, .compositor = &game->compositor,
+                              .owner = g_game_owner, .scale = scale)
+                 : answer;
+    return answer;
 }
 
-// The cell of the view taken at the size of the view of the game. The answer is 1, or 0 where the view is larger than
-// the largest monitor or the pool has no cell
-static int game_view_taken(GameCompositor *game)
+// The cell of the view taken at the size of the view of the game times the whole scale `scale`. The answer is 1, or 0
+// where the view is larger than the largest monitor or the pool has no cell
+static int game_view_taken(GameCompositor *game, unsigned int scale)
 {
-    const unsigned int width = game->play.game.view_width;
-    const unsigned int height = game->play.game.view_height;
+    const unsigned int width = game->play.game.view_width * scale;
+    const unsigned int height = game->play.game.view_height * scale;
     game->view = (GuiRaster){.width = width, .height = height};
     const int fits = (game->monitor_width >= width) && (game->monitor_height >= height);
     game->view.pixels = fits ? (GuiColor *)g_platform_guard->persistent_buf_alloc(
@@ -125,8 +131,8 @@ static int game_view_taken(GameCompositor *game)
     return game->view.pixels != NULL;
 }
 
-// the cells of the play of `game` given back: the view, the compositor, then the play
-static void game_play_given(GameCompositor *game)
+// the cells of the view of `game` and of its compositor given back
+static void game_view_given(GameCompositor *game)
 {
     if (game->view.pixels != NULL)
     {
@@ -138,6 +144,19 @@ static void game_play_given(GameCompositor *game)
     }
     game->view.pixels = NULL;
     game->compositor_block = NULL;
+}
+
+// The view of `game`, its compositor and the drawn set of its play made at the whole scale `scale`. The answer is
+// REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the play
+static unsigned int game_view_begun(GameCompositor *game, unsigned int scale)
+{
+    return game_view_taken(game, scale) ? game_compositor_begun(game, scale) : REDDO2D_NO_CELL;
+}
+
+// the cells of the play of `game` given back: the view, the compositor, then the play
+static void game_play_given(GameCompositor *game)
+{
+    game_view_given(game);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &game->play, .owner = g_game_owner);
 }
 
@@ -162,7 +181,7 @@ static unsigned int game_begun(GameCompositor *game, const char **path_out, unsi
     if (answer == REDDO2D_READ)
     {
         *line_out = 0u;
-        answer = game_view_taken(game) ? game_compositor_begun(game) : REDDO2D_NO_CELL;
+        answer = game_view_begun(game, game_scale(game));
         // a refusal of the show names its file and its line in the play
         *path_out = (play->path[0] != '\0') ? play->path : play->game_path;
         *line_out = (play->path[0] != '\0') ? play->line : 0u;
@@ -279,8 +298,8 @@ void game_restarted(GameCompositor *game)
 void game_rescaled(GameCompositor *game, unsigned int scale)
 {
     Reddo2dPlay *const play = &game->play;
-    const unsigned int answer = EMBED_CALL(reddo2d_play.texts, Reddo2dPlayCfg, .play = play,
-                                           .compositor = &game->compositor, .owner = g_game_owner, .scale = scale);
+    game_view_given(game);
+    const unsigned int answer = game_view_begun(game, scale);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(play->path, play->line, answer) : 0u;
     if (game->refused != 0u)
     {

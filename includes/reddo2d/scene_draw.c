@@ -3,15 +3,21 @@
 // scene_draw.c: the draw of a world through the compositor. A layer of tiles records the tiles in the view alone, and
 // the parallax of the layer moves it by a share of the view. The instances draw in the order of their depth, the
 // deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes.
-// The texts of the GUI draw over the window apart from the view (scene_gui.c)
+//
+// Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
+// frame at that scale. The texts of the GUI draw over the window apart from the view (scene_gui.c)
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"
 
 // the whole share of the way between two steps, and of an opacity, in 16.16
 #define DRAW_WHOLE 65536
 
+// the reach of a place of the window in pixels, past which a command draws nothing that a window shows
+#define DRAW_REACH 30000
+
 // A draw. It holds the scene, the world, the surface of the compositor and the view in 16.16. Then it holds the
-// share of the way between the two steps, and the count of the commands that the compositor refused
+// share of the way between the two steps and the scale of the drawn frames. Last is the count of the commands that
+// the compositor refused
 typedef struct
 {
     Reddo2dScene *scene;
@@ -21,6 +27,7 @@ typedef struct
     embed_i32 view_x;
     embed_i32 view_y;
     embed_i32 alpha;
+    embed_i32 scale;
     unsigned int refused;
 } SceneDraw;
 
@@ -54,15 +61,27 @@ static embed_u32 draw_light(embed_i32 opacity)
     return alpha * 0x01010101u;
 }
 
-// the rectangle of the image `image` from `source_x`, `source_y`, `width` by `height`, at x and y in 16.16
-static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32 y, const Reddo2dSceneFrame *frame,
-                        embed_u32 light, embed_u32 flip)
+// The place `place` of the view in 16.16 as a place of the window: times the scale, then moved by `pixels` pixels of
+// the window. It stays inside DRAW_REACH pixels, as a place past it draws nothing that a window shows
+static embed_i32 draw_scaled(const SceneDraw *draw, embed_i32 place, embed_i32 pixels)
 {
-    const int recorded =
-        EMBED_CALL(gui_compositor_record.region, GuiCompositorRegionCfg, .compositor = draw->compositor,
-                   .surface = draw->surface, .layer = layer, .x = x, .y = y, .image = frame->image,
-                   .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width,
-                   .height = frame->height, .light = light, .dark = 0u, .mode = GUI_COMPOSITOR_NORMAL, .flip = flip);
+    const embed_i64 scaled = ((embed_i64)place * draw->scale) + ((embed_i64)pixels * DRAW_WHOLE);
+    const embed_i64 reach = (embed_i64)DRAW_REACH * DRAW_WHOLE;
+    const embed_i64 kept = (scaled < -reach) ? -reach : ((scaled > reach) ? reach : scaled);
+    // a place inside DRAW_REACH pixels holds in 16.16
+    return (embed_i32)kept;
+}
+
+// The rectangle of the image of `frame` from its source, at the place x, y of the view in 16.16 moved by `left`, `top`
+// pixels of the window
+static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32 y, embed_i32 left, embed_i32 top,
+                        const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip)
+{
+    const int recorded = EMBED_CALL(
+        gui_compositor_record.region, GuiCompositorRegionCfg, .compositor = draw->compositor, .surface = draw->surface,
+        .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top), .image = frame->image,
+        .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width, .height = frame->height,
+        .light = light, .dark = 0u, .mode = GUI_COMPOSITOR_NORMAL, .flip = flip);
     draw->refused += recorded ? 0u : 1u;
 }
 
@@ -88,20 +107,22 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
     const unsigned int at = EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = gid);
     const Reddo2dMapTileset *const tileset = &map->tilesets[at];
     const unsigned int local = gid - tileset->first_gid;
+    // the scale of a window is a small whole number
+    const unsigned int scale = (unsigned int)draw->scale;
     const Reddo2dSceneFrame frame = {
         draw->scene->tileset_image[file][at],
-        tileset->margin + ((local % tileset->columns) * (tileset->tile_width + tileset->spacing)),
-        tileset->margin + ((local / tileset->columns) * (tileset->tile_height + tileset->spacing)),
-        tileset->tile_width,
-        tileset->tile_height,
+        (tileset->margin + ((local % tileset->columns) * (tileset->tile_width + tileset->spacing))) * scale,
+        (tileset->margin + ((local / tileset->columns) * (tileset->tile_height + tileset->spacing))) * scale,
+        tileset->tile_width * scale,
+        tileset->tile_height * scale,
         0,
         0,
     };
     const embed_u32 flip = (((raw & REDDO2D_MAP_FLIP_ACROSS) != 0u) ? GUI_COMPOSITOR_FLIP_ACROSS : 0u) |
                            (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? GUI_COMPOSITOR_FLIP_DOWN : 0u);
     // the tiles of a tileset are inside 32767 pixels
-    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_size) - REDDO2D_FIXED((embed_i32)tileset->tile_height),
-                &frame, light, flip);
+    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_size) - REDDO2D_FIXED((embed_i32)tileset->tile_height), 0,
+                0, &frame, light, flip);
 }
 
 // The tiles of the layer `at` of `map` that the view shows. The cells reach past the view by the tiles that the largest
@@ -149,7 +170,8 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
     embed_i32 origin_x = 0;
     embed_i32 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
-    draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, &frame, draw_light(layer->opacity), 0u);
+    draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, 0, 0, &frame, draw_light(layer->opacity),
+                0u);
 }
 
 // the order of two keys of the draw of the instances
@@ -200,7 +222,7 @@ static void draw_instances(SceneDraw *draw)
         // a sprite has far fewer than 32768 frames
         const embed_i32 last = (embed_i32)scene->sprites[sprite].frames - 1;
         const embed_i32 index = draw_inside(world->image_index[row] >> REDDO2D_FIXED_SHIFT, 0, last);
-        const Reddo2dSceneFrame *const frame = &scene->frames[scene->first[sprite] + (unsigned int)index];
+        const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite] + (unsigned int)index];
         const int across = world->image_xscale[row] < 0;
         const int down = world->image_yscale[row] < 0;
         // the size of a frame lies inside its page
@@ -209,8 +231,7 @@ static void draw_instances(SceneDraw *draw)
         const embed_i32 x = draw_between(world->xprevious[row], world->x[row], draw->alpha) - draw->view_x;
         const embed_i32 y = draw_between(world->yprevious[row], world->y[row], draw->alpha) - draw->view_y;
         const embed_u32 flip = (across ? GUI_COMPOSITOR_FLIP_ACROSS : 0u) | (down ? GUI_COMPOSITOR_FLIP_DOWN : 0u);
-        draw_region(draw, REDDO2D_LAYER_INSTANCES, x + REDDO2D_FIXED(left), y + REDDO2D_FIXED(top), frame,
-                    draw_light(world->image_alpha[row]), flip);
+        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, draw_light(world->image_alpha[row]), flip);
     }
 }
 
@@ -218,14 +239,11 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
 {
     const Reddo2dWorld *const world = args->world_read;
     const embed_i32 alpha = draw_inside(args->alpha, 0, DRAW_WHOLE);
-    SceneDraw draw = {args->scene,
-                      world,
-                      args->compositor,
-                      args->surface,
+    SceneDraw draw = {args->scene, world, args->compositor, args->surface,
                       draw_between(world->view_xprevious, world->view_x, alpha),
-                      draw_between(world->view_yprevious, world->view_y, alpha),
-                      alpha,
-                      0u};
+                      draw_between(world->view_yprevious, world->view_y, alpha), alpha,
+                      // the scale of a window is a small whole number
+                      (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u};
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
         EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = args->compositor,

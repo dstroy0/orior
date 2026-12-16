@@ -3,7 +3,10 @@
 // play_test.c: the check of the play of a game from its files. The check writes a game, an atlas with its PNG page, a
 // skeleton, and a map in a folder. It also writes a tileset of its own file with its PNG. The play reads each file,
 // bakes the skeleton, and reads each image once with its colors multiplied by their alpha. Then the compositor takes
-// each image. Last, a file that is not there and a line that does not read each stop the play at the path and the line
+// each image, and the drawn set comes again at the scale 2 and at the scale 1.
+//
+// A tileset with an SVG image paints it once at each scale. Last, a file that is not there and a line that does not
+// read each stop the play at the path and the line
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/play.h"
 #include "../../../../../includes/reddo2d/png_write.h"
@@ -68,7 +71,7 @@ static unsigned int length_of(const char *text)
 // the path `relative` of the folder of the check into `path`
 static void path_of(const char *relative, char *path)
 {
-    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = mmgr_line_over(path, CLI_PATH_MAX_LEN);
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/");
     mmgr_line_put(&line, relative);
@@ -104,7 +107,35 @@ static unsigned int play_of(void)
 {
     char path[CLI_PATH_MAX_LEN];
     path_of("game.game", path);
-    return EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = path, .owner = g_cli_view_owner);
+    return EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = path, .owner = g_cli_view_owner,
+                      .scale = 1u);
+}
+
+// The drawn set of the play made at the scale 2, then at the scale 1 again. The PNG of a tileset takes each pixel as a
+// square of side 2. A frame of an atlas doubles, and a frame of the skeleton bakes again at twice its size
+static void scaled_checked(unsigned int tiles)
+{
+    const unsigned int last = s_play.scene.frames_count - 1u;
+    const Reddo2dSceneFrame *const read = &s_play.scene.frames[0];
+    const Reddo2dSceneFrame *const baked = &s_play.scene.frames[last];
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_cli_view_owner);
+    const Reddo2dSceneFrame *const drawn = &s_play.scene.drawn_frames[last];
+    cli_check((answer == REDDO2D_READ) && (s_play.scene.drawn_scale == 2u) && (s_play.drawn[tiles].width == 16u) &&
+                  (s_play.drawn[tiles].pixels[(15u * 16u) + 15u] == CHECK_GRAY),
+              "at the scale 2 the PNG of a tileset takes each pixel as a square of side 2");
+    cli_check((s_play.scene.drawn_frames[0].width == (2u * read->width)) &&
+                  (s_play.scene.drawn_frames[0].left == (2 * read->left)),
+              "at the scale 2 a frame of an atlas doubles");
+    cli_check((drawn->width + 1u >= 2u * baked->width) && (drawn->width <= (2u * baked->width) + 1u) &&
+                  (s_play.drawn[drawn->image].pixels != s_play.images[baked->image].pixels),
+              "at the scale 2 the skeleton bakes again at twice its size, onto a page of its own");
+    const unsigned int again =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 1u, .owner = g_cli_view_owner);
+    cli_check((again == REDDO2D_READ) && (s_play.scene.drawn_scale == 1u) &&
+                  (s_play.drawn[tiles].pixels == s_play.images[tiles].pixels) &&
+                  (s_play.scene.drawn_frames[last].width == baked->width),
+              "at the scale 1 again the drawn set is the set that the play read");
 }
 
 // whether the path of the refusal of the play ends in `end`
@@ -168,7 +199,36 @@ static void made_checked(void)
     cli_check((shown == REDDO2D_READ) && (s_compositor.image[tiles].width == 8u) &&
                   (s_compositor.image[tiles].pixels == s_play.images[tiles].pixels),
               "the compositor takes each image at its handle");
+    scaled_checked(tiles);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+}
+
+// A tileset whose image is an SVG file paints the file once at its own size, with its colors multiplied by their
+// alpha. An SVG with no size stops the play at its path
+static void painted_checked(void)
+{
+    text_written("game.game", s_game);
+    text_written("a.atlas", s_atlas);
+    text_written("tiles.tsx", "<tileset name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">\n"
+                              " <image source=\"tiles.svg\" width=\"8\" height=\"8\"/>\n"
+                              "</tileset>\n");
+    text_written("tiles.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\n"
+                              " <rect x=\"0\" y=\"0\" width=\"4\" height=\"8\" fill=\"#808080\"/>\n"
+                              "</svg>\n");
+    const unsigned int answer = play_of();
+    const unsigned int tiles = image_of("tiles.svg");
+    cli_check((answer == REDDO2D_READ) && (tiles != REDDO2D_NONE) && (s_play.drawn[tiles].width == 8u) &&
+                  (s_play.drawn[tiles].height == 8u) && (s_play.drawn[tiles].pixels[0] == CHECK_GRAY) &&
+                  (s_play.drawn[tiles].pixels[7] == 0u),
+              "the SVG image of a tileset paints once at its own size, clear where it draws nothing");
+    const unsigned int scaled =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 3u, .owner = g_cli_view_owner);
+    cli_check((scaled == REDDO2D_READ) && (s_play.drawn[tiles].width == 24u) &&
+                  (s_play.drawn[tiles].pixels[11u] == CHECK_GRAY) && (s_play.drawn[tiles].pixels[12u] == 0u),
+              "at the scale 3 the SVG paints again at three times its size");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    text_written("tiles.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"8\"/>\n");
+    cli_check((play_of() == REDDO2D_RANGE) && refused_at("tiles.svg"), "an SVG image with no size stops the play");
 }
 
 static void refusals_checked(void)
@@ -194,6 +254,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     made_checked();
+    painted_checked();
     refusals_checked();
     return cli_on_check();
 }

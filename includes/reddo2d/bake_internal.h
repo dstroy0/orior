@@ -37,6 +37,9 @@
 #define BAKE_GROUP_MESH 5u
 #define BAKE_GROUP_KEPT 6u
 
+// the whole scale of a bake: its `scale`, 1 where it is 0
+unsigned int bake_scale(const Reddo2dBakeCfg *args);
+
 // The measure of a bake, which the bake takes once. It holds the side of a page, the size of a frame, the frames, and
 // the points of the largest clip. Then it holds the vertices of the largest mesh, and the triangles of all the meshes.
 // Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and of the whole bake
@@ -121,10 +124,11 @@ typedef struct
     unsigned int box[4];
 } BakeClip;
 
-// A bake. It holds its call, its measure, its skeleton and the size of a frame. It holds the document of the inline
-// shapes and of the PNG parts, with the raster of each of its shapes. It holds the region of each attachment, the setup
-// pose, and the pose of a frame. It holds the frame and the layer of a `slot`, each multiplied by its alpha, and the
-// cover of the clip with its work. Then come the frames and the text of the movable tier that holds their pixels.
+// A bake. It holds its call, its measure, its skeleton, the size of a frame and its scale. It holds the document of the
+// inline shapes and of the PNG parts, with the raster of each of its shapes. It holds the region of each attachment,
+// the setup pose, and the pose of a frame. It holds the frame and the layer of a `slot`, each multiplied by its alpha,
+// and the cover of the clip with its work. Then come the frames and the text of the movable tier that holds their
+// pixels.
 //
 // Last come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
 // tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
@@ -136,6 +140,7 @@ typedef struct
     const Reddo2dSkeleton *skeleton;
     unsigned int width;
     unsigned int height;
+    float scale;
     Reddo2dSvgFile shapes;
     char *shapes_text;
     const GuiRaster **images;
