@@ -3,10 +3,14 @@
 // arto.c: the compressor of a source into its crystal, on the host. It links the engine's crystal pieces, which are C,
 // and runs the bodies the engine runs: the same read, code, seal, read back and bridge. It links no C library.
 //
-// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>` compresses a source.
+// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source.
 // `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
 // `arto -l <in.kcr>...` reads each crystal's head. A FITS source of two or more images goes into a shard, <out.ksh>, a
-// crystal for each image and the construction set they share. Each call above takes a .ksh where it takes a .kcr
+// crystal for each image and the construction set they share.
+//
+// The flag -M bounds the memory one crystal codes in. An
+// image over it goes into a shard as a grid of square tiles. A tile that is not one value throughout has a crystal.
+// Each call above takes a .ksh where it takes a .kcr
 #include "../../includes/platform/platform.h"
 #include "../../src/cu/engine/engine_crystal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -31,6 +35,7 @@ typedef struct
     const char *member;
     const char *axes;
     unsigned int channel;
+    unsigned long long memory;
     int first_path;
     int argc;
     char **argv;
@@ -72,11 +77,12 @@ static void arto_text(int errors, const char *text)
 
 static void arto_usage(void)
 {
-    arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] <source>\n"
+    arto_text(1, "use: arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>\n"
                  "     arto -d [-o <folder>] <in.kcr>\n"
                  "     arto -t <in.kcr>...\n"
                  "     arto -l <in.kcr>...\n"
-                 "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n");
+                 "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
+                 "     -M bounds the bytes one crystal codes in; a FITS image over it goes into a shard as tiles\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -119,7 +125,7 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
     {
         const char *const word = argv[at];
         const int valued = arto_same(word, "-o") || arto_same(word, "-m") || arto_same(word, "-a") ||
-                           arto_same(word, "-n");
+                           arto_same(word, "-n") || arto_same(word, "-M");
         if (valued && ((at + 1) >= argc))
         {
             return 0;
@@ -163,6 +169,18 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
             }
             args->channel = (unsigned int)channel;
         }
+        else if (arto_same(word, "-M"))
+        {
+            const char *end = NULL;
+            const unsigned long long memory =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[at + 1], .end = &end, .base = 10);
+            // a budget under one lane's working bytes holds no crystal at all
+            if ((end == NULL) || (*end != '\0') || (end == argv[at + 1]) || (memory < ENTRY_TILE_LANE_BYTES))
+            {
+                return 0;
+            }
+            args->memory = memory;
+        }
         else
         {
             return 0;
@@ -197,15 +215,23 @@ static int arto_compress(const ArtoArgs *args)
         arto_failed(source, "no such file", &error);
         return 0;
     }
-    // A parent of many images goes into a shard, a crystal for each image. A member names one image, and so its
-    // crystal stands alone
+    // A parent of many images goes into a shard, a crystal for each image. An image over the memory budget goes into
+    // one too, a crystal for each tile. A member names one image, and its crystal thus stands alone
+    const unsigned long long lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     unsigned long long images = 0ULL;
-    if ((args->member == NULL) && (entry_shard_images(source, &images, &error) == 0))
+    int tiled = 0;
+    if ((args->member == NULL) && (entry_shard_images(source, lanes_most, &images, &tiled, &error) == 0))
     {
         arto_failed(source, "its images were not counted", &error);
         return 0;
     }
-    const int sharded = images >= 2ULL;
+    // a tile keeps the image's own axes, and an order of other axes thus has no tile to take it
+    if ((tiled != 0) && (args->axes != NULL))
+    {
+        arto_failed(source, "-a takes no image tiled under -M", &error);
+        return 0;
+    }
+    const int sharded = (images >= 2ULL) || (tiled != 0);
     const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
                                           : arto_suffixed(crystal, sizeof(crystal), source,
                                                           sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);
@@ -227,7 +253,8 @@ static int arto_compress(const ArtoArgs *args)
     }
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
-    const EntryCrystalIngest ingest = {source, args->member, args->axes, args->channel, crystal, &record, &error};
+    const EntryCrystalIngest ingest = {source,  args->member, args->axes, args->channel,
+                                       crystal, &record,      &error,     lanes_most};
     if ((sharded ? entry_shard_ingest(&ingest) : entry_crystal_ingest(&ingest)) == 0)
     {
         entry_directories_remove(crystal, 0, made);
@@ -241,7 +268,7 @@ static int arto_compress(const ArtoArgs *args)
     if (sharded)
     {
         mmgr_line_decimal(&line, images, 1u);
-        mmgr_line_put(&line, " crystals, one an image, of ");
+        mmgr_line_put(&line, (tiled != 0) ? " images in crystals of their tiles, of " : " crystals, one an image, of ");
     }
     mmgr_line_decimal(&line, record.crystal_bytes, 1u);
     mmgr_line_put(&line, " bytes of ");

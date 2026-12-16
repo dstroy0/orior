@@ -63,6 +63,11 @@ extern "C"
     unsigned long long zip_crc32_continue(unsigned long long crc_before, const unsigned char *bytes,
                                           unsigned long long length);
 
+    // The CRC-32 of two runs of bytes one after the other, from the CRC-32 of each and the bytes of the second. A
+    // writer that puts the pieces of a file in an order of its own thus takes the CRC of the whole file
+    unsigned long long zip_crc32_combined(unsigned long long crc_before, unsigned long long crc_after,
+                                          unsigned long long length_after);
+
     // a run of member bytes in memory, from the local header of the first member to the end of the data of the last.
     // `first` is the offset in the archive where it starts
     typedef struct

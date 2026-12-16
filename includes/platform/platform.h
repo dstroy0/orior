@@ -314,6 +314,11 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
 // `count` bytes of `data` written to the file at `path`, which the call makes or replaces: 1 where every byte went
 int platform_file_written(const char *path, const void *data, unsigned long long count);
 
+// `count` bytes of `data` written into the file at `path`, which is there already, from its byte `at` on. The file
+// keeps its other bytes, and grows where the write runs past its end. A writer that puts pieces of a file in an order
+// of its own thus holds one piece at a time. 1 where every byte went
+int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count);
+
 // `count` bytes of `data` written after the end of the file at `path`, which is there already. The return is 1 where
 // every byte went, and 0 where no file is there or a write failed
 int platform_file_appended(const char *path, const void *data, unsigned long long count);

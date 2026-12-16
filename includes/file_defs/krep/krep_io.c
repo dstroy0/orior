@@ -446,6 +446,21 @@ int krep_construction_write(const char *path, const EngineSideBytes *side, Engin
     return begun && KREP_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
 }
 
+int krep_construction_counted(const KrepFileRead *read, unsigned long long *leaves, EngineError *error)
+{
+    // a copy of the read takes the head, and so the parse after it starts at the set's first byte
+    KrepFileRead peek = *read;
+    unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS] = {0ULL, 0ULL, 0ULL, 0ULL};
+    const int ok = KREP_IO(peek.bytes != NULL, read, error) &&
+                   KREP_IO(krep_head_read(&peek, KREP_TYPE_CONSTRUCTION_SET) != 0, read, error) &&
+                   KREP_IO(krep_words_read(&peek, head, KREP_CONSTRUCTION_HEAD_WORDS) != 0, head, error) &&
+                   KREP_CHECK((head[KREP_CONSTRUCTION_KIND] == KREP_CONSTRUCTION_PARENT) &&
+                                  (head[KREP_CONSTRUCTION_LEAVES] != 0ULL),
+                              head, error, ENGINE_ERROR_LOGIC);
+    *leaves = ok ? head[KREP_CONSTRUCTION_LEAVES] : 0ULL;
+    return ok;
+}
+
 int krep_construction_parse(KrepFileRead *read, unsigned long long leaves, EngineSideBytes *side, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);

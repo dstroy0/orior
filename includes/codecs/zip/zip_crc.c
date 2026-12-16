@@ -36,3 +36,44 @@ unsigned long long zip_crc32(const unsigned char *bytes, unsigned long long leng
 {
     return zip_crc32_continue(0ULL, bytes, length);
 }
+
+// the reflected polynomial of CRC-32, as zip_crc_tables.h holds its rows
+#define ZIP_CRC_POLY 0xEDB88320u
+
+// The product of two polynomials modulo the CRC's, each as the CRC holds it: bit 31 the term x^0 and bit 0 x^31
+static unsigned int zip_crc_product(unsigned int left, unsigned int right)
+{
+    unsigned int product = 0u;
+    unsigned int multiplier = right;
+    for (unsigned int bit = 0x80000000u; bit != 0u; bit >>= 1u)
+    {
+        product ^= ((left & bit) != 0u) ? multiplier : 0u;
+        // the multiplier times x, which shifts it one term up and folds x^32 back by the polynomial
+        multiplier = ((multiplier & 1u) != 0u) ? ((multiplier >> 1u) ^ ZIP_CRC_POLY) : (multiplier >> 1u);
+    }
+    return product;
+}
+
+// x to the power 8 * `bytes`, modulo the CRC's polynomial: the move of a CRC past `bytes` zero bytes. Each bit of the
+// count multiplies in x^(8 * 2^k), which squares from x^8
+static unsigned int zip_crc_shift(unsigned long long bytes)
+{
+    // x^8 as the CRC holds it: the term x^8 at bit 31 - 8
+    unsigned int square = 0x00800000u;
+    unsigned int power = 0x80000000u;
+    for (unsigned long long count = bytes; count != 0ULL; count >>= 1u)
+    {
+        power = ((count & 1ULL) != 0ULL) ? zip_crc_product(square, power) : power;
+        square = zip_crc_product(square, square);
+    }
+    return power;
+}
+
+unsigned long long zip_crc32_combined(unsigned long long crc_before, unsigned long long crc_after,
+                                      unsigned long long length_after)
+{
+    // The CRC of the whole, less its conditioning, is the first part's moved past the second's bytes, plus the second
+    // part's. The conditioning of the two parts then cancels as the zip CRC's does
+    const unsigned int moved = zip_crc_product(zip_crc_shift(length_after), (unsigned int)(crc_before & 0xFFFFFFFFULL));
+    return (unsigned long long)(moved ^ (unsigned int)(crc_after & 0xFFFFFFFFULL));
+}

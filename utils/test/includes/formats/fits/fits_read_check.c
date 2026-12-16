@@ -749,10 +749,11 @@ static unsigned long long s_slice_bytes[3];
 static unsigned char s_streamed[CHECK_FILE_BYTES];
 static unsigned long long s_streamed_at;
 
-static int check_sink(void *context, const unsigned char *bytes, unsigned long long count)
+// a writer of whole leaves gives its spans in the file's order, and so each must start where the last ended
+static int check_sink(void *context, unsigned long long at, const unsigned char *bytes, unsigned long long count)
 {
     (void)context;
-    if ((s_streamed_at + count) > sizeof(s_streamed))
+    if ((at != s_streamed_at) || ((s_streamed_at + count) > sizeof(s_streamed)))
     {
         return 0;
     }
@@ -850,7 +851,7 @@ static void check_shard(const char *folder)
     check_line("shard", "each image reads alone", read);
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
-    const FitsShardRequest shard = {path, &s_tools, places, 3ULL, &side, &error};
+    const FitsShardRequest shard = {path, &s_tools, places, 3ULL, &side, &error, NULL};
     // the side bytes: the tiles' kinds, then the file less the tiles the coder gives back and the two plain images
     const unsigned long long holes =
         tile_bytes[0] + tile_bytes[1] + tile_bytes[2] + s_slice_bytes[1] + s_slice_bytes[2];

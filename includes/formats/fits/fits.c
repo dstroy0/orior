@@ -1133,7 +1133,8 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
 
 // One unit of the file that the construction set rebuilds from a lattice, and its leaf. A tile-compressed unit keeps a
 // byte per tile, `rows` of them, and its holes are the tiles its coder writes again. Any other unit's hole is the run
-// of its lattice. `kinds_at` and `holes_at` place the leaf's record and holes in the caller's cells
+// of its lattice. `kinds_at` and `holes_at` place the leaf's record and holes in the caller's cells. A grid leaf's
+// image goes into square tiles of side `grid`, and its record is `grid_bytes` long
 typedef struct
 {
     FitsUnit unit;
@@ -1142,17 +1143,230 @@ typedef struct
     unsigned long long kinds_at;
     unsigned long long holes_at;
     unsigned long long holes;
+    unsigned long long grid;
+    unsigned long long grid_bytes;
 } FitsLeaf;
 
-// the bytes of the file the CRC-32 reads at once over a hole, which the side bytes do not hold
+// The grid of tiles of side `side` over the image of `lattice`, where the image has a y and an x. The record's
+// pointers stay NULL. 1, or 0 where the lattice is no plain image of two axes or more
+static unsigned int fits_grid_shape(const FitsLattice *lattice, unsigned long long side, FitsGrid *grid)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = grid, .bytes = sizeof(*grid), .val = 0);
+    const EngineArrayExtent *const extent = &lattice->extent;
+    const unsigned int rank = extent->rank;
+    // A side from a damaged record may be any word. A side over the sum of the two axes is no grid of the image. The
+    // bound keeps the tile counts from a wrap
+    if ((lattice->form != FITS_FORM_IMAGE) || (rank < 2u) || (side == 0ULL) ||
+        (side > (extent->sizes[rank - 2u] + extent->sizes[rank - 1u])))
+    {
+        return 0u;
+    }
+    unsigned long long outer = 1ULL;
+    unsigned int sized = 1u;
+    for (unsigned int axis = 0u; axis < (rank - 2u); axis += 1u)
+    {
+        sized &= fits_multiply(outer, extent->sizes[axis], &outer);
+    }
+    grid->side = side;
+    grid->outer = outer;
+    grid->rows = extent->sizes[rank - 2u];
+    grid->columns = extent->sizes[rank - 1u];
+    grid->tiles_y = (grid->rows + side - 1ULL) / side;
+    grid->tiles_x = (grid->columns + side - 1ULL) / side;
+    grid->data_at = lattice->at;
+    grid->data_bytes = lattice->bytes;
+    grid->flip = lattice->flip;
+    grid->extent = *extent;
+    unsigned long long bytes = 0ULL;
+    // the image's elements are the run of its data, with no fill between its rows
+    return sized && (grid->rows != 0ULL) && (grid->columns != 0ULL) && fits_multiply(outer, grid->rows, &bytes) &&
+           fits_multiply(bytes, grid->columns, &bytes) && fits_multiply(bytes, extent->element_bytes, &bytes) &&
+           (bytes == lattice->bytes);
+}
+
+// the bytes of a grid's record: its head, then a kind and an element for each tile
+static unsigned long long fits_grid_record_bytes(const FitsGrid *grid)
+{
+    return FITS_GRID_HEAD + ((grid->tiles_y * grid->tiles_x) * (1ULL + grid->extent.element_bytes));
+}
+
+// an eight-byte word of a record, least byte first
+static unsigned long long fits_record_word(const unsigned char *bytes)
+{
+    unsigned long long word = 0ULL;
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        word |= (unsigned long long)bytes[at] << (8u * at);
+    }
+    return word;
+}
+
+static void fits_record_word_put(unsigned char *bytes, unsigned long long word)
+{
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        bytes[at] = (unsigned char)((word >> (8u * at)) & 0xFFULL);
+    }
+}
+
+// the bytes of the record that open a leaf's side bytes, from its word in pixel_stored
+static unsigned long long fits_stored_records(unsigned long long stored)
+{
+    return ((stored & FITS_STORED_GRID) != 0ULL) ? (stored & ~FITS_STORED_GRID)
+                                                 : ((stored != 0ULL) ? (stored - 1ULL) : 0ULL);
+}
+
+// The record of a grid leaf, where the side holds `leaf` as one: its bytes and its count of tiles. NULL for any other
+static const unsigned char *fits_grid_record(const EngineSideBytes *side, unsigned long long leaf,
+                                             unsigned long long *tiles)
+{
+    *tiles = 0ULL;
+    if ((side == NULL) || (leaf >= side->leaves) || ((side->pixel_stored[leaf] & FITS_STORED_GRID) == 0ULL))
+    {
+        return NULL;
+    }
+    const unsigned long long bytes = fits_stored_records(side->pixel_stored[leaf]);
+    const unsigned char *const record = side->bytes + side->byte_start[leaf];
+    if ((bytes < FITS_GRID_HEAD) || (bytes > (side->byte_start[leaf + 1ULL] - side->byte_start[leaf])))
+    {
+        return NULL;
+    }
+    // a tile takes its kind and at least one byte of element
+    const unsigned long long count = fits_record_word(record + 16u);
+    *tiles = ((count != 0ULL) && (count <= ((bytes - FITS_GRID_HEAD) / 2ULL))) ? count : 0ULL;
+    return (*tiles != 0ULL) ? record : NULL;
+}
+
+unsigned long long fits_leaf_grid(const EngineSideBytes *side, unsigned long long leaf)
+{
+    unsigned long long tiles = 0ULL;
+    const unsigned char *const record = fits_grid_record(side, leaf, &tiles);
+    return (record != NULL) ? fits_record_word(record) : 0ULL;
+}
+
+unsigned long long fits_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf)
+{
+    unsigned long long tiles = 0ULL;
+    const unsigned char *const record = fits_grid_record(side, leaf, &tiles);
+    if (record == NULL)
+    {
+        return 1ULL;
+    }
+    unsigned long long crystals = 0ULL;
+    for (unsigned long long tile = 0ULL; tile < tiles; tile += 1ULL)
+    {
+        crystals += (record[FITS_GRID_HEAD + tile] == FITS_GRID_CRYSTAL) ? 1ULL : 0ULL;
+    }
+    return crystals;
+}
+
+// a tile not yet met in the scan, which only the scan's own record holds
+#define FITS_GRID_UNSEEN 2u
+
+// 1 where the `bytes` bytes at `one` and at `other` are the same
+static unsigned int fits_same_element(const unsigned char *one, const unsigned char *other, unsigned int bytes)
+{
+    unsigned int same = 1u;
+    for (unsigned int at = 0u; at < bytes; at += 1u)
+    {
+        same &= (one[at] == other[at]) ? 1u : 0u;
+    }
+    return same;
+}
+
+// the bytes of the file the CRC-32 reads at once over a hole, which the side bytes do not hold. A grid's reads take
+// whole rows in bands of up to this many bytes. Each read of the file costs a call to the system and a wait on the
+// disk. One row may be only a few kilobytes
 #define FITS_CRC_BLOCK (1ULL << 20u)
+
+// The share of a tile's bytes that a band of its rows may take. A tile's read holds its band beside the tile's
+// elements and lanes. An eighth keeps the band to a quarter byte a lane, well under the coder's room
+#define FITS_GRID_BAND_SHARE 8ULL
+
+// The whole rows of the grid's image that one read takes: the rows that fit FITS_CRC_BLOCK and `most` bytes, and 0
+// where one row is over them. The memory budget that set the tile's side bounds `most`
+static unsigned long long fits_grid_band_rows(const FitsGrid *grid, unsigned long long most)
+{
+    const unsigned long long room = (most < FITS_CRC_BLOCK) ? most : FITS_CRC_BLOCK;
+    return room / (grid->columns * grid->extent.element_bytes);
+}
+
+// The grid's image read once, a band of rows at a time, for its record and the file's CRC-32. The record takes the
+// head, a kind for each tile and each tile's first element. A tile stays constant while each element it meets is its
+// first. The read holds a band of the image's rows, or one row where a row is over the band's bytes
+static unsigned int fits_grid_scanned(const FitsSource *source, const FitsGrid *grid, unsigned char *record,
+                                      unsigned long long *crc, EngineError *error)
+{
+    const unsigned int element_bytes = grid->extent.element_bytes;
+    const unsigned long long tiles = grid->tiles_y * grid->tiles_x;
+    const unsigned long long row_bytes = grid->columns * element_bytes;
+    unsigned char *const kinds = record + FITS_GRID_HEAD;
+    unsigned char *const values = kinds + tiles;
+    fits_record_word_put(record, grid->side);
+    fits_record_word_put(record + 8u, grid->data_bytes);
+    fits_record_word_put(record + 16u, tiles);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kinds, .bytes = (size_t)tiles, .val = FITS_GRID_UNSEEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = values, .bytes = (size_t)(tiles * element_bytes), .val = 0);
+    // the scan holds no tile, and so its band may take a whole tile's bytes
+    const unsigned long long tile_bytes = grid->outer * grid->side * grid->side * element_bytes;
+    const unsigned long long fitted = fits_grid_band_rows(grid, tile_bytes);
+    const unsigned long long band_rows = (fitted != 0ULL) ? fitted : 1ULL;
+    unsigned char *const held = (unsigned char *)platform_cell_taken(
+        (band_rows * row_bytes) + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int ok = FITS_CHECK(held != NULL, &held, error, ENGINE_ERROR_RESOURCE);
+    const unsigned long long rows = grid->outer * grid->rows;
+    unsigned long long held_first = 0ULL;
+    unsigned long long held_rows = 0ULL;
+    for (unsigned long long at = 0ULL; ok && (at < rows); at += 1ULL)
+    {
+        // the rows of every plane lie one after another in the file, and a band thus runs on across planes
+        if ((at - held_first) >= held_rows)
+        {
+            held_first = at;
+            held_rows = ((rows - at) < band_rows) ? (rows - at) : band_rows;
+            ok = FITS_CHECK(fits_fetch(source, grid->data_at + (at * row_bytes), held_rows * row_bytes, held), grid,
+                            error, ENGINE_ERROR_RESOURCE);
+            *crc = ok ? zip_crc32_continue(*crc, held, held_rows * row_bytes) : *crc;
+        }
+        const unsigned char *const row = held + ((at - held_first) * row_bytes);
+        const unsigned long long band = (at % grid->rows) / grid->side;
+        for (unsigned long long across = 0ULL; ok && (across < grid->tiles_x); across += 1ULL)
+        {
+            const unsigned long long tile = (band * grid->tiles_x) + across;
+            const unsigned long long first = across * grid->side;
+            const unsigned long long width =
+                ((grid->columns - first) < grid->side) ? (grid->columns - first) : grid->side;
+            const unsigned char *const piece = row + (first * element_bytes);
+            unsigned char *const value = values + (tile * element_bytes);
+            if (kinds[tile] == FITS_GRID_UNSEEN)
+            {
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = piece, .bytes = element_bytes);
+                kinds[tile] = FITS_GRID_CONSTANT;
+            }
+            for (unsigned long long element = 0ULL; (kinds[tile] == FITS_GRID_CONSTANT) && (element < width);
+                 element += 1ULL)
+            {
+                kinds[tile] = fits_same_element(piece + (element * element_bytes), value, element_bytes)
+                                  ? FITS_GRID_CONSTANT
+                                  : FITS_GRID_CRYSTAL;
+            }
+        }
+    }
+    platform_cell_released(held, platform_place_g_program_owner);
+    // a tile the rows never met is a grid larger than its image
+    for (unsigned long long tile = 0ULL; ok && (tile < tiles); tile += 1ULL)
+    {
+        ok = FITS_CHECK(kinds[tile] != FITS_GRID_UNSEEN, grid, error, ENGINE_ERROR_LOGIC);
+    }
+    return ok;
+}
 
 // The side bytes of `count` leaves in file order: the file less every hole. The first leaf's bytes open with its tile
 // record and go on with that file. Each other leaf's bytes are its record alone. The file's CRC-32 runs over its
 // bytes in order. `held` is the stored bytes of a lone hole that the caller read already, else NULL. A hole with
 // none comes from the file again in blocks
 static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *leaves, unsigned long long count,
-                                    const unsigned char *kinds, unsigned long long records, const FitsRegion *holes,
+                                    unsigned char *kinds, unsigned long long records, const FitsRegion *holes,
                                     const unsigned char *held, EngineSideBytes *side, EngineError *error)
 {
     unsigned long long removed = 0ULL;
@@ -1183,8 +1397,10 @@ static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *le
                                                             PLATFORM_TIER_TEMPORARY);
     ok = FITS_CHECK((lone != 0u) || (block != NULL), &block, error, ENGINE_ERROR_RESOURCE);
     unsigned char *const bytes = side->bytes;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds + leaves[0].kinds_at, .bytes = (size_t)leaves[0].rows);
-    unsigned long long written = leaves[0].rows;
+    // the first leaf's record leads the side bytes. A grid's record comes from the pass below, and so every record
+    // goes in after it
+    const unsigned long long first_record = leaves[0].rows + leaves[0].grid_bytes;
+    unsigned long long written = first_record;
     unsigned long long crc = 0ULL;
     unsigned long long cursor = 0ULL;
     for (unsigned long long leaf = 0ULL; ok && (leaf < count); leaf += 1ULL)
@@ -1197,7 +1413,15 @@ static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *le
             crc = zip_crc32_continue(crc, bytes + written, gap);
             written += gap;
             crc = (lone != 0u) ? zip_crc32_continue(crc, held, region->bytes) : crc;
-            for (unsigned long long at = 0ULL; ok && (lone == 0u) && (at < region->bytes); at += FITS_CRC_BLOCK)
+            // a grid's image goes a band of rows at a time, and the same read finds its constant tiles and the CRC-32
+            FitsGrid grid;
+            const unsigned int gridded =
+                (leaves[leaf].grid != 0ULL) && fits_grid_shape(&leaves[leaf].lattice, leaves[leaf].grid, &grid);
+            ok = ok && ((leaves[leaf].grid == 0ULL) ||
+                        (FITS_CHECK(gridded, &leaves[leaf], error, ENGINE_ERROR_REQUEST) &&
+                         fits_grid_scanned(source, &grid, kinds + leaves[leaf].kinds_at, &crc, error)));
+            for (unsigned long long at = 0ULL; ok && (lone == 0u) && (gridded == 0u) && (at < region->bytes);
+                 at += FITS_CRC_BLOCK)
             {
                 const unsigned long long piece =
                     ((region->bytes - at) < FITS_CRC_BLOCK) ? (region->bytes - at) : FITS_CRC_BLOCK;
@@ -1212,12 +1436,14 @@ static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *le
     ok = ok && FITS_CHECK(fits_fetch(source, cursor, rest, bytes + written), side, error, ENGINE_ERROR_RESOURCE);
     crc = zip_crc32_continue(crc, bytes + written, rest);
     written += rest;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = kinds + leaves[0].kinds_at, .bytes = (size_t)first_record);
     side->byte_start[1] = written;
     for (unsigned long long leaf = 1ULL; leaf < count; leaf += 1ULL)
     {
+        const unsigned long long record = leaves[leaf].rows + leaves[leaf].grid_bytes;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes + written, .src = kinds + leaves[leaf].kinds_at,
-                   .bytes = (size_t)leaves[leaf].rows);
-        written += leaves[leaf].rows;
+                   .bytes = (size_t)record);
+        written += record;
         side->byte_start[leaf + 1ULL] = written;
     }
     ok = ok && FITS_CHECK(written == (records + (source->length - removed)), side, error, ENGINE_ERROR_LOGIC);
@@ -1225,8 +1451,11 @@ static unsigned int fits_side_built(const FitsSource *source, const FitsLeaf *le
     {
         const FitsLeaf *const one = &leaves[leaf];
         side->pixel_at[leaf] = (one->rows != 0ULL) ? one->unit.data_at : one->lattice.at;
-        // the count plus one marks a tiled leaf, whose record leads its bytes; 0 marks any other
-        side->pixel_stored[leaf] = (one->rows != 0ULL) ? (one->rows + 1ULL) : 0ULL;
+        // the count plus one marks a tiled leaf, whose record leads its bytes, and the grid bit with its record's
+        // bytes a grid leaf. 0 marks any other
+        side->pixel_stored[leaf] = (one->grid_bytes != 0ULL) ? (FITS_STORED_GRID | one->grid_bytes)
+                                   : (one->rows != 0ULL)     ? (one->rows + 1ULL)
+                                                             : 0ULL;
         side->member_crc[leaf] = crc;
     }
     platform_cell_released(block, platform_place_g_program_owner);
@@ -1250,10 +1479,16 @@ static unsigned int fits_leaves_marked(const FitsSource *source, FitsLeaf *leave
     {
         FitsLeaf *const one = &leaves[leaf];
         one->rows = (one->lattice.form == FITS_FORM_TILED) ? fits_tiled_rows(&one->unit) : 0ULL;
+        // A grid's record is its head and a kind and an element for each tile; the side bytes' pass fills it. An
+        // image a grid does not fit, tile-compressed or of one axis, stays whole as an image under the budget does
+        FitsGrid grid;
+        const unsigned int gridded = (one->grid != 0ULL) && fits_grid_shape(&one->lattice, one->grid, &grid);
+        one->grid = (gridded != 0u) ? one->grid : 0ULL;
+        one->grid_bytes = (gridded != 0u) ? fits_grid_record_bytes(&grid) : 0ULL;
         one->kinds_at = *records;
         one->holes_at = regions;
         one->holes = 0ULL;
-        *records += one->rows;
+        *records += one->rows + one->grid_bytes;
         regions += (one->rows != 0ULL) ? one->rows : 1ULL;
     }
     *kinds =
@@ -1486,6 +1721,7 @@ long fits_shard_side(const FitsShardRequest *request)
         {
             FitsLeaf *const one = &leaves[found];
             one->unit = unit;
+            one->grid = (request->sides != NULL) ? request->sides[found] : 0ULL;
             ok = FITS_CHECK(fits_lattice(&unit, &one->lattice) &&
                                 ((one->lattice.form == FITS_FORM_IMAGE) || (one->lattice.form == FITS_FORM_TILED)),
                             &unit, error, ENGINE_ERROR_REQUEST);
@@ -1513,8 +1749,8 @@ long fits_shard_begun(FitsShardWriter *writer, const EngineSideBytes *side, unsi
     {
         return -1L;
     }
-    // the first leaf opens with its tile record, and the file less every hole follows it
-    const unsigned long long records = (side->pixel_stored[0] != 0ULL) ? (side->pixel_stored[0] - 1ULL) : 0ULL;
+    // the first leaf opens with its record, of its tiles or its grid, and the file less every hole follows it
+    const unsigned long long records = fits_stored_records(side->pixel_stored[0]);
     const unsigned long long first = side->byte_start[1] - side->byte_start[0];
     if (!FITS_CHECK(records <= first, side, error, ENGINE_ERROR_REQUEST))
     {
@@ -1560,10 +1796,13 @@ long fits_shard_leaf(FitsShardWriter *writer, const unsigned char *slice, unsign
     }
     const unsigned long long file_at = writer->file_at;
     const unsigned long long target = side->pixel_at[leaf];
-    const unsigned int tiled = (side->pixel_stored[leaf] != 0ULL) ? 1u : 0u;
-    const unsigned long long records = (tiled != 0u) ? (side->pixel_stored[leaf] - 1ULL) : 0ULL;
+    const unsigned long long stored = side->pixel_stored[leaf];
+    const unsigned int tiled = ((stored != 0ULL) && ((stored & FITS_STORED_GRID) == 0ULL)) ? 1u : 0u;
+    const unsigned long long records = fits_stored_records(stored);
     const unsigned long long gap = target - file_at;
-    if (!FITS_CHECK((target >= file_at) && (gap <= (writer->literal_bytes - writer->literal_at)) &&
+    // a grid leaf comes a tile at a time, through fits_shard_grid
+    if (!FITS_CHECK(((stored & FITS_STORED_GRID) == 0ULL) && (target >= file_at) &&
+                        (gap <= (writer->literal_bytes - writer->literal_at)) &&
                         (records <= (side->byte_start[leaf + 1ULL] - side->byte_start[leaf])) &&
                         // a plain run lies in the file, where a tiled image decodes to more bytes than its tiles
                         ((tiled != 0u) || (slice_bytes <= (writer->whole - target))),
@@ -1622,7 +1861,7 @@ long fits_shard_leaf(FitsShardWriter *writer, const unsigned char *slice, unsign
     if (ok)
     {
         writer->crc = (writer->out == NULL) ? zip_crc32_continue(writer->crc, window, end - file_at) : 0ULL;
-        ok = (writer->sink == NULL) || writer->sink(writer->context, window, end - file_at);
+        ok = (writer->sink == NULL) || writer->sink(writer->context, file_at, window, end - file_at);
         writer->file_at = end;
         writer->leaf = leaf + 1ULL;
     }
@@ -1633,11 +1872,235 @@ long fits_shard_leaf(FitsShardWriter *writer, const unsigned char *slice, unsign
     return ok ? 0L : -1L;
 }
 
+// The place of `tile` in its grid: its first row and column, and its rows and columns
+static void fits_grid_tile_place(const FitsGrid *grid, unsigned long long tile, unsigned long long *row,
+                                 unsigned long long *column, unsigned long long *rows, unsigned long long *columns)
+{
+    *row = (tile / grid->tiles_x) * grid->side;
+    *column = (tile % grid->tiles_x) * grid->side;
+    *rows = ((grid->rows - *row) < grid->side) ? (grid->rows - *row) : grid->side;
+    *columns = ((grid->columns - *column) < grid->side) ? (grid->columns - *column) : grid->side;
+}
+
+void fits_grid_tile_extent(const FitsGrid *grid, unsigned long long tile, EngineArrayExtent *extent,
+                           unsigned long long *bytes)
+{
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    fits_grid_tile_place(grid, tile, &row, &column, &rows, &columns);
+    *extent = grid->extent;
+    extent->sizes[extent->rank - 2u] = rows;
+    extent->sizes[extent->rank - 1u] = columns;
+    *bytes = grid->outer * rows * columns * grid->extent.element_bytes;
+}
+
+long fits_grid_tile_read(const FitsGrid *grid, const char *path, const EngineIngestTools *tools,
+                         unsigned long long tile, unsigned char *out, EngineError *error)
+{
+    FitsSource source;
+    if (!FITS_CHECK((grid != NULL) && (out != NULL) && (tile < (grid->tiles_y * grid->tiles_x)), grid, error,
+                    ENGINE_ERROR_REQUEST) ||
+        !fits_file_source(path, tools, &source, error))
+    {
+        return -1L;
+    }
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    fits_grid_tile_place(grid, tile, &row, &column, &rows, &columns);
+    const unsigned long long element_bytes = grid->extent.element_bytes;
+    const unsigned long long piece = columns * element_bytes;
+    const unsigned long long row_bytes = grid->columns * element_bytes;
+    // The tile's rows come in bands of whole rows of the image, and the tile's piece of each row goes out. A row over
+    // the band's bytes comes as the tile's piece alone.
+    //
+    // A whole tile's bytes set the band, and an edge tile of a few columns uses the same band: the budget holds it
+    const unsigned long long band_rows =
+        fits_grid_band_rows(grid, (grid->outer * grid->side * grid->side * element_bytes) / FITS_GRID_BAND_SHARE);
+    unsigned char *const held =
+        (band_rows != 0ULL)
+            ? (unsigned char *)platform_cell_taken((band_rows * row_bytes) + 1ULL, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+            : NULL;
+    unsigned int ok = FITS_CHECK((band_rows == 0ULL) || (held != NULL), &held, error, ENGINE_ERROR_RESOURCE);
+    unsigned long long into = 0ULL;
+    // each row of the tile is a range of the file, in the order of the axes above y, then y
+    for (unsigned long long plane = 0ULL; ok && (plane < grid->outer); plane += 1ULL)
+    {
+        for (unsigned long long at = 0ULL; ok && (at < rows);)
+        {
+            const unsigned long long line = (plane * grid->rows) + row + at;
+            const unsigned long long take =
+                (band_rows == 0ULL) ? 1ULL : (((rows - at) < band_rows) ? (rows - at) : band_rows);
+            if (held == NULL)
+            {
+                ok = FITS_CHECK(fits_fetch(&source, grid->data_at + (((line * grid->columns) + column) * element_bytes),
+                                           piece, out + into),
+                                grid, error, ENGINE_ERROR_RESOURCE);
+                into += piece;
+            }
+            else
+            {
+                ok = FITS_CHECK(fits_fetch(&source, grid->data_at + (line * row_bytes), take * row_bytes, held), grid,
+                                error, ENGINE_ERROR_RESOURCE);
+                for (unsigned long long one = 0ULL; ok && (one < take); one += 1ULL)
+                {
+                    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + into,
+                               .src = held + (one * row_bytes) + (column * element_bytes), .bytes = (size_t)piece);
+                    into += piece;
+                }
+            }
+            at += take;
+        }
+    }
+    platform_cell_released(held, platform_place_g_program_owner);
+    if (ok)
+    {
+        fits_turn(out, into, grid->extent.element_bytes, grid->flip, 0u);
+    }
+    return ok ? 0L : -1L;
+}
+
+long fits_shard_grid(FitsShardWriter *writer, EngineError *error)
+{
+    const EngineSideBytes *const side = writer->side;
+    const unsigned long long leaf = writer->leaf;
+    unsigned long long tiles = 0ULL;
+    const unsigned char *const record = fits_grid_record(side, leaf, &tiles);
+    if (!FITS_CHECK((record != NULL) && (writer->out == NULL) && (writer->piece_crc == NULL), writer, error,
+                    ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    const unsigned long long file_at = writer->file_at;
+    const unsigned long long target = side->pixel_at[leaf];
+    const unsigned long long gap = target - file_at;
+    FitsUnit unit;
+    FitsLattice lattice;
+    // the image's header lies in the gap, which the side bytes hold as the file does
+    const unsigned char *const gap_bytes = writer->literal + writer->literal_at;
+    const FitsSource before = {NULL, NULL, gap_bytes, writer->whole, file_at, gap};
+    unsigned int ok =
+        FITS_CHECK((target >= file_at) && (gap <= (writer->literal_bytes - writer->literal_at)) &&
+                       fits_shard_walked(writer, &before, target, fits_record_word(record + 8u), 0u, &unit, &lattice) &&
+                       fits_grid_shape(&lattice, fits_record_word(record), &writer->grid) &&
+                       ((writer->grid.tiles_y * writer->grid.tiles_x) == tiles) &&
+                       (fits_stored_records(side->pixel_stored[leaf]) == fits_grid_record_bytes(&writer->grid)) &&
+                       ((target + writer->grid.data_bytes) <= writer->whole),
+                   side, error, ENGINE_ERROR_LOGIC);
+    if (!ok)
+    {
+        return -1L;
+    }
+    writer->grid.kinds = record + FITS_GRID_HEAD;
+    writer->grid.values = writer->grid.kinds + tiles;
+    // each row of each tile has a CRC-32 of its own, which the last tile folds in the file's order
+    const unsigned long long pieces = writer->grid.outer * writer->grid.rows * writer->grid.tiles_x;
+    writer->piece_crc = (unsigned long long *)platform_cell_cleared(pieces + 1ULL, sizeof(unsigned long long),
+                                                                    platform_place_g_program_owner, 0);
+    ok = FITS_CHECK(writer->piece_crc != NULL, &writer->piece_crc, error, ENGINE_ERROR_RESOURCE) &&
+         ((writer->sink == NULL) || writer->sink(writer->context, file_at, gap_bytes, gap));
+    writer->crc = zip_crc32_continue(writer->crc, gap_bytes, gap);
+    writer->literal_at += gap;
+    writer->file_at = target;
+    writer->tile = 0ULL;
+    return ok ? 0L : -1L;
+}
+
+long fits_shard_tile(FitsShardWriter *writer, unsigned char *elements, unsigned long long element_count,
+                     EngineError *error)
+{
+    const FitsGrid *const grid = &writer->grid;
+    const unsigned long long tile = writer->tile;
+    const unsigned long long tiles = grid->tiles_y * grid->tiles_x;
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
+    unsigned long long rows = 0ULL;
+    unsigned long long columns = 0ULL;
+    if (tile < tiles)
+    {
+        fits_grid_tile_place(grid, tile, &row, &column, &rows, &columns);
+    }
+    // a crystal's tile gives the tile's bytes exactly, and a constant tile none
+    if (!FITS_CHECK(
+            (writer->piece_crc != NULL) && (tile < tiles) &&
+                ((elements == NULL) == (grid->kinds[tile] == FITS_GRID_CONSTANT)) &&
+                ((elements == NULL) || (element_count == (grid->outer * rows * columns * grid->extent.element_bytes))),
+            writer, error, ENGINE_ERROR_REQUEST))
+    {
+        return -1L;
+    }
+    const unsigned int element_bytes = grid->extent.element_bytes;
+    const unsigned long long piece = columns * element_bytes;
+    // every row of a constant tile is its element over and over, in the file's words already
+    unsigned char *const constant =
+        (elements == NULL) ? (unsigned char *)platform_cell_taken(piece + 1ULL, platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY)
+                           : NULL;
+    unsigned int ok = FITS_CHECK((elements != NULL) || (constant != NULL), &constant, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned long long at = 0ULL; ok && (constant != NULL) && (at < columns); at += 1ULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = constant + (at * element_bytes),
+                   .src = grid->values + (tile * element_bytes), .bytes = element_bytes);
+    }
+    if (ok && (elements != NULL))
+    {
+        fits_turn(elements, grid->outer * rows * piece, element_bytes, grid->flip, 1u);
+    }
+    const unsigned long long across = tile % grid->tiles_x;
+    unsigned long long from = 0ULL;
+    for (unsigned long long plane = 0ULL; ok && (plane < grid->outer); plane += 1ULL)
+    {
+        for (unsigned long long at = 0ULL; ok && (at < rows); at += 1ULL)
+        {
+            const unsigned long long line = (plane * grid->rows) + row + at;
+            const unsigned char *const bytes = (constant != NULL) ? constant : (elements + from);
+            writer->piece_crc[(line * grid->tiles_x) + across] = zip_crc32(bytes, piece);
+            ok = (writer->sink == NULL) ||
+                 writer->sink(writer->context, grid->data_at + (((line * grid->columns) + column) * element_bytes),
+                              bytes, piece);
+            from += piece;
+        }
+    }
+    platform_cell_released(constant, platform_place_g_program_owner);
+    writer->tile = tile + 1ULL;
+    if (ok && (writer->tile == tiles))
+    {
+        // the rows' pieces in the file's order: each row across its tiles, the rows in turn
+        const unsigned long long lines = grid->outer * grid->rows;
+        for (unsigned long long line = 0ULL; line < lines; line += 1ULL)
+        {
+            for (unsigned long long over = 0ULL; over < grid->tiles_x; over += 1ULL)
+            {
+                const unsigned long long first = over * grid->side;
+                const unsigned long long width =
+                    ((grid->columns - first) < grid->side) ? (grid->columns - first) : grid->side;
+                writer->crc = zip_crc32_combined(writer->crc, writer->piece_crc[(line * grid->tiles_x) + over],
+                                                 width * element_bytes);
+            }
+        }
+        platform_cell_released(writer->piece_crc, platform_place_g_program_owner);
+        writer->piece_crc = NULL;
+        writer->file_at = grid->data_at + grid->data_bytes;
+        writer->leaf += 1ULL;
+    }
+    return ok ? 0L : -1L;
+}
+
+void fits_shard_released(FitsShardWriter *writer)
+{
+    platform_cell_released(writer->piece_crc, platform_place_g_program_owner);
+    writer->piece_crc = NULL;
+}
+
 long long fits_shard_ended(FitsShardWriter *writer, EngineError *error)
 {
     const EngineSideBytes *const side = writer->side;
     const unsigned long long rest = (side != NULL) ? (writer->whole - writer->file_at) : 0ULL;
-    if (!FITS_CHECK((side != NULL) && (writer->leaf == side->leaves) &&
+    if (!FITS_CHECK((side != NULL) && (writer->leaf == side->leaves) && (writer->piece_crc == NULL) &&
                         ((writer->literal_at + rest) == writer->literal_bytes),
                     writer, error, ENGINE_ERROR_LOGIC))
     {
@@ -1653,7 +2116,7 @@ long long fits_shard_ended(FitsShardWriter *writer, EngineError *error)
     }
     // the file comes back byte for byte only where its CRC-32 matches the CRC-32 that the read recorded
     writer->crc = zip_crc32_continue(writer->crc, tail, rest);
-    return (((writer->sink == NULL) || writer->sink(writer->context, tail, rest)) &&
+    return (((writer->sink == NULL) || writer->sink(writer->context, writer->whole - rest, tail, rest)) &&
             FITS_CHECK(writer->crc == side->member_crc[0], &writer->crc, error, ENGINE_ERROR_LOGIC))
                ? (long long)writer->whole
                : -1LL;

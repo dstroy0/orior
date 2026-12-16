@@ -242,6 +242,16 @@ the file one span at a time and checks its CRC-32 over the spans. Both hold one 
 finds the parts from their tags alone (`krep_shard_indexed`) and reads each part from the disk as it reaches it. A
 run keeps each of its files whole, and so holds no shard yet.
 
+arto's `-M` sets a memory budget for one crystal, 16 bytes a lane (`ENTRY_TILE_LANE_BYTES`). An image over it goes
+into the shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget. The
+construction set holds a grid record for the image: its side, a kind for each tile, and each tile's first element. A
+tile of one value throughout is constant and has no crystal. The record gives its value back.
+
+The ingest reads each tile from the file by its rows (`fits_grid_tile_read`), in bands of whole rows. The decode
+writes each row of a tile at its place in the file (`fits_shard_tile`, `platform_file_written_at`). It keeps a
+CRC-32 for each row piece and folds them in file order (`zip_crc32_combined`). The whole file must then match the
+CRC-32 that the ingest recorded. Neither side holds more than one tile and its band of rows.
+
 The construction set of a TIFF keeps the file less its strips and tiles, and a part for each chunk. The part holds the chunk's samples outside the image and
 the bytes that its samples do not give. For a lossless JPEG chunk those bytes are the recipe of its stream. Only
 uncompressed and lossless JPEG chunks come back from their samples. A TIFF of LZW, Deflate, PackBits or zstd chunks

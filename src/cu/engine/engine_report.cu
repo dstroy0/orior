@@ -181,7 +181,7 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         const EntryCrystalIngest ingest = {source_path,    archived ? request->samples[sample] : NULL,
                                            request->axes,  request->channel,
                                            iapx_path,      record,
-                                           error};
+                                           error,          0ULL};
         ok = entry_crystal_ingest(&ingest);
         if (ok == 0)
         {

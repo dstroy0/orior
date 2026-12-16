@@ -17,6 +17,9 @@
 // two images of other scenes costs bytes and gains none. The shard holds a crystal for each image in the
 // parent's order, then the parent's construction set. A start tag, the part's kind and its bytes, opens each part.
 //
+// An image over the ingest's memory budget goes as a grid of square tiles, a crystal for each tile in row order. A
+// tile of one value throughout has no crystal: the construction set's grid record holds its value (fits.h).
+//
 // An end tag stops the shard. The writer thus puts each part on the disk as it comes, and holds one part at a time
 #define KSH_FORMAT_PARTS 4u
 

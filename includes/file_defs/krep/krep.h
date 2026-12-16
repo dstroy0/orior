@@ -120,6 +120,10 @@ extern "C"
     // The construction set of `side` written through `line`, as krep_construction_write puts it in its file
     int krep_construction_put(VerbaLinea *line, const EngineSideBytes *side, EngineError *error);
 
+    // The count of leaves the construction set in the bytes of `read` holds, from its head. The read stays where it
+    // was. A shard's set gives its own count this way, since a tiled image has more crystals than leaves
+    int krep_construction_counted(const KrepFileRead *read, unsigned long long *leaves, EngineError *error);
+
     // The construction set in the bytes of `read`, as krep_construction_read reads its file
     int krep_construction_parse(KrepFileRead *read, unsigned long long leaves, EngineSideBytes *side,
                                 EngineError *error);

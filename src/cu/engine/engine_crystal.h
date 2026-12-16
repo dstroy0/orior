@@ -163,6 +163,12 @@ extern "C"
     int entry_parent_elements(const unsigned short *lanes, const EngineStream *stream, unsigned char *out,
                               unsigned long long capacity, EngineError *error);
 
+    // The parent's elements, `count` bytes of them, taken into the lanes of the stream's extent as engine_source_read
+    // takes a source's: the reverse of entry_parent_elements. A tile of a grid comes into its lanes this way, read from
+    // the file by its rows. 1, or 0 with the error set
+    int entry_parent_lanes(const unsigned char *elements, unsigned long long count, const EngineStream *stream,
+                           unsigned short *lanes, EngineError *error);
+
     // the planes of 16-bit words that one element of the parent takes in the lanes, by its element word (kcr.h)
     unsigned int entry_parent_planes(unsigned long long element);
 
@@ -232,7 +238,10 @@ extern "C"
     // One source ingested into the crystal at `crystal`. The call reads, codes, seals and writes the source. It then
     // reads the crystal back, rebuilds it against the source, and writes its parent again where the parent has a
     // bridge. `member` names the sample inside an archive, and is NULL for a source of its own. The crystal's folder
-    // is the caller's to make and to remove
+    // is the caller's to make and to remove.
+    //
+    // `lanes_most` is the most lanes one crystal of a shard may hold, 0 for no bound. An image of more goes into a grid
+    // of tiles, each a crystal under it
     typedef struct
     {
         const char *source;
@@ -242,7 +251,14 @@ extern "C"
         const char *crystal;
         EngineSampleRecord *record;
         EngineError *error;
+        unsigned long long lanes_most;
     } EntryCrystalIngest;
+
+    // The bytes one lane of a crystal takes at most while the crystal codes and checks. The source's lanes take 2 and
+    // the rebuilt lanes 2. The coefficients take 4. The coder's first room for its stream takes 2, the stream it keeps
+    // 2, and the copy that the read back parses 2. The tile's elements as the file gives them take 2. A memory budget
+    // over this is the most lanes a crystal may hold
+#define ENTRY_TILE_LANE_BYTES 16ULL
 
     // 1 where the crystal stays: sealed, read back whole and rebuilt to the source. A parent with members writes its
     // construction set beside the crystal (kcs.h). On 0 the call removes both files
@@ -264,9 +280,12 @@ extern "C"
 
 #define ENTRY_SHARD_SUFFIX ".ksh"
 
-    // The count of image units at `source`, into `count`. A shard keeps a crystal of each. The count is 0 where no
-    // shard holds the source's format. A source of two or more goes into a shard (ksh.h). 1, or 0 with the error set
-    int entry_shard_images(const char *source, unsigned long long *count, EngineError *error);
+    // The count of image units at `source`, into `count`. A shard keeps a crystal of each image. An image whose lanes
+    // pass a `lanes_most` not 0 has a crystal for each tile, and then `tiled` takes 1. The count is 0 where
+    // no shard holds the source's format. A source of two or more, or of a tiled image, goes into a shard (ksh.h). 1,
+    // or 0 with the error set
+    int entry_shard_images(const char *source, unsigned long long lanes_most, unsigned long long *count, int *tiled,
+                           EngineError *error);
 
     // 1 where the file at `path` is a shard of crystals, by its type and format and not by its name
     int entry_is_shard(const char *path);

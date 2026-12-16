@@ -1417,3 +1417,51 @@ EUVEngc4151imgx & 6,160 & 5,632 \\
 }
 
 The peaks of j6mf19qdq repeat over five runs of each build. Over the 110 FITS files, the bytes are the same for each file, 591,988,949 in all. Every file comes back byte for byte, but for idcompspec, which both builds refuse. The new build refuses a shard cut short, made long or with one bit flipped, and leaves no file.
+
+\section{\texorpdfstring{A large image in a grid of tiles (R8)}{A large image in a grid of tiles (R8)}}
+
+arto's \texttt{-\allowbreak{}M} now sets a memory budget for one crystal, at 16 bytes a lane. An image over the budget goes into a shard as a grid of square tiles. The side is the largest power of two whose tile fits the budget.
+
+The ingest reads each tile from the file by bands of rows. The decode writes each row of a tile at its place in the file. It folds the CRC-32 of each row piece into the file's CRC-32 in file order. A tile of one value throughout has no crystal, and the construction set's grid record holds that value.
+
+The Tarantula mosaic is one float image of 32,000 x 30,000, 3,840,000,000 bytes of data in a file of 3,841,153,920. At \texttt{-\allowbreak{}M 1073741824} the side is 4,096, and the grid has 64 tiles. 18 tiles hold only one value, and so the shard holds 46 crystals. The file comes back byte for byte. Each run is one thread on the Pi 5.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1791\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2359\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1391\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1586\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1391\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1484\linewidth-2\tabcolsep\relax}}
+\toprule
+codec & bytes & encode s & encode peak KB & decode s & decode peak KB \\
+\midrule
+\endhead
+arto, 4,096 tiles & 1,301,886,848 & 1,061 & 489,088 & 515 & 399,872 \\
+xz -9 & 1,362,943,616 & 2,590 & 690,272 &  &  \\
+fpack, lossless & 1,467,748,800 &  & 11,488 &  &  \\
+zstd -19 & 1,671,251,046 & 1,801 & 258,656 &  &  \\
+bzip2 -9 & 1,703,503,384 & 2,261 & 7,168 &  &  \\
+\bottomrule
+\end{longtable}
+}
+
+The tiles cost bytes and time on an image that fits whole. The first AutoFlat flat is 4,109 x 4,096 of 16-bit words. Each run below gives the file back byte for byte.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1964\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1936\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1446\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1628\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1398\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1628\linewidth-2\tabcolsep\relax}}
+\toprule
+budget & bytes & encode ms & encode peak KB & decode ms & decode peak KB \\
+\midrule
+\endhead
+none, whole & 21,266,567 & 12,680 & 194,352 & 6,410 & 173,392 \\
+67,108,864 & 21,457,721 & 14,570 & 59,856 & 7,180 & 48,640 \\
+16,777,216 & 21,707,399 & 13,800 & 16,592 & 6,830 & 12,288 \\
+\bottomrule
+\end{longtable}
+}
+
+A tile 2,048 lanes wide puts each column's lanes 8,192 bytes apart. The tower's y pass then reads each value from 2 sets of the Pi's L1 cache. Its share of the encode rises from 7 to 20 of each 100 samples. A gather of 16 columns at once removes that cost, and a later entry measures it.
+
+The file read skips the page cache (\texttt{O\_\allowbreak{}DIRECT}), and each read waits on the disk. A read of one row at a time took 16,453 waits. A band of rows at a time takes 202.
+
+Over the 110 FITS files with no budget, the bytes are the same for each file, 591,988,949 in all. Both builds refuse idcompspec. The encode takes 392,939 ms against 395,459, and the decode 201,308 against 200,348. The encode peak of the m13 files rises from 1,024 KB to 1,536 KB in 9 runs of 10. The pool's pages are the same in both builds. The new build touches two more pages of its own code, and each fault maps 512 KB of the program's file.
+
+A test file of four images holds tiles of one value in each image. Under two budgets it gives 90 and 309 crystals and comes back byte for byte. A flip of any of 40 bytes across its construction set makes the decode refuse it and leave no file.
