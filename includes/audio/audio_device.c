@@ -10,6 +10,7 @@ EMBED_WEAK_DEFAULT(audio_device_opened)
 EMBED_WEAK unsigned int EMBED_WEAK_NAME(audio_device_opened)(const AudioDeviceCfg *args)
 {
     args->device->mixer = args->mixer;
+    args->device->output = NULL;
     args->device->open = 0u;
     return AUDIO_NO_DEVICE;
 }

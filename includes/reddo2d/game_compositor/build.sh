@@ -21,8 +21,9 @@ case "$(uname -s)" in
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
             BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
+            BODY_AUDIO="$TOP/includes/platform/posix/macos/macos_audio.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                       -framework CoreServices -framework IOKit) ;;
+                       -framework CoreServices -framework IOKit -framework AudioToolbox) ;;
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
        BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
        BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"

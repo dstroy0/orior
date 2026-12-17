@@ -149,6 +149,7 @@ unsigned int audio_device_opened(const AudioDeviceCfg *args)
 {
     AudioDevice *const device = args->device;
     device->mixer = args->mixer;
+    device->output = NULL;
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->stopped, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->given, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&device->playing, 0u);
