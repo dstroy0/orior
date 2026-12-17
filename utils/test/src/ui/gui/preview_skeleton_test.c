@@ -5,13 +5,14 @@
 // the preview shows nothing. A bake of a skeleton that reads whole has no diagnostics, and a second bake of the same
 // text puts nothing.
 //
-// With the cursor in no animation, the first animation plays under its name. Its frame is an image, and its page
-// stands under the name of the page. The bone lies over the frame as a segment from its origin to its tip. The frame
-// draws in its red, and the bone in the link color.
+// With the cursor in no animation, the setup pose stands still under the name of the skeleton. Its frame is an image,
+// and its page stands under the name of the page. The bone lies over the frame as a segment from its origin to its tip.
+// The frame draws in its red, and the bone in the link color.
 //
 // A cursor on the statement of the bone lights the bone in place. A press beside the bone puts the cursor on its
-// statement, and a press far from it takes nothing. The next frame is due at the end of the duration of the frame. The
-// preview is due at the earlier of that and the next look. The step at that time moves the image and the bone.
+// statement, and a press far from it takes nothing. No frame of the setup pose is due. A cursor in an animation plays
+// it, and its next frame is due at the end of the duration of the frame. The preview is due at the earlier of that and
+// the next look. The step at that time moves the image and the bone.
 //
 // A cursor in the block of another animation plays that animation. A text that the read refuses shows one run: the
 // path, the line and the reason. Its diagnostic is at its line
@@ -190,7 +191,7 @@ int program_main(int word_count, char **words)
 
     char text[CLI_PATH_MAX_LEN + 256u];
     const CliPreviewItem title = item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
-    cli_check(text_is(text, "move") && (title.y >= 0), "with the cursor in no animation the first plays");
+    cli_check(text_is(text, "dot") && (title.y >= 0), "with the cursor in no animation the setup pose stands");
     const CliPreviewItem first = item_found(CLI_PREVIEW_ITEM_IMAGE, 0u, text, sizeof(text));
     cli_check((first.type == CLI_PREVIEW_ITEM_IMAGE) && (first.width > 0) && (first.height > 0),
               "the frame is an image item");
@@ -238,7 +239,14 @@ int program_main(int word_count, char **words)
     cli_check(stepped(key, &frame, now_ms) &&
                   (item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text)).role == CLI_PREVIEW_ROLE_HERE),
               "the step after the press lights the bone");
+    cli_check(EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .now_ms = now_ms) == 0ULL,
+              "no frame of the setup pose is due");
 
+    const CliViewInput in_move = {.type = CLI_VIEW_POSITION, .row = 13ULL, .column = 0ULL};
+    view_input(key, &in_move);
+    cli_check(stepped(key, &frame, now_ms), "a cursor moved into an animation draws anew");
+    (void)item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
+    cli_check(text_is(text, "move"), "a cursor in an animation plays it");
     const unsigned long long due =
         EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .now_ms = now_ms);
     cli_check(due == now_ms + 500ULL, "the next frame is due at the end of the duration of the frame");

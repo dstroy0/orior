@@ -7,17 +7,18 @@
 #include "../servers/sheets.h"
 #include "preview_skeleton.h"
 
-// no animation
+// no animation, and the setup pose in the place of an animation
 #define PREVIEW_SKELETON_NONE 0xffffffffu
+#define PREVIEW_SKELETON_SETUP 0xfffffffeu
 
 // The preview of a skeleton. It holds the whole path of its file, which names its sheet in the store of the servers.
 // It holds the head of the sheet that it last read, with puts of 0 where it read none. Then it holds the count of
 // every put at that read.
 //
-// The play holds the width of the items, the line of the cursor, the animation that plays and its record, and its
-// frame. It holds the time of the next frame and whether the play has one. Then it holds the box of the frame in
-// unscaled pixels. Then come the item of the image of the frame, and the place of its source in the text cell. Last
-// come the item of the first bone, the count of the bones on show, and the bones of the frame on show
+// The play holds the width of the items and the line of the cursor. It holds the animation that plays or the setup
+// pose, its record, and its frame. It holds the time of the next frame and whether the play has one. Then it holds the box of the
+// frame in unscaled pixels. Then come the item of the image of the frame, and the place of its source in the text cell.
+// Last come the item of the first bone, the count of the bones on show, and the bones of the frame on show
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];

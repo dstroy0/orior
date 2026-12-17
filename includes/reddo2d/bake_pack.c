@@ -166,14 +166,18 @@ static unsigned int pack_page_named(const Bake *bake, unsigned int page, char *n
 }
 
 // The region of the frame `frame` on the atlas: its name is the name of the skeleton, a dot, and the name of its
-// animation. 1, or 0 for a name past REDDO2D_CHAIN_BYTES
+// animation. The frame of the setup pose has the name of the skeleton alone. 1, or 0 for a name past
+// REDDO2D_CHAIN_BYTES
 static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, Reddo2dAtlasRegion *region)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0u, .bytes = sizeof(Reddo2dAtlasRegion));
     VerbaLinea line = mmgr_line_over(region->name, REDDO2D_CHAIN_BYTES);
     mmgr_line_put(&line, bake->skeleton->name);
-    mmgr_line_ch(&line, '.');
-    mmgr_line_put(&line, bake->skeleton->animations[frame->animation].name);
+    if (frame->animation != REDDO2D_NONE)
+    {
+        mmgr_line_ch(&line, '.');
+        mmgr_line_put(&line, bake->skeleton->animations[frame->animation].name);
+    }
     const unsigned int named = (mmgr_line_finish(&line) > 0u) ? 1u : 0u;
     // the place of a frame and its index are inside a page and the frames of an animation
     region->page = frame->page;

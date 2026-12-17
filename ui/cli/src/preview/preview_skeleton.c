@@ -31,7 +31,7 @@ static int skeleton_span_read(unsigned int at, CliSheetSpan *span_out)
                       .at = at, .span_out = span_out);
 }
 
-// The animation whose block holds the line `line`, from 0, else the first. None where the sheet has no animation
+// The animation whose block holds the line `line`, from 0, else the setup pose. None where the sheet has no frame
 static unsigned int skeleton_span_at(unsigned long long line)
 {
     const PreviewSkeleton *const state = &g_preview_skeleton;
@@ -44,10 +44,12 @@ static unsigned int skeleton_span_at(unsigned long long line)
             return at;
         }
     }
-    return (state->head.spans != 0u) ? 0u : PREVIEW_SKELETON_NONE;
+    return ((state->head.frames != 0u) && (state->head.setup != REDDO2D_NONE)) ? PREVIEW_SKELETON_SETUP
+                                                                               : PREVIEW_SKELETON_NONE;
 }
 
-// The animation `at` set to play from its first frame, its record read once
+// The animation `at` set to play from its first frame, its record read once. The setup pose is one frame under the
+// name of the skeleton
 static void skeleton_played(unsigned int at)
 {
     PreviewSkeleton *const state = &g_preview_skeleton;
@@ -55,7 +57,14 @@ static void skeleton_played(unsigned int at)
     state->frame = 0u;
     state->timed = 0;
     state->span = (CliSheetSpan){0};
-    if ((at != PREVIEW_SKELETON_NONE) && !skeleton_span_read(at, &state->span))
+    if (at == PREVIEW_SKELETON_SETUP)
+    {
+        state->span.first = state->head.setup;
+        state->span.frames = 1u;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = state->span.name, .src = state->head.name,
+                   .bytes = sizeof(state->span.name));
+    }
+    else if ((at != PREVIEW_SKELETON_NONE) && !skeleton_span_read(at, &state->span))
     {
         state->span = (CliSheetSpan){0};
     }

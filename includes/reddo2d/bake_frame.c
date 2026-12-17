@@ -368,8 +368,16 @@ static void frame_bones_put(const Bake *bake, unsigned int frame)
 
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
 {
-    (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
-                     .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
+    if (animation == REDDO2D_NONE)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = &bake->setup, .bytes = sizeof(Reddo2dPose));
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &bake->pose);
+    }
+    else
+    {
+        (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
+                         .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
+    }
     if (bake->args->bones_out != NULL)
     {
         frame_bones_put(bake, bake->frames_count);

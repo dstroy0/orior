@@ -93,7 +93,8 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
     const Reddo2dSkeleton *const skeleton = &sheet->skeleton;
-    const unsigned int frames = EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = skeleton);
+    const unsigned int frames =
+        EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = skeleton, .setup = args->setup);
     sheet->regions_cell =
         g_platform_guard->temporary_buf_alloc((size_t)frames * sizeof(Reddo2dAtlasRegion) + 8u, args->owner);
     if (sheet->regions_cell == NULL)
@@ -115,13 +116,13 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     }
     sheet->atlas = (Reddo2dAtlas){.regions = (Reddo2dAtlasRegion *)sheet->regions_cell, .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
-    return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
-                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-                      .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-                      .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
-                      .atlas = &sheet->atlas, .page_put = args->page_put, .context = args->context,
-                      .owner = args->owner, .refused_out = args->line_out,
-                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones);
+    return EMBED_CALL(
+        reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
+        .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
+        .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
+        .page_side = args->page_side, .scale = args->scale, .budget = args->budget, .atlas = &sheet->atlas,
+        .page_put = args->page_put, .context = args->context, .owner = args->owner, .refused_out = args->line_out,
+        .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones, .setup = args->setup);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

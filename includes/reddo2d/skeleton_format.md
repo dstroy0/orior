@@ -290,6 +290,10 @@ that does not read keeps the tree of its last read.
 
 ## The viewport
 
+The preview plays the animation whose block holds the cursor. With the cursor outside every animation, the setup pose
+stands still, as the setup mode of Spine shows it. The bake of the editor gives the setup pose as its first frame, under
+the name of the skeleton.
+
 The preview draws each bone over the frame that plays, as a line from its origin to its tip. The bake gives the place
 of each bone in each frame (`bake.h`), and the frames play from the bake. The bone whose statement holds the cursor is
 lit. A press on a bone puts the cursor on its statement.

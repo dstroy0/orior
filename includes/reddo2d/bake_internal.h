@@ -213,8 +213,8 @@ unsigned int bake_meshes_made(Bake *bake);
 // the cells of the meshes given back
 void bake_meshes_ended(Bake *bake);
 // The frame `index` of the animation `animation` drawn, trimmed, and put on the text of the pixels (bake_frame.c).
-// The track of the bake steps to the time `time` in seconds since its start, with its physics. The answer is
-// REDDO2D_READ, or a refusal of a paint or of the text
+// The track of the bake steps to the time `time` in seconds since its start, with its physics. The animation
+// REDDO2D_NONE draws the setup pose with no physics. The answer is REDDO2D_READ, or a refusal of a paint or of the text
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
 // The light color of the `slot` `slot` and its attachment, BGRA multiplied by its alpha (bake_frame.c)
 embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment);

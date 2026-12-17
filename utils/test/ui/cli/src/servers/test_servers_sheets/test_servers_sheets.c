@@ -178,7 +178,8 @@ void test_a_skeleton_bakes_once_for_each_text(void)
     CliSheetHead head;
     TEST_ASSERT_TRUE(head_of("/t/dot.skeleton", &head));
     TEST_ASSERT_EQUAL_STRING("dot", head.name);
-    TEST_ASSERT_EQUAL_UINT(2u, head.frames);
+    TEST_ASSERT_EQUAL_UINT(3u, head.frames);
+    TEST_ASSERT_EQUAL_UINT(0u, head.setup);
     const unsigned long long count = cli_servers_sheets_count();
     baked("/t/dot.skeleton", s_square, 2ULL, found, sizeof(found));
     TEST_ASSERT_EQUAL_UINT64(count, cli_servers_sheets_count());
@@ -195,11 +196,14 @@ void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void)
     TEST_ASSERT_EQUAL_UINT(4u, head.bone_lines[0]);
     Reddo2dBakeBone bones[1];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
-                                .puts = head.puts, .at = 1u, .bones_out = bones));
+                                .puts = head.puts, .at = head.setup, .bones_out = bones));
+    TEST_ASSERT_TRUE(arith_abs_f32(bones[0].x0) < 0.01f);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
+                                .puts = head.puts, .at = 2u, .bones_out = bones));
     TEST_ASSERT_TRUE(arith_abs_f32(bones[0].x0 - 2.0f) < 0.01f);
     TEST_ASSERT_TRUE(arith_abs_f32(bones[0].y0) < 0.01f);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_servers_sheets.bones, CliServersSheetsCfg, .path = "/t/bones.skeleton",
-                                 .puts = head.puts, .at = 2u, .bones_out = bones));
+                                 .puts = head.puts, .at = 3u, .bones_out = bones));
 }
 
 void test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head(void)

@@ -114,8 +114,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows, "test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows", 122);
   run_test(test_a_read_under_the_count_of_an_older_put_refuses, "test_a_read_under_the_count_of_an_older_put_refuses", 145);
   run_test(test_a_skeleton_bakes_once_for_each_text, "test_a_skeleton_bakes_once_for_each_text", 173);
-  run_test(test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame, "test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame", 188);
-  run_test(test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head, "test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head", 205);
+  run_test(test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame, "test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame", 189);
+  run_test(test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head, "test_a_refusal_is_a_diagnostic_at_its_line_and_a_text_of_the_head", 209);
 
   return UNITY_END();
 }

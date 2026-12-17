@@ -46,8 +46,8 @@ typedef struct
 
 // The head of a sheet. It holds the count of puts of its file, the name of the skeleton and the size of its frames.
 // Then come the name and the size of each page, and the count of the pages, of the animations and of the frames. Then
-// come the count of the bones and the line of each bone, from 1. Last come the text of a refusal and its bytes, 0
-// where the bake reads whole
+// come the frame of the setup pose, REDDO2D_NONE where the sheet has none. Then come the count of the bones and the
+// line of each bone, from 1. Last come the text of a refusal and its bytes, 0 where the bake reads whole
 typedef struct
 {
     unsigned long long puts;
@@ -60,6 +60,7 @@ typedef struct
     unsigned int pages;
     unsigned int spans;
     unsigned int frames;
+    unsigned int setup;
     unsigned int bones;
     unsigned int bone_lines[REDDO2D_BONES];
     char refusal[CLI_SHEETS_REFUSAL];

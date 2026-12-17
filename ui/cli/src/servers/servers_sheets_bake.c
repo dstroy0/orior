@@ -126,6 +126,9 @@ static int bake_kept(SheetsBake *bake)
     }
     g_platform_guard->buf_release(laid, g_cli_servers_owner);
     made->head.frames = atlas->regions_count;
+    unsigned int setup_count = 0u;
+    made->head.setup = EMBED_CALL(reddo2d_atlas.frames, Reddo2dAtlasCfg, .atlas_read = atlas,
+                                  .name = sheet->skeleton.name, .count_out = &setup_count);
     made->head.spans = sheet->skeleton.count.animations;
     made->head.bones = bones_count;
     for (unsigned int at = 0u; at < bones_count; at += 1u)
@@ -193,12 +196,13 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
     unsigned int step = REDDO2D_SHEET_SKELETON;
     // the size is under CLI_SHEETS_TEXT, as checked, and fits an unsigned int
     unsigned int answer = (args->size < CLI_SHEETS_TEXT) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text,
-                              .length = (unsigned int)args->size, .folder = folder, .page_side = REDDO2D_BAKE_SIDE,
-                              .budget = CLI_SHEETS_BUDGET, .bones = 1u, .page_put = bake_page_put, .context = bake,
-                              .sheet = &bake->sheet, .owner = g_cli_servers_owner, .line_out = &line, .step_out = &step)
-                 : answer;
+    answer =
+        (answer == REDDO2D_READ)
+            ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
+                         .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = CLI_SHEETS_BUDGET, .bones = 1u,
+                         .setup = 1u, .page_put = bake_page_put, .context = bake, .sheet = &bake->sheet,
+                         .owner = g_cli_servers_owner, .line_out = &line, .step_out = &step)
+            : answer;
     if (answer == REDDO2D_READ)
     {
         answer = (!bake->lost && bake_kept(bake)) ? REDDO2D_READ : REDDO2D_NO_CELL;

@@ -51,7 +51,7 @@ static unsigned int bake_clip_points(const Reddo2dSkeleton *skeleton)
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    unsigned int frames = 0u;
+    unsigned int frames = (args->setup != 0u) ? 1u : 0u;
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         frames += bake_animation_frames(skeleton, at);
@@ -200,13 +200,13 @@ static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
     }
 }
 
-// The frames of each animation drawn in turn, one step of the fps apart, from the start of the animation. The physics
-// comes to rest at the start, and a loop goes from the end back to 0. The answer is REDDO2D_READ, or the refusal of a
-// frame
+// The frame of the setup pose where the caller asks for it. Then the frames of each animation drawn in turn, one step
+// of the fps apart, from the start of the animation. The physics comes to rest at the start, and a loop goes from the
+// end back to 0. The answer is REDDO2D_READ, or the refusal of a frame
 static unsigned int bake_animations_drawn(Bake *bake)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    unsigned int answer = REDDO2D_READ;
+    unsigned int answer = (bake->args->setup != 0u) ? bake_frame_drawn(bake, REDDO2D_NONE, 0u, 0.0) : REDDO2D_READ;
     for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < skeleton->count.animations);
          animation += 1u)
     {

@@ -3,9 +3,10 @@
 // preview_skeleton.h: a skeleton of reddo2d set out as the preview's items. The servers bake the sheet of each text
 // once, and keep it in their store (sheets.h). Each frame plays from the store.
 //
-// The animation whose block holds the cursor's line plays alone. With the cursor outside every animation, the first
-// plays. Each bone of its frame lies over the frame as a line from its origin to its tip. The bone whose statement
-// holds the cursor is lit. A press on a bone puts the cursor on its statement.
+// The animation whose block holds the cursor's line plays alone. With the cursor outside every animation, the setup
+// pose stands still, as the setup mode of Spine shows it. Each bone of its frame lies over the frame as a line from its
+// origin to its tip. The bone whose statement holds the cursor is lit. A press on a bone puts the cursor on its
+// statement.
 //
 // Under the frame stands each page under its name. A refusal is one run of text: the path, the line and the reason, as
 // a compiler gives a fault (preview_skeleton.c)

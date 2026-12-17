@@ -38,8 +38,9 @@ typedef struct
 // with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no bound.
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
-// pixels. Where `bones` is 1, the bake fills the bones of each frame of the sheet. The cells come from `owner` on the
-// temporary tier. They last until reddo2d_sheet_ended, which the caller calls before it returns.
+// pixels. Where `bones` is 1, the bake fills the bones of each frame of the sheet. Where `setup` is 1, the first frame
+// of the bake is the setup pose (bake.h). The cells come from `owner` on the temporary tier. They last until
+// reddo2d_sheet_ended, which the caller calls before it returns.
 //
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
 // refusal gives back each cell that the make took
@@ -67,6 +68,7 @@ struct Reddo2dSheetCfg
     unsigned long long budget;
     unsigned int live;
     unsigned int bones;
+    unsigned int setup;
     Reddo2dBakePagePut page_put;
     void *context;
     Reddo2dSheet *sheet;

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet_test.c: the check of the sheet of a skeleton. A sheet makes from its text with a region for each frame. A
 // sheet written to a folder gives each page as a PNG and its atlas. The atlas reads back to its regions, and the page
-// reads back to the red of the square
+// reads back to the red of the square. A sheet with bones holds each bone of each frame. A sheet with the setup pose
+// bakes it first, under the name of the skeleton
 //
 // A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
 // is a file that does not write
@@ -138,6 +139,26 @@ static void bones_checked(void)
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
 }
 
+static void setup_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_long, .length = length_of(s_long), .folder = s_root,
+                   .page_side = 64u, .bones = 1u, .setup = 1u, .page_put = page_counted, .sheet = &s_sheet,
+                   .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
+    const int made = (answer == REDDO2D_READ) && (s_sheet.atlas.regions_count == 3u);
+    cli_check(made &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = regions[0].name, .other = "dot",
+                              .cap = REDDO2D_CHAIN_BYTES) != 0) &&
+                  (regions[0].index == 0) && (regions[0].frame == 0u),
+              "a sheet with the setup pose bakes it first, as a region of the name of the skeleton");
+    cli_check(made && bone_at(&s_sheet.bones[0], 8.0f, 8.0f, 12.0f, 8.0f),
+              "the bone of the setup pose stands at the place of its statement");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+}
+
 // the file `relative` of the folder of the check read into the file of the check, with its bytes into `size`
 static int file_read(const char *relative, unsigned long long *size)
 {
@@ -206,6 +227,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("sheet_tree", s_root);
     made_checked();
     bones_checked();
+    setup_checked();
     written_checked();
     return cli_on_check();
 }

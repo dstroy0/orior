@@ -38,7 +38,8 @@ typedef struct
     float y1;
 } Reddo2dBakeBone;
 
-// The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each
+// The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each. Where
+// `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
 // The bytes of the cells that the bake of `skeleton_read` takes at most, for pages of `page_side`. They are the frame,
 // its layer, its clip, and the records and the pixels of the frames. Then they are a page, the text of the document
@@ -67,7 +68,10 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 //
 // Where `bones_out` is not NULL, it takes each bone of each frame, the bones of a frame in the order of the skeleton.
 // The frames are in the order of the bake, and the region of a frame holds its place in that order. Its room is the
-// count of the frames times the count of the bones
+// count of the frames times the count of the bones.
+//
+// Where `setup` is 1, the first frame of the bake is the setup pose, as the setup mode of Spine shows it. Its region
+// has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 
 struct Reddo2dBakeCfg
@@ -88,6 +92,7 @@ struct Reddo2dBakeCfg
     unsigned int *refused_out;
     Reddo2dLive *live;
     Reddo2dBakeBone *bones_out;
+    unsigned int setup;
 };
 
 typedef struct
