@@ -288,6 +288,10 @@ void reddo2d_game_laid(const Reddo2dGameCfg *args);
 // The `length` bytes at `text` read into `game`, whose tables are laid. The sorts take their cells from `owner`. The
 // answer is REDDO2D_READ, or a refusal of game_format.md with its line in `line_out`. A refusal leaves each count 0
 unsigned int reddo2d_game_read(const Reddo2dGameCfg *args);
+// The `length` bytes at `text` read whole as reddo2d_game_read reads them, into tables in a temporary cell from `owner`
+// that the call gives back before it returns. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell,
+// or a refusal of game_format.md with its line in `line_out`, 0 where it names no line
+unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args);
 // The place of the thing that `name` names in `game_read`, REDDO2D_NONE where none
 unsigned int reddo2d_game_found(const Reddo2dGameCfg *args);
 
@@ -312,14 +316,16 @@ typedef struct
     void (*laid)(const Reddo2dGameCfg *args);
     unsigned int (*read)(const Reddo2dGameCfg *args);
     unsigned int (*found)(const Reddo2dGameCfg *args);
+    unsigned int (*checked)(const Reddo2dGameCfg *args);
 } Reddo2dGameNs;
-EMBED_TABLE_LAYOUT(Reddo2dGameNs, counted, bytes, laid, read, found);
+EMBED_TABLE_LAYOUT(Reddo2dGameNs, counted, bytes, laid, read, found, checked);
 EMBED_TABLE_STORAGE Reddo2dGameNs reddo2d_game EMBED_UNUSED = {
     .counted = reddo2d_game_counted,
     .bytes = reddo2d_game_bytes,
     .laid = reddo2d_game_laid,
     .read = reddo2d_game_read,
     .found = reddo2d_game_found,
+    .checked = reddo2d_game_checked,
 };
 
 #endif

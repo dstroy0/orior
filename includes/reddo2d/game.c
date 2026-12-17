@@ -8,6 +8,7 @@
 // Last, game_rule.c reads each rule against the sorted names, and the read sorts the rules once by their event. Each
 // find is a binary search (chain.c)
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "../platform/platform_pool.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -321,4 +322,27 @@ unsigned int reddo2d_game_found(const Reddo2dGameCfg *args)
 {
     return EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = args->game_read->names,
                       .names_count = args->game_read->count.names, .name = args->name);
+}
+
+unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args)
+{
+    Reddo2dGameCounts counts;
+    unsigned int answer =
+        EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = args->text, .length = args->length, .counts_out = &counts);
+    const unsigned long long bytes =
+        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
+    void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(bytes, args->owner) : NULL;
+    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    if (answer != REDDO2D_READ)
+    {
+        *args->line_out = 0u;
+        return answer;
+    }
+    Reddo2dGame game;
+    EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = cell, .game = &game);
+    *args->line_out = 0u;
+    answer = EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = args->text, .length = args->length, .game = &game,
+                        .owner = args->owner, .line_out = args->line_out);
+    g_platform_guard->buf_release(cell, args->owner);
+    return answer;
 }

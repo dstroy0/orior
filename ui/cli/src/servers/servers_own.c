@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_own.c: the files that impero reads itself: its build files, and JSON by its schema. Its own reading checks
-// them. It checks a file as its text is, on a thread of the servers'. A later check of the same file takes the place of
-// an earlier one that still goes on. The file gets its findings, changed or the same, as a file that the editor opens
-// does.
+// servers_own.c: the files that impero reads itself: its build files, JSON by its schema, and the skeletons and the
+// games of reddo2d. Its own reading checks them. It checks a file as its text is, on a thread of the servers'. A later
+// check of the same file takes the place of an earlier one that still goes on. The file gets its findings, changed or
+// the same, as a file that the editor opens does.
 //
 // The reading also checks each such file of the tree as the disk stores it. It passes on a file with no findings only
 // where the file had some before, for those to clear.
@@ -11,6 +11,8 @@
 // The call records the names that a build tool gives a file as it checks its text. Thus the reading passes over its
 // server's reports of them as undefined. The call makes each job in a cell of its size, and passes it over whole. The
 // job writes what it finds through pieces into a cell of the size that it writes to.
+#include "../../../../includes/reddo2d/answer.h"
+#include "../../../../includes/reddo2d/game.h"
 #include "../builds/builds.h"
 #include "../code/schema.h"
 #include "../command_line/callback_cfg.h"
@@ -38,26 +40,61 @@ typedef struct
     unsigned int count;
 } CliServersOwnTreeJob;
 
-// the end of the name of a skeleton, and its bytes
-static const char s_skeleton_end[] = ".skeleton";
-#define OWN_SKELETON_END_BYTES 9u
-
-// whether the file at `path` is a skeleton, by the end of its name in any case
-static int own_skeleton(const char *path)
+// whether the name of the file at `path` ends in the `bytes` bytes of `end`, in any case, after a name of its own
+static int own_ends(const char *path, const char *end, size_t bytes)
 {
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
-    return (length > OWN_SKELETON_END_BYTES) &&
-           cellul.starts(&(CatenaFinitaCfg){.src = path + length - OWN_SKELETON_END_BYTES,
-                                            .cap = OWN_SKELETON_END_BYTES,
-                                            .other = s_skeleton_end,
-                                            .ci = 1});
+    return (length > bytes) && (path[length - bytes - 1u] != '/') && (path[length - bytes - 1u] != '\\') &&
+           cellul.starts(&(CatenaFinitaCfg){.src = path + length - bytes, .cap = bytes, .other = end, .ci = 1});
+}
+
+// whether the file at `path` is a skeleton of reddo2d
+static int own_skeleton(const char *path)
+{
+    return own_ends(path, ".skeleton", 9u);
+}
+
+// whether the file at `path` is a game of reddo2d
+static int own_game(const char *path)
+{
+    return own_ends(path, ".game", 5u);
 }
 
 int cli_servers_own_reads(const CliServersPathSizeRootSinkCtx *args)
 {
     const char *path = args->path;
     return (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u) ||
-           EMBED_CALL(cli_schema.reads, CliSchemaCfg, .path = path) || own_skeleton(path);
+           EMBED_CALL(cli_schema.reads, CliSchemaCfg, .path = path) || own_skeleton(path) || own_game(path);
+}
+
+// The diagnostics of the game whose text is the `size` bytes at `text`, onto `out`. The text reads whole through the
+// grammar of game_format.md, with its tables in a temporary cell. There are none where it reads, else the refusal
+// across its line. A refusal with no line is at the first line. The files beside the game read as the game runs
+static void own_game_check(const char *text, unsigned long long size, VerbaLinea *out)
+{
+    unsigned int line = 0u;
+    // a game past 64 MiB is past the bound of the read, and the read takes its length in an unsigned int
+    const unsigned int answer = (size >= (1ULL << 26u)) ? REDDO2D_TOO_LARGE
+                                                        : EMBED_CALL(reddo2d_game.checked, Reddo2dGameCfg, .text = text,
+                                                                     .length = (unsigned int)size,
+                                                                     .owner = g_cli_servers_owner, .line_out = &line);
+    if (answer == REDDO2D_READ)
+    {
+        mmgr_line_put(out, "[]");
+        return;
+    }
+    char message[128u];
+    VerbaLinea said = mmgr_line_over(message, sizeof(message));
+    mmgr_line_put(&said, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer));
+    const unsigned int at = (line != 0u) ? line - 1u : 0u;
+    // the message is 128 bytes at most, far less than an unsigned int counts
+    CliBuildFinding finding = {.from = {at, 0u},
+                               .to = {at + 1u, 0u},
+                               .severity = 1u,
+                               .code = "reddo2d",
+                               .message_size = mmgr_line_ok(&said) ? (unsigned int)said.at : 0u};
+    const CliBuildFindings found = {.finding = &finding, .count = 1u, .finding_capacity = 1u, .text = message};
+    EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .out = out, .found_read = &found);
 }
 
 typedef struct
@@ -74,7 +111,7 @@ typedef struct
     VerbaLinea *found;
 } ServersOwnCtx;
 // The diagnostics orior's own reading of the file at `path` finds, written as an array. A skeleton bakes once, and its
-// sheet goes to the store of the sheets with the count `run` of its check
+// sheet goes to the store of the sheets with the count `run` of its check. A game reads through its grammar
 EMBED_INLINE void own_check(const ServersOwnCtx *args)
 {
     const char *root = args->root;
@@ -86,6 +123,11 @@ EMBED_INLINE void own_check(const ServersOwnCtx *args)
     {
         EMBED_CALL(cli_servers_sheets.baked, CliServersSheetsCfg, .root = root, .path = path, .text = text,
                    .size = size, .run = args->run, .out = out);
+        return;
+    }
+    if (own_game(path))
+    {
+        own_game_check(text, size, out);
         return;
     }
     if (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u)
@@ -162,10 +204,10 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
     }
     CliServersOwnJob *const own = (CliServersOwnJob *)(void *)job;
     memor.set(&(MemoriaCfg){.dst = own, .val = 0, .bytes = sizeof(*own)});
-    VerbaLinea line = {own->root, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = mmgr_line_over(own->root, CLI_PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
-    line = (VerbaLinea){own->path, CLI_PATH_MAX_LEN, 0ULL};
+    line = mmgr_line_over(own->path, CLI_PATH_MAX_LEN);
     mmgr_line_put(&line, args->path);
     (void)mmgr_line_finish(&line);
     memor.cpy(&(MemoriaCfg){.dst = own->key, .src = key, .bytes = sizeof(key)});
@@ -344,7 +386,7 @@ void cli_servers_check_tree_own(const CliServersFilesCtx *args)
     }
     CliServersOwnTreeJob *const tree = (CliServersOwnTreeJob *)(void *)job;
     memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = sizeof(*tree)});
-    VerbaLinea line = {tree->root, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = mmgr_line_over(tree->root, CLI_PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
     tree->sink = *sink;
