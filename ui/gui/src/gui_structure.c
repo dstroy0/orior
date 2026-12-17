@@ -18,10 +18,12 @@ typedef struct
 
 // the marks, as the page draws them; a type not among them takes the last
 static const StructureMark s_structure_marks[] = {
-    {"function", "\xc6\x92", 4u}, {"method", "\xc6\x92", 4u},       {"class", "\xe2\x97\x87", 2u},
-    {"module", "{}", 3u},         {"constant", "\xe2\x96\xaa", 3u}, {"field", "\xe2\x96\xaa", 5u},
-    {"heading", "#", 3u},         {"label", "\xe2\x80\xba", 5u},    {"region", "\xe2\x96\xa4", 1u},
-    {"", "\xe2\x96\xaa", 6u},
+    {"function", "\xc6\x92", 4u},  {"method", "\xc6\x92", 4u},        {"class", "\xe2\x97\x87", 2u},
+    {"module", "{}", 3u},          {"constant", "\xe2\x96\xaa", 3u},  {"field", "\xe2\x96\xaa", 5u},
+    {"heading", "#", 3u},          {"label", "\xe2\x80\xba", 5u},     {"region", "\xe2\x96\xa4", 1u},
+    {"bone", "\xe2\x97\x87", 4u},  {"slot", "\xe2\x96\xaa", 2u},      {"attachment", "\xe2\x96\xaa", 5u},
+    {"group", "\xe2\x96\xa4", 1u}, {"skin", "\xe2\x96\xa4", 3u},      {"constraint", "\xe2\x80\xba", 2u},
+    {"event", "\xe2\x80\xba", 5u}, {"animation", "\xe2\x80\xba", 4u}, {"", "\xe2\x96\xaa", 6u},
 };
 
 typedef struct
@@ -76,7 +78,9 @@ static unsigned int structure_rows(const GuiPaneCfg *args)
     return EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u);
 }
 
-// the row of the last declaration on or above the cursor's line. A pinned file that is not on display has none
+// The row of the declaration on the nearest line on or above the cursor's line, the last of the rows on that line. The
+// rows of a skeleton's tree are not in the order of their lines, and each row counts. A pinned file that is not on
+// display has none
 static int structure_current(const GuiPaneCfg *args)
 {
     int current = GUI_PANE_NONE;
@@ -85,15 +89,16 @@ static int structure_current(const GuiPaneCfg *args)
     {
         return current;
     }
+    unsigned long long nearest = 0ULL;
     CliOutlineRow row;
     for (unsigned int at = 0u; EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = at, .row = &row); at += 1u)
     {
-        if (row.line > args->cursor_line)
+        if ((row.line <= args->cursor_line) && (row.line >= nearest))
         {
-            break;
+            nearest = row.line;
+            // the rows are fewer than an int counts
+            current = (int)at;
         }
-        // the rows are fewer than an int counts
-        current = (int)at;
     }
     return current;
 }
@@ -187,8 +192,7 @@ static void structure_read(const GuiPaneCfg *args)
         return;
     }
     const int pinned = structure_pinned_at();
-    if ((pinned >= 0) &&
-        cli_view_key(&(CliViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
+    if ((pinned >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
     {
         EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_structure_pinned_key, .path = s_structure_pinned);
         return;

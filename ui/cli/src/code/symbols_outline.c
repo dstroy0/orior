@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_outline.c: the outline of one text, its declarations as rows. The code reads the text whole from its document
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
-// rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text
+// rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text. A
+// skeleton of reddo2d reads through the read of reddo2d, and its rows are the rows of its tree
 #include "../command_line/job_ring.h"
 #include "symbols.h"
 
@@ -10,6 +11,8 @@
 #include "../editor/document.h"
 #include "../editor/document_internal.h"
 #include "../text/text.h"
+
+#include "../../../../includes/reddo2d/tree.h"
 
 // the bytes that the code copies each row's name and type into
 #define OUTLINE_TEXT_BYTES (256u * 1024u)
@@ -166,11 +169,100 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
     }
 }
 
-// the declarations and their depths read off the text the document gives, of the path the context holds
+// whether the path `path` names a skeleton of reddo2d: a name before `.skeleton`
+static int outline_skeleton(const char *path)
+{
+    static const char s_end[] = ".skeleton";
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    return (length > (sizeof(s_end) - 1u)) &&
+           cellul.eq(
+               &(CatenaFinitaCfg){.src = path + length - (sizeof(s_end) - 1u), .other = s_end, .cap = sizeof(s_end)});
+}
+
+// The rows of the tree of the skeleton in `length` bytes of `text` (tree.h), each at its depth in the tree. The read
+// takes its tables and the rows each in a temporary cell, and gives both back. The answer is REDDO2D_READ, or the
+// answer of a refusal of the read
+EMBED_INLINE unsigned int outline_tree_read(const OutlineCtx *args)
+{
+    Outline *const outline = s_outline;
+    Reddo2dSkeletonCounts counts;
+    // a text under REDDO2D_FILE_BYTES fits an unsigned int
+    const unsigned int length = (unsigned int)args->length;
+    unsigned int answer = (args->length < REDDO2D_FILE_BYTES)
+                              ? EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
+                                           .length = length, .counts_out = &counts)
+                              : REDDO2D_TOO_LARGE;
+    const unsigned long long bytes =
+        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) : 0ULL;
+    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
+    void *const cell =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_cli_code_owner) : NULL;
+    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
+    Reddo2dSkeleton skeleton;
+    unsigned int line = 0u;
+    if (answer == REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
+        answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = length,
+                            .skeleton = &skeleton, .owner = g_cli_code_owner, .line_out = &line);
+    }
+    const unsigned int room =
+        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &skeleton) : 0u;
+    Reddo2dTreeRow *const rows =
+        (answer == REDDO2D_READ)
+            ? g_platform_guard->temporary_buf_alloc((size_t)room * sizeof(Reddo2dTreeRow), g_cli_code_owner)
+            : NULL;
+    answer = ((answer == REDDO2D_READ) && (rows == NULL)) ? REDDO2D_NO_CELL : answer;
+    const unsigned int count = (answer == REDDO2D_READ)
+                                   ? EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &skeleton,
+                                                .rows_out = rows, .room = room, .deepest = CLI_OUTLINE_DEEPEST)
+                                   : 0u;
+    for (unsigned int at = 0u; (at < count) && (outline->count < CLI_OUTLINE_ROWS); at += 1u)
+    {
+        const char *const name =
+            EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &skeleton, .row = &rows[at]);
+        const char *const kind = EMBED_CALL(reddo2d_tree.kind, Reddo2dTreeCfg, .row = &rows[at]);
+        const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
+        const unsigned int name_at = EMBED_CALL(outline_text_append, OutlineCtx, .text = name, .length = name_length);
+        const unsigned int kind_at =
+            EMBED_CALL(outline_text_append, OutlineCtx, .text = kind,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = kind, .cap = REDDO2D_CHAIN_BYTES}));
+        if ((name_at == OUTLINE_TEXT_BYTES) || (kind_at == OUTLINE_TEXT_BYTES))
+        {
+            break;
+        }
+        // the lines of the skeleton count from 1 and those of the outline from 0. A group with no records has line 0
+        const unsigned long long row_line = (rows[at].line > 0u) ? (unsigned long long)(rows[at].line - 1u) : 0ULL;
+        outline->row[outline->count] = (OutlineRow){name_at, name_length, kind_at, row_line, 0u, rows[at].depth};
+        outline->count += 1u;
+    }
+    if (rows != NULL)
+    {
+        g_platform_guard->buf_release(rows, g_cli_code_owner);
+    }
+    if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, g_cli_code_owner);
+    }
+    return answer;
+}
+
+// whether the last read of a skeleton refused. The outline in place then stays
+static int s_outline_refused;
+
+// The declarations and their depths read off the text the document gives, of the path the context holds. A skeleton
+// of reddo2d gives the rows of its tree in their place
 static void outline_text_read(const CliEachTextLengthCfg *args)
 {
-    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = (const char *)args->context,
-               .text = args->text, .size = args->length, .each_declared = outline_declared);
+    const char *const path = (const char *)args->context;
+    if (outline_skeleton(path))
+    {
+        s_outline_refused =
+            EMBED_CALL(outline_tree_read, OutlineCtx, .text = args->text, .length = args->length) != REDDO2D_READ;
+        return;
+    }
+    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path, .text = args->text,
+               .size = args->length, .each_declared = outline_declared);
     EMBED_CALL(outline_depths_read, OutlineCtx, .text = args->text, .length = args->length);
 }
 
@@ -183,29 +275,46 @@ static int cli_outline_read_run(const CliOutlineCfg *args)
         outline_released();
         return 0;
     }
-    // the kept outline is of this text at this serial: it stays
-    if ((s_outline_key[0] != '\0') && (marks.serial == s_outline_serial) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = sizeof(s_outline_key)}))
+    // The kept outline is of this text at this serial, and it stays. Where it is of this text at an older serial, a
+    // skeleton that refuses keeps it
+    const int same_text =
+        (s_outline_key[0] != '\0') &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = sizeof(s_outline_key)});
+    if (same_text && (marks.serial == s_outline_serial))
     {
         return 0;
     }
-    outline_released();
     CliShape shape = {0ULL, 0ULL};
     if (!EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = args->key, .shape = &shape) ||
         (shape.lines > CLI_OUTLINE_LINES_MAX))
     {
+        outline_released();
         return 0;
     }
     // the outline built in a cell of this read, then published sized to its rows
     s_outline = g_platform_guard->temporary_buf_alloc(sizeof(Outline), g_cli_code_owner);
     if (s_outline == NULL)
     {
+        outline_released();
         return 0;
     }
     s_outline->count = 0u;
     s_outline->used = 0u;
-    if (EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = outline_text_read,
-                   .context = (void *)args->path))
+    s_outline_refused = 0;
+    const int read = EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key,
+                                .each = outline_text_read, .context = (void *)args->path);
+    if (read && s_outline_refused && same_text)
+    {
+        // the serial stays, and the next read reads the text again
+        g_platform_guard->buf_release(s_outline, g_cli_code_owner);
+        s_outline = NULL;
+        return 1;
+    }
+    if (!read)
+    {
+        outline_released();
+    }
+    else
     {
         outline_published();
         VerbaLinea key = {s_outline_key, sizeof(s_outline_key), 0ULL};
