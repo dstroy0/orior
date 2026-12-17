@@ -3,85 +3,15 @@
 // physics_ragdoll_lanes.c: the ragdoll step in vectors of PHYSICS_LANES lanes. A move and a floor take PHYSICS_LANES
 // points that follow each other. A batch of joints reads the places of its points into lanes, solves each lane, and
 // writes the places back. The joints of a batch do not meet. Thus no lane reads a place that another lane writes.
-//
-// Each lane takes the operators of C that the scalar form takes, in the same order. A compare gives a lane of all ones
-// or of 0, and a select takes the bits of one side through it. The whole root takes the root of the double in each
-// lane, then one correction down and one up, as physics_root does
-#include "physics_ragdoll_internal.h"
+#include "physics_ragdoll_lanes.h"
 
 #if RAGDOLL_VECTOR
-#include "memoria_operor/memoria_operor.h"
-
-// eight values of 32 bits with a sign, and eight of 64 bits with a sign and without
-typedef embed_i32 RagdollWords EMBED_VECTOR(32);
-typedef embed_i64 RagdollWides EMBED_VECTOR(64);
-typedef embed_u64 RagdollRoots EMBED_VECTOR(64);
-typedef double RagdollDoubles EMBED_VECTOR(64);
-
-// the lanes of the table `table` from the point `at`
-static RagdollWords lanes_loaded(const embed_i32 *table, unsigned int at)
-{
-    RagdollWords lanes = {0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &lanes, .src = &table[at], .bytes = sizeof(lanes));
-    return lanes;
-}
-
-// the lanes `lanes` put back in the table `table` from the point `at`
-static void lanes_stored(embed_i32 *table, unsigned int at, RagdollWords lanes)
-{
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &table[at], .src = &lanes, .bytes = sizeof(lanes));
-}
-
-// The lanes of the table `table` at the points `points`. Each lane reads its own point, and that read is the step of
-// the gather itself
-static RagdollWords lanes_gathered(const embed_i32 *table, const unsigned char *points)
-{
-    RagdollWords lanes = {0};
-    for (unsigned int lane = 0u; lane < PHYSICS_LANES; lane += 1u)
-    {
-        lanes[lane] = table[points[lane]];
-    }
-    return lanes;
-}
-
-// the share `share` of each lane of `value`, rounded toward 0, as ragdoll_share gives it
-static RagdollWords lanes_share(RagdollWords value, RagdollWords share)
-{
-    const RagdollWides product =
-        __builtin_convertvector(value, RagdollWides) * __builtin_convertvector(share, RagdollWides);
-    return __builtin_convertvector(product / (embed_i64)PHYSICS_ONE, RagdollWords);
-}
-
-// the value `value` in each lane
-static RagdollWides lanes_splat(embed_i64 value)
-{
-    const RagdollWides lanes = {0};
-    return lanes + value;
-}
-
-// each lane of `one` where the lane of `mask` is all ones, else the lane of `other`
-static RagdollWides lanes_select(RagdollWides mask, RagdollWides one, RagdollWides other)
-{
-    return (one & mask) | (other & ~mask);
-}
-
 // each lane of `value` as 1/64 of a pixel, kept inside 512 pixels, as ragdoll_coarse gives it
 static RagdollWides lanes_coarse(RagdollWords value)
 {
     const RagdollWides coarse = __builtin_convertvector(value / 1024, RagdollWides);
     return __builtin_elementwise_max(__builtin_elementwise_min(coarse, lanes_splat(RAGDOLL_COARSE_MOST)),
                                      lanes_splat(-RAGDOLL_COARSE_MOST));
-}
-
-// the whole root of each lane of `square`, each below 2 to the power 62, as physics_root gives it
-static RagdollRoots lanes_root(RagdollRoots square)
-{
-    RagdollRoots root = __builtin_convertvector(
-        __builtin_elementwise_sqrt(__builtin_convertvector(square, RagdollDoubles)), RagdollRoots);
-    // a compare gives all ones in a lane where it holds, and the mask with 1 is then 1
-    root -= (RagdollRoots)((root * root) > square) & 1ULL;
-    root += (RagdollRoots)(((root + 1ULL) * (root + 1ULL)) <= square) & 1ULL;
-    return root;
 }
 
 // The points of the joints in `order` from `first` to `end` into `points`, and their parents into `parents`. A lane

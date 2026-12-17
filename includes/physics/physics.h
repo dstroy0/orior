@@ -134,6 +134,28 @@ typedef struct
     unsigned int batches;
 } PhysicsRagdoll;
 
+// The most reaches of one ragdoll in one step
+#define PHYSICS_REACHES 8u
+
+// A reach of a limb of a ragdoll toward a place, as the ik constraint of Spine reaches. `root` is the point at the
+// start of the limb, and `joint` the point at its bend, PHYSICS_NO_PARENT for a limb of one bone. `end` is the point at
+// its end. The place `target_x`, `target_y` is in the space of the world.
+//
+// `mix` is the share of the way from the pose to the reach. `softness` is the pixels short of the whole length where
+// the limb begins to slow. Each is in 16.16.
+// `bend` is 1 or -1, the side of the bend where the limb of the pose lies straight
+typedef struct
+{
+    unsigned char root;
+    unsigned char joint;
+    unsigned char end;
+    embed_i32 target_x;
+    embed_i32 target_y;
+    embed_i32 mix;
+    embed_i32 softness;
+    embed_i32 bend;
+} PhysicsReach;
+
 // The `elapsed` seconds added to `clock`. The answer is the count of whole steps in the time not yet stepped, at most
 // the cap. The rest of a step stays for the next call. The whole steps past the cap do not stay, as a game drops the
 // ticks that it cannot run. A step of 0 or less, or an `elapsed` below 0, gives no step
@@ -199,6 +221,19 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 void physics_ragdoll_stepped(const PhysicsCfg *args);
 // the same step, one joint and one point at a time: the reference that the check holds the vector form to
 void physics_ragdoll_stepped_scalar(const PhysicsCfg *args);
+// The targets of `ragdoll` moved by the `count` reaches at `reaches`, at most PHYSICS_REACHES, before its step. Each
+// reach turns its limb in the pose toward its place, and each point below the end of the limb moves as the end moves.
+//
+// A limb of two bones keeps the lengths of its bones in the pose. Its joint goes on the side where it bends in the
+// pose, else on the side of `bend`. A limb that cannot reach its place points at it. With a softness, the end slows
+// as it comes near the whole length, as the softness of Spine gives it. A reach whose place is on its root moves
+// nothing.
+//
+// The reaches that share no point go in one batch, and the vector form solves a batch in lanes. A reach must stay
+// inside 16384 pixels of its root, and a bone of its limb inside 512 pixels
+void physics_ragdoll_reached(const PhysicsCfg *args);
+// the same reaches, one at a time: the reference that the check holds the vector form to
+void physics_ragdoll_reached_scalar(const PhysicsCfg *args);
 // The batches of the joints of `ragdoll`, from its parents and its count. A caller batches a ragdoll once after it sets
 // the parents, and before its first step. A ragdoll with no batches solves no joint and no link
 void physics_ragdoll_batched(const PhysicsCfg *args);
@@ -233,6 +268,7 @@ struct PhysicsCfg
     embed_i32 damping_kept;
     embed_i32 pull;
     embed_i32 floor;
+    const PhysicsReach *reaches;
 };
 
 typedef struct
@@ -291,12 +327,16 @@ typedef struct
     void (*stepped)(const PhysicsCfg *args);
     void (*stepped_scalar)(const PhysicsCfg *args);
     void (*batched)(const PhysicsCfg *args);
+    void (*reached)(const PhysicsCfg *args);
+    void (*reached_scalar)(const PhysicsCfg *args);
 } PhysicsRagdollNs;
-EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched);
+EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched, reached, reached_scalar);
 EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
     .stepped = physics_ragdoll_stepped,
     .stepped_scalar = physics_ragdoll_stepped_scalar,
     .batched = physics_ragdoll_batched,
+    .reached = physics_ragdoll_reached,
+    .reached_scalar = physics_ragdoll_reached_scalar,
 };
 
 #endif

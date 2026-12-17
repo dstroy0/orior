@@ -170,7 +170,7 @@ static void batch_checked(void)
         const unsigned int first = (at < 4u) ? 0u : (4u + (limb * 4u));
         const unsigned int start = (limb < 2u) ? 0u : 3u;
         const unsigned int parent = (at == 0u) ? PHYSICS_NO_PARENT : ((at == first) ? start : (at - 1u));
-        point_put(at, CHECK_PIXELS(100 + (int)(at * 3u)), CHECK_PIXELS(80 - (int)(at * 2u)), parent);
+        point_put(at, 100 + (embed_i32)(at * 3u), 80 - (embed_i32)(at * 2u), parent);
     }
     EMBED_CALL(physics_ragdoll.batched, PhysicsCfg, .ragdoll = &s_ragdoll);
     embed_u32 seen = 0u;
@@ -223,6 +223,73 @@ static void lanes_checked(void)
     cli_check(same, "the lanes and the scalar form give the same places over 60 steps, stiff and then limp");
 }
 
+// A leg of two bones of 20 pixels straight down from 100, 100, with a foot 5 pixels under its end. A reach to 124, 100
+// puts the end there, and the knee goes 12 pixels along and 16 pixels up, on the side of the bend. A reach to 200, 100
+// is past the leg, and the leg points at it. The foot moves as the end moves
+static void reach_checked(void)
+{
+    s_ragdoll = (PhysicsRagdoll){.count = 4u};
+    point_put(0u, 100, 100, PHYSICS_NO_PARENT);
+    point_put(1u, 100, 120, 0u);
+    point_put(2u, 100, 140, 1u);
+    point_put(3u, 100, 145, 2u);
+    PhysicsReach reach = {.root = 0u,
+                          .joint = 1u,
+                          .end = 2u,
+                          .target_x = CHECK_PIXELS(124),
+                          .target_y = CHECK_PIXELS(100),
+                          .mix = PHYSICS_ONE,
+                          .bend = 1};
+    EMBED_CALL(physics_ragdoll.reached, PhysicsCfg, .ragdoll = &s_ragdoll, .reaches = &reach, .count = 1u);
+    cli_check((s_ragdoll.target_x[2] == CHECK_PIXELS(124)) && (s_ragdoll.target_y[2] == CHECK_PIXELS(100)) &&
+                  (s_ragdoll.target_x[1] == CHECK_PIXELS(112)) && (s_ragdoll.target_y[1] == CHECK_PIXELS(84)) &&
+                  (s_ragdoll.target_x[3] == CHECK_PIXELS(124)) && (s_ragdoll.target_y[3] == CHECK_PIXELS(105)),
+              "a reach of two bones puts the end on its place and the knee at 12 along and 16 up");
+    reach.target_x = CHECK_PIXELS(200);
+    EMBED_CALL(physics_ragdoll.reached, PhysicsCfg, .ragdoll = &s_ragdoll, .reaches = &reach, .count = 1u);
+    cli_check((s_ragdoll.target_x[2] == CHECK_PIXELS(140)) && (s_ragdoll.target_y[2] == CHECK_PIXELS(100)) &&
+                  (s_ragdoll.target_x[1] == CHECK_PIXELS(120)) && (s_ragdoll.target_y[1] == CHECK_PIXELS(100)),
+              "a reach past the length of the leg points the leg straight at its place");
+    reach.target_x = CHECK_PIXELS(100);
+    const PhysicsRagdoll before = s_ragdoll;
+    EMBED_CALL(physics_ragdoll.reached, PhysicsCfg, .ragdoll = &s_ragdoll, .reaches = &reach, .count = 1u);
+    const int still =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &before, .bytes = sizeof(before)) == 0;
+    cli_check(still, "a reach whose place is on its root moves nothing");
+}
+
+// The body of the batch check with five reaches: one on each limb of two bones, and one of one bone on the spine.
+// The reach on the spine carries the two upper limbs, and so it meets their reaches. Each of 40 calls moves the
+// places, and the vector form and the scalar form give the same targets to the bit
+static void reach_lanes_checked(void)
+{
+    batch_checked();
+    PhysicsRagdoll scalar = s_ragdoll;
+    PhysicsReach reaches[5] = {
+        {.root = 4u, .joint = 5u, .end = 6u, .mix = PHYSICS_ONE, .bend = 1},
+        {.root = 2u, .joint = PHYSICS_NO_PARENT, .end = 3u, .mix = PHYSICS_ONE / 2, .bend = 1},
+        {.root = 8u, .joint = 9u, .end = 10u, .mix = PHYSICS_ONE, .softness = CHECK_PIXELS(2), .bend = -1},
+        {.root = 12u, .joint = 13u, .end = 14u, .mix = (PHYSICS_ONE * 3) / 4, .bend = 1},
+        {.root = 16u, .joint = 17u, .end = 18u, .mix = PHYSICS_ONE, .softness = CHECK_PIXELS(1), .bend = 1},
+    };
+    for (unsigned int call = 0u; call < 40u; call += 1u)
+    {
+        for (unsigned int at = 0u; at < 5u; at += 1u)
+        {
+            const unsigned int root = reaches[at].root;
+            const embed_i32 swing = (embed_i32)(((call * 7u) + (at * 13u)) % 29u) - 14;
+            reaches[at].target_x = s_ragdoll.target_x[root] + CHECK_PIXELS(swing) + (PHYSICS_ONE / 5);
+            reaches[at].target_y = s_ragdoll.target_y[root] + CHECK_PIXELS(swing / 2) - (PHYSICS_ONE / 9);
+        }
+        EMBED_CALL(physics_ragdoll.reached, PhysicsCfg, .ragdoll = &s_ragdoll, .reaches = reaches, .count = 5u);
+        EMBED_CALL(physics_ragdoll.reached_scalar, PhysicsCfg, .ragdoll = &scalar, .reaches = reaches, .count = 5u);
+    }
+    const int same =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_ragdoll, .other = &scalar, .bytes = sizeof(scalar)) == 0;
+    const int moved = s_ragdoll.target_x[19] != (CHECK_PIXELS(100 + 57));
+    cli_check(same && moved, "the lanes and the scalar form give the same targets over 40 calls of five reaches");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -234,5 +301,7 @@ int program_main(int word_count, char **words)
     ragdoll_checked();
     bent_checked();
     lanes_checked();
+    reach_checked();
+    reach_lanes_checked();
     return cli_on_check();
 }

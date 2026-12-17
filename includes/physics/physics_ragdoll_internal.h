@@ -34,6 +34,18 @@ typedef struct
     embed_u32 landed;
 } RagdollStep;
 
+// The batches of the reaches of one call. `below` holds the points under each point as bits. `order` holds the
+// reaches in the order of the batches, with one more place that the fill writes past the last reach. `batch_end` holds
+// the end of each batch in `order`. A reach goes in the first
+// batch after each batch that it meets, and so two reaches that meet keep the order of the call
+typedef struct
+{
+    embed_u32 below[PHYSICS_POINTS];
+    unsigned char order[PHYSICS_REACHES + 1u];
+    unsigned char batch_end[PHYSICS_REACHES];
+    unsigned int batches;
+} RagdollReaches;
+
 // the share `share` in 16.16 of `value`, rounded toward 0
 static inline embed_i32 ragdoll_share(embed_i32 value, embed_i32 share)
 {
@@ -60,6 +72,10 @@ void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *st
 void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at);
 // the floor `floor` and the rub of PHYSICS_LANES points of `ragdoll` from `at`, after the tiles
 void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at, embed_i32 floor);
+// The reaches at `reaches` in `order` of `batched` from `first` to `end` in one vector of lanes, on the targets of
+// `ragdoll`. No two reaches of a batch meet, and so the lanes give the targets of one reach after the other
+void physics_ragdoll_reached_lanes(PhysicsRagdoll *ragdoll, const PhysicsReach *reaches, const RagdollReaches *batched,
+                                   unsigned int first, unsigned int end);
 #endif
 
 #endif
