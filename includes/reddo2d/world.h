@@ -93,13 +93,16 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
 // table for each variable, with the count of the instances and the serial of the next. An instance also keeps its
 // place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
-// index that it starts from, and the steps left. The strength and the damping of its ragdoll come next, and the place
-// of its ragdoll, REDDO2D_NONE for none.
+// index that it starts from, and the steps left.
+//
+// The strength and the damping of the ragdoll of an instance come next. Then come its
+// angle and its spin, and its inverse mass and inverse inertia, as includes/physics gives them. Last is the place of
+// its ragdoll, REDDO2D_NONE for none.
 //
 // The ragdolls follow, a bit for each ragdoll in use, and a bit for each ragdoll with a strength of 0. Then come the
-// live limbs that each one has its points from. A ragdoll whose sprite has other live limbs starts again at the pose of
-// its sprite. Each ragdoll then keeps the place of each reach that an action sets for the next step, with a bit for
-// each. Then come the place of each planted foot and a bit for each.
+// live limbs that each one has its points from, and the inertia of its pose at the last step. A ragdoll whose sprite
+// has other live limbs starts again at the pose of its sprite. Each ragdoll then keeps the place of each reach that an
+// action sets for the next step, with a bit for each. Then come the place of each planted foot and a bit for each.
 //
 // Then the view, with its place before the step, the room and the step. The sounds that the step plays come next, in
 // their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from its game. That
@@ -143,11 +146,16 @@ typedef struct
     embed_i32 depth[REDDO2D_INSTANCES];
     embed_i32 strength[REDDO2D_INSTANCES];
     embed_i32 damping[REDDO2D_INSTANCES];
+    embed_i32 phy_rotation[REDDO2D_INSTANCES];
+    embed_i32 phy_angular_velocity[REDDO2D_INSTANCES];
+    embed_i32 inverse_mass[REDDO2D_INSTANCES];
+    embed_i32 inverse_inertia[REDDO2D_INSTANCES];
     unsigned int ragdoll[REDDO2D_INSTANCES];
     PhysicsRagdoll ragdolls[REDDO2D_RAGDOLLS];
     embed_u32 ragdolls_used;
     embed_u32 ragdolls_limp;
     const Reddo2dLive *ragdoll_live[REDDO2D_RAGDOLLS];
+    embed_i64 ragdoll_inertia[REDDO2D_RAGDOLLS];
     embed_i32 reach_place[REDDO2D_RAGDOLLS][REDDO2D_LIVE_REACHES][2];
     embed_u32 reaches_set[REDDO2D_RAGDOLLS];
     embed_i32 plant_place[REDDO2D_RAGDOLLS][REDDO2D_LIVE_REACHES][2];

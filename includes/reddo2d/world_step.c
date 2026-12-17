@@ -347,6 +347,10 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
                             .gravity_x = world->gravity_x,
                             .gravity_y = world->gravity_y,
                             .friction = world->friction,
+                            .angle = world->phy_rotation,
+                            .spin = world->phy_angular_velocity,
+                            .inverse_mass = world->inverse_mass,
+                            .inverse_inertia = world->inverse_inertia,
                             .count = count};
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
     step_layers(world);

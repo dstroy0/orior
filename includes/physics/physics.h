@@ -34,8 +34,20 @@ typedef struct PhysicsCfg PhysicsCfg;
 #define PHYSICS_HIT_TOP 4u
 #define PHYSICS_HIT_BOTTOM 8u
 
+// The bits of an inverse mass or an inverse inertia below the point, 8.24. Thus an inverse holds a mass from 1/128 up,
+// and the inverse of a mass of 70 keeps 18 bits
+#define PHYSICS_INVERSE_SHIFT 24
+// pi in 16.16, and pi / 2 and pi in 2.30
+#define PHYSICS_PI 205887
+#define PHYSICS_HALF_PI_FINE 1686629713LL
+#define PHYSICS_PI_FINE 3373259426LL
+// the fine unit of a sine and a cosine, 2.30
+#define PHYSICS_FINE_SHIFT 30
+
 // The bodies of a world, a table for each value with `count` rows. Each holds its place, its speed, its gravity and
-// its friction, each in 16.16 for each tick
+// its friction, each in 16.16 for each tick. Then come its angle in radians and its spin in radians for each tick,
+// each in 16.16. Last come its inverse mass and its inverse inertia, each in 8.24. An inverse of 0 is a body that an
+// impulse does not move or turn
 typedef struct
 {
     embed_i32 *x;
@@ -45,8 +57,36 @@ typedef struct
     embed_i32 *gravity_x;
     embed_i32 *gravity_y;
     embed_i32 *friction;
+    embed_i32 *angle;
+    embed_i32 *spin;
+    embed_i32 *inverse_mass;
+    embed_i32 *inverse_inertia;
     unsigned int count;
 } PhysicsBodies;
+
+// The impulses on the bodies of a world, a table for each value with a row for each body. `jx` and `jy` are the
+// impulse, a mass times a speed, in 16.16. `rx` and `ry` are the place that it acts on, from the center of the mass of
+// the body, in 16.16. A row with an impulse of 0 moves nothing
+typedef struct
+{
+    const embed_i32 *rx;
+    const embed_i32 *ry;
+    const embed_i32 *jx;
+    const embed_i32 *jy;
+} PhysicsImpulses;
+
+// The mass of a body of bones. `mass` is its whole mass in 16.16, and `inverse_mass` is its inverse in 8.24. `x` and
+// `y` are the center of its mass in 16.16. `inertia` is its moment of inertia about that center, a mass times the
+// square of pixels in 16.16. `inverse_inertia` is its inverse in 8.24
+typedef struct
+{
+    embed_i32 mass;
+    embed_i32 inverse_mass;
+    embed_i32 x;
+    embed_i32 y;
+    embed_i64 inertia;
+    embed_i32 inverse_inertia;
+} PhysicsMass;
 
 // A box of a body in 16.16, from its left and top edges up to its right and bottom edges, which it does not hold. Then
 // comes the body that it belongs to
@@ -106,6 +146,9 @@ typedef struct
 // free
 #define PHYSICS_TONE (PHYSICS_ONE / 8)
 
+// The most mass of one bone of a ragdoll, in 16.16. The sums of the mass of a ragdoll stay inside 64 bits by it
+#define PHYSICS_BONE_MASS_MOST (512 * PHYSICS_ONE)
+
 // A ragdoll: points that links join, as Verlet keeps them. Each point has its place, and its place one step before.
 // The move between the two is its speed. Each point also has its target, now and one step before, where its pose puts
 // it.
@@ -113,8 +156,12 @@ typedef struct
 // Each point links to its parent, PHYSICS_NO_PARENT for none, and the parent comes first. The link keeps the length
 // `rest`. A point is upright, 1, on the line of the body from the root up. Each value is in 16.16.
 //
+// `mass` is the mass of the bone from the parent to the point, as a rod, from 0 to PHYSICS_BONE_MASS_MOST. The mass of
+// a root is a lump at the root. Each end of a bone takes half of its mass.
+//
 // Last are the batches of the joints that physics_ragdoll_batched gives. `order` holds the point of each joint, in the
-// order of the batches. Each batch ends at its `batch_end` in `order`, and `batches` counts them
+// order of the batches. Each batch ends at its `batch_end` in `order`, and `batches` counts them. `parent_share` holds
+// the share of the move of a link that the parent of each point takes, by the masses of the two ends
 typedef struct
 {
     embed_i32 x[PHYSICS_POINTS];
@@ -126,12 +173,14 @@ typedef struct
     embed_i32 target_x_previous[PHYSICS_POINTS];
     embed_i32 target_y_previous[PHYSICS_POINTS];
     embed_i32 rest[PHYSICS_POINTS];
+    embed_i32 mass[PHYSICS_POINTS];
     unsigned char parent[PHYSICS_POINTS];
     unsigned char upright[PHYSICS_POINTS];
     unsigned int count;
     unsigned char order[PHYSICS_POINTS];
     unsigned char batch_end[PHYSICS_POINTS];
     unsigned int batches;
+    embed_i32 parent_share[PHYSICS_POINTS];
 } PhysicsRagdoll;
 
 // The most reaches of one ragdoll in one step
@@ -170,10 +219,11 @@ void physics_spring_stepped(const PhysicsCfg *args);
 float physics_spring_damping(const PhysicsCfg *args);
 
 // One tick of the motion of each of `bodies`, as GameMaker moves an instance. Friction takes its amount off the speed,
-// and stops a body slower than that. Then the speed takes the gravity, and the place takes the speed. The vector form
-// moves eight bodies at a time where the target has vectors.
+// and stops a body slower than that. Then the speed takes the gravity, and the place takes the speed. The angle takes
+// the spin. The vector form moves eight bodies at a time where the target has vectors.
 //
-// A place wraps past 32768 pixels from 0. A speed must stay below 16384 pixels for each tick, or the friction wraps
+// A place wraps past 32768 pixels from 0, and an angle past 32768 radians. A speed must stay below 16384 pixels for
+// each tick, or the friction wraps
 void physics_motion_moved(const PhysicsCfg *args);
 // the same tick, one body at a time: the reference that the check holds the vector form to
 void physics_motion_moved_scalar(const PhysicsCfg *args);
@@ -189,6 +239,31 @@ void physics_motion_pulled(const PhysicsCfg *args);
 // the pairs up to the room
 unsigned int physics_sweep_pairs(const PhysicsCfg *args);
 
+// The impulse of each row of `impulses` on the body of the same row of `bodies`. The speed takes the impulse times the
+// inverse mass. The spin takes the turn of the impulse about the center, rx * jy - ry * jx, times the inverse inertia.
+// The vector form takes eight bodies at a time where the target has vectors, in lanes of 64 bits.
+//
+// The place of an impulse must stay inside 16384 pixels and the impulse inside 32768, or the turn wraps. The speed and
+// the spin that one impulse adds must stay inside 32768 for each tick, or they wrap
+void physics_body_impulsed(const PhysicsCfg *args);
+// the same impulses, one body at a time: the reference that the check holds the vector form to
+void physics_body_impulsed_scalar(const PhysicsCfg *args);
+// The mass of `ragdoll` into `mass_out`, from the places of its points, or from its targets where `posed` is 1. Each
+// bone is a rod from its point to its parent, with its mass at its middle. The inertia of a rod about its middle is
+// its mass times the square of its length, over 12. The parallel axis adds its mass times the square of the way from
+// its middle to the center. A root adds its lump at its place.
+//
+// A ragdoll with no mass has a center at its first point, and each inverse is 0. A point must stay inside 512 pixels of
+// the first point, or the sums wrap. An inverse past the most of 8.24 stays at that most
+void physics_body_massed(const PhysicsCfg *args);
+// The spin of each of `bodies` kept to its angular momentum where its inertia changes. `inertia` holds the inertia of
+// each body before, and `bodies` holds the inverse after. The spin takes the spin times the inertia before, times the
+// inverse after. The inertia must change by less than 128 times in one call, or the share wraps
+void physics_body_spun(const PhysicsCfg *args);
+// The targets of `ragdoll` turned by `angle` radians in 16.16 about the place `center_x`, `center_y`. A positive
+// angle turns from x toward y. Each target must stay inside 16384 pixels of the place
+void physics_body_turned(const PhysicsCfg *args);
+
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops
 unsigned int physics_tiles_moved(const PhysicsCfg *args);
@@ -202,12 +277,13 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // Thus the springs hold the body up, and a ragdoll with no stiffness flies with no damping and takes the whole gravity.
 //
 // The spring of each joint turns the bone of the pose by the turn of the bone above it. Then it pulls the point toward
-// the end of that bone, and the point and its parent each move by half of the pull. A root does not move, and its
-// point takes all of the pull. A joint on a root has the strength `stiffness`, and so does an upright point. Each
-// other joint has the share `falloff` of the strength of the joint above it, and at least PHYSICS_TONE.
+// the end of that bone. The point and its parent share the pull by `parent_share`, and the lighter end moves more. A
+// root does not move, and its point takes all of the pull. A joint on a root has the strength `stiffness`, and so does
+// an upright point. Each other joint has the share `falloff` of the strength of the joint above it, and at least
+// PHYSICS_TONE.
 //
-// Then PHYSICS_PASSES passes over the links put each link back to its length, and each end moves by half. A root is
-// heavy by the stiffness: it moves by the share of its half that the stiffness does not hold.
+// Then PHYSICS_PASSES passes over the links put each link back to its length, and the ends share the move by
+// `parent_share`. A root is heavy by the stiffness: it moves by the part of its share that the stiffness does not hold.
 //
 // Last, each point moves from its place before the step against `tiles`, NULL for none. It stops above `floor`, a
 // place down, 0 for none. A point that stops on a floor loses half of its speed across. The shares are in 16.16, from 0
@@ -268,6 +344,30 @@ struct PhysicsCfg
     embed_i32 pull;
     embed_i32 floor;
     const PhysicsReach *reaches;
+    const PhysicsImpulses *impulses;
+    int posed;
+    PhysicsMass *mass_out;
+    const embed_i64 *inertia;
+    embed_i32 angle;
+    embed_i32 center_x;
+    embed_i32 center_y;
+};
+
+typedef struct
+{
+    void (*impulsed)(const PhysicsCfg *args);
+    void (*impulsed_scalar)(const PhysicsCfg *args);
+    void (*massed)(const PhysicsCfg *args);
+    void (*spun)(const PhysicsCfg *args);
+    void (*turned)(const PhysicsCfg *args);
+} PhysicsBodyNs;
+EMBED_TABLE_LAYOUT(PhysicsBodyNs, impulsed, impulsed_scalar, massed, spun, turned);
+EMBED_TABLE_STORAGE PhysicsBodyNs physics_body EMBED_UNUSED = {
+    .impulsed = physics_body_impulsed,
+    .impulsed_scalar = physics_body_impulsed_scalar,
+    .massed = physics_body_massed,
+    .spun = physics_body_spun,
+    .turned = physics_body_turned,
 };
 
 typedef struct

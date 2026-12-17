@@ -5,9 +5,9 @@
 // pose, in the space of the world.
 //
 // Each other point has a spring at its joint. The spring turns the bone of the pose by the turn of the bone above it.
-// Then it pulls the point toward the end of that bone. The point moves by half of the pull, and its parent moves by
-// half the other way. A root does not move, and the point takes all of the pull. Thus a hit bends the joints that it
-// lands on, and the rest of the body keeps its shape.
+// Then it pulls the point toward the end of that bone. The point and its parent share the pull by their masses, and
+// the lighter end moves more. A root does not move, and the point takes all of the pull. Thus a hit bends the joints
+// that it lands on, and the rest of the body keeps its shape.
 //
 // The strength of a joint is a share of the strength of the joint above it. The upright line of the body keeps the
 // whole strength. Thus the limbs hang looser than the body. The springs hold the body against the share of the gravity
@@ -35,8 +35,11 @@ static void ragdoll_tabled(const PhysicsRagdoll *ragdoll, unsigned int count, Ra
         // a joint with a bone above it keeps the tone, and a joint on a root turns free
         const embed_i32 least = above ? PHYSICS_TONE : 0;
         step->strength[at] = (strength[at] > least) ? strength[at] : least;
-        step->halves[at] = above ? 2 : 1;
-        step->given[at] = (PHYSICS_ONE - (above ? 0 : args->stiffness)) / 2;
+        // a root keeps its place in a joint, and is heavy by the stiffness in a link
+        const embed_i32 share = ragdoll->parent_share[at];
+        step->own[at] = above ? (PHYSICS_ONE - share) : PHYSICS_ONE;
+        step->kept[at] = above ? share : 0;
+        step->given[at] = ragdoll_share(PHYSICS_ONE - (above ? 0 : args->stiffness), share);
         // a strength is at most the stiffness, and the share that it holds is at most PHYSICS_ONE
         const embed_i32 held =
             (args->stiffness > 0) ? (embed_i32)(((embed_i64)strength[at] * PHYSICS_ONE) / args->stiffness) : 0;
@@ -66,8 +69,8 @@ static void ragdoll_moved(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsi
 }
 
 // The spring of the joint of the point `at`. The turn takes the bone above the joint in the pose onto the same bone in
-// the ragdoll. A joint on a root has no bone above it, and its bone keeps the turn of the pose. The point and its
-// parent each move by half of the pull. A root does not move: its point takes all of the pull
+// the ragdoll. A joint on a root has no bone above it, and its bone keeps the turn of the pose. The point takes its
+// `own` share of the pull, and its parent its `kept` share. A root does not move: its point takes all of the pull
 static void ragdoll_bent(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
 {
     const unsigned int parent = ragdoll->parent[at];
@@ -91,17 +94,16 @@ static void ragdoll_bent(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsig
     // keeps its length
     const embed_i32 aimed_x = ragdoll->x[parent] + (embed_i32)(((cosine * bone_x) - (sine * bone_y)) / divisor);
     const embed_i32 aimed_y = ragdoll->y[parent] + (embed_i32)(((sine * bone_x) + (cosine * bone_y)) / divisor);
-    const embed_i32 move_x = ragdoll_share(aimed_x - ragdoll->x[at], step->strength[at]) / step->halves[at];
-    const embed_i32 move_y = ragdoll_share(aimed_y - ragdoll->y[at], step->strength[at]) / step->halves[at];
-    const embed_i32 kept = step->halves[at] - 1;
-    ragdoll->x[at] += move_x;
-    ragdoll->y[at] += move_y;
-    ragdoll->x[parent] -= move_x * kept;
-    ragdoll->y[parent] -= move_y * kept;
+    const embed_i32 pull_x = ragdoll_share(aimed_x - ragdoll->x[at], step->strength[at]);
+    const embed_i32 pull_y = ragdoll_share(aimed_y - ragdoll->y[at], step->strength[at]);
+    ragdoll->x[at] += ragdoll_share(pull_x, step->own[at]);
+    ragdoll->y[at] += ragdoll_share(pull_y, step->own[at]);
+    ragdoll->x[parent] -= ragdoll_share(pull_x, step->kept[at]);
+    ragdoll->y[parent] -= ragdoll_share(pull_y, step->kept[at]);
 }
 
 // The link of the point `at` back to its length. The parent takes its `given` share of the change, and the point takes
-// the rest. A root is heavy by the stiffness, and takes less than half
+// the rest. A root is heavy by the stiffness, and takes less than its share
 static void ragdoll_linked(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
 {
     const unsigned int parent = ragdoll->parent[at];

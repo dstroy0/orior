@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_motion.c: one tick of the motion of the bodies of a world, as GameMaker moves its instances. The values are
 // in 16.16, so that a tick gives the same places on each target. The friction of a body slows the length of its speed,
-// through an integer root. The gravity and the move then add, eight bodies at a time where the target has vectors.
+// through an integer root. The gravity, the move and the turn by the spin then add, eight bodies at a time where the
+// target has vectors.
 //
 // The adds go in lanes without a sign, where C gives a wrap its value. A wrap past 32768 pixels then turns the place
 // round
@@ -49,13 +50,14 @@ static embed_i32 motion_sum(embed_i32 one, embed_i32 other)
     return (embed_i32)((embed_u32)one + (embed_u32)other);
 }
 
-// the gravity and the move of the body `at`
+// the gravity, the move and the turn of the body `at`
 static void motion_one(PhysicsBodies *bodies, unsigned int at)
 {
     bodies->hspeed[at] = motion_sum(bodies->hspeed[at], bodies->gravity_x[at]);
     bodies->vspeed[at] = motion_sum(bodies->vspeed[at], bodies->gravity_y[at]);
     bodies->x[at] = motion_sum(bodies->x[at], bodies->hspeed[at]);
     bodies->y[at] = motion_sum(bodies->y[at], bodies->vspeed[at]);
+    bodies->angle[at] = motion_sum(bodies->angle[at], bodies->spin[at]);
 }
 
 #if MOTION_VECTOR
@@ -82,6 +84,7 @@ static void motion_eight(PhysicsBodies *bodies, unsigned int at)
     motion_lanes_put(bodies->vspeed, at, down);
     motion_lanes_put(bodies->x, at, motion_lanes(bodies->x, at) + across);
     motion_lanes_put(bodies->y, at, motion_lanes(bodies->y, at) + down);
+    motion_lanes_put(bodies->angle, at, motion_lanes(bodies->angle, at) + motion_lanes(bodies->spin, at));
 }
 #endif
 

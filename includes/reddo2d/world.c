@@ -14,7 +14,7 @@
 
 // The tables of the rows of a world, each of 4 bytes a row. The flags come last, since the pass over each other table
 // reads them
-#define WORLD_FIXED_COLUMNS 29u
+#define WORLD_FIXED_COLUMNS 33u
 #define WORLD_COLUMNS (WORLD_FIXED_COLUMNS + REDDO2D_ALARMS + REDDO2D_VARIABLES + 1u)
 static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
 {
@@ -46,6 +46,10 @@ static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
                                               world->blend_ticks,
                                               world->strength,
                                               world->damping,
+                                              world->phy_rotation,
+                                              world->phy_angular_velocity,
+                                              world->inverse_mass,
+                                              world->inverse_inertia,
                                               world->ragdoll};
     for (unsigned int at = 0u; at < WORLD_FIXED_COLUMNS; at += 1u)
     {
@@ -232,6 +236,10 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->depth[row] = kept->value[REDDO2D_OBJECT_DEPTH];
     world->strength[row] = kept->value[REDDO2D_OBJECT_STRENGTH];
     world->damping[row] = kept->value[REDDO2D_OBJECT_DAMPING];
+    world->phy_rotation[row] = 0;
+    world->phy_angular_velocity[row] = 0;
+    world->inverse_mass[row] = 0;
+    world->inverse_inertia[row] = 0;
     world->ragdoll[row] = world_ragdoll_taken(world, object);
     for (unsigned int alarm = 0u; alarm < REDDO2D_ALARMS; alarm += 1u)
     {

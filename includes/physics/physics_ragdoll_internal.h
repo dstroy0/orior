@@ -20,13 +20,16 @@
 #define RAGDOLL_COARSE_MOST 32767
 
 // The tables of one step, for each point. `strength` is the strength of its joint, at least PHYSICS_TONE below the
-// joints on a root. `halves` is 2 where its parent has a parent, else 1. `given` is the share of a link that its parent
-// takes. `gravity` and `damping_kept` are its own, after the share that its joint holds. `pull` is the stiffness of a
-// root, else 0
+// joints on a root. `own` is the share of the pull of its joint that the point takes, and `kept` the share that its
+// parent takes, by their masses. A joint on a root gives the point the whole pull.
+//
+// `given` is the share of a link that its parent takes. `gravity` and `damping_kept` are its own, after the share that
+// its joint holds. `pull` is the stiffness of a root, else 0
 typedef struct
 {
     embed_i32 strength[PHYSICS_POINTS];
-    embed_i32 halves[PHYSICS_POINTS];
+    embed_i32 own[PHYSICS_POINTS];
+    embed_i32 kept[PHYSICS_POINTS];
     embed_i32 given[PHYSICS_POINTS];
     embed_i32 gravity[PHYSICS_POINTS];
     embed_i32 damping_kept[PHYSICS_POINTS];

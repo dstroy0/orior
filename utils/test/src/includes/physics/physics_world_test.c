@@ -12,12 +12,14 @@
 
 // a count of bodies that fills four vectors and leaves five
 #define CHECK_BODIES 37u
+// the tables of a body: place, speed, gravity, friction, angle, spin and the two inverses
+#define CHECK_TABLES 11u
 #define CHECK_BOXES 200u
 #define CHECK_PAIRS 4096u
 #define CHECK_PIXELS(pixels_) ((embed_i32)(pixels_) * PHYSICS_ONE)
 
 // the two worlds of the motion check, each a table for each value
-static embed_i32 s_values[2][7][CHECK_BODIES];
+static embed_i32 s_values[2][CHECK_TABLES][CHECK_BODIES];
 static PhysicsBox s_boxes[CHECK_BOXES];
 static PhysicsBox s_first[CHECK_BOXES];
 static PhysicsBox s_scratch[CHECK_BOXES];
@@ -48,12 +50,16 @@ static PhysicsBodies bodies_of(unsigned int world)
                            .gravity_x = s_values[world][4],
                            .gravity_y = s_values[world][5],
                            .friction = s_values[world][6],
+                           .angle = s_values[world][7],
+                           .spin = s_values[world][8],
+                           .inverse_mass = s_values[world][9],
+                           .inverse_inertia = s_values[world][10],
                            .count = CHECK_BODIES};
 }
 
 static void motion_checked(void)
 {
-    for (unsigned int value = 0u; value < 7u; value += 1u)
+    for (unsigned int value = 0u; value < CHECK_TABLES; value += 1u)
     {
         for (unsigned int at = 0u; at < CHECK_BODIES; at += 1u)
         {
@@ -71,7 +77,8 @@ static void motion_checked(void)
     cli_check(
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_values[0], .other = s_values[1], .bytes = sizeof(s_values[0])) == 0,
         "the vector motion gives the places of the scalar motion");
-    embed_i32 one[7] = {0, 0, CHECK_PIXELS(3), CHECK_PIXELS(4), 0, 0, CHECK_PIXELS(1)};
+    embed_i32 one[CHECK_TABLES] = {
+        0, 0, CHECK_PIXELS(3), CHECK_PIXELS(4), 0, 0, CHECK_PIXELS(1), PHYSICS_ONE, PHYSICS_ONE / 4, 0, 0};
     PhysicsBodies rubbed = {.x = &one[0],
                             .y = &one[1],
                             .hspeed = &one[2],
@@ -79,10 +86,15 @@ static void motion_checked(void)
                             .gravity_x = &one[4],
                             .gravity_y = &one[5],
                             .friction = &one[6],
+                            .angle = &one[7],
+                            .spin = &one[8],
+                            .inverse_mass = &one[9],
+                            .inverse_inertia = &one[10],
                             .count = 1u};
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &rubbed);
-    cli_check((one[2] == 157286) && (one[3] == 209715) && (one[0] == 157286) && (one[1] == 209715),
-              "friction takes its amount off the length of the speed, then the place takes the speed");
+    cli_check((one[2] == 157286) && (one[3] == 209715) && (one[0] == 157286) && (one[1] == 209715) &&
+                  (one[7] == (PHYSICS_ONE + (PHYSICS_ONE / 4))),
+              "friction takes its amount off the length of the speed, the place takes the speed, the angle the spin");
     one[2] = CHECK_PIXELS(1) / 4;
     one[3] = CHECK_PIXELS(1) / 4;
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &rubbed);

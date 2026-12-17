@@ -80,13 +80,14 @@ void physics_ragdoll_bent_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step
     const RagdollWords aimed_y =
         parent_y + __builtin_convertvector(((sine * bone_x) + (cosine * bone_y)) / divisor, RagdollWords);
     const RagdollWords strength = lanes_gathered(step->strength, points);
-    const RagdollWords halves = lanes_gathered(step->halves, points);
-    const RagdollWords move_x = lanes_share(aimed_x - x, strength) / halves;
-    const RagdollWords move_y = lanes_share(aimed_y - y, strength) / halves;
-    const RagdollWords kept = halves - 1;
+    const RagdollWords own = lanes_gathered(step->own, points);
+    const RagdollWords kept = lanes_gathered(step->kept, points);
+    const RagdollWords pull_x = lanes_share(aimed_x - x, strength);
+    const RagdollWords pull_y = lanes_share(aimed_y - y, strength);
     const unsigned int count = end - first;
-    lanes_scattered(ragdoll, points, count, x + move_x, y + move_y);
-    lanes_scattered(ragdoll, parents, count, parent_x - (move_x * kept), parent_y - (move_y * kept));
+    lanes_scattered(ragdoll, points, count, x + lanes_share(pull_x, own), y + lanes_share(pull_y, own));
+    lanes_scattered(ragdoll, parents, count, parent_x - lanes_share(pull_x, kept),
+                    parent_y - lanes_share(pull_y, kept));
 }
 
 void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first,

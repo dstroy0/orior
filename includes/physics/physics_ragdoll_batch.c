@@ -15,6 +15,35 @@ static embed_u32 batch_bit(unsigned int at)
     return 1u << at;
 }
 
+// The share of the move of a link that the parent of each point takes, by the masses of the two ends. Each end of a
+// bone takes half of its mass, and a root takes the whole lump. The lighter end moves more: the parent takes the mass
+// of the point over the sum of both. Two ends with no mass share the move by half
+static void batch_shared(PhysicsRagdoll *ragdoll, unsigned int count)
+{
+    embed_i64 point_mass[PHYSICS_POINTS] = {0};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[at];
+        const int jointed = parent < at;
+        const embed_i64 mass = ragdoll->mass[at];
+        // a mass below 2^25 and its half sum below 2^30 for 32 points
+        point_mass[at] += jointed ? (mass / 2) : mass;
+        point_mass[jointed ? parent : at] += jointed ? (mass - (mass / 2)) : 0;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[at];
+        const embed_i64 own = point_mass[at];
+        const embed_i64 other = point_mass[(parent < at) ? parent : at];
+        const embed_i64 sum = own + other;
+        const int some = sum > 0;
+        // a mass below 2^30 times 2^16 fits 46 bits, and a sum of 0 divides by 1
+        const embed_i64 share = (own * PHYSICS_ONE) / (sum + (embed_i64)(some == 0));
+        // the share is at most PHYSICS_ONE, which fits 32 bits
+        ragdoll->parent_share[at] = some ? (embed_i32)share : (PHYSICS_ONE / 2);
+    }
+}
+
 void physics_ragdoll_batched(const PhysicsCfg *args)
 {
     PhysicsRagdoll *const ragdoll = args->ragdoll;
@@ -63,4 +92,5 @@ void physics_ragdoll_batched(const PhysicsCfg *args)
         ragdoll->batch_end[batch] = (unsigned char)end;
     }
     ragdoll->batches = batches;
+    batch_shared(ragdoll, count);
 }
