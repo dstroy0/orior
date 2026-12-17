@@ -112,7 +112,7 @@ names the first thing that failed, and nothing after it overwrites that.
 | `module` | the `EngineModule` that raised it: engine 0, max_tree 1, flatten 2, decimal_double 3, unit_sweep 4, cycle 5, keymath 6, key_schedule 7, residual 8, grow 9, krep 10, compression 11, tower 12, entropy_history 13, zip 14, npy 15, dicom 16, obsignatio 17, tessera 18, period 19, qasm 20, noise_detector 21, device_pool 22, cell 23 |
 | `site` | the source line of the check that failed |
 | `execaddr` | the return address inside the check, the code that failed |
-| `evacaddr` | the address of the object the check was about |
+| `evacaddr` | the address of the object the check was about, as a number (`embed_word`). The number refers to no object after that object ends |
 | `imagebase` | the loaded image's base, against which both addresses resolve as offsets into the binary |
 | `frames`, `frame_count` | return addresses added by `engine_error_frame` as the failure passes back out, up to `ENGINE_ERROR_FRAMES` (16) |
 

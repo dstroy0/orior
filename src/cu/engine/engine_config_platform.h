@@ -213,7 +213,9 @@ extern const char __ehdr_start;
         unsigned int site;
         int status;
         const void *execaddr;
-        const void *evacaddr;
+        // The address of the object that the check was about, as a number. The object can be a local of a call that
+        // returns before a reader gets the error. A number keeps the address and refers to no object
+        embed_word evacaddr;
         const void *imagebase;
         unsigned int frame_count;
         const void *frames[ENGINE_ERROR_FRAMES];
@@ -229,7 +231,7 @@ extern const char __ehdr_start;
             error->site = site;
             error->status = status;
             error->execaddr = execaddr;
-            error->evacaddr = evacaddr;
+            error->evacaddr = (embed_word)evacaddr;
             error->imagebase = ENGINE_IMAGE_BASE;
             error->frame_count = 0u;
         }

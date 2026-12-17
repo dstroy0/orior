@@ -465,8 +465,8 @@ static int lobes_position(SimResults *job, LobesStage *stage, EngineError *error
     const int positioned = ok && (key_schedule_record_layout(&position) != KEY_SCHEDULE_ERROR);
     if (ok && !positioned)
     {
-        const char *const end = (error->evacaddr == (const void *)&stage->key)         ? "the register file"
-                                : (error->evacaddr == (const void *)stage->key.output) ? "the outputs"
+        const char *const end = (error->evacaddr == (embed_word)&stage->key)         ? "the register file"
+                                : (error->evacaddr == (embed_word)stage->key.output) ? "the outputs"
                                                                                        : "a step";
         const long long step =
             (end[0] == 'a') ? (long long)((const EngineRecordTerm *)error->evacaddr - stage->key.term) : -1;
