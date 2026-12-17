@@ -44,8 +44,44 @@ typedef struct
     embed_u32 light;
 } Reddo2dLiveJoint;
 
+// The most points of the ragdoll of a skeleton, and the place of no point
+#define REDDO2D_LIVE_POINTS 32u
+#define REDDO2D_LIVE_NO_POINT 255u
+
+// The rig of the ragdoll of a skeleton: the count of its points, and the parent of each point, REDDO2D_LIVE_NO_POINT
+// for the root. A parent comes before its child. Each point is a place on a bone: its bone, and its place in the units
+// of the bone in 16.16.
+//
+// The origin of each bone under the root of the drawn bones is a point. A bone at the origin of its parent shares the
+// point of its parent. A drawn bone with no point at the end of it takes one more point at the far end of its
+// capsules. A count of 0 points is a skeleton with no ragdoll.
+//
+// A point is upright, 1, where its parent is the root or an upright point. Its bone in the first frame also goes up
+// more than it goes across. The upright points are the line of the body from the root to the head
+typedef struct
+{
+    unsigned int points;
+    unsigned char parent[REDDO2D_LIVE_POINTS];
+    unsigned char bone[REDDO2D_LIVE_POINTS];
+    unsigned char upright[REDDO2D_LIVE_POINTS];
+    embed_i32 local[REDDO2D_LIVE_POINTS][2];
+} Reddo2dLiveRig;
+
+// The body of a `slot` in the ragdoll: the point at the origin of its bone, and the point at the end of its bone. Each
+// is REDDO2D_LIVE_NO_POINT where the bone has none. The turn from the end in the pose to the end in the ragdoll turns
+// the capsules of the slot
+typedef struct
+{
+    unsigned char origin;
+    unsigned char tip;
+} Reddo2dLiveBody;
+
 // The live limbs of a skeleton: its capsules, and the joints and the draw order of each frame, `slots` of each. A
-// count of 0 frames is a skeleton that does not play live
+// count of 0 frames is a skeleton that does not play live.
+//
+// Then come the rig of its ragdoll and the body of each `slot`. Each frame then holds the place of each point from
+// the root of the frame, across and down. It also holds the length of the link of each point to its parent. Each frame
+// holds REDDO2D_LIVE_POINTS of each, in 16.16
 typedef struct
 {
     Reddo2dLiveCapsule *capsules;
@@ -54,6 +90,10 @@ typedef struct
     unsigned char *order;
     unsigned int slots;
     unsigned int frames;
+    Reddo2dLiveRig *rig;
+    Reddo2dLiveBody *bodies;
+    embed_i32 *targets;
+    embed_i32 *rests;
 } Reddo2dLive;
 
 // Whether `skeleton_read` plays live. Its capsules go into `capsules_out`, at most. The answer is 1 for a skeleton of

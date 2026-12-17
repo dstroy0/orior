@@ -170,6 +170,24 @@ static void joints_checked(void)
               "the order of a frame is the draw order of its slots");
 }
 
+// The rig of `s_stick`. The root is the first point, and the arm at the origin of the root shares it. The head and the
+// arm each end in a point at the far end of their capsules. The curve ends at 8 across, and the line at 11
+static void rig_checked(void)
+{
+    const Reddo2dLiveRig *const rig = s_live.rig;
+    cli_check((rig->points == 3u) && (rig->parent[0] == REDDO2D_LIVE_NO_POINT) && (rig->parent[1] == 0u) &&
+                  (rig->parent[2] == 0u) && (rig->local[1][0] == (8 << 16)) && (rig->local[2][0] == (11 << 16)),
+              "the rig has the root and an end for the head and for the arm");
+    cli_check((s_live.bodies[0].origin == 0u) && (s_live.bodies[0].tip == 2u) && (s_live.bodies[1].origin == 0u) &&
+                  (s_live.bodies[1].tip == 1u),
+              "the body of each slot goes from the root to the end of its bone");
+    const embed_i32 *const second = &s_live.targets[REDDO2D_LIVE_POINTS * 2u];
+    cli_check((s_live.targets[4] == (11 << 16)) && (s_live.targets[5] == 0) && near(s_live.rests[2], 11 << 16) &&
+                  near(second[4], 509750) && near(second[4], (second[5] < 0) ? -second[5] : second[5]) &&
+                  near(s_live.rests[REDDO2D_LIVE_POINTS + 2u], 11 << 16),
+              "the end of the arm turns an eighth in the second frame, and its link keeps 11 units");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -177,5 +195,6 @@ int program_main(int word_count, char **words)
     counted_checked();
     baked_checked();
     joints_checked();
+    rig_checked();
     return cli_on_check();
 }

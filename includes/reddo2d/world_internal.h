@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_internal.h: what the sources of the world share. That is the kind of an event, and the test of the parents of
 // an object. Then it is the read and the write of a variable, the start and the end of an instance, and the runs of
-// the rules. The sources of the world alone include this (world.c, world_variable.c, world_rule.c, world_step.c)
+// the rules. The sources of the world alone include this (world.c, world_variable.c, world_rule.c, world_step.c,
+// world_ragdoll.c)
 #ifndef REDDO2D_WORLD_INTERNAL_H
 #define REDDO2D_WORLD_INTERNAL_H
 #include "world.h"
@@ -58,5 +59,14 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
 // events. Then the end of each instance of the room before it, with no destroy event (world_room.c)
 void world_room_entered(Reddo2dWorld *world, unsigned int room);
 void world_room_left(Reddo2dWorld *world);
+// A ragdoll for a new instance of `object`, where the object has one. The answer is its place, or REDDO2D_NONE where
+// the object has none or each ragdoll is in use. The ragdoll of each row that went goes back. Each ragdoll moves one
+// step toward the pose of its row (world_ragdoll.c)
+unsigned int world_ragdoll_taken(Reddo2dWorld *world, unsigned int object);
+void world_ragdolls_given(Reddo2dWorld *world);
+void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count);
+// The impulse `x`, `y` in 16.16 added to the ragdoll of the row `row`, from the row `other`, REDDO2D_NONE for none
+// (world_ragdoll.c)
+void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y);
 
 #endif

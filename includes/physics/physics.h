@@ -6,10 +6,11 @@
 //
 // The world of a game moves in 16.16, the place of a pixel times 65536, so that each run of the same inputs gives the
 // same places. The motion is that of GameMaker for each tick: friction, then gravity, then the move. The sweep finds
-// each pair of boxes that overlap. The tiles stop a box at the edge of a solid tile.
+// each pair of boxes that overlap. The tiles stop a box at the edge of a solid tile. A ragdoll is points that links
+// join, each pulled toward the place that its pose gives.
 //
 // Each call works on the records that the caller gives, and takes no memory (physics_clock.c, physics_spring.c,
-// physics_motion.c, physics_sweep.c, physics_tiles.c)
+// physics_motion.c, physics_sweep.c, physics_tiles.c, physics_ragdoll.c)
 #ifndef PHYSICS_H
 #define PHYSICS_H
 #include "embed_dispatch_layout.h"
@@ -94,6 +95,37 @@ typedef struct
     float velocity;
 } PhysicsSpring;
 
+// The most points of one ragdoll, the parent of a point with no link, and the passes of the links in one step
+#define PHYSICS_POINTS 32u
+#define PHYSICS_NO_PARENT 255u
+#define PHYSICS_PASSES 4u
+// The least strength of the spring of a joint with a bone above it, in 16.16. A limp ragdoll keeps a loose shape by it,
+// and a wall does not press its points into one line. A joint on a root has no least strength. Thus a limp body turns
+// free
+#define PHYSICS_TONE (PHYSICS_ONE / 8)
+
+// A ragdoll: points that links join, as Verlet keeps them. Each point has its place, and its place one step before.
+// The move between the two is its speed. Each point also has its target, now and one step before, where its pose puts
+// it.
+//
+// Each point links to its parent, PHYSICS_NO_PARENT for none, and the parent comes first. The link keeps the length
+// `rest`. A point is upright, 1, on the line of the body from the root up. Each value is in 16.16
+typedef struct
+{
+    embed_i32 x[PHYSICS_POINTS];
+    embed_i32 y[PHYSICS_POINTS];
+    embed_i32 x_previous[PHYSICS_POINTS];
+    embed_i32 y_previous[PHYSICS_POINTS];
+    embed_i32 target_x[PHYSICS_POINTS];
+    embed_i32 target_y[PHYSICS_POINTS];
+    embed_i32 target_x_previous[PHYSICS_POINTS];
+    embed_i32 target_y_previous[PHYSICS_POINTS];
+    embed_i32 rest[PHYSICS_POINTS];
+    unsigned char parent[PHYSICS_POINTS];
+    unsigned char upright[PHYSICS_POINTS];
+    unsigned int count;
+} PhysicsRagdoll;
+
 // The `elapsed` seconds added to `clock`. The answer is the count of whole steps in the time not yet stepped, at most
 // the cap. The rest of a step stays for the next call. The whole steps past the cap do not stay, as a game drops the
 // ticks that it cannot run. A step of 0 or less, or an `elapsed` below 0, gives no step
@@ -131,6 +163,30 @@ unsigned int physics_sweep_pairs(const PhysicsCfg *args);
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops
 unsigned int physics_tiles_moved(const PhysicsCfg *args);
 
+// One step of `ragdoll`, as an active ragdoll moves. Each point keeps the speed of its target, and the damping
+// `damping_kept` keeps that share of the rest of its speed. A spring pulls a root toward its target by the share
+// `stiffness` of the way.
+//
+// The strength of the joint of a point holds a share against the stiffness. The damping takes
+// off that share of the speed that `damping_kept` does not keep. The gravity `pull` pulls the point down by the rest.
+// Thus the springs hold the body up, and a ragdoll with no stiffness flies with no damping and takes the whole gravity.
+//
+// The spring of each joint turns the bone of the pose by the turn of the bone above it. Then it pulls the point toward
+// the end of that bone, and the point and its parent each move by half of the pull. A root does not move, and its
+// point takes all of the pull. A joint on a root has the strength `stiffness`, and so does an upright point. Each
+// other joint has the share `falloff` of the strength of the joint above it, and at least PHYSICS_TONE.
+//
+// Then PHYSICS_PASSES passes over the links put each link back to its length, and each end moves by half. A root is
+// heavy by the stiffness: it moves by the share of its half that the stiffness does not hold.
+//
+// Last, each point moves from its place before the step against `tiles`, NULL for none. It stops above `floor`, a
+// place down, 0 for none. A point that stops on a floor loses half of its speed across. The shares are in 16.16, from 0
+// to PHYSICS_ONE.
+//
+// A point must stay inside 16384 pixels of its parent, or the square of a link wraps. A bone of a pose must stay
+// inside 512 pixels. The turn of a joint holds the bone above it inside 512 pixels
+void physics_ragdoll_stepped(const PhysicsCfg *args);
+
 struct PhysicsCfg
 {
     PhysicsClock *clock;
@@ -155,6 +211,12 @@ struct PhysicsCfg
     PhysicsBox *box;
     embed_i32 dx;
     embed_i32 dy;
+    PhysicsRagdoll *ragdoll;
+    embed_i32 stiffness;
+    embed_i32 falloff;
+    embed_i32 damping_kept;
+    embed_i32 pull;
+    embed_i32 floor;
 };
 
 typedef struct
@@ -206,6 +268,15 @@ typedef struct
 EMBED_TABLE_LAYOUT(PhysicsTilesNs, moved);
 EMBED_TABLE_STORAGE PhysicsTilesNs physics_tiles EMBED_UNUSED = {
     .moved = physics_tiles_moved,
+};
+
+typedef struct
+{
+    void (*stepped)(const PhysicsCfg *args);
+} PhysicsRagdollNs;
+EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped);
+EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
+    .stepped = physics_ragdoll_stepped,
 };
 
 #endif

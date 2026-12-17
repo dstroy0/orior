@@ -220,6 +220,8 @@ static unsigned int scene_sprites_made(Reddo2dScene *scene, const Reddo2dSceneCf
         scene->first[at] = sprites[at].first;
         const Reddo2dLive *const live = (args->lives != NULL) ? &args->lives[sprites[at].file] : NULL;
         scene->live[at] = ((live != NULL) && (live->frames != 0u)) ? live : NULL;
+        scene->sprites[at].live = scene->live[at];
+        scene->sprites[at].live_frame = &scene->live_frame[sprites[at].first];
     }
     scene->sprites_count = (answer == REDDO2D_READ) ? put : 0u;
     g_platform_guard->buf_release(sprites, args->owner);

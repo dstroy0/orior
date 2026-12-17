@@ -6,8 +6,8 @@
 // A step runs the systems in one order. The alarms come first, then the keys and the pads, and the step events. Then
 // come the motion and the frames of the sprites, with their root motion. Then come the pushes of the pushboxes, the
 // walls, the collisions, the tiles, and the events of the room and the view. Then the blend of each changed sprite
-// starts. Last, the step removes the instances that went, goes to the next room where a rule names one, and moves the
-// view.
+// starts, and each ragdoll moves toward its pose. Last, the step removes the instances that went, goes to the next
+// room where a rule names one, and moves the view.
 //
 // A room is a map of the game, in the order of its `map` lines. Its size and its solid tiles are those of the map.
 // Each object of its object layers whose type names an object comes as an instance. A move to another room ends
@@ -15,12 +15,13 @@
 //
 // The world reads the game and its maps, and it reads nothing else. The caller gives the sprites, the finished
 // maps, the keys and the pads. The same inputs give the same steps, and the digest of a step shows it. The record of a
-// world is the caller's, and the world takes no memory of its own (world.c)
+// world is the caller's, and the world takes no memory of its own (world.c, world_ragdoll.c)
 #ifndef REDDO2D_WORLD_H
 #define REDDO2D_WORLD_H
 #include "../physics/physics.h"
 #include "embed_dispatch_layout.h"
 #include "game.h"
+#include "live.h"
 #include "map.h"
 #include "pad.h"
 
@@ -44,6 +45,13 @@ _Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw o
 // the last sprite to the pose of the new sprite in these steps, 50 ms at 60 steps a second
 #define REDDO2D_BLEND_TICKS 3
 
+// The ragdolls that the instances of a world hold at once. Then the reach of an impulse from the place of `other`, in
+// which a point takes the whole impulse. A point past it takes half
+#define REDDO2D_RAGDOLLS 16u
+#define REDDO2D_IMPULSE_REACH REDDO2D_FIXED(12)
+_Static_assert(REDDO2D_LIVE_POINTS == PHYSICS_POINTS, "a ragdoll of the world must hold each point of a rig");
+_Static_assert(REDDO2D_RAGDOLLS <= 32u, "the ragdolls in use must fit the bits of a word");
+
 // The bits of the flags of an instance: it is in the world, it draws, and the solid tiles stop it
 #define REDDO2D_ALIVE 1u
 #define REDDO2D_VISIBLE 2u
@@ -52,8 +60,10 @@ _Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw o
 // A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
 // frames that one step moves at an image speed of 1, in 16.16. Then the box of its first frame from its origin, in
 // 16.16, without its right and bottom edges. Last, the root motion: for each frame, the place across of its root and
-// of the root of the next frame, in 16.16. It is NULL where the sprite has none. The caller gives the sprites in the
-// order of their names
+// of the root of the next frame, in 16.16. It is NULL where the sprite has none.
+//
+// Then come the live limbs of the sprite, NULL for a sprite of pixels. Last is the place of each frame among the
+// frames of its live limbs. The caller gives the sprites in the order of their names
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -64,6 +74,8 @@ typedef struct
     embed_i32 right;
     embed_i32 bottom;
     const embed_i32 (*root)[2];
+    const Reddo2dLive *live;
+    const unsigned int *live_frame;
 } Reddo2dSprite;
 
 // The first rule of a run of rules and the rule after its last, empty where both are the same
@@ -78,7 +90,12 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
 // table for each variable, with the count of the instances and the serial of the next. An instance also keeps its
 // place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
-// index that it starts from, and the steps left.
+// index that it starts from, and the steps left. The strength and the damping of its ragdoll come next, and the place
+// of its ragdoll, REDDO2D_NONE for none.
+//
+// The ragdolls follow, a bit for each ragdoll in use, and a bit for each ragdoll with a strength of 0. Then come the
+// live limbs that each one has its points from. A ragdoll whose sprite has other live limbs starts again at the pose of
+// its sprite.
 //
 // Then the view, with its place before the step, the room and the step. Last are the keys, and what the world works
 // out once from its game. That is the objects that each object descends from, and the rules of each kind of each
@@ -120,6 +137,13 @@ typedef struct
     embed_i32 image_yscale[REDDO2D_INSTANCES];
     embed_i32 image_alpha[REDDO2D_INSTANCES];
     embed_i32 depth[REDDO2D_INSTANCES];
+    embed_i32 strength[REDDO2D_INSTANCES];
+    embed_i32 damping[REDDO2D_INSTANCES];
+    unsigned int ragdoll[REDDO2D_INSTANCES];
+    PhysicsRagdoll ragdolls[REDDO2D_RAGDOLLS];
+    embed_u32 ragdolls_used;
+    embed_u32 ragdolls_limp;
+    const Reddo2dLive *ragdoll_live[REDDO2D_RAGDOLLS];
     embed_i32 alarm[REDDO2D_ALARMS][REDDO2D_INSTANCES];
     embed_i32 variable[REDDO2D_VARIABLES][REDDO2D_INSTANCES];
     embed_i32 view_x;
@@ -181,7 +205,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 // An instance of `object` at `x` and `y` in 16.16, with its create event. The answer is its row, or REDDO2D_NONE
 // where the table of instances is full, which `refused` counts
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
-// the digest of `world_read`, from the instances, the view, the room and the step, into `digest_out`
+// the digest of `world_read`, from the instances, the view, the room, the ragdolls and the step, into `digest_out`
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 // Whether each condition of the rule `rule` holds in `world_read` for the row `row` as `self`, REDDO2D_NONE for no
 // instance. The answer is 1 where they hold, else 0. The call changes nothing, as the draw of the GUI reads it

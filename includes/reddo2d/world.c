@@ -14,7 +14,7 @@
 
 // The tables of the rows of a world, each of 4 bytes a row. The flags come last, since the pass over each other table
 // reads them
-#define WORLD_FIXED_COLUMNS 26u
+#define WORLD_FIXED_COLUMNS 29u
 #define WORLD_COLUMNS (WORLD_FIXED_COLUMNS + REDDO2D_ALARMS + REDDO2D_VARIABLES + 1u)
 static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
 {
@@ -43,7 +43,10 @@ static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
                                               world->image_index_previous,
                                               world->blend_sprite,
                                               world->blend_index,
-                                              world->blend_ticks};
+                                              world->blend_ticks,
+                                              world->strength,
+                                              world->damping,
+                                              world->ragdoll};
     for (unsigned int at = 0u; at < WORLD_FIXED_COLUMNS; at += 1u)
     {
         columns[at] = (embed_u32 *)fixed[at];
@@ -227,6 +230,9 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->image_yscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_YSCALE];
     world->image_alpha[row] = kept->value[REDDO2D_OBJECT_IMAGE_ALPHA];
     world->depth[row] = kept->value[REDDO2D_OBJECT_DEPTH];
+    world->strength[row] = kept->value[REDDO2D_OBJECT_STRENGTH];
+    world->damping[row] = kept->value[REDDO2D_OBJECT_DAMPING];
+    world->ragdoll[row] = world_ragdoll_taken(world, object);
     for (unsigned int alarm = 0u; alarm < REDDO2D_ALARMS; alarm += 1u)
     {
         world->alarm[alarm][row] = -1;
@@ -260,6 +266,7 @@ void world_compacted(Reddo2dWorld *world)
 {
     embed_u32 *columns[WORLD_COLUMNS];
     world_columns(world, columns);
+    world_ragdolls_given(world);
     const embed_u32 *const flags = (const embed_u32 *)world->flags;
     unsigned int kept = 0u;
     for (unsigned int column = 0u; column < WORLD_COLUMNS; column += 1u)
@@ -305,6 +312,8 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->key_down = 0u;
     world->key_pressed = 0u;
     world->key_released = 0u;
+    world->ragdolls_used = 0u;
+    world->ragdolls_limp = 0u;
     world_objects_worked(world);
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
@@ -397,6 +406,8 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     blake3_taken(&hash, world->layer_x, sizeof(world->layer_x));
     blake3_taken(&hash, world->layer_y, sizeof(world->layer_y));
     blake3_taken(&hash, &world->room, sizeof(world->room));
+    blake3_taken(&hash, world->ragdolls, sizeof(world->ragdolls));
+    blake3_taken(&hash, &world->ragdolls_limp, sizeof(world->ragdolls_limp));
     blake3_taken(&hash, &world->step, sizeof(world->step));
     blake3_digest(&hash, args->digest_out);
 }

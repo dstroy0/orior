@@ -1,0 +1,199 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// world_ragdoll.c: the ragdolls of the instances of a world. An object with `ragdoll` takes one at its start, and a
+// row that goes gives it back. Each step puts the pose of the row in the space of the room, as the targets of its
+// points. The pose is the share of the way between two frames by the image index, mirrored by the scales of the row.
+//
+// Then the ragdoll moves toward it through includes/physics, by the strength and the damping of the row and the falloff
+// of its object. A ragdoll whose live limbs change, or whose pose jumps far in one step, starts again at its pose
+#include "embed_lane.h"
+#include "world_internal.h"
+
+// the whole share of the way between two frames, in 16.16
+#define RAGDOLL_WHOLE 65536
+
+// a jump of the pose in one step past which the ragdoll starts again at its pose
+#define RAGDOLL_JUMP REDDO2D_FIXED(32)
+
+// the place the share `share` of the way from `before` to `after`, all in 16.16
+static embed_i32 ragdoll_between(embed_i32 before, embed_i32 after, embed_i32 share)
+{
+    // two places of a pose lie inside 32767 pixels, and a share of their way stays inside 32 bits
+    return before + (embed_i32)((((embed_i64)after - (embed_i64)before) * share) / RAGDOLL_WHOLE);
+}
+
+unsigned int world_ragdoll_taken(Reddo2dWorld *world, unsigned int object)
+{
+    const embed_u32 free = ~world->ragdolls_used & (embed_u32)((1ULL << REDDO2D_RAGDOLLS) - 1ULL);
+    if ((world->game->objects[object].value[REDDO2D_OBJECT_RAGDOLL] == 0) || (free == 0u))
+    {
+        return REDDO2D_NONE;
+    }
+    const embed_u32 at = EMBED_CALL(embed_lane_mask_first, EmbedLaneMaskFirstCfg, .mask = free);
+    world->ragdolls_used |= 1u << at;
+    world->ragdolls_limp &= ~(1u << at);
+    world->ragdoll_live[at] = NULL;
+    return at;
+}
+
+void world_ragdolls_given(Reddo2dWorld *world)
+{
+    for (unsigned int row = 0u; row < world->count; row += 1u)
+    {
+        const unsigned int ragdoll = world->ragdoll[row];
+        const int gone = ((world->flags[row] & REDDO2D_ALIVE) == 0u) && (ragdoll != REDDO2D_NONE);
+        world->ragdolls_used &= gone ? ~(1u << ragdoll) : ~0u;
+    }
+}
+
+// The targets of the points of `ragdoll` at the pose of the row `row`, whose sprite plays `live`. The targets before
+// the step keep the targets of the last step
+static void ragdoll_posed(const Reddo2dWorld *world, unsigned int row, const Reddo2dLive *live, PhysicsRagdoll *ragdoll)
+{
+    const Reddo2dSprite *const sprite = &world->sprites[world->sprite[row]];
+    // a sprite has far fewer than 32768 frames
+    const embed_i32 frames = (embed_i32)sprite->frames;
+    const embed_i32 index = world->image_index[row];
+    const embed_i32 frame = ((index >> REDDO2D_FIXED_SHIFT) < frames) ? (index >> REDDO2D_FIXED_SHIFT) : (frames - 1);
+    const embed_i32 next = ((frame + 1) == frames) ? 0 : (frame + 1);
+    const embed_i32 share = index & (RAGDOLL_WHOLE - 1);
+    // a frame inside the frames of the sprite is at 0 or above
+    const size_t from = sprite->live_frame[(unsigned int)frame];
+    const size_t to = sprite->live_frame[(unsigned int)next];
+    const embed_i32 *const before = &live->targets[from * REDDO2D_LIVE_POINTS * 2u];
+    const embed_i32 *const after = &live->targets[to * REDDO2D_LIVE_POINTS * 2u];
+    const embed_i32 across = (world->image_xscale[row] < 0) ? -1 : 1;
+    const embed_i32 down = (world->image_yscale[row] < 0) ? -1 : 1;
+    for (unsigned int at = 0u; at < live->rig->points; at += 1u)
+    {
+        ragdoll->target_x_previous[at] = ragdoll->target_x[at];
+        ragdoll->target_y_previous[at] = ragdoll->target_y[at];
+        ragdoll->target_x[at] = world->x[row] + (across * ragdoll_between(before[2u * at], after[2u * at], share));
+        ragdoll->target_y[at] =
+            world->y[row] + (down * ragdoll_between(before[(2u * at) + 1u], after[(2u * at) + 1u], share));
+        ragdoll->rest[at] = ragdoll_between(live->rests[(from * REDDO2D_LIVE_POINTS) + at],
+                                            live->rests[(to * REDDO2D_LIVE_POINTS) + at], share);
+    }
+}
+
+// The ragdoll `ragdoll` started again at its targets, at rest, with the links of the rig of `live`
+static void ragdoll_started(PhysicsRagdoll *ragdoll, const Reddo2dLive *live)
+{
+    const unsigned int points = live->rig->points;
+    ragdoll->count = points;
+    for (unsigned int at = 0u; at < points; at += 1u)
+    {
+        ragdoll->parent[at] = live->rig->parent[at];
+        ragdoll->upright[at] = live->rig->upright[at];
+        ragdoll->x[at] = ragdoll->target_x[at];
+        ragdoll->y[at] = ragdoll->target_y[at];
+        ragdoll->x_previous[at] = ragdoll->target_x[at];
+        ragdoll->y_previous[at] = ragdoll->target_y[at];
+        ragdoll->target_x_previous[at] = ragdoll->target_x[at];
+        ragdoll->target_y_previous[at] = ragdoll->target_y[at];
+    }
+}
+
+// Each point of `ragdoll` takes the speed of the row `row` where `fell` is 1, the step where the row goes limp. Thus
+// the knock and the lift of a hit throw the whole body
+static void ragdoll_thrown(const Reddo2dWorld *world, unsigned int row, PhysicsRagdoll *ragdoll, int fell)
+{
+    const embed_i32 across = fell ? world->hspeed[row] : 0;
+    const embed_i32 down = fell ? world->vspeed[row] : 0;
+    for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
+    {
+        ragdoll->x_previous[point] -= across;
+        ragdoll->y_previous[point] -= down;
+    }
+}
+
+// The row `row` and the targets of `ragdoll` move across by the gap from the root target to the root, where `rose`
+// is 1. The row goes limp no more at that step. Thus the springs lift the body where it lies, and do not pull it
+// across. Each target before the step is then the target. Thus the change of the pose at the rise gives no speed
+static void ragdoll_risen(Reddo2dWorld *world, unsigned int row, PhysicsRagdoll *ragdoll, int rose)
+{
+    const embed_i32 gap = rose ? (ragdoll->x[0] - ragdoll->target_x[0]) : 0;
+    world->x[row] += gap;
+    for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
+    {
+        ragdoll->target_x[point] += gap;
+        ragdoll->target_x_previous[point] = rose ? ragdoll->target_x[point] : ragdoll->target_x_previous[point];
+        ragdoll->target_y_previous[point] = rose ? ragdoll->target_y[point] : ragdoll->target_y_previous[point];
+    }
+}
+
+// The row `row` of a limp ragdoll moved across under the root of `ragdoll`, with the speed of the root across. The
+// row keeps its place down, and its own motion and the solid tiles move it down
+static void ragdoll_followed(Reddo2dWorld *world, unsigned int row, const PhysicsRagdoll *ragdoll)
+{
+    const embed_i32 offset = ragdoll->target_x[0] - world->x[row];
+    world->hspeed[row] = ragdoll->x[0] - ragdoll->x_previous[0];
+    world->x[row] = ragdoll->x[0] - offset;
+}
+
+void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count)
+{
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        const unsigned int at = world->ragdoll[row];
+        const unsigned int sprite = world->sprite[row];
+        const Reddo2dLive *const live =
+            ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
+        if ((live == NULL) || (live->rig->points == 0u) || ((world->flags[row] & REDDO2D_ALIVE) == 0u))
+        {
+            // a ragdoll with no pose to follow starts again at the next pose that it has
+            if (at != REDDO2D_NONE)
+            {
+                world->ragdoll_live[at] = NULL;
+            }
+            continue;
+        }
+        PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+        ragdoll_posed(world, row, live, ragdoll);
+        const embed_i32 jump_x = ragdoll->target_x[0] - ragdoll->target_x_previous[0];
+        const embed_i32 jump_y = ragdoll->target_y[0] - ragdoll->target_y_previous[0];
+        const int jumped =
+            (jump_x > RAGDOLL_JUMP) || (jump_x < -RAGDOLL_JUMP) || (jump_y > RAGDOLL_JUMP) || (jump_y < -RAGDOLL_JUMP);
+        if ((world->ragdoll_live[at] != live) || jumped)
+        {
+            ragdoll_started(ragdoll, live);
+            world->ragdoll_live[at] = live;
+        }
+        const embed_u32 bit = 1u << at;
+        const int limp = world->strength[row] == 0;
+        const int fell = limp && ((world->ragdolls_limp & bit) == 0u);
+        ragdoll_risen(world, row, ragdoll, !limp && ((world->ragdolls_limp & bit) != 0u));
+        world->ragdolls_limp = limp ? (world->ragdolls_limp | bit) : (world->ragdolls_limp & ~bit);
+        ragdoll_thrown(world, row, ragdoll, fell);
+        EMBED_CALL(physics_ragdoll.stepped, PhysicsCfg, .ragdoll = ragdoll, .stiffness = world->strength[row],
+                   .falloff = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_FALLOFF],
+                   .damping_kept = REDDO2D_FIXED(1) - world->damping[row], .pull = world->gravity_y[row],
+                   .tiles = world->tiles, .floor = world->room_height);
+        if (limp)
+        {
+            ragdoll_followed(world, row, ragdoll);
+        }
+    }
+}
+
+void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y)
+{
+    const unsigned int at = (row != REDDO2D_NONE) ? world->ragdoll[row] : REDDO2D_NONE;
+    if (at == REDDO2D_NONE)
+    {
+        return;
+    }
+    PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+    const unsigned int facing = (other != REDDO2D_NONE) ? other : row;
+    const embed_i32 across = (world->image_xscale[facing] < 0) ? -x : x;
+    for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
+    {
+        const embed_i32 apart_x = ragdoll->x[point] - world->x[facing];
+        const embed_i32 apart_y = ragdoll->y[point] - world->y[facing];
+        const int near =
+            (other == REDDO2D_NONE) || ((apart_x <= REDDO2D_IMPULSE_REACH) && (apart_x >= -REDDO2D_IMPULSE_REACH) &&
+                                        (apart_y <= REDDO2D_IMPULSE_REACH) && (apart_y >= -REDDO2D_IMPULSE_REACH));
+        ragdoll->x_previous[point] -= near ? across : (across / 4);
+        ragdoll->y_previous[point] -= near ? y : (y / 4);
+    }
+}

@@ -70,23 +70,46 @@ unsigned int reddo2d_live_counted(const Reddo2dLiveCfg *args)
     return 1u;
 }
 
-unsigned long long reddo2d_live_bytes(const Reddo2dLiveCfg *args)
+// The bytes of each part of the tables, in the order of the cell. The parts are the capsules, the joints, the draw
+// orders, the rig, the bodies, the places of the points and the lengths of the links
+static void live_parts_counted(const Reddo2dLiveCfg *args, unsigned long long *parts)
 {
     const unsigned long long cells = (unsigned long long)args->frames * args->slots;
-    return live_part_bytes(args->capsules, sizeof(Reddo2dLiveCapsule)) +
-           live_part_bytes(cells, sizeof(Reddo2dLiveJoint)) + live_part_bytes(cells, 1ULL);
+    const unsigned long long points = (unsigned long long)args->frames * REDDO2D_LIVE_POINTS;
+    parts[0] = live_part_bytes(args->capsules, sizeof(Reddo2dLiveCapsule));
+    parts[1] = live_part_bytes(cells, sizeof(Reddo2dLiveJoint));
+    parts[2] = live_part_bytes(cells, 1ULL);
+    parts[3] = live_part_bytes(1ULL, sizeof(Reddo2dLiveRig));
+    parts[4] = live_part_bytes(args->slots, sizeof(Reddo2dLiveBody));
+    parts[5] = live_part_bytes(points * 2ULL, sizeof(embed_i32));
+    parts[6] = live_part_bytes(points, sizeof(embed_i32));
+}
+
+unsigned long long reddo2d_live_bytes(const Reddo2dLiveCfg *args)
+{
+    unsigned long long parts[7];
+    live_parts_counted(args, parts);
+    return parts[0] + parts[1] + parts[2] + parts[3] + parts[4] + parts[5] + parts[6];
 }
 
 void reddo2d_live_laid(const Reddo2dLiveCfg *args)
 {
     unsigned char *const cell = (unsigned char *)args->cell;
-    const unsigned long long cells = (unsigned long long)args->frames * args->slots;
-    const unsigned long long capsules = live_part_bytes(args->capsules, sizeof(Reddo2dLiveCapsule));
-    const unsigned long long joints = live_part_bytes(cells, sizeof(Reddo2dLiveJoint));
+    unsigned long long parts[7];
+    live_parts_counted(args, parts);
+    unsigned long long place[7] = {0ULL};
+    for (unsigned int at = 1u; at < 7u; at += 1u)
+    {
+        place[at] = place[at - 1u] + parts[at - 1u];
+    }
     *args->live = (Reddo2dLive){.capsules = (Reddo2dLiveCapsule *)(void *)cell,
                                 .capsules_count = args->capsules,
-                                .joints = (Reddo2dLiveJoint *)(void *)(cell + capsules),
-                                .order = cell + capsules + joints,
+                                .joints = (Reddo2dLiveJoint *)(void *)(cell + place[1]),
+                                .order = cell + place[2],
                                 .slots = args->slots,
-                                .frames = args->frames};
+                                .frames = args->frames,
+                                .rig = (Reddo2dLiveRig *)(void *)(cell + place[3]),
+                                .bodies = (Reddo2dLiveBody *)(void *)(cell + place[4]),
+                                .targets = (embed_i32 *)(void *)(cell + place[5]),
+                                .rests = (embed_i32 *)(void *)(cell + place[6])};
 }

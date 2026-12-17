@@ -4,9 +4,13 @@
 // of its keys, into the units of its bone. A curve goes into REDDO2D_LIVE_STEPS lines at even steps of its time.
 //
 // Each frame then keeps the joint of each `slot` of its pose and its draw order. A joint keeps the matrix of its bone
-// from the root of the frame, in the units of the skeleton. The scale of the bake does not touch it
+// from the root of the frame, in the units of the skeleton. The scale of the bake does not touch it.
+//
+// The rig of the ragdoll comes once, from the bones that draw. Each frame then keeps the place of each point of the rig
+// and the length of each link
 #include "../arith/arith.h"
 #include "bake_internal.h"
+#include "memoria_operor/memoria_operor.h"
 
 // a value of the units of the skeleton in 16.16, rounded
 static embed_i32 live_fixed(float value)
@@ -95,6 +99,156 @@ static unsigned int live_shape_made(Reddo2dLiveCapsule *capsules, const Reddo2dS
     }
 }
 
+// A rig as its make builds it: the rig, and whether a point did not fit. Then the drawn bones under each bone, the
+// point at the origin of each bone, and the point at the end of each drawn bone. Last come the far end of the capsules
+// of each bone and its square, 0 for a bone that draws nothing
+typedef struct
+{
+    Reddo2dLiveRig *rig;
+    unsigned int full;
+    unsigned int below[REDDO2D_BONES];
+    unsigned char origin[REDDO2D_BONES];
+    unsigned char tip[REDDO2D_BONES];
+    embed_i32 far[REDDO2D_BONES][2];
+    embed_i64 reach[REDDO2D_BONES];
+} LiveRig;
+
+// A point of the rig on `bone` at `x`, `y` of the bone, linked to `parent`. The answer is its place, or
+// REDDO2D_LIVE_NO_POINT where the rig is full, which `full` keeps
+static unsigned int live_point_put(LiveRig *made, unsigned int bone, embed_i32 x, embed_i32 y, unsigned int parent)
+{
+    Reddo2dLiveRig *const rig = made->rig;
+    const unsigned int at = rig->points;
+    if (at == REDDO2D_LIVE_POINTS)
+    {
+        made->full = 1u;
+        return REDDO2D_LIVE_NO_POINT;
+    }
+    // a bone and a point are below 256, which a byte holds
+    rig->bone[at] = (unsigned char)bone;
+    rig->parent[at] = (unsigned char)parent;
+    rig->local[at][0] = x;
+    rig->local[at][1] = y;
+    rig->points = at + 1u;
+    return at;
+}
+
+// Each end of the capsules of the attachment `at` kept as the far end of its bone, where it lies further out
+static void live_far_kept(LiveRig *made, const Bake *bake, unsigned int at)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    const BakeRegion *const region = &bake->regions[at];
+    const unsigned int bone = skeleton->slots[skeleton->attachments[at].slot].bone;
+    const Reddo2dLiveCapsule *const capsules = bake->args->live->capsules;
+    for (unsigned int capsule = region->first_capsule; capsule < (region->first_capsule + region->capsules);
+         capsule += 1u)
+    {
+        const embed_i32 ends[4] = {capsules[capsule].x0, capsules[capsule].y0, capsules[capsule].x1,
+                                   capsules[capsule].y1};
+        for (unsigned int end = 0u; end < 4u; end += 2u)
+        {
+            const embed_i64 square = ((embed_i64)ends[end] * ends[end]) + ((embed_i64)ends[end + 1u] * ends[end + 1u]);
+            const int further = square > made->reach[bone];
+            made->reach[bone] = further ? square : made->reach[bone];
+            made->far[bone][0] = further ? ends[end] : made->far[bone][0];
+            made->far[bone][1] = further ? ends[end + 1u] : made->far[bone][1];
+        }
+    }
+}
+
+// The points at the origins of the bones under `top`, the root of the drawn bones. A bone at the origin of its parent
+// shares the point of its parent
+static void live_origins_put(LiveRig *made, const Reddo2dSkeleton *skeleton, unsigned int top)
+{
+    made->origin[top] = (unsigned char)live_point_put(made, top, 0, 0, REDDO2D_LIVE_NO_POINT);
+    for (unsigned int bone = top + 1u; bone < skeleton->count.bones; bone += 1u)
+    {
+        const Reddo2dBone *const read = &skeleton->bones[bone];
+        const unsigned int parent = read->parent;
+        if ((parent == REDDO2D_NONE) || (made->origin[parent] == REDDO2D_LIVE_NO_POINT) || (made->below[bone] == 0u))
+        {
+            continue;
+        }
+        const int shared = (read->value[REDDO2D_BONE_X] == 0.0) && (read->value[REDDO2D_BONE_Y] == 0.0);
+        // a point is below 256, which a byte holds
+        made->origin[bone] =
+            shared ? made->origin[parent] : (unsigned char)live_point_put(made, bone, 0, 0, made->origin[parent]);
+    }
+}
+
+// The point at the end of each drawn bone. It is the first point of a child bone that has its own, else a point at the
+// far end of its capsules. A bone whose capsules all lie at its origin has no end
+static void live_tips_put(LiveRig *made, const Reddo2dSkeleton *skeleton)
+{
+    for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
+    {
+        const unsigned int origin = made->origin[bone];
+        const int drawn = (made->reach[bone] != 0) && (origin != REDDO2D_LIVE_NO_POINT);
+        unsigned int tip = REDDO2D_LIVE_NO_POINT;
+        for (unsigned int child = bone + 1u; drawn && (child < skeleton->count.bones); child += 1u)
+        {
+            const int own = (skeleton->bones[child].parent == bone) && (made->origin[child] != origin);
+            tip = (own && (tip == REDDO2D_LIVE_NO_POINT)) ? made->origin[child] : tip;
+        }
+        tip = (drawn && (tip == REDDO2D_LIVE_NO_POINT))
+                  ? live_point_put(made, bone, made->far[bone][0], made->far[bone][1], origin)
+                  : tip;
+        // a point is below 256, which a byte holds
+        made->tip[bone] = (unsigned char)tip;
+    }
+}
+
+// The rig of the ragdoll of the skeleton, and the body of each `slot`. The root of the drawn bones is the last bone in
+// the order of the bones that holds each drawn bone below it. A rig past REDDO2D_LIVE_POINTS points, or a parent after
+// its child, gives a rig of 0 points
+static void live_rig_made(Bake *bake)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    Reddo2dLive *const live = bake->args->live;
+    LiveRig made = {.rig = live->rig};
+    *live->rig = (Reddo2dLiveRig){0};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.origin, .val = REDDO2D_LIVE_NO_POINT, .bytes = sizeof(made.origin));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made.tip, .val = REDDO2D_LIVE_NO_POINT, .bytes = sizeof(made.tip));
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        live_far_kept(&made, bake, at);
+    }
+    unsigned int drawn = 0u;
+    int ordered = 1;
+    for (unsigned int bone = skeleton->count.bones; bone > 0u; bone -= 1u)
+    {
+        const unsigned int at = bone - 1u;
+        const unsigned int parent = skeleton->bones[at].parent;
+        const unsigned int mark = (made.reach[at] != 0) ? 1u : 0u;
+        made.below[at] += mark;
+        drawn += mark;
+        ordered &= (parent == REDDO2D_NONE) || (parent < at);
+        if ((parent != REDDO2D_NONE) && (parent < at))
+        {
+            made.below[parent] += made.below[at];
+        }
+    }
+    unsigned int top = REDDO2D_NONE;
+    for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
+    {
+        top = (made.below[bone] == drawn) ? bone : top;
+    }
+    const int rigged = (drawn != 0u) && ordered && (top != REDDO2D_NONE);
+    if (rigged)
+    {
+        live_origins_put(&made, skeleton, top);
+        live_tips_put(&made, skeleton);
+    }
+    const int whole = rigged && (made.full == 0u);
+    live->rig->points = whole ? live->rig->points : 0u;
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        const unsigned int bone = skeleton->slots[slot].bone;
+        live->bodies[slot] = (Reddo2dLiveBody){whole ? made.origin[bone] : REDDO2D_LIVE_NO_POINT,
+                                               whole ? made.tip[bone] : REDDO2D_LIVE_NO_POINT};
+    }
+}
+
 void bake_live_made(Bake *bake)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
@@ -112,6 +266,36 @@ void bake_live_made(Bake *bake)
                                         &region->local);
         }
         region->capsules = capsules - region->first_capsule;
+    }
+    live_rig_made(bake);
+}
+
+// The place of each point of the rig in the frame `frame`, from the root of the frame. Then the length of the link of
+// each point to its parent, 0 for the root. The first frame also marks each upright point
+static void live_points_posed(Bake *bake, unsigned int frame)
+{
+    const Reddo2dLive *const live = bake->args->live;
+    Reddo2dLiveRig *const rig = live->rig;
+    embed_i32 *const targets = &live->targets[(size_t)frame * REDDO2D_LIVE_POINTS * 2u];
+    embed_i32 *const rests = &live->rests[(size_t)frame * REDDO2D_LIVE_POINTS];
+    float place[REDDO2D_LIVE_POINTS][2];
+    for (unsigned int at = 0u; at < rig->points; at += 1u)
+    {
+        const Reddo2dPoseBone *const bone = &bake->pose.bones[rig->bone[at]];
+        const float x = (float)rig->local[at][0] / 65536.0f;
+        const float y = (float)rig->local[at][1] / 65536.0f;
+        place[at][0] = (bone->a * x) + (bone->b * y) + bone->world_x - bake->pose.x;
+        place[at][1] = (bone->c * x) + (bone->d * y) + bone->world_y - bake->pose.y;
+        const unsigned int parent = (rig->parent[at] < at) ? rig->parent[at] : at;
+        const float across = place[at][0] - place[parent][0];
+        const float down = place[at][1] - place[parent][1];
+        targets[2u * at] = live_fixed(place[at][0]);
+        targets[(2u * at) + 1u] = live_fixed(place[at][1]);
+        rests[at] = live_fixed(arith_root_f32((across * across) + (down * down)));
+        const int jointed = parent != at;
+        const int above = jointed && ((rig->parent[parent] >= parent) || (rig->upright[parent] != 0u));
+        const int up = (down < 0.0f) && (-down > arith_abs_f32(across));
+        rig->upright[at] = (frame == 0u) ? (unsigned char)(above && up) : rig->upright[at];
     }
 }
 
@@ -141,4 +325,5 @@ void bake_live_posed(Bake *bake, unsigned int frame)
         joint->pen = live_fixed(arith_root_f32(arith_abs_f32((bone->a * bone->d) - (bone->b * bone->c))));
         joint->light = (region == NULL) ? 0u : bake_light(&bake->pose.slots[slot], &skeleton->attachments[at]);
     }
+    live_points_posed(bake, frame);
 }

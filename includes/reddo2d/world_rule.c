@@ -165,8 +165,8 @@ static void rule_layer_put(Reddo2dWorld *world, unsigned int rule, const Reddo2d
     *speed = (action->verb == REDDO2D_VERB_LAYER_ADD) ? added : action->value[0];
 }
 
-// the action of the game of the rule `rule`, with `self` the row of its event
-static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int self)
+// the action of the game of the rule `rule`, with `self` and `other` the rows of its event
+static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int self, unsigned int other)
 {
     const Reddo2dAction *const action = &world->game->rules[rule].action;
     switch (action->verb)
@@ -181,6 +181,9 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         world->view_follow = REDDO2D_NONE;
         world->view_x = action->value[0];
         world->view_y = action->value[1];
+        break;
+    case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
+        world_ragdoll_pushed(world, self, other, action->value[0], action->value[1]);
         break;
     case REDDO2D_VERB_ROOM_GOTO:
         world->room_next = (world->maps != NULL) ? action->object : REDDO2D_NONE;
@@ -210,7 +213,7 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
     const unsigned int target = held->action.target;
     if (target == REDDO2D_TARGET_GAME)
     {
-        rule_world_put(world, rule, self);
+        rule_world_put(world, rule, self, other);
         return;
     }
     // the value of the source comes once, before the action moves any instance

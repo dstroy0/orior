@@ -3,7 +3,7 @@
 // game_world.c: the values of an action of the game, which names no instance. An action that makes an instance takes
 // an object and a place, which can be from the place of `self`. A follow of the view takes an object, and a move of
 // the view takes a place. A change of room takes a map. A speed of a layer takes the name of the layer, which each
-// room finds in its map.
+// room finds in its map. An impulse takes a speed across and down, and the event of its rule must have `self`.
 //
 // A text takes a word or a variable, and a place in the view. A health bar takes an amount or a variable, and its
 // corners in the view. The source of a value from a variable is here too
@@ -142,9 +142,16 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     case REDDO2D_VERB_LAYER_ADD:
         return world_layer_read(chain, action);
     case REDDO2D_VERB_VIEW_SET:
+    case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
         if ((count != 2u) || ((chain->unit != REDDO2D_UNIT_NONE) && (chain->unit != REDDO2D_UNIT_PX)))
         {
             return (count != 2u) ? REDDO2D_WORD_COUNT : REDDO2D_UNKNOWN;
+        }
+        // an impulse moves the ragdoll of `self`, which the event of the rule must have
+        if ((action->verb == REDDO2D_VERB_PHYSICS_APPLY_IMPULSE) && (rule->object == REDDO2D_NONE) &&
+            (rule->subject == REDDO2D_NONE))
+        {
+            return REDDO2D_UNKNOWN;
         }
         break;
     default:

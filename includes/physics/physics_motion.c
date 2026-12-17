@@ -6,10 +6,9 @@
 //
 // The adds go in lanes without a sign, where C gives a wrap its value. A wrap past 32768 pixels then turns the place
 // round
-#include "../arith/arith.h"
 #include "embed_compiler_directives.h"
 #include "memoria_operor/memoria_operor.h"
-#include "physics.h"
+#include "physics_internal.h"
 
 #if EMBED_HAS_VECTOR_SIZE
 #define MOTION_VECTOR 1
@@ -25,17 +24,6 @@
 typedef embed_u32 MotionLanes EMBED_VECTOR(32);
 #endif
 
-// The whole root of `square`, the largest value whose square is at most `square`. The root of the double is the first
-// guess, and one correction down and one up make the root exact
-static embed_u64 motion_root(embed_u64 square)
-{
-    // a square below 2 to the power 62 converts to a double whose root is within 1 of the whole root
-    embed_u64 root = (embed_u64)arith_root((double)square);
-    root -= (embed_u64)((root * root) > square);
-    root += (embed_u64)(((root + 1ULL) * (root + 1ULL)) <= square);
-    return root;
-}
-
 // The friction of the body `at` taken off the length of its speed, as GameMaker takes it. A friction at or below 0
 // takes nothing off, and the speed comes back whole. A speed of 0 divides by 1 and stays 0
 static void motion_rubbed(PhysicsBodies *bodies, unsigned int at)
@@ -45,7 +33,7 @@ static void motion_rubbed(PhysicsBodies *bodies, unsigned int at)
     const embed_i64 across = bodies->hspeed[at];
     const embed_i64 down = bodies->vspeed[at];
     // each speed is below 2 to the power 30. Thus each square and their sum fit 62 bits
-    const embed_i64 speed = (embed_i64)motion_root((embed_u64)((across * across) + (down * down)));
+    const embed_i64 speed = (embed_i64)physics_root((embed_u64)((across * across) + (down * down)));
     const embed_i64 slower = speed - friction;
     const embed_i64 left = slower * (embed_i64)(slower > 0);
     const embed_i64 divisor = speed + (embed_i64)(speed == 0);

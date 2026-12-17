@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_variable.c: the read and the write of a variable of an instance, as GameMaker gives each one. Most variables
 // are a row of their table. `speed` and `direction` come from `hspeed` and `vspeed`, and a write of either keeps the
-// other. A write of the gravity or its direction works out the pull of the gravity across and down once
+// other. A write of the gravity or its direction works out the pull of the gravity across and down once. A strength
+// or a damping stays from 0 to 1
 #include "../arith/arith.h"
 #include "world_internal.h"
 
@@ -87,6 +88,10 @@ embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned i
     case REDDO2D_VARIABLE_SPRITE_INDEX:
         // the place of a sprite is far below 32768, and REDDO2D_NONE reads as -1
         return REDDO2D_FIXED((embed_i32)world->sprite[row]);
+    case REDDO2D_VARIABLE_STRENGTH:
+        return world->strength[row];
+    case REDDO2D_VARIABLE_DAMPING:
+        return world->damping[row];
     default:
         // the place of a sprite is far below 32768, and REDDO2D_NONE reads as -1
         return REDDO2D_FIXED((embed_i32)world->mask[row]);
@@ -182,6 +187,12 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
     case REDDO2D_VARIABLE_SPRITE_INDEX:
         // the write of a sprite gives the place of the sprite in the table of sprites
         world->sprite[row] = (unsigned int)value;
+        break;
+    case REDDO2D_VARIABLE_STRENGTH:
+        world->strength[row] = (value < 0) ? 0 : ((value > REDDO2D_FIXED(1)) ? REDDO2D_FIXED(1) : value);
+        break;
+    case REDDO2D_VARIABLE_DAMPING:
+        world->damping[row] = (value < 0) ? 0 : ((value > REDDO2D_FIXED(1)) ? REDDO2D_FIXED(1) : value);
         break;
     default:
         // the write of a mask gives the place of its sprite in the table of sprites

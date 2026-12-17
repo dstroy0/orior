@@ -22,7 +22,7 @@ static const char s_links_end[] = " \t\r(";
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 19u
+#define GAME_VERBS 20u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -39,6 +39,7 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"layer.*.hspeed.set", GAME_VERB_LAYER + 1u},
                                                    {"layer.*.vspeed.add", GAME_VERB_LAYER + 2u},
                                                    {"layer.*.vspeed.set", GAME_VERB_LAYER + 3u},
+                                                   {"physics_apply_impulse", REDDO2D_VERB_PHYSICS_APPLY_IMPULSE},
                                                    {"room.goto", REDDO2D_VERB_ROOM_GOTO},
                                                    {"view.follow", REDDO2D_VERB_VIEW_FOLLOW},
                                                    {"view.set", REDDO2D_VERB_VIEW_SET}};
@@ -62,7 +63,9 @@ static const char *const s_kept[] = {"x",
                                      "visible",
                                      "sprite_index",
                                      "mask_index",
-                                     "number"};
+                                     "number",
+                                     "strength",
+                                     "damping"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // the events, each in the order of its code, and the states of a key or a button

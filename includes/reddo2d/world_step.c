@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_step.c: one step of a world, its systems in the order of world.h. The motion moves every row at once through
 // includes/physics, and the rows that went move with the rest. Each other system skips the rows that went. The
-// collisions sort the boxes of the masks once, then sweep them once (physics_sweep.c)
+// collisions sort the boxes of the masks once, then sweep them once (physics_sweep.c). The ragdolls step last, after
+// the blends (world_ragdoll.c)
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
@@ -354,6 +355,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     step_tiles(world, world->count);
     step_bounds(world, world->count);
     step_blends(world, world->count);
+    world_ragdolls_stepped(world, world->count);
     world_compacted(world);
     const unsigned int room = world->room_next;
     if (room != REDDO2D_NONE)

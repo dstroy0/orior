@@ -171,6 +171,10 @@ value of its parent, and of the default where it has no parent.
 | `friction` | the speed that each step takes off | 0 |
 | `pushbox` | the width of the box that pushes, in pixels, centered on the place of the instance | 0, no push |
 | `root_motion` | a truth: the root motion of the sprite moves the instance across | `false` |
+| `ragdoll` | a truth: the live limbs of the sprite draw from a ragdoll | `false` |
+| `strength` | the pull of the ragdoll toward the pose in each step, from 0 to 1 | 0.25 |
+| `damping` | the part of the speed of the ragdoll that each step takes off, from 0 to 1 | 0.25 |
+| `falloff` | the part of the strength that each joint of the ragdoll keeps from the joint above it, from 0 to 1 | 0.5 |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
@@ -184,6 +188,31 @@ an instance with `root_motion` moves. Then the instance moves across by the chan
 frame gives a part of that change. A pass of the end of the loop adds the root of the whole loop. An `image_xscale`
 of -1 turns the move round, and an `image_speed` below 0 moves the instance back. The pushes and the solid tiles come
 after, and they stop the move as they stop the motion.
+
+A ragdoll is a set of points, one at the origin of each bone of the live limbs and one at the far end of each last
+bone, as `skeleton_format.md` gives them. A link holds each point at its length from its parent. In each step, after
+the blends, the pose of the sprite gives the place of each point in the room. Each point then moves by its speed and
+its gravity. A spring pulls the root toward its place in the pose. Thus the ragdoll follows the instance.
+
+Each other point has a spring at its joint. The spring turns the bone of the pose by the turn of the bone above it in
+the ragdoll, and pulls the point toward the end of that bone. Thus a hit bends the joints that it lands on, and the
+rest of the body keeps its shape. The links hold, and the solid tiles and the floor of the room stop the points. A
+root with a strong spring is heavy, and the links move it little.
+
+The `strength` is the part of the way to the pose that a spring gives in one step. The joints on the root have the
+whole strength. So do the points on the line of the body from the root up to the head. Each other joint keeps the
+`falloff` of the strength of the joint above it. Thus the body holds its pose and its head up, and the hands and the
+feet hang loose. The springs hold the body up against the gravity. A point takes the part of the gravity that the
+strength of its joint does not hold.
+
+At a strength of 0 the ragdoll falls limp, as a fighter falls when it is hit. At that step each point takes the speed
+of the instance, and the body flies with the whole gravity and no damping. A joint below the joints on the root keeps
+an eighth of the strength, and the body keeps a loose shape. While it is limp, the instance moves across under the
+root. At the step its strength comes back, the instance moves across to the root, and the pose rises from there.
+
+The `damping` takes a part of the speed that the pose does not give. A low damping lets the limbs swing past the pose
+and back. The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the
+ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
 
 An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
 or `draw_text`.
@@ -256,8 +285,9 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 
 The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
 `gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
-`visible`, `sprite_index` and `mask_index`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A
-place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
+`visible`, `sprite_index`, `mask_index`, `strength` and `damping`. `sprite_index` and `mask_index` take a sprite, and
+they take `set` alone. A `strength` or a `damping` stays from 0 to 1. A place or a speed can have `px` before it, and a
+turn can have `deg` or `rad` before it.
 
 A value can be a variable, in place of a number:
 
@@ -281,6 +311,7 @@ These actions name no instance.
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
 | `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
+| `physics_apply_impulse(px <x> <y>)` | the ragdoll of `self` takes the speed across and down |
 | `room.goto(<map>)` | the game goes to the room of the map |
 | `game.end` | the game ends |
 | `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |
@@ -288,6 +319,11 @@ These actions name no instance.
 
 A relative place needs an event with an instance. Where the `image_xscale` of `self` is -1, the place across goes the
 other way. The new instance takes the `image_xscale` of `self` before its create event runs.
+
+An impulse needs an event with an instance, and it does nothing to an instance with no ragdoll. In a collision, the
+speed across goes the way that `other` faces, and the points within 12 pixels of `other` take all of it. The other
+points take a quarter. Thus a hit turns the body over from the part that it touches first. Outside a collision,
+each point takes all of it.
 
 A layer is a layer of the map of the room, by its name in the map. Each layer of a room is at its place and still as
 the room begins. An action whose layer the room does not hold moves nothing, as a line can name a layer of another
