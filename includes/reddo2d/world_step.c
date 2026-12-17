@@ -118,8 +118,23 @@ static void step_walls(Reddo2dWorld *world, unsigned int count)
     }
 }
 
+// The root of the sprite at the frame `index` in 16.16, from one sprite of frames before its start to one past its end.
+// The root goes from the root of its frame to the root of the next frame by the part of the frame. Each pass of the
+// end adds the root of the whole loop, and each pass of the start takes it off
+static embed_i32 step_root(const Reddo2dSprite *sprite, embed_i32 frames, embed_i32 index)
+{
+    const embed_i32 loops = (index >= frames) - (index < 0);
+    const embed_i32 inside = index - (loops * frames);
+    // a place inside the frames of the sprite is at 0 or above
+    const embed_i32(*const root)[2] = &sprite->root[(unsigned int)inside >> 16u];
+    const embed_i64 part = ((embed_i64)((*root)[1] - (*root)[0]) * (embed_i64)(inside & 0xffff)) / 65536;
+    // a part of the move of one frame is below the move of the frame, inside 32 bits
+    return (*root)[0] + (embed_i32)part + (loops * sprite->root[sprite->frames - 1u][1]);
+}
+
 // The frame of each row moved by its image speed. A frame that passes the end of the sprite, or its start, wraps and
-// runs the event of the end of the animation
+// runs the event of the end of the animation. A row with root motion moves across by the change of the root, and a
+// scale of -1 turns the move round
 static void step_frames(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -135,6 +150,15 @@ static void step_frames(Reddo2dWorld *world, unsigned int count)
         // a move of one step is far below one sprite of frames, and the sum stays inside 32 bits
         const embed_i32 index = world->image_index[row] + (embed_i32)moved;
         const int past = (frames > 0) && ((index >= frames) || (index < 0));
+        const Reddo2dSprite *const shown = &world->sprites[sprite];
+        const int rooted = (frames > 0) && (shown->root != NULL) &&
+                           (world->game->objects[world->object[row]].value[REDDO2D_OBJECT_ROOT_MOTION] != 0);
+        if (rooted)
+        {
+            const embed_i32 root = step_root(shown, frames, index) - step_root(shown, frames, world->image_index[row]);
+            // a scale is 1 or -1 in 16.16, and the move of a step is far inside 32 bits
+            world->x[row] += (embed_i32)(((embed_i64)root * (embed_i64)world->image_xscale[row]) / 65536);
+        }
         world->image_index[row] = (frames > 0) ? (((index % frames) + frames) % frames) : 0;
         if (past)
         {
@@ -305,9 +329,9 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
                             .count = count};
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
     step_layers(world);
+    step_frames(world, count);
     step_pushes(world, count);
     step_walls(world, count);
-    step_frames(world, count);
     step_collisions(world, world->count);
     step_tiles(world, world->count);
     step_bounds(world, world->count);

@@ -6,10 +6,12 @@
 //
 // A page holds `size`, `format`, `filter`, `repeat` and `pma`. A region holds `bounds`, `offsets`, `rotate`, `index`,
 // `split` and `pad`. The older keys `xy`, `size`, `orig` and `offset` give the same facts. A region also holds the
-// three keys of reddo2d:
+// four keys of reddo2d:
 // - `pivot` is the place of the root in the region, as a slice of Aseprite gives it.
 // - `duration` is the time of the frame in milliseconds, as Aseprite gives it.
 // - `boundingbox` is the box of the hits, as the attachment of Spine gives it.
+// - `root` is the place across of the root in the frame, and in the next frame, in 16.16. It is the root motion of
+//   Spine, and the move of the planted foot gives it.
 //
 // The frames of one animation are one name, with `index` from 0 on, as libGDX numbers them. The read sorts the
 // regions by name and index once, and a find is a binary search. The write gives the text back for the same tables
@@ -92,6 +94,8 @@ typedef struct
     unsigned int duration;
     unsigned int has_box;
     embed_i32 box[4];
+    unsigned int has_root;
+    embed_i32 root[2];
 } Reddo2dAtlasRegion;
 
 // An atlas as the read gives it. Its pages lie inline. Its regions lie in the table of the caller, with their count

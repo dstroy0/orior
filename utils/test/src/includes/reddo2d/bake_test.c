@@ -3,7 +3,7 @@
 // bake_test.c: the check of the bake. A skeleton of a square of inline shapes bakes a frame at each step of its fps.
 // The trim cuts each frame to its square, and the atlas holds a region for each frame, with its offsets, its pivot and
 // its box. The page holds the pixels of each frame at its region. A clip keeps the part of the square inside its
-// polygon, and the color of a `slot` tints the square.
+// polygon, and the color of a `slot` tints the square. The root of each frame comes from the move of its low foot.
 //
 // Two frames of the same pixels share one place on the page. A square on a bone that gravity pulls falls from frame to
 // frame, from the start of its animation. A budget and an image that no art has each refuse the bake
@@ -51,6 +51,35 @@ static const char s_square[] = "skeleton dot\n"
                                "time 1\n"
                                "root.translate(px 4 0)\n"
                                "end\n";
+
+// The square with two feet, each a point attachment on a bone of its own. The low foot goes back 4 pixels in a second,
+// and the high foot goes forward 6
+static const char s_stepped[] = "skeleton step\n"
+                                "x -8\n"
+                                "y -8\n"
+                                "size 16 16\n"
+                                "fps 2\n"
+                                "bone root\n"
+                                "bone root.foot y 4\n"
+                                "bone root.lift y 1\n"
+                                "slot root.body attachment square\n"
+                                "slot root.foot.toe attachment mark\n"
+                                "slot root.lift.toe attachment mark\n"
+                                "skin default\n"
+                                "attachment root.body.square region\n"
+                                "rect -4 -4 8 8 color ff0000ff\n"
+                                "end\n"
+                                "attachment root.foot.toe.mark point\n"
+                                "attachment root.lift.toe.mark point\n"
+                                "end\n"
+                                "animation step\n"
+                                "time 0\n"
+                                "root.foot.translate(px 0 0)\n"
+                                "root.lift.translate(px 0 0)\n"
+                                "time 1\n"
+                                "root.foot.translate(px -4 0)\n"
+                                "root.lift.translate(px 6 0)\n"
+                                "end\n";
 
 // the square under a clip that keeps its left half, with the tint of half its red
 static const char s_clipped[] = "skeleton cut\n"
@@ -272,6 +301,20 @@ static void clip_checked(void)
               "the color of the slot tints the square");
 }
 
+static void stepped_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check(read_of(s_stepped) == REDDO2D_READ, "the skeleton of the feet reads");
+    cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the square with feet bakes");
+    cli_check((s_regions[0].has_root == 1u) && (s_regions[0].root[0] == 0) && (s_regions[0].root[1] == (2 << 16)),
+              "the root of a frame goes forward by the move back of its low foot to the next frame");
+    cli_check((s_regions[1].root[0] == (2 << 16)) && (s_regions[1].root[1] == 0),
+              "the root of the last frame goes on to the first frame");
+    (void)read_of(s_square);
+    (void)baked(0ULL, &refused);
+    cli_check(s_regions[0].has_root == 0u, "an animation with no point attachment has no root");
+}
+
 static void held_checked(void)
 {
     unsigned int refused = 0u;
@@ -347,6 +390,7 @@ int program_main(int word_count, char **words)
     (void)cli_pool_made(CLI_POOL_BYTES);
     square_checked();
     clip_checked();
+    stepped_checked();
     held_checked();
     fallen_checked();
     lost_checked();

@@ -37,6 +37,9 @@
 #define BAKE_GROUP_MESH 5u
 #define BAKE_GROUP_KEPT 6u
 
+// the point attachments of a frame that its record keeps, as two feet and two more. The frame leaves out the rest
+#define BAKE_POINTS 4u
+
 // the whole scale of a bake: its `scale`, 1 where it is 0
 unsigned int bake_scale(const Reddo2dBakeCfg *args);
 
@@ -79,7 +82,10 @@ typedef struct
 
 // A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the place of
 // its pixels in the text of the pixels, their digest, and the place of the root in the frame. It holds the box of its
-// boundingbox attachments where it has one: left, top, right and bottom. Last come its page and its place on the page
+// boundingbox attachments where it has one: left, top, right and bottom.
+//
+// Then come its point attachments, each with its slot and its place in the units of the skeleton. The place across of
+// its root and of the root of the next frame follow. Last come its page and its place on the page
 typedef struct
 {
     unsigned int animation;
@@ -94,6 +100,12 @@ typedef struct
     float pivot_y;
     unsigned int has_box;
     float box[4];
+    unsigned int points;
+    unsigned int point_slot[BAKE_POINTS];
+    float point_x[BAKE_POINTS];
+    float point_y[BAKE_POINTS];
+    unsigned int has_root;
+    float root[2];
     unsigned int page;
     unsigned int x;
     unsigned int y;

@@ -200,6 +200,10 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
         (frame->has_box != 0u) ? (embed_i32)(arith_ceil_f32(frame->box[2]) - left) : (embed_i32)frame->width;
     region->box[3] =
         (frame->has_box != 0u) ? (embed_i32)(arith_ceil_f32(frame->box[3]) - top) : (embed_i32)frame->height;
+    region->has_root = frame->has_root;
+    // a root is a place in the units of the skeleton, far inside the 16 bits of a place of 16.16
+    region->root[0] = (embed_i32)arith_round_whole_f32(frame->root[0] * 65536.0f);
+    region->root[1] = (embed_i32)arith_round_whole_f32(frame->root[1] * 65536.0f);
     return named;
 }
 

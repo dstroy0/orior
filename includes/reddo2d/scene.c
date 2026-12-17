@@ -15,6 +15,7 @@ typedef struct
     Reddo2dSprite sprite;
     unsigned int first;
     unsigned int file;
+    unsigned int rooted;
 } SceneSprite;
 
 // the steps of a frame at an image speed of 1 where its region gives no time, one a step, as GameMaker steps a frame
@@ -138,6 +139,9 @@ static unsigned int scene_frame_put(Reddo2dScene *scene, const Reddo2dAtlasRegio
         made->sprite.bottom = REDDO2D_FIXED(top + (boxed ? region->box[3] : height));
         made->first = scene->frames_count;
     }
+    scene->roots[scene->frames_count][0] = (region->has_root != 0u) ? region->root[0] : 0;
+    scene->roots[scene->frames_count][1] = (region->has_root != 0u) ? region->root[1] : 0;
+    made->rooted |= region->has_root;
     made->sprite.frames += 1u;
     scene->frames_count += 1u;
     return REDDO2D_READ;
@@ -211,6 +215,7 @@ static unsigned int scene_sprites_made(Reddo2dScene *scene, const Reddo2dSceneCf
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < put); at += 1u)
     {
         scene->sprites[at] = sprites[at].sprite;
+        scene->sprites[at].root = (sprites[at].rooted != 0u) ? &scene->roots[sprites[at].first] : NULL;
         scene->first[at] = sprites[at].first;
     }
     scene->sprites_count = (answer == REDDO2D_READ) ? put : 0u;

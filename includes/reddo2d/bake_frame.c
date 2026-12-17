@@ -146,6 +146,24 @@ static void frame_box_added(const Bake *bake, BakeFrame *frame, const Reddo2dAtt
     }
 }
 
+// The point attachment `attachment` of the `slot` `slot` on the bone `bone` kept on the frame, at its place in the
+// units of the skeleton. A frame keeps BAKE_POINTS points, and it leaves out the rest
+static void frame_point_added(BakeFrame *frame, unsigned int slot, const Reddo2dAttachment *attachment,
+                              const Reddo2dPoseBone *bone)
+{
+    if (frame->points == BAKE_POINTS)
+    {
+        return;
+    }
+    // a place of an attachment is a float of the file, which the read keeps in a double
+    const float x = (float)attachment->value[REDDO2D_ATTACHMENT_X];
+    const float y = (float)attachment->value[REDDO2D_ATTACHMENT_Y];
+    frame->point_slot[frame->points] = slot;
+    frame->point_x[frame->points] = (bone->a * x) + (bone->b * y) + bone->world_x;
+    frame->point_y[frame->points] = (bone->c * x) + (bone->d * y) + bone->world_y;
+    frame->points += 1u;
+}
+
 // The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. The
 // clip and the blend work in the covered box of the layer alone, and the box goes clear after
 static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
@@ -256,6 +274,10 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         if (type == REDDO2D_ATTACHMENT_BOUNDINGBOX)
         {
             frame_box_added(bake, frame, attachment, bone);
+        }
+        if (type == REDDO2D_ATTACHMENT_POINT)
+        {
+            frame_point_added(frame, slot, attachment, bone);
         }
         const int region = (type == REDDO2D_ATTACHMENT_REGION) && (bake->regions[at].document != NULL);
         const int mesh = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH);

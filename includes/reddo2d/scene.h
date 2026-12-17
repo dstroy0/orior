@@ -73,8 +73,11 @@ typedef struct
 } Reddo2dSceneBar;
 
 // A scene. It holds the sprites in the order of their names, which the world takes, and the first frame of each. It
-// holds the frames, then the images with the handle of each page, tileset and image layer. It holds the layer of the
-// compositor for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
+// holds the frames. It holds the root of each frame and of the next, from the `root` of its region. The sprites of
+// the world point to them.
+//
+// Then it holds the images with the handle of each page, tileset and image layer. It holds the layer of the compositor
+// for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
 //
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
@@ -96,6 +99,7 @@ typedef struct
     unsigned int first[REDDO2D_SPRITES];
     Reddo2dSceneFrame frames[REDDO2D_REGIONS];
     unsigned int frames_count;
+    embed_i32 roots[REDDO2D_REGIONS][2];
     Reddo2dSceneImage images[REDDO2D_SCENE_IMAGES];
     unsigned int images_count;
     unsigned int page_image[REDDO2D_MAPS][REDDO2D_PAGES];

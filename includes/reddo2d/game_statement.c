@@ -35,11 +35,12 @@ static const StatementKey s_object_keys[] = {
     {"gravity_direction", REDDO2D_OBJECT_GRAVITY_DIRECTION, STATEMENT_NUMBER, 0u},
     {"friction", REDDO2D_OBJECT_FRICTION, STATEMENT_NUMBER, 0u},
     {"pushbox", REDDO2D_OBJECT_PUSHBOX, STATEMENT_NUMBER, 0u},
+    {"root_motion", REDDO2D_OBJECT_ROOT_MOTION, STATEMENT_TRUTH, 0u},
     {"image_blend", REDDO2D_OBJECT_IMAGE_BLEND, STATEMENT_DARK, 0u},
 };
 
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
-// gravity that goes down. There is no pushbox, and the tint is white
+// gravity that goes down. There is no pushbox and no root motion, and the tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -51,6 +52,7 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    0,
                                                                    REDDO2D_FIXED(270),
+                                                                   0,
                                                                    0,
                                                                    0,
                                                                    0x00ffffff};
@@ -167,8 +169,8 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0, 1.0,   1.0, 1.0, 1.0,
-                                            0.0, 0.0, 0.0, 270.0, 0.0, 0.0, 16777215.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0,   1.0, 1.0, 1.0, 1.0,       0.0,
+                                            0.0, 0.0, 270.0, 0.0, 0.0, 0.0, 16777215.0};
     unsigned int text[4] = {0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;

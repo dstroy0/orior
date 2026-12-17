@@ -77,13 +77,14 @@ static const unsigned int s_page_values[ATLAS_PAGE_KEYS] = {2u, 1u, 2u, 1u, 1u};
 #define ATLAS_PIVOT 10u
 #define ATLAS_DURATION 11u
 #define ATLAS_BOX 12u
-#define ATLAS_REGION_KEYS 13u
+#define ATLAS_ROOT 13u
+#define ATLAS_REGION_KEYS 14u
 static const AtlasWord s_region_keys[ATLAS_REGION_KEYS] = {
-    {"bounds", ATLAS_BOUNDS},  {"xy", ATLAS_XY},     {"size", ATLAS_SIZE},     {"offsets", ATLAS_OFFSETS},
-    {"offset", ATLAS_OFFSET},  {"orig", ATLAS_ORIG}, {"rotate", ATLAS_ROTATE}, {"index", ATLAS_INDEX},
-    {"split", ATLAS_SPLIT},    {"pad", ATLAS_PAD},   {"pivot", ATLAS_PIVOT},   {"duration", ATLAS_DURATION},
-    {"boundingbox", ATLAS_BOX}};
-static const unsigned int s_region_values[ATLAS_REGION_KEYS] = {4u, 2u, 2u, 4u, 2u, 2u, 1u, 1u, 4u, 4u, 2u, 1u, 4u};
+    {"bounds", ATLAS_BOUNDS},   {"xy", ATLAS_XY},     {"size", ATLAS_SIZE},     {"offsets", ATLAS_OFFSETS},
+    {"offset", ATLAS_OFFSET},   {"orig", ATLAS_ORIG}, {"rotate", ATLAS_ROTATE}, {"index", ATLAS_INDEX},
+    {"split", ATLAS_SPLIT},     {"pad", ATLAS_PAD},   {"pivot", ATLAS_PIVOT},   {"duration", ATLAS_DURATION},
+    {"boundingbox", ATLAS_BOX}, {"root", ATLAS_ROOT}};
+static const unsigned int s_region_values[ATLAS_REGION_KEYS] = {4u, 2u, 2u, 4u, 2u, 2u, 1u, 1u, 4u, 4u, 2u, 1u, 4u, 2u};
 
 // a piece of the text
 typedef struct
@@ -316,6 +317,11 @@ static unsigned int atlas_region_numbers(AtlasCtx *read, Reddo2dAtlasRegion *reg
             return REDDO2D_RANGE;
         }
         region->duration = (unsigned int)number[0];
+        break;
+    case ATLAS_ROOT:
+        region->has_root = 1u;
+        region->root[0] = number[0];
+        region->root[1] = number[1];
         break;
     default:
         region->has_box = 1u;

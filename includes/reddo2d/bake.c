@@ -158,6 +158,47 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     return bake;
 }
 
+// How far across the planted foot of the frame `from` moves to the frame `to`. The planted foot is the lowest point
+// attachment of `from`, and `to` finds it by its slot. The answer is 0 where `to` does not hold it
+static float bake_planted_moved(const BakeFrame *from, const BakeFrame *to)
+{
+    unsigned int planted = 0u;
+    for (unsigned int at = 1u; at < from->points; at += 1u)
+    {
+        planted = (from->point_y[at] > from->point_y[planted]) ? at : planted;
+    }
+    for (unsigned int at = 0u; (from->points != 0u) && (at < to->points); at += 1u)
+    {
+        if (to->point_slot[at] == from->point_slot[planted])
+        {
+            return to->point_x[at] - from->point_x[planted];
+        }
+    }
+    return 0.0f;
+}
+
+// The root of each of the `count` frames from `first`, the frames of one animation. The root of a frame goes back by
+// the move of its planted foot to the next frame, as the foot stays on the ground. The last frame goes on to the first.
+// An animation with no point attachment has no root
+static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
+{
+    BakeFrame *const frames = &bake->frames[first];
+    unsigned int points = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        points |= frames[at].points;
+    }
+    float root = 0.0f;
+    for (unsigned int at = 0u; (points != 0u) && (at < count); at += 1u)
+    {
+        const unsigned int next = ((at + 1u) == count) ? 0u : (at + 1u);
+        frames[at].has_root = 1u;
+        frames[at].root[0] = root;
+        root -= bake_planted_moved(&frames[at], &frames[next]);
+        frames[at].root[1] = root;
+    }
+}
+
 // The frames of each animation drawn in turn, one step of the fps apart, from the start of the animation. The physics
 // comes to rest at the start, and a loop goes from the end back to 0. The answer is REDDO2D_READ, or the refusal of a
 // frame
@@ -171,9 +212,14 @@ static unsigned int bake_animations_drawn(Bake *bake)
         const unsigned int frames = bake_animation_frames(skeleton, animation);
         EMBED_CALL(reddo2d_track.begun, Reddo2dPoseCfg, .skeleton_read = skeleton, .track = &bake->track,
                    .animation = animation, .loop = 1u, .physics = &bake->physics);
+        const unsigned int first = bake->frames_count;
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
         {
             answer = bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps);
+        }
+        if (answer == REDDO2D_READ)
+        {
+            bake_roots_made(bake, first, frames);
         }
     }
     return answer;

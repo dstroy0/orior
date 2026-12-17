@@ -274,6 +274,10 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
     {
         atlas_numbers_put(line, 1, "boundingbox", region->box, 4u);
     }
+    if (region->has_root)
+    {
+        atlas_numbers_put(line, 1, "root", region->root, 2u);
+    }
 }
 
 // the lines of the page on the line, each key with a value other than the one the read takes without it

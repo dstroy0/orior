@@ -10,7 +10,8 @@
 //
 // Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
 // solid tiles of a room stop a solid instance and its speed. A walker pushes a stander through their pushboxes, at half
-// its speed, and an instance with no pushbox walks through them
+// its speed, and an instance with no pushbox walks through them. The root motion of a sprite moves an instance across.
+// It moves between the frames and past the end of the loop, and a scale of -1 turns the move round
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/world.h"
 #include "../../ui/cli/cli_check.h"
@@ -21,19 +22,22 @@ static double s_cell[CHECK_CELL_DOUBLES];
 static double s_cell_walls[CHECK_CELL_DOUBLES];
 static double s_cell_grown[CHECK_CELL_DOUBLES];
 static double s_cell_pushes[CHECK_CELL_DOUBLES];
+static double s_cell_roots[CHECK_CELL_DOUBLES];
 static Reddo2dGame s_game;
 static Reddo2dGame s_game_walls;
 static Reddo2dGame s_game_grown;
 static Reddo2dGame s_game_pushes;
+static Reddo2dGame s_game_roots;
 
 // The worlds of the check: the world of the hero, its twin, and another with other keys. Then the world of the walls,
-// the world of the grown grammar, and the world of the pushes
+// the world of the grown grammar, the world of the pushes, and the world of the root motion
 static Reddo2dWorld s_world;
 static Reddo2dWorld s_twin;
 static Reddo2dWorld s_other;
 static Reddo2dWorld s_walls;
 static Reddo2dWorld s_grown;
 static Reddo2dWorld s_pushes;
+static Reddo2dWorld s_roots;
 
 // the game of the hero
 static const char s_text[] = "game check\n"
@@ -91,10 +95,31 @@ static const char s_pushes_text[] = "game pushes\n"
                                     "instance stander 40 20\n"
                                     "instance ghost 60 20\n";
 
-// the sprites of the games, in the order of their names: a hero of 4 frames and a rock of 1, each 8 pixels across
-static const Reddo2dSprite s_sprites[2] = {
-    {"a.hero", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4)},
-    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4)},
+// The game of the root motion: a strider and a mirror walk by their root motion, one to each side. A slider plays the
+// same walk with no root motion, and it stays
+static const char s_roots_text[] = "game roots\n"
+                                   "atlas a a.atlas\n"
+                                   "object strider sprite_index a.walk root_motion true\n"
+                                   "object mirror sprite_index a.walk root_motion true image_xscale -1\n"
+                                   "object slider sprite_index a.walk\n"
+                                   "instance strider 100 20\n"
+                                   "instance mirror 100 20\n"
+                                   "instance slider 100 20\n";
+
+// the root of each frame of the walk and of the next frame: the planted foot goes back 3 pixels each frame
+static const embed_i32 s_walk_roots[4][2] = {{0, REDDO2D_FIXED(3)},
+                                             {REDDO2D_FIXED(3), REDDO2D_FIXED(6)},
+                                             {REDDO2D_FIXED(6), REDDO2D_FIXED(9)},
+                                             {REDDO2D_FIXED(9), REDDO2D_FIXED(12)}};
+
+// The sprites of the games, in the order of their names: a hero of 4 frames and a rock of 1, each 8 pixels across.
+// Last is a walk of 4 frames with its root motion
+static const Reddo2dSprite s_sprites[3] = {
+    {"a.hero", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4),
+     NULL},
+    {"a.rock", 1u, 0, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4), NULL},
+    {"a.walk", 4u, REDDO2D_FIXED(1) / 2, REDDO2D_FIXED(-4), REDDO2D_FIXED(-4), REDDO2D_FIXED(4), REDDO2D_FIXED(4),
+     s_walk_roots},
 };
 
 // a grid of 8 by 8 tiles of 16 pixels with a wall at column 3, by rows and by columns
@@ -306,6 +331,31 @@ static void pushes_checked(void)
     cli_check(s_pushes.x[ghost] == REDDO2D_FIXED(20), "an instance with no pushbox walks through the pushboxes");
 }
 
+static void roots_checked(void)
+{
+    cli_check(read_of(s_roots_text, &s_game_roots, s_cell_roots, sizeof(s_cell_roots)) == REDDO2D_READ,
+              "the game of the root motion reads");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_roots, .game = &s_game_roots,
+                         .sprites = s_sprites, .sprites_count = 3u, .room_width = 400u,
+                         .room_height = 80u) == REDDO2D_READ,
+              "the world of the root motion begins");
+    const unsigned int strider = row_of(&s_roots, "strider");
+    const unsigned int mirror = row_of(&s_roots, "mirror");
+    const unsigned int slider = row_of(&s_roots, "slider");
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_roots);
+    cli_check((s_roots.x[strider] == (REDDO2D_FIXED(101) + (REDDO2D_FIXED(1) / 2))) &&
+                  (s_roots.x[mirror] == (REDDO2D_FIXED(98) + (REDDO2D_FIXED(1) / 2))) &&
+                  (s_roots.x[slider] == REDDO2D_FIXED(100)),
+              "half a frame moves by half the root of the frame, and a scale of -1 moves the other way");
+    for (unsigned int step = 0u; step < 8u; step += 1u)
+    {
+        (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_roots);
+    }
+    cli_check((s_roots.x[strider] == (REDDO2D_FIXED(113) + (REDDO2D_FIXED(1) / 2))) &&
+                  (s_roots.image_index[strider] == (REDDO2D_FIXED(1) / 2)),
+              "a frame past the end of the loop adds the root of the whole loop");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -317,5 +367,6 @@ int program_main(int word_count, char **words)
     grown_checked();
     walls_checked();
     pushes_checked();
+    roots_checked();
     return cli_on_check();
 }

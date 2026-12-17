@@ -4,9 +4,9 @@
 // variable of an instance, at REDDO2D_INSTANCES rows, each number in 16.16.
 //
 // A step runs the systems in one order. The alarms come first, then the keys and the pads, and the step events. Then
-// come the motion, the pushes of the pushboxes and the walls. Then come the frames of the sprites, the collisions, the
-// tiles, and the events of the room and the view. Last, the step removes the instances that went, goes to the next
-// room where a rule names one, and moves the view.
+// come the motion and the frames of the sprites, with their root motion. Then come the pushes of the pushboxes, the
+// walls, the collisions, the tiles, and the events of the room and the view. Last, the step removes the instances that
+// went, goes to the next room where a rule names one, and moves the view.
 //
 // A room is a map of the game, in the order of its `map` lines. Its size and its solid tiles are those of the map.
 // Each object of its object layers whose type names an object comes as an instance. A move to another room ends
@@ -45,8 +45,10 @@ _Static_assert(REDDO2D_WORLD_DRAW_GUI == (REDDO2D_WORLD_KINDS - 1u), "the draw o
 #define REDDO2D_SOLID 4u
 
 // A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
-// frames that one step moves at an image speed of 1, in 16.16. Last, the box of its first frame from its origin, in
-// 16.16, without its right and bottom edges. The caller gives the sprites in the order of their names
+// frames that one step moves at an image speed of 1, in 16.16. Then the box of its first frame from its origin, in
+// 16.16, without its right and bottom edges. Last, the root motion: for each frame, the place across of its root and
+// of the root of the next frame, in 16.16. It is NULL where the sprite has none. The caller gives the sprites in the
+// order of their names
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -56,6 +58,7 @@ typedef struct
     embed_i32 top;
     embed_i32 right;
     embed_i32 bottom;
+    const embed_i32 (*root)[2];
 } Reddo2dSprite;
 
 // The first rule of a run of rules and the rule after its last, empty where both are the same

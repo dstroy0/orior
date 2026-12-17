@@ -33,6 +33,7 @@ static const char s_text[] = "\n"
                              "  index: 0\n"
                              "  pivot: 12, 31\n"
                              "  boundingbox: 4, 2, 16, 28\n"
+                             "  root: 0, 196608\n"
                              "idle\n"
                              "  bounds: 60, 0, 18, 28\n"
                              "  rotate: 90\n"
@@ -107,8 +108,9 @@ static void read_checked(void)
     const Reddo2dAtlasRegion *const walk = &s_regions[found("walk", 0)];
     cli_check((walk->page == 0u) && (walk->width == 20u) && (walk->offset_x == 2) && (walk->offset_y == 1) &&
                   (walk->original_width == 24u) && (walk->original_height == 32u) && (walk->has_pivot == 1u) &&
-                  (walk->pivot_x == 12) && (walk->pivot_y == 31) && (walk->has_box == 1u) && (walk->box[3] == 28),
-              "a region holds its bounds, its offsets, and the pivot and box of reddo2d");
+                  (walk->pivot_x == 12) && (walk->pivot_y == 31) && (walk->has_box == 1u) && (walk->box[3] == 28) &&
+                  (walk->has_root == 1u) && (walk->root[0] == 0) && (walk->root[1] == 196608),
+              "a region holds its bounds, its offsets, and the pivot, box and root of reddo2d");
     const Reddo2dAtlasRegion *const idle = &s_regions[found("idle", REDDO2D_ATLAS_NO_INDEX)];
     cli_check((idle->rotate == 90u) && (idle->index == REDDO2D_ATLAS_NO_INDEX) && (idle->original_width == 18u) &&
                   (idle->original_height == 28u),
