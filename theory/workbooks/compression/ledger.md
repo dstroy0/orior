@@ -1946,8 +1946,29 @@ The third experiment codes all 27 channels in each form. Each stream goes throug
 | pins of 4 or more and the samples left | 68,002,139 | 0 |
 | the least form of each channel | 65,048,333 | |
 
-The least form of each channel takes 71,169,768 bytes less than arto's crystals and 41,025,359 less than the store's blosc chunks. It takes 2,157,080 less than the best general coder on each channel whole. The crystal is the least on c13 and c21, the two with the fewest zeros. On 4 other dense channels a byte coder beats it, by 108,243 to 356,503 bytes. The order-1 entropy of the bitmap and values is 63,563,998 bytes, a floor for a coder with one byte of context. No coder of orior's reaches it yet.
+The least form of each channel takes 71,169,768 bytes less than arto's crystals and 41,025,359 less than the store's blosc chunks. It takes 2,157,080 less than the best general coder on each channel whole. The crystal is the least on c13 and c21, the two with the fewest zeros. On 4 other dense channels a byte coder beats it, by 108,243 to 356,503 bytes. The order-1 entropy of the bitmap and values is 63,563,998 bytes, a floor for a coder with one byte of context. The kcr coder has not yet coded the bitmap and values.
 
-Of these coders orior writes deflate alone at every level, through `deflate_zlib_encode`. Its zstd writer has libzstd's double-fast search alone, and orior has no xz. With deflate 9 alone, the least of the crystal, the channel whole and the bitmap and values takes 68,854,482 bytes. The bitmap and values are the least on 22 channels, and the crystal on 5. That is 37,219,210 bytes under the store's blosc chunks and 1,649,069 over the best general coder on each channel whole.
+The general coders are yardsticks alone. The crystal codes with kcr, and no general coder goes into it.
 
-Status: measured. A crystal that keeps the least of these forms is not in arto. The values left after the bitmap have no context coder of orior's own.
+Status: measured. A crystal that keeps the least of these forms is not in arto. The next run puts the bitmap and values through kcr's range coder.
+
+## HEAD against the 110 FITS files of 15 December (R3)
+
+The question was whether the crystal grew after 15 December. On that day the 110 FITS files took 591,988,949 bytes of crystal and construction set. HEAD (f0f907f3c) coded each file again on the Raspberry Pi 5. The run used the host build with no budget.
+
+| bytes | 15 December | HEAD |
+|---|---|---|
+| crystal and construction set | 591,988,949 | 573,291,134 |
+| `.ksg` files beside them | none | 66,978,880 |
+
+109 files fall, and none grows. idcompspec stays refused, and the other 109 come back byte for byte.
+
+| file | 15 December | HEAD | `.ksg` |
+|---|---|---|---|
+| JWST nrca1 uncal | 45,561,862 | 43,841,658 | 5,599,856 |
+| Keck LR.20051204.41155 | 4,920,842 | 4,759,374 | 607,088 |
+| SDSS cube | 4,190,161 | 3,872,993 | 503,312 |
+
+The larger numbers of 16 and 17 December came from the PC with `-M` set. Those runs coded each file in tiles, and so they are not whole crystals.
+
+The `.ksg` files are the growth. The seal's nodes left the crystal on 17 December, and the `.ksg` beside each file now holds the seal. A `.ksg` leaf ends at a line feed or at 1,024 bytes. On the JWST ramp the `.ksg` takes 5,599,856 bytes. The crystal and set fell 1,720,204 bytes. Status: measured; the size of the `.ksg` is open.
