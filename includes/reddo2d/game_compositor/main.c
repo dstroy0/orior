@@ -30,9 +30,14 @@ static void game_said(const char *text)
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = text, .length = length);
 }
 
-// The refusal `answer` said, at the file `path` and its line `line`, 0 for none. The answer is 1, the exit of a refusal
+// The refusal `answer` said, at the file `path` and its line `line`, 0 for none. A refusal of a `.game` file takes the
+// reason of a game. The answer is 1, the exit of a refusal
 static int game_refused(const char *path, unsigned int line, unsigned int answer)
 {
+    const char *const dot =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '.');
+    const unsigned int game =
+        ((dot != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = dot, .other = ".game", .cap = 6u)) ? 1u : 0u;
     char text[REDDO2D_MAP_PATH_BYTES + 256u];
     VerbaLinea said = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&said, path);
@@ -42,7 +47,7 @@ static int game_refused(const char *path, unsigned int line, unsigned int answer
         mmgr_line_decimal(&said, line, 1u);
     }
     mmgr_line_put(&said, ": ");
-    mmgr_line_put(&said, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer));
+    mmgr_line_put(&said, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer, .game = game));
     mmgr_line_ch(&said, '\n');
     (void)mmgr_line_finish(&said);
     game_said(text);

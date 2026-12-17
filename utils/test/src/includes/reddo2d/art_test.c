@@ -139,6 +139,14 @@ static void reasons_checked(void)
     cli_check(EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = 999u) ==
                   EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_UNKNOWN),
               "an answer past the table gives the reason of an unknown word");
+    const char *const game =
+        EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_NAME_UNKNOWN, .game = 1u);
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = game, .cap = 128u,
+                         .other = "a chain or a name names nothing, or an object comes before its parent") != 0,
+              "an answer of a game gives the reason of the answers table of a game");
+    cli_check(EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_MARKUP, .game = 1u) ==
+                  EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_MARKUP),
+              "an answer that the table of a game does not hold gives the reason of the first table");
 }
 
 int program_main(int word_count, char **words)

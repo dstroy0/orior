@@ -28,8 +28,36 @@ static const char *const s_reasons[] = {
 _Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_UNREAD + 1u),
                "each answer of reddo2d.h must have its reason");
 
+// The reason of each answer of the read of a game, as the answers table of game_format.md gives it. NULL is an answer
+// that the table does not hold, which takes its reason from the first table
+static const char *const s_game_reasons[] = {
+    "the file reads whole",
+    "the pool has no cell for the sort",
+    "the file passes 64 MiB",
+    "the file holds a 0 byte",
+    "a statement comes before `game`",
+    "a statement, a key, an event, a verb or a word has no meaning here",
+    "a statement, a key or a chain has too many or too few words",
+    "a word is not a number or a truth",
+    "a number is past its range",
+    "a line, a name or a chain passes its bound",
+    "a name comes twice",
+    "a chain or a name names nothing, or an object comes before its parent",
+    NULL,
+    NULL,
+    "the records of a table pass its bound",
+    NULL,
+    NULL,
+    "a file does not read",
+};
+
+_Static_assert((sizeof(s_game_reasons) / sizeof(s_game_reasons[0])) == (REDDO2D_UNREAD + 1u),
+               "each answer of reddo2d.h must have its place in the reasons of a game");
+
 const char *reddo2d_answer_reason(const Reddo2dAnswerCfg *args)
 {
     const unsigned int count = (unsigned int)(sizeof(s_reasons) / sizeof(s_reasons[0]));
-    return s_reasons[(args->answer < count) ? args->answer : REDDO2D_UNKNOWN];
+    const unsigned int answer = (args->answer < count) ? args->answer : REDDO2D_UNKNOWN;
+    const char *const game = (args->game != 0u) ? s_game_reasons[answer] : NULL;
+    return (game != NULL) ? game : s_reasons[answer];
 }

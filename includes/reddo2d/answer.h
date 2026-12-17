@@ -9,12 +9,14 @@
 
 typedef struct Reddo2dAnswerCfg Reddo2dAnswerCfg;
 
-// The reason of `answer` as a terminated text. An answer past the table gives the reason of REDDO2D_UNKNOWN
+// The reason of `answer` as a terminated text. An answer past the table gives the reason of REDDO2D_UNKNOWN. Where
+// `game` is 1, the reason is that of the answers table of game_format.md, where that table holds the answer
 const char *reddo2d_answer_reason(const Reddo2dAnswerCfg *args);
 
 struct Reddo2dAnswerCfg
 {
     unsigned int answer;
+    unsigned int game;
 };
 
 typedef struct
