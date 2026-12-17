@@ -4,7 +4,7 @@
 // opens under the same key. The notebook view shows over the editor while the tab with a model shows. A save puts the
 // model's text into the view first, and the view writes the file as it writes any file. Open As Text puts the model's
 // text into the view and closes the model
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "../../cli/src/notebooks/notebook_kernel.h"

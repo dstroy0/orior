@@ -6,10 +6,13 @@
 // libproc and the absolute time units are the system's, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../callback_cfg/callback_cfg.h"
 #include "../../../../ui/cli/src/text/json_tree.h"
-#include "../../../../ui/cli/src/text/text.h"
+#include "../../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__APPLE__)
 #include <libproc.h>

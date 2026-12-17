@@ -5,14 +5,14 @@
 // every step runs with. Also clangd given the build's database and its compilers, and Visual Studio's environment where
 // one is cl
 #include "../builds/compile_db.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // how many folders below the top a search for projects goes. Also the bytes that the call writes the projects found and
 // a server's options in

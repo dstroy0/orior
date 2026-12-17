@@ -5,7 +5,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 
 void gui_suggest_init(const GuiSuggestCfg *args)
 {

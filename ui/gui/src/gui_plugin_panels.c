@@ -8,7 +8,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/scripts/scripts.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 
 _Static_assert(GUI_PLUGIN_PANELS_CHOOSE + CLI_SCRIPTS_PANELS <= GUI_PLUGIN_PANELS_TAB,
                "the panels' choices come before the tabs");

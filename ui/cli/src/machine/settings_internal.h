@@ -3,7 +3,7 @@
 // settings_internal.h: what settings.c and settings_layers.c share
 #ifndef SETTINGS_INTERNAL_H
 #define SETTINGS_INTERNAL_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "settings.h"
 

@@ -11,7 +11,7 @@
 // middle of a long text is found once each, and empty and too long needles are found nowhere
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/text/sift.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

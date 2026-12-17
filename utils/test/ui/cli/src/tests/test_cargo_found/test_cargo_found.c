@@ -8,10 +8,10 @@
 //
 // test_cargo_tests.c: a tree's Rust tests: tests are found past strings, comments and lifetimes, a package's targets
 // and modules name each test, and the harness's report places each result and failure
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/cargo_report.h"
 #include "ui/cli/src/tests/cargo_tests_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

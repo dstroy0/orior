@@ -14,7 +14,7 @@
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/machine/settings_sync.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_test_here[] = "import unittest\n\n\nclass Here(unittest.TestCase):\n    def test_passes(self):\n"

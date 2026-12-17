@@ -15,7 +15,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "learn_internal.h"
 
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/text/text.h"
 
 int query_learn_step_read(const QueryLearnWordsCtx *args)
 {

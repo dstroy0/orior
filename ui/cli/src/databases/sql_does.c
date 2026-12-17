@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sql_does.c: what a statement does by its first word, and the query that counts the rows that an unbounded write
 // reaches. Also the object that a statement that shapes the schema names
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "sql.h"

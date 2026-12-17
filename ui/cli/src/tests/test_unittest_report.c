@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_unittest_report.c: unittest's report of its failures read, each with its last line and the line of its file its
 // traceback last names
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "test_runs_internal.h"
 
 typedef struct

@@ -6,9 +6,9 @@
 //
 // One replay is open at a time. A new adapter lets go of the replay before it, and ends the run that the replay
 // recorded.
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "recording_internal.h"
 
 // the bytes of a command's name and of why a request failed, and the max bytes of an answer's body

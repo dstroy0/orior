@@ -3,12 +3,12 @@
 // pool.c: the CLI's memory on the one pool of the platform (platform_pool.c). That is the pool opened and emptied for a
 // program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "job_ring.h"
 #include "rings.h"
 
 #include "cli_internal.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
 // it writes to can take a cell of the same cellblock

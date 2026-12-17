@@ -4,10 +4,10 @@
 // kept settings of the plugin of that id. The reader's plugin takes the place of one that comes with orior. The tree's
 // tables make the grammar whole, and the file stores it again only where the whole grammar changed. A language
 // `<id>:<name>` is the language of the plugin `<id>` for the folder `<name>`
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/highlight.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "plugins.h"
 
 // the max plugins with a stored grammar, and the bytes for a whole grammar

@@ -3,6 +3,7 @@
 // macos_folder_watch.c: the watch of a folder on macOS (../../folder_watch.h). The watch reads the folder every
 // CLI_FOLDER_WATCH_READ_MS and calls where the stamp of its files changed, and the wake of the watch carries the stop
 #include "../../folder_watch.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__APPLE__)
 

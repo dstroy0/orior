@@ -20,7 +20,7 @@
 // to its file; and the panel's menu, Split Terminal displayed on while a shell is beside the one displayed, opened
 // where it was asked for
 #include "embed_types.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/editor/view.h"

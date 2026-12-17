@@ -13,6 +13,10 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/compositor/compositor.h"
+#include "../../cli/src/preview/latex_faces.h"
+
+// The changes of the LaTeX preview's faces that the glyphs drew from last. The glyphs are those of the one window
+static unsigned int s_faces_changes;
 
 typedef struct
 {
@@ -69,10 +73,10 @@ EMBED_INLINE int preview_down(const PreviewCtx *args)
     return rect.y + (int)arith_round_f32(place);
 }
 
-// the palette's color of the role `role`, or its ink where the items are on pages
+// the palette's color of the role `role`, or its ink where the items are on pages or the role holds an ink
 EMBED_INLINE GuiColor preview_role_color(const PreviewCtx *args)
 {
-    if (args->pages->pages != 0u)
+    if ((args->pages->pages != 0u) || ((args->role & CLI_PREVIEW_ROLE_INK) != 0u))
     {
         const unsigned int ink = EMBED_CALL(cli_preview_item.ink, CliPreviewItemCfg, .role = args->role);
         return GUI_RGB((ink >> 16u) & 0xffu, (ink >> 8u) & 0xffu, ink & 0xffu);
@@ -182,6 +186,55 @@ EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
     g_platform_guard->buf_release(row, g_cli_preview_owner);
 }
 
+// The faces of the pages and the math face let go where the LaTeX preview's plugin chose other files. That is, other
+// files than those that the glyphs last drew from. The next run that takes one reads it again from the files now chosen
+EMBED_INLINE void preview_faces_followed(const PreviewCtx *args)
+{
+    const unsigned int changes = latex_faces_changes();
+    if (changes == s_faces_changes)
+    {
+        return;
+    }
+    s_faces_changes = changes;
+    for (unsigned int face = GUI_FACE_SERIF; face < GUI_FACES; face += 1u)
+    {
+        EMBED_CALL(gui_glyphs.face_free, GuiGlyphsCfg, .glyphs = args->preview->glyphs, .face = face);
+    }
+    EMBED_CALL(gui_glyphs.face_free, GuiGlyphsCfg, .glyphs = args->preview->glyphs, .face = GUI_FACE_MATH);
+}
+
+// The face of the pages `face` read, with each face that it falls back to. Each reads once, at the first run that takes
+// it. Bold italic falls back to the bold of its family, and each style to the regular. The serif falls back to the
+// sans of the pages, and the sans to the interface face of its style
+static void preview_page_faces_read(const PreviewCtx *args, unsigned int face)
+{
+    static const unsigned int s_heads[4] = {GUI_FACE_HEAD, GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD_ITALIC,
+                                            GUI_FACE_HEAD_BOLD_ITALIC};
+    const unsigned int first = GUI_FACE_SERIF + (((face - GUI_FACE_SERIF) / 4u) * 4u);
+    const unsigned int style = face - first;
+    GuiGlyphs *const glyphs = args->preview->glyphs;
+    int had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = face);
+    if (style == 3u)
+    {
+        had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = first + 1u) || had;
+    }
+    had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = first) || had;
+    if (had || (first == GUI_FACE_PAGE_CODE))
+    {
+        return;
+    }
+    if (first == GUI_FACE_SERIF)
+    {
+        preview_page_faces_read(args, GUI_FACE_PAGE_SANS + style);
+        return;
+    }
+    (void)EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = s_heads[style]);
+    if (style == 3u)
+    {
+        (void)EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD_BOLD);
+    }
+}
+
 // a run of text drawn in its face and size on its line, its strike through the line's middle and its underline under
 // the baseline
 EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
@@ -190,8 +243,15 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     const CliPreviewItem *const item = args->item;
     const int bold = (item->flags & CLI_PREVIEW_BOLD) != 0u;
     const int italic = (item->flags & CLI_PREVIEW_ITALIC) != 0u;
+    const unsigned int style = (bold ? 1u : 0u) + (italic ? 2u : 0u);
     unsigned int face = GUI_FACE_HEAD;
     const int math = item->face == CLI_PREVIEW_FACE_MATH;
+    // a text set on pages is a LaTeX text, which draws in the files that the LaTeX preview measures with
+    const int pages = args->pages->pages != 0u;
+    if (pages || math)
+    {
+        preview_faces_followed(args);
+    }
     if (math)
     {
         // the math face reads once, at the first run that takes it, and a run draws nothing without it
@@ -200,6 +260,14 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
             return;
         }
         face = GUI_FACE_MATH;
+    }
+    else if (pages || (item->face == CLI_PREVIEW_FACE_SERIF))
+    {
+        const unsigned int first = (item->face == CLI_PREVIEW_FACE_SERIF)  ? GUI_FACE_SERIF
+                                   : (item->face == CLI_PREVIEW_FACE_CODE) ? GUI_FACE_PAGE_CODE
+                                                                           : GUI_FACE_PAGE_SANS;
+        face = first + style;
+        preview_page_faces_read(args, face);
     }
     else if (item->face == CLI_PREVIEW_FACE_CODE)
     {

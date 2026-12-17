@@ -3,9 +3,9 @@
 // recording_answer.c: what the replay answers. That is the threads, the stack, a frame's names and their values, a name
 // looked up, and the exception raised at a step. Also a move and the stop it ends at. Last, orior's own two: a name's
 // history through the run, and a step gone to
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "recording_internal.h"
 
 // the max values of a frame's names reported at once

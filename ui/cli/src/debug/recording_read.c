@@ -3,8 +3,8 @@
 // recording_read.c: a recorded run, read from the recorder's lines. The code lays its steps, frames, files, threads and
 // raises in one movable cell that the replay owns, with the lines they came from. Also what the replay reads of it by
 // index. That is a step, a frame, a step by frame, a file, a thread, a raise, a name and a line record
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "recording_internal.h"

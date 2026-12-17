@@ -4,9 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/deploy/deploy_run.c
 #include "ui/cli/src/code/git.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The deployments that deploy.json gives, whether its read succeeds, and the places of the one the case runs. A place

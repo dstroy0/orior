@@ -6,7 +6,7 @@
 #include "embed_types.h"
 #include "schema_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the schema files of these names follow where they name none, by the SchemaStore's URL

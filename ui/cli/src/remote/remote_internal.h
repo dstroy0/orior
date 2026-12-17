@@ -4,7 +4,7 @@
 // and the calls that one file makes in the other
 #ifndef REMOTE_INTERNAL_H
 #define REMOTE_INTERNAL_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "remote.h"
 
 // The kinds of frame. A hello and an acknowledgment have no number. A body, a payload's piece and a payload's name have

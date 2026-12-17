@@ -11,8 +11,8 @@
 //
 // A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // whether `err_text`, what a failed write reported, tells that the system refuses it the rights
 int cli_raised_is_reject(const CliRaisedCfg *args)

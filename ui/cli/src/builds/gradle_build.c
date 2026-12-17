@@ -3,11 +3,11 @@
 // gradle_build.c: a Gradle build around a script. That is whether a word is a configuration that Gradle or the script
 // declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
 // `gradle` folder, at max CLI_GRADLE_CATALOGS of them
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/sort.h"
 #include "gradle_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
 {

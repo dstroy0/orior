@@ -9,8 +9,8 @@
 // A job, a tool, a language server, git and the terminal's shell all reach the machine's own that way. Outside a
 // sandbox nothing changes
 #include "host.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the programs that stay running inside the sandbox: the one that reaches the machine, and orior
 static const char *const s_inside[3] = {"flatpak-spawn", "orior", "imp"};

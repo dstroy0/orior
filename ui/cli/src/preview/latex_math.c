@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_math.c: a formula set as TeX sets math. The call reads the formula into a tree of nodes, then measures each
 // node by the rules of the TeXbook's Appendix G in its style. Those are the space between two atoms by their classes,
-// the scripts and the limits, the fraction and the radical, and the delimiters sized to what they hold. Last, it
+// the scripts and the limits, and the fraction and the radical. Then the delimiters sized to what they hold. Last, it
 // places each glyph and rule of the tree.
 //
 // The nodes are a static table at a bound. A formula that passes it keeps what it read up to there. The node at 0
 // holds nothing, and the call gives it where the table is full, and drops what goes into it
 #include "latex_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the bounds of the tables: the nodes of one formula, its arrays, and the columns of an array
 #define MATH_NODES 8192u
@@ -17,8 +17,8 @@
 #define MATH_COLUMNS 32u
 #define MATH_ROWS 256u
 
-// the kinds of node: a list, a glyph, a rule, a space, a fraction, a radical, a pair of delimiters about a list, an
-// accent, an array, a change of style, a line over or under a list, and a list set over or under another
+// the kinds of node: a list, a glyph, a rule, a space, a fraction, a radical, and a pair of delimiters about a list.
+// Then an accent, an array, a change of style, a line over or under a list, and a list set over or under another
 #define MATH_LIST 0u
 #define MATH_GLYPH 1u
 #define MATH_RULE 2u
@@ -36,9 +36,10 @@
 // the class of an inner atom, which a pair of delimiters makes, after the seven of latex_symbols.h
 #define MATH_INNER 7u
 
-// the flags of a node: limits over and under it, no limits, a delimiter sized with its pair, a large operator, a wide
-// accent, a stack over its base, a style that the node forces, a name the call does not know, and a node that takes
-// its room but draws nothing
+// the flags of a node: limits over and under it in display style, no limits, a delimiter sized with its pair, and a
+// large operator. Then a wide accent, a stack over its base, a style that the node forces, and a name the call does
+// not know. Then a node that takes its room but draws nothing. Then limits over and under it in every style, a symbol
+// that grows across to cover its base, and an accent under its base
 #define MATH_LIMITS 1u
 #define MATH_NOLIMITS 2u
 #define MATH_SCALED 4u
@@ -48,51 +49,49 @@
 #define MATH_FORCED 64u
 #define MATH_UNKNOWN 128u
 #define MATH_HIDDEN 256u
+#define MATH_ALWAYS 512u
+#define MATH_STRETCH 1024u
+#define MATH_UNDER 2048u
 
-// TeX's measures of math, in thousandths of the style's em: the axis, the x-height, the shifts of a numerator and a
-// denominator in display and in text style, the shifts of the scripts, the drops of the scripts of a box, the space
-// after a script, the space of a null delimiter, and the limits' gaps
-#define MATH_AXIS 250
-#define MATH_X_HEIGHT 430
-#define MATH_NUM_DISPLAY 677
-#define MATH_NUM_TEXT 394
-#define MATH_NUM_ATOP 444
-#define MATH_DENOM_DISPLAY 686
-#define MATH_DENOM_TEXT 345
-#define MATH_SUP_DISPLAY 413
-#define MATH_SUP_TEXT 363
-#define MATH_SUB_ALONE 150
-#define MATH_SUB_BOTH 247
-#define MATH_SUP_DROP 386
-#define MATH_SUB_DROP 50
-#define MATH_SCRIPT_SPACE 50
+// The measures of math come from the MATH table of the math face (latex_metrics.h), in its units. LaTeX keeps three
+// of TeX's own. The first is the space of a null delimiter, in thousandths of the style's em. The others are the
+// factor and the shortfall that TeX sizes a delimiter by
 #define MATH_NULL_DELIMITER 120
-#define MATH_LIMIT_GAP_ABOVE 111
-#define MATH_LIMIT_GAP_BELOW 167
-#define MATH_LIMIT_RISE 200
-#define MATH_LIMIT_FALL 600
-// a large operator's scale in display style, in thousandths, for a sum and for an integral
-#define MATH_LARGE_DISPLAY 1400
-#define MATH_INTEGRAL_DISPLAY 1600
-// the delimiters' factor and shortfall, as TeX sizes a delimiter to what it holds
 #define MATH_DELIMITER_FACTOR 901
 #define MATH_DELIMITER_SHORT 500
-// a row of an array: its strut above and below the baseline, the gap between two columns, between two pairs, and the
-// added gap between two rows of an alignment
+// A fraction's value is the thickness of its rule in thousandths of a pixel, 0 where it has none. MATH_RULE_FACE
+// gives it the face's thickness
+#define MATH_RULE_FACE (-1)
+// The size of the delimiters of a fraction in text style and in display style, in thousandths of the style's em. They
+// are TeX's \delim2 and \delim1 of the ten point face
+#define MATH_FRACTION_DELIMITER 1010
+#define MATH_FRACTION_DELIMITER_DISPLAY 2390
+// how a symbol grows: to its first size that covers the need, else of its pieces. Or to its first size that covers the
+// need, else its largest. Or to its largest size within the need, at least its own
+#define MATH_GROW_COVER 0u
+#define MATH_GROW_SIZES 1u
+#define MATH_GROW_WITHIN 2u
+// the most pieces that one built symbol takes
+#define MATH_PIECES 64u
+// a row of an array: its strut above and below the baseline, and the gap between two columns and between two pairs.
+// Then the added gap between two rows of an alignment
 #define MATH_STRUT_HEIGHT 840
 #define MATH_STRUT_DEPTH 360
 #define MATH_COLUMN_GAP 1000
 #define MATH_PAIR_GAP 2000
 #define MATH_JOT 300
 
-// One node: its kind, its glyph's character, its class, its flags, its glyph's em in pixels and its style. Then its
-// children, the first and the last, and the next of its siblings. Then the two parts that its kind names, and its
-// scripts. Then the characters of its delimiters, 0 for none, and a value its kind reads. Then its box, its place in
-// its parent, and the shift of its own content inside its box. Places are in thousandths of a pixel
+// One node: its kind, its glyph's character, and the character that draws it. That is a size of the glyph that grew,
+// 0 for the glyph's own, or LATEX_NONE where its pieces are its children. Then its class, its flags, its glyph's em in
+// pixels and its style. Then its children, the first and the last, and the next of its siblings. Then the two parts
+// that its kind names, and its scripts. Then the characters of its delimiters, 0 for none, and a value its kind
+// reads. Then its box, its place in its parent, and the shift of its own content inside its box. Places are in
+// thousandths of a pixel
 typedef struct
 {
     unsigned int kind;
     unsigned int code;
+    unsigned int drawn;
     unsigned int kind_class;
     unsigned int flags;
     unsigned int size;
@@ -116,7 +115,7 @@ typedef struct
     int oy;
 } MathNode;
 
-// One array: its rows and columns, the alignment of each column, the style of its cells, and the gap between its
+// One array: its rows and columns, the alignment of each column, and the style of its cells. Then the gap between its
 // columns and between its pairs of columns. Also whether its first row's baseline is the array's
 typedef struct
 {
@@ -171,6 +170,11 @@ static const unsigned char s_spacing[8][8] = {{0u, 1u, 6u, 7u, 0u, 0u, 0u, 5u}, 
 #define MATH_DO_COLOR 27u
 #define MATH_DO_SPACED 28u
 #define MATH_DO_COLON 29u
+#define MATH_DO_CLASS 30u
+#define MATH_DO_MOD 31u
+#define MATH_DO_XARROW 32u
+#define MATH_DO_INFIX 33u
+#define MATH_DO_GENFRAC 34u
 
 // One command of math: its name, its handler, and a value the handler reads, and a class
 typedef struct
@@ -193,11 +197,15 @@ static const MathCommand s_commands[] = {
     {"Bigr", MATH_DO_BIG, 1800, CLI_LATEX_CLOSE},
     {"Pr", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
     {"Vert", MATH_DO_GLYPH, 0x2016, CLI_LATEX_ORD},
+    {"above", MATH_DO_INFIX, 1, 0u},
+    {"abovewithdelims", MATH_DO_INFIX, 1, 1u},
     {"acute", MATH_DO_ACCENT, 0xB4, 0u},
     {"arccos", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"arcsin", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"arctan", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"arg", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"atop", MATH_DO_INFIX, 0, 0u},
+    {"atopwithdelims", MATH_DO_INFIX, 0, 1u},
     {"bar", MATH_DO_ACCENT, 0xAF, 0u},
     {"begin", MATH_DO_BEGIN, 0, 0u},
     {"big", MATH_DO_BIG, 1200, CLI_LATEX_ORD},
@@ -210,10 +218,14 @@ static const MathCommand s_commands[] = {
     {"bigr", MATH_DO_BIG, 1200, CLI_LATEX_CLOSE},
     {"binom", MATH_DO_BINOM, -1, 0u},
     {"bm", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"bmod", MATH_DO_MOD, 0, CLI_LATEX_BIN},
     {"boldsymbol", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"brace", MATH_DO_INFIX, 0, 4u},
+    {"brack", MATH_DO_INFIX, 0, 3u},
     {"breve", MATH_DO_ACCENT, 0x2D8, 0u},
     {"cfrac", MATH_DO_FRAC, LATEX_DISPLAY, 0u},
     {"check", MATH_DO_ACCENT, 0x2C7, 0u},
+    {"choose", MATH_DO_INFIX, 0, 2u},
     {"colon", MATH_DO_COLON, ':', CLI_LATEX_ORD},
     {"color", MATH_DO_SKIP, 0, 0u},
     {"cos", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
@@ -235,6 +247,7 @@ static const MathCommand s_commands[] = {
     {"exp", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"frac", MATH_DO_FRAC, -1, 0u},
     {"gcd", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"genfrac", MATH_DO_GENFRAC, 0, 0u},
     {"grave", MATH_DO_ACCENT, 0x2CB, 0u},
     {"hat", MATH_DO_ACCENT, 0x2C6, 0u},
     {"hbox", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
@@ -252,17 +265,24 @@ static const MathCommand s_commands[] = {
     {"lg", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"lim", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
     {"liminf", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
-    {"limits", MATH_DO_LIMITS, MATH_LIMITS, 0u},
+    {"limits", MATH_DO_LIMITS, MATH_ALWAYS, 0u},
     {"limsup", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
     {"ln", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"log", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
     {"lvert", MATH_DO_GLYPH, '|', CLI_LATEX_OPEN},
     {"mathbb", MATH_DO_ALPHABET, LATEX_DOUBLE_STRUCK, 0u},
     {"mathbf", MATH_DO_ALPHABET, LATEX_BOLD, 0u},
+    {"mathbin", MATH_DO_CLASS, 0, CLI_LATEX_BIN},
     {"mathcal", MATH_DO_ALPHABET, LATEX_SCRIPT_LETTERS, 0u},
+    {"mathclose", MATH_DO_CLASS, 0, CLI_LATEX_CLOSE},
     {"mathfrak", MATH_DO_ALPHABET, LATEX_FRAKTUR, 0u},
     {"mathit", MATH_DO_ALPHABET, LATEX_ITALIC, 0u},
     {"mathnormal", MATH_DO_ALPHABET, LATEX_MATH_DEFAULT, 0u},
+    {"mathop", MATH_DO_CLASS, 0, CLI_LATEX_OP},
+    {"mathopen", MATH_DO_CLASS, 0, CLI_LATEX_OPEN},
+    {"mathord", MATH_DO_CLASS, 0, CLI_LATEX_ORD},
+    {"mathpunct", MATH_DO_CLASS, 0, CLI_LATEX_PUNCT},
+    {"mathrel", MATH_DO_CLASS, 0, CLI_LATEX_REL},
     {"mathrm", MATH_DO_ALPHABET, LATEX_UPRIGHT, 0u},
     {"mathscr", MATH_DO_ALPHABET, LATEX_SCRIPT_LETTERS, 0u},
     {"mathsf", MATH_DO_ALPHABET, LATEX_SANS, 0u},
@@ -278,11 +298,17 @@ static const MathCommand s_commands[] = {
     {"not", MATH_DO_NOT, 0, 0u},
     {"notag", MATH_DO_NOTHING, 0, 0u},
     {"operatorname", MATH_DO_OPERATOR, 0, CLI_LATEX_OP},
-    {"overbrace", MATH_DO_OVERLINE, 0, 0u},
+    {"over", MATH_DO_INFIX, MATH_RULE_FACE, 0u},
+    {"overbrace", MATH_DO_OVERLINE, 0x23DE, 0u},
+    {"overleftarrow", MATH_DO_ACCENT, 0x2190, 2u},
+    {"overleftrightarrow", MATH_DO_ACCENT, 0x2194, 2u},
     {"overline", MATH_DO_OVERLINE, 0, 0u},
+    {"overrightarrow", MATH_DO_ACCENT, 0x2192, 2u},
     {"overset", MATH_DO_STACK, MATH_OVER, CLI_LATEX_ORD},
+    {"overwithdelims", MATH_DO_INFIX, MATH_RULE_FACE, 1u},
     {"phantom", MATH_DO_PHANTOM, 0, 0u},
     {"pmb", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"pmod", MATH_DO_MOD, 1, CLI_LATEX_ORD},
     {"qquad", MATH_DO_SPACE, 36000, 0u},
     {"quad", MATH_DO_SPACE, 18000, 0u},
     {"rVert", MATH_DO_GLYPH, 0x2016, CLI_LATEX_CLOSE},
@@ -316,17 +342,28 @@ static const MathCommand s_commands[] = {
     {"thickspace", MATH_DO_SPACE, 5000, 0u},
     {"thinspace", MATH_DO_SPACE, 3000, 0u},
     {"tilde", MATH_DO_ACCENT, 0x2DC, 0u},
-    {"underbrace", MATH_DO_UNDERLINE, 0, 0u},
+    {"underbrace", MATH_DO_UNDERLINE, 0x23DF, 0u},
+    {"underleftarrow", MATH_DO_ACCENT, 0x2190, 3u},
+    {"underleftrightarrow", MATH_DO_ACCENT, 0x2194, 3u},
     {"underline", MATH_DO_UNDERLINE, 0, 0u},
+    {"underrightarrow", MATH_DO_ACCENT, 0x2192, 3u},
     {"underset", MATH_DO_STACK, 0, CLI_LATEX_ORD},
     {"vec", MATH_DO_ACCENT, 0x20D7, 0u},
     {"vert", MATH_DO_GLYPH, '|', CLI_LATEX_ORD},
     {"vphantom", MATH_DO_PHANTOM, 0, 0u},
     {"widehat", MATH_DO_ACCENT, 0x2C6, 1u},
     {"widetilde", MATH_DO_ACCENT, 0x2DC, 1u},
+    {"xLeftarrow", MATH_DO_XARROW, 0x21D0, CLI_LATEX_REL},
+    {"xLeftrightarrow", MATH_DO_XARROW, 0x21D4, CLI_LATEX_REL},
+    {"xRightarrow", MATH_DO_XARROW, 0x21D2, CLI_LATEX_REL},
+    {"xleftarrow", MATH_DO_XARROW, 0x2190, CLI_LATEX_REL},
+    {"xleftrightarrow", MATH_DO_XARROW, 0x2194, CLI_LATEX_REL},
+    {"xrightarrow", MATH_DO_XARROW, 0x2192, CLI_LATEX_REL},
 };
 #define MATH_COMMANDS (sizeof(s_commands) / sizeof(s_commands[0]))
 
+// The arguments of the calls of this file. Where a call reads `cramped`, 1 sets its node in the cramped form of its
+// style. TeX sets a denominator, a subscript, a radicand and the base of an accent in that form
 typedef struct
 {
     unsigned int from;
@@ -336,6 +373,7 @@ typedef struct
     unsigned int list;
     unsigned int node;
     unsigned int style;
+    unsigned int cramped;
     unsigned int size;
     int x;
     int y;
@@ -567,8 +605,8 @@ unsigned int latex_rows(unsigned int from, unsigned int to, unsigned int (*range
 
 static unsigned int math_list(const MathCtx *args);
 
-// the argument from `from`, a group or one token, read as a list in `alphabet`: the list into `node`'s place of
-// `*list_out`, and the place past the argument
+// the argument from `from`, a group or one token, read as a list in `alphabet`. The list goes into `node`'s place of
+// `*list_out`. Gives the place past the argument
 static unsigned int math_argument(const MathCtx *args, unsigned int *list_out)
 {
     const char *const text = g_cli_latex.text;
@@ -1000,7 +1038,7 @@ static unsigned int math_command_read(const MathCtx *args)
         unsigned int code = latex_symbol(text + name, length, &kind);
         if (code == 0u)
         {
-            // a name the call does not know shows as it is written, marked
+            // a name that the call does not know shows as its text, with a mark
             const unsigned int shown = math_text(
                 &(MathCtx){.from = args->from, .to = name_end, .alphabet = LATEX_UPRIGHT, .depth = args->depth});
             s_nodes[shown].flags |= MATH_UNKNOWN;
@@ -1036,7 +1074,7 @@ static unsigned int math_command_read(const MathCtx *args)
                            &second);
         s_nodes[node].part_a = first;
         s_nodes[node].part_b = second;
-        s_nodes[node].value = (command->handler == MATH_DO_FRAC) ? 1 : 0;
+        s_nodes[node].value = (command->handler == MATH_DO_FRAC) ? MATH_RULE_FACE : 0;
         if (command->handler == MATH_DO_BINOM)
         {
             s_nodes[node].left = '(';
@@ -1049,6 +1087,104 @@ static unsigned int math_command_read(const MathCtx *args)
             s_nodes[node].style = (unsigned int)command->value;
         }
         s_nodes[node].kind_class = (command->handler == MATH_DO_BINOM) ? MATH_INNER : CLI_LATEX_ORD;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_INFIX: {
+        // TeX's generalized fraction. The list read so far is its numerator, and the rest of the group is its
+        // denominator. Its value gives its rule: none, the face's, or 1 for a length that follows. Its class gives its
+        // delimiters: none, two that follow, or the pair of \choose, \brack or \brace
+        static const unsigned int s_pairs[5][2] = {{0u, 0u}, {0u, 0u}, {'(', ')'}, {'[', ']'}, {'{', '}'}};
+        unsigned int left = s_pairs[command->kind_class % 5u][0];
+        unsigned int right = s_pairs[command->kind_class % 5u][1];
+        if (command->kind_class == 1u)
+        {
+            at = math_delimiter(&reading, &left);
+            at = math_delimiter(
+                &(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth}, &right);
+        }
+        int rule = command->value;
+        if (rule == 1)
+        {
+            // a length is a number, then a unit of two letters or a named length
+            const unsigned int start = latex_blank_end(at, args->to);
+            const unsigned int digits =
+                (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+                                         .at = start, .size = args->to, .set = "+-0123456789.,");
+            const unsigned int unit = latex_blank_end(digits, args->to);
+            const unsigned int unit_end = ((unit < args->to) && (text[unit] == '\\'))
+                                              ? latex_name_end(unit + 1u, args->to)
+                                              : (((unit + 2u) <= args->to) ? unit + 2u : args->to);
+            rule = latex_length_read(start, unit_end);
+            rule = (rule > 0) ? rule : 0;
+            at = unit_end;
+        }
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FRAC);
+        const unsigned int numerator = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+        if ((node == 0u) || (numerator == 0u))
+        {
+            return args->to;
+        }
+        s_nodes[numerator].first = s_nodes[list].first;
+        s_nodes[numerator].last = s_nodes[list].last;
+        s_nodes[list].first = LATEX_NONE;
+        s_nodes[list].last = LATEX_NONE;
+        s_nodes[node].part_a = numerator;
+        s_nodes[node].part_b =
+            math_list(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth + 1u});
+        s_nodes[node].value = rule;
+        s_nodes[node].left = left;
+        s_nodes[node].right = right;
+        s_nodes[node].kind_class = ((left != 0u) || (right != 0u)) ? MATH_INNER : CLI_LATEX_ORD;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return args->to;
+    }
+    case MATH_DO_GENFRAC: {
+        // amsmath's \genfrac: its two delimiters, its rule's thickness, its style, then its two parts. An empty
+        // thickness takes the face's, and an empty style keeps the style of the place
+        unsigned int groups[4][2] = {{0u, 0u}, {0u, 0u}, {0u, 0u}, {0u, 0u}};
+        for (unsigned int group = 0u; group < 4u; group += 1u)
+        {
+            const unsigned int open = latex_blank_end(at, args->to);
+            if ((open >= args->to) || (text[open] != '{'))
+            {
+                break;
+            }
+            const unsigned int close = latex_group_end(open, args->to);
+            groups[group][0] = latex_blank_end(open + 1u, close);
+            groups[group][1] = close;
+            at = (close < args->to) ? close + 1u : args->to;
+        }
+        unsigned int left = 0u;
+        unsigned int right = 0u;
+        (void)math_delimiter(&(MathCtx){.from = groups[0][0], .to = groups[0][1]}, &left);
+        (void)math_delimiter(&(MathCtx){.from = groups[1][0], .to = groups[1][1]}, &right);
+        int rule = MATH_RULE_FACE;
+        if (groups[2][0] < groups[2][1])
+        {
+            rule = latex_length_read(groups[2][0], groups[2][1]);
+            rule = (rule > 0) ? rule : 0;
+        }
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FRAC);
+        if (groups[3][0] < groups[3][1])
+        {
+            unsigned long long end = groups[3][0];
+            const unsigned long long style = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+                                                        .at = groups[3][0], .size = groups[3][1], .end = &end);
+            s_nodes[node].flags |= MATH_FORCED;
+            // a style is one of four
+            s_nodes[node].style = (style <= LATEX_SCRIPTSCRIPT) ? (unsigned int)style : LATEX_SCRIPTSCRIPT;
+        }
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &second);
+        s_nodes[node].part_a = first;
+        s_nodes[node].part_b = second;
+        s_nodes[node].value = rule;
+        s_nodes[node].left = left;
+        s_nodes[node].right = right;
+        s_nodes[node].kind_class = ((left != 0u) || (right != 0u)) ? MATH_INNER : CLI_LATEX_ORD;
         EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
         return at;
     }
@@ -1168,9 +1304,11 @@ static unsigned int math_command_read(const MathCtx *args)
         const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_ACCENT);
         at = math_argument(&reading, &first);
         s_nodes[node].part_a = first;
-        // an accent's character is a code point
+        // An accent's character is a code point. The class of its command is 1 for a wide accent. It is 2 for an
+        // arrow that grows across over its base, and 3 for one under its base
         s_nodes[node].code = (unsigned int)command->value;
-        s_nodes[node].flags |= (command->kind_class != 0u) ? MATH_WIDE : 0u;
+        static const unsigned int s_accent_flags[4] = {0u, MATH_WIDE, MATH_STRETCH, MATH_STRETCH | MATH_UNDER};
+        s_nodes[node].flags |= s_accent_flags[command->kind_class & 3u];
         EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
         return at;
     }
@@ -1180,6 +1318,29 @@ static unsigned int math_command_read(const MathCtx *args)
             math_node, MathCtx, .node = (command->handler == MATH_DO_OVERLINE) ? MATH_OVERLINE : MATH_UNDERLINE);
         at = math_argument(&reading, &first);
         s_nodes[node].part_a = first;
+        // A brace over or under its base is a large operator. Its scripts go over or under it in every style, as
+        // \overbrace and \underbrace set them
+        if (command->value != 0)
+        {
+            // a brace's character is a code point
+            s_nodes[node].code = (unsigned int)command->value;
+            s_nodes[node].kind_class = CLI_LATEX_OP;
+            s_nodes[node].flags |= MATH_ALWAYS;
+        }
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_XARROW: {
+        // An arrow of amsmath that grows across to hold its text over it and its optional text under it. It is a
+        // relation, and its texts go over and under it in every style
+        at = math_option(&reading, &second);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        const unsigned int node =
+            EMBED_CALL(math_glyph, MathCtx, .code = (unsigned int)command->value, .kind_class = command->kind_class);
+        s_nodes[node].flags |= MATH_STRETCH | MATH_ALWAYS;
+        s_nodes[node].sup = ((first != LATEX_NONE) && (s_nodes[first].first != LATEX_NONE)) ? first : LATEX_NONE;
+        s_nodes[node].sub = ((second != LATEX_NONE) && (s_nodes[second].first != LATEX_NONE)) ? second : LATEX_NONE;
         EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
         return at;
     }
@@ -1224,7 +1385,7 @@ static unsigned int math_command_read(const MathCtx *args)
         if (s_nodes[list].last != LATEX_NONE)
         {
             MathNode *const last = &s_nodes[s_nodes[list].last];
-            last->flags = (last->flags & ~(MATH_LIMITS | MATH_NOLIMITS)) | (unsigned int)command->value;
+            last->flags = (last->flags & ~(MATH_LIMITS | MATH_NOLIMITS | MATH_ALWAYS)) | (unsigned int)command->value;
         }
         return name_end;
     case MATH_DO_STYLE: {
@@ -1255,6 +1416,37 @@ static unsigned int math_command_read(const MathCtx *args)
         at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
                            &first);
         EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    }
+    case MATH_DO_CLASS:
+        // \mathbin, \mathrel and the others set their argument as one atom of their class
+        at = math_argument(&reading, &first);
+        s_nodes[first].kind_class = command->kind_class;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    case MATH_DO_MOD: {
+        // The word mod is the name less its first letter. The command \bmod sets it as a binary operator. The command
+        // \pmod sets a quad, then the word and its argument in parentheses
+        const unsigned int word = math_operator(&(MathCtx){.from = name + 1u, .to = name_end, .depth = args->depth});
+        if (command->value == 0)
+        {
+            s_nodes[word].kind_class = CLI_LATEX_BIN;
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = word);
+            return name_end;
+        }
+        at = math_argument(&reading, &first);
+        const unsigned int quad = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[quad].value = 18000;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = quad);
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = '(', .kind_class = CLI_LATEX_OPEN));
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = word);
+        const unsigned int gap = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[gap].value = 6000;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = gap);
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = ')', .kind_class = CLI_LATEX_CLOSE));
         return at;
     }
     case MATH_DO_PHANTOM:
@@ -1455,15 +1647,42 @@ static unsigned int math_list(const MathCtx *args)
     return list;
 }
 
-// the em of `style` in pixels for a body of `size`: the body's in display and text style, seven tenths of it in
-// script style and half of it in scriptscript style
+// LaTeX's math sizes, as \DeclareMathSizes gives them for the sizes of the classes, in tenths of a point. A row holds a
+// text size, then its script size and its scriptscript size. The rows go in the order of their text sizes
+static const unsigned int s_math_sizes[12][3] = {
+    {50u, 50u, 50u},  {60u, 50u, 50u},  {70u, 50u, 50u},   {80u, 60u, 50u},    {90u, 60u, 50u},    {100u, 70u, 50u},
+    {110u, 80u, 60u}, {120u, 80u, 60u}, {144u, 100u, 70u}, {173u, 120u, 100u}, {207u, 144u, 120u}, {249u, 207u, 144u}};
+
+// The em of `style` in pixels for a body of `size`. It is the body's in display and text style. Under unicode-math the
+// math face gives the script sizes of the size that it declared. Else LaTeX's table gives them. A size that the table
+// does not hold takes seven tenths of it and half of it, as \defaultscriptratio and \defaultscriptscriptratio give them
 EMBED_INLINE unsigned int math_size(const MathCtx *args)
 {
     if (args->style <= LATEX_TEXT)
     {
         return args->size;
     }
-    const unsigned int scaled = (args->style == LATEX_SCRIPT) ? (args->size * 7u + 5u) / 10u : (args->size + 1u) / 2u;
+    const int script = args->style == LATEX_SCRIPT;
+    if ((g_cli_latex.math_face_size != 0u) && (args->size == g_cli_latex.math_face_size))
+    {
+        const unsigned int percent =
+            (unsigned int)(script ? CLI_LATEX_SCRIPT_PERCENT_SCALE_DOWN : CLI_LATEX_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN);
+        const unsigned int scaled = ((args->size * percent) + 50u) / 100u;
+        return (scaled > 0u) ? scaled : 1u;
+    }
+    unsigned int low = 0u;
+    unsigned int high = 12u;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (s_math_sizes[middle][0] == args->size)
+        {
+            return s_math_sizes[middle][script ? 1u : 2u];
+        }
+        low = (s_math_sizes[middle][0] < args->size) ? middle + 1u : low;
+        high = (s_math_sizes[middle][0] > args->size) ? middle : high;
+    }
+    const unsigned int scaled = script ? (args->size * 7u + 5u) / 10u : (args->size + 1u) / 2u;
     return (scaled > 0u) ? scaled : 1u;
 }
 
@@ -1487,42 +1706,300 @@ EMBED_INLINE unsigned int math_fraction_style(const MathCtx *args)
 
 static void math_measure(const MathCtx *args);
 
-// the glyph node `node` sized: its em, its advance, and its ink above and below its baseline. A large operator grows in
-// display style and centers on the axis. A delimiter sized with its pair takes the size of `value` thousandths of an
-// em
+// The kerns of the character `code`, NULL where it has none. A search by halves finds them
+static const CliLatexKern *math_kern_row(unsigned int code)
+{
+    unsigned int low = 0u;
+    unsigned int high = CLI_LATEX_KERNS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const unsigned int found = g_cli_latex_kerns[middle].code;
+        if (found == code)
+        {
+            return &g_cli_latex_kerns[middle];
+        }
+        if (found < code)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+// The construction of the character `code` that grows up where `vertical` is 1, and across where it is 0. NULL where
+// it has none. A search by halves finds it
+static const CliLatexConstruction *math_construction(unsigned int code, unsigned int vertical)
+{
+    unsigned int low = 0u;
+    unsigned int high = CLI_LATEX_CONSTRUCTIONS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const unsigned int found = g_cli_latex_constructions[middle].code;
+        if (found == code)
+        {
+            const CliLatexConstruction *const row = &g_cli_latex_constructions[middle];
+            return (row->vertical == vertical) ? row : NULL;
+        }
+        if (found < code)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+// The kern of the character `code` at its corner `corner`, at an em of `size` pixels. A script's edge `height`
+// thousandths of a pixel above the glyph's baseline takes the kern of its band. A character with no kerns takes 0
+static int math_kern(unsigned int code, unsigned int corner, int height, unsigned int size)
+{
+    const CliLatexKern *const row = math_kern_row(code);
+    if (row == NULL)
+    {
+        return 0;
+    }
+    const int *const heights = row->height[corner];
+    const unsigned int band = (height < heights[0] * (int)size) ? 0u : ((height < heights[1] * (int)size) ? 1u : 2u);
+    return row->kern[corner][band] * (int)size;
+}
+
+// the character that draws the glyph node `node`: the size that it grew to, its own, or 0 where its pieces draw it
+static unsigned int math_drawn(const MathNode *node)
+{
+    if (node->drawn == LATEX_NONE)
+    {
+        return 0u;
+    }
+    return (node->drawn != 0u) ? node->drawn : node->code;
+}
+
+// the italic correction of the glyph node `node` in thousandths of a pixel, 0 where its pieces draw it
+static int math_italic(const MathNode *node)
+{
+    const CliLatexMetric *const metric = latex_metric(math_drawn(node));
+    return (metric != NULL) ? metric->italic * (int)node->size : 0;
+}
+
+// The glyph of the script `node` where the script is one glyph and no more, at its em in `size_out`. 0 where it is
+// not
+static unsigned int math_script_glyph(const MathNode *node, unsigned int *size_out)
+{
+    const MathNode *one = node;
+    if ((node->kind == MATH_LIST) && (node->first != LATEX_NONE) && (s_nodes[node->first].next == LATEX_NONE))
+    {
+        one = &s_nodes[node->first];
+    }
+    if ((one->kind != MATH_GLYPH) || (one->sub != LATEX_NONE) || (one->sup != LATEX_NONE))
+    {
+        return 0u;
+    }
+    *size_out = one->size;
+    return math_drawn(one);
+}
+
+// The height of a delimiter that covers `half` thousandths of a pixel above and below the axis. Its em is `size`
+// pixels. TeX's \delimiterfactor and \delimitershortfall ask it
+static int math_delimiter_need(int half, unsigned int size)
+{
+    const int by_factor = (int)(((long long)2 * half * MATH_DELIMITER_FACTOR) / 1000LL);
+    const int by_short = (2 * half) - EMBED_CALL(math_em, MathCtx, .x = MATH_DELIMITER_SHORT, .size = size);
+    return (by_factor > by_short) ? by_factor : by_short;
+}
+
+// The glyph node `node` built of the pieces of `row` to cover `need` thousandths of a pixel, at an em of `size`
+// pixels. Each extender repeats as few times as the need asks. Two pieces overlap by the same length: at least the
+// face's least overlap, and at most the shorter of the two connectors. The pieces go from 0 up, or from 0 across, as
+// the node's children
+static void math_assembled(unsigned int node_at, const CliLatexConstruction *row, unsigned int size, int need,
+                           unsigned int vertical)
+{
+    const CliLatexPart *const parts = &g_cli_latex_parts[row->part];
+    const int least = CLI_LATEX_MIN_CONNECTOR_OVERLAP * (int)size;
+    long long fixed_length = 0LL;
+    long long extender_length = 0LL;
+    unsigned int fixed = 0u;
+    unsigned int extenders = 0u;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const long long full = (long long)parts[at].full * (long long)size;
+        fixed_length += (parts[at].extender != 0u) ? 0LL : full;
+        extender_length += (parts[at].extender != 0u) ? full : 0LL;
+        fixed += (parts[at].extender != 0u) ? 0u : 1u;
+        extenders += (parts[at].extender != 0u) ? 1u : 0u;
+    }
+    // the fewest repeats of each extender whose pieces at the least overlap cover the need
+    unsigned int repeats = (fixed == 0u) ? 1u : 0u;
+    while ((extenders != 0u) && (fixed + (extenders * (repeats + 1u)) <= MATH_PIECES))
+    {
+        const unsigned int count = fixed + (extenders * repeats);
+        const long long length =
+            fixed_length + (extender_length * repeats) - ((long long)least * (long long)(count - 1u));
+        if (length >= need)
+        {
+            break;
+        }
+        repeats += 1u;
+    }
+    const unsigned int count = fixed + (extenders * repeats);
+    // the most that a joint overlaps is the shortest connector at any joint
+    long long most = 0x7fffffffLL;
+    int last_end = -1;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const unsigned int times = (parts[at].extender != 0u) ? repeats : 1u;
+        for (unsigned int time = 0u; time < times; time += 1u)
+        {
+            if (last_end >= 0)
+            {
+                const int joint = (last_end < parts[at].start) ? last_end : parts[at].start;
+                most = ((long long)joint * (long long)size < most) ? (long long)joint * (long long)size : most;
+            }
+            last_end = parts[at].end;
+        }
+    }
+    const long long whole = fixed_length + (extender_length * repeats);
+    long long overlap = (count > 1u) ? (whole - need) / (long long)(count - 1u) : 0LL;
+    overlap = (overlap > most) ? most : overlap;
+    overlap = (overlap < least) ? least : overlap;
+    MathNode *const node = &s_nodes[node_at];
+    node->drawn = LATEX_NONE;
+    long long place = 0LL;
+    int across = 0;
+    int top = 0;
+    int foot = 0;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const unsigned int times = (parts[at].extender != 0u) ? repeats : 1u;
+        const CliLatexMetric *const metric = latex_metric(parts[at].code);
+        const int piece_top = (metric != NULL) ? metric->top : 0;
+        const int piece_foot = (metric != NULL) ? metric->foot : 0;
+        for (unsigned int time = 0u; time < times; time += 1u)
+        {
+            const unsigned int piece =
+                EMBED_CALL(math_glyph, MathCtx, .code = parts[at].code, .kind_class = CLI_LATEX_ORD);
+            if (piece == 0u)
+            {
+                break;
+            }
+            MathNode *const made = &s_nodes[piece];
+            made->size = size;
+            made->width = latex_advance(parts[at].code, size);
+            // a place along the symbol is below its need, a few thousand pixels at most
+            made->dx = (vertical != 0u) ? 0 : (int)place;
+            made->dy = (vertical != 0u) ? (int)place - (piece_foot * (int)size) : 0;
+            across = (made->width > across) ? made->width : across;
+            top = (piece_top > top) ? piece_top : top;
+            foot = (piece_foot < foot) ? piece_foot : foot;
+            EMBED_CALL(math_append, MathCtx, .list = node_at, .node = piece);
+            place += ((long long)parts[at].full * (long long)size) - overlap;
+        }
+    }
+    // the length of the pieces is the place past the last, with its overlap given back
+    const int length = (int)(place + overlap);
+    node->width = (vertical != 0u) ? across : length;
+    node->height = (vertical != 0u) ? length : top * (int)size;
+    node->depth = (vertical != 0u) ? 0 : -foot * (int)size;
+}
+
+// The glyph node `node` grown to cover `need` thousandths of a pixel at an em of `size` pixels, as `grow` names. It
+// grows up where `vertical` is 1 and across where it is 0. A symbol with no construction keeps its own glyph. The
+// node's box is that of the glyph that draws it, or that of its pieces
+static void math_grow(unsigned int node_at, unsigned int size, int need, unsigned int vertical, unsigned int grow)
+{
+    // node 0 is the root list, and a full table gives it in place of a new node
+    if (node_at == 0u)
+    {
+        return;
+    }
+    MathNode *const node = &s_nodes[node_at];
+    node->size = size;
+    node->first = LATEX_NONE;
+    node->last = LATEX_NONE;
+    node->ox = 0;
+    node->oy = 0;
+    const CliLatexConstruction *const row = math_construction(node->code, vertical);
+    unsigned int chosen = node->code;
+    if (row != NULL)
+    {
+        const CliLatexVariant *const sizes = &g_cli_latex_variants[row->variant];
+        unsigned int at = 0u;
+        if (grow == MATH_GROW_WITHIN)
+        {
+            // the sizes go from the smallest, so the last within the need is the largest
+            while ((at + 1u < row->variants) && (sizes[at + 1u].measure * (int)size <= need))
+            {
+                at += 1u;
+            }
+        }
+        else
+        {
+            while ((at + 1u < row->variants) && (sizes[at].measure * (int)size < need))
+            {
+                at += 1u;
+            }
+        }
+        if ((grow == MATH_GROW_COVER) && (row->parts != 0u) && (sizes[at].measure * (int)size < need))
+        {
+            math_assembled(node_at, row, size, need, vertical);
+            return;
+        }
+        chosen = sizes[at].code;
+    }
+    const CliLatexMetric *const metric = latex_metric(chosen);
+    node->drawn = chosen;
+    node->width = latex_advance(chosen, size);
+    node->height = ((metric != NULL) ? metric->top : 700) * (int)size;
+    node->depth = -((metric != NULL) ? metric->foot : 0) * (int)size;
+}
+
+// The glyph node `node` moved up or down so that its box centers on the axis, at an em of `size` pixels
+static void math_centered(MathNode *node, unsigned int size)
+{
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    const int shift = axis - ((node->height - node->depth) / 2);
+    node->oy += shift;
+    node->height += shift;
+    node->depth -= shift;
+}
+
+// The glyph node `node` sized: its em, its advance, and its ink above and below its baseline. A large operator takes
+// its first size as tall as the face's DisplayOperatorMinHeight in display style. A delimiter of \big and its kin
+// covers `value` thousandths of an em, as TeX's delimiter rule asks. One that \middle sets covers what its pair holds,
+// and the slash of \not takes no room. A large operator and a sized delimiter center on the axis
 static void math_glyph_measure(const MathCtx *args)
 {
     MathNode *const node = &s_nodes[args->node];
     const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
-    const CliLatexMetric *const metric = latex_metric(node->code);
-    const int top = (metric != NULL) ? metric->top : 700;
-    const int foot = (metric != NULL) ? metric->foot : 0;
-    unsigned int em = (node->size != 0u) ? node->size : size;
-    if (((node->flags & MATH_LARGE) != 0u) && (args->style == LATEX_DISPLAY) && (node->size == 0u))
+    const int large = (node->flags & MATH_LARGE) != 0u;
+    const int scaled = (node->flags & MATH_SCALED) != 0u;
+    if (large && (args->style == LATEX_DISPLAY))
     {
-        const unsigned int scale =
-            ((node->code >= 0x222Bu) && (node->code <= 0x2233u)) ? MATH_INTEGRAL_DISPLAY : MATH_LARGE_DISPLAY;
-        em = (size * scale + 500u) / 1000u;
+        math_grow(args->node, size, CLI_LATEX_DISPLAY_OPERATOR_MIN_HEIGHT * (int)size, 1u, MATH_GROW_SIZES);
     }
-    if (((node->flags & MATH_SCALED) != 0u) && (node->value > 0) && (node->size == 0u))
+    else if (scaled && (node->value > 0))
     {
-        // a size of a few ems
-        em = (unsigned int)(((long long)node->value * (long long)size + (long long)(top - foot) / 2LL) /
-                            (long long)((top - foot) > 0 ? (top - foot) : 1));
-        em = (em > size) ? em : size;
+        // a delimiter's height is a few ems, in thousandths
+        const int asked = node->value * (int)size;
+        math_grow(args->node, size, math_delimiter_need(asked / 2, size), 1u, MATH_GROW_COVER);
     }
-    node->size = em;
-    node->width = ((node->flags & MATH_SCALED) != 0u) && (node->value < 0) ? 0 : latex_advance(node->code, em);
-    node->ox = 0;
-    node->oy = 0;
-    const int centered = ((node->flags & (MATH_LARGE | MATH_SCALED)) != 0u) && (node->value >= 0);
-    if (centered)
+    else
     {
-        const int axis = EMBED_CALL(math_em, MathCtx, .x = MATH_AXIS, .size = size);
-        node->oy = axis - (int)(((long long)(top + foot) * (long long)em) / 2LL);
+        math_grow(args->node, size, 0, 1u, MATH_GROW_SIZES);
     }
-    node->height = (top * (int)em) + node->oy;
-    node->depth = -((foot * (int)em) + node->oy);
+    node->width = (scaled && (node->value < 0)) ? 0 : node->width;
+    if ((large || scaled) && (node->value >= 0))
+    {
+        math_centered(node, size);
+    }
 }
 
 // the scripts of `node` in `style` put beside it, or over and under it where it takes limits
@@ -1541,38 +2018,71 @@ static void math_scripts(const MathCtx *args)
     MathNode *const sup = (node->sup != LATEX_NONE) ? &s_nodes[node->sup] : NULL;
     if (sub != NULL)
     {
-        math_measure(&(MathCtx){.node = node->sub, .style = script_style, .size = args->size});
+        math_measure(&(MathCtx){.node = node->sub, .style = script_style, .cramped = 1u, .size = args->size});
     }
     if (sup != NULL)
     {
-        math_measure(&(MathCtx){.node = node->sup, .style = script_style, .size = args->size});
+        math_measure(
+            &(MathCtx){.node = node->sup, .style = script_style, .cramped = args->cramped, .size = args->size});
     }
-    const int limits = (((node->flags & MATH_LIMITS) != 0u) && (style == LATEX_DISPLAY)) ||
-                       (((node->flags & MATH_LIMITS) != 0u) && ((node->flags & MATH_NOLIMITS) == 0u) &&
-                        (node->kind_class == CLI_LATEX_OP) && (style == LATEX_DISPLAY));
+    const int glyph = node->kind == MATH_GLYPH;
+    const int italic = glyph ? math_italic(node) : 0;
+    const int limits =
+        ((node->flags & MATH_ALWAYS) != 0u) ||
+        (((node->flags & MATH_LIMITS) != 0u) && ((node->flags & MATH_NOLIMITS) == 0u) && (style == LATEX_DISPLAY));
     if (limits)
     {
+        // An arrow of amsmath grows across to hold its widest text and 14mu of the script style, and its texts take
+        // 3mu after them
+        const int mu = (int)((script_size * 1000u) / 18u);
+        const int arrow = glyph && ((node->flags & MATH_STRETCH) != 0u);
+        const int padding = arrow ? 3 * mu : 0;
+        if (arrow)
+        {
+            int widest = (sup != NULL) ? sup->width : 0;
+            widest = ((sub != NULL) && (sub->width > widest)) ? sub->width : widest;
+            math_grow(args->node, size, widest + (14 * mu), 0u, MATH_GROW_COVER);
+        }
         int width = node->width;
-        width = ((sup != NULL) && (sup->width > width)) ? sup->width : width;
-        width = ((sub != NULL) && (sub->width > width)) ? sub->width : width;
+        width = ((sup != NULL) && (sup->width + padding > width)) ? sup->width + padding : width;
+        width = ((sub != NULL) && (sub->width + padding > width)) ? sub->width + padding : width;
         const int shift = (width - node->width) / 2;
         node->ox += shift;
+        // A large operator sets its limits by the face's limit gaps from its ink. Half its italic correction moves
+        // the upper limit right and the lower limit left. A brace over or under its base and an arrow of amsmath set
+        // their texts as stretched stacks. Such a text clears the ink by the face's stack gap. Its baseline is at
+        // least the face's stack shift from the baseline of the node
+        const int stack = arrow || (node->kind == MATH_OVERLINE) || (node->kind == MATH_UNDERLINE);
         int height = node->height;
         int depth = node->depth;
         if (sup != NULL)
         {
-            const int gap = EMBED_CALL(math_em, MathCtx, .x = MATH_LIMIT_GAP_ABOVE, .size = size);
-            const int rise = EMBED_CALL(math_em, MathCtx, .x = MATH_LIMIT_RISE, .size = size) - sup->depth;
-            sup->dx = (width - sup->width) / 2;
-            sup->dy = node->height + ((gap > rise) ? gap : rise) + sup->depth;
+            const int gap =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = stack ? CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN : CLI_LATEX_UPPER_LIMIT_GAP_MIN,
+                           .size = size) +
+                sup->depth;
+            const int rise =
+                stack ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_TOP_SHIFT_UP, .size = size)
+                      : node->height +
+                            EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_BASELINE_RISE_MIN, .size = size);
+            sup->dx = ((width - (sup->width + padding)) / 2) + (italic / 2);
+            sup->dy = (node->height + gap > rise) ? node->height + gap : rise;
             height = sup->dy + sup->height;
         }
         if (sub != NULL)
         {
-            const int gap = EMBED_CALL(math_em, MathCtx, .x = MATH_LIMIT_GAP_BELOW, .size = size);
-            const int fall = EMBED_CALL(math_em, MathCtx, .x = MATH_LIMIT_FALL, .size = size) - sub->height;
-            sub->dx = (width - sub->width) / 2;
-            sub->dy = -(node->depth + ((gap > fall) ? gap : fall) + sub->height);
+            const int gap =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = stack ? CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN : CLI_LATEX_LOWER_LIMIT_GAP_MIN,
+                           .size = size) +
+                sub->height;
+            const int drop =
+                stack ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_BOTTOM_SHIFT_DOWN, .size = size)
+                      : node->depth +
+                            EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_BASELINE_DROP_MIN, .size = size);
+            sub->dx = ((width - (sub->width + padding)) / 2) - (italic / 2);
+            sub->dy = -((node->depth + gap > drop) ? node->depth + gap : drop);
             depth = -sub->dy + sub->depth;
         }
         node->width = width;
@@ -1580,37 +2090,47 @@ static void math_scripts(const MathCtx *args)
         node->depth = depth;
         return;
     }
-    const int glyph = node->kind == MATH_GLYPH;
-    const int x_height = EMBED_CALL(math_em, MathCtx, .x = MATH_X_HEIGHT, .size = size);
-    const int rule = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RULE, .size = size);
+    // A box that is not one glyph drops its scripts from its top and its foot. A cramped style lowers a superscript
     const int sup_drop =
-        glyph ? 0 : node->height - EMBED_CALL(math_em, MathCtx, .x = MATH_SUP_DROP, .size = script_size);
+        glyph ? 0
+              : node->height - EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BASELINE_DROP_MAX, .size = size);
     const int sub_drop =
-        glyph ? 0 : node->depth + EMBED_CALL(math_em, MathCtx, .x = MATH_SUB_DROP, .size = script_size);
+        glyph ? 0
+              : node->depth + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_BASELINE_DROP_MIN, .size = size);
     int up = 0;
     int down = 0;
     if (sup != NULL)
     {
-        const int least = EMBED_CALL(math_em, MathCtx, .x = (style == LATEX_DISPLAY) ? MATH_SUP_DISPLAY : MATH_SUP_TEXT,
+        const int least = EMBED_CALL(math_em, MathCtx,
+                                     .x = (args->cramped != 0u) ? CLI_LATEX_SUPERSCRIPT_SHIFT_UP_CRAMPED
+                                                                : CLI_LATEX_SUPERSCRIPT_SHIFT_UP,
                                      .size = size);
+        const int bottom =
+            sup->depth + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BOTTOM_MIN, .size = size);
         up = (sup_drop > least) ? sup_drop : least;
-        up = (sup->depth + (x_height / 4) > up) ? sup->depth + (x_height / 4) : up;
+        up = (bottom > up) ? bottom : up;
+    }
+    if (sub != NULL)
+    {
+        const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_SHIFT_DOWN, .size = size);
+        down = (sub_drop > least) ? sub_drop : least;
     }
     if ((sub != NULL) && (sup == NULL))
     {
-        const int least = EMBED_CALL(math_em, MathCtx, .x = MATH_SUB_ALONE, .size = size);
-        down = (sub_drop > least) ? sub_drop : least;
-        down = (sub->height - ((4 * x_height) / 5) > down) ? sub->height - ((4 * x_height) / 5) : down;
+        const int top = sub->height - EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_TOP_MAX, .size = size);
+        down = (top > down) ? top : down;
     }
     if ((sub != NULL) && (sup != NULL))
     {
-        const int least = EMBED_CALL(math_em, MathCtx, .x = MATH_SUB_BOTH, .size = size);
-        down = (sub_drop > least) ? sub_drop : least;
+        // the two scripts part by the face's least gap, and the superscript's foot rises to its height
+        const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUB_SUPERSCRIPT_GAP_MIN, .size = size);
         const int gap = (up - sup->depth) - (sub->height - down);
-        if (gap < 4 * rule)
+        if (gap < least)
         {
-            down += (4 * rule) - gap;
-            const int lift = ((4 * x_height) / 5) - (up - sup->depth);
+            down += least - gap;
+            const int lift =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BOTTOM_MAX_WITH_SUBSCRIPT, .size = size) -
+                (up - sup->depth);
             if (lift > 0)
             {
                 up += lift;
@@ -1618,21 +2138,35 @@ static void math_scripts(const MathCtx *args)
             }
         }
     }
-    // an integral's superscript sits right of its lean, and its subscript under it
-    const int lean =
-        ((node->flags & MATH_LARGE) != 0u) && (node->code >= 0x222Bu) && (node->code <= 0x2233u) ? node->width / 3 : 0;
+    // A superscript goes past the italic correction of a glyph. A script beside one glyph moves in by two kerns:
+    // that of the glyph's corner and that of its own corner. Each kern is at the height of the other's edge
+    const unsigned int base = glyph ? math_drawn(node) : 0u;
     int width = node->width;
-    const int space = EMBED_CALL(math_em, MathCtx, .x = MATH_SCRIPT_SPACE, .size = args->size);
+    const int space = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SPACE_AFTER_SCRIPT, .size = args->size);
     if (sup != NULL)
     {
-        sup->dx = node->width + (lean / 2);
+        unsigned int script_em = 0u;
+        const unsigned int script = math_script_glyph(sup, &script_em);
+        const int kern =
+            (base != 0u)
+                ? math_kern(base, CLI_LATEX_TOP_RIGHT, up - sup->depth - node->oy, node->size) +
+                      ((script != 0u) ? math_kern(script, CLI_LATEX_BOTTOM_LEFT, node->height - up, script_em) : 0)
+                : 0;
+        sup->dx = node->width + italic + kern;
         sup->dy = up;
         width = (sup->dx + sup->width + space > width) ? sup->dx + sup->width + space : width;
         node->height = (up + sup->height > node->height) ? up + sup->height : node->height;
     }
     if (sub != NULL)
     {
-        sub->dx = node->width - lean;
+        unsigned int script_em = 0u;
+        const unsigned int script = math_script_glyph(sub, &script_em);
+        const int kern =
+            (base != 0u)
+                ? math_kern(base, CLI_LATEX_BOTTOM_RIGHT, sub->height - down - node->oy, node->size) +
+                      ((script != 0u) ? math_kern(script, CLI_LATEX_TOP_LEFT, down - node->depth, script_em) : 0)
+                : 0;
+        sub->dx = node->width + kern;
         sub->dy = -down;
         width = (sub->dx + sub->width + space > width) ? sub->dx + sub->width + space : width;
         node->depth = (down + sub->depth > node->depth) ? down + sub->depth : node->depth;
@@ -1640,40 +2174,36 @@ static void math_scripts(const MathCtx *args)
     node->width = width;
 }
 
-// a glyph node of the delimiter `code` sized to cover `height` above and `depth` below the axis of `style`, as TeX
-// sizes a delimiter, put after the children of `node` at `x`: its width
-static int math_fence_glyph(const MathCtx *args, unsigned int code, int height, int depth, int x)
+// A glyph node of the delimiter `code`, put after the children of `node` at `x`. It takes the first size of the
+// delimiter that covers `need` thousandths of a pixel, else it is built of its pieces. It centers on the axis of
+// `style`. Gives its width
+static int math_delimiter_put(const MathCtx *args, unsigned int code, int need, int x)
 {
     const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
     if (code == 0u)
     {
         return EMBED_CALL(math_em, MathCtx, .x = MATH_NULL_DELIMITER, .size = size);
     }
-    const int axis = EMBED_CALL(math_em, MathCtx, .x = MATH_AXIS, .size = size);
-    const int above = height - axis;
-    const int below = depth + axis;
-    const int half = (above > below) ? above : below;
-    const int by_factor = (int)(((long long)2 * half * MATH_DELIMITER_FACTOR) / 1000LL);
-    const int by_short = (2 * half) - EMBED_CALL(math_em, MathCtx, .x = MATH_DELIMITER_SHORT, .size = size);
-    const int need = (by_factor > by_short) ? by_factor : by_short;
-    const CliLatexMetric *const metric = latex_metric(code);
-    const int span = ((metric != NULL) && (metric->top > metric->foot)) ? metric->top - metric->foot : 1000;
-    // a delimiter's em is a few times the body's
-    unsigned int em = (unsigned int)((need + span - 1) / span);
-    em = (em > size) ? em : size;
     const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = CLI_LATEX_ORD);
+    math_grow(glyph, size, need, 1u, MATH_GROW_COVER);
     MathNode *const made = &s_nodes[glyph];
-    made->size = em;
-    made->width = latex_advance(code, em);
-    const int top = (metric != NULL) ? metric->top : 750;
-    const int foot = (metric != NULL) ? metric->foot : -250;
-    made->oy = axis - (int)(((long long)(top + foot) * (long long)em) / 2LL);
-    made->height = (top * (int)em) + made->oy;
-    made->depth = -((foot * (int)em) + made->oy);
+    math_centered(made, size);
     made->dx = x;
     made->dy = 0;
     EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
     return made->width;
+}
+
+// A glyph node of the delimiter `code`, put after the children of `node` at `x`. TeX's rule asks it to cover `height`
+// above and `depth` below the axis of `style`. Gives its width
+static int math_fence_glyph(const MathCtx *args, unsigned int code, int height, int depth, int x)
+{
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    const int above = height - axis;
+    const int below = depth + axis;
+    const int half = (above > below) ? above : below;
+    return math_delimiter_put(args, code, math_delimiter_need(half, size), x);
 }
 
 // a rule node `width` wide from `foot` up `height`, put after the children of `node` at `x`
@@ -1692,6 +2222,7 @@ static void math_list_measure(const MathCtx *args)
 {
     MathNode *const node = &s_nodes[args->node];
     unsigned int style = args->style;
+    unsigned int cramped = args->cramped;
     // the classes as TeX reads them: a binary atom with no operand before or after it is ordinary
     unsigned int before = LATEX_NONE;
     for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
@@ -1729,6 +2260,7 @@ static void math_list_measure(const MathCtx *args)
         if (one->kind == MATH_STYLE)
         {
             style = one->style;
+            cramped = 0u;
             continue;
         }
         const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
@@ -1739,7 +2271,7 @@ static void math_list_measure(const MathCtx *args)
             x += one->width;
             continue;
         }
-        math_measure(&(MathCtx){.node = child, .style = style, .size = args->size});
+        math_measure(&(MathCtx){.node = child, .style = style, .cramped = cramped, .size = args->size});
         if (previous != LATEX_NONE)
         {
             const unsigned int left = s_nodes[previous].kind_class;
@@ -1766,8 +2298,9 @@ static void math_list_measure(const MathCtx *args)
             : s_nodes[node->first].kind_class;
 }
 
-// the array `node` measured: its cells in their style, each column as wide as its widest cell, each row as tall as its
-// tallest and its strut. It centers on the axis, or its first row's baseline is its own. Its delimiters go about it
+// the array `node` measured: its cells in their style, and each column as wide as its widest cell. Each row is as tall
+// as its tallest cell and its strut. It centers on the axis, or its first row's baseline is its own. Its delimiters go
+// about it
 static void math_array_measure(const MathCtx *args)
 {
     MathNode *const node = &s_nodes[args->node];
@@ -1816,7 +2349,7 @@ static void math_array_measure(const MathCtx *args)
     {
         total += row_height[row] + row_depth[row] + ((row + 1u < array->rows) ? jot : 0);
     }
-    const int axis = EMBED_CALL(math_em, MathCtx, .x = MATH_AXIS, .size = size);
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
     int baseline = (array->top) ? 0 : (total / 2) + axis - row_height[0];
     const int left_width =
         (node->left != 0u) ? math_fence_glyph(&(MathCtx){.node = args->node, .style = args->style, .size = args->size},
@@ -1861,9 +2394,9 @@ static void math_measure(const MathCtx *args)
     const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
     node->style = ((node->flags & MATH_FORCED) != 0u) ? node->style : style;
     const unsigned int own = node->style;
-    const int rule = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RULE, .size = size);
-    const int axis = EMBED_CALL(math_em, MathCtx, .x = MATH_AXIS, .size = size);
-    const int x_height = EMBED_CALL(math_em, MathCtx, .x = MATH_X_HEIGHT, .size = size);
+    // a style that \displaystyle and its kin force is not cramped
+    const unsigned int cramped = ((node->flags & MATH_FORCED) != 0u) ? 0u : args->cramped;
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
     node->ox = 0;
     node->oy = 0;
     switch (node->kind)
@@ -1872,35 +2405,61 @@ static void math_measure(const MathCtx *args)
         math_glyph_measure(&(MathCtx){.node = args->node, .style = style, .size = args->size});
         break;
     case MATH_LIST:
-        math_list_measure(&(MathCtx){.node = args->node, .style = style, .size = args->size});
+        math_list_measure(&(MathCtx){.node = args->node, .style = style, .cramped = cramped, .size = args->size});
         break;
     case MATH_FRAC: {
+        // The numerator keeps the cramping of the style, and the denominator takes the cramped style. A fraction
+        // with a rule clears the rule by the face's fraction gaps. One with no rule clears its two parts by the
+        // face's stack gap
         const unsigned int part_style = EMBED_CALL(math_fraction_style, MathCtx, .style = own);
         const unsigned int own_size = EMBED_CALL(math_size, MathCtx, .style = own, .size = args->size);
         MathNode *const num = &s_nodes[node->part_a];
         MathNode *const den = &s_nodes[node->part_b];
-        math_measure(&(MathCtx){.node = node->part_a, .style = part_style, .size = args->size});
-        math_measure(&(MathCtx){.node = node->part_b, .style = part_style, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_a, .style = part_style, .cramped = cramped, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_b, .style = part_style, .cramped = 1u, .size = args->size});
         const int own_rule =
-            (node->value != 0) ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RULE, .size = own_size) : 0;
-        const int own_axis = EMBED_CALL(math_em, MathCtx, .x = MATH_AXIS, .size = own_size);
+            (node->value == MATH_RULE_FACE)
+                ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_FRACTION_RULE_THICKNESS, .size = own_size)
+                : node->value;
+        const int own_axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = own_size);
         const int display = own == LATEX_DISPLAY;
-        int up = EMBED_CALL(math_em, MathCtx,
-                            .x = display ? MATH_NUM_DISPLAY : ((own_rule != 0) ? MATH_NUM_TEXT : MATH_NUM_ATOP),
-                            .size = own_size);
-        int down = EMBED_CALL(math_em, MathCtx, .x = display ? MATH_DENOM_DISPLAY : MATH_DENOM_TEXT, .size = own_size);
-        const int default_rule = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RULE, .size = own_size);
+        int up = 0;
+        int down = 0;
         if (own_rule != 0)
         {
-            const int clear = display ? 3 * own_rule : own_rule;
+            up = EMBED_CALL(math_em, MathCtx,
+                            .x = display ? CLI_LATEX_FRACTION_NUMERATOR_DISPLAY_STYLE_SHIFT_UP
+                                         : CLI_LATEX_FRACTION_NUMERATOR_SHIFT_UP,
+                            .size = own_size);
+            down = EMBED_CALL(math_em, MathCtx,
+                              .x = display ? CLI_LATEX_FRACTION_DENOMINATOR_DISPLAY_STYLE_SHIFT_DOWN
+                                           : CLI_LATEX_FRACTION_DENOMINATOR_SHIFT_DOWN,
+                              .size = own_size);
+            const int clear_num = EMBED_CALL(math_em, MathCtx,
+                                             .x = display ? CLI_LATEX_FRACTION_NUM_DISPLAY_STYLE_GAP_MIN
+                                                          : CLI_LATEX_FRACTION_NUMERATOR_GAP_MIN,
+                                             .size = own_size);
+            const int clear_den = EMBED_CALL(math_em, MathCtx,
+                                             .x = display ? CLI_LATEX_FRACTION_DENOM_DISPLAY_STYLE_GAP_MIN
+                                                          : CLI_LATEX_FRACTION_DENOMINATOR_GAP_MIN,
+                                             .size = own_size);
             const int above = (up - num->depth) - (own_axis + (own_rule / 2));
-            up += (above < clear) ? clear - above : 0;
+            up += (above < clear_num) ? clear_num - above : 0;
             const int below = (own_axis - (own_rule / 2)) - (den->height - down);
-            down += (below < clear) ? clear - below : 0;
+            down += (below < clear_den) ? clear_den - below : 0;
         }
         else
         {
-            const int clear = display ? 7 * default_rule : 3 * default_rule;
+            up = EMBED_CALL(math_em, MathCtx,
+                            .x = display ? CLI_LATEX_STACK_TOP_DISPLAY_STYLE_SHIFT_UP : CLI_LATEX_STACK_TOP_SHIFT_UP,
+                            .size = own_size);
+            down = EMBED_CALL(math_em, MathCtx,
+                              .x = display ? CLI_LATEX_STACK_BOTTOM_DISPLAY_STYLE_SHIFT_DOWN
+                                           : CLI_LATEX_STACK_BOTTOM_SHIFT_DOWN,
+                              .size = own_size);
+            const int clear = EMBED_CALL(math_em, MathCtx,
+                                         .x = display ? CLI_LATEX_STACK_DISPLAY_STYLE_GAP_MIN : CLI_LATEX_STACK_GAP_MIN,
+                                         .size = own_size);
             const int gap = (up - num->depth) - (den->height - down);
             if (gap < clear)
             {
@@ -1910,13 +2469,17 @@ static void math_measure(const MathCtx *args)
         }
         const int null = EMBED_CALL(math_em, MathCtx, .x = MATH_NULL_DELIMITER, .size = own_size);
         const int inner = (num->width > den->width) ? num->width : den->width;
+        // the delimiters of a fraction take TeX's fixed size of its style, as \delim1 and \delim2 give it
+        const int delimited =
+            EMBED_CALL(math_em, MathCtx, .x = display ? MATH_FRACTION_DELIMITER_DISPLAY : MATH_FRACTION_DELIMITER,
+                       .size = own_size);
         int left = null;
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
         if (node->left != 0u)
         {
-            left = math_fence_glyph(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->left,
-                                    up + num->height, down + den->depth, 0);
+            left = math_delimiter_put(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->left,
+                                      delimited, 0);
         }
         num->dx = left + ((inner - num->width) / 2);
         num->dy = up;
@@ -1935,8 +2498,8 @@ static void math_measure(const MathCtx *args)
         int width = left + inner;
         if (node->right != 0u)
         {
-            width += math_fence_glyph(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->right,
-                                      up + num->height, down + den->depth, width);
+            width += math_delimiter_put(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->right,
+                                        delimited, width);
         }
         else
         {
@@ -1945,62 +2508,71 @@ static void math_measure(const MathCtx *args)
         node->width = width;
         node->height = up + num->height;
         node->depth = down + den->depth;
+        for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
+        {
+            node->height = (s_nodes[child].height > node->height) ? s_nodes[child].height : node->height;
+            node->depth = (s_nodes[child].depth > node->depth) ? s_nodes[child].depth : node->depth;
+        }
         break;
     }
     case MATH_SQRT: {
+        // The radical grows to cover its cramped body, the face's gap and its rule. Where it grows past that, half of
+        // the excess goes into the gap. Its glyph's top meets the top of the rule, and the face's ascender goes above
+        // it. A degree is set in scriptscript style, with the face's kerns before and after it. Its foot rises a
+        // percent of the radical's height above the foot of the radical
         MathNode *const body = &s_nodes[node->part_a];
-        math_measure(&(MathCtx){.node = node->part_a, .style = style, .size = args->size});
-        const int clear = (style == LATEX_DISPLAY) ? rule + (x_height / 4) : rule + (rule / 4);
-        const int need = body->height + body->depth + clear + rule;
-        const CliLatexMetric *const metric = latex_metric(0x221Au);
-        const int top = (metric != NULL) ? metric->top : 820;
-        const int foot = (metric != NULL) ? metric->foot : -235;
-        // a radical's em is a few times the body's
-        unsigned int em = (unsigned int)((need + (top - foot) - 1) / (top - foot));
-        em = (em > size) ? em : size;
-        const int crown = body->height + clear + rule;
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = 1u, .size = args->size});
+        const int rule = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_RULE_THICKNESS, .size = size);
+        int gap = EMBED_CALL(math_em, MathCtx,
+                             .x = (style == LATEX_DISPLAY) ? CLI_LATEX_RADICAL_DISPLAY_STYLE_VERTICAL_GAP
+                                                           : CLI_LATEX_RADICAL_VERTICAL_GAP,
+                             .size = size);
+        const int need = body->height + body->depth + gap + rule;
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
-        int shift = 0;
+        const unsigned int radical = EMBED_CALL(math_glyph, MathCtx, .code = 0x221Au, .kind_class = CLI_LATEX_ORD);
+        math_grow(radical, size, need, 1u, MATH_GROW_COVER);
+        MathNode *const sign = &s_nodes[radical];
+        const int tall = sign->height + sign->depth;
+        gap += (tall > need) ? (tall - need) / 2 : 0;
+        const int crown = body->height + gap + rule;
+        sign->dy = crown - sign->height;
+        int sign_x = 0;
         if (node->part_b != LATEX_NONE)
         {
-            MathNode *const index = &s_nodes[node->part_b];
+            MathNode *const degree = &s_nodes[node->part_b];
             math_measure(&(MathCtx){.node = node->part_b, .style = LATEX_SCRIPTSCRIPT, .size = args->size});
-            const int room = (int)(420 * (int)em);
-            shift = (index->width > room) ? index->width - room : 0;
-            index->dx = shift + room - index->width;
-            index->dy = (crown - ((top - foot) * (int)em)) + (((top - foot) * (int)em * 6) / 10) + index->depth;
+            const int before = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_KERN_BEFORE_DEGREE, .size = size);
+            const int after = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_KERN_AFTER_DEGREE, .size = size);
+            const int reach = before + degree->width + after;
+            sign_x = (reach > 0) ? reach : 0;
+            degree->dx = (reach > 0) ? before : before - reach;
+            const int sign_foot = sign->dy - sign->depth;
+            degree->dy = sign_foot + ((tall * CLI_LATEX_RADICAL_DEGREE_BOTTOM_RAISE_PERCENT) / 100) + degree->depth;
             EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_b);
         }
-        const unsigned int radical = EMBED_CALL(math_glyph, MathCtx, .code = 0x221Au, .kind_class = CLI_LATEX_ORD);
-        MathNode *const sign = &s_nodes[radical];
-        sign->size = em;
-        sign->width = latex_advance(0x221Au, em);
-        sign->dx = shift;
-        sign->dy = crown - (top * (int)em);
-        sign->height = top * (int)em;
-        sign->depth = -foot * (int)em;
+        sign->dx = sign_x;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = radical);
-        const int body_x = shift + (800 * (int)em);
+        const int body_x = sign_x + sign->width;
         body->dx = body_x;
         body->dy = 0;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
-        EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = (body_x + body->width) - (shift + (760 * (int)em)),
-                   .size = (unsigned int)rule, .code = (unsigned int)(shift + (760 * (int)em)), .y = crown - rule);
-        node->width = body_x + body->width + EMBED_CALL(math_em, MathCtx, .x = MATH_SCRIPT_SPACE, .size = size);
-        node->height = crown;
-        const int sign_depth = -(sign->dy + (foot * (int)em));
+        EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = body->width, .size = (unsigned int)rule,
+                   .code = (unsigned int)body_x, .y = crown - rule);
+        node->width = body_x + body->width;
+        node->height = crown + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_EXTRA_ASCENDER, .size = size);
+        const int sign_depth = sign->depth - sign->dy;
         node->depth = (body->depth > sign_depth) ? body->depth : sign_depth;
         if (node->part_b != LATEX_NONE)
         {
-            const MathNode *const index = &s_nodes[node->part_b];
-            node->height = (index->dy + index->height > node->height) ? index->dy + index->height : node->height;
+            const MathNode *const degree = &s_nodes[node->part_b];
+            node->height = (degree->dy + degree->height > node->height) ? degree->dy + degree->height : node->height;
         }
         break;
     }
     case MATH_FENCE: {
         MathNode *const body = &s_nodes[node->part_a];
-        math_measure(&(MathCtx){.node = node->part_a, .style = style, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = cramped, .size = args->size});
         // the delimiters in the middle take the pair's size, and the body sets again with them
         const int half_above = body->height - axis;
         const int half_below = body->depth + axis;
@@ -2011,13 +2583,12 @@ static void math_measure(const MathCtx *args)
             if (((s_nodes[child].flags & MATH_SCALED) != 0u) && (s_nodes[child].value == 0))
             {
                 s_nodes[child].value = (2 * half * 1000) / (int)(size > 0u ? size : 1u);
-                s_nodes[child].size = 0u;
                 scaled = 1;
             }
         }
         if (scaled)
         {
-            math_measure(&(MathCtx){.node = node->part_a, .style = style, .size = args->size});
+            math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = cramped, .size = args->size});
         }
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
@@ -2040,78 +2611,138 @@ static void math_measure(const MathCtx *args)
         break;
     }
     case MATH_ACCENT: {
+        // The base takes the cramped style. A wide accent takes its largest size that fits the width of the base,
+        // and an arrow grows across to cover it. An accent sits above the face's accent base height of its base. Its
+        // attachment point meets the attachment point of a base of one glyph, or the middle of a wider base. An arrow
+        // clears the ink of its base by the face's stack gaps, above it or under it
         MathNode *const base = &s_nodes[node->part_a];
-        math_measure(&(MathCtx){.node = node->part_a, .style = style, .size = args->size});
-        const CliLatexMetric *const metric = latex_metric(node->code);
-        unsigned int em = size;
-        if (((node->flags & MATH_WIDE) != 0u) && (metric != NULL) && (metric->advance > 0))
-        {
-            // a wide accent spans its base, at max three ems
-            const int wanted = (base->width * 1000) / (metric->advance * 2);
-            em = (wanted > (int)size) ? (unsigned int)wanted / 1000u : size;
-            em = (em > size * 3u) ? size * 3u : ((em < size) ? size : em);
-        }
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = 1u, .size = args->size});
         const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = node->code, .kind_class = CLI_LATEX_ORD);
         MathNode *const mark = &s_nodes[glyph];
-        mark->size = em;
-        mark->width = latex_advance(node->code, em);
-        const int lift = (base->height > x_height) ? base->height - x_height : 0;
-        // an italic base's accent leans right with it
-        const int skew = (base->kind == MATH_LIST) && (base->first != LATEX_NONE) &&
-                                 (s_nodes[base->first].next == LATEX_NONE) && (s_nodes[base->first].code >= 0x1D434u) &&
-                                 (s_nodes[base->first].code <= 0x1D4FFu)
-                             ? EMBED_CALL(math_em, MathCtx, .x = 60, .size = size)
-                             : 0;
-        mark->dx = ((base->width - mark->width) / 2) + skew;
-        mark->dy = lift;
-        mark->height = ((metric != NULL) ? metric->top : 650) * (int)em;
-        mark->depth = 0;
+        const int stretch = (node->flags & MATH_STRETCH) != 0u;
+        const unsigned int grow =
+            stretch ? MATH_GROW_COVER : (((node->flags & MATH_WIDE) != 0u) ? MATH_GROW_WITHIN : MATH_GROW_SIZES);
+        math_grow(glyph, size, ((node->flags & (MATH_WIDE | MATH_STRETCH)) != 0u) ? base->width : 0, 0u, grow);
+        unsigned int base_em = 0u;
+        const unsigned int base_code = math_script_glyph(base, &base_em);
+        const CliLatexMetric *const base_metric = (base_code != 0u) ? latex_metric(base_code) : NULL;
+        const int base_attach = (base_metric != NULL) ? base_metric->accent * (int)base_em : base->width / 2;
+        const CliLatexMetric *const mark_metric = latex_metric(math_drawn(mark));
+        const int mark_attach = ((mark_metric != NULL) && !stretch) ? mark_metric->accent * (int)size : mark->width / 2;
+        mark->dx = base_attach - mark_attach;
+        if (stretch && ((node->flags & MATH_UNDER) != 0u))
+        {
+            const int clear = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN, .size = size);
+            mark->dy = -(base->depth + clear + mark->height);
+        }
+        else if (stretch)
+        {
+            const int clear = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN, .size = size);
+            mark->dy = base->height + clear + mark->depth;
+        }
+        else
+        {
+            const int accent_base = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_ACCENT_BASE_HEIGHT, .size = size);
+            mark->dy = (base->height > accent_base) ? base->height - accent_base : 0;
+        }
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
-        base->dx = 0;
+        const int left = (mark->dx < 0) ? -mark->dx : 0;
+        base->dx = left;
         base->dy = 0;
+        mark->dx += left;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
         s_nodes[node->part_a].next = LATEX_NONE;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
-        node->width = base->width;
-        node->height = (lift + mark->height > base->height) ? lift + mark->height : base->height;
-        node->depth = base->depth;
+        node->width = (mark->dx + mark->width > left + base->width) ? mark->dx + mark->width : left + base->width;
+        node->height = (mark->dy + mark->height > base->height) ? mark->dy + mark->height : base->height;
+        node->depth = (mark->dy - mark->depth < -base->depth) ? mark->depth - mark->dy : base->depth;
         node->kind_class = base->kind_class;
         break;
     }
     case MATH_OVERLINE:
     case MATH_UNDERLINE: {
+        // A bar clears its base by the face's bar gap, and the face's extra room goes past it. The base of an
+        // overline takes the cramped style. A brace grows across to cover its base, and it clears the ink of the
+        // base by the face's stack gaps
+        const int over = node->kind == MATH_OVERLINE;
         MathNode *const base = &s_nodes[node->part_a];
-        math_measure(&(MathCtx){.node = node->part_a, .style = style, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_a,
+                                .style = style,
+                                .cramped = (over && (node->code == 0u)) ? 1u : cramped,
+                                .size = args->size});
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
         base->dx = 0;
         base->dy = 0;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
         s_nodes[node->part_a].next = LATEX_NONE;
-        const int over = node->kind == MATH_OVERLINE;
+        if (node->code != 0u)
+        {
+            const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = node->code, .kind_class = CLI_LATEX_ORD);
+            math_grow(glyph, size, base->width, 0u, MATH_GROW_COVER);
+            MathNode *const brace = &s_nodes[glyph];
+            const int width = (brace->width > base->width) ? brace->width : base->width;
+            base->dx = (width - base->width) / 2;
+            brace->dx = (width - brace->width) / 2;
+            const int clear =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = over ? CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN : CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN,
+                           .size = size);
+            brace->dy = over ? base->height + clear + brace->depth : -(base->depth + clear + brace->height);
+            EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
+            node->width = width;
+            node->height = over ? brace->dy + brace->height : base->height;
+            node->depth = over ? base->depth : brace->depth - brace->dy;
+            break;
+        }
+        const int rule =
+            EMBED_CALL(math_em, MathCtx,
+                       .x = over ? CLI_LATEX_OVERBAR_RULE_THICKNESS : CLI_LATEX_UNDERBAR_RULE_THICKNESS, .size = size);
+        const int clear =
+            EMBED_CALL(math_em, MathCtx, .x = over ? CLI_LATEX_OVERBAR_VERTICAL_GAP : CLI_LATEX_UNDERBAR_VERTICAL_GAP,
+                       .size = size);
+        const int extra =
+            EMBED_CALL(math_em, MathCtx,
+                       .x = over ? CLI_LATEX_OVERBAR_EXTRA_ASCENDER : CLI_LATEX_UNDERBAR_EXTRA_DESCENDER, .size = size);
         EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = base->width, .size = (unsigned int)rule, .code = 0u,
-                   .y = over ? base->height + (3 * rule) : -(base->depth + (4 * rule)));
+                   .y = over ? base->height + clear : -(base->depth + clear + rule));
         node->width = base->width;
-        node->height = over ? base->height + (5 * rule) : base->height;
-        node->depth = over ? base->depth : base->depth + (5 * rule);
+        node->height = over ? base->height + clear + rule + extra : base->height;
+        node->depth = over ? base->depth : base->depth + clear + rule + extra;
         break;
     }
     case MATH_STACK: {
+        // \overset, \underset and \stackrel set their small text as a limit of their base, by the face's limit gaps.
+        // A text under its base takes the cramped style
         MathNode *const small = &s_nodes[node->part_a];
         MathNode *const base = &s_nodes[node->part_b];
-        math_measure(&(MathCtx){.node = node->part_b, .style = style, .size = args->size});
-        math_measure(&(MathCtx){
-            .node = node->part_a, .style = EMBED_CALL(math_script_style, MathCtx, .style = style), .size = args->size});
+        const int over = (node->flags & MATH_OVER) != 0u;
+        math_measure(&(MathCtx){.node = node->part_b, .style = style, .cramped = cramped, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_a,
+                                .style = EMBED_CALL(math_script_style, MathCtx, .style = style),
+                                .cramped = over ? cramped : 1u,
+                                .size = args->size});
         const int width = (small->width > base->width) ? small->width : base->width;
         node->first = LATEX_NONE;
         node->last = LATEX_NONE;
         base->dx = (width - base->width) / 2;
         base->dy = 0;
         small->dx = (width - small->width) / 2;
-        const int over = (node->flags & MATH_OVER) != 0u;
-        const int gap = 3 * rule;
-        small->dy = over ? base->height + gap + small->depth : -(base->depth + gap + small->height);
+        if (over)
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_GAP_MIN, .size = size) + small->depth;
+            const int rise = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_BASELINE_RISE_MIN, .size = size);
+            small->dy = base->height + ((gap > rise) ? gap : rise);
+        }
+        else
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_GAP_MIN, .size = size) + small->height;
+            const int drop = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_BASELINE_DROP_MIN, .size = size);
+            small->dy = -(base->depth + ((gap > drop) ? gap : drop));
+        }
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_b);
         s_nodes[node->part_b].next = LATEX_NONE;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
@@ -2135,11 +2766,11 @@ static void math_measure(const MathCtx *args)
         node->depth = 0;
         break;
     }
-    math_scripts(&(MathCtx){.node = args->node, .style = style, .size = args->size});
+    math_scripts(&(MathCtx){.node = args->node, .style = style, .cramped = cramped, .size = args->size});
 }
 
-// the node `node` placed with its box's left at `x` and its baseline at `y`, each of its glyphs and rules put after the
-// placed ones in `role`: 1, or 0 where the table fills
+// the node `node` placed with its box's left at `x` and its baseline at `y`. Each of its glyphs and rules goes after
+// the placed ones in `role`. Gives 1, or 0 where the table fills
 static int math_place(const MathCtx *args)
 {
     const MathNode *const node = &s_nodes[args->node];
@@ -2151,13 +2782,15 @@ static int math_place(const MathCtx *args)
     const int x = args->x + node->ox;
     const int y = args->y + node->oy;
     int kept = 1;
-    if ((node->kind == MATH_GLYPH) && (node->code != 0u))
+    // a glyph that grew draws its size, and one built of pieces draws only its pieces
+    const unsigned int drawn = (node->kind == MATH_GLYPH) ? math_drawn(node) : 0u;
+    if (drawn != 0u)
     {
-        kept = latex_placed_put(&(LatexPlaced){.code = node->code,
+        kept = latex_placed_put(&(LatexPlaced){.code = drawn,
                                                .size = node->size,
                                                .x = x,
                                                .y = y,
-                                               .width = latex_advance(node->code, node->size),
+                                               .width = latex_advance(drawn, node->size),
                                                .role = role});
     }
     else if (node->kind == MATH_RULE)

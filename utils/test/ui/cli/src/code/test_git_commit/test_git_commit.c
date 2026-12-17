@@ -12,7 +12,7 @@
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/git_internal.h"
 #include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_part_text[] = "one\nTWO\nthree\nfour\n";

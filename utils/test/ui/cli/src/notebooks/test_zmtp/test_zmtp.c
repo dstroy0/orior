@@ -18,8 +18,8 @@
 // as a case names. The pool's temporary cells refuse the one that a case names
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/cli_internal_calls.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/notebooks/zmtp.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

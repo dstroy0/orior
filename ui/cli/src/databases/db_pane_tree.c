@@ -10,7 +10,7 @@
 // press on a row, the menus and the pane's commands are here too.
 #include "db_pane_internal.h"
 
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "db_internal.h"
 #include "sql.h"
 

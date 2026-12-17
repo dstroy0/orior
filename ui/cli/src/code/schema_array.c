@@ -4,7 +4,7 @@
 // item once where `uniqueItems` requires. Each item goes against its place in `prefixItems`, or in draft 7's array
 // `items`. Those past them go against `items` or `additionalItems`, where `false` allows none. Last, how many fit
 // `contains`, against `minContains`, one where it gives none, and `maxContains`
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct

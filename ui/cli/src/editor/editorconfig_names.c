@@ -3,7 +3,7 @@
 // editorconfig_names.c: a section's pattern, its braces spread one text at a time, each text matched against the file's
 // name or path
 #include "../../../../includes/regexp/regexp.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "editorconfig.h"
 #include "embed_types.h"

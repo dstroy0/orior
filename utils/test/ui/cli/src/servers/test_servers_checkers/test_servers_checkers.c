@@ -7,7 +7,7 @@
 // The checkers are stand-ins: `ruff` checks Python and reads the editor's text, `mypy` checks Python from the disk,
 // and `treechk` checks a tree whole. The reader's settings, a file's language and key, and the findings stored are
 // stand-ins too. A job runs at once on the case's thread. The counts of the runs and the servers' table are real
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/machine/settings.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/servers/servers_internal.h"

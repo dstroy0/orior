@@ -5,7 +5,7 @@
 #include "remote_views.h"
 #include "../command_line/command_line.h"
 #include "../editor/document.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../servers/servers.h"
 #include "remote_internal.h"

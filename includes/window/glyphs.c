@@ -20,8 +20,9 @@
 // the mark of a size key that holds an exact size in 64ths of a pixel and a quarter phase, apart from a whole size
 #define GLYPHS_EXACT 0x80000000u
 
-// The key of a glyph's size in the caches: the whole `size`, or where `pitch` is more than 0, the mark, the pitch in
-// 64ths of a pixel, and the phase in the low two bits. A pitch is a few hundred pixels at most, far inside the key
+// The key of a glyph's size in the caches: the whole `size`. Where `pitch` is more than 0, the key is the mark and the
+// pitch in 64ths of a pixel. The phase goes in the low two bits. A pitch is a few hundred pixels at most, far inside
+// the key
 static unsigned int glyphs_size_key(unsigned int size, float pitch, unsigned int phase)
 {
     if (pitch <= 0.0f)
@@ -268,6 +269,22 @@ void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args)
     args->glyphs->data[GUI_FACE_HEAD_BOLD] = NULL;
 }
 
+void gui_glyphs_face_free(const GuiGlyphsCfg *args)
+{
+    if (args->face >= GUI_FACES)
+    {
+        return;
+    }
+    // the masks and the cells of its characters go with it, and the code draws the others again when a caller asks
+    // for them. Its file and ranges lie in the segment of the face in the block, and the next read takes them again
+    EMBED_CALL(glyphs_clear, GlyphsCtx, .glyphs = args->glyphs);
+    EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = args->glyphs);
+    args->glyphs->has[args->face] = 0;
+    args->glyphs->styled_looked[args->face] = 0;
+    args->glyphs->data[args->face] = NULL;
+    args->glyphs->math_looked = (args->face == GUI_FACE_MATH) ? 0 : args->glyphs->math_looked;
+}
+
 // the symbol face, read from the file that the system of the caller holds for it. The call looks for it once. The
 // result is 1 where the read succeeds
 EMBED_INLINE int glyphs_symbol_read(const GlyphsCtx *args)
@@ -294,11 +311,21 @@ int gui_glyphs_math_read(const GuiGlyphsCfg *args)
     return glyphs->has[GUI_FACE_MATH];
 }
 
+// the first face of the family of the pages that holds `face`: the serif, the sans or the monospace. GUI_FACES where
+// `face` is no face of the pages. The three families follow each other, four faces each
+static unsigned int glyphs_page_family(unsigned int face)
+{
+    return ((face >= GUI_FACE_SERIF) && (face < GUI_FACES)) ? GUI_FACE_SERIF + (((face - GUI_FACE_SERIF) / 4u) * 4u)
+                                                            : GUI_FACES;
+}
+
 int gui_glyphs_styled_read(const GuiGlyphsCfg *args)
 {
     GuiGlyphs *const glyphs = args->glyphs;
     const unsigned int face = args->face;
-    if ((face != GUI_FACE_HEAD_BOLD) && (face != GUI_FACE_HEAD_ITALIC) && (face != GUI_FACE_HEAD_BOLD_ITALIC))
+    const int head =
+        (face == GUI_FACE_HEAD_BOLD) || (face == GUI_FACE_HEAD_ITALIC) || (face == GUI_FACE_HEAD_BOLD_ITALIC);
+    if (!head && (glyphs_page_family(face) == GUI_FACES))
     {
         return 0;
     }
@@ -316,6 +343,28 @@ unsigned int gui_face_had(const GuiGlyphsFaceCfg *args)
     if (args->face == GUI_FACE_PEN)
     {
         return (args->glyphs_read->pens != 0u) ? GUI_FACE_PEN : GUI_FACE_CODE;
+    }
+    // A bold italic face of the pages that the system does not hold draws as its family's bold face does. Any other
+    // that it does not hold draws as its regular face does. Where the system holds none of the family, the serif draws
+    // in the sans of the pages. The sans draws in the interface face of its style, and the monospace in the code face
+    // of its style
+    const unsigned int first = glyphs_page_family(args->face);
+    if ((first != GUI_FACES) && !args->glyphs_read->has[args->face])
+    {
+        static const unsigned int s_heads[4] = {GUI_FACE_HEAD, GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD_ITALIC,
+                                                GUI_FACE_HEAD_BOLD_ITALIC};
+        const unsigned int style = args->face - first;
+        if ((style == 3u) && args->glyphs_read->has[first + 1u])
+        {
+            return first + 1u;
+        }
+        if (args->glyphs_read->has[first])
+        {
+            return first;
+        }
+        const unsigned int sans = (first == GUI_FACE_PAGE_SANS) ? s_heads[style] : GUI_FACE_CODE + style;
+        return EMBED_CALL(gui_face_had, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs_read,
+                          .face = (first == GUI_FACE_SERIF) ? GUI_FACE_PAGE_SANS + style : sans);
     }
     // a styled interface face that the system does not hold draws in the bold face for bold italic, else the plain one
     const int styled = (args->face == GUI_FACE_HEAD_BOLD) || (args->face == GUI_FACE_HEAD_ITALIC) ||
@@ -349,8 +398,8 @@ static int glyphs_place_order(const void *left, const void *right)
     return 0;
 }
 
-// the place of the key `key` in the cache of `order`, GUI_GLYPH_NONE where the cache holds none: the run first, then
-// the order by a binary search
+// the place of the key `key` in the cache of `order`, GUI_GLYPH_NONE where the cache holds none. The search reads the
+// run first, then the order by halves
 static unsigned int glyphs_place_found(const GuiGlyphOrder *order, const GuiGlyphPlace *key)
 {
     for (unsigned int each = 0u; each < order->run_count; each += 1u)
@@ -378,8 +427,8 @@ static unsigned int glyphs_place_found(const GuiGlyphOrder *order, const GuiGlyp
                                                                                           : GUI_GLYPH_NONE;
 }
 
-// the key `key` noted in `order`: into the run, the run sorted once and merged into the order from its end first where
-// it is full
+// the key `key` noted in `order`: into the run. Where the run is full, it sorts once and merges into the order from
+// its end first
 static void glyphs_place_noted(GuiGlyphOrder *order, GuiGlyphPlace key)
 {
     if (order->run_count == GUI_GLYPH_RUN)
@@ -1068,7 +1117,7 @@ float gui_text_draw(const GuiGlyphsFaceSizeCfg *args)
         const unsigned int character = EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text,
                                                   .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
-        // A glyph at an exact size stands on the whole pixel at or left of its pen, and its phase draws the rest to a
+        // A glyph at an exact size stands on the whole pixel at or left of its pen. Its phase draws the rest to a
         // quarter of a pixel. A glyph at a whole size stands on the nearest whole pixel
         const float whole = exact ? arith_floor_f32(x) : arith_round_f32(x);
         // the share of a pixel past the whole one, in quarters, is below 4

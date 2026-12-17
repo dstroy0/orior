@@ -14,11 +14,11 @@
 //
 // The source compiles here too. Its own cases run over the case's manifest, environment, tree, choices and PATH, and
 // a version command runs in the shell
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/machine/report.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

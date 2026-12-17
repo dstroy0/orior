@@ -4,7 +4,7 @@
 // place of its name. Each runs to the next run's column or the line's end. Also the state that the line ends in. It
 // runs on any thread with no lock, each coloring in a work state of its own that each context passes down. It keeps
 // the grammar for the coloring until it ends
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "highlight_internal.h"
 
 // One line's work: its characters, how many have a color, and its runs. Also the states stacked, and the place of each

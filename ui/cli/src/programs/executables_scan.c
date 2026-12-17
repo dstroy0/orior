@@ -3,7 +3,7 @@
 // executables_scan.c: what each type of build script declares of the programs it makes, read from its text. That is
 // CMake's and Meson's executables and projects, and the calls of a command in a script's code. Also the comments taken
 // out of it (executables_scan_more.c reads the rest)
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "executables_internal.h"

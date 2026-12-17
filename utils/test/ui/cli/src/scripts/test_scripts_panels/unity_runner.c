@@ -4,10 +4,10 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/command_line/job_ring.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/scripts/scripts_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

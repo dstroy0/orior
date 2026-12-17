@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_write.c: a file within an archive saved. The call writes each archive that the path runs through anew, with
 // the changed file that its path names. The outermost goes beside the old one, and then into its place
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "archive_internal.h"
 
 typedef struct

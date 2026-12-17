@@ -41,7 +41,7 @@ typedef struct GuiBlockFramebufferCfg GuiBlockFramebufferCfg;
         part_(DIALOG_GROUND, 2u) part_(FLOATED, 1u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u)                 \
             part_(WORDMARK_NAME, 1u) part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u)              \
                 part_(ICON_COVERS, 1u) part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u)               \
-                    part_(GLYPH_CELLS, 3u) part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 11u)              \
+                    part_(GLYPH_CELLS, 3u) part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 23u)              \
                         part_(CONTROLS, 1u) part_(BEAD, 3u) part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u)       \
                             part_(BASE_TILES, 1u) GUI_BLOCK_PARTS_OWN(part_)
 #define GUI_BLOCK_PART_NAMED(name_, segments_) GUI_BLOCK_##name_,
@@ -50,7 +50,7 @@ enum
     GUI_BLOCK_PARTS(GUI_BLOCK_PART_NAMED) GUI_BLOCK_COUNT
 };
 // the max segments a part has
-#define GUI_BLOCK_SEGMENTS_MAX 11u
+#define GUI_BLOCK_SEGMENTS_MAX 23u
 
 // the block reserved for a monitor `width` by `height`, with nothing of it committed. The result is 1, or 0 where there
 // is no size or the system gave no pages.

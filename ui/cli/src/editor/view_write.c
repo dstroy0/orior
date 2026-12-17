@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_write.c: the edits that the view writes into its text, and their steps, which undo and redo go back
 // and forth through. Also the edits of whole lines: join, fill, move, copy, delete, indent and comment.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
 // one change of one edit written to the text, a paged text's through the pages, the closed folds moved with it: 1, or

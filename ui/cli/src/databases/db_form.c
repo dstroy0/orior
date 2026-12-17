@@ -7,7 +7,7 @@
 //
 // A save writes the connection into databases.json, and a rename goes through the name that it had. A remove takes it
 // out. The pane's text and keys go to the field that has the keys, or to the ask while the pane asks
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 #include "embed_types.h"

@@ -8,7 +8,7 @@
 #include "entry.h"
 #include "../editor/view.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "comms.h"
 
 // the bytes of a body's texts at most: the candidates of a list whole, and a key for each

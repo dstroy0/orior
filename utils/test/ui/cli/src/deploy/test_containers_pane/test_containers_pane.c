@@ -11,7 +11,7 @@
 #include "ui/cli/src/deploy/containers.h"
 #include "ui/cli/src/deploy/containers_internal.h"
 #include "ui/cli/src/deploy/containers_pane.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/runs/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

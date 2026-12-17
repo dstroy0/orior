@@ -4,7 +4,7 @@
 // build, the words of a command line, and a JSON file in a tree
 #ifndef COMPILE_DB_INTERNAL_H
 #define COMPILE_DB_INTERNAL_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "../text/reply.h"
 #include "compile_db.h"

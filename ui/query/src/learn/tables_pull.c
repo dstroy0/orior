@@ -3,7 +3,7 @@
 // tables_pull.c: the tables pulled through the harness's image for every wanted architecture that lacks them. Also the
 // two readings of a pulled table, `read <arch> [--bank <size>] <low> <high>...` and `fields <arch>`. Each is a run of
 // the `orior_tables_read` tool over the architecture's instruction set
-#include "../../../cli/src/messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "tables_internal.h"
 
 typedef struct

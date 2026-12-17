@@ -7,9 +7,9 @@
 // A session of the case gets each event. The sessions' jobs run at once on the case's thread. The native session of a
 // step across, lldb's answer, the let-go of a session and the thread of a clear are stand-ins. So are the pool's pass
 // and its temporary cells, which refuse the one that a case names. The sink of the session records each event passed
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/debug_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

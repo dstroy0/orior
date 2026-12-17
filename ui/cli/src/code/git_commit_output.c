@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_commit_output.c: what git reported of a commit, read for its line. Also the lines of the commits made before one
 // that failed, joined with why it failed
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "git_internal.h"
 
 void cli_git_commit_line(const CliGitLengthOutCtx *args)

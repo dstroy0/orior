@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // checkers_lines.c: findings written a line each, `path:line:col: message`, with a severity word and a code where the
 // checker writes them, as flake8, mypy and pylint write them
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "checkers_internal.h"
 #include "embed_types.h"

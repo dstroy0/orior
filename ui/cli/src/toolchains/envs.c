@@ -3,10 +3,10 @@
 // envs.c: the packages the files of a folder require, read from its `setup.cfg`, Pipfile and `requirements.txt`, by
 // name, each once
 #include "../code/purpose_lines.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "envs_internal.h"

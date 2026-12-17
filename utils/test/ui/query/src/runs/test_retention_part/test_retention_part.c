@@ -9,7 +9,7 @@
 // test_query_retention.c: retention: a folder whose newest writer runs is left, the writer's account is read from its
 // record, a process of the tree on the part is found however its path is written, the part's allowed use is read,
 // folders with runs skip git's and the restored, and the median rate names the runs under half of it
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/query/src/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

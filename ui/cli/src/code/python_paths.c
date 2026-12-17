@@ -4,7 +4,7 @@
 // name in the tree counted, the max used first
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "purpose_lines.h"
 #include "python_paths_internal.h"
 

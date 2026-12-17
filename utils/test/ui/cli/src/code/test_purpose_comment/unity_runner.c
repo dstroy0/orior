@@ -7,7 +7,7 @@
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 
 /*=======External Functions This Runner Calls=====*/

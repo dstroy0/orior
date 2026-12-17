@@ -4,15 +4,15 @@
 // of each step, carries its lines and reads its exit. It finds, signs and runs the program that a build made. It also
 // stops a run with all that the run started
 #include "../../../../includes/arith/arith.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../programs/binary.h"
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "runner_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // The program that the build made. The code finds it one time, from the lines of the steps before. When the code finds
 // it, the report tells what it loads and how it compares. The result is 1 with its path in `file`, or 0 with why in

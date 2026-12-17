@@ -3,10 +3,10 @@
 // servers_shapes.c: a server's answer read, and what it reports written in orior's own shapes. That is a place, a path,
 // a hover as Markdown, a completion as the editor's item, a diagnostic and a location. No request about a place reaches
 // a server that gets the tree's slices. Thus a place goes and comes back on the file's own lines
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/measured.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "servers_internal.h"

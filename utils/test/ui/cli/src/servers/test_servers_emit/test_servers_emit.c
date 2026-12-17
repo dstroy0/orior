@@ -18,7 +18,7 @@
 //
 // The source compiles here under a stand-in of the pool's guard, which refuses the cell that a case names
 #include "embed_atomic.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

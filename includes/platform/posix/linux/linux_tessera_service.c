@@ -8,7 +8,10 @@
 // systemctl waits for that (TimeoutStopSec=infinity). The clean removes the daemon's folder through systemctl clean,
 // which acts only on a unit that stopped
 #include "../../../../ui/cli/src/machine/tessera_service.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../messages/messages.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
 
 #if defined(__linux__)
 

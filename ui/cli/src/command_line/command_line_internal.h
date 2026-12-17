@@ -6,7 +6,7 @@
 // it exits with
 #ifndef COMMAND_LINE_INTERNAL_H
 #define COMMAND_LINE_INTERNAL_H
-#include "callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "catalog.h"
 #include "command_line.h"
 #include "embed_dispatch_layout.h"

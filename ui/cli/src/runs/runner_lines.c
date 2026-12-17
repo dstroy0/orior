@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner_lines.c: a run's output and errors carried line by line as they come, each printed and stored, and the pages a
 // job wrote found
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "runner_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // What one stream's carrier reads: its run, its pipe, its stream's name, and whether it ended. Also the line that it
 // buffers so far, in a cell of the max that a whole carried line holds, and its size

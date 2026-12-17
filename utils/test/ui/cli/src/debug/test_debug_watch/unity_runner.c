@@ -6,8 +6,8 @@
 #include "embed_types.h"
 #include "ui/cli/src/debug/debug.h"
 #include "ui/cli/src/debug/debug_internal.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

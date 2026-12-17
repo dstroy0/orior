@@ -11,7 +11,7 @@
 // owns the deepest folder that contains a path, and each status has one character
 #include "ui/cli/src/code/git_internal.h"
 #include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_error[1024];

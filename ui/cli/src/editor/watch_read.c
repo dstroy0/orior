@@ -4,9 +4,9 @@
 // and reports each file that came or went. It sets each file's stamp, and git's index and HEAD, against the last
 // reading
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "files_internal.h"
 #include "watch_internal.h"
 

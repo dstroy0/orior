@@ -3,9 +3,9 @@
 // db_results.c: the rows of the last statement run that gave rows, buffered as the call reads them. Each is a JSON
 // array on a line of a file of the connection's own in orior's temporary folder. The call marks the place of every
 // 64th. Also a page of them written back out, read on from the run where the buffer does not hold them yet
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
 #include "embed_types.h"

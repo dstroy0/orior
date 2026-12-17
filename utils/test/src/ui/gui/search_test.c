@@ -9,7 +9,7 @@
 // pressed opens the file at the match
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/files.h"
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/search.h"
 #include "../cli/cli_check.h"
 

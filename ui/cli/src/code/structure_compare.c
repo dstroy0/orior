@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // structure_compare.c: two texts compared by structure. That is the lines changed, moved and reshaped, and the tokens
 // of each change, changed or renamed. The call writes them as the window reads them
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "structure_internal.h"
 
 typedef struct

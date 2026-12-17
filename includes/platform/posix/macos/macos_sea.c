@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_sea.c: Node's single executable on macOS, where a node older than 25.5 needs postject, which impero does not
 // run
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../messages/messages.h"
 #include "../../../../ui/cli/src/programs/sea.h"
 
 #if defined(__APPLE__)

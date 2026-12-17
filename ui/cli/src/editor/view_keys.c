@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_keys.c: the sort and the case of lines, and the selection that grows and shrinks. Also the view's commands,
 // and the keys and the text that the view takes.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
 // Each byte's first rank in the collation: a blank, then an ASCII mark in the order that a collation of the root locale

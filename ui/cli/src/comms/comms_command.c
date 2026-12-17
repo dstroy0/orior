@@ -5,11 +5,11 @@
 #include "../command_line/command_line.h"
 #include "../editor/view.h"
 #include "../machine/net.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../requests/requests.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "comms_internal.h"
 
 // what a command chooses: the view it shows, or none

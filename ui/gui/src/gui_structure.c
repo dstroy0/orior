@@ -6,7 +6,7 @@
 #include "../../cli/src/code/symbols.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/view.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 
 // A type's mark: the type, the mark drawn for it and which of the palette's mark colors it takes
 typedef struct

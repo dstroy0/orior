@@ -6,7 +6,7 @@
 //
 // The replay is the tree's own, over a recorded run of a module that calls grow twice, and the second call raises. The
 // messages to the client and the stops sent to it are the case's, which record them
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/dap.h"
 #include "ui/cli/src/debug/recording_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

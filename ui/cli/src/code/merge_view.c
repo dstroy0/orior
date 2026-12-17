@@ -6,7 +6,7 @@
 // read walks them. The text that the reader writes lies in one table, and the conflict that the reader writes now has
 // its text at the table's end
 #include "merge_view.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "git.h"
 #include "git_internal.h"
 

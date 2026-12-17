@@ -10,8 +10,8 @@
 #include "embed_types.h"
 #include "ui/cli/src/debug/debug.h"
 #include "ui/cli/src/debug/debug_internal.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

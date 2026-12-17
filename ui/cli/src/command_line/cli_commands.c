@@ -11,7 +11,7 @@
 //
 // This file reads the list and its menus and items. The file commands_menus.c holds the menus open in the
 // window.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "commands_internal.h"
 #include "reader_menus.h"
 

@@ -6,7 +6,7 @@
 //
 // Each case writes a request's head, stores an answer's head a line at a time, or reads an answer's body. The packed
 // bodies are `hello, packed world` as gzip, as zlib's deflate and as raw deflate, which Python's gzip and zlib made
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

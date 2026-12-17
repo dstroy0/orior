@@ -7,12 +7,12 @@
 // The source compiles here, under a stand-in of the pool's guard that refuses the temporary or movable cell a case
 // names. Each case begins with the pane as new. The sets come from state saved in the case's own home, and a search
 // runs on a tree of the case
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/machine/state.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/text/typed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

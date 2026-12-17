@@ -6,7 +6,7 @@
 #include "ui/cli/src/debug/debug.h"
 #include "ui/cli/src/debug/debug_pane.h"
 #include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/gui/src/window_internal.h"
 

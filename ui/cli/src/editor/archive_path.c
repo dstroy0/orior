@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_path.c: where a path of the tree runs into an archive, and on into one inside it. Also what a folder within
 // an archive contains, and a file within one, read
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 #include "code_page.h"
 

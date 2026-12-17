@@ -5,12 +5,12 @@
 // ui/cli/src/debug/recording_request.c
 //
 // The client is the case's. It hands the replay each request, and the case keeps each message that the replay sends
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/debug/dap.h"
 #include "ui/cli/src/debug/recording.h"
 #include "ui/cli/src/debug/recording_internal.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

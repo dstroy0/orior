@@ -22,7 +22,7 @@
 // deploy_existing.c, deploy_run.c, deploy_send.c, deploy_jobs.c)
 #ifndef DEPLOY_H
 #define DEPLOY_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 

@@ -5,11 +5,11 @@
 // is what the block it is in takes. That is a settings script's own words, or a build script's at the top. In
 // `dependencies`, it is the configurations, what the block calls beside them, and those that the script declares.
 // Nothing completes in a string or a comment
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "gradle_internal.h"

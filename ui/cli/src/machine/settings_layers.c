@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
 // parts before it, and the call reads each `${name}`. It reports every problem once
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "settings_internal.h"
 #include "state.h"
 

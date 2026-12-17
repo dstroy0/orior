@@ -16,7 +16,7 @@
 // - Visual Studio's debug runtime.
 #ifndef BINARY_H
 #define BINARY_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 

@@ -8,11 +8,11 @@
 // Also the dependency that a configuration gives as a string, in its notation. The call notes a snapshot with the line
 // that refreshes the build's dependencies. Last, each name that a catalog's accessor leads, against the catalog's
 // aliases (gradle_references.c). The call does not read a catalog larger than CLI_GRADLE_CATALOG_TEXT
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "gradle_internal.h"
 #include "version_catalog_internal.h"
 

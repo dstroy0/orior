@@ -4,12 +4,12 @@
 // readers on threads of their own. The code references the kernel while it is in use, and lets it go with its last
 // reference
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "jupyter_internal.h"
 
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/reply.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // The jobs of the kernels, on a claim and job ring of their own
 static CliJobRing s_kernel_jobs = CLI_JOB_RING_INIT(s_kernel_jobs);

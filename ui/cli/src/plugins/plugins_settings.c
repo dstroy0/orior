@@ -4,9 +4,9 @@
 // reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
 // tree in place (plugins.h)
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "plugins.h"

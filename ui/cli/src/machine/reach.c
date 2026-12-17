@@ -3,15 +3,15 @@
 // reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
 #include "reach.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"
 
 #include "../comms/comms.h"
 #include "../comms/interface.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // how long a command line waits for the window's answer in milliseconds
 #define CLI_REACH_WAIT 10000ULL

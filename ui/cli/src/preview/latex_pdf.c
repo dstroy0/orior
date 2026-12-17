@@ -16,7 +16,7 @@
 #include "../../../includes/utf8/utf8.h"
 #include "../editor/archive.h"
 #include "../editor/document.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "endian/endian.h"
 
 // The mark of a glyph that the text uses, in the high bit. The low bits hold the first character that maps to it
@@ -528,10 +528,12 @@ static long long pdf_em(const Font *font, long long units)
     return (scaled >= 0LL) ? ((scaled + (em / 2LL)) / em) : -(((em / 2LL) - scaled) / em);
 }
 
-// The ToUnicode CMap of the file, each used glyph that a character maps to with that character, as the object `number`.
-// 1, or 0 where the pool cannot meet its cells
-static int pdf_to_unicode(PdfWrite *write, const PdfFile *one, unsigned int number)
+// The ToUnicode CMap of the file `file`, as the object `number`. Each used glyph that a character maps to has that
+// character. A ligature has the characters that it joins, so a reader copies its letters. The result is 1, or 0
+// where the pool cannot meet its cells
+static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int number)
 {
+    const PdfFile *const one = &write->files[file];
     const unsigned int *const marks = write->marks + one->base;
     unsigned int rows = 0u;
     for (unsigned int glyph = 0u; glyph < one->font->glyphs; glyph += 1u)
@@ -564,7 +566,16 @@ static int pdf_to_unicode(PdfWrite *write, const PdfFile *one, unsigned int numb
         mmgr_line_ch(out, '<');
         mmgr_line_hex(out, glyph, 4u);
         mmgr_line_put(out, "> <");
-        pdf_units(out, marks[glyph] & PDF_CHARACTER);
+        unsigned int parts[LATEX_LIGATURE_LONGEST];
+        const unsigned int joined = latex_file_ligature_parts(file, marks[glyph] & PDF_CHARACTER, parts);
+        for (unsigned int part = 0u; part < joined; part += 1u)
+        {
+            pdf_units(out, parts[part]);
+        }
+        if (joined == 0u)
+        {
+            pdf_units(out, marks[glyph] & PDF_CHARACTER);
+        }
         mmgr_line_put(out, ">\n");
         block += 1u;
         left -= 1u;
@@ -685,7 +696,7 @@ static int pdf_font(PdfWrite *write, unsigned int file)
         pdf_object(write, first + 3u);
         mmgr_line_put(out, "null\nendobj\n");
     }
-    return put && pdf_to_unicode(write, one, first + 4u);
+    return put && pdf_to_unicode(write, file, first + 4u);
 }
 
 // A run at its left and its baseline, in its file's glyph ids. A run with a link puts its annotation in `annots`
@@ -775,6 +786,21 @@ static void pdf_page(PdfWrite *write, unsigned int page, VerbaLinea *content, Ve
             pdf_rectangle(content, place[0] + (border / 2LL), place[1] + (border / 2LL), place[2] - place[0] - border,
                           place[3] - place[1] - border);
             mmgr_line_put(content, " re S\n");
+        }
+        if (item.type == CLI_PREVIEW_ITEM_SEGMENT)
+        {
+            // a segment runs from its left and top across its width and down its height, as wide as a border
+            pdf_ink(content, item.role, "RG ");
+            pdf_number(content, border);
+            mmgr_line_put(content, " w ");
+            pdf_number(content, place[0]);
+            mmgr_line_ch(content, ' ');
+            pdf_number(content, place[3]);
+            mmgr_line_put(content, " m ");
+            pdf_number(content, place[2]);
+            mmgr_line_ch(content, ' ');
+            pdf_number(content, place[1]);
+            mmgr_line_put(content, " l S\n");
         }
     }
 }
@@ -998,7 +1024,7 @@ int cli_latex_pdf_written(const CliLatexPdfCfg *args)
 {
     CliPreviewItems items = {0};
     if (!EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = args->text, .length = args->length,
-                    .first_line = 0u, .items = &items))
+                    .folder = args->folder, .plugin = args->plugin, .first_line = 0u, .items = &items))
     {
         pdf_refused(args->err_msg);
         return 0;
@@ -1030,6 +1056,8 @@ static void pdf_text_each(const CliEachTextLengthCfg *args)
     exported->written = cli_latex_pdf_written(&(CliLatexPdfCfg){.text = args->text,
                                                                 .length = args->length,
                                                                 .path = call->path,
+                                                                .folder = call->folder,
+                                                                .plugin = call->plugin,
                                                                 .title = call->title,
                                                                 .pages_out = call->pages_out,
                                                                 .err_msg = call->err_msg});

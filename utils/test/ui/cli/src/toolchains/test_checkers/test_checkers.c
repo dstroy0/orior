@@ -8,7 +8,7 @@
 // They also take the run of the checker and the read of its findings. The JSON, the words and the files stay the
 // tree's own
 #include "ui/cli/src/machine/trust.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"

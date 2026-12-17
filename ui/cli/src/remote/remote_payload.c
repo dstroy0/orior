@@ -5,7 +5,7 @@
 // name, and the names that the other end holds (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
 #include "../../../../includes/codecs/zstd/zstd.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "remote_internal.h"
 
 // the payloads that each store of a link holds at most

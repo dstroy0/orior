@@ -5,7 +5,7 @@
 #include "profile.h"
 
 #include "../../cli/src/debug/profile_pane.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 typedef struct
 {

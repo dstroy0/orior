@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/builds/compile_db_internal.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

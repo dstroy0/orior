@@ -13,7 +13,7 @@
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

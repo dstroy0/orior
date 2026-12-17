@@ -5,7 +5,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
 
 typedef struct

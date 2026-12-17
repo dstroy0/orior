@@ -7,8 +7,8 @@
 // A pattern reads as a line of a `.gitignore` reads (text/patterns.h). A host that starts with `*.` names each host
 // under it, and a key `*` names every key. A program name is whole, with no pattern. The reader answers once for each
 // right of each plugin, and plugin_state/<id>.rights.json keeps the answers
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
 #include "../text/patterns.h"

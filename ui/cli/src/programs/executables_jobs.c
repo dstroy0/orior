@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_jobs.c: the facts of this machine that make a build job, and the C compiler and linker that a build for
 // another machine needs. Also the params of the job that builds each program that the tree's scripts make
-#include "../command_line/callback_cfg.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/text.h"
 #include "executables_internal.h"
 
 // the target choice that builds for the machine the build runs on, and the cgo choice that leaves it to Go

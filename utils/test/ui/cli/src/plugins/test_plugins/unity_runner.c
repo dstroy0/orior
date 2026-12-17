@@ -5,14 +5,14 @@
 #include "embed_types.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugin_catalog.h"
 #include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

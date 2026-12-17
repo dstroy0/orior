@@ -12,7 +12,7 @@
 // A place on no name gives nothing. The lines around a place are read for its preview
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/view.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

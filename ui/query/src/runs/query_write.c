@@ -6,8 +6,8 @@
 // The last, `orior_gsm_write`, writes `sm_86.gsm`, each relation that the part answered as the cases that it answered
 // it on. Also the query: the bridge written over two languages' rulesets. Then the code puts its pairs to the part
 // where the caller chooses one
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_loops.h"
 
 // the max rulesets that the code writes one bridge over

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_found.c: the Rust tests of a tree. That is each package's targets as Cargo finds them, and each target's
 // modules followed from its first file, `mod name;` by `mod name;`, for the functions marked as tests
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "cargo_tests_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // What the search of one package records. It holds the tree, where the tests go, the manifest, package and target,
 // and the files the search follows. It holds where each starts in their texts, both in cells at their max

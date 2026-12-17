@@ -10,7 +10,7 @@
 // name becomes an id, a plugin from nothing contains what was requested, a plugin from another has its grammar,
 // creating writes once and replaces only when requested, a grammar is made whole from the tree's tables, and a plugin
 // serves each folder containing its table
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugin_catalog.h"
 #include "ui/cli/src/plugins/plugins.h"

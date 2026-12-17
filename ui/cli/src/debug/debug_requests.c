@@ -4,7 +4,7 @@
 // that it stopped on. Also its threads and their stacks, the scopes and variables of a frame, and what an expression
 // comes to. Then a recorded run's history of a name, and a step gone to. Last, the memory and the instructions at an
 // address
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "debug_internal.h"
 
 typedef struct

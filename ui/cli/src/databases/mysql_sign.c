@@ -4,9 +4,9 @@
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/net.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"
 

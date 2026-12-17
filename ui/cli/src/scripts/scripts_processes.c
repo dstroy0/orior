@@ -11,8 +11,8 @@
 //
 // Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"
 #include "../text/json_tree.h"

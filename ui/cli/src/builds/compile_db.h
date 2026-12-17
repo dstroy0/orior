@@ -15,7 +15,7 @@
 // (compile_db.c, compile_db_look.c, compile_db_gather.c, compile_db_cmake.c, compile_db_flags.c, compile_db_program.c)
 #ifndef COMPILE_DB_H
 #define COMPILE_DB_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 

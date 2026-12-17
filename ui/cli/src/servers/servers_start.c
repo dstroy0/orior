@@ -11,14 +11,14 @@
 // The call gives a server that checks its projects as a whole each project that the tree contains. It adds to its own
 // options the options of a tree whose own code is off, or whose code runs.
 #include "../builds/compile_db.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../machine/overseer.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 CliServersState g_cli_servers = {0};
 

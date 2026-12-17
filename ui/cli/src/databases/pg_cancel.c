@@ -4,8 +4,8 @@
 // Also the request that stops the statement it runs, sent on a connection of its own. Last, a string written as
 // PostgreSQL reads it back
 #include "../machine/net.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "pg_internal.h"
 
 const CliDbHead *cli_pg_head(const CliPgCancelCfg *args)

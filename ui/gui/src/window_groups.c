@@ -3,7 +3,7 @@
 // window_groups.c: the groups of the tabs. A tab goes into a group by name and comes out of it. A group folds, takes
 // another name, lets its tabs go, or closes them. The tabs of a group stay next to each other in the row. Thus a tab
 // that joins a group moves after its last tab, and a tab that leaves a group moves after it first
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 // whether the tab `at` is in the group `name`

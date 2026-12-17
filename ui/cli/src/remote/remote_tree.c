@@ -6,7 +6,7 @@
 #include "../code/symbols.h"
 #include "../editor/files.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 

@@ -13,7 +13,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/editor/view_edits.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 // The peek as last positioned: its box, empty for none, and each control's square, revert first
 typedef struct

@@ -4,10 +4,11 @@
 #include "faces.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/preview/latex_faces.h"
 #include "../../cli/src/print/font_families.h"
 
 // the families that the call looks for the reading face among, in the order of preference. The interface face comes
-// from the sans fonts that the CLI finds, the same files that the LaTeX preview and its PDF measure and draw with
+// from the sans fonts that the CLI finds
 static const char *const s_serif[6][4] = {
     {"georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf"},
     {"DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf", "DejaVuSerif-Italic.ttf", "DejaVuSerif-BoldItalic.ttf"},
@@ -21,9 +22,6 @@ static const char *const s_serif[6][4] = {
 static const char *const s_symbol[3][4] = {
     {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
 
-// the math face's file, from the tree's top
-#define GUI_MATH_FACE_PATH "ui/fonts/orior_math.ttf"
-
 // each face's path, looked for once; a face the system has none of retains an empty path
 static char s_path[GUI_FACES][CLI_PATH_MAX_LEN];
 static int s_looked[GUI_FACES];
@@ -33,14 +31,26 @@ typedef struct
     unsigned int face;
 } FacesCtx;
 
-// the path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold, italic
+// The path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold, italic
 // and bold italic among the sans families. The reading face is among the serif families, and the symbol face among its
-// own. The math face is in the tree
+// own. The faces of the pages and the math face are the files that the LaTeX preview measures with and its PDF embeds.
+// Its plugin names them, and they follow each change of its choice
 static const char *faces_path(const FacesCtx *args)
 {
     if (args->face >= GUI_FACES)
     {
         return "";
+    }
+    if (args->face >= GUI_FACE_SERIF)
+    {
+        // the serif, the sans and the monospace of the pages, in the order of the files of the LaTeX preview
+        static const unsigned int s_firsts[3] = {LATEX_FILE_SERIF, LATEX_FILE_SANS, LATEX_FILE_CODE};
+        const unsigned int family = (args->face - GUI_FACE_SERIF) / 4u;
+        return latex_file_path(s_firsts[family] + ((args->face - GUI_FACE_SERIF) % 4u));
+    }
+    if (args->face == GUI_FACE_MATH)
+    {
+        return latex_file_path(LATEX_FILE_MATH);
     }
     if (!s_looked[args->face])
     {
@@ -74,20 +84,6 @@ static const char *faces_path(const FacesCtx *args)
                        .count = sizeof(s_serif) / sizeof(s_serif[0]), .paths = paths);
             memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_TEXT], .src = paths[0], .bytes = sizeof(paths[0])});
             s_looked[GUI_FACE_TEXT] = 1;
-        }
-        else if (args->face == GUI_FACE_MATH)
-        {
-            // the math face is a file of the tree, the same on every system
-            char tree[CLI_PATH_MAX_LEN];
-            char why[CLI_ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-            s_path[GUI_FACE_MATH][0] = '\0';
-            if (EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = tree))
-            {
-                EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .err_msg = &err_msg,
-                           .relative = GUI_MATH_FACE_PATH, .joined = s_path[GUI_FACE_MATH]);
-            }
-            s_looked[GUI_FACE_MATH] = 1;
         }
         else
         {

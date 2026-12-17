@@ -20,7 +20,7 @@
 // host refuses a program that starts does not list.
 //
 // A host past its memory ends, and the next ask starts it again. A quiet stops the host
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
 #include "ui/cli/src/text/json_tree.h"

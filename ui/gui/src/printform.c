@@ -7,7 +7,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/editor/document.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/print/print.h"
 
 // the rows: the fields path and uri, the paper's choice, the boxes landscape and gray, the fields pages and copies,

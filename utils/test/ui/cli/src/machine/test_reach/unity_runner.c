@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/machine/reach.h"

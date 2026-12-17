@@ -3,8 +3,8 @@
 // requests_ready.c: the request at a line of a file of requests, made ready to go. Its address, headers and body take
 // the variables of the file over those of the chosen environment. An address with no scheme goes over http. The call
 // reads a body named by `< path` from beside the file
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths_search.c: the tree's Python scripts that touch `sys.path`, read. The call counts the folders that they
 // name in the tree, the most used first, and keeps the reading for thirty seconds
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "python_paths_internal.h"
 
 // The bytes past which the search reads no file, and how long a tree's read stays fresh, in milliseconds. Then the

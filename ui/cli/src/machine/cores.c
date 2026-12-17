@@ -3,7 +3,7 @@
 // cores.c: the cores reserved for the reader, as given or as the reader's settings set them, and those orior's work may
 // take
 #include "cores.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "settings.h"
 #include "state.h"
 

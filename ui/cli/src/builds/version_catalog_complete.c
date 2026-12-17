@@ -3,9 +3,9 @@
 // version_catalog_complete.c: what completes the word before the cursor in a version catalog. That is a section's name
 // after `[`. In a string, it is the versions' aliases after `version.ref =` or `ref =`, and in a bundle the libraries'.
 // Also a table's keys after its `{` or a `,`, by the section that the cursor's line is under
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "version_catalog_internal.h"
 
 // the sections a catalog contains, and the keys of a library's, a plugin's and a version's tables

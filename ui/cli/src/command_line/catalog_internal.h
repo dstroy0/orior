@@ -4,10 +4,10 @@
 // declares
 #ifndef CATALOG_INTERNAL_H
 #define CATALOG_INTERNAL_H
-#include "callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "catalog.h"
 #include "embed_dispatch_layout.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 typedef struct CliCatalogPathCtx CliCatalogPathCtx;
 typedef struct CliCatalogFilterCtx CliCatalogFilterCtx;

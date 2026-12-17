@@ -8,11 +8,14 @@
 #if defined(__linux__)
 // sockets, poll, gethostname and the descriptor flags are POSIX, outside strict C11
 #endif
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../../ui/cli/src/text/text.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../pool/pool.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"

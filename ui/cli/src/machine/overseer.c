@@ -5,7 +5,7 @@
 #include "overseer.h"
 #include "../command_line/command_line.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 
 // the records that the cell grows by at once

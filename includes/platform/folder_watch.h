@@ -6,8 +6,8 @@
 #ifndef FOLDER_WATCH_H
 #define FOLDER_WATCH_H
 
-#include "../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../ui/cli/src/command_line/cli_internal.h"
+#include "../callback_cfg/callback_cfg.h"
+#include "../system_calls/system_calls.h"
 #include "../../ui/cli/src/command_line/job_ring.h"
 
 // how long the changes rest before the call, and how often a system without a change notice reads the folder. The max

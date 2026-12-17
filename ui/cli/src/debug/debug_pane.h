@@ -22,7 +22,7 @@
 // module's requests, cli_debug_pane_requests where the window begins the pane.
 #ifndef DEBUG_PANE_H
 #define DEBUG_PANE_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "debug.h"
 #include "embed_dispatch_layout.h"
 

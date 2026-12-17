@@ -13,13 +13,13 @@
 #include "embed_types.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/tests/cargo_tests.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/testing.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

@@ -7,7 +7,7 @@
 #include "embed_types.h"
 #include "vim_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // where the register `register_name` is among the registers. The register " and none are at the unnamed one, and 0 at

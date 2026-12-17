@@ -12,8 +12,8 @@
 #include "db_grid.h"
 
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "db_pane.h"
 
 // The bytes that a read of rows can answer. Also the mark for a row that waits, and the SQL word for a null cell. The

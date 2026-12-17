@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/files_search_hits.h"

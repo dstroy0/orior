@@ -12,7 +12,7 @@
 #include "ui/cli/src/comms/tls.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/requests/requests_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

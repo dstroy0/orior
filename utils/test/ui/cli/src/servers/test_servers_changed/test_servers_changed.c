@@ -8,7 +8,7 @@
 // start, the tree's files, the checkers and the check. They also take the servers, a language's spec and the store of
 // published diagnostics. A stand-in guard refuses one temporary cell of a count
 #include "embed_atomic.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "ui/cli/src/text/keyed.h"

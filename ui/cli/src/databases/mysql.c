@@ -3,7 +3,7 @@
 // mysql.c: a MySQL connection's packets, read off the socket through a capacity of their own, and sent in pieces of at
 // max 16 MiB. Also the handshake and sign-in, by mysql_native_password or caching_sha2_password. Or by the password
 // sealed by the server's RSA key, where caching_sha2_password requests it whole
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"

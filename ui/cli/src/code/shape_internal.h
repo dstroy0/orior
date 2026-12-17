@@ -4,8 +4,8 @@
 // and its bytes, and the placeholders of a pattern. Also the match of the pattern's parts against the code's tokens
 #ifndef SHAPE_INTERNAL_H
 #define SHAPE_INTERNAL_H
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "embed_dispatch_layout.h"
 #include "shape.h"
 

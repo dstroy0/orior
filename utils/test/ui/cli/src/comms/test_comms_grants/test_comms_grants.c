@@ -11,7 +11,7 @@
 // what it starts only channels of its own, the container stores each channel's traffic, a listener by call receives in
 // the speaker's thread in the order sent, and a part that leaves receives nothing more. The cases share the one
 // container a process maintains, each group with parts and channels of its own, run once for the process
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/comms_internal.h"
 #include "ui/cli/src/comms/transfer.h"

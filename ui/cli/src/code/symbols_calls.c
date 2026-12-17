@@ -5,10 +5,10 @@
 // statement before it, holds the leaf that declares a function. A call is a leaf that its grammar names a call. This
 // file finds a function's callers from its name's usages (symbols_usages.c), each grouped under the function of its
 // file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 

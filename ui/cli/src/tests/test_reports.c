@@ -6,7 +6,7 @@
 #include "embed_types.h"
 #include "test_runs_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max attributes a tag of the report contains, and the max bytes their values and a failure's text take

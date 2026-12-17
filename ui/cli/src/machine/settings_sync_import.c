@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync_import.c: what the sync holds here, compared with orior's own folder. The call takes it in as the
 // reader chooses, and saves each file that it writes over. Also an import undone
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"
 
 // the max keys a settings comparison reads

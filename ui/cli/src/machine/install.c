@@ -4,8 +4,8 @@
 // and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
 // in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
 // file, windows_install.c and posix_install.c
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"

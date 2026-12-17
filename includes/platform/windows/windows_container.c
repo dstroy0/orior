@@ -4,8 +4,10 @@
 // every process in it when it closes. The calls list the job's members and the system's processes, and end every
 // member. They also give this process's id, program and folder
 #include "../../../ui/cli/src/comms/container.h"
-#include "../../../ui/cli/src/messages/messages.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../messages/messages.h"
+#include "../../text/text.h"
+#include "memoria_operor/memoria_operor.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

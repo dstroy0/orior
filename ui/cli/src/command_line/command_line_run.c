@@ -8,8 +8,8 @@
 // A word that names a file of the tree opens in the window
 #include "../machine/reach.h"
 #include "../machine/report.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "at_terminal.h"
 #include "command_line_internal.h"
 #include "commands.h"

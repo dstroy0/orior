@@ -6,8 +6,8 @@
 //
 // Stand-ins take the step's words, the tools and the runs of the teacher, the carrier and the clock, and the run's
 // lines. The tree of the case, its folders, its part's files and the copies of a dry pass stay the tree's own
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/learn/learn_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

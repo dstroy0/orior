@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_tree.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

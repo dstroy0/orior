@@ -34,7 +34,7 @@
 #include "../../../../../ui/cli/src/machine/settings_sync.h"
 #include "../../../../../ui/cli/src/machine/state.h"
 #include "../../../../../ui/cli/src/machine/trust.h"
-#include "../../../../../ui/cli/src/messages/messages.h"
+#include "../../../../../includes/messages/messages.h"
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/preview/preview.h"
 #include "../../../../../ui/cli/src/runs/job_runs.h"
@@ -42,7 +42,7 @@
 #include "../../../../../ui/cli/src/servers/servers_panels_internal.h"
 #include "../../../../../ui/cli/src/terminal/terminal_tabs.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/reader_bar.h"
 #include "../../../../../ui/gui/src/reference_peek.h"
@@ -358,8 +358,8 @@ static int row_chosen(const char *title, const char *label, CliItem *item)
     return chosen == 1;
 }
 
-// Choose the row labeled `label` of the menu titled `title` on the bar as a person does: the title pressed, Down to
-// the row, and Enter. Return 1 where the row came under Down, else close the menus and return 0.
+// Choose the row labeled `label` of the menu titled `title` on the bar as a person does. Press the title, then Down
+// to the row, then Enter. Return 1 where the row came under Down, else close the menus and return 0.
 static int menu_ran(const char *title, const char *label)
 {
     unsigned int at = 0u;
@@ -1078,8 +1078,8 @@ static const LanguageSample s_language_samples[] = {
                    "five = \"six\";\n"},
 };
 
-// the runs of the sample's first rows copied into `words`, WINDOW_SAMPLE_RUNS runs a row at most, each row's count
-// into `counts`: how many rows hold runs
+// The runs of the sample's first rows copied into `words`, WINDOW_SAMPLE_RUNS runs a row at most. Each row's count
+// goes into `counts`. The result is how many rows hold runs
 static unsigned int sample_runs_copied(unsigned int rows, unsigned int words[][2u * WINDOW_SAMPLE_RUNS],
                                        unsigned int *counts)
 {
@@ -1354,6 +1354,20 @@ static void scroll_rested(void)
     } while (s_window.scroll_moving && (cli_clock_milliseconds() < until));
 }
 
+// The window stepped until the claim shows `part` and its slides rest, for 5 s at most. A loaded machine steps less
+// often, and takes more of the clock to the same rest
+static void displayed_waited(unsigned int part)
+{
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
+    do
+    {
+        stepped_for(GUI_SCROLL_STEP_MAX_MS);
+    } while (((s_window.claim.displayed != part) ||
+              EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &s_window.claim,
+                         .time_ms = cli_clock_milliseconds())) &&
+             (cli_clock_milliseconds() < until));
+}
+
 // The explorer stays while the pointer works in it. With the claim on, a rest in the left band brings the side_menu
 // and the side. A pointer that moves from the side_menu onto the side's rows arms no hide.
 static void explorer_stays_checked(void)
@@ -1363,7 +1377,7 @@ static void explorer_stays_checked(void)
     typed("x");
     cli_check(s_window.claim.autohidden, "typing claims the edges");
     moved(2, 400);
-    stepped_for(GUI_AUTOHIDE_SHOW_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    displayed_waited(GUI_AUTOHIDE_LEFT);
     cli_check(s_window.claim.displayed == GUI_AUTOHIDE_LEFT, "a rest in the left band shows the left edge");
     // the side_menu's first tool, at its button's middle
     const GuiRect tool = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = &s_window.frame, .at = 0u);
@@ -1421,7 +1435,7 @@ static void map_collapses_checked(void)
     typed("x");
     cli_check(s_window.claim.autohidden, "typing claims the edges");
     moved((int)s_window.frame.width - 2, 400);
-    stepped_for(GUI_AUTOHIDE_SHOW_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    displayed_waited(GUI_AUTOHIDE_RIGHT);
     cli_check(s_window.claim.displayed == GUI_AUTOHIDE_RIGHT, "a rest in the right band shows the map");
     const GuiRect map = s_window.frame.map;
     moved(map.x + (map.width / 2), map.y + (map.height / 2));
@@ -1429,7 +1443,7 @@ static void map_collapses_checked(void)
     cli_check(s_window.claim.displayed == GUI_AUTOHIDE_RIGHT, "the pointer on the map retains it");
     const GuiRect editor = s_window.frame.editor;
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
-    stepped_for(GUI_AUTOHIDE_HIDE_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    displayed_waited(GUI_AUTOHIDE_NONE);
     cli_check(s_window.claim.displayed == GUI_AUTOHIDE_NONE, "the pointer moved into the text takes the map away");
 }
 
@@ -3512,12 +3526,12 @@ static void strip_edge_checked(void)
     cli_check((s_window.claim.displayed == GUI_AUTOHIDE_NONE) && (frame->top_menu.y == 0),
               "a rest in the head's band brings nothing");
     moved(2, 400);
-    stepped_for(GUI_AUTOHIDE_SHOW_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    displayed_waited(GUI_AUTOHIDE_LEFT);
     cli_check((s_window.claim.displayed == GUI_AUTOHIDE_LEFT) && (frame->side_menu.x >= 0) &&
                   (frame->work.x >= frame->side_menu.x + frame->side_menu.width),
               "a rest in the left band brings the strip, and the work gives it room");
     moved((int)frame->width / 2, (int)frame->height / 2);
-    stepped_for(GUI_AUTOHIDE_HIDE_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    displayed_waited(GUI_AUTOHIDE_NONE);
     cli_check((s_window.claim.displayed == GUI_AUTOHIDE_NONE) && (frame->side_menu.x + frame->side_menu.width <= 0),
               "the strip goes again after the pointer leaves it");
     cli_check(asked("strip-edge", "off") && !s_window.strip_edge && !s_window.claim.autohidden &&
@@ -4275,8 +4289,8 @@ static int explorer_lists(const char *name)
     return 0;
 }
 
-// the window stepped until the explorer lists `name` where `listed` is 1, or lists it no more where it is 0, within
-// `milliseconds`: whether it does
+// The window stepped until the explorer lists `name` where `listed` is 1, or lists it no more where it is 0. The step
+// stops after `milliseconds`. The result is whether the explorer does
 static int explorer_settles(const char *name, int listed, unsigned long long milliseconds)
 {
     CliWake pause = CLI_WAKE_INIT;

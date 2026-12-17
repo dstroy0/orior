@@ -5,7 +5,7 @@
 // connection ends (remote_mode.h)
 #include "remote_mode.h"
 #include "../comms/link.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "remote_programs.h"
 #include "remote_symbols.h"
 #include "remote_tree.h"

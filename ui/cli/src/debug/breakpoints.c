@@ -4,8 +4,8 @@
 // line. The table writes their JSON for a debug session, and reads it back from orior's folder at the start
 #include "breakpoints.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "debug_internal.h"
 

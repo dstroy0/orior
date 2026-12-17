@@ -3,9 +3,9 @@
 // posix_clipboard.c: the clipboard of the system on the POSIX systems. The pages of the UTF-16 units that a copy
 // takes and a paste opens. After them, the text as UTF-8 that the clipboard of the system takes. The clipboard itself
 // is the system's (linux/linux_clipboard.c, macos/macos_clipboard.c)
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
 #include "posix_systems.h"
 
 #if !defined(_WIN32)

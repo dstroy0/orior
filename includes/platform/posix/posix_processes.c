@@ -3,8 +3,9 @@
 // posix_processes.c: whether a process runs on the POSIX systems, as /proc lists it where the system has /proc. The
 // list of the machine's processes, a process's memory and its program's name are the system's
 // (linux/linux_processes.c, macos/macos_processes.c)
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../text/text.h"
+#include "../../system_calls/system_calls.h"
 
 #if !defined(_WIN32)
 int cli_process_running(const CliPidCtx *args)

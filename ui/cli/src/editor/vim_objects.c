@@ -6,7 +6,7 @@
 // where none follow
 #include "vim_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the brackets each object's character takes, the opener then the closer, and the quotes
 static const struct

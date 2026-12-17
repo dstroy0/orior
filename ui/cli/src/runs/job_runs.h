@@ -16,7 +16,7 @@
 #ifndef CLI_RUNS_JOB_RUNS_H
 #define CLI_RUNS_JOB_RUNS_H
 #include "../command_line/catalog.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../terminal/xterm.h"
 #include "embed_dispatch_layout.h"
 

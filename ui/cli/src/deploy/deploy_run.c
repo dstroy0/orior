@@ -4,9 +4,9 @@
 // every place at once. A machine's release goes in beside the one that it runs. The code turns every machine to the new
 // release only once every place has it. A place that fails leaves each on the release that it had
 #include "../code/git.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"

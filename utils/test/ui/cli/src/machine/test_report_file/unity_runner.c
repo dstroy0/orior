@@ -5,8 +5,8 @@
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/machine/net.h"
 #include "ui/cli/src/machine/report_internal.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

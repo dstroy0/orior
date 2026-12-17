@@ -6,8 +6,8 @@
 #include "recent.h"
 
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "state.h"
 
 // the key each list has in orior's folder

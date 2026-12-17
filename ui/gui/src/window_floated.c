@@ -6,7 +6,7 @@
 //
 // A row that opens a file opens it in the main window. The close mark or the system's close puts the tool back in the
 // main window. The view opens and closes the system window as the tool floats and goes back (thread.c)
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 // The client's size that the window opens at, in the page's pixels. Then the close mark's box and its two diagonals'

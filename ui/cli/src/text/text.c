@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // text.c: a text of UTF-8 read character by character. The code reads a byte that starts no character, or a character
 // cut short, as one character of its own byte
-#include "text.h"
+#include "../../../../includes/text/text.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "embed_types.h"
 #include "json_tree.h"

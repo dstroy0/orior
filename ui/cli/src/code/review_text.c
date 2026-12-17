@@ -4,7 +4,7 @@
 // two texts both contain, and whether a text calls a name
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "review_internal.h"
 
 // A text's lines, each where it starts and its bytes, less a carriage return before its newline, in a cell with

@@ -3,7 +3,7 @@
 // window_tabs.c: the panels, the views' input, the tabs and their saves, and the places that Back and Forward go
 // to. Also the file that opens, the tools that show, and the menus' items.
 #include "../../cli/src/editor/document_changes.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 // The panels read again from the servers' panels: the hover, the completion and the signature. A panel that came or

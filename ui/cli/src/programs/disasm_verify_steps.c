@@ -6,10 +6,10 @@
 // disassembler, and by Ghidra's analyzer as it runs the plugin's script. Last, the program executed. The call reports a
 // program that ends with a code other than 0, with its errors' first bytes
 #include "../command_line/command_line_internal.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../runs/runner.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "disasm_verify.h"
 

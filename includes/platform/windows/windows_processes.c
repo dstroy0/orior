@@ -3,9 +3,10 @@
 // windows_processes.c: the processes of the machine as Windows lists them, in one snapshot. Also the command line of
 // each, from the process where it lets the call read it. Also the memory of a process, its start and the name of its
 // program
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../ui/cli/src/command_line/pool.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../system_calls/system_calls.h"
+#include "../../pool/pool.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

@@ -8,7 +8,7 @@
 //
 // test_reach.c: a command line finds the window on its tree and the window answers, a closed window is forgotten by the
 // first command line to find its interface closed, and on POSIX the stored file is readable only by its owner
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/machine/reach.h"

@@ -8,7 +8,7 @@
 // name stores the folder and the name. A skeleton of reddo2d is a Build job, and the bake of impero is its step. A game
 // of reddo2d is a Run job, and the game compositor is its step. The
 // extent of a job counts what a copy of it takes
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
 #include "ui/cli/src/runs/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

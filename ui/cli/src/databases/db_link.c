@@ -3,8 +3,8 @@
 // db_link.c: one link to a database, PostgreSQL's, MySQL's or SQLite's, each with the same calls. It opens, read-only
 // where the connection matters and has that guard. A statement starts, and the call reads its rows. Also its
 // transaction's state, what stops it, what the server noted, and the link ended
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "db_internal.h"
 
 typedef struct

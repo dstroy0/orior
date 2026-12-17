@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
@@ -11,7 +11,7 @@
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

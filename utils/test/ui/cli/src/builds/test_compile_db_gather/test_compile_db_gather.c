@@ -7,9 +7,9 @@
 // The cases read the compilers of a database's entries, and of a tree's own database. A compiler or a value in them
 // passes a path's room
 #include "ui/cli/src/builds/compile_db_internal.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/text/sift.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the source compiled here, to reach the read of a database's entries

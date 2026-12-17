@@ -7,7 +7,7 @@
 // Each case opens a view on a C text and begins the panels on a tree of the case, with no language server. The
 // completion lists the file's own words, and the keys move through it, as the window sends them
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/plugins/plugins.h"

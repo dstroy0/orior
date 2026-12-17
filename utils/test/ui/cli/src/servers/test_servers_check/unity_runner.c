@@ -4,9 +4,9 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "includes/platform/platform_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

@@ -4,8 +4,8 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/programs/disasm_verify.c
 #include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/runs/runner.h"

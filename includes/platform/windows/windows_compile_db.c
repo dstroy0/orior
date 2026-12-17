@@ -3,7 +3,11 @@
 // windows_compile_db.c: Visual Studio's environment, as its vcvars64.bat sets it, read once for a program that runs as
 // cl does
 #include "../../../ui/cli/src/builds/compile_db_internal.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../text/text.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 

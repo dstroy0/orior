@@ -3,7 +3,7 @@
 // builds_near.c: the names nearest an unknown one, by the fewest edits of one character that turn one into the other.
 // They are near enough to be the meant one, and the call keeps the three nearest, each once. A name of more than
 // CLI_BUILD_ADJACENT_MAX_LEN characters is near none
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "builds.h"
 
 // the max characters of a name measured against another

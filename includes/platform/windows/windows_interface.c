@@ -5,7 +5,9 @@
 // the call waits for each alone. An instance waits from the start. When a process joins an instance, the next
 // instance starts, and the next process finds one ready
 #include "../../../ui/cli/src/comms/interface_internal.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
+#include "memoria_operor/memoria_operor.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

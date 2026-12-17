@@ -5,8 +5,8 @@
 // A path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree
 // confines one under a mount inside the mount
 #include "../command_line/cli_internal.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the file whose presence marks the top of the engine's tree. The command line finds it by a walk up, where the caller
 // names no tree

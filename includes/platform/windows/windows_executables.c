@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_executables.c: what Windows answers about a build. It tells whether Meson sets up Visual Studio's
 // environment, and where .NET installs for every user. It also tells why a program from a build did not start
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
 #include "../../../ui/cli/src/programs/executables_internal.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
+#include "../../system_calls/query_calls.h"
 
 #if defined(_WIN32)
 

@@ -5,7 +5,7 @@
 // The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../terminal/terminal_tabs.h"
 #include "at_terminal.h"
 #include "command_line_internal.h"

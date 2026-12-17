@@ -12,8 +12,8 @@
 // and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
 // confirms first. It gives the run's cells back
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 #include "embed_types.h"

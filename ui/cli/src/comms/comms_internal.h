@@ -5,7 +5,7 @@
 #ifndef COMMS_INTERNAL_H
 #define COMMS_INTERNAL_H
 
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "comms.h"
 #include "embed_atomic.h"
 #include "memoria_anularis/memoria_anularis.h"

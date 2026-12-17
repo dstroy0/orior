@@ -6,10 +6,10 @@
 //
 // No docker runs here. The system refuses each start of a process, and so the container that the plan names is none
 // that runs yet
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/deploy/devcontainer.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

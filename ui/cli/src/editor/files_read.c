@@ -3,11 +3,11 @@
 // files_read.c: a file read for the editor: its text where it is text, and its first bytes where it is not. Also a
 // larger text, read a window of whole lines at a time
 #include "../command_line/command_line.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../remote/remote_views.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "document.h"
 #include "files.h"

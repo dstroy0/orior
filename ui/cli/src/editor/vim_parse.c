@@ -7,7 +7,7 @@
 #include "embed_types.h"
 #include "vim_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the motions and the commands a command starts with, as their tokens

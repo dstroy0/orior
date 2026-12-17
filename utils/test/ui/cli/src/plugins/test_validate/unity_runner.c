@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/query/src/query_internal.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

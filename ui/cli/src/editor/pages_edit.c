@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pages_edit.c: a paged text's edits written over its pieces, and its lines written since the code read the file. Also
 // its matches, and the text saved to its file
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "files.h"
 #include "pages_internal.h"

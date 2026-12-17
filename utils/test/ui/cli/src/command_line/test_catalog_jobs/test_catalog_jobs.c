@@ -9,7 +9,7 @@
 // test_catalog.c: the jobs catalog: case names reads the line after the case, a build script is traced by default and
 // quiet where requested, a short name stores the folder and the name, a driver's parts join its literals, and the tree
 // has a job of every group
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
 #include "ui/cli/src/runs/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

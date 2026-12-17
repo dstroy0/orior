@@ -4,6 +4,7 @@
 // bounds of a build
 #ifndef TOOLS_INTERNAL_H
 #define TOOLS_INTERNAL_H
+#include "../../../../includes/system_calls/query_calls.h"
 #include "../query_internal.h"
 #include "embed_dispatch_layout.h"
 
@@ -16,52 +17,10 @@ typedef struct QueryToolsRootCtx QueryToolsRootCtx;
 typedef struct QueryToolsRootToolCtx QueryToolsRootToolCtx;
 typedef struct QueryToolsCtx QueryToolsCtx;
 
-// the max groups of patterns that a tool's C or C++ sources come in, and the max sources that one tool compiles
-#define QUERY_TOOL_GROUPS 4u
-
 #define QUERY_SOURCES_MAX 2048u
-
-// One program of the tree: its name, and its C sources, compiled with the C compiler and `c_flags`, in groups of
-// patterns. Also the sources compiled as C++ with `-x c++` and `cxx_flags`, the code generator's .cu files. Then the
-// sources compiled as C++ by their extension, .cpp, and 1 where the link takes the file definitions as C sources. Then
-// the base-name prefixes of sources that the patterns skip, and the include folders, from the top of the tree.
-//
-// Then the words that the linker gets after the objects, with the C++ compiler as the linker where any C++ source is
-// there. Then the folders whose .h files make the binary stale when newer, beyond the sources' own folders.
-//
-// Last, the .cu files of a program that reaches the device through platform_device.h, or NULL. nvcc compiles each in
-// two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device link
-// takes the device pass of these files, of MMgr's line and of the cellblock. It writes <stem>.sm_<arch>.cubin beside
-// the binary. Every list ends at NULL
-typedef struct
-{
-    const char *name;
-    const char *const *c[QUERY_TOOL_GROUPS];
-    const char *const *cxx[QUERY_TOOL_GROUPS];
-    const char *const *cxx_tool;
-    int file_defs;
-    const char *const *skip;
-    const char *const *includes;
-    const char *const *c_flags;
-    const char *const *cxx_flags;
-    const char *const *link;
-    const char *const *headers;
-    const char *const *device;
-} QueryTool;
 
 // the cellblock through the platform's unit, which a device link takes after MMgr's line (query_internal.h)
 extern const char *const g_query_device_cellblock[];
-
-extern const char *const g_query_file_defs[];
-extern const char *const g_query_file_defs_headers[];
-// MMgr's sources, which every tool links. Its include folders and settings are in query_internal.h
-extern const char *const g_query_mmgr[];
-// the words every program's link ends with, after the tool's own
-extern const char *const g_query_mmgr_link[];
-// the link words of a static program with threads, from the platform's unit. The tool's own words hold them
-extern const char *const g_query_threads_link[];
-// every tool, the last one's name NULL
-extern const QueryTool g_query_tools[];
 
 // a tool's sources and objects as the last walk of them listed them. The call releases them through
 // buf_release once the work on them ends (tools.c)

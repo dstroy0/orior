@@ -9,10 +9,10 @@
 // the file that its calls are in, and where each starts. Last, the server's or the tree's own name for it, which comes
 // back to read the level below it.
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "servers_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // What the call writes a level of the tree's hierarchy with: the tree and the tree's root, and the file that the
 // hierarchy is at. Also whether its calls come in, where it goes, and whether one is there

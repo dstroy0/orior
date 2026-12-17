@@ -8,7 +8,7 @@
 //
 // test_templates.c: project templates: they list in order, a project created from one has its name substituted, binary
 // files copy unchanged, and paths that escape their folder are refused
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/plugins/templates.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

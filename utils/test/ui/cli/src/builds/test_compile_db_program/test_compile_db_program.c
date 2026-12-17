@@ -5,7 +5,7 @@
 // ui/cli/src/builds/compile_db_program.c
 #include "ui/cli/src/builds/compile_db_internal.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary cells of the compile owner that the test's guard grants before it refuses one, ~0u for all

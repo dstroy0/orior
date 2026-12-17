@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"

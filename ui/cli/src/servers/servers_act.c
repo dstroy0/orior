@@ -6,9 +6,9 @@
 // and passes to its plugin a command that it does not run itself. This file does not run a fix that runs a line in the
 // terminal.
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/view_edits.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "servers_internal.h"
 
 typedef struct

@@ -7,8 +7,8 @@
 #include "thread.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/command_line/pool.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/pool/pool.h"
+#include "../../../includes/text/text.h"
 
 // how much of a window's top edge must be on a monitor for its place there to count, in pixels. That is enough to take
 // it by its title and move it

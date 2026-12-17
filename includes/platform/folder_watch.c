@@ -4,6 +4,7 @@
 // A change under a folder calls its `changed` on the watch's own thread once the changes rest
 // CLI_FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)
 #include "folder_watch.h"
+#include "../system_calls/system_calls.h"
 
 // the max folders the program keeps open
 #define CLI_FOLDER_WATCHES 4u

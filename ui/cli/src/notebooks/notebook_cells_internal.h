@@ -4,7 +4,7 @@
 // That is the model of an open notebook, found by its key, and the settle step that every change of it runs
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../text/json_tree.h"
 #include "embed_atomic.h"

@@ -4,7 +4,7 @@
 // reads it from the settings that the plugins module keeps for the plugin under its id. It passes it out one color at
 // a time
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
 #include "plugins.h"
 

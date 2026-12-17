@@ -5,8 +5,8 @@
 // theorem rests on past the trusted ones, and the verdict
 #include "validate_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the bytes of a limit written as `<name> <value>`
 #define VALIDATE_REPORT_SETTING 256u

@@ -4,8 +4,8 @@
 // file shows as a line diff, and a record file as its byte counts. The reader answers `y`, `n`, `all` or `none` at the
 // terminal. Where no one is there, `--leave` gives the answer. settle.c takes each answer and passes a refused file
 // back to the writer. Nothing here touches the disk.
-#include "../../../cli/src/command_line/callback_cfg.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/text.h"
 #include "../query_internal.h"
 
 // A diff of two texts' lines, each part in a cell of the texts' counts, given back as the diff ends. It holds the lines

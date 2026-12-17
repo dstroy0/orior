@@ -3,10 +3,10 @@
 // toolchains_chosen.c: the folders that the reader gave orior, by tool, in toolchains.json in the folder of orior. Also
 // the result of the search of each tool, in toolchains_found.json there. The code searches for a tool again only where
 // the files of its search change
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "toolchains_internal.h"
 
 // The kept result of the search of a tool: its id, the way the search found it as `state` of CliFound records, and its

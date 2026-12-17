@@ -9,7 +9,7 @@
 #include "../../../../../includes/file_defs/qry/qry_read.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/runs/qry.h"
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/runs.h"
 #include "../cli/cli_check.h"
 

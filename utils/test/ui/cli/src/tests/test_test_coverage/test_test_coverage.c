@@ -7,7 +7,7 @@
 // A run of the case holds its processes. The reading of a process's coverage file is a stand-in, which gives the text
 // that a case names for the process. So are the pool's temporary cells, which refuse the one that a case names. The
 // run's sink records what the call reports
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

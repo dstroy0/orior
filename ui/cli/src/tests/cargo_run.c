@@ -3,8 +3,8 @@
 // cargo_run.c: a run's Rust tests. That is the targets that the given tests reach, and a cargo test started for each on
 // a thread of its own. The code reads the harness's report: each result as the harness prints it, and each failure's
 // message and place. Also the first error of a build that failed
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../programs/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"

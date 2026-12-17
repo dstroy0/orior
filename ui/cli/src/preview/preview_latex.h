@@ -17,14 +17,18 @@
 typedef struct CliPreviewLatexCfg CliPreviewLatexCfg;
 
 // `length` bytes of `text`, with its first line counted as `first_line`, set on pages after the items that `items`
-// carries. Its items' places and sizes are in tenths of a point. The call takes each of its movable cells anew at the
-// size that the old items and the new fill together. It copies the old in, and releases the old cell. 1, or 0 where
-// the call cannot take a cell, with the items as they were
+// carries. The files that it reads with \input, \include and \InputIfFileExists come from `folder`, the folder of the
+// text's file, and a NULL folder reads none. The rules of LaTeX come from the language plugin of the id `plugin`, and a
+// NULL plugin gives none. Its items' places and sizes are in tenths of a point. The call takes each of its movable
+// cells anew at the size that the old items and the new fill together. It copies the old in, and releases the old cell.
+// 1, or 0 where the call cannot take a cell, with the items as they were
 int cli_preview_latex_layout(const CliPreviewLatexCfg *args);
 struct CliPreviewLatexCfg
 {
     const char *text;
     unsigned long long length;
+    const char *folder;
+    const char *plugin;
     unsigned int first_line;
     CliPreviewItems *items;
 };

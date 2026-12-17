@@ -18,6 +18,10 @@ GUI_BLOCK_PARTS(GUI_BLOCK_RING)
 static mmgr_ring *const s_rings[GUI_BLOCK_COUNT] = {GUI_BLOCK_PARTS(GUI_BLOCK_RING_AT)};
 #define GUI_BLOCK_SEGMENTS_AT(name_, segments_) segments_,
 static const unsigned int s_segments[GUI_BLOCK_COUNT] = {GUI_BLOCK_PARTS(GUI_BLOCK_SEGMENTS_AT)};
+// each part's segments fit the row of the commits of its segments
+#define GUI_BLOCK_SEGMENTS_BOUNDED(name_, segments_)                                                                   \
+    _Static_assert((segments_) <= GUI_BLOCK_SEGMENTS_MAX, "the part " #name_ " passes GUI_BLOCK_SEGMENTS_MAX");
+GUI_BLOCK_PARTS(GUI_BLOCK_SEGMENTS_BOUNDED)
 
 // The block: its pages and their bytes, and the bytes of a segment. Then the place of each part from the start of the
 // pages. Last, how far the commit of the pages of each segment goes from its start

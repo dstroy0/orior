@@ -3,9 +3,9 @@
 // command_line_clone.c: `imp file clone`, a repository cloned into a new folder, git's progress written over one
 // line as git writes it
 #include "../code/git.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
-#include "callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "command_line_internal.h"
 
 // the bytes of the line written to the terminal, a cell of each run

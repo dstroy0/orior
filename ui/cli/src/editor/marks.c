@@ -4,8 +4,8 @@
 // saves its paths as a JSON array in orior's folder, and reads them back at the start
 #include "marks.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 
 // the key of the tree's marks in orior's folder, the tree's path after it

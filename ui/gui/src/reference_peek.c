@@ -11,7 +11,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
 #include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 // The peek as last positioned: its box, empty for none, the close control, the preview, and each row of the list. Then
 // how many rows of the list it drew

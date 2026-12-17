@@ -29,6 +29,12 @@ typedef struct
     unsigned int start;
     unsigned int end;
     unsigned int glyph;
+    unsigned int *indices;
+    unsigned int *count;
+    const char *feature;
+    unsigned int kind;
+    unsigned int extension;
+    FontFeature *feature_out;
 } FontCtx;
 EMBED_INLINE unsigned long long font_u32(const FontCtx *args)
 {
@@ -159,6 +165,127 @@ EMBED_INLINE int font_cmap_read(const FontCtx *args)
     return 1;
 }
 
+// The lookups of the feature `glyph` of the feature list at `at`, put after the `count` in `indices` where the
+// feature's tag is `feature`. They hold up to FONT_FEATURE_TABLES
+EMBED_INLINE void font_feature_lookups(const FontCtx *args)
+{
+    const Font *font = args->font;
+    const unsigned long long features = args->at;
+    unsigned int *lookups = args->indices;
+    unsigned int *count = args->count;
+    const unsigned long long record = features + 2u + (args->glyph * 6ULL);
+    if (memor.cmp(&(MemoriaCfg){.src = font->data + record, .other = args->feature, .bytes = 4u}) != 0)
+    {
+        return;
+    }
+    const unsigned long long table = features + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = record + 4u);
+    const unsigned int indices = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = table + 2u);
+    for (unsigned int index = 0u; (index < indices) && (*count < FONT_FEATURE_TABLES); index += 1u)
+    {
+        lookups[*count] = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = table + 4u + (index * 2ULL));
+        *count += 1u;
+    }
+}
+
+// The subtables of the type `kind` that the feature `feature` of the table `tag` names, into `feature_out`, in the
+// order of their lookups. The script is latn, else DFLT, with its default language. A lookup of the type `extension`
+// holds its subtable by a further offset. A font with no such table, or no such feature, keeps none
+EMBED_INLINE void font_feature_read(const FontCtx *args)
+{
+    const Font *font = args->font;
+    FontFeature *found = args->feature_out;
+    found->count = 0u;
+    unsigned long long head = 0ULL;
+    if (!EMBED_CALL(font_table_find, FontCtx, .font = font, .tag = args->tag, .at_pointer = &head))
+    {
+        return;
+    }
+    const unsigned long long scripts = head + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 4u);
+    const unsigned long long features = head + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 6u);
+    const unsigned long long lookups = head + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = head + 8u);
+    unsigned long long script = 0ULL;
+    const unsigned int script_count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = scripts);
+    for (unsigned int index = 0u; index < script_count; index += 1u)
+    {
+        const unsigned long long record = scripts + 2u + (index * 6ULL);
+        if ((record + 6ULL) > font->size)
+        {
+            return;
+        }
+        const unsigned long long place = scripts + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = record + 4u);
+        if (memor.cmp(&(MemoriaCfg){.src = font->data + record, .other = "latn", .bytes = 4u}) == 0)
+        {
+            script = place;
+            break;
+        }
+        if (memor.cmp(&(MemoriaCfg){.src = font->data + record, .other = "DFLT", .bytes = 4u}) == 0)
+        {
+            script = place;
+        }
+    }
+    const unsigned int language =
+        (script != 0ULL) ? EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = script) : 0u;
+    if (language == 0u)
+    {
+        return;
+    }
+    const unsigned long long system = script + language;
+    unsigned int named[FONT_FEATURE_TABLES];
+    unsigned int names = 0u;
+    const unsigned int required = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = system + 2u);
+    if (required != 0xffffu)
+    {
+        EMBED_CALL(font_feature_lookups, FontCtx, .font = font, .at = features, .glyph = required,
+                   .feature = args->feature, .indices = named, .count = &names);
+    }
+    const unsigned int feature_count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = system + 4u);
+    for (unsigned int index = 0u; index < feature_count; index += 1u)
+    {
+        const unsigned int feature =
+            EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = system + 6u + (index * 2ULL));
+        if ((features + 2u + (feature * 6ULL) + 6ULL) <= font->size)
+        {
+            EMBED_CALL(font_feature_lookups, FontCtx, .font = font, .at = features, .glyph = feature,
+                       .feature = args->feature, .indices = named, .count = &names);
+        }
+    }
+    // the lookups apply in the order of their indices, so the walk goes over the lookup list and keeps the named ones
+    const unsigned int lookup_count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = lookups);
+    for (unsigned int lookup = 0u; lookup < lookup_count; lookup += 1u)
+    {
+        int is_named = 0;
+        for (unsigned int index = 0u; index < names; index += 1u)
+        {
+            is_named = is_named || (named[index] == lookup);
+        }
+        if (!is_named)
+        {
+            continue;
+        }
+        const unsigned long long table =
+            lookups + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = lookups + 2u + (lookup * 2ULL));
+        const unsigned int type = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = table);
+        const unsigned int subtables = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = table + 4u);
+        for (unsigned int index = 0u; (index < subtables) && (found->count < FONT_FEATURE_TABLES); index += 1u)
+        {
+            unsigned long long subtable =
+                table + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = table + 6u + (index * 2ULL));
+            unsigned int kind = type;
+            if (type == args->extension)
+            {
+                kind = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = subtable + 2u);
+                subtable += EMBED_CALL(font_u32, FontCtx, .font = font, .at = subtable + 4u);
+            }
+            if (kind == args->kind)
+            {
+                found->place[found->count] = subtable;
+                found->lookup[found->count] = lookup;
+                found->count += 1u;
+            }
+        }
+    }
+}
+
 int font_read(const FontDataCfg *args)
 {
     Font *font = args->font_out;
@@ -204,6 +331,13 @@ int font_read(const FontDataCfg *args)
     font->descent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 6u);
     font->metrics = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = hhea + 34u);
     font->glyphs = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = maxp + 4u);
+    // XeTeX shapes with the kern and liga features, and with onum where fontspec asks for old style figures
+    EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GPOS", .feature = "kern", .kind = 2u, .extension = 9u,
+               .feature_out = &font->kern);
+    EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GSUB", .feature = "liga", .kind = 4u, .extension = 7u,
+               .feature_out = &font->ligature);
+    EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GSUB", .feature = "onum", .kind = 1u, .extension = 7u,
+               .feature_out = &font->oldstyle);
     return EMBED_CALL(font_cmap_read, FontCtx, .font_out = font);
 }
 

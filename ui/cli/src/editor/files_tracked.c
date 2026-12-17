@@ -5,9 +5,9 @@
 // contain and that git does not ignore. The code queries git once a listing for each such folder. In a tree that git
 // cannot read, every path is
 #include "../code/symbols.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "files_internal.h"
 
 // What git reported of one folder outside the tree that the code queried it about. That is where the folder's path

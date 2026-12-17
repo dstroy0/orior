@@ -10,7 +10,7 @@
 // needs. A view that wraps gets them by its rows, and a step by the bytes that it reads. Edits go over the file's
 // lines, and a save goes through a file beside it
 #include "embed_types.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/editor/pages_internal.h"
@@ -20,7 +20,7 @@
 #include "ui/cli/src/terminal/shells.h"
 #include "ui/cli/src/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // A shape: its lines, and whether its index is whole

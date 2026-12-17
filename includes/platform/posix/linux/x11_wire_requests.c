@@ -4,6 +4,7 @@
 // pointer, the shapes and the cursors. It also holds the keys and their translation to text.
 #if defined(__linux__)
 #include "x11_wire_internal.h"
+#include "memoria_operor/memoria_operor.h"
 
 void x11_wire_close(X11Wire *wire)
 {

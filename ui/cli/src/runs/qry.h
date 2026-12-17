@@ -16,7 +16,7 @@
 #ifndef CLI_QRY_H
 #define CLI_QRY_H
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliQryPathCfg CliQryPathCfg;

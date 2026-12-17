@@ -10,7 +10,7 @@
 // the text moves: a line put in, one taken out and one changed are each one change with its mark; the change a line is
 // in is found, and for lines taken out the line above them; the marks of a run of lines; stepping from a line and from
 // a change wraps both ways; and the revert of each type leaves the text the last commit's
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document_changes.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

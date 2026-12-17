@@ -9,13 +9,13 @@
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/code/symbols.h"
 #include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../../includes/pool/pool.h"
 #include "../../cli/src/comms/entry.h"
 #include "../../cli/src/editor/document_changes.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/plugins/plugins.h"
 #include "../../cli/src/scripts/scripts.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 #include "gutter.h"
 
 void gui_editor_init(const GuiEditorCfg *args)

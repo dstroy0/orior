@@ -4,7 +4,10 @@
 // the library as it runs, and the build links none of it
 #include "../../../../ui/cli/src/command_line/job_ring.h"
 #include "../../../../ui/cli/src/comms/tls.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../messages/messages.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../system_calls/system_calls.h"
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include "../posix_kernel.h"

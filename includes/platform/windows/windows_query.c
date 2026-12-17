@@ -3,11 +3,12 @@
 // windows_query.c: the query's calls on Windows. They remove, copy, rename and write files and folders. They read a
 // file's time, make a path full, and use the terminal. They also give the host compiler and the engine's objects of a
 // link
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/text/text.h"
-#include "../../../ui/query/src/query_internal.h"
-#include "../../../ui/query/src/query_loops.h"
-#include "../../../ui/query/src/tools/tools_internal.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../text/text.h"
+#include "../../system_calls/query_calls.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

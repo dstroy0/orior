@@ -4,7 +4,7 @@
 // their end in place as they change
 #include "typed.h"
 
-#include "text.h"
+#include "../../../../includes/text/text.h"
 
 // the max bytes a character takes, which an erase reads back over
 #define TYPED_CHARACTER_MAX 4ULL

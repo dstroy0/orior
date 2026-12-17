@@ -5,7 +5,7 @@
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_tree.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/watch_internal.h"
 

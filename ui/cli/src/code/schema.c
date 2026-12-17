@@ -4,12 +4,12 @@
 // or goes by. Also a schema that it names by a URL that impero stores nowhere, noted with the line that fetches it to
 // orior's own folder. The call does not check a file larger than CLI_SCHEMA_LARGEST. One check or completion runs at a
 // time
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
 #include "schema_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the largest file checked

@@ -12,12 +12,12 @@
 // The source compiles here too, under stand-ins. Where a case says, the Pythons, the folders of Jupyter's data and
 // whether a Python has ipykernel are the case's own. The walk of a kernels folder can add names past an entry's room
 // and past the entries' count. The pool's guard refuses the temporary cell that a case names
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/notebooks/jupyter_internal.h"
 #include "ui/cli/src/text/digest.h"
 #include "ui/cli/src/text/sort.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

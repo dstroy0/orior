@@ -5,10 +5,10 @@
 #include "embed_types.h"
 #include "json_tree.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

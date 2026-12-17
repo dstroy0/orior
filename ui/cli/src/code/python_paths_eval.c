@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths_eval.c: what an expression read from a script can be, as lists of paths. That is `__file__`, strings,
 // the names set before it, and the folder above. Also a join, and the calls of `os.path` and `pathlib` that give a path
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "python_paths_internal.h"
 
 // the max folders one folder contains that a loop over its entries takes

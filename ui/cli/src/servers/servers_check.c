@@ -6,9 +6,9 @@
 // off, since such a check builds and runs it.
 //
 // CHECKING threads, started once, take the files that wait in turn. The check reports how far it went as each ends.
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 
 // the max languages one batch of files is of

@@ -4,7 +4,7 @@
 // language. Also the nearest settings file read, into the work state of the call
 #ifndef FORMAT_INTERNAL_H
 #define FORMAT_INTERNAL_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "format.h"

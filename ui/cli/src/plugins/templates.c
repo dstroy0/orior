@@ -3,12 +3,12 @@
 // templates.c: the reader's templates listed, a project begun from one with its name written in, and a tree saved as
 // one
 #include "templates.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 int cli_templates_folder(const CliTemplatesCfg *args)
 {

@@ -6,7 +6,7 @@
 // memfd_create and its seals are Linux's own, outside strict C11
 #endif
 #include "../../../../ui/cli/src/comms/transfer.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../messages/messages.h"
 #include "../posix_systems.h"
 
 #if defined(__linux__)

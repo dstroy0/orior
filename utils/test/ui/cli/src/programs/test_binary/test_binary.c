@@ -7,7 +7,7 @@
 // The case builds small Windows programs: a header of DOS and of PE, one section, and the tables of imports and of
 // delay-loaded imports. Their libraries lie in folders of the case: beside the program, in a Windows folder, and on two
 // PATHs. Stand-ins take the environment, the system's PATH and the read of ELF
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/binary.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

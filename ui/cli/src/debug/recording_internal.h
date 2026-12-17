@@ -4,7 +4,7 @@
 // and where the replay is and what it stops at
 #ifndef RECORDING_INTERNAL_H
 #define RECORDING_INTERNAL_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "recording.h"

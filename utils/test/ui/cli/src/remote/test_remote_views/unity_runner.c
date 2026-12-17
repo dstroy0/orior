@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/editor/view.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"

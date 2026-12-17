@@ -3,8 +3,9 @@
 // posix_connect.c: a connection on Linux and macOS to the first address of a name that takes it. Each try has a time
 // limit, and the delay of small writes is off. The file also has a clock to the microsecond, and a socket that listens
 // on the loopback and takes connections
-#include "../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../system_calls/system_calls.h"
+#include "../../messages/messages.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

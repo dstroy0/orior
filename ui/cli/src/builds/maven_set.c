@@ -7,10 +7,10 @@
 // The call writes the compiler plugin's version over its own. It writes Maven's own settings to the user's
 // `settings.xml`, and makes one where there is none. An element added under another goes on a line of its own, at the
 // depth of the other's first child.
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/edits.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "maven.h"
 #include "maven_internal.h"
 

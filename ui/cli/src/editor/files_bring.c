@@ -3,8 +3,8 @@
 // files_bring.c: files and folders copied into the tree as a paste copies them, with each file reported as the call
 // copies it. Also files copied into a tree on another machine through calls of the tree's side there, a part at a time
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/base64.h"
 #include "../text/json_tree.h"
 #include "files_internal.h"

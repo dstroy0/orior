@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings.c: a settings file's own keys, the settings that a tree's file does not set, and `${name}` read. Also a
 // chain of files, each of which takes the next, read and written as the window reads it
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/commands.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../deploy/devcontainer.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "settings_internal.h"
 
 // A file of a chain, as the walk takes it. It keeps the path that the window shows it by, and its text without its

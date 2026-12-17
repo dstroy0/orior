@@ -5,7 +5,7 @@
 #ifndef CLI_NOTICES_INTERNAL_H
 #define CLI_NOTICES_INTERNAL_H
 #include "memoria_anularis/memoria_anularis.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // the notices that the list takes at max, and as many that wait at max. Also the segments of a ring, a power of two
 // over them, and the bytes that one ring's notices take. Last, the two rings' bytes, the notices' part of the rings

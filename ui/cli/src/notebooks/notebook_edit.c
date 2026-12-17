@@ -6,7 +6,7 @@
 #include "notebook_edit.h"
 
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "notebook_cells_internal.h"
 #include "notebook_kernel.h"
 

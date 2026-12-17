@@ -3,8 +3,8 @@
 // symbols_heads.c: types and heads read off leaves. That is a declaration's type from the leaves about its name, and
 // whether an argument's type fits a parameter's. Also a declaration's head from its own file, with each parameter's
 // span and type. This file reads no language but by its plugin's grammar
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 
 typedef struct

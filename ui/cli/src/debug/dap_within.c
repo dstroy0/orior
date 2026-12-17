@@ -7,11 +7,11 @@
 // under a ticket of its own. The queue's one reader pops the tokens in ticket order. A request that the client writes
 // goes into its cell as its head gives its length. A message that the adapter sends gets the frame that the client
 // reads.
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
 #include "embed_types.h"

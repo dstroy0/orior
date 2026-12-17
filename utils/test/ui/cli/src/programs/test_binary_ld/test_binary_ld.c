@@ -5,9 +5,9 @@
 // ui/cli/src/programs/binary_ld.c
 //
 // The folders of the Linux loader end with the system's own
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/programs/binary.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the source compiled here, to reach the read of a conf file of the case's own

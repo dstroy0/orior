@@ -6,9 +6,9 @@
 #include "../../../includes/glass/glass.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/tests/testing.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 #include "explorer.h"
 
 // the share of a disabled action's colors

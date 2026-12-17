@@ -9,7 +9,7 @@
 // test_testing.c: tests are found as pytest and unittest find them, a tree's configuration sets pytest's rules, and a
 // tree is searched for its tests
 #include "ui/cli/src/tests/testing.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_toml[] = "[project]\nname = \"x\"\n\n[tool.pytest.ini_options]\ntestpaths = [\"checks\"]\n"

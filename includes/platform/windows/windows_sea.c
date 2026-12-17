@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_sea.c: Node's single executable on Windows. A program's file ends in .exe. A copy of node takes the blob as
 // the resource NODE_SEA_BLOB after node's signature comes off
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../messages/messages.h"
 #include "../../../ui/cli/src/programs/sea.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 

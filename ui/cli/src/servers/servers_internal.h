@@ -7,13 +7,13 @@
 #ifndef SERVERS_INTERNAL_H
 #define SERVERS_INTERNAL_H
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../comms/container.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
 #include "../text/keyed.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 #include "lsp.h"

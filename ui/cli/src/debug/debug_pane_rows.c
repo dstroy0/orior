@@ -18,8 +18,8 @@
 #include "debug_pane_internal.h"
 
 #include "../command_line/rings.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the bytes of a scratch that a session's answer goes into, and the max bytes of a row's key. Also the first size of
 // the console's text cell, and the notices of the views with no rows of their own

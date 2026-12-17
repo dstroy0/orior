@@ -8,7 +8,7 @@
 // press on a row lands on it; and no tree leaves no rows
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/tests.h"
 #include "../cli/cli_check.h"
 

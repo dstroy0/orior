@@ -12,7 +12,7 @@
 //
 // The read of a catalog runs on a job ring of its own. Thus two threads never read one at once. A read of a text takes
 // no job once the table is whole
-#include "messages.h"
+#include "../../../../includes/messages/messages.h"
 
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../../../../includes/platform/platform.h"
@@ -20,7 +20,7 @@
 #include "../command_line/job_ring.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "embed_atomic.h"
 
 // the locales that the program reads at max, those that come with it and those beside it together

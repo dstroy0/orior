@@ -13,9 +13,9 @@
 // A trial's findings are those that are no note. The check goes CLI_SCHEMA_DEEPEST deep at max. It keeps the bases that
 // it reads from on a stack of pieces. It takes a piece as it goes deeper, and gives it back as it ends. A base that the
 // cells refuse reads as the one before.
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "schema_internal.h"
 
 // A mark on the stack: the newest piece and its bytes used, the stack cut back to it as a level of the check ends

@@ -3,9 +3,9 @@
 // pg_rows.c: a PostgreSQL statement started by the simple query protocol, and its rows read a page at a time. The rest
 // waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "pg_internal.h"
 
 typedef struct

@@ -7,10 +7,10 @@
 // The sessions, their adapters and lldb are stand-ins. A session is one of three of the case: the Python session 1,
 // the native session 2 under it, and another session 3. The answers of the adapters are texts of the case. The temp
 // folder that lldb's script lands in is a folder of the case
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/dap.h"
 #include "ui/cli/src/debug/debug_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

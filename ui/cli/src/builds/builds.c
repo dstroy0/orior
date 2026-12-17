@@ -4,8 +4,8 @@
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity
 #include "../command_line/command_line.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

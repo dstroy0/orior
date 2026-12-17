@@ -5,8 +5,8 @@
 // half that. One opened lately scores over the match itself. The rank is one pass over the sorted files into a bounded
 // list, kept in score order. A binary search finds a file's place in it, and the answer is one cell with its size
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "files_internal.h"
 
 void cli_files_read_behind(const CliFilesRootPathsCfg *args)

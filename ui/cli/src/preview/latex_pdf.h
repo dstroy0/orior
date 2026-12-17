@@ -13,8 +13,10 @@ typedef struct CliLatexPdfCfg CliLatexPdfCfg;
 // the max bytes of a PDF that the call writes
 #define CLI_LATEX_PDF_BYTES (1ULL << 28u)
 
-// `length` bytes of `text` set on pages and written as a PDF at `path`, with `title` as its title. The count of its
-// pages goes into `pages_out` where that is not NULL. 1, or 0 with why given
+// `length` bytes of `text` set on pages and written as a PDF at `path`, with `title` as its title. The files that the
+// text reads with \input and \include come from `folder`, and a NULL folder reads none. The rules of LaTeX come from
+// the language plugin of the id `plugin`, as cli_preview_latex_layout takes them. The count of its pages goes
+// into `pages_out` where that is not NULL. 1, or 0 with why given
 int cli_latex_pdf_written(const CliLatexPdfCfg *args);
 // the text of the document under `key` written as cli_latex_pdf_written writes it. 1, or 0 with why given
 int cli_latex_pdf_exported(const CliLatexPdfCfg *args);
@@ -24,6 +26,8 @@ struct CliLatexPdfCfg
     unsigned long long length;
     const char *key;
     const char *path;
+    const char *folder;
+    const char *plugin;
     const char *title;
     unsigned int *pages_out;
     VerbaLinea *err_msg;

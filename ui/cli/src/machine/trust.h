@@ -17,7 +17,7 @@
 #ifndef TRUST_H
 #define TRUST_H
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTrustFolderCfg CliTrustFolderCfg;

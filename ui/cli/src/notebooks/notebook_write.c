@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_write.c: a notebook written back as the file that it came from, and a notebook's JSON written without its
 // outputs
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "notebook_internal.h"
 
 typedef struct

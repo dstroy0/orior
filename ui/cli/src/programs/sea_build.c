@@ -3,10 +3,10 @@
 // sea_build.c: a script built into a single executable of Node's. From Node 25.5 that is by `node --build-sea`, and
 // before it by Node's documented steps. The call writes node's copy in pieces from its mapping, and never reads node
 // whole
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "executables.h"
 #include "sea.h"
 

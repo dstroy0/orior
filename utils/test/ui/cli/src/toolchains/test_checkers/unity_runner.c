@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/machine/trust.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"

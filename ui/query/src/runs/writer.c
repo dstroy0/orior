@@ -5,7 +5,7 @@
 // record goes through the run that this process is a member of (qry_member.h). An append is one write into this
 // process's ring, and a read is the record where the writer put it. A program's output goes to the run as it comes,
 // each piece a record of `<name>.console`, and to this process's own output
-#include "../../../cli/src/messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../query_internal.h"
 
 typedef struct

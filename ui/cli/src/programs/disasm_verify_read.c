@@ -4,7 +4,7 @@
 // program's symbol of a function as llvm-nm lists it. Also the instructions of a function as llvm-objdump prints them,
 // and as the script of the plugin ghidra writes them. Also whether two readings give the same instructions, with the
 // two readers' forms of one instruction taken as one
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "disasm_verify.h"
 #include "embed_types.h"

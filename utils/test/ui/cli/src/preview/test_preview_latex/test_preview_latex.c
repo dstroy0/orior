@@ -4,9 +4,12 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/preview/preview_latex.c
 //
-// A LaTeX text sets out as items sorted by their blocks' tops: a heading with its number, a paragraph whose lines but
-// the last are justified, a display with its number that a reference reads, a fraction's rule, a list's labels, a
-// table's rules, a macro of the text expanded, and a command that the layout does not know shown in the signal
+// A LaTeX text sets out as items sorted by their blocks' tops. The cases show a heading with its number, and a
+// paragraph that justifies each line but its last. They show a display with its number that a reference reads, a
+// fraction's rule, a list's labels and a table's rules. Then a macro of the text that expands, and a command that
+// the layout does not know, which shows in the signal
+#include "includes/utf8/utf8.h"
+#include "ui/cli/src/preview/latex_faces.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_latex.h"
 #include "ui/cli/src/preview/preview_markdown.h"
@@ -47,16 +50,122 @@ static int text_reads(const CliPreviewItems *items, unsigned int at, unsigned in
                &(CarcerMovableCfg){.cell = items->text_cell, .offset = at, .src = text, .bytes = length}) == 0;
 }
 
+// Whether the run `after` touches the end of the run `before` on its baseline, as the runs of one kerned word touch.
+// It starts from 1.5pt before that end to 0.8pt after it. A space between two words is wider, as it shrinks to 1.8pt
+// at most
+static int runs_touch(const CliPreviewItem *before, const CliPreviewItem *after)
+{
+    const int gap = after->x - (before->x + before->width);
+    return (before->type == CLI_PREVIEW_ITEM_TEXT) && (after->type == CLI_PREVIEW_ITEM_TEXT) &&
+           (after->y == before->y) && (gap >= -15) && (gap <= 8);
+}
+
+// The letters of the run `run` of `items` into `out` of `capacity`, a ligature as the letters that it joins. The result
+// is their count of bytes, 0 where they pass the capacity
+static unsigned int run_letters(const CliPreviewItems *items, const CliPreviewItem *run, char *out,
+                                unsigned int capacity)
+{
+    char bytes[256];
+    if (run->length > sizeof(bytes))
+    {
+        return 0u;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = items->text_cell, .offset = run->text, .dst = bytes, .bytes = run->length});
+    const unsigned int file = latex_file_of(run->face, run->flags & (CLI_PREVIEW_BOLD | CLI_PREVIEW_ITALIC));
+    unsigned int written = 0u;
+    unsigned long long at = 0ULL;
+    while (at < run->length)
+    {
+        unsigned long long size = 1ULL;
+        const unsigned int code =
+            EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = bytes, .at = at, .size = run->length, .length = &size);
+        size = (size != 0ULL) ? size : 1ULL;
+        unsigned int parts[LATEX_LIGATURE_LONGEST];
+        const unsigned int joined = latex_file_ligature_parts(file, code, parts);
+        if (written + ((joined != 0u) ? joined : (unsigned int)size) > capacity)
+        {
+            return 0u;
+        }
+        // the letters of a ligature are ASCII, one byte each
+        for (unsigned int part = 0u; part < joined; part += 1u)
+        {
+            out[written] = (char)parts[part];
+            written += 1u;
+        }
+        if (joined == 0u)
+        {
+            memor.cpy(&(MemoriaCfg){.dst = out + written, .src = bytes + at, .bytes = size});
+            written += (unsigned int)size;
+        }
+        at += size;
+    }
+    return written;
+}
+
+// Whether the letters of the run `run` of `items` read the start of the `length` bytes of `text`. Their count goes into
+// `read_out`
+static int run_reads(const CliPreviewItems *items, const CliPreviewItem *run, const char *text,
+                     unsigned long long length, unsigned long long *read_out)
+{
+    char letters[256];
+    const unsigned int count = run_letters(items, run, letters, sizeof(letters));
+    *read_out = count;
+    return (count > 0u) && (count <= length) &&
+           (memor.cmp(&(MemoriaCfg){.src = letters, .other = text, .bytes = count}) == 0);
+}
+
+// The runs of `items` from `at` that read `text` whole, as one run on one baseline. A kern splits a word into runs that
+// touch, and no run touches either end of the word. The runs as one into `run_out`, and 1 where they read it
+static int run_joined(const CliPreviewItems *items, unsigned int at, const char *text, CliPreviewItem *run_out)
+{
+    const unsigned long long length = CLI_UNITY_LENGTH(text);
+    CliPreviewItem joined = item_of(items, at);
+    unsigned long long read = 0ULL;
+    if ((joined.type != CLI_PREVIEW_ITEM_TEXT) || !run_reads(items, &joined, text, length, &read))
+    {
+        return 0;
+    }
+    if (at > 0u)
+    {
+        const CliPreviewItem before = item_of(items, at - 1u);
+        if (runs_touch(&before, &joined))
+        {
+            return 0;
+        }
+    }
+    unsigned int next = at + 1u;
+    for (; (read < length) && (next < items->items); next += 1u)
+    {
+        const CliPreviewItem run = item_of(items, next);
+        unsigned long long more = 0ULL;
+        if (!runs_touch(&joined, &run) || !run_reads(items, &run, text + read, length - read, &more))
+        {
+            return 0;
+        }
+        read += more;
+        joined.width = (run.x + run.width) - joined.x;
+    }
+    if (next < items->items)
+    {
+        const CliPreviewItem after = item_of(items, next);
+        if (runs_touch(&joined, &after))
+        {
+            return 0;
+        }
+    }
+    *run_out = joined;
+    return read == length;
+}
+
 // how many runs of `items` read `text` whole, and the last of them into `run_out` where that is not NULL
 static unsigned int runs_reading(const CliPreviewItems *items, const char *text, CliPreviewItem *run_out)
 {
-    const unsigned long long length = CLI_UNITY_LENGTH(text);
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < items->items; at += 1u)
     {
-        const CliPreviewItem run = item_of(items, at);
-        if ((run.type == CLI_PREVIEW_ITEM_TEXT) && (run.length == length) &&
-            text_reads(items, run.text, run.length, text))
+        CliPreviewItem run = {0};
+        if (run_joined(items, at, text, &run))
         {
             count += 1u;
             if (run_out != NULL)
@@ -64,6 +173,24 @@ static unsigned int runs_reading(const CliPreviewItems *items, const char *text,
                 *run_out = run;
             }
         }
+    }
+    return count;
+}
+
+// how many runs of `items` read `text` and no more, each alone, whether or not a run touches it
+static unsigned int items_reading(const CliPreviewItems *items, const char *text)
+{
+    const unsigned int length = (unsigned int)CLI_UNITY_LENGTH(text);
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < items->items; at += 1u)
+    {
+        const CliPreviewItem run = item_of(items, at);
+        char letters[256];
+        const unsigned int read =
+            (run.type == CLI_PREVIEW_ITEM_TEXT) ? run_letters(items, &run, letters, sizeof(letters)) : 0u;
+        count += ((read == length) && (memor.cmp(&(MemoriaCfg){.src = letters, .other = text, .bytes = length}) == 0))
+                     ? 1u
+                     : 0u;
     }
     return count;
 }
@@ -84,7 +211,7 @@ static void positioned(const char *text, CliPreviewItems *items)
 {
     *items = (CliPreviewItems){0};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text,
-                                        .length = CLI_UNITY_LENGTH(text), .items = items));
+                                        .length = CLI_UNITY_LENGTH(text), .plugin = "tex", .items = items));
 }
 
 // the cells of `items` released
@@ -131,12 +258,12 @@ void test_a_document_sets_its_heading_display_and_reference_in_blocks_sorted_by_
         TEST_ASSERT_TRUE(block.top >= top);
         top = block.top;
     }
-    // The text sets in the window's text face and the math in the math face. Each run has its baseline at its foot,
+    // The roman text sets in the serif face and the math in the math face. Each run has its baseline at its foot,
     // and the two share the line's baseline
     CliPreviewItem run = {0};
     CliPreviewItem letter = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Some", &run));
-    TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_FACE_SANS, run.face);
+    TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_FACE_SERIF, run.face);
     TEST_ASSERT_TRUE((run.flags & CLI_PREVIEW_FOOT) != 0u);
     TEST_ASSERT_EQUAL_INT((int)run.size, run.height);
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\xa5", &letter));
@@ -276,10 +403,11 @@ void test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_ato
     CliPreviewItems items;
     positioned(s_text, &items);
     // The runs of the math face sit on more than one line, and no line passes the measure's right end. The class
-    // centers the measure on the page, so its right end is as far from the page's right as its left is from the left
+    // centers the measure on the page. Its right end is as far from the page's right as its left is from the left. The
+    // first line starts at the paragraph's 15pt indent
     CliPreviewItem words = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Words", &words));
-    const int right = items.page_width - words.x;
+    const int right = items.page_width - (words.x - 150);
     int first_y = -1;
     int other_lines = 0;
     for (unsigned int at = 0u; at < items.items; at += 1u)
@@ -333,11 +461,11 @@ void test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_nu
     TEST_ASSERT_EQUAL_INT(6143, items.page_width);
     TEST_ASSERT_EQUAL_INT(7950, items.page_height);
     TEST_ASSERT_EQUAL_INT(120, items.page_gap);
-    // The measure starts 1in and \oddsidemargin of 62pt in, and the text block 1in, \topmargin of 16pt, \headheight
-    // and \headsep down. The first baseline is \topskip below its top
+    // The measure starts 1in and \oddsidemargin of 62pt in, and the paragraph's 15pt indent after that. The text block
+    // is 1in, \topmargin of 16pt, \headheight and \headsep down. The first baseline is \topskip below its top
     CliPreviewItem hello = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Hello", &hello));
-    TEST_ASSERT_INT_WITHIN(1, 1343, hello.x);
+    TEST_ASSERT_INT_WITHIN(1, 1343 + 150, hello.x);
     TEST_ASSERT_INT_WITHIN(1, 120 + 1253 + 100, baseline_of(&hello));
     TEST_ASSERT_EQUAL_UINT(100u, hello.size);
     // the page's number is \footskip under the 550pt text block, centered on the measure
@@ -415,8 +543,8 @@ void test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_basel
     CliPreviewItem two = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two.", &two));
-    // the text block starts one inch in and one inch down
-    TEST_ASSERT_INT_WITHIN(1, 723, one.x);
+    // the text block starts one inch in and one inch down, and the paragraph's 15pt indent is inside it
+    TEST_ASSERT_INT_WITHIN(1, 723 + 150, one.x);
     TEST_ASSERT_INT_WITHIN(1, 120 + 723 + 100, baseline_of(&one));
     // the baselines are twice the 12pt baselineskip apart
     TEST_ASSERT_INT_WITHIN(1, 240, baseline_of(&two) - baseline_of(&one));
@@ -451,6 +579,161 @@ void test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts
     // the new block starts one inch down on its page, as the first did, to the pixel that a page top rounds to
     TEST_ASSERT_INT_WITHIN(1, baseline_of(&two) - baseline_of(&one), baseline_of(&three) - baseline_of(&two));
     released(&items);
+}
+
+// the source line of the one run of `items` that reads `text`
+static unsigned int line_reading(const CliPreviewItems *items, const char *text)
+{
+    CliPreviewItem run = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(items, text, &run));
+    return run.line;
+}
+
+void test_input_and_include_read_their_files_from_the_folder_at_the_line_of_their_command(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    cli_unity_folder("latex_include", folder);
+    cli_unity_file(folder, "part.tex", "Alpha\n\nBeta\n");
+    cli_unity_file(folder, "one.tex", "Gamma\n\n\\input{inner}\n");
+    cli_unity_file(folder, "inner.tex", "Delta\n");
+    static const char s_text[] = "Zero\n\n"
+                                 "\\input{part}\n\n"
+                                 "Omega\n\n"
+                                 "\\include{one}\n\n"
+                                 "Last\n\n"
+                                 "\\InputIfFileExists{none}{Yes}{No}\n";
+    CliPreviewItems items = {0};
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = s_text,
+                                        .length = CLI_UNITY_LENGTH(s_text), .folder = folder, .plugin = "tex",
+                                        .items = &items));
+    // each file's runs take the line of the command that reads it, and the lines after it keep their own. A run takes
+    // the line that its paragraph starts on
+    TEST_ASSERT_EQUAL_UINT(0u, line_reading(&items, "Zero"));
+    TEST_ASSERT_EQUAL_UINT(2u, line_reading(&items, "Alpha"));
+    TEST_ASSERT_EQUAL_UINT(2u, line_reading(&items, "Beta"));
+    TEST_ASSERT_EQUAL_UINT(4u, line_reading(&items, "Omega"));
+    TEST_ASSERT_EQUAL_UINT(6u, line_reading(&items, "Gamma"));
+    TEST_ASSERT_EQUAL_UINT(6u, line_reading(&items, "Delta"));
+    TEST_ASSERT_EQUAL_UINT(8u, line_reading(&items, "Last"));
+    TEST_ASSERT_EQUAL_UINT(10u, line_reading(&items, "No"));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "Yes", NULL));
+    // \include sets its file on a page of its own
+    TEST_ASSERT_EQUAL_UINT(3u, items.pages);
+    released(&items);
+}
+
+// The research papers of the tree, each a folder two deep under theory/ with a main.tex. Then the folders of one depth
+// that a listing gathers, and how many
+#define PAPER_FOLDERS 64u
+typedef struct
+{
+    char name[PAPER_FOLDERS][128];
+    unsigned int count;
+} PaperFolders;
+
+// a folder of a listing kept, where it fits
+static void paper_folder_heard(void *context, const char *name, int folder)
+{
+    PaperFolders *const folders = (PaperFolders *)context;
+    const unsigned long long length = CLI_UNITY_LENGTH(name);
+    if (folder && (folders->count < PAPER_FOLDERS) && (length < sizeof(folders->name[0])))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = folders->name[folders->count], .src = name, .bytes = length + 1ULL});
+        folders->count += 1u;
+    }
+}
+
+// The paper in `folder` set out: its signals each printed, and how many there are. The pages print after them
+static unsigned int paper_signals(const char *folder)
+{
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, "/main.tex");
+    unsigned long long size = 0ULL;
+    if ((mmgr_line_finish(&line) == 0ULL) || !platform_file_size(path, &size))
+    {
+        return 0u;
+    }
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_preview_owner);
+    TEST_ASSERT_NOT_NULL(text);
+    unsigned long long got = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, text, size + 1ULL, &got));
+    CliPreviewItems items = {0};
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1,
+                                  EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = got,
+                                             .folder = folder, .plugin = "tex", .items = &items),
+                                  folder);
+    unsigned int signals = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem run = item_of(&items, at);
+        if ((run.type != CLI_PREVIEW_ITEM_TEXT) || (run.role != CLI_PREVIEW_ROLE_SIGNAL))
+        {
+            continue;
+        }
+        char shown[CLI_PATH_MAX_LEN];
+        VerbaLinea said = {shown, sizeof(shown), 0ULL};
+        mmgr_line_put(&said, folder);
+        mmgr_line_put(&said, " line ");
+        mmgr_line_decimal(&said, run.line + 1u, 1u);
+        mmgr_line_put(&said, ": ");
+        char name[64] = {0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = items.text_cell, .offset = run.text, .dst = name, .bytes = (run.length < 63u) ? run.length : 63u});
+        mmgr_line_put(&said, name);
+        if (mmgr_line_finish(&said) != 0ULL)
+        {
+            TEST_MESSAGE(shown);
+        }
+        signals += 1u;
+    }
+    char pages[CLI_PATH_MAX_LEN];
+    VerbaLinea counted = {pages, sizeof(pages), 0ULL};
+    mmgr_line_put(&counted, folder);
+    mmgr_line_put(&counted, " pages ");
+    mmgr_line_decimal(&counted, items.pages, 1u);
+    if (mmgr_line_finish(&counted) != 0ULL)
+    {
+        TEST_MESSAGE(pages);
+    }
+    released(&items);
+    g_platform_guard->buf_release(text, g_cli_preview_owner);
+    return signals;
+}
+
+void test_each_research_paper_of_the_tree_sets_with_no_command_unknown(void)
+{
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    static PaperFolders s_groups;
+    static PaperFolders s_papers;
+    s_groups.count = 0u;
+    TEST_ASSERT_TRUE(platform_folder_listed("../../theory", paper_folder_heard, &s_groups));
+    unsigned int signals = 0u;
+    unsigned int papers = 0u;
+    for (unsigned int group = 0u; group < s_groups.count; group += 1u)
+    {
+        char folder[CLI_PATH_MAX_LEN];
+        VerbaLinea line = {folder, sizeof(folder), 0ULL};
+        mmgr_line_put(&line, "../../theory/");
+        mmgr_line_put(&line, s_groups.name[group]);
+        TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+        s_papers.count = 0u;
+        (void)platform_folder_listed(folder, paper_folder_heard, &s_papers);
+        for (unsigned int paper = 0u; paper < s_papers.count; paper += 1u)
+        {
+            char paper_folder[CLI_PATH_MAX_LEN];
+            VerbaLinea named = {paper_folder, sizeof(paper_folder), 0ULL};
+            mmgr_line_put(&named, folder);
+            mmgr_line_ch(&named, '/');
+            mmgr_line_put(&named, s_papers.name[paper]);
+            TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&named));
+            signals += paper_signals(paper_folder);
+            papers += 1u;
+        }
+    }
+    TEST_ASSERT_TRUE(papers > 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, signals);
 }
 
 // the distance between the baselines of the runs `upper` and `lower` that `items` sets
@@ -537,4 +820,579 @@ void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_it
     TEST_ASSERT_TRUE(first_page > 30u);
     TEST_ASSERT_TRUE(second_page > 0u);
     released(&items);
+}
+
+#define TABLE_ROW "Key & value \\\\\n"
+#define TABLE_TEN TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW TABLE_ROW
+
+void test_a_longtable_repeats_its_head_on_each_page_and_wraps_its_paragraph_cells(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\begin{document}\n"
+                                 "\\setlength{\\LTleft}{0pt}\n"
+                                 "\\begin{longtable}{@{}l p{\\dimexpr 0.3\\linewidth-2\\tabcolsep\\relax}@{}}\n"
+                                 "Name & Meaning \\\\\n"
+                                 "\\hline\n"
+                                 "\\endhead\n"
+                                 "\\hline\n"
+                                 "\\multicolumn{2}{r}{continued} \\\\\n"
+                                 "\\endfoot\n"
+                                 "\\hline\n"
+                                 "\\endlastfoot\n"
+                                 "Wrap & one two three four five six seven eight nine ten \\\\\n" TABLE_TEN TABLE_TEN
+                                     TABLE_TEN TABLE_TEN TABLE_TEN TABLE_TEN "\\end{longtable}\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // Sixty rows of 12pt do not fit the 550pt text block. Each page starts with the head, and the foot closes each page
+    // but the last
+    TEST_ASSERT_EQUAL_UINT(2u, items.pages);
+    TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "Name", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "continued", NULL));
+    TEST_ASSERT_EQUAL_UINT(60u, runs_reading(&items, "Key", NULL));
+    // with \LTleft at 0pt and @{} at the left edge, the first column starts at the left of the measure
+    CliPreviewItem name = {0};
+    (void)runs_reading(&items, "Name", &name);
+    TEST_ASSERT_INT_WITHIN(1, 1343, name.x);
+    // the paragraph cell is 0.3 of the 345pt measure, less the two column gaps, and its text wraps inside it
+    CliPreviewItem one = {0};
+    CliPreviewItem ten = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "one", &one));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "ten", &ten));
+    TEST_ASSERT_TRUE(baseline_of(&ten) > baseline_of(&one));
+    TEST_ASSERT_TRUE(ten.x + ten.width <= one.x + 915);
+    released(&items);
+}
+
+// the place of a page's top and the gap above it, in tenths of a point: the pages stand one under the other
+#define PAGE_PITCH (120 + 7950)
+
+// the head and the foot of a long table of booktabs around rows that read "Key", each a line
+#define BOOKTABS_HEAD                                                                                                  \
+    "\\documentclass{article}\n\\usepackage{booktabs,longtable}\n\\begin{document}\n\\vspace{00pt}\n"                  \
+    "\\begin{longtable}{ll}\n\\toprule\nName & Meaning \\\\\n\\midrule\n\\endhead\n"
+// the place of the two digits of the \vspace above the table in BOOKTABS_HEAD
+#define BOOKTABS_SPACE 81u
+#define BOOKTABS_FOOT "\\bottomrule\n\\end{longtable}\nAfter.\n\\end{document}\n"
+
+// The text of a long table of booktabs with `rows` rows written into `text`, its end byte 0 with it. The buffer holds
+// the head, the foot and BOOKTABS_ROWS rows
+#define BOOKTABS_ROWS 64u
+static void booktabs_written(char *text, unsigned int rows)
+{
+    unsigned long long at = sizeof(BOOKTABS_HEAD) - 1u;
+    memor.cpy(&(MemoriaCfg){.dst = text, .src = BOOKTABS_HEAD, .bytes = at});
+    for (unsigned int row = 0u; (row < rows) && (row < BOOKTABS_ROWS); row += 1u)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = text + at, .src = TABLE_ROW, .bytes = sizeof(TABLE_ROW) - 1u});
+        at += sizeof(TABLE_ROW) - 1u;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = text + at, .src = BOOKTABS_FOOT, .bytes = sizeof(BOOKTABS_FOOT)});
+}
+#define BOOKTABS_BYTES (sizeof(BOOKTABS_HEAD) + (BOOKTABS_ROWS * (sizeof(TABLE_ROW) - 1u)) + sizeof(BOOKTABS_FOOT))
+
+void test_the_bottom_rule_of_a_long_table_stays_on_the_page_of_its_last_row(void)
+{
+    // Longtable and booktabs put \nobreak before a rule, so the page breaks before the last row and not under it. A
+    // space above the table from 0pt to 11pt moves its rows through one row's pitch. Some count of rows ends the table
+    // at the foot of the first page. For that count, one of the spaces leaves room for the last row and not for the
+    // rule
+    static char s_text[BOOKTABS_BYTES];
+    for (unsigned int layout = 0u; layout < 60u; layout += 1u)
+    {
+        const unsigned int rows = 42u + (layout / 12u);
+        const unsigned int space = layout % 12u;
+        booktabs_written(s_text, rows);
+        TEST_ASSERT_TRUE((s_text[BOOKTABS_SPACE] == '0') && (s_text[BOOKTABS_SPACE + 2u] == 'p'));
+        s_text[BOOKTABS_SPACE] = (char)('0' + (space / 10u));
+        s_text[BOOKTABS_SPACE + 1u] = (char)('0' + (space % 10u));
+        CliPreviewItems items;
+        positioned(s_text, &items);
+        int last_row = 0;
+        int last_rule = 0;
+        for (unsigned int at = 0u; at < items.items; at += 1u)
+        {
+            const CliPreviewItem item = item_of(&items, at);
+            CliPreviewItem row = {0};
+            last_rule = ((item.type == CLI_PREVIEW_ITEM_RULE) && (baseline_of(&item) > last_rule)) ? baseline_of(&item)
+                                                                                                   : last_rule;
+            last_row =
+                (run_joined(&items, at, "Key", &row) && (baseline_of(&row) > last_row)) ? baseline_of(&row) : last_row;
+        }
+        TEST_ASSERT_EQUAL_UINT(rows, runs_reading(&items, "Key", NULL));
+        TEST_ASSERT_EQUAL_INT(last_row / PAGE_PITCH, last_rule / PAGE_PITCH);
+        released(&items);
+    }
+}
+
+void test_the_text_after_a_long_table_stands_ltpost_and_a_baseline_under_its_bottom_rule(void)
+{
+    // The head of the table ends in a rule, so the list after the table has a depth of 0. The line after it takes
+    // \LTpost, 12pt, and a whole baselineskip of 12pt
+    static char s_text[BOOKTABS_BYTES];
+    booktabs_written(s_text, 3u);
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    CliPreviewItem after = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "After.", &after));
+    int bottom = 0;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        bottom = ((item.type == CLI_PREVIEW_ITEM_RULE) && (baseline_of(&item) > bottom)) ? baseline_of(&item) : bottom;
+    }
+    TEST_ASSERT_INT_WITHIN(2, 240, baseline_of(&after) - bottom);
+    released(&items);
+}
+
+// the distance from the baseline of the run that reads `first` to the baseline of the run that reads "After." in the
+// text `text`
+static int display_span(const char *text, const char *first)
+{
+    CliPreviewItems items;
+    positioned(text, &items);
+    CliPreviewItem above = {0};
+    CliPreviewItem after = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, first, &above));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "After.", &after));
+    released(&items);
+    return baseline_of(&after) - baseline_of(&above);
+}
+
+void test_a_display_under_a_short_line_takes_the_short_skips(void)
+{
+    // The line above the first display ends far left of the formula, so the display takes 0pt above and 6pt below.
+    // The line above the second reaches past its middle, so the display takes 10pt above and below
+    static const char s_short[] = "\\documentclass{article}\n"
+                                  "\\begin{document}\n"
+                                  "\\noindent Short.\n"
+                                  "\\[ x \\]\n"
+                                  "\\noindent After.\n"
+                                  "\\end{document}\n";
+    static const char s_long[] = "\\documentclass{article}\n"
+                                 "\\begin{document}\n"
+                                 "\\noindent The line that reaches past the middle of it.\n"
+                                 "\\[ x \\]\n"
+                                 "\\noindent After.\n"
+                                 "\\end{document}\n";
+    TEST_ASSERT_INT_WITHIN(2, 100 + 40, display_span(s_long, "middle") - display_span(s_short, "Short."));
+}
+
+#define NOTE_TEN "note note note note note note note note note note "
+#define NOTE_FIFTY NOTE_TEN NOTE_TEN NOTE_TEN NOTE_TEN NOTE_TEN
+
+void test_a_footnote_that_the_page_cannot_hold_splits_and_its_rest_ends_at_the_next_page_foot(void)
+{
+    static const char s_text[] =
+        "\\documentclass{article}\n"
+        "\\begin{document}\n" PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN
+        "Marked\\footnote{Alpha " NOTE_FIFTY NOTE_FIFTY NOTE_FIFTY NOTE_FIFTY NOTE_FIFTY NOTE_FIFTY
+        "Omega.} here.\n\n" PAGE_TEN PAGE_TEN "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // The mark stays on the first page, and the footnote's first lines go to that page's foot. The rest goes to the
+    // second page, and its last baseline is at that page's foot. Each word of the footnote sets once
+    const int foot = 120 + 1253 + 5500;
+    const int second_top = 120 + 7950 + 120 + 1253;
+    CliPreviewItem marked = {0};
+    CliPreviewItem alpha = {0};
+    CliPreviewItem omega = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Marked", &marked));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Alpha", &alpha));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Omega.", &omega));
+    TEST_ASSERT_TRUE(baseline_of(&marked) < baseline_of(&alpha));
+    TEST_ASSERT_TRUE(baseline_of(&alpha) <= foot);
+    TEST_ASSERT_INT_WITHIN(1, second_top + 5500, baseline_of(&omega));
+    released(&items);
+}
+
+// the page that the run `run` is on, counted from 0
+static int page_of(const CliPreviewItem *run)
+{
+    return baseline_of(run) / PAGE_PITCH;
+}
+
+void test_a_top_float_goes_above_the_text_that_came_before_it_on_its_page(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\begin{document}\n"
+                                 "Before the float.\n"
+                                 "\n"
+                                 "\\begin{figure}[t]\n"
+                                 "Boxed\n"
+                                 "\\caption{Topped}\n"
+                                 "\\end{figure}\n"
+                                 "\n"
+                                 "After the float.\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // LaTeX's \@addtotoporbot puts the float at the top of the page that it came on, and the text stays under it
+    CliPreviewItem before = {0};
+    CliPreviewItem boxed = {0};
+    CliPreviewItem topped = {0};
+    CliPreviewItem after = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, items.pages);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Before", &before));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Boxed", &boxed));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Topped", &topped));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "After", &after));
+    TEST_ASSERT_TRUE(baseline_of(&boxed) < baseline_of(&topped));
+    TEST_ASSERT_TRUE(baseline_of(&topped) < baseline_of(&before));
+    TEST_ASSERT_TRUE(baseline_of(&before) < baseline_of(&after));
+    // the float goes away from the text, so the paragraph after it takes its indent
+    TEST_ASSERT_EQUAL_INT(before.x, after.x);
+    released(&items);
+}
+
+void test_a_top_float_past_topnumber_waits_for_the_top_of_the_next_page(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\setcounter{topnumber}{1}\n"
+                                 "\\begin{document}\n"
+                                 "First words.\n"
+                                 "\n"
+                                 "\\begin{figure}[t]\n"
+                                 "One\n"
+                                 "\\end{figure}\n"
+                                 "\\begin{figure}[t]\n"
+                                 "Two\n"
+                                 "\\end{figure}\n"
+                                 "\n" PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // the first float takes the top of the first page. The page takes one top float, so the second goes to the top of
+    // the next page, above the text that the page carries over
+    CliPreviewItem first = {0};
+    CliPreviewItem one = {0};
+    CliPreviewItem two = {0};
+    TEST_ASSERT_EQUAL_UINT(2u, items.pages);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "First", &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One", &one));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two", &two));
+    TEST_ASSERT_EQUAL_INT(0, page_of(&one));
+    TEST_ASSERT_TRUE(baseline_of(&one) < baseline_of(&first));
+    TEST_ASSERT_EQUAL_INT(1, page_of(&two));
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        if ((item.type == CLI_PREVIEW_ITEM_TEXT) && text_reads(&items, item.text, 7u, "Another") &&
+            (page_of(&item) == 1))
+        {
+            TEST_ASSERT_TRUE(baseline_of(&two) < baseline_of(&item));
+        }
+    }
+    released(&items);
+}
+
+void test_a_page_float_and_the_floats_that_a_clearpage_flushes_take_pages_of_their_own(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\setcounter{totalnumber}{0}\n"
+                                 "\\begin{document}\n"
+                                 "Text first.\n"
+                                 "\n"
+                                 "\\begin{figure}[p]\n"
+                                 "Paged\n"
+                                 "\\end{figure}\n"
+                                 "\\begin{table}[tb]\n"
+                                 "Held\n"
+                                 "\\end{table}\n"
+                                 "\\clearpage\n"
+                                 "Text last.\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // The page float is too small for \floatpagefraction, so it waits. The page takes no float under totalnumber, so
+    // the table waits too. The command \clearpage puts both on a page of floats. The text after it starts the page
+    // after that
+    CliPreviewItem first = {0};
+    CliPreviewItem paged = {0};
+    CliPreviewItem held = {0};
+    CliPreviewItem last = {0};
+    TEST_ASSERT_EQUAL_UINT(3u, items.pages);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "first.", &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Paged", &paged));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Held", &held));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "last.", &last));
+    TEST_ASSERT_EQUAL_INT(0, page_of(&first));
+    TEST_ASSERT_EQUAL_INT(1, page_of(&paged));
+    TEST_ASSERT_EQUAL_INT(1, page_of(&held));
+    TEST_ASSERT_TRUE(baseline_of(&paged) < baseline_of(&held));
+    TEST_ASSERT_EQUAL_INT(2, page_of(&last));
+    released(&items);
+}
+
+void test_a_float_inside_a_paragraph_leaves_the_paragraph_whole_and_sets_after_it(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\begin{document}\n"
+                                 "Lead words\n"
+                                 "\\begin{figure}[h]\n"
+                                 "Inside\n"
+                                 "\\end{figure}\n"
+                                 "trail words.\n"
+                                 "\n"
+                                 "Next words.\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // the words on both sides of the float stay on one line, a space apart, and the float sets under their paragraph
+    CliPreviewItem lead = {0};
+    CliPreviewItem trail = {0};
+    CliPreviewItem inside = {0};
+    CliPreviewItem next = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Lead", &lead));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "trail", &trail));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Inside", &inside));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Next", &next));
+    TEST_ASSERT_EQUAL_INT(baseline_of(&lead), baseline_of(&trail));
+    TEST_ASSERT_TRUE(baseline_of(&trail) < baseline_of(&inside));
+    TEST_ASSERT_TRUE(baseline_of(&inside) < baseline_of(&next));
+    TEST_ASSERT_EQUAL_INT(lead.x, next.x);
+    released(&items);
+}
+
+void test_a_caption_of_the_caption_package_hangs_its_lines_under_its_text_in_its_font(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n"
+                                 "\\usepackage[format=hang,labelsep=period,font=small]{caption}\n"
+                                 "\\begin{document}\n"
+                                 "\\begin{figure}[h]\n"
+                                 "Boxed\n"
+                                 "\\caption{Alpha words\\newline Omega words}\n"
+                                 "\\end{figure}\n"
+                                 "\\end{document}\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // The label reads "Figure 1." and the text starts after it. The second line starts under the text, not under the
+    // label. The caption is \small, 9pt in the 10pt class
+    CliPreviewItem label = {0};
+    CliPreviewItem number = {0};
+    CliPreviewItem alpha = {0};
+    CliPreviewItem omega = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Figure", &label));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "1.", &number));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Alpha", &alpha));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Omega", &omega));
+    TEST_ASSERT_EQUAL_INT(baseline_of(&label), baseline_of(&alpha));
+    TEST_ASSERT_TRUE(label.x < alpha.x);
+    TEST_ASSERT_TRUE(baseline_of(&alpha) < baseline_of(&omega));
+    TEST_ASSERT_INT_WITHIN(1, alpha.x, omega.x);
+    TEST_ASSERT_EQUAL_UINT(90u, alpha.size);
+    TEST_ASSERT_EQUAL_UINT(90u, label.size);
+    released(&items);
+}
+
+void test_a_tall_delimiter_is_built_of_its_pieces_and_a_big_one_takes_a_larger_size(void)
+{
+    static const char s_text[] =
+        "\\[ \\left( \\begin{matrix} a \\\\ b \\\\ c \\\\ d \\\\ e \\\\ f \\\\ g \\end{matrix} "
+        "\\right) \\]\n"
+        "Then $(x)$ and $\\Big( y \\Big)$.\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // The tall pair is a top, an extender and a bottom of each side. The top and the bottom stand in one column, the
+    // top above the bottom
+    CliPreviewItem top = {0};
+    CliPreviewItem bottom = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9b", &top));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9d", &bottom));
+    TEST_ASSERT_TRUE(runs_reading(&items, "\xe2\x8e\x9c", NULL) >= 1u);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9e", NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\xa0", NULL));
+    TEST_ASSERT_INT_WITHIN(1, top.x, bottom.x);
+    TEST_ASSERT_TRUE(baseline_of(&top) < baseline_of(&bottom));
+    // a parenthesis of the text keeps its own glyph, and \Big takes a size of its own
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "(\xf0\x9d\x91\xa5)", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "(\xf0\x9d\x91\xa6)", NULL));
+    released(&items);
+}
+
+void test_a_radical_starts_its_rule_at_its_advance_and_raises_its_degree(void)
+{
+    static const char s_text[] = "Let $\\sqrt[3]{y}$ hold.\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    CliPreviewItem sign = {0};
+    CliPreviewItem degree = {0};
+    CliPreviewItem body = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x88\x9a", &sign));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "3", &degree));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\xa6", &body));
+    // the rule over the body starts where the glyph's advance ends, and the body starts there too
+    unsigned int rules = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        rules += ((item.type == CLI_PREVIEW_ITEM_RULE) && (item.x >= sign.x + sign.width - 1) &&
+                  (item.x <= sign.x + sign.width + 1))
+                     ? 1u
+                     : 0u;
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, rules);
+    TEST_ASSERT_INT_WITHIN(1, sign.x + sign.width, body.x);
+    // the degree sits over the tick of the glyph, above the body's baseline
+    TEST_ASSERT_TRUE(degree.x < sign.x + (sign.width / 2));
+    TEST_ASSERT_TRUE(baseline_of(&degree) < baseline_of(&body));
+    released(&items);
+}
+
+void test_a_superscript_goes_past_the_italic_correction_and_a_subscript_does_not(void)
+{
+    static const char s_text[] = "Let $f^2_3$ hold.\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    CliPreviewItem base = {0};
+    CliPreviewItem sup = {0};
+    CliPreviewItem sub = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x93", &base));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2", &sup));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "3", &sub));
+    TEST_ASSERT_TRUE(sup.x > sub.x);
+    TEST_ASSERT_TRUE(baseline_of(&sup) < baseline_of(&base));
+    TEST_ASSERT_TRUE(baseline_of(&sub) > baseline_of(&base));
+    // the scripts are at the script size, 7pt of the 10pt text
+    TEST_ASSERT_TRUE(sup.size < base.size);
+    released(&items);
+}
+
+void test_an_infix_fraction_takes_the_group_before_it_over_the_group_after_it(void)
+{
+    static const char s_text[] = "Let ${n \\atop k}$ and ${a+b \\over c}$ and ${p \\choose q}$ and "
+                                 "$\\genfrac{[}{]}{0pt}{}{u}{v}$ hold.\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    // \atop sets one part over the other with no rule, and \over draws the rule
+    CliPreviewItem top = {0};
+    CliPreviewItem bottom = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x9b", &top));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x98", &bottom));
+    TEST_ASSERT_TRUE(baseline_of(&top) < baseline_of(&bottom));
+    TEST_ASSERT_EQUAL_UINT(1u, items_of(&items, CLI_PREVIEW_ITEM_RULE));
+    // \choose sets its parts between parentheses, and \genfrac between its own delimiters
+    TEST_ASSERT_EQUAL_UINT(1u, items_reading(&items, "("));
+    TEST_ASSERT_EQUAL_UINT(1u, items_reading(&items, ")"));
+    TEST_ASSERT_EQUAL_UINT(1u, items_reading(&items, "["));
+    TEST_ASSERT_EQUAL_UINT(1u, items_reading(&items, "]"));
+    CliPreviewItem upper = {0};
+    CliPreviewItem lower = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\xa2", &upper));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\xa3", &lower));
+    TEST_ASSERT_TRUE(baseline_of(&upper) < baseline_of(&lower));
+    released(&items);
+}
+
+void test_a_brace_and_an_arrow_of_amsmath_grow_across_their_texts(void)
+{
+    static const char s_text[] = "\\[ \\overbrace{a+b+c}^{n} \\quad p \\xrightarrow{abc} q \\]\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    CliPreviewItem first = {0};
+    CliPreviewItem last = {0};
+    CliPreviewItem over = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x8e", &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x90", &last));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x9b", &over));
+    // the text over the brace stands above it, between the ends of the base
+    TEST_ASSERT_TRUE(baseline_of(&over) + (int)first.size < baseline_of(&first));
+    TEST_ASSERT_TRUE(over.x > first.x);
+    TEST_ASSERT_TRUE(over.x + over.width < last.x + last.width);
+    // the arrow's text stands above the arrow between its two operands, and the arrow is as wide as the text
+    CliPreviewItem from = {0};
+    CliPreviewItem to = {0};
+    CliPreviewItem label = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x9d", &from));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x9e", &to));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xf0\x9d\x91\x8e\xf0\x9d\x91\x8f\xf0\x9d\x91\x90", &label));
+    TEST_ASSERT_TRUE(baseline_of(&label) < baseline_of(&from));
+    TEST_ASSERT_TRUE(label.x > from.x + from.width);
+    TEST_ASSERT_TRUE(label.x + label.width < to.x);
+    int left = to.x;
+    int right = from.x + from.width;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        if ((item.type == CLI_PREVIEW_ITEM_TEXT) && (baseline_of(&item) == baseline_of(&from)) &&
+            (item.x >= from.x + from.width) && (item.x + item.width <= to.x))
+        {
+            left = (item.x < left) ? item.x : left;
+            right = (item.x + item.width > right) ? item.x + item.width : right;
+        }
+    }
+    TEST_ASSERT_TRUE(right - left >= label.width);
+    released(&items);
+}
+
+// The plugin of the text names the faces. The math face of the tex plugin is the file of the tree, and the faces stay
+// chosen while the plugin names the same files
+void test_the_plugin_names_the_faces_and_they_stay_while_it_names_the_same(void)
+{
+    static const char s_text[] = "a $x$\n";
+    CliPreviewItems items;
+    positioned(s_text, &items);
+    released(&items);
+    const unsigned int changes = latex_faces_changes();
+    const char *const math = latex_file_path(LATEX_FILE_MATH);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = math, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long ending = sizeof(LATEX_MATH_FACE_PATH) - 1ULL;
+    TEST_ASSERT_TRUE(length > ending);
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = math + (length - ending),
+                                                     .other = LATEX_MATH_FACE_PATH,
+                                                     .bytes = (embed_word)ending}));
+    positioned(s_text, &items);
+    released(&items);
+    TEST_ASSERT_EQUAL_UINT(changes, latex_faces_changes());
+}
+
+// The size and the baselineskip of the two paragraphs One and Two of `text`, into `size_out` and `apart_out`
+static void paragraphs_measured(const char *text, unsigned int *size_out, int *apart_out)
+{
+    CliPreviewItems items;
+    positioned(text, &items);
+    CliPreviewItem one = {0};
+    CliPreviewItem two = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two.", &two));
+    *size_out = one.size;
+    *apart_out = baseline_of(&two) - baseline_of(&one);
+    released(&items);
+}
+
+// The plugin's class texts declare the size options. The class's option runs, and a package's option takes the size
+// of the class through \ifcase\@ptsize. A class of KOMA-Script takes 11pt where no option names a size
+void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(void)
+{
+    unsigned int size = 0u;
+    int apart = 0;
+    // 11pt sets 10.95pt type on a baselineskip of 13.6pt, and setspace stretches it by 1.213 for one and a half
+    paragraphs_measured("\\documentclass[11pt]{article}\n"
+                        "\\usepackage[onehalfspacing]{setspace}\n"
+                        "\\begin{document}\n"
+                        "One.\n"
+                        "\n"
+                        "Two.\n"
+                        "\\end{document}\n",
+                        &size, &apart);
+    TEST_ASSERT_EQUAL_UINT(110u, size);
+    TEST_ASSERT_INT_WITHIN(1, 165, apart);
+    paragraphs_measured("\\documentclass{scrartcl}\n"
+                        "\\begin{document}\n"
+                        "One.\n"
+                        "\n"
+                        "Two.\n"
+                        "\\end{document}\n",
+                        &size, &apart);
+    TEST_ASSERT_EQUAL_UINT(110u, size);
+    TEST_ASSERT_INT_WITHIN(1, 136, apart);
+    // the KOMA-Script key fontsize=12pt runs the 12pt option, whose baselineskip is 14.5pt
+    paragraphs_measured("\\documentclass[fontsize=12pt]{scrartcl}\n"
+                        "\\begin{document}\n"
+                        "One.\n"
+                        "\n"
+                        "Two.\n"
+                        "\\end{document}\n",
+                        &size, &apart);
+    TEST_ASSERT_EQUAL_UINT(120u, size);
+    TEST_ASSERT_INT_WITHIN(1, 145, apart);
 }

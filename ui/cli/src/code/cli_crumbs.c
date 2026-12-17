@@ -10,7 +10,7 @@
 #include "embed_types.h"
 
 #include "../command_line/commands.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "symbols.h"

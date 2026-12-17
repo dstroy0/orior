@@ -6,7 +6,7 @@
 // lines' units at once.
 #include "vim_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 unsigned long long cli_vim_lines(const CliVimCtx *args)
 {

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deploy_gather.c: whether a deployment's patterns leave out a file, and the mode that git's index gives a file, else
 // the one that it has here. Also a release's name by the time that the call makes it
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"

@@ -3,7 +3,7 @@
 // db_children.c: the schema that a connection reads on its own link, a level at a time. That is the schemas or
 // databases at the top, and a schema's tables, views and routines under it. Also a table's columns, indexes, keys and
 // triggers under it, each as the catalog of its database names them
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "db_internal.h"
 #include "sql.h"
 

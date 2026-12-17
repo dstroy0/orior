@@ -5,7 +5,7 @@
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};

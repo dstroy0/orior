@@ -5,9 +5,9 @@
 // picks, by their places in it, set out in one movable cell. The reader owns the cell and reads it by index. The cells
 // are the one cellblock's, counted to the files' own mark, which their report writes
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "files_internal.h"
 
 void cli_files_cells_usage_write(const CliFilesRootOutDirCfg *args)

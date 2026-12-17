@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands_list.c: the commands of the query, the one list that the command line and the window read. Each has its
 // params and the words that run it. Also the dispatch of a command's name to its loop
-#include "../../cli/src/command_line/callback_cfg.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/text/text.h"
 #include "query_loops.h"
 
 // the max names the bridge's folder contains whole of one set of types, and the longest one

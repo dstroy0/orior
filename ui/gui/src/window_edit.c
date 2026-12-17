@@ -3,7 +3,7 @@
 // window_edit.c: the runs of SQL, the actions of the language servers and the steps through the problems. Also the
 // macros, the status bar's layout, and the Edit and File menus' commands.
 #include "../../cli/src/editor/code_page.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 // One run of SQL from the editor. It holds the place of the cursor and the anchor, and whether the whole text runs.

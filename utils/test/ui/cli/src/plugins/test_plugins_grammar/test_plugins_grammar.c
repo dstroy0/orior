@@ -17,7 +17,7 @@
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_grammar[] =

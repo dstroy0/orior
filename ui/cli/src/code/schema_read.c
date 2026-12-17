@@ -4,7 +4,7 @@
 // block comments, and reads a string's escapes. It reports each fault with its span and reads on past it. Thus one file
 // gives all its faults at once. It does not read values nested deeper than 512. It does not store values, members and
 // texts past what the read fits, and marks the read full
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "schema_internal.h"

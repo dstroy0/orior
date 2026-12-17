@@ -306,7 +306,7 @@ static int s_tree_own;
 #define cli_clock_milliseconds (s_tree_own ? cli_clock_milliseconds : clock_given)
 #define cli_wake_internal (*(s_tree_own ? &cli_wake_internal : &s_test_wake))
 #include "embed_atomic.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/servers/servers_check_one.c"
 #undef g_platform_guard
 #undef cli_lsp_path_out

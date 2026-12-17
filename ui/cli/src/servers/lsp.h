@@ -11,7 +11,7 @@
 // lsp_files.c).
 #ifndef LSP_H
 #define LSP_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/job_ring.h"
 #include "embed_dispatch_layout.h"

@@ -13,7 +13,7 @@
 #include "includes/platform/platform.h"
 #include "ui/cli/src/code/crumbs.h"
 #include "ui/cli/src/command_line/commands.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_key[] = "crumbs_check";

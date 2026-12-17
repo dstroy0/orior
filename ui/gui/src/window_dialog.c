@@ -5,7 +5,7 @@
 // keeps it for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after
 // (thread.c)
 #include "../../cli/src/machine/reach.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 typedef struct

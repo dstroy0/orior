@@ -10,8 +10,8 @@
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
 #include "../machine/state.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "commands.h"
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)

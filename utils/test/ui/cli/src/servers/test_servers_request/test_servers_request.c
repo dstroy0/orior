@@ -10,7 +10,7 @@
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "ui/cli/src/text/edits.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

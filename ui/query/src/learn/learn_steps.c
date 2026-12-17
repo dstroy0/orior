@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn_steps.c: each part pass run: the clock queried from the bus, a live pass, rounds, the dry pass and the
 // enumeration
-#include "../../../cli/src/messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "learn_internal.h"
 #include "tables_internal.h"
 

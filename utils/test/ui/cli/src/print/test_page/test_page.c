@@ -8,7 +8,7 @@
 //
 // test_page.c: print layout: a long line wraps under itself, pages break by rows, and page ranges and gray read as
 // written
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/print/print.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

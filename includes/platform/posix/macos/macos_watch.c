@@ -5,8 +5,9 @@
 // that is not there now went away, a path made or moved in came in, and any other path changed. A folder that came in
 // tells of no file inside it, and thus it reports a lost record. Where the system refuses, watch.c reads the tree every
 // two seconds instead
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__APPLE__)
 #include "../posix_kernel.h"

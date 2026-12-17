@@ -4,7 +4,7 @@
 // colors, and runs the theme commands.
 #include "../../../includes/formats/png/png.h"
 #include "../../../includes/window/backdrop.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/text/reply.h"
 #include "window_internal.h"
 

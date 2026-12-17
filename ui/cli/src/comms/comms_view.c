@@ -9,8 +9,8 @@
 // counts them, then once into the cell. The call lists the layer again only where its change stamp moved since the last
 // list. Thus a frame reads numbers already in place, and a row is a binary search over the rows that the items start
 // at.
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../requests/requests.h"
 #include "comms_internal.h"
 

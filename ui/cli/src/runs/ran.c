@@ -4,8 +4,8 @@
 // Thus neither waits on a pipe that the other fills. The code reads each a piece at a time into cells of the pieces'
 // own. Once the pipe ends, it joins the pieces in one cell the size of what came, and gives the pieces back
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 
 // the bytes that the code reads one piece of what a run gives into
 #define CLI_RUN_RESULT_PIECE (64u << 10u)

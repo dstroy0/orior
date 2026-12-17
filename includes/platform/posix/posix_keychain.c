@@ -3,10 +3,13 @@
 // posix_keychain.c: a secret stored in the keychain of a POSIX system, under the service "orior" and its service, such
 // as "orior database", and its account. The program that keeps the secrets is the system's (linux/linux_keychain.c,
 // macos/macos_keychain.c)
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
 #include "../../../ui/cli/src/text/json_tree.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../text/text.h"
 #include "posix_systems.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 
 typedef struct
 {

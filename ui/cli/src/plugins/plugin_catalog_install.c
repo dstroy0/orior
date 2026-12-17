@@ -6,7 +6,7 @@
 #include "../text/digest.h"
 #include "plugin_catalog_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

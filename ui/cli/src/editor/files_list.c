@@ -3,14 +3,14 @@
 // files_list.c: a folder's entries, less what the explorer's patterns hide. Each has a mark where the tree's ignore
 // files leave it out. Also an archive, and a folder within one, that lists what the archive contains
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../remote/remote_tree.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "files_internal.h"
 

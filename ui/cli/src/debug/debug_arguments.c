@@ -3,7 +3,7 @@
 // debug_arguments.c: what the requests to an adapter consist of, and what reads them. That is numbers, truths and texts
 // read from a tree, and the files that a session takes. Also bytes from base64, and a launch's arguments with their
 // names filled in. Last, the arguments that set how the program steps, and breakpoints as the protocol writes them
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 #include "embed_types.h"

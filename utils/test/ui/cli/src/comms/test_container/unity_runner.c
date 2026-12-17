@@ -8,7 +8,7 @@
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/comms/container.h"
 #include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

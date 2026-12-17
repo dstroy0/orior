@@ -4,7 +4,7 @@
 // whether it can act come from the pane's state. Then what each does: a connection opened, its password asked for where
 // its server refuses the one it has, or closed. Also the form opened, the schema read again, and a run stopped. Last,
 // the transaction committed or rolled back through a run
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "db_pane_internal.h"
 
 // the sentence the ask for a password is under, and the label of Connect, its button. Then the label of Connect while

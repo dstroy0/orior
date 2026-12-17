@@ -4,7 +4,7 @@
 // window specifies which program opens it
 #include "../machine/host.h"
 #include "../machine/overseer.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../scripts/scripts.h"
 #include "command_line.h"
 #include "command_line_internal.h"

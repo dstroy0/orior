@@ -6,9 +6,9 @@
 // their own, which symbols_find.c searches. Each change after that joins, leaves or walks the one branch that it names.
 //
 // The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"

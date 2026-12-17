@@ -11,8 +11,8 @@
 // Thus the jobs run in the order that the dispatchers took their tickets. The proofs of the ring hold each place to one
 // pop, and no take contends with another dispatcher's claim. The workers start as the first jobs come. A dispatcher
 // whose place still holds the ticket a lap back waits for its release
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 
 #include "../command_line/rings.h"

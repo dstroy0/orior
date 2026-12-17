@@ -9,9 +9,9 @@
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
 #include "../command_line/command_line.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/overseer.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../programs/executables.h"
 #include "../servers/lsp.h"

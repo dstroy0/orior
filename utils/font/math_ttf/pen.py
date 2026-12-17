@@ -124,18 +124,22 @@ def _end(point, before, nib):
 
 
 class Style:
-    """A style: the lean of italic as the share of x per unit of y, a scale across and up, and the nib's factors."""
+    """A style: the lean of italic as the share of x per unit of y, a scale across and a move right, and the nib's
+    factors. Then a scale up about the height `center`. A scale changes where the points go and not the nib, so a
+    larger glyph keeps the weight of its strokes."""
 
-    def __init__(self, lean=0.0, thick=1.0, thin=1.0, even=False, scale=1.0, shift=0.0):
+    def __init__(self, lean=0.0, thick=1.0, thin=1.0, even=False, scale=1.0, shift=0.0, rise=1.0, center=0.0):
         self.lean = lean
         self.thick = thick
         self.thin = thin
         self.even = even
         self.scale = scale
         self.shift = shift
+        self.rise = rise
+        self.center = center
 
     def moved(self, points):
-        return [(self.scale * x + self.shift + self.lean * y, y) for x, y in points]
+        return [(self.scale * x + self.shift + self.lean * y, self.center + self.rise * (y - self.center)) for x, y in points]
 
     def nib(self, nib):
         made = nib.scaled(self.thick, self.thin)

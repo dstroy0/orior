@@ -19,16 +19,16 @@
 #include "../editor/watch.h"
 #include "../machine/host.h"
 #include "../machine/reach.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../remote/remote_mode.h"
 #include "../runs/qry.h"
 #include "../scripts/scripts.h"
 #include "../servers/servers.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "embed_atomic.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // The window's command line: what the words came to, whether a tree is open, and its path. Then whether the tree is a
 // far host's, in the remote mode. The window's thread writes the outcome before it starts another thread. It writes

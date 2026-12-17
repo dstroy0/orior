@@ -23,9 +23,9 @@
 // every sentence that the bar and the body show (diff_view.c, diff_view_open.c).
 #ifndef DIFF_VIEW_H
 #define DIFF_VIEW_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/state.h"
 #include "embed_dispatch_layout.h"
 #include "structure.h"

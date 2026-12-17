@@ -9,7 +9,7 @@
 // test_servers_plugins.c: a plugin's language server is started as its plugin.json names it, sent a file of its
 // language as the editor opens it, its diagnostics join the file's, a request it sends goes to the window and the
 // answer returns, and it stops
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/servers/servers_internal.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

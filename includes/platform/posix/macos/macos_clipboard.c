@@ -6,9 +6,9 @@
 // the descriptor flags are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../../ui/cli/src/text/text.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
 #include "../posix_systems.h"
 
 #if defined(__APPLE__)

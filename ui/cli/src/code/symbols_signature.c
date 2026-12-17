@@ -4,10 +4,10 @@
 // leaves of the lines that the page passes, with its arguments and each one's type. It finds every declaration of its
 // name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit
 // first. This file reads no language but by its plugin's grammar
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 

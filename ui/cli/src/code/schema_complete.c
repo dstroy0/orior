@@ -5,8 +5,8 @@
 // `$ref`s followed and `allOf`, `anyOf`, `oneOf` and `if`'s branches taken together. From them come the keys not yet in
 // the object, each written with what its type opens, or the values that the schema allows. The open frames, the steps,
 // the open keys and the schemas reached each go in a cell. Each cell grows to the most that the completed texts had
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "schema_internal.h"
 
 // What is open: an object, its key, whether the code passed its colon, and whether it read its first key. Or an array

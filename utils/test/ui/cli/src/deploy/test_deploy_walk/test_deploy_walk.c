@@ -10,9 +10,9 @@
 #include "includes/platform/posix/posix_kernel.h"
 #endif
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the fixture ----

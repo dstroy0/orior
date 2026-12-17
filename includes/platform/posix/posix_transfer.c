@@ -4,8 +4,9 @@
 // frame's first byte, and goes into a queue when it arrives with the bytes. Each system makes a region's memory, keeps
 // it fixed after the write, and takes it from another process (linux/linux_transfer.c, macos/macos_transfer.c)
 #include "../../../ui/cli/src/comms/transfer.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
 #include "posix_systems.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

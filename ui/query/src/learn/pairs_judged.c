@@ -7,9 +7,9 @@
 // over every case. Each identity's verdict goes to `Lstar.klq`, beside the forms of the given rulesets. Last, the
 // engine's writing of the stick, sifted through what nvcc writes
 #include "../../../../includes/file_defs/kernel_blob/kernel_blob.h"
-#include "../../../cli/src/command_line/callback_cfg.h"
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "pairs_internal.h"
 
 // the words that a mode's program gets after its folder, added to `words`: the mode's own targets, or the given words

@@ -10,8 +10,8 @@
 // paged text is a branch too, with its lines in the pages and only their words here. The code carries the words through
 // each edit that the pages write
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "document_internal.h"
 #include "pages.h"

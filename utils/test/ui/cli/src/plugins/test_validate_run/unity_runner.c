@@ -4,10 +4,10 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/cli_internal_calls.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/

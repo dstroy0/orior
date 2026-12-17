@@ -22,7 +22,7 @@
 #include "ui/cli/src/runs/runner.h"
 #include "ui/cli/src/servers/servers.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/

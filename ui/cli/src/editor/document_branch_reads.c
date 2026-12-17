@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_branch_reads.c: the reads of what the walk colored. That is the folds, the runs and the roles of
 // a line, the map, the words and the lines of a text. Also the walk's start and its threads.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "document_branch_internal.h"
 
 // the mark of a fold that shows on its first line the line it closes on, after what it hides

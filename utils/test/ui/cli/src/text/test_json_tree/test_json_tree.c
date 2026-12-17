@@ -7,7 +7,7 @@
 // Its cases come from the first suite test_json_tree.
 //
 // test_json_tree.c: the size a tree reports for its written form holds everything the tree writes on one line
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `text` refused as JSON, the reason containing `reason`

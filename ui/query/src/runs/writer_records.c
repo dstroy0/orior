@@ -3,8 +3,8 @@
 // writer_records.c: the run's records read. That is the latest of a name in the run while this process is a member, and
 // from the .qry after. Also every record of a name joined, and the file at a path as the run stores it. Last, the
 // latest record of names carried from a finished .qry into this run
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_internal.h"
 
 // a record read out of a finished .qry, in a cell of its size retained until the next read of one

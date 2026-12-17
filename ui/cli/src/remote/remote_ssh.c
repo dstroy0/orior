@@ -7,7 +7,7 @@
 #include "../../../../includes/codecs/chacha20/chacha20.h"
 #include "../../../../includes/codecs/ed25519/ed25519.h"
 #include "../../../../includes/codecs/ed25519/x25519.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
 

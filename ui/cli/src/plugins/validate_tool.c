@@ -6,7 +6,7 @@
 #include "plugins.h"
 #include "validate_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max tool plugins looked over

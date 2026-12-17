@@ -13,7 +13,7 @@
 // once by walkers on threads of their own read as one walked alone; and a paged text is colored the same way through
 // the pages
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"

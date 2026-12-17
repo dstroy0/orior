@@ -7,11 +7,11 @@
 #include "../command_line/job_ring.h"
 #include "embed_types.h"
 
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_anularis/memoria_anularis.h"
 

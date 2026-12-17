@@ -7,11 +7,11 @@
 // Every event that the system gives goes to the view's ring. The program does each order that the view writes back, and
 // shows a raster that an order passes over. The loop runs until the window closes, and the place goes into the store as
 // it does.
-#include "../../cli/src/command_line/callback_cfg.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../../includes/pool/pool.h"
 #include "../../cli/src/machine/overseer.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/window/system.h"
 

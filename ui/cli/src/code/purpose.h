@@ -15,7 +15,7 @@
 #ifndef PURPOSE_H
 #define PURPOSE_H
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPurposeCfg CliPurposeCfg;

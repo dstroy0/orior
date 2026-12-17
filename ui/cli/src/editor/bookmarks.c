@@ -4,7 +4,7 @@
 // The list saves them as a JSON array of "path:line" texts in orior's folder, and reads them back at the start
 #include "bookmarks.h"
 
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 
 // the key of the tree's bookmarks in orior's folder, the tree's path after it

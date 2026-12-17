@@ -3,8 +3,8 @@
 // deploy_jobs.c: one job for each deployment a tree names, which previews it, sends it, or rolls it back; and the act
 // a job's `do` names
 #include "../command_line/catalog.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 

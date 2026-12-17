@@ -9,13 +9,13 @@
 // load before it
 #include "../../../../includes/font/font_input.h"
 #include "../command_line/command_line.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../comms/comms.h"
 #include "../comms/entry.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../scripts/scripts.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "plugins.h"
 
 // The message of each answer of the font program that refuses it, at the place of its answer

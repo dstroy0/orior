@@ -5,10 +5,10 @@
 // ui/cli/src/code/review_compare.c
 #include "ui/cli/src/code/review_internal.h"
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The test's share: the review's, refused while s_refused holds, as where the pool refuses its cell

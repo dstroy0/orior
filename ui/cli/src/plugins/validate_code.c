@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_code.c: a file's code as the validation reads it. That is its comments and strings blanked, and its words
 // with their lines and columns. Also the theorems that it declares, and the flagged words that it uses
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "validate_internal.h"

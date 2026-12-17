@@ -10,8 +10,8 @@
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
 #include "../../../includes/raster/raster.h"
-#include "../../cli/src/command_line/callback_cfg.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/pool/pool.h"
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
 #include "../../../includes/window/input_event.h"

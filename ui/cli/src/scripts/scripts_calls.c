@@ -6,13 +6,13 @@
 // call of a right that the reader did not answer waits. The window asks the reader, and the answer goes back to the
 // host when the reader answers
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"
 #include "../editor/view.h"
 #include "../machine/net.h"
 #include "../machine/report.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../requests/requests_internal.h"
 #include "../servers/lsp.h"
 #include "../servers/servers.h"

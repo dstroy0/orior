@@ -11,12 +11,12 @@
 // rows from them into a cell of the read alone, with the changes' first rows after them. Then it writes the lines and
 // the rows each once into a movable cell of the view
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"
 #include "../editor/history.h"
 #include "../editor/view.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "diff_view_internal.h"
 #include "git.h"
 

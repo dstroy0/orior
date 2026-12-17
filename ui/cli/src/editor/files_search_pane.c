@@ -15,9 +15,9 @@
 #include "files.h"
 
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../text/typed.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"

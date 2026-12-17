@@ -3,8 +3,8 @@
 // cli_pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "pages_internal.h"
 

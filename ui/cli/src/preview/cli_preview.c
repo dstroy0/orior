@@ -15,7 +15,8 @@
 #include "../editor/document.h"
 #include "../editor/view.h"
 #include "../machine/report.h"
-#include "../text/text.h"
+#include "../plugins/plugins.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "preview_game.h"
 #include "preview_latex.h"
@@ -91,6 +92,7 @@ typedef struct
     const char *text;
     unsigned int length;
     CliPreviewOpen *open_out;
+    char *folder_out;
     unsigned int at;
     const CarcerMovableEntry *cell;
     const CliPreviewItem *item;
@@ -189,16 +191,36 @@ EMBED_INLINE unsigned int block_by_top(const PreviewCtx *args)
     return low;
 }
 
-// the last block whose line is at max `line`, PREVIEW_NONE_AT where none is
+// the number of the block at the place `at` in the order of the blocks' lines
+EMBED_INLINE unsigned int block_of_rank(const PreviewCtx *args)
+{
+    unsigned int block = 0u;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                            .offset = CLI_PREVIEW_ORDER_AT(&s_preview.items, args->at),
+                            .dst = &block,
+                            .bytes = sizeof(block)});
+    return block;
+}
+
+// the line of the block at the place `at` in the order of the blocks' lines
+EMBED_INLINE unsigned int line_of_rank(const PreviewCtx *args)
+{
+    CliPreviewBlock ranked = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_preview.items.cell,
+        .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, EMBED_CALL(block_of_rank, PreviewCtx, .at = args->at)),
+        .dst = &ranked,
+        .bytes = sizeof(ranked)});
+    return ranked.line;
+}
+
+// The place in the order of the blocks' lines of the last block whose line is at max `line`. It is PREVIEW_NONE_AT
+// where none is
 EMBED_INLINE unsigned int block_by_line(const PreviewCtx *args)
 {
     const unsigned int count = s_preview.items.blocks;
-    CliPreviewBlock first = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
-                                                                 .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, 0u),
-                                                                 .dst = &first,
-                                                                 .bytes = sizeof(first)});
-    if ((count == 0u) || (first.line > args->line))
+    if ((count == 0u) || (EMBED_CALL(line_of_rank, PreviewCtx, .at = 0u) > args->line))
     {
         return PREVIEW_NONE_AT;
     }
@@ -207,13 +229,7 @@ EMBED_INLINE unsigned int block_by_line(const PreviewCtx *args)
     while ((high - low) > 1u)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        CliPreviewBlock probed = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_preview.items.cell,
-                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, middle),
-                                .dst = &probed,
-                                .bytes = sizeof(probed)});
-        if (probed.line <= args->line)
+        if (EMBED_CALL(line_of_rank, PreviewCtx, .at = middle) <= args->line)
         {
             low = middle;
         }
@@ -637,36 +653,66 @@ int cli_preview_show(const CliPreviewCfg *args)
 }
 
 // A look at the previewed text: the width the items take, the line of the cursor, and whether the look laid them out
-// again
+// again. Then the folder of the bound file that a LaTeX text reads its files from, NULL for none. Last, the id of the
+// language plugin of the bound file, which gives the rules of LaTeX, NULL for none
 typedef struct
 {
     int width;
     unsigned long long line;
     int redrawn;
+    const char *folder;
+    const char *plugin;
 } PreviewLooked;
 
-// The `size` bytes of `text` laid out by the type of the bound view into `fresh`, `width` unscaled pixels wide with
-// the cursor at `line`. 1, or 0 where the layout took no cell
-static int preview_laid(const char *text, unsigned long long size, int width, unsigned long long line,
-                        CliPreviewItems *fresh)
+// The `size` bytes of `text` laid out by the type of the bound view into `fresh`. `looked` gives the width in unscaled
+// pixels and the line of the cursor, and the folder and the plugin of a LaTeX text. 1, or 0 where the layout took no
+// cell
+static int preview_laid(const char *text, unsigned long long size, const PreviewLooked *looked, CliPreviewItems *fresh)
 {
     switch (s_preview.type)
     {
     case CLI_PREVIEW_LATEX:
-        return EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size, .first_line = 0u,
-                          .items = fresh);
+        return EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size,
+                          .folder = looked->folder, .plugin = looked->plugin, .first_line = 0u, .items = fresh);
     case CLI_PREVIEW_SKELETON:
         return EMBED_CALL(cli_preview_skeleton.layout, CliPreviewSkeletonCfg, .text = text, .length = size,
-                          .root = cli_command_line_root(), .path = s_preview.path, .width_px = width, .items = fresh,
-                          .line = line);
+                          .root = cli_command_line_root(), .path = s_preview.path, .width_px = looked->width,
+                          .items = fresh, .line = looked->line);
     case CLI_PREVIEW_GAME:
         return EMBED_CALL(cli_preview_game.layout, CliPreviewGameCfg, .text = text, .length = size,
-                          .root = cli_command_line_root(), .path = s_preview.path, .width_px = width,
+                          .root = cli_command_line_root(), .path = s_preview.path, .width_px = looked->width,
                           .height_px = s_preview.height_px, .scale = s_preview.scale, .items = fresh);
     default:
         return EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size,
-                          .first_line = 0u, .width_px = width, .items = fresh);
+                          .first_line = 0u, .width_px = looked->width, .items = fresh);
     }
+}
+
+// The folder of the bound file under `root`, the tree's top, into `folder_out`, sized for CLI_PATH_MAX_LEN. A path
+// that starts at a drive or at a slash stands alone. 1, or 0 where `root` is NULL or the folder does not fit
+EMBED_INLINE int folder_found(const PreviewCtx *args)
+{
+    const char *const path = s_preview.path;
+    const int whole = (path[0] == '/') || ((path[0] != '\0') && (path[1] == ':'));
+    if ((args->text == NULL) && !whole)
+    {
+        return 0;
+    }
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    // the place past the path's last slash, 0 where it has none
+    const unsigned long long past_slash =
+        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path, .at = length, .set = "/");
+    VerbaLinea line = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
+    if (!whole)
+    {
+        mmgr_line_put(&line, args->text);
+    }
+    if (past_slash > 1ULL)
+    {
+        mmgr_line_put(&line, whole ? "" : "/");
+        (void)mmgr_line_put_n(&line, path, past_slash - 1ULL);
+    }
+    return mmgr_line_finish(&line) != 0ULL;
 }
 
 // the text the document gives compared with the text the preview laid out last, and laid out again where it changed
@@ -682,7 +728,7 @@ static void preview_text_looked(const CliEachTextLengthCfg *args)
     const CarcerMovableEntry *const source =
         (!same && (size != 0ULL)) ? g_platform_guard->movable_buf_alloc(size, g_cli_preview_owner) : NULL;
     CliPreviewItems fresh = {0};
-    if (!same && ((size == 0ULL) || (source != NULL)) && preview_laid(text, size, looked->width, looked->line, &fresh))
+    if (!same && ((size == 0ULL) || (source != NULL)) && preview_laid(text, size, looked, &fresh))
     {
         EMBED_CALL(items_released, PreviewCtx, .key = NULL);
         if (source != NULL)
@@ -745,7 +791,12 @@ int cli_preview_step(const CliPreviewCfg *args)
     if (!s_preview.positioned || (args->now_ms >= s_preview.looked_ms + CLI_PREVIEW_LOOK_MS))
     {
         s_preview.looked_ms = args->now_ms;
-        PreviewLooked looked = {width, cursor.line, 0};
+        char folder[CLI_PATH_MAX_LEN];
+        const int found = EMBED_CALL(folder_found, PreviewCtx, .text = args->root, .folder_out = folder);
+        char plugin[CLI_NAME_MAX_LEN];
+        const int named = EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
+                                     .path = s_preview.path, .id_out = plugin);
+        PreviewLooked looked = {width, cursor.line, 0, found ? folder : NULL, named ? plugin : NULL};
         (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_preview.key,
                          .each = preview_text_looked, .context = &looked);
         redrawn = looked.redrawn || redrawn;
@@ -894,6 +945,10 @@ unsigned int cli_preview_item_ink(const CliPreviewItemCfg *args)
     // text, and a slice as the text
     static const unsigned int s_inks[CLI_PREVIEW_ROLE_SLICE] = {0x000000u, 0x404040u, 0x808080u, 0xc00000u, 0x000000u,
                                                                 0xf2f2f2u, 0x000000u, 0xc00000u, 0xffffffu};
+    if ((args->role & CLI_PREVIEW_ROLE_INK) != 0u)
+    {
+        return args->role & 0xffffffu;
+    }
     return (args->role < CLI_PREVIEW_ROLE_SLICE) ? s_inks[args->role] : 0x000000u;
 }
 
@@ -945,7 +1000,8 @@ unsigned long long cli_preview_scroll_line_at(const CliPreviewScrollCfg *args)
                             .dst = &after,
                             .bytes = sizeof(after)});
     const CliPreviewBlock next = (at + 1u < s_preview.items.blocks) ? after : here;
-    if (next.top <= here.top)
+    // a float's block can come above the line before it, and then the block's own line holds
+    if ((next.top <= here.top) || (next.line < here.line))
     {
         return here.line;
     }
@@ -963,24 +1019,27 @@ unsigned long long cli_preview_scroll_line_at(const CliPreviewScrollCfg *args)
 
 int cli_preview_scroll_top_of(const CliPreviewScrollCfg *args)
 {
-    const unsigned int at = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
-    if (at == PREVIEW_NONE_AT)
+    const unsigned int rank = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
+    if (rank == PREVIEW_NONE_AT)
     {
         return 0;
     }
+    const unsigned int at = EMBED_CALL(block_of_rank, PreviewCtx, .at = rank);
+    const unsigned int later =
+        (rank + 1u < s_preview.items.blocks) ? EMBED_CALL(block_of_rank, PreviewCtx, .at = rank + 1u) : at;
     CliPreviewBlock here = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
                                                                  .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at),
                                                                  .dst = &here,
                                                                  .bytes = sizeof(here)});
-    CliPreviewBlock after = {0};
+    CliPreviewBlock next = {0};
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_preview.items.cell,
-                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at + 1u),
-                            .dst = &after,
-                            .bytes = sizeof(after)});
-    const CliPreviewBlock next = (at + 1u < s_preview.items.blocks) ? after : here;
-    if (next.line <= here.line)
+                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, later),
+                            .dst = &next,
+                            .bytes = sizeof(next)});
+    // a float's block can come above the line before it, and then the block's own top holds
+    if ((next.line <= here.line) || (next.top <= here.top))
     {
         return here.top;
     }
@@ -1012,7 +1071,9 @@ EMBED_INLINE void block_marked(const PreviewCtx *args)
 
 int cli_preview_mark_line(const CliPreviewMarkCfg *args)
 {
-    const unsigned int block = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
+    const unsigned int rank = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
+    const unsigned int block =
+        (rank == PREVIEW_NONE_AT) ? PREVIEW_NONE_AT : EMBED_CALL(block_of_rank, PreviewCtx, .at = rank);
     if (block == s_preview.marked)
     {
         return 0;

@@ -10,8 +10,8 @@
 // The stamp of the objects is `compiled.stamp` in their folder. It holds the compilers and every word of the compile
 // and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every
 // object of it compiles again. The times of the files cannot tell that the words changed.
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_loops.h"
 #include "tools_internal.h"
 

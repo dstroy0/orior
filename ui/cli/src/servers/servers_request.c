@@ -14,11 +14,11 @@
 #include "../builds/builds.h"
 #include "../code/schema.h"
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

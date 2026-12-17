@@ -6,7 +6,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/view.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 
 // A mark: the type or name it is for, its text, and which of the palette's mark colors it takes, 0 for the
 // quieter text color

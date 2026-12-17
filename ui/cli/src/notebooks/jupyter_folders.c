@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_folders.c: where the call looks for Jupyter's kernels. That is the Pythons that a notebook can run on, and
 // whether each contains ipykernel. Also the folders that Jupyter stores its data in, in the order that it reads them
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../programs/executables.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "jupyter_internal.h"
 
 typedef struct

@@ -5,8 +5,8 @@
 // bare names, and by the strings of an `exports` given to an `SConscript` call. Last, the SConscripts that its
 // `SConscript` calls read, by the strings of their first argument or by their `dirs`. The call joins each to their
 // `name`, `SConscript` where the `SConscript` call gives none
-#include "../command_line/callback_cfg.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/text.h"
 #include "scons_internal.h"
 
 // The hand that the call passes an import to: the function and its context

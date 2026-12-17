@@ -8,8 +8,8 @@
 // CLI_SCRIPTS_MARKED. Only a job of the ring reads and writes it. The editor reads the marks of the lines in view once
 // for each frame
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/sort.h"
 #include "scripts_internal.h"
 

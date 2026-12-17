@@ -11,7 +11,7 @@
 // - Open Disassembly View writes the code of the chosen frame, or of a Python file's line with no session.
 // - Retain Value keeps a variable's value, and Compare with Retained writes it beside the value now.
 // - Break on Value Change, View Binary Data and Values Through the Run act on a variable by its name.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 

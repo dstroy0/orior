@@ -21,7 +21,7 @@
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/state.h"
 #include "embed_dispatch_layout.h"
 
@@ -76,12 +76,14 @@ typedef struct
     unsigned int height;
 } CliPreviewImage;
 
-// the faces that a run uses: the interface's sans, the code face, and the math face of the tree. A run of the math face
-// has its baseline at the foot of its rectangle. Also the flags of an item: bold, italic, struck through, underlined,
-// and marked by the cursor's line. A run with the foot flag also has its baseline at the foot of its rectangle
+// the faces that a run uses: the interface's sans, the code face and the math face of the tree. Then the serif of the
+// LaTeX preview's roman text. A run of the math face has its baseline at the foot of its rectangle. Also the flags of
+// an item: bold, italic, struck through, underlined, and marked by the cursor's line. A run with the foot flag also
+// has its baseline at the foot of its rectangle
 #define CLI_PREVIEW_FACE_SANS 0u
 #define CLI_PREVIEW_FACE_CODE 1u
 #define CLI_PREVIEW_FACE_MATH 2u
+#define CLI_PREVIEW_FACE_SERIF 3u
 #define CLI_PREVIEW_BOLD 1u
 #define CLI_PREVIEW_ITALIC 2u
 #define CLI_PREVIEW_STRIKE 4u
@@ -106,6 +108,9 @@ extern const unsigned short g_cli_preview_advance[95];
 #define CLI_PREVIEW_ROLE_HERE 7u
 #define CLI_PREVIEW_ROLE_NONE 8u
 #define CLI_PREVIEW_ROLE_SLICE 9u
+// A role with this bit holds an ink of its own in its low 24 bits, as 0xRRGGBB. The document chose that ink, and the
+// window and the PDF draw it as it is
+#define CLI_PREVIEW_ROLE_INK 0x1000000u
 
 // what a press answers: nothing, or a file of the tree to open. Also a place in the preview, already scrolled to, or an
 // address opened in the reader's browser. Then a line of the file of the preview, with the cursor already on it. Last,
@@ -142,9 +147,9 @@ typedef struct
     unsigned int link_length;
 } CliPreviewItem;
 
-// One block of the preview, a row after the items in the items cell, in the order of the source. It holds the line it
+// One block of the preview, a row after the items in the items cell, in the order of the tops. It holds the line it
 // starts on, its top in unscaled pixels, and its block item's row. Also how deep in other blocks it is, and whether it
-// is a heading
+// is a heading. Its items come after its block item, before the next block's
 typedef struct
 {
     unsigned int line;
@@ -161,7 +166,11 @@ typedef struct
 //
 // A text set on pages also gives the width and the height of a page, and the gap above each page. It gives how many
 // pages it fills. Each is in its items' unit. Its pages stand in one column, each a gap below the last. A text with no
-// pages has 0 pages, and its items' unit is the unscaled pixel
+// pages has 0 pages, and its items' unit is the unscaled pixel.
+//
+// Last, where the blocks' numbers start in the items' cell, one word for each block, in the order of their lines. A
+// float or a footnote sets a block away from the order of the source. The number at `at_` starts
+// CLI_PREVIEW_ORDER_AT(items_, at_) bytes into the items' cell
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -175,9 +184,11 @@ typedef struct
     int page_height;
     int page_gap;
     unsigned int pages;
+    unsigned long long order_at;
 } CliPreviewItems;
 #define CLI_PREVIEW_ITEM_AT(at_) ((unsigned long long)(at_) * sizeof(CliPreviewItem))
 #define CLI_PREVIEW_BLOCK_AT(items_, at_) ((items_)->block_at + ((unsigned long long)(at_) * sizeof(CliPreviewBlock)))
+#define CLI_PREVIEW_ORDER_AT(items_, at_) ((items_)->order_at + ((unsigned long long)(at_) * sizeof(unsigned int)))
 
 // the max bytes of a run's text the item row passes out beside the row, the run's `length` cut to them
 #define CLI_PREVIEW_ROW_TEXT 4096u
@@ -212,7 +223,8 @@ int cli_preview_show(const CliPreviewCfg *args);
 // the step at `now_ms` for the view under `key`, shown in a rectangle `width_px` by `height_px` frame pixels at
 // `scale`. The view stays bound. The call arranges the text again where it changed since the last look, and a look is
 // due or the width moved. The top follows the view's where the editor moved it, and the block of the cursor's line gets
-// the mark. 1 where the preview draws anew
+// the mark. A LaTeX text reads the files of its \input and \include from its file's folder under `root`, the open
+// tree's top, and reads none where `root` is NULL. 1 where the preview draws anew
 int cli_preview_step(const CliPreviewCfg *args);
 // when the next look is due, 0 for none
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);
@@ -221,6 +233,7 @@ struct CliPreviewCfg
     const CliStateEntries *entries;
     const char *key;
     const char *path;
+    const char *root;
     unsigned int mode;
     const char *mode_word;
     unsigned int share;
@@ -274,8 +287,8 @@ void cli_preview_item_pages(const CliPreviewItemCfg *args);
 // it
 unsigned int cli_preview_item_ink(const CliPreviewItemCfg *args);
 
-// The pages of the items: the unscaled pixels of the rectangle that an item's unit takes as `zoom` over `unit`, and the
-// pad left of the pages. Then how many pages, and a page's width, its height and the gap above it, in the items' unit
+// The pages of the items. An item's unit takes `zoom` over `unit` of the rectangle's unscaled pixels. Then the pad left
+// of the pages. Then how many pages, and a page's width, its height and the gap above it, in the items' unit
 typedef struct
 {
     int zoom;

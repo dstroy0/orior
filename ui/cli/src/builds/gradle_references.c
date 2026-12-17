@@ -3,8 +3,8 @@
 // gradle_references.c: each name that a catalog's accessor leads in a Gradle script, read and checked against the
 // catalog's aliases. The chain of words after the accessor, less the call it ends in, names an alias of the section
 // that its first word names. A chain that names none is a finding, with the aliases near it as its fixes
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "gradle_internal.h"
 #include "version_catalog_internal.h"
 

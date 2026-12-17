@@ -9,7 +9,7 @@
 // test_scons.c: SCons scripts are read and the names they import checked, and SCons's names complete
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/builds/scons_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_top[] = "env = Environment(CPPPATH=['include'])\nExport('env')\nSConscript('src/SConscript')\n"

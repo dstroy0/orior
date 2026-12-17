@@ -3,11 +3,11 @@
 // watch.c: the changes that the system reports, or that a reading of the tree finds, gathered in batches. Each batch
 // goes to whoever takes it, less the changes that the watching's patterns hide
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/patterns.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "files_internal.h"
 #include "watch_internal.h"
 

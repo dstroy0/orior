@@ -6,7 +6,7 @@
 //
 // Each case writes a folder's setup.cfg, Pipfile and requirements.txt, and reads the names they require. The pool's
 // temporary cells are a stand-in that refuses the one a case names
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/toolchains/envs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

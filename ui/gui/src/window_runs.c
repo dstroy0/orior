@@ -3,7 +3,7 @@
 // window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
 // the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
 // jobs.
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
 
@@ -993,8 +993,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
 }
 
 // Attach to Process: with no words, a menu of the machine's processes at the editor's top, a row each, which attaches
-// to its process. With a number, a session of `language` attaches to that process, Python where the words name no
-// language and the process's program is Python, else C. 1, or 0 where the session did not start
+// to its process. With a number, a session of `language` attaches to that process. The language is Python where the
+// words name none and the process's program is Python, else C. 1, or 0 where the session did not start
 EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1487,8 +1487,18 @@ int window_export_run(const GuiWindowCtx *args)
     }
     else
     {
-        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .title = path,
-                             .err_msg = &err_msg);
+        // the files that the text reads come from the folder of its file, which is the folder of its PDF
+        char folder[CLI_PATH_MAX_LEN];
+        const char *const last = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = sizeof(whole), .byte = '/'});
+        const size_t folder_length = (last != NULL) ? (size_t)(last - whole) : 0u;
+        memor.cpy(&(MemoriaCfg){.dst = folder, .src = whole, .bytes = folder_length});
+        folder[folder_length] = '\0';
+        // the rules of LaTeX come from the language plugin of the text's file
+        char plugin[CLI_NAME_MAX_LEN];
+        const int named = EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                                     .id_out = plugin);
+        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .folder = folder,
+                             .plugin = named ? plugin : NULL, .title = path, .err_msg = &err_msg);
     }
     (void)mmgr_line_finish(&err_msg);
     cli_notice_post(&(CliNoticesCfg){.text = written ? whole : why, .failed = !written});
@@ -1799,8 +1809,8 @@ int window_folder_window_open(const GuiWindowCtx *args)
     return 1;
 }
 
-// This program started again on the far tree that the first word names as `user@host:folder`,
-// `docker:container:folder` or `wsl:distribution:folder`, a window of its own in the remote mode. 1, or 0 with a notice
+// This program started again on the far tree that the first word names, in a window of its own in the remote mode. The
+// word is `user@host:folder`, `docker:container:folder` or `wsl:distribution:folder`. 1, or 0 with a notice
 int window_remote_window_open(const GuiWindowCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -1969,8 +1979,8 @@ static void window_clone_run(void *context)
     window_end_pushed(clone);
 }
 
-// The repository at the address `name` cloned into its own folder under the repositories' folder of orior, and then
-// opened in a window of its own. A clone made before opens as it is. The clone runs on a thread of its own, and
+// The repository at the address `name` cloned into its own folder under the repositories' folder of orior. Then it
+// opens in a window of its own. A clone made before opens as it is. The clone runs on a thread of its own, and
 // window_runs_ended_step opens it. 1, or 0 with a notice
 int window_clone_open(const GuiWindowCtx *args)
 {

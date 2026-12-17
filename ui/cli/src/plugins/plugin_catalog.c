@@ -16,15 +16,15 @@
 // the network is what its own plugin.json declares (plugins.h), and the window restricts it to that. The call reads
 // nothing from a catalog and installs nothing but when the reader requests it. A plugin gets an update only by a new
 // install
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "plugin_catalog_internal.h"
 
 #include "../machine/net.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../requests/requests.h"
 #include "plugins.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // an entry's fields that are texts, and those that are lists of texts, in the order serde writes them
 static const char *const s_texts[6] = {"id", "name", "version", "about", "package", "sha256"};

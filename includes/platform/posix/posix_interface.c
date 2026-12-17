@@ -4,8 +4,12 @@
 // system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
 // a queue for the frame that names it
 #include "../../../ui/cli/src/comms/interface_internal.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
 #include "platform_posix.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

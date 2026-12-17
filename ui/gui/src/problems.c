@@ -6,8 +6,8 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/view.h"
-#include "../../cli/src/messages/messages.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/text.h"
 
 typedef struct
 {

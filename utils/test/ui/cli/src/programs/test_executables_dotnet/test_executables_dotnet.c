@@ -3,11 +3,11 @@
 // test_executables_dotnet.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/programs/executables_dotnet.c
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/executables_internal.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

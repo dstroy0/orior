@@ -14,7 +14,7 @@
 // the analysis within `python`, and other servers for `python.analysis` alone. A setting that the analysis leaves out
 // counts as off, and the call gives the ones on by default
 #include "../code/python_paths.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 

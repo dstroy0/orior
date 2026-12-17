@@ -4,8 +4,8 @@
 // that the database writes. Also its statements, and the statement that a place is in
 #include "sql.h"
 #include "../code/symbols_internal.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 
 unsigned int cli_sql_dialect(const CliSqlCfg *args)
 {

@@ -6,7 +6,7 @@
 // A line comment's paragraph takes the lines that start with the cursor line's indent and mark and contain text after
 // it. A line of a longer mark is not among them. A docstring's paragraph takes the lines of its quotes that are not
 // blank. Plain text's paragraph takes the lines that are not blank
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "fill_internal.h"
 
 int cli_fill_line_at(const CliFillTextSizeCtx *args)

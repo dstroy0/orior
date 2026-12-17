@@ -3,7 +3,7 @@
 // comms_grants.c: what a grant names: whether it grants a channel, and whether one grant lies within another
 #include "comms_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 int cli_comms_grants(const CliCommsGrantCfg *args)
 {

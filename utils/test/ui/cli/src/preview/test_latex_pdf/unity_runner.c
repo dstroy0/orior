@@ -9,6 +9,8 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated(void);
 extern void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void);
+extern void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void);
+extern void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void);
 
 
 /*=======Mock Management=====*/
@@ -82,6 +84,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_longer_than_a_page_goes_out_on_as_many_pages");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -90,6 +96,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/preview/test_latex_pdf/test_latex_pdf.c");
   run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 56);
   run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 83);
+  run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 109);
+  run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 138);
 
   return UNITY_END();
 }

@@ -15,11 +15,11 @@
 #include "job_ring.h"
 
 #include "../machine/state.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "commands.h"
 #include "memoria_anularis/memoria_anularis.h"
 #include "notices_internal.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "rings.h"
 
 // the key of orior's folder the types put away are under, a line each

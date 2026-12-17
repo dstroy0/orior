@@ -11,8 +11,8 @@
 #include "job_runs_internal.h"
 
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // A choice that the pane shows by a label from the message catalog. The value is what the job stores and the command
 // line takes, and the label is the catalog ID of its text

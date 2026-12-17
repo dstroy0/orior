@@ -5,13 +5,13 @@
 // Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.
 // Last, an import undone
 #include "../machine/settings_sync.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../tests/test_runs.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "at_terminal.h"
-#include "callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_types.h"
 
 // Lines that a run prints, kept in a buffer through the run: the line grown to them, and how many the buffer holds

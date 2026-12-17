@@ -4,9 +4,9 @@
 // The reader also confirms it where it writes on a connection that matters and confirms. Then it starts on the query
 // link, with its first page of rows buffered and written. Also what it did, what the server noted, the transaction's
 // state, and the session's zone. Last, the object that it shapes, and how long it took
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "db_internal.h"
 #include "sql.h"
 

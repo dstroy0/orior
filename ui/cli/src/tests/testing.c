@@ -4,9 +4,9 @@
 // gives pytest, read as pytest reads them. A setting's values split at spaces and commas, with a TOML list's brackets
 // and quotes taken off. A setting carries on to the lines indented under it. Last, a name matched to a rule
 #include "testing.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 void cli_test_write(const CliTestingCfg *args)
 {

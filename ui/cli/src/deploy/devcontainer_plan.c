@@ -3,10 +3,10 @@
 // devcontainer_plan.c: a description's JSON read: its strings, members and lists, and its variables read in. Also the
 // plan's texts that the call stores it in
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "devcontainer_internal.h"
 
 // the max bytes a description contains and the max tokens it reads into

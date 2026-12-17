@@ -10,7 +10,7 @@
 #include "job_runs_internal.h"
 
 #include "../command_line/command_line_internal.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

@@ -8,7 +8,7 @@
 //
 // test_query_jobs.c: every command of the query is a job of the protocol group, a job's command line is its values, and
 // the toolchains find the C compiler where one is installed
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog.h"
 #include "ui/cli/src/runs/protocol.h"
 #include "ui/cli/src/runs/runner.h"

@@ -5,8 +5,8 @@
 // seeks, or marks the lines of a run, and counts them all
 #include "document_changes.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 
 // A reader of one pass. It holds the line it looks for and whether it looks for a line, and the place it looks for.
 // Then the change found and its place, how many changes passed, the last change passed, and the run of lines marked

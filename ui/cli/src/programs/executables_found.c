@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_found.c: the programs found put in order, and their cells given back
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "executables_internal.h"
 
 void cli_executables_order(const CliExecutablesFoundCtx *args)

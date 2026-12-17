@@ -7,7 +7,7 @@
 //
 // Here too are the stores' cells, the status line's, and the shown view
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 

@@ -4,9 +4,9 @@
 #include "unity.h"
 #include "includes/platform/posix/posix_kernel.h"
 #include "includes/platform/platform.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

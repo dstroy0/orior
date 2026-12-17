@@ -3,11 +3,11 @@
 // requests_history.c: each request's last answers, stored in orior's own folder under requests/. The SHA-256 of the
 // file's path names a folder for the file, and the SHA-256 of its key names a file for the request. The last answer
 // goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "requests_internal.h"
 
 // the max that one stored answer takes, written. Also the bytes that the code buffers the answers in before it adds

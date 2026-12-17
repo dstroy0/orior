@@ -4,9 +4,9 @@
 // greatest of the tree's ids. Thus no two comments of a tree share one, across runs too. The texts of the
 // comments lie in one table, each with its end. A delete builds the table again from the comments that stay
 #include "review_comments.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the key of the tree's comments in orior's folder, the tree's folder after it
 #define COMMENTS_KEY "review:"

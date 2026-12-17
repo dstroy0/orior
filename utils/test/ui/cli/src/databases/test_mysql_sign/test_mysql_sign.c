@@ -8,10 +8,10 @@
 // answers to a scramble are the tree's own. The address's reach, the socket, its wait and the seal by the server's RSA
 // key are the case's too
 #include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "ui/cli/src/machine/net.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

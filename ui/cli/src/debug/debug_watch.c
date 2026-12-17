@@ -3,8 +3,8 @@
 // debug_watch.c: a stop where the bytes of a name change, as the adapter takes data breakpoints. The call sets each
 // again whole with each one added. Where lldb-dap ends at the report of the stop of one, as on Windows, it goes through
 // lldb's own watchpoints
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 #include "embed_types.h"

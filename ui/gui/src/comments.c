@@ -9,7 +9,7 @@
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "explorer.h"
 
 // A row of the pane: a file's, which names its first comment, or a comment's

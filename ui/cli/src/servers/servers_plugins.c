@@ -12,10 +12,10 @@
 // The store keeps its diagnostics as a checker's findings under the plugin's id. What else it sends goes to the window
 // as the event `plugin-server`, `{plugin, method, params, request}`. Here `request` is the id of a request that waits
 // until the plugin answers it, null for a notification.
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../machine/overseer.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"

@@ -11,8 +11,8 @@
 // that no catalog has falls back to its language, then to English
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

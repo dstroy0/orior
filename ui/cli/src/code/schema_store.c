@@ -5,11 +5,11 @@
 // takes its comments out in a cell of its size. It reads it in a cell of the tokens that it contains, into one tree.
 // The call cannot read a document larger than CLI_SCHEMA_DOCUMENT_TEXT, or of more tokens than CLI_SCHEMA_TOKENS. Nor
 // can it read one whose values the tree cannot represent
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
 #include "schema_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max bytes of a schema that the call reads, and the max tokens that it reads it in

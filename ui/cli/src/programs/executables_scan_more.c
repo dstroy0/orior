@@ -3,7 +3,7 @@
 // executables_scan_more.c: a Go file's package, a .NET project's program, and the string that a call's keyword takes.
 // Also a build.zig's executables, the program that a PyInstaller spec freezes, and a package.json's bins
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "executables_internal.h"

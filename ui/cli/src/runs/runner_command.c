@@ -3,10 +3,10 @@
 // runner_command.c: a step's arguments made from the given values, and its program found. Also its environment set, and
 // the line that the window shows for it, each setting before it as a shell writes it
 #include "../code/git.h"
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../programs/executables.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "runner.h"
 

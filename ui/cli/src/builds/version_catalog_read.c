@@ -6,8 +6,8 @@
 //
 // The call passes over a line whose entry it could not read, and reads the line after it as its own. It does not store
 // parts of the catalog past what its storage holds, and marks the catalog full.
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "version_catalog_internal.h"
 
 // A reader of a catalog: its text and the byte it is at

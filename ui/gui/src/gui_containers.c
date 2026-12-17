@@ -6,7 +6,7 @@
 #include "containers.h"
 
 #include "../../cli/src/deploy/containers_pane.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 typedef struct
 {

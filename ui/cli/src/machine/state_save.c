@@ -3,9 +3,9 @@
 // state_save.c: the window's changes stored in orior's own folder. That is each setting and each piece of state under
 // its key in its file, and each theme in a file of its own. Also each change not saved, in a file named by its key's
 // hash. The code writes each file beside itself and moves it over, which leaves it whole where the write fails
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "state_internal.h"
 
 // the files stored, one save at a time. Each tree and text that a save reads and writes is a cell of its own, sized to

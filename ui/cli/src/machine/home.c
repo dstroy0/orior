@@ -5,8 +5,8 @@
 // `menus.json`, the reader's menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows
 // and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
 #include "../command_line/cli_internal.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // what menus.json contains when impero makes it: a note on what each part is for, and nothing arranged
 #define CLI_MENUS                                                                                                      \

@@ -7,7 +7,7 @@
 #include "macro.h"
 #include "../command_line/commands.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "sessions.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in

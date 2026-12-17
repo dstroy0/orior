@@ -3,9 +3,9 @@
 // symbols_leaves.c: a text's leaves saved for a walk over them, in a cell at their max. That is each leaf's line, its
 // bytes in the text, and its kind, which the call reads off its token's name's segments alone. The call reads no
 // language here but by its plugin's grammar
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "symbols_internal.h"

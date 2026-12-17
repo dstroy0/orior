@@ -10,7 +10,7 @@
 // with the line that it started with. Launch arguments read the program and the folder, and a frame counts its line
 // from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
 // debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
@@ -18,7 +18,7 @@
 #include "ui/cli/src/runs/run_file.h"
 #include "ui/cli/src/runs/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"

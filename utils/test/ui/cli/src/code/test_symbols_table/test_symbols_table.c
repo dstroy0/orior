@@ -13,7 +13,7 @@
 // definition, completions, hints, spans, bracket pair and call hierarchy are read
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_tree.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the tree the cases over a walked tree read: a header, a definition and a file that calls it, walked once for the

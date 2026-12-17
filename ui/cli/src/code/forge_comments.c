@@ -11,10 +11,10 @@
 #include "forge_comments.h"
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift
 #define FORGE_COMMENTS_WAIT_MS 30000ULL

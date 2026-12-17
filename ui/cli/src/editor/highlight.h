@@ -31,7 +31,7 @@
 // statement's indent and `|`, each state of `states` followed by `:` and its indent
 #ifndef HIGHLIGHT_H
 #define HIGHLIGHT_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 

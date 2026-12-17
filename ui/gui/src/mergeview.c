@@ -8,7 +8,7 @@
 #include "../../../includes/glass/glass.h"
 #include "../../cli/src/code/merge_view.h"
 #include "../../cli/src/command_line/command_line.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 typedef struct
 {

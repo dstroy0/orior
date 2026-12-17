@@ -26,7 +26,7 @@
 // debug_lldb.c, debug_processes.c, debug_bytecode.c)
 #ifndef DEBUG_H
 #define DEBUG_H
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "dap.h"
 #include "embed_dispatch_layout.h"

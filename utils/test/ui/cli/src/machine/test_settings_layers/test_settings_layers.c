@@ -9,7 +9,7 @@
 // stand-in, which can refuse the cell or give one that cannot grow past a few bytes
 #include "ui/cli/src/machine/settings.h"
 #include "ui/cli/src/machine/settings_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

@@ -4,8 +4,8 @@
 // a movable cell, taken as the first place in it fills and given back as its last place empties. The chunks' tokens are
 // a static table. The call finds each branch by its path through a static order of the branches, sorted by the hash of
 // the path. A run of the newest goes beside it. Each knows its closest parent
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_tree.h"
 
 // every file a table can name, and the one taken while the cell it replaces still is

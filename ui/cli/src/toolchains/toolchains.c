@@ -3,10 +3,10 @@
 // toolchains.c: the manifest read, orior's own and the reader's, a tool's program found in a folder, and the folders a
 // pattern of toolchains.json names
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "toolchains_internal.h"

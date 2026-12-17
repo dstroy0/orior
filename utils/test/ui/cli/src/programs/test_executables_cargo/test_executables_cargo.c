@@ -5,7 +5,7 @@
 // ui/cli/src/programs/executables_cargo.c
 //
 // Cargo's named and found binaries, and none where autobins is off or the manifest is a workspace
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog.h"
 #include "ui/cli/src/programs/executables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

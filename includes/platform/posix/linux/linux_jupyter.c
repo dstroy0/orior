@@ -3,6 +3,7 @@
 // linux_jupyter.c: the reader's Jupyter data on Linux, under XDG's data folder, or under ~/.local/share where XDG
 // names none
 #include "../../../../ui/cli/src/notebooks/jupyter_internal.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__linux__)
 

@@ -6,7 +6,7 @@
 //
 // The request to the kernel is a stand-in, which records what it sends and gives the reply that a case names. So are
 // the kernel's display name and the text of its spec. Thus the suite starts no kernel
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/notebooks/jupyter.h"
 #include "ui/cli/src/notebooks/jupyter_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

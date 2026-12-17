@@ -3,8 +3,11 @@
 // windows_system.c: what the command line asks of Windows itself. Its randomness and its folder for temporary files.
 // An event that a started process inherits, by which the call interrupts ipykernel. The time that the machine started,
 // and the log in of the user
-#include "../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

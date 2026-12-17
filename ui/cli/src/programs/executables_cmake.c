@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_cmake.c: the file that a CMake build made, as the reply of CMake's file API names it. Also the file that
 // a Meson build made, as `meson introspect` names it. The call walks each reply by key off its bytes
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/reply.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "executables_internal.h"
 
 // The reply's index files: the last of them by name

@@ -12,8 +12,8 @@
 // The run reads a name from its latest run that holds it, else from the disk. The run writes a file it reads under its
 // path, and keeps the file as a leaf. The run refuses a path longer than a record holds. The end of a run gives back
 // the cells of its leaves.
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/messages/messages.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

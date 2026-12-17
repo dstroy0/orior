@@ -8,10 +8,10 @@
 // folder under a key of the tree's own.
 #include "view.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "files.h"
 
 // the key in orior's folder that holds the session, with the tree's folder after it

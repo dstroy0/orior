@@ -6,9 +6,9 @@
 #define CLI_DOCUMENT_BRANCH_INTERNAL_H
 #include "../code/symbols.h"
 #include "../code/symbols_internal.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "document_internal.h"
 #include "highlight.h"
 #include "pages.h"

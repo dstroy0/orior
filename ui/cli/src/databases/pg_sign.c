@@ -3,13 +3,13 @@
 // pg_sign.c: a PostgreSQL connection's startup and sign-in. That is the startup message, then a password as the server
 // requires. That goes by SCRAM-SHA-256 as RFC 5802 and 7677 set it out, by md5, or in the clear, until the server
 // reports that it is ready
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
 #include "pg_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

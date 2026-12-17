@@ -8,6 +8,8 @@
 // This file holds the connection, its packets and its setup. The file x11_wire_requests.c holds the requests.
 #if defined(__linux__)
 #include "x11_wire_internal.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 static X11Wire s_wires[X11_WIRES];
 

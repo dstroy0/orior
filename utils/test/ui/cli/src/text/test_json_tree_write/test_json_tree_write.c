@@ -7,7 +7,7 @@
 // Its cases come from the first suites test_json_tree and test_lossy.
 //
 // test_json_tree.c: the size a tree reports for its written form holds everything the tree writes on one line
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `text` parsed and written into a buffer of the size the tree reports: the output is `text` again, whole

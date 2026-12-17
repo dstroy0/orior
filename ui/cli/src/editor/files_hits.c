@@ -3,10 +3,10 @@
 // files_hits.c: the lines of one file that contain a search's query. Also the first place on each line where it is, at
 // max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/json_tree.h"
 #include "../text/sift.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "files_internal.h"
 
 // A line's characters as the call steps over them: the byte, the character's place, and the character before, read in

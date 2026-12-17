@@ -14,7 +14,7 @@
 #include "ui/cli/src/machine/report.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/machine/tessera_service.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/runs/protocol.h"
@@ -553,13 +553,13 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define cli_command_line_root_internal (*(s_tree_own ? &cli_command_line_root_internal : &s_test_root))
 #define cli_command_line_catalog_among_internal                                                                        \
     (*(s_tree_own ? &cli_command_line_catalog_among_internal : &s_test_among))
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line_console.c"
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #undef g_platform_guard
 #undef cli_command_line_internal
 #undef cli_command_line_text_size_internal

@@ -9,12 +9,15 @@
 import sys
 
 import fraktur
+import glyph_info
 import greek
 import letters
 import metrics
+import opentype_math
 import script
 import symbols
 import ttf
+import variants
 from pen import Drawing, Nib, Style
 
 # the nib of the upright text: its width along a stem and along a hairline
@@ -84,7 +87,9 @@ def fitted(advance, skeleton, form_kind, nib, style):
 def drawn(name, codes, advance, skeleton, form_kind, nib, style):
     """The glyph of a skeleton in a form and a style, fit across its advance."""
     style = fitted(advance, skeleton, form_kind, nib, style)
-    return ttf.Glyph(name, codes, advance, contours_of(skeleton, form_kind, nib, style))
+    glyph = ttf.Glyph(name, codes, advance, contours_of(skeleton, form_kind, nib, style))
+    glyph.lean = style.lean
+    return glyph
 
 
 def alphabet(name, latin, digit, form_kind, nib, style_of, source=letters):
@@ -121,6 +126,65 @@ def mono_style(advance):
     """The style that fits a skeleton of `advance` into a monospace cell, centered, narrowed where it is wide."""
     scale = min(1.0, 0.86 * MONO / advance)
     return Style(scale=scale, shift=0.5 * (MONO - scale * advance), even=True)
+
+
+def math_info(glyphs):
+    """The MATH table of `glyphs` and the rows of its C tables. A glyph that leans, and an integral, has an italic
+    correction. A glyph that leans has kerns. A size past a symbol's own and each piece are extended shapes. A size
+    that grows up measures its ink's height, and one that grows across its advance. A piece measures likewise, and its
+    connectors are at most its length."""
+    index = {code: at for at, glyph in enumerate(glyphs) for code in glyph.codes}
+    by_code = {code: glyph for glyph in glyphs for code in glyph.codes}
+    integrals = {code for row in variants.VERTICAL if row[0] in INTEGRALS for code in row[1]}
+    extended = set()
+    for rows in (variants.VERTICAL, variants.HORIZONTAL):
+        for _, sizes, pieces in rows:
+            extended.update(sizes[1:])
+            extended.update(piece[0] for piece in pieces)
+    italics = {}
+    accents = {}
+    kerns = {}
+    kern_rows = []
+    rows = []
+    for glyph in glyphs:
+        for code in glyph.codes:
+            slanted = glyph.lean > 0.0 or code in integrals
+            ic = glyph_info.italic(glyph, slanted)
+            accent = glyph_info.accent(glyph)
+            _, foot, _, top = glyph.box()
+            rows.append((code, glyph.advance, top, foot, ic, accent, 1 if code in extended else 0))
+            if ic != 0:
+                italics[index[code]] = ic
+            if glyph.contours and (glyph.lean > 0.0 or abs(accent - glyph.advance // 2) > 2):
+                accents[index[code]] = accent
+            if glyph.contours and glyph.lean > 0.0:
+                corners = glyph_info.kerns(glyph, ic)
+                kerns[index[code]] = corners
+                kern_rows.append((code, corners))
+
+    def length(code, vertical):
+        _, foot, _, top = by_code[code].box()
+        return top - foot if vertical else by_code[code].advance
+
+    constructions = []
+    tables = ({}, {})
+    for vertical, source in ((1, variants.VERTICAL), (0, variants.HORIZONTAL)):
+        for code, sizes, pieces in source:
+            size_rows = [(size, length(size, vertical)) for size in sizes]
+            piece_rows = []
+            for piece, start, end, extender in pieces:
+                full = length(piece, vertical)
+                piece_rows.append((piece, min(start, full), min(end, full), full, extender))
+            constructions.append((code, vertical, size_rows, piece_rows))
+            tables[vertical][index[code]] = ([(index[size], measure) for size, measure in size_rows],
+                                             [(index[piece], start, end, full, extender)
+                                              for piece, start, end, full, extender in piece_rows])
+    table = opentype_math.table(italics, accents, [index[code] for code in extended], kerns, tables[1], tables[0])
+    return {"table": table, "rows": rows, "kerns": kern_rows, "constructions": constructions}
+
+
+# the integrals, whose scripts stand apart by their italic correction
+INTEGRALS = (0x222B, 0x222E)
 
 
 def main():
@@ -176,13 +240,19 @@ def main():
         drawing = Drawing(upright)
         draw(drawing)
         glyphs.append(ttf.Glyph("symbol-%04X" % code, [code], advance, drawing.contours))
-    ttf.written(out, glyphs, "Orior Math", "Regular", 900, 250, letters.X, letters.CAP)
+    # the sizes and the pieces of the symbols that grow
+    for code, advance, draw in variants.GLYPHS:
+        drawing = Drawing(variants.STYLES.get(code, upright))
+        draw(drawing)
+        glyphs.append(ttf.Glyph("variant-%04X" % code, [code], advance, drawing.contours))
+    info = math_info(glyphs)
+    ttf.written(out, glyphs, "Orior Math", "Regular", 900, 250, letters.X, letters.CAP, {b"MATH": info["table"]})
     print("%s: %d glyphs" % (out, len(glyphs)))
     if len(sys.argv) > 2:
         folder = sys.argv[2]
-        metrics.written(folder + "/latex_metrics.h", folder + "/latex_metrics.c", glyphs, 1000, letters.X,
-                        symbols.AXIS, symbols.RULE.thick)
-        print("%s: the measures of the glyphs" % folder)
+        metrics.written(folder + "/latex_metrics.h", folder + "/latex_metrics.c", info["rows"], letters.X,
+                        opentype_math.CONSTANTS, variants.MIN_CONNECTOR_OVERLAP, info["kerns"], info["constructions"])
+        print("%s: the measures of the glyphs and the MATH table" % folder)
 
 
 main()

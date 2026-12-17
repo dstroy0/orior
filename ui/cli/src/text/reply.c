@@ -3,8 +3,8 @@
 // reply.c: a JSON reply read off its bytes in one pass with no tree made, as reply.h describes
 #include "reply.h"
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
-#include "../command_line/pool.h"
-#include "text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 
 int cli_reply_read(const CliReplyPathCfg *args)
 {

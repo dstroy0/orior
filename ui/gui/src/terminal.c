@@ -9,7 +9,7 @@
 #include "../../../includes/glass/glass.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 typedef struct

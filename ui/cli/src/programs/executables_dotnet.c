@@ -4,10 +4,10 @@
 // program that needs a .NET runtime that a program opened on its own does not find. Also the modules that a PyInstaller
 // build warns that it did not find, which the tree's own code imports. Each goes with the hidden import that takes it
 // in
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "executables_internal.h"
 
 // the max places where the call looks for the .NET runtime, and the max numbers of a version read

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_axioms.c: the last check's messages, read. That is the mathematics that it found wrong, and each axiom that
 // a theorem rests on past the trusted ones. The call finds each by the theorem's declaration in the code
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "validate_internal.h"
 
 // A theorem's declaration found in the code: its axiom answer, and its line and column. The declarations are a cell

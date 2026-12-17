@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_watch.c: the changes of the tree as Windows reports them through ReadDirectoryChangesW over the whole tree. A
 // thread of the watch waits on the answer of the system and on its stop together
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../system_calls/system_calls.h"
 #include "../../../ui/cli/src/command_line/job_ring.h"
-#include "../../../ui/cli/src/text/text.h"
+#include "../../text/text.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../pool/pool.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

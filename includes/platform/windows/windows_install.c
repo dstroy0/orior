@@ -4,7 +4,8 @@
 // name reaches the PATH as a .cmd shim in the install folder's bin. The folder of the running program goes after the
 // program ends
 #include "../../../ui/cli/src/machine/install_internal.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 

@@ -3,12 +3,12 @@
 // db_export.c: the buffered rows, and then the rest that the run gives, written to a file as CSV, TSV or JSON lines.
 // The code reads the run on to its end and does not run it again. It reports how many it wrote after each 4096 that it
 // reads on
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../servers/lsp.h"
 #include "db_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // The write of an export: its connection, its file and format, and the bytes not yet written to it. Also whether a
 // write failed, and how many rows it wrote. Then the columns in the order that a JSON line names them, each once, and a

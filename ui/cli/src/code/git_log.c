@@ -13,13 +13,13 @@
 // of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
 // by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "embed_types.h"
 #include "git.h"
 
 #include "../command_line/commands.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "../text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"

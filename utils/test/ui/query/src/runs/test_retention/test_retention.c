@@ -11,9 +11,9 @@
 // folders with runs skip git's and the restored, and the median rate names the runs under half of it
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/query_internal.h"
 #include "ui/query/src/runs/retention_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

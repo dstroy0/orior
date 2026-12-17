@@ -5,13 +5,13 @@
 // its server's, less its reports of an attribute that a class's family sets and of a name that a build tool gives it.
 // Then come each checker's, the checkers in the order of their ids
 #include "../builds/builds.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
 #include "servers_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max files whose diagnostics the code stores, and the max bytes that a report writes for each stored byte of it.

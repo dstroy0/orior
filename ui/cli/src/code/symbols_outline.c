@@ -7,10 +7,10 @@
 #include "../command_line/job_ring.h"
 #include "symbols.h"
 
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "../editor/document_internal.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 #include "../../../../includes/reddo2d/tree.h"
 

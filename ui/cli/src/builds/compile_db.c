@@ -3,9 +3,9 @@
 // compile_db.c: what a look for the tree's compilation database reads with. That is a file and when it changed, and the
 // folders and files of a name below a build. Also a CMake reply's newest index, a command line's words, and a JSON file
 // read
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
 
 // the max folders a search below a build tracks to look in

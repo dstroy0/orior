@@ -7,7 +7,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/editor/definitions.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 
 // the Write button's command and its words, and what the field reads while the search is empty
 #define DEFINITIONS_WRITE_COMMAND "write"

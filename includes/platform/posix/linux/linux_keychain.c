@@ -3,6 +3,9 @@
 // linux_keychain.c: the keychain on Linux, the Secret Service through `secret-tool`, which reads the secret from its
 // input (../posix_systems.h)
 #include "../posix_systems.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__linux__)
 

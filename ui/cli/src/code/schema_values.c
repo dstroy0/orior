@@ -9,7 +9,7 @@
 #include "embed_types.h"
 #include "schema_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max characters of a string that the call matches a pattern against, and the max bytes of a pattern. Also the

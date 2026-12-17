@@ -21,7 +21,7 @@
 // has the size of the changes that the diff counts. The watch marks the changes stale from its thread, and the step
 // reads them again.
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "git.h"
 
 #include "../command_line/commands.h"

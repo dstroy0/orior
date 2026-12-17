@@ -23,7 +23,7 @@
 // A host past its memory ends, and the next ask starts it again. An ask past its seconds ends the host, and the next
 // ask starts it again. A quiet stops the host. Each ask adds to the time of its plugin, and the read of the times gives
 // the slowest plugin first
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/programs/executables.h"

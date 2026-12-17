@@ -9,11 +9,13 @@
 // that the loop waits on beside the display's connection. The scale comes from the screen's size in millimeters, and
 // the screen is the only area. The records of the windows that are at once, and the words that carry their icon to the
 // system, are this file's own
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../messages/messages.h"
 #include "../../../window/system.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../system_calls/system_calls.h"
 #include "../../../../ui/gui/src/xsettings.h"
 #include "../posix_kernel.h"
 #include "linux_pad.h"

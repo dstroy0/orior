@@ -7,7 +7,7 @@
 #include "profile_pane.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
 

@@ -7,10 +7,10 @@
 // A gone file loses its diagnostics, and the checkers read each changed file again. The check then checks the changed
 // files again. With them go the files of the tree whose includes or imports name one of them as a word. Each such file
 // is of the same toolchain.
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "servers_internal.h"
 
 // the toolchain of a file no server of the round serves

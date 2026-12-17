@@ -7,12 +7,12 @@
 // The menus, their rows and the catalog of jobs are stand-ins of the case. So are the tree that a name finds and a
 // job's show. The lines the command puts out land in the case's record, each after `|out:` or `|err:`. The pool's
 // temporary cells are a stand-in that refuses the one a case names
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/catalog.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/command_line/command_line_internal.h"
 #include "ui/cli/src/command_line/commands.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

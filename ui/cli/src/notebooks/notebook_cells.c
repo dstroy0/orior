@@ -5,9 +5,9 @@
 // writes them back. On the thread of the kernel, the receiver copies each message of the kernel into the ring of the
 // model. On the thread of the view, the step applies each message to the cell whose run it answers
 #include "../command_line/command_line.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "notebook_cells_internal.h"

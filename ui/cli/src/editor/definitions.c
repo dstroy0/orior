@@ -7,10 +7,10 @@
 // The search's text is in a movable cell of its own, taken once at its max (typed.h).
 #include "definitions.h"
 
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "bridge.h"

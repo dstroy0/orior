@@ -3,9 +3,9 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/file_defs/qry/writer/qry_writer_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/runs/retention_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

@@ -6,8 +6,8 @@
 // sysctlbyname is the system's own, outside POSIX
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
-#include "../../../../ui/cli/src/text/text.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
 #include "../posix_systems.h"
 
 #if defined(__APPLE__)

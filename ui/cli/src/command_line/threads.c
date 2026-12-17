@@ -4,7 +4,7 @@
 // embed_word_wait until the word moves, and embed_word_wake wakes it (the files of the platform). A thread starts on
 // the platform's start and runs at its priority
 #include "cli_internal.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 typedef struct
 {

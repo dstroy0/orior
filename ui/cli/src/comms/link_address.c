@@ -7,8 +7,8 @@
 #include "../text/json_tree.h"
 #include "link.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 void cli_link_quote(const CliLinkTextSizeCfg *args)
 {

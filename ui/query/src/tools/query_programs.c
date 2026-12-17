@@ -3,9 +3,10 @@
 // query_programs.c: the programs that the query needs, named by role and never by path. That is each role's name as a
 // person reads it, and the programs as the PATH alone gives them. The command line falls back to those where the reader
 // chose no toolchain
-#include "../../../cli/src/command_line/callback_cfg.h"
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/text/text.h"
 #include "../query_internal.h"
 
 // what the walk for MSVC's host compiler records: the folder it is in, a level's names, and the newest cl found

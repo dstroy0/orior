@@ -15,7 +15,7 @@
 // it gathers, and the files that it let go. It reads and writes them in jobs of a ring of its own. No write to a
 // server and no wait runs in one, because the thread that reads a server runs those jobs too.
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 
 // A file that the check gives its server in slices. It holds its checker, path, URI and key, its server and language,

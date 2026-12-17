@@ -17,7 +17,7 @@
 // a view's height at a time
 #include "embed_atomic.h"
 #include "ui/cli/src/builds/compile_db.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/machine/overseer.h"
 #include "ui/cli/src/servers/servers_internal.h"

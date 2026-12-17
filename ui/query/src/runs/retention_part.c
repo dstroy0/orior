@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // retention_part.c: whether the part is free, the crystal's program built against the engine, and a folder's runs
 // retained as their crystals
-#include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "retention_internal.h"
 
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_tree.c: a JSON tree read from its text, its nodes made, found, put, taken out, copied and compared
 #include "json_tree.h"
-#include "../messages/messages.h"
-#include "text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // no key: a node that is no object's member
 #define CLI_JSON_NO_KEY 0xffffffffffffffffULL

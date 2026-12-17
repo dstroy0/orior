@@ -19,7 +19,7 @@
 // with `${system}`. A tree's file does not set the settings that are the reader's alone
 #ifndef SETTINGS_H
 #define SETTINGS_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 

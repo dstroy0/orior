@@ -4,15 +4,15 @@
 // refuses a message where its sender cannot send there. Else it counts it, stores it among its channel's last, and
 // passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored
 // message live in movable cells, read by value and written back
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "comms_internal.h"
 
 #include "../command_line/rings.h"
 
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic
 // word that a reader reads at any time

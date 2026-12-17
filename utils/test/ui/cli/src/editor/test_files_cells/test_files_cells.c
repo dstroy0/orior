@@ -13,12 +13,12 @@
 #include "embed_types.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/plugins/plugins.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define PAGE 4096ULL

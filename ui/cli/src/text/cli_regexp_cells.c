@@ -3,7 +3,7 @@
 // cli_regexp_cells.c: the cells of the regular expressions in the CLI, from the CLI's own pool on the temporary tier.
 // They are under the owner of the CLI's text (includes/regexp/regexp_base.h)
 #include "../../../../includes/regexp/regexp_base.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 
 void *regexp_cell_taken(unsigned long long bytes)
 {

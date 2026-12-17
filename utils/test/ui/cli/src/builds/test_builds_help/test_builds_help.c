@@ -11,7 +11,7 @@
 // folder
 #include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/builds/builds.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliCompletions s_items;

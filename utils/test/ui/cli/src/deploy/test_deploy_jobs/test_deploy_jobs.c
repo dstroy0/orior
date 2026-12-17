@@ -9,7 +9,7 @@
 // test_deploy.c: patterns leave out names, paths and folders, a release is named by its UTC time, a place is a machine
 // or a local folder, a tar stream contains each file with its mode and a long name in a PAX header, and a difference
 // shows removed and added lines
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

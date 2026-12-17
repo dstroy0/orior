@@ -4,6 +4,13 @@
 // definition of the text into a table, sorted once by name. The later of two definitions of a name wins. A second walk
 // writes the text with each use of a macro in its place, its arguments in the places of its parameters.
 //
+// The options of a class and of a package work as LaTeX's do. The join marks the text of each class and package with
+// its name and the options of its command. \DeclareOption keeps the code of an option of the file that the walk is in.
+// \ExecuteOptions runs the code of each option that it names. \ProcessOptions runs the code of each option that the
+// file declares and takes, in the order of the declarations. A file takes its own options, the options of the class,
+// and the options that \PassOptionsToPackage and \PassOptionsToClass pass to it. In the first walk the definitions in
+// that code count where it runs. In the second walk the code goes out in the place of the command.
+//
 // The expansion keeps each newline of the text. A use of a macro whose arguments run over lines writes its newlines
 // after its expansion. A newline inside a macro's body is a space. Thus a line of the expanded text is the line of the
 // source. A comment goes, and its newline stays after LATEX_JOIN. The bodies of verbatim environments and of \verb stay
@@ -11,14 +18,40 @@
 #include "latex_internal.h"
 
 #include "../text/sort.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the kinds of macro: a body that takes arguments, an operator's name, and an operator's name with limits. Then an
-// environment with the code of its start and of its end
+// environment with the code of its start and of its end, and the code of an option of a class or a package
 #define EXPAND_BODY 0u
 #define EXPAND_OPERATOR 1u
 #define EXPAND_OPERATOR_LIMITS 2u
 #define EXPAND_ENVIRONMENT 3u
+#define EXPAND_OPTION 4u
+
+// The name of an option is a bracket, the name of its file, a slash and its own name, as [article/11pt. No command's
+// name holds a bracket. The most options that one \ProcessOptions runs
+#define EXPAND_OPTIONS 64u
+// the most option lists that \PassOptionsToPackage and \PassOptionsToClass keep for the files that load later
+#define EXPAND_PASSED 32u
+
+// One file whose text the walk is in, as the join marks it: the range of its name and of its options
+typedef struct
+{
+    unsigned int name[2];
+    unsigned int options[2];
+} ExpandFile;
+
+// The options of one walk. They are the files that it is in, how deep, and the options of the class. Then the option
+// lists passed to files that load later, and their count. Each range is of the text of the walk
+static ExpandFile s_files[LATEX_INCLUDE_DEPTH];
+static unsigned int s_file_depth;
+static unsigned int s_class_options[2];
+static ExpandFile s_passed[EXPAND_PASSED];
+static unsigned int s_passed_count;
+// whether the sort put the table of macros in order, so that a search goes by halves. Then how many option codes deep
+// the first walk is
+static int s_sorted;
+static unsigned int s_walk_depth;
 
 // One macro of the text: its name, and its bytes. An environment's name starts with a brace, which no command's name
 // holds. Then its kind, its arguments, whether the first is optional, and the text of that one's default. Then its
@@ -116,10 +149,10 @@ static int expand_macro_order(const void *one, const void *other)
     const ExpandMacro *const left = (const ExpandMacro *)one;
     const ExpandMacro *const right = (const ExpandMacro *)other;
     const unsigned int shorter = (left->length < right->length) ? left->length : right->length;
-    const int bytes = memor.cmp(&(MemoriaCfg){.src = left->name, .other = right->name, .bytes = shorter});
+    const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = left->name, .other = right->name, .bytes = shorter});
     if (bytes != 0)
     {
-        return bytes;
+        return (bytes > 0) ? 1 : -1;
     }
     if (left->length != right->length)
     {
@@ -138,7 +171,7 @@ EMBED_INLINE const ExpandMacro *expand_macro_found(const ExpandCtx *args)
         const unsigned int middle = low + ((high - low) / 2u);
         const ExpandMacro *const macro = &s_macros[middle];
         const unsigned int shorter = (macro->length < args->length) ? macro->length : (unsigned int)args->length;
-        int order = memor.cmp(&(MemoriaCfg){.src = macro->name, .other = args->bytes, .bytes = shorter});
+        embed_iword order = memor.cmp(&(MemoriaCfg){.src = macro->name, .other = args->bytes, .bytes = shorter});
         order = (order != 0) ? order : ((macro->length < args->length) ? -1 : ((macro->length > args->length) ? 1 : 0));
         if (order == 0)
         {
@@ -207,7 +240,179 @@ static unsigned int expand_token(unsigned int from, unsigned int to, unsigned in
     return range_out[1];
 }
 
-// The definition whose command's name runs from `name` to before `name_end` read, and kept where `record`. The return
+// the macro named by `length` bytes of `bytes`, NULL where none is. Before the sort, the search finds the later of
+// two definitions of the name
+static const ExpandMacro *expand_macro_any(const char *bytes, unsigned int length)
+{
+    if (s_sorted)
+    {
+        return EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = bytes, .length = length);
+    }
+    for (unsigned int at = s_macro_count; at != 0u; at -= 1u)
+    {
+        const ExpandMacro *const macro = &s_macros[at - 1u];
+        if ((macro->length == length) &&
+            (memor.cmp(&(MemoriaCfg){.src = macro->name, .other = bytes, .bytes = length}) == 0))
+        {
+            return macro;
+        }
+    }
+    return NULL;
+}
+
+// The next name of the list from `at` to before `to` of the text, split at its commas. Its range without the blanks
+// about it goes into `item_out`. The return is the place past its comma
+static unsigned int expand_list_next(unsigned int at, unsigned int to, unsigned int item_out[2])
+{
+    const char *const text = g_cli_latex.text;
+    const unsigned int start = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+                                                        .text = text, .at = at, .size = to, .set = " \t\n");
+    const unsigned int comma = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+                                                        .text = text, .at = start, .size = to, .set = ", \t\n");
+    item_out[0] = start;
+    item_out[1] = comma;
+    const unsigned int after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+                                                        .text = text, .at = comma, .size = to, .set = ",");
+    return (after < to) ? after + 1u : to;
+}
+
+// whether the list `list` of the text names `length` bytes of `bytes`
+static int expand_listed(const unsigned int list[2], const char *bytes, unsigned int length)
+{
+    for (unsigned int at = list[0]; at < list[1];)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, list[1], item);
+        if (((item[1] - item[0]) == length) &&
+            (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + item[0], .other = bytes, .bytes = length}) == 0))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The name of the option named by `length` bytes of `bytes` of the file that the walk is in, into `key_out` of
+// LATEX_NAME. The result is its length, 0 where it passes the bound of a name
+static unsigned int expand_option_key(const char *bytes, unsigned int length, char *key_out)
+{
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_files[s_file_depth - 1u] : NULL;
+    const unsigned int file_length = (file != NULL) ? file->name[1] - file->name[0] : 0u;
+    if (2u + file_length + length >= LATEX_NAME)
+    {
+        return 0u;
+    }
+    key_out[0] = '[';
+    if (file != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = key_out + 1, .src = g_cli_latex.text + file->name[0], .bytes = file_length});
+    }
+    key_out[1u + file_length] = '/';
+    memor.cpy(&(MemoriaCfg){.dst = key_out + 2u + file_length, .src = bytes, .bytes = length});
+    return 2u + file_length + length;
+}
+
+// The group or the bracket at `from` read into `range_out`, where the byte there is `open`. The return is the place
+// past it, or `from` with an empty range where none is there
+static unsigned int expand_delimited(unsigned int from, unsigned int to, char open, unsigned int range_out[2])
+{
+    const unsigned int at = latex_blank_end(from, to);
+    range_out[0] = from;
+    range_out[1] = from;
+    if ((at >= to) || (g_cli_latex.text[at] != open))
+    {
+        return from;
+    }
+    const unsigned int close = (open == '[') ? latex_bracket_end(at, to) : latex_group_end(at, to);
+    range_out[0] = at + 1u;
+    range_out[1] = close;
+    return (close < to) ? close + 1u : to;
+}
+
+// The mark of the join that the command from `name` to before `name_end` is read, where it is one. The mark
+// \@pushfilename[options]{name} starts the text of a file, and \@popfilename ends it. The return is the place past
+// it, LATEX_NONE where the command is no mark
+static unsigned int expand_mark(unsigned int name, unsigned int name_end, unsigned int to)
+{
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@popfilename"))
+    {
+        s_file_depth -= (s_file_depth != 0u) ? 1u : 0u;
+        return name_end;
+    }
+    if (!EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@pushfilename"))
+    {
+        return LATEX_NONE;
+    }
+    ExpandFile file;
+    unsigned int at = expand_delimited(name_end, to, '[', file.options);
+    at = expand_delimited(at, to, '{', file.name);
+    if (s_file_depth < LATEX_INCLUDE_DEPTH)
+    {
+        s_files[s_file_depth] = file;
+        s_file_depth += 1u;
+    }
+    return at;
+}
+
+// The options that the command from `name` to before `name_end` passes on or takes, read, where it does. A class
+// that the text loads keeps its options for every file. \PassOptionsToPackage and \PassOptionsToClass keep theirs
+// for each file that they name. The return is the place past a command that passes, `name_end` for a class, and
+// LATEX_NONE for any other
+static unsigned int expand_options_kept(unsigned int name, unsigned int name_end, unsigned int to)
+{
+    if (latex_command_reads(g_cli_latex.text + name, name_end - name) == LATEX_READS_CLASS)
+    {
+        (void)expand_delimited(name_end, to, '[', s_class_options);
+        return name_end;
+    }
+    if (!EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "PassOptionsToPackage") &&
+        !EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "PassOptionsToClass"))
+    {
+        return LATEX_NONE;
+    }
+    unsigned int options[2];
+    unsigned int names[2];
+    const unsigned int past = expand_delimited(expand_delimited(name_end, to, '{', options), to, '{', names);
+    for (unsigned int at = names[0]; (at < names[1]) && (s_passed_count < EXPAND_PASSED);)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, names[1], item);
+        if (item[1] > item[0])
+        {
+            s_passed[s_passed_count] = (ExpandFile){.name = {item[0], item[1]}, .options = {options[0], options[1]}};
+            s_passed_count += 1u;
+        }
+    }
+    return past;
+}
+
+// whether the file that the walk is in takes the option named by `length` bytes of `bytes`. It takes its own options,
+// the options passed to it and the options of the class
+static int expand_option_taken(const char *bytes, unsigned int length)
+{
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_files[s_file_depth - 1u] : NULL;
+    int taken = expand_listed(s_class_options, bytes, length) ||
+                ((file != NULL) && expand_listed(file->options, bytes, length));
+    for (unsigned int at = 0u; !taken && (file != NULL) && (at < s_passed_count); at += 1u)
+    {
+        const unsigned int file_length = file->name[1] - file->name[0];
+        taken = ((s_passed[at].name[1] - s_passed[at].name[0]) == file_length) &&
+                (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + s_passed[at].name[0],
+                                         .other = g_cli_latex.text + file->name[0],
+                                         .bytes = file_length}) == 0) &&
+                expand_listed(s_passed[at].options, bytes, length);
+    }
+    return taken;
+}
+
+// the order of two options by their places among the definitions
+static int expand_option_order(const void *one, const void *other)
+{
+    const ExpandMacro *const left = *(const ExpandMacro *const *)one;
+    const ExpandMacro *const right = *(const ExpandMacro *const *)other;
+    return (left->place < right->place) ? -1 : ((left->place > right->place) ? 1 : 0);
+}
+
 // is the place past it, LATEX_NONE where the command defines nothing. The name that it defines goes into `named_out`
 // where that is not NULL
 static unsigned int expand_definition(const ExpandCtx *args)
@@ -348,6 +553,39 @@ static unsigned int expand_definition(const ExpandCtx *args)
         macro.end_from = end[0];
         macro.end_to = end[1];
     }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                        .bytes = "DeclareOption"))
+    {
+        // the option of the file that the walk is in, or with a star the code of each option that it does not declare
+        macro.kind = EXPAND_OPTION;
+        unsigned int option[2] = {at, at};
+        if ((at < to) && (text[at] == '*'))
+        {
+            option[1] = at + 1u;
+            at += 1u;
+        }
+        else
+        {
+            at = expand_token(at, to, option);
+        }
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+        char key[LATEX_NAME];
+        const unsigned int key_length = expand_option_key(text + option[0], option[1] - option[0], key);
+        if (key_length != 0u)
+        {
+            EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = key,
+                       .length = key_length);
+        }
+        if (args->named_out != NULL)
+        {
+            args->named_out[0] = option[0];
+            args->named_out[1] = option[0];
+        }
+        return at;
+    }
     else
     {
         return LATEX_NONE;
@@ -446,6 +684,266 @@ static unsigned int expand_arguments(const ExpandCtx *args, ExpandArgs *margs_ou
     return at;
 }
 
+static void definitions_walked(unsigned int from, unsigned int to);
+
+// The code of the option `option` run. The first walk reads its definitions, and the second writes it out
+static void expand_option_run(const ExpandCtx *args, const ExpandMacro *option)
+{
+    if (args->record)
+    {
+        definitions_walked(option->body_from, option->body_to);
+        return;
+    }
+    if (args->depth < LATEX_DEPTH)
+    {
+        expand_range(&(ExpandCtx){.out = args->out,
+                                  .at = args->at,
+                                  .from = option->body_from,
+                                  .to = option->body_to,
+                                  .outer = NULL,
+                                  .depth = args->depth + 1u});
+    }
+}
+
+// The code of each option of the list `list` of the file that the walk is in run, in the order of the list. The name
+// of a macro in the list stands for the list that its body holds, where `macros` is 1
+static void expand_list_run(const ExpandCtx *args, const unsigned int list[2], int macros)
+{
+    const char *const text = g_cli_latex.text;
+    for (unsigned int at = list[0]; at < list[1];)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, list[1], item);
+        if (item[1] <= item[0])
+        {
+            continue;
+        }
+        if (text[item[0]] == '\\')
+        {
+            const ExpandMacro *const macro =
+                macros ? expand_macro_any(text + item[0] + 1u, item[1] - item[0] - 1u) : NULL;
+            if ((macro != NULL) && (macro->kind == EXPAND_BODY))
+            {
+                const unsigned int body[2] = {macro->body_from, macro->body_to};
+                expand_list_run(args, body, 0);
+            }
+            continue;
+        }
+        char key[LATEX_NAME];
+        const unsigned int key_length = expand_option_key(text + item[0], item[1] - item[0], key);
+        const ExpandMacro *const option = (key_length != 0u) ? expand_macro_any(key, key_length) : NULL;
+        if ((option != NULL) && (option->kind == EXPAND_OPTION))
+        {
+            expand_option_run(args, option);
+        }
+    }
+}
+
+// whether the name of the macro `macro` starts with the `length` bytes of `prefix`
+static int expand_prefixed(const ExpandMacro *macro, const char *prefix, unsigned int length)
+{
+    return (macro->length >= length) &&
+           (memor.cmp(&(MemoriaCfg){.src = macro->name, .other = prefix, .bytes = length}) == 0);
+}
+
+// \ProcessOptions, or \ProcessOptions* with a star, from `name_end`. The code of each option that the file that the
+// walk is in declares and takes runs, in the order of the declarations. A \relax after the command goes with it. The
+// return is the place past it
+static unsigned int expand_process(const ExpandCtx *args, unsigned int name_end)
+{
+    const char *const text = g_cli_latex.text;
+    unsigned int past = ((name_end < args->to) && (text[name_end] == '*')) ? name_end + 1u : name_end;
+    const unsigned int relax = latex_blank_end(past, args->to);
+    if ((relax < args->to) && (text[relax] == '\\') &&
+        EMBED_CALL(expand_named, ExpandCtx, .name = relax + 1u, .name_end = latex_name_end(relax + 1u, args->to),
+                   .bytes = "relax"))
+    {
+        past = latex_name_end(relax + 1u, args->to);
+    }
+    char prefix[LATEX_NAME];
+    const unsigned int prefix_length = expand_option_key("", 0u, prefix);
+    if (prefix_length == 0u)
+    {
+        return past;
+    }
+    // The declared options of the file. In the sorted table they follow each other from the first name not below the
+    // prefix. A search by halves finds that name
+    const ExpandMacro *found[EXPAND_OPTIONS];
+    unsigned int count = 0u;
+    unsigned int at = 0u;
+    if (s_sorted)
+    {
+        unsigned int high = s_macro_count;
+        while (at < high)
+        {
+            const unsigned int middle = at + ((high - at) / 2u);
+            const ExpandMacro *const macro = &s_macros[middle];
+            const unsigned int shorter = (macro->length < prefix_length) ? macro->length : prefix_length;
+            const embed_iword order = memor.cmp(&(MemoriaCfg){.src = macro->name, .other = prefix, .bytes = shorter});
+            if ((order < 0) || ((order == 0) && (macro->length < prefix_length)))
+            {
+                at = middle + 1u;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+    }
+    for (; (at < s_macro_count) && (count < EXPAND_OPTIONS); at += 1u)
+    {
+        const int prefixed = expand_prefixed(&s_macros[at], prefix, prefix_length);
+        if (s_sorted && !prefixed)
+        {
+            break;
+        }
+        if (prefixed && (s_macros[at].kind == EXPAND_OPTION))
+        {
+            found[count] = &s_macros[at];
+            count += 1u;
+        }
+    }
+    EMBED_CALL(cli_sort, CliSortCfg, .base = found, .count = count, .size = sizeof(found[0]),
+               .order = expand_option_order);
+    for (unsigned int option = 0u; option < count; option += 1u)
+    {
+        const char *const name = found[option]->name + prefix_length;
+        const unsigned int length = found[option]->length - prefix_length;
+        if (((length != 1u) || (name[0] != '*')) && expand_option_taken(name, length))
+        {
+            expand_option_run(args, found[option]);
+        }
+    }
+    return past;
+}
+
+// \ifcase from `name_end`, with its number, its branches split by \or, an \else and the \fi that ends it. A macro
+// stands for the number that its body holds, and a \relax after the number goes. The branch of the number goes out,
+// else the branch after \else, and the rest gives its newlines alone. Each \if inside a branch ends at its own \fi.
+// The return is the place past the \fi
+static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
+{
+    const char *const text = g_cli_latex.text;
+    const unsigned int to = args->to;
+    unsigned int at = latex_blank_end(name_end, to);
+    unsigned int number_at = at;
+    if ((at < to) && (text[at] == '\\'))
+    {
+        const unsigned int macro_end = latex_name_end(at + 1u, to);
+        const ExpandMacro *const macro = expand_macro_any(text + at + 1u, macro_end - at - 1u);
+        number_at = (macro != NULL) ? latex_blank_end(macro->body_from, macro->body_to) : at;
+        at = macro_end;
+    }
+    else
+    {
+        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = to, .set = "0123456789");
+    }
+    const unsigned int relax = latex_blank_end(at, to);
+    if ((relax < to) && (text[relax] == '\\') &&
+        EMBED_CALL(expand_named, ExpandCtx, .name = relax + 1u, .name_end = latex_name_end(relax + 1u, to),
+                   .bytes = "relax"))
+    {
+        at = latex_name_end(relax + 1u, to);
+    }
+    const unsigned long long number =
+        (number_at < to) && (text[number_at] >= '0') && (text[number_at] <= '9')
+            ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = number_at, .size = to)
+            : 0ULL;
+    unsigned int chosen[2] = {at, at};
+    int selected = 0;
+    int otherwise = 0;
+    unsigned long long branch = 0ULL;
+    unsigned int start = at;
+    unsigned int depth = 0u;
+    unsigned int past = to;
+    unsigned int walk = at;
+    while (walk < to)
+    {
+        walk = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                                        .at = walk, .size = to, .set = "\\");
+        if (walk >= to)
+        {
+            break;
+        }
+        const unsigned int name = walk + 1u;
+        const unsigned int end = latex_name_end(name, to);
+        const int fi = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "fi");
+        const int other = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "else");
+        const int split =
+            (depth == 0u) &&
+            (fi || other || EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "or"));
+        if (split)
+        {
+            // the branch that ends here is the one of the number, or the one after \else where none was
+            if (!selected && (otherwise || (branch == number)))
+            {
+                chosen[0] = start;
+                chosen[1] = walk;
+                selected = 1;
+            }
+            otherwise = other;
+            branch += 1ULL;
+            start = end;
+            if (fi)
+            {
+                past = end;
+                break;
+            }
+        }
+        else if (fi)
+        {
+            depth -= 1u;
+        }
+        else if ((end >= name + 2u) && (text[name] == 'i') && (text[name + 1u] == 'f'))
+        {
+            depth += 1u;
+        }
+        walk = end;
+    }
+    EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = chosen[0],
+               .depth = args->depth);
+    expand_range(&(ExpandCtx){.out = args->out,
+                              .at = args->at,
+                              .from = chosen[0],
+                              .to = chosen[1],
+                              .outer = args->outer,
+                              .depth = args->depth});
+    EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = chosen[1], .to = past,
+               .depth = args->depth);
+    return past;
+}
+
+// The commands of the options read, where the command from `name` to before `name_end` is one. Those are the marks of
+// the join, the commands that pass options or load a class, and \ExecuteOptions and \ProcessOptions. The first walk
+// reads the definitions of each option that runs, and the second writes its code out. The return is the place past
+// the command, LATEX_NONE where it is none of them or where it loads a class
+static unsigned int expand_options_read(const ExpandCtx *args, unsigned int name, unsigned int name_end)
+{
+    const unsigned int marked = expand_mark(name, name_end, args->to);
+    if (marked != LATEX_NONE)
+    {
+        return marked;
+    }
+    const unsigned int kept = expand_options_kept(name, name_end, args->to);
+    if ((kept != LATEX_NONE) && (kept != name_end))
+    {
+        return kept;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "ExecuteOptions"))
+    {
+        unsigned int list[2];
+        const unsigned int past = expand_delimited(name_end, args->to, '{', list);
+        expand_list_run(args, list, 1);
+        return past;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "ProcessOptions"))
+    {
+        return expand_process(args, name_end);
+    }
+    return LATEX_NONE;
+}
+
 // the command whose backslash is at `from` written out: a macro expanded, a definition taken out, a verbatim body
 // kept. The place past it
 static unsigned int expand_command(const ExpandCtx *args)
@@ -453,7 +951,10 @@ static unsigned int expand_command(const ExpandCtx *args)
     const char *const text = g_cli_latex.text;
     const unsigned int name = args->from + 1u;
     const unsigned int name_end = latex_name_end(name, args->to);
-    const int word = (name_end > name) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)text[name]});
+    // a name of letters, or of an @ and letters, is a word. One other byte is a symbol
+    const int word =
+        (name_end > name + 1u) ||
+        ((name_end > name) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)text[name]}));
     if (!word)
     {
         EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
@@ -489,6 +990,21 @@ static unsigned int expand_command(const ExpandCtx *args)
                        .length = past - args->from);
             return past;
         }
+    }
+    const unsigned int optioned = expand_options_read(args, name, name_end);
+    const unsigned int conditioned = (optioned == LATEX_NONE) && EMBED_CALL(expand_named, ExpandCtx, .name = name,
+                                                                            .name_end = name_end, .bytes = "ifcase")
+                                         ? expand_ifcase(args, name_end)
+                                         : LATEX_NONE;
+    if ((optioned != LATEX_NONE) || (conditioned != LATEX_NONE))
+    {
+        const unsigned int past = (optioned != LATEX_NONE) ? optioned : conditioned;
+        if (optioned != LATEX_NONE)
+        {
+            EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = past,
+                       .depth = args->depth);
+        }
+        return past;
     }
     unsigned int named[2] = {0u, 0u};
     const unsigned int defined = expand_definition(
@@ -547,7 +1063,8 @@ static unsigned int expand_command(const ExpandCtx *args)
         (args->depth < LATEX_DEPTH)
             ? EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = text + name, .length = name_end - name)
             : NULL;
-    if ((macro == NULL) || (macro->kind == EXPAND_ENVIRONMENT))
+    if ((macro == NULL) || (macro->kind == EXPAND_ENVIRONMENT) || (macro->kind == EXPAND_OPTION) ||
+        latex_command_kept(text + name, name_end - name))
     {
         EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
                    .length = name_end - args->from);
@@ -661,45 +1178,78 @@ static void expand_range(const ExpandCtx *args)
     }
 }
 
-void latex_definitions_read(const char *text, unsigned int length)
+// The definitions of the text from `from` to before `to` read into the table, in the order of the text. The code of
+// each option that runs is read in its turn. A walk goes no deeper than LATEX_DEPTH options
+static void definitions_walked(unsigned int from, unsigned int to)
 {
-    g_cli_latex.text = text;
-    g_cli_latex.length = length;
-    s_macro_count = 0u;
-    unsigned int at = 0u;
-    while (at < length)
+    if (s_walk_depth >= LATEX_DEPTH)
+    {
+        return;
+    }
+    s_walk_depth += 1u;
+    const char *const text = g_cli_latex.text;
+    unsigned int at = from;
+    while (at < to)
     {
         at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
-                                      .size = length, .set = "\\%");
-        if (at >= length)
+                                      .size = to, .set = "\\%");
+        if (at >= to)
         {
             break;
         }
         if (text[at] == '%')
         {
             at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
-                                          .at = at, .size = length, .set = "\n");
+                                          .at = at, .size = to, .set = "\n");
             continue;
         }
         const unsigned int name = at + 1u;
-        const unsigned int name_end = latex_name_end(name, length);
+        const unsigned int name_end = latex_name_end(name, to);
         if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "begin"))
         {
             unsigned long long skipped = 0ULL;
-            const unsigned int verbatim = expand_verbatim(
-                &(ExpandCtx){.at = &skipped, .from = at, .to = length, .name_end = name_end, .depth = 1u});
+            const unsigned int verbatim =
+                expand_verbatim(&(ExpandCtx){.at = &skipped, .from = at, .to = to, .name_end = name_end, .depth = 1u});
             if (verbatim != LATEX_NONE)
             {
                 at = verbatim;
                 continue;
             }
         }
+        const unsigned int optioned =
+            expand_options_read(&(ExpandCtx){.to = to, .depth = 1u, .record = 1}, name, name_end);
+        if (optioned != LATEX_NONE)
+        {
+            at = optioned;
+            continue;
+        }
         const unsigned int defined =
-            expand_definition(&(ExpandCtx){.to = length, .name = name, .name_end = name_end, .record = 1});
+            expand_definition(&(ExpandCtx){.to = to, .name = name, .name_end = name_end, .record = 1});
         at = (defined != LATEX_NONE) ? defined : name_end;
     }
+    s_walk_depth -= 1u;
+}
+
+// the options of a walk cleared before it begins
+static void expand_options_cleared(void)
+{
+    s_file_depth = 0u;
+    s_class_options[0] = 0u;
+    s_class_options[1] = 0u;
+    s_passed_count = 0u;
+}
+
+void latex_definitions_read(const char *text, unsigned int length)
+{
+    g_cli_latex.text = text;
+    g_cli_latex.length = length;
+    s_macro_count = 0u;
+    s_sorted = 0;
+    expand_options_cleared();
+    definitions_walked(0u, length);
     EMBED_CALL(cli_sort, CliSortCfg, .base = s_macros, .count = s_macro_count, .size = sizeof(s_macros[0]),
                .order = expand_macro_order);
+    s_sorted = 1;
     // of two definitions of a name, the later stays
     unsigned int kept = 0u;
     for (unsigned int place = 0u; place < s_macro_count; place += 1u)
@@ -734,6 +1284,7 @@ unsigned long long latex_expanded(const char *text, unsigned int length, char *o
 {
     g_cli_latex.text = text;
     g_cli_latex.length = length;
+    expand_options_cleared();
     unsigned long long at = 0ULL;
     expand_range(&(ExpandCtx){.out = out, .at = &at, .from = 0u, .to = length, .outer = NULL, .depth = 0u});
     return at;

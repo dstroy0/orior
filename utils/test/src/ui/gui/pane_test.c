@@ -7,7 +7,7 @@
 // marks no row
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/command_line/commands.h"
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/problems.h"
 #include "../cli/cli_check.h"

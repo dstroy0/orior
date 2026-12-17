@@ -11,7 +11,7 @@
 #include "tabs.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the zoom's steps in percent, and the sections' names

@@ -7,7 +7,7 @@
 // The window of the case is zeros, and no part of it draws. The tree's top and the notices are stand-ins. The top is
 // none, as a window with no tree has none, and a notice is kept to read
 #include "ui/cli/src/command_line/command_line.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/gui/src/window_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

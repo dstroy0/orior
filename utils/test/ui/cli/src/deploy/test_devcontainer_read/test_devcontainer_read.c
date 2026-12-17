@@ -10,7 +10,7 @@
 // context with its args, a compose description brings up its service, and a description with nothing to build reports
 // so
 #include "ui/cli/src/deploy/devcontainer_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliPlan s_plan;

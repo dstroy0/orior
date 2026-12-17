@@ -7,7 +7,7 @@
 // Then each member's value against `properties` and `patternProperties`. Where neither gives it, the call checks it
 // against `additionalProperties`. There `false` allows none, and the finding offers the keys near it. The call checks a
 // key's own value as a string, where the key is
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct

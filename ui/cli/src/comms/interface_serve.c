@@ -4,12 +4,12 @@
 // has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
 #include "interface_serve.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/rings.h"
 #include "comms_internal.h"
 
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "container.h"
 
 CliIpcServed g_cli_ipc_served = {0};

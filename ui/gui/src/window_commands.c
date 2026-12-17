@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_commands.c: the commands that the window runs. It finds the part of the window that a command is for,
 // and writes where each command got to.
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree

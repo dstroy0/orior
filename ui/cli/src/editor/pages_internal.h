@@ -5,7 +5,7 @@
 #ifndef PAGES_INTERNAL_H
 #define PAGES_INTERNAL_H
 #include "../../../../includes/file_paging/file_paging.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "pages.h"
 

@@ -6,7 +6,7 @@
 #ifndef POSIX_SYSTEMS_H
 #define POSIX_SYSTEMS_H
 
-#include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../system_calls/system_calls.h"
 
 #if !defined(_WIN32)
 

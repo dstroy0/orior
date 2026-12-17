@@ -3,15 +3,15 @@
 // test_runs.c: a run of a tree's tests, started with its Python's and cargo's processes over the machine's cores. The
 // call reports what each process receives. The run ends once its processes do, with its coverage and its counts
 // reported
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/cores.h"
 #include "../programs/executables.h"
 #include "test_runs_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 embed_atomic_u32 g_cli_test_stopped;
 

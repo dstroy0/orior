@@ -4,7 +4,7 @@
 // rows. Also the step from change to change, by a binary search over the changes' first rows, and its sentences. The
 // file diff_view_open.c opens the view and lays it out
 #include "../machine/state.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "diff_view_internal.h"
 
 // the settings the options are under and the words each reads while on and while off, as the page stores them

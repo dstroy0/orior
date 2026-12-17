@@ -3,7 +3,7 @@
 // window_input.c: the input of the pointer and of the keys, which goes to the part of the window that it is for.
 // It also holds the bars of the editor and of the tabs.
 #include "../../../includes/font/font_input.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 
 EMBED_INLINE void window_tabs_slide(const GuiWindowCtx *args);

@@ -5,7 +5,7 @@
 // link (remote_programs.h)
 #include "remote_programs.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_step.c: the keys, the start and the step of the window, and the frame that it draws.
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "notebook.h"
@@ -693,7 +693,7 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         // a step that moved the items draws the preview's rectangle alone, as a change of the frame
         if (EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
-                       .now_ms = now_ms, .width_px = window->frame.preview.width,
+                       .root = cli_command_line_root(), .now_ms = now_ms, .width_px = window->frame.preview.width,
                        .height_px = window->frame.preview.height, .scale = window->frame.scale))
         {
             EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.preview);

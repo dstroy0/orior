@@ -3,9 +3,9 @@
 // query_commands.c: the dispatch: words in, lines out through a sink, the code back. Each loop runs under a context:
 // the tree, the programs, the sink and the `--leave` choice. The context starts its run, builds its tools and runs its
 // programs
-#include "../../cli/src/command_line/callback_cfg.h"
-#include "../../cli/src/messages/messages.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/text.h"
 #include "query_internal.h"
 #include "query_loops.h"
 

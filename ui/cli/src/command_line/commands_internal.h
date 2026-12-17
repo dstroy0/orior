@@ -6,12 +6,12 @@
 #define CLI_COMMANDS_INTERNAL_H
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "commands.h"
 #include "embed_types.h"
 #include "job_ring.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // the place that commands_cell_claim returns where the cells refuse the growth
 #define CLI_TEXT_NONE 0xffffffffffffffffULL

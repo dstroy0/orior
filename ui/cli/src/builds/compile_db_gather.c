@@ -3,9 +3,9 @@
 // compile_db_gather.c: the database gathered from the tree's builds. That is each CMake build's entries from its file
 // API reply, and each Meson build's compile_commands.json. The code writes them together where they changed, and reads
 // them for the compilers that they name
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/sift.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
 
 // the bytes of the tree's own database that the code reads and sifts at once. Also the bytes that each piece reads on

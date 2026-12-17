@@ -54,7 +54,7 @@
 #define PLUGINS_H
 #include "../../../../includes/font/font_line.h"
 #include "../../../../includes/font/font_program.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 

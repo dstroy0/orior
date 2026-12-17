@@ -12,10 +12,10 @@
 //
 // Each case writes deploy.json into a tree of its own. A pool places bytes through the real call, and refuses the
 // one that a case names. The run of a shell line on a machine is a stand-in, which answers as a case names
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

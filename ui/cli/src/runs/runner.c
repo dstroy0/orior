@@ -3,8 +3,8 @@
 // runner.c: the programs that a job's steps run, and a step's command made from its arguments and the given values.
 // Also the line that the window shows for it, and whether values suit a job
 #include "runner.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 
 void cli_command_begin(const CliRunnerCfg *args)

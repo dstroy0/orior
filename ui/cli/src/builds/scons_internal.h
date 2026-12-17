@@ -6,8 +6,8 @@
 // its `SConscript` calls read (scons.c, scons_check.c)
 #ifndef SCONS_INTERNAL_H
 #define SCONS_INTERNAL_H
-#include "../command_line/callback_cfg.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/text.h"
 #include "builds_internal.h"
 #include "embed_dispatch_layout.h"
 

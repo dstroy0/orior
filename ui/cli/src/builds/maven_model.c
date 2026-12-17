@@ -7,10 +7,10 @@
 //
 // Each read of a model takes its texts as cells of its own call. It does not read a POM larger than
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "maven_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // A POM read as a parent or as the user's settings: its bytes, mapped, and their size. The bytes are NULL where it is
 // not there or is larger than CLI_MAVEN_POM_TEXT

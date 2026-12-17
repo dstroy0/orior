@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_lists.c: the commits of other branches not applied here, and the commits that touched a file. Also a file's text
 // as a commit left it, who made a commit, and the files that a commit changed
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "git_internal.h"
 
 // the commits that a list requests from git, as the call gives git the count

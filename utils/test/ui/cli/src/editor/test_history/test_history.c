@@ -8,7 +8,7 @@
 //
 // test_history.c: Local History stores a snapshot each time a file is written, the text before it ahead of the first,
 // none the same as the one before it, lists their stamps oldest first and reads one back
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/history.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

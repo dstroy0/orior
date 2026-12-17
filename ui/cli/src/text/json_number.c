@@ -3,7 +3,7 @@
 // json_number.c: a 64-bit float written as serde_json writes it. That is the fewest digits that read back as the float,
 // with a tie between two of as few that goes to the nearer. The point goes where its writer puts it
 #include "json_tree.h"
-#include "text.h"
+#include "../../../../includes/text/text.h"
 
 // the 32-bit words of the largest whole number that the code reads a float's exact digits from, its mantissa times five
 // to 1074. The max digits that number writes, and the max digits that a float needs to read back as itself

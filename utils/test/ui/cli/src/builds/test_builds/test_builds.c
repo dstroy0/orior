@@ -16,9 +16,9 @@
 #include "ui/cli/src/builds/maven_internal.h"
 #include "ui/cli/src/builds/scons_internal.h"
 #include "ui/cli/src/builds/version_catalog_internal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void builds_set_up(void)

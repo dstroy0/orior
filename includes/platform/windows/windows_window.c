@@ -13,12 +13,13 @@
 #define _WIN32_WINNT 0x0A00
 #define UNICODE
 #define _UNICODE
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../messages/messages.h"
 #include "../../window/system.h"
 #include "windows_pad.h"
+#include "memoria_operor/memoria_operor.h"
 
-#include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../system_calls/system_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 #define COBJMACROS

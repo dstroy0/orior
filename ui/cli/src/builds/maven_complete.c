@@ -5,12 +5,12 @@
 // may contain, each written with its closing tag where no `>` follows. In an element's text, it is the values that it
 // takes, the local repository's groups, artifacts and versions among them. The call offers no more folders of the
 // repository than CLI_MAVEN_FOLDERS
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/sort.h"
 #include "maven_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the max folders of the local repository offered, and the bytes their names take
 #define CLI_MAVEN_FOLDERS 4096u

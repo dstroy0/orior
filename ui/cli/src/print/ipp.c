@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp.c: an IPP message made, encoded and decoded, and its groups and attributes read
 #include "ipp.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 
 void cli_ipp_begin(const CliIppMessageCodeCfg *args)
 {

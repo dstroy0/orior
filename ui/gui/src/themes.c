@@ -10,7 +10,7 @@
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/text/json_tree.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the scheme that the call draws every theme over, as the entry names it

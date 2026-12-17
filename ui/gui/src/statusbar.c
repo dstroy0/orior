@@ -6,9 +6,9 @@
 // bar and draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
 #include "../../cli/src/command_line/commands.h"
-#include "../../cli/src/command_line/pool.h"
-#include "../../cli/src/messages/messages.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/pool/pool.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/text/text.h"
 #include "crumbs.h"
 #include "thread.h"
 

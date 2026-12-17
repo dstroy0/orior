@@ -8,7 +8,7 @@
 // maven_check.c, maven_dependencies.c, maven_complete.c, maven_settings.c, maven_set.c)
 #ifndef MAVEN_INTERNAL_H
 #define MAVEN_INTERNAL_H
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "builds_internal.h"
 #include "embed_dispatch_layout.h"
 

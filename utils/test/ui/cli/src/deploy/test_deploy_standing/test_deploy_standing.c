@@ -14,9 +14,9 @@
 // the print of a line, the name of a place, the run on a machine elsewhere, and the path of the record. A place here is
 // a folder of the case, and the files the run sends are in another. The pool's temporary cells refuse the one that a
 // case names
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

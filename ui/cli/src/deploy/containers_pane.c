@@ -7,7 +7,7 @@
 // the cell in place of the last one
 #include "containers_pane.h"
 #include "../command_line/commands.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
 #include "containers.h"

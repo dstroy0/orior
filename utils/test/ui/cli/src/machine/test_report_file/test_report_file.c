@@ -6,8 +6,8 @@
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/machine/net.h"
 #include "ui/cli/src/machine/report_internal.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's GitHub CLI answers: whether it starts, holds a sign-in, and what its list of issues writes. Also

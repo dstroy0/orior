@@ -3,7 +3,9 @@
 // tls_windows.c: TLS through Schannel: the handshake's tokens carried over the socket, and each record sealed and
 // opened by the system
 #include "../../../ui/cli/src/comms/tls.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
+#include "memoria_operor/memoria_operor.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

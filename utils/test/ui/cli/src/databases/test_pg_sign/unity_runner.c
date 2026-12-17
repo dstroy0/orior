@@ -4,11 +4,11 @@
 #include "unity.h"
 #include "ui/cli/src/databases/pg.h"
 #include "ui/cli/src/databases/pg_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/base64.h"
 #include "ui/cli/src/text/digest.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

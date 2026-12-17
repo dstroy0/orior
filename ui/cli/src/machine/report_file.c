@@ -3,8 +3,8 @@
 // report_file.c: a report filed. That is through the reporter's GitHub CLI where the CLI holds a sign-in, and as
 // nothing where its error is already an open issue. Otherwise it is the new-issue page filled in, opened in the browser
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "net.h"
 #include "report_internal.h"
 

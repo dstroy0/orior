@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // catalog_scan.c: a path joined and a path's stem, and what a file declares of itself. That is its opening paragraph,
 // the names that a case accepts, and the parts that a driver's usage names. Also a README's first paragraph
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
 
 // A line of a text: where it starts and its length, its `\r` before `\n` left off

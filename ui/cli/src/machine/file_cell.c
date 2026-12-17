@@ -3,10 +3,10 @@
 // file_cell.c: a file's bytes read straight into one cell that a caller's owner holds, whole or a piece. Thus every
 // read of them stays in the pool that the cellblock bounds. That includes the word that a walk loads over a text's last
 // bytes
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 
 unsigned char *cli_file_piece_alloc(const CliPathCtx *args)
 {

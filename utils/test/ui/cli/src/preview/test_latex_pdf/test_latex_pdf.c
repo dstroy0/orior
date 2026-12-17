@@ -38,7 +38,7 @@ static unsigned int pdf_read(const char *text, unsigned long long length, const 
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int pages = 0u;
     const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = length, .path = path,
-                                   .title = name, .pages_out = &pages, .err_msg = &err_msg);
+                                   .title = name, .plugin = "tex", .pages_out = &pages, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
     s_pdf_bytes = 0ULL;
@@ -104,4 +104,56 @@ void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void)
     mmgr_line_ch(&counted, ' ');
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&counted));
     TEST_ASSERT_TRUE(pdf_holds(count));
+}
+
+void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void)
+{
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    static const char s_paper[] = "../../theory/theory/crystallography";
+    char source[CLI_PATH_MAX_LEN];
+    VerbaLinea named = {source, sizeof(source), 0ULL};
+    mmgr_line_put(&named, s_paper);
+    mmgr_line_put(&named, "/main.tex");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
+    static char s_text[1u << 16u];
+    unsigned long long got = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(source, s_text, sizeof(s_text) - 1u, &got));
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, s_folder);
+    mmgr_line_put(&line, "/crystallography.pdf");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned int pages = 0u;
+    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = got, .path = path,
+                                   .title = "crystallography", .folder = s_paper, .plugin = "tex", .pages_out = &pages,
+                                   .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    // the shipped crystallography.pdf has 21 pages
+    TEST_ASSERT_EQUAL_UINT(21u, pages);
+}
+
+void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void)
+{
+    static const char s_text[] =
+        "\\documentclass{article}\n\\begin{document}\n\\begin{center}\n\\begin{tikzpicture}[\n"
+        "    node distance = 11mm and 14mm,\n    every node/.style = {font=\\small},\n"
+        "    box/.style = {draw, align=center, inner sep=4pt},\n"
+        "    final/.style = {draw, align=center, inner sep=4pt, fill=black!75, text=white},\n"
+        "    edge/.style = {-latex, thin},\n    lab/.style = {font=\\footnotesize, inner sep=2pt}\n  ]\n"
+        "  \\node[box] (pos) {position \\(s\\)};\n"
+        "  \\node[box, right=of pos] (anc) {probe \\(a \\in A\\)\\\\[-2pt] \\(x(s+a) = x(t+a)\\)?};\n"
+        "  \\node[final, below=of anc] (ref) {ruled out\\\\[-2pt] exact, final};\n"
+        "  \\node[box, below left=11mm and 1mm of ref] (occ) {match};\n"
+        "  \\draw[edge] (pos) -- (anc);\n"
+        "  \\draw[edge] (anc) -- node[lab, left] {differs} (ref);\n"
+        "  \\draw[edge] (ref) -- node[lab, left] {agrees} (occ);\n"
+        "\\end{tikzpicture}\n\\end{center}\n\\end{document}\n";
+    TEST_ASSERT_EQUAL_UINT(1u, pdf_read(s_text, CLI_UNITY_LENGTH(s_text), "tikz.pdf"));
+    // the nodes go out as stroked boxes, and the edges and their tips as stroked lines
+    TEST_ASSERT_TRUE(pdf_holds(" re S\n"));
+    TEST_ASSERT_TRUE(pdf_holds(" l S\n"));
+    TEST_ASSERT_TRUE(pdf_holds(" re f\n"));
 }

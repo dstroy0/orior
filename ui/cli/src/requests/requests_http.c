@@ -4,12 +4,12 @@
 // read whole. The call passes over each answer of 1xx but 101. It reads a chunked body, one of a length, and one to the
 // connection's end, at max CLI_REQUESTS_BODY of it, with the rest cut. Also gzip and deflate undone, and how long each
 // part took
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../comms/tls.h"
 #include "../machine/net.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "requests_internal.h"
 
 // A connection: its socket, its TLS session where it is https, and the work state that the call reads its bytes into

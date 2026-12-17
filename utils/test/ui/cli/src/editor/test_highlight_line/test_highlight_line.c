@@ -7,7 +7,7 @@
 // test_highlight_line.c: a rule that names a state past the room of a name pushes none, and the line ends in the state
 // it began in
 #include "ui/cli/src/editor/highlight.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_grammar[4096];

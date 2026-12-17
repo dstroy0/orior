@@ -3,10 +3,10 @@
 // symbols_complete.c: the names that complete a word in a file of the tree. The tree's branch for the file holds the
 // names its last walk or save joined, each with what it is. The line under edit gives the rest: its own names, read
 // off that line alone. No call reads the text past that line or walks the file again
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 

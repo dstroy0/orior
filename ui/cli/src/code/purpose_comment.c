@@ -5,7 +5,7 @@
 #include "../editor/files_internal.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
 #include "purpose_lines.h"
 

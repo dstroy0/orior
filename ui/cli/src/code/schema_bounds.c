@@ -4,7 +4,7 @@
 // `multipleOf`, with draft 4's boolean exclusive bounds read beside them. The call reports the last bound that it
 // passes. Also a string checked against `minLength` and `maxLength`, counted in characters, and `pattern`
 #include "../../../../includes/arith/arith.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct

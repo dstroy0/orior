@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_deflate.c: CRC-32, and deflate read: stored, fixed and dynamic blocks (archive_pack.c writes it)
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "archive_internal.h"
 
 // The bits of deflated data read, the low bit of each byte first

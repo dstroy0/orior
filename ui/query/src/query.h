@@ -7,7 +7,9 @@
 // toolchains.
 #ifndef QUERY_H
 #define QUERY_H
-#include "../../cli/src/command_line/callback_cfg.h"
+#include "../../../includes/system_calls/query_calls.h"
+#include "../../../includes/bounds/bounds.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 
@@ -17,85 +19,6 @@ typedef struct QueryCfg QueryCfg;
 extern "C"
 {
 #endif
-
-// the longest path the query names, and the longest line it prints
-#define QUERY_PATH_MAX_LEN 1024u
-
-#define QUERY_LINE_MAX_LEN 4096u
-
-    // A program by what it is for
-    typedef enum
-    {
-        // the C compiler that builds the tree's C programs: cc or gcc, or clang
-        QUERY_ROLE_C,
-        // the C++ compiler that compiles the code generator's .cu files as C++
-        QUERY_ROLE_CXX,
-        // nvcc, the vendor's compiler, and nvdisasm and cuobjdump beside it
-        QUERY_ROLE_NVCC,
-        QUERY_ROLE_NVDISASM,
-        QUERY_ROLE_CUOBJDUMP,
-        // cl, the host compiler nvcc calls on Windows
-        QUERY_ROLE_CL,
-        // the tree's Python
-        QUERY_ROLE_PYTHON,
-        // nvidia-smi, which reports whether the part is free
-        QUERY_ROLE_NVIDIA_SMI,
-        // docker, which runs the harness's images; curl, which fetches the vendor's archives; tar, which unpacks them
-        QUERY_ROLE_DOCKER,
-        QUERY_ROLE_CURL,
-        QUERY_ROLE_TAR,
-        QUERY_ROLE_COUNT
-    } QueryRole;
-
-    typedef struct
-    {
-        void *context;
-        QueryRole role;
-        char *path;
-        size_t capacity;
-        VerbaLinea *err_msg;
-    } QueryEachRolePathCapacityErrMsgCfg;
-
-    // Where the code finds the query's programs. The program of a role goes into `path`, sized for `capacity`: 1, or 0
-    // with why written into `err_msg`. That why says in words what to do where the code did not find the program. Also
-    // the PATH that every program the query starts runs with
-    typedef struct
-    {
-        int (*program)(const QueryEachRolePathCapacityErrMsgCfg *args);
-        const char *(*run_path)(void *context);
-        void *context;
-    } QueryPrograms;
-
-    // what a line printed goes to: `length` bytes of `text`, one line without its end
-    typedef struct
-    {
-        void (*print)(const CliEachLineSizeCfg *args);
-        void *context;
-    } QuerySink;
-
-    // Which of a run's files stay as the run leaves them: every one, none, or each confirmed
-    typedef enum
-    {
-        QUERY_LEAVE_ALL,
-        QUERY_LEAVE_NONE,
-        QUERY_LEAVE_PROMPT
-    } QueryLeave;
-
-    // the answer for one file: this one left or not, or every one from here on
-    typedef enum
-    {
-        QUERY_ANSWER_YES,
-        QUERY_ANSWER_NO,
-        QUERY_ANSWER_ALL,
-        QUERY_ANSWER_NONE
-    } QueryAnswer;
-
-    // whoever answers for a file: whether the file at `path` stays as the run leaves it, its difference displayed
-    typedef struct
-    {
-        QueryAnswer (*prompt)(const CliEachPathCfg *args);
-        void *context;
-    } QueryPrompter;
 
     // One input a command takes: a choice among `choices`, a word, or free words
     typedef struct

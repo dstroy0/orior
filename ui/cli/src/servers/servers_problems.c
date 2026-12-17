@@ -18,9 +18,9 @@
 #include "servers_internal.h"
 
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the severity that counts as an error
 #define CLI_PROBLEMS_ERROR 1u

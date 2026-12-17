@@ -2,20 +2,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """ttf.py: a TrueType font file written from its glyphs. Each glyph is closed contours of points in font units with y
 up, each point on the outline or the control of a quadratic curve. The file holds the tables head, hhea, maxp, OS/2,
-hmtx, cmap, loca, glyf, name and post. The cmap has format 4 for the characters below U+10000 and format 12 for all
-of them."""
+hmtx, cmap, loca, glyf, name and post, and any table past those. The cmap has format 4 for the characters below
+U+10000 and format 12 for all of them."""
 
 import struct
 
 
 class Glyph:
-    """One glyph: its name, its characters, its advance in font units, and its contours. Each contour is a list of
-    (x, y, on) with integer x and y."""
+    """One glyph: its name, its characters, its advance in font units, its lean, and its contours. Each contour is a
+    list of (x, y, on) with integer x and y."""
 
     def __init__(self, name, codes, advance, contours):
         self.name = name
         self.codes = list(codes)
         self.advance = int(round(advance))
+        self.lean = 0.0
         self.contours = [[(int(round(x)), int(round(y)), bool(on)) for x, y, on in contour] for contour in contours]
 
     def box(self):
@@ -101,8 +102,9 @@ def _name(family, style):
     return struct.pack(">HHH", 0, len(records), 6 + 12 * len(records)) + entries + strings
 
 
-def written(path, glyphs, family, style, ascent, descent, x_height, cap_height):
-    """The font file at `path`. `glyphs` starts with the glyph that draws a character that the font lacks."""
+def written(path, glyphs, family, style, ascent, descent, x_height, cap_height, extra=None):
+    """The font file at `path`. `glyphs` starts with the glyph that draws a character that the font lacks. `extra`
+    maps the tag of each table past those to its bytes."""
     glyf = b""
     offsets = []
     for glyph in glyphs:
@@ -147,6 +149,7 @@ def written(path, glyphs, family, style, ascent, descent, x_height, cap_height):
         b"name": _name(family, style),
         b"post": post,
     }
+    tables.update(extra or {})
     tags = sorted(tables)
     count = len(tags)
     search = 1

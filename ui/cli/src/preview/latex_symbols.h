@@ -17,7 +17,7 @@
 
 // the bytes of a symbol's name with its end, and the count of symbols
 #define CLI_LATEX_SYMBOL_NAME 19u
-#define CLI_LATEX_SYMBOLS 216u
+#define CLI_LATEX_SYMBOLS 225u
 
 // One symbol: its command's name without the backslash, its character, and its class
 typedef struct

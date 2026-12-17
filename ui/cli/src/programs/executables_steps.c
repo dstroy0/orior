@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_steps.c: the job that builds a program from the scripts of the tree. It holds its declaration of itself,
 // and its steps, each run with the build's own tool
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "executables_internal.h"
 
 typedef struct

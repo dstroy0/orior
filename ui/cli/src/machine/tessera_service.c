@@ -5,7 +5,7 @@
 // runs the job itself. Else orior's own program runs again as `imp tessera-raised`, and writes its account to a file.
 // This process prints that account once the raised one ends
 #include "tessera_service.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../programs/executables.h"
 
 // the jobs, as the reader names them

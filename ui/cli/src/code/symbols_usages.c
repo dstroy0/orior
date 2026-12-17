@@ -12,10 +12,10 @@
 // The call walks once each file that holds the name, and notes its leaves of the name as the walk passes them. It sets
 // aside one that a local of its function shadows. The roles that their grammar's tokens name give a name, a local, a
 // parameter, a region's brackets and a statement's end. A head that declares a function gives a function's region.
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 

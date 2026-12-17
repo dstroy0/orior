@@ -9,9 +9,9 @@
 //
 // The vendor's archive takes its name from the version. A path goes into the container as the container sees it. The
 // suite keeps the architectures that the words name, and it refuses one past its room
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/learn/tables_internal.h"
 #include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"

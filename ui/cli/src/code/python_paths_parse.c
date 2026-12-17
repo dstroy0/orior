@@ -5,7 +5,7 @@
 // keyword argument's name
 #include "../../../../includes/regexp/regexp.h"
 #include "../editor/files_internal.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "python_paths_internal.h"

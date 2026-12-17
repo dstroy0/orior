@@ -10,6 +10,12 @@ from pen import Nib
 
 AXIS = 250
 RULE = Nib(40, 40)
+# the nib of a parenthesis: thick where it goes up, thin where it turns across
+PAREN = Nib(56, 20)
+# the size of a script and of a script of a script, in percent of the text's. They are the face's values of the MATH
+# constants ScriptPercentScaleDown and ScriptScriptPercentScaleDown
+SCRIPT_PERCENT = 80
+SCRIPTSCRIPT_PERCENT = 60
 # the reach of a relation and a binary operator to each side of its middle, and the middle of a symbol of 778
 REACH = 333
 MID = 389
@@ -159,14 +165,30 @@ def _slash(d, cx=MID, cy=AXIS, r=330):
     d.line(cx + 0.45 * r, cy + r, cx - 0.45 * r, cy - r, RULE)
 
 
-def _integral(d, cx=280, contour=False):
-    d.curve(cx + 170, 760, cx + 140, 800, cx + 90, 790, cx + 70, 720, RULE)
-    d.line(cx + 70, 720, cx - 70, -220, RULE)
-    d.curve(cx - 70, -220, cx - 90, -290, cx - 140, -300, cx - 170, -260, RULE)
-    d.dot(cx + 165, 745, 35)
-    d.dot(cx - 165, -245, 35)
+def _integral(d, cx=280, contour=False, top=800, bottom=-300, lean=70, ring=130):
+    """An integral from `bottom` to `top`, its stem `lean` to each side of `cx`. Its hooks keep their size at each
+    height, and a contour integral has a ring of radius `ring` on the axis."""
+    d.curve(cx + lean + 100, top - 40, cx + lean + 70, top, cx + lean + 20, top - 10, cx + lean, top - 80, RULE)
+    d.line(cx + lean, top - 80, cx - lean, bottom + 80, RULE)
+    d.curve(cx - lean, bottom + 80, cx - lean - 20, bottom + 10, cx - lean - 70, bottom, cx - lean - 100, bottom + 40, RULE)
+    d.dot(cx + lean + 95, top - 55, 35)
+    d.dot(cx - lean - 95, bottom + 55, 35)
     if contour:
-        _circle(d, cx, AXIS, 130)
+        _circle(d, cx, AXIS, ring)
+
+
+# the place of the foot of a radical's V, the height of its descent, and the stroke of its descent
+RADICAL_V = 380
+RADICAL_DESCENT = 560
+DESCENT = Nib(70, 70)
+
+
+def radical(d, advance, top, bottom):
+    """A radical from `bottom` to `top`: a tick, a descent to the V, and a rise to the right of `advance` at the top,
+    where the rule over the radicand starts. The tick and the descent keep their size at each height."""
+    d.line(80, bottom + RADICAL_DESCENT - 60, 170, bottom + RADICAL_DESCENT, RULE)
+    d.line(170, bottom + RADICAL_DESCENT, RADICAL_V, bottom, DESCENT)
+    d.line(RADICAL_V, bottom, advance, top, RULE)
 
 
 def _big_sum(d):
@@ -199,34 +221,38 @@ def _dots(d, xs, ys, r=40):
         d.dot(x, y, r)
 
 
-def _bracket(d, x_stem, x_end, left_side):
-    d.line(x_end, TOP, x_stem, TOP, RULE)
-    d.line(x_stem, TOP, x_stem, BOTTOM, RULE)
-    d.line(x_stem, BOTTOM, x_end, BOTTOM, RULE)
+def _bracket(d, x_stem, x_end, left_side, top=TOP, bottom=BOTTOM):
+    d.line(x_end, top, x_stem, top, RULE)
+    d.line(x_stem, top, x_stem, bottom, RULE)
+    d.line(x_stem, bottom, x_end, bottom, RULE)
 
 
-def _ceil_floor(d, x_stem, x_end, top):
-    y = TOP if top else BOTTOM
-    d.line(x_stem, TOP, x_stem, BOTTOM, RULE)
+def _ceil_floor(d, x_stem, x_end, at_top, top=TOP, bottom=BOTTOM):
+    y = top if at_top else bottom
+    d.line(x_stem, top, x_stem, bottom, RULE)
     d.line(x_stem, y, x_end, y, RULE)
 
 
-def _brace(d, x_point, x_stem, sign):
-    d.curve(x_stem + sign * 120, TOP, x_stem + sign * 20, TOP, x_stem, TOP - 50, x_stem, TOP - 150, RULE)
-    d.line(x_stem, TOP - 150, x_stem, AXIS + 120, RULE)
-    d.curve(x_stem, AXIS + 120, x_stem, AXIS + 30, x_point + sign * 40, AXIS, x_point, AXIS, RULE)
-    d.curve(x_point, AXIS, x_point + sign * 40, AXIS, x_stem, AXIS - 30, x_stem, AXIS - 120, RULE)
-    d.line(x_stem, AXIS - 120, x_stem, BOTTOM + 150, RULE)
-    d.curve(x_stem, BOTTOM + 150, x_stem, BOTTOM + 50, x_stem + sign * 20, BOTTOM, x_stem + sign * 120, BOTTOM, RULE)
+def _brace(d, x_point, x_stem, sign, top=TOP, bottom=BOTTOM):
+    """A brace from `bottom` to `top`, its point at the middle. Its curls keep their size at each height."""
+    middle = 0.5 * (top + bottom)
+    d.curve(x_stem + sign * 120, top, x_stem + sign * 20, top, x_stem, top - 50, x_stem, top - 150, RULE)
+    d.line(x_stem, top - 150, x_stem, middle + 120, RULE)
+    d.curve(x_stem, middle + 120, x_stem, middle + 30, x_point + sign * 40, middle, x_point, middle, RULE)
+    d.curve(x_point, middle, x_point + sign * 40, middle, x_stem, middle - 30, x_stem, middle - 120, RULE)
+    d.line(x_stem, middle - 120, x_stem, bottom + 150, RULE)
+    d.curve(x_stem, bottom + 150, x_stem, bottom + 50, x_stem + sign * 20, bottom, x_stem + sign * 120, bottom, RULE)
 
 
-def _paren(d, x_tip, x_mid):
-    d.curve(x_tip, TOP, x_mid, TOP - 250, x_mid, BOTTOM + 250, x_tip, BOTTOM, Nib(56, 20))
+def _paren(d, x_tip, x_mid, top=TOP, bottom=BOTTOM):
+    reach = 0.25 * (top - bottom)
+    d.curve(x_tip, top, x_mid, top - reach, x_mid, bottom + reach, x_tip, bottom, PAREN)
 
 
-def _angle(d, x_tip, x_end):
-    d.line(x_end, TOP, x_tip, AXIS, RULE)
-    d.line(x_tip, AXIS, x_end, BOTTOM, RULE)
+def _angle(d, x_tip, x_end, top=TOP, bottom=BOTTOM):
+    middle = 0.5 * (top + bottom)
+    d.line(x_end, top, x_tip, middle, RULE)
+    d.line(x_tip, middle, x_end, bottom, RULE)
 
 
 def _heart(d, cx, cy, r):
@@ -447,7 +473,7 @@ _put(0x2209, 667, lambda d: (_subset(d, 333, AXIS, 250, 250), d.line(83, AXIS, 5
 _put(0x220B, 667, lambda d: (_subset(d, 333, AXIS, 250, 250, flip=True), d.line(83, AXIS, 583, AXIS, RULE)))
 _put(0x2217, 500, lambda d: [d.line(250 + 170 * math.sin(2 * math.pi * at / 6), AXIS + 170 * math.cos(2 * math.pi * at / 6), 250, AXIS, RULE) for at in range(6)])
 _put(0x2218, 500, lambda d: _circle(d, 250, AXIS, 110))
-_put(0x221A, 833, lambda d: (d.line(80, 300, 170, 360, RULE), d.line(170, 360, 380, -200, Nib(70, 70)), d.line(380, -200, 780, 800, RULE)))
+_put(0x221A, 833, lambda d: radical(d, 833, 800, -200))
 _put(0x221D, 778, lambda d: (d.curve(722, 400, 600, 400, 500, 300, 389, 200, RULE), d.curve(389, 200, 300, 100, 200, 100, 150, 150, RULE),
                              d.curve(150, 150, 70, 230, 150, 360, 260, 330, RULE), d.curve(260, 330, 330, 300, 450, 150, 520, 120, RULE),
                              d.curve(520, 120, 600, 90, 680, 100, 722, 100, RULE)))
@@ -461,8 +487,8 @@ _put(0x2227, 667, lambda d: _wedge(d, 333, 0, 560, 250))
 _put(0x2228, 667, lambda d: _wedge(d, 333, 0, 560, 250, True))
 _put(0x2229, 667, lambda d: _cap(d, 333, 0, 560, 250))
 _put(0x222A, 667, lambda d: _cap(d, 333, 0, 560, 250, True))
-_put(0x222B, 556, lambda d: _integral(d))
-_put(0x222E, 556, lambda d: _integral(d, contour=True))
+_put(0x222B, 417, lambda d: _integral(d, 250))
+_put(0x222E, 417, lambda d: _integral(d, 250, contour=True))
 _put(0x223C, 778, lambda d: _tilde(d, MID, AXIS))
 _put(0x2240, 278, lambda d: (d.curve(139, 650, 60, 550, 60, 450, 139, 350, RULE), d.curve(139, 350, 218, 250, 218, 150, 139, 50, RULE)))
 _put(0x2243, 778, lambda d: (_tilde(d, MID, AXIS + 110), d.line(MID - REACH, AXIS - 110, MID + REACH, AXIS - 110, RULE)))

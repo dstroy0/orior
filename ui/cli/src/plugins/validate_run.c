@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_run.c: one check of the copy. That is the words that run the prover on it, and the limits' settings just
 // before the file. Also the check run within the tool's patience, with its errors after its output
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "validate_internal.h"
 
 typedef struct

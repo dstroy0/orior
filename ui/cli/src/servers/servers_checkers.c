@@ -10,12 +10,12 @@
 // on.
 //
 // Last, the call runs over the tree each checker that reads a tree whole.
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../machine/settings.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/checkers.h"
 #include "servers_internal.h"
 

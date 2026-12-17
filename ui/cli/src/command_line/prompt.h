@@ -10,7 +10,7 @@
 #include "../text/typed.h"
 #include "cli_internal.h"
 #include "embed_dispatch_layout.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 typedef struct CliPromptCfg CliPromptCfg;
 typedef struct CliPromptRowsCfg CliPromptRowsCfg;

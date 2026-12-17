@@ -7,9 +7,9 @@
 //
 // The call does not read the code's tokens past CLI_SHAPE_TOKENS, or the pattern's past CLI_SHAPE_PATTERN. One search
 // runs at a time
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "shape_internal.h"
 
 // A walk of the text forward: the byte it is at, its line and its column in UTF-16 units, and where its line starts

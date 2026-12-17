@@ -12,10 +12,10 @@
 #include "qry.h"
 
 #include "../command_line/command_line.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "embed_atomic.h"
 
 // The max folders of runs and the bytes their paths take, and the max runs listed and the max lessons. Then the bytes

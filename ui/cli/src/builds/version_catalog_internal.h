@@ -7,7 +7,7 @@
 // version_catalog_check.c, version_catalog_entries.c, version_catalog_complete.c)
 #ifndef VERSION_CATALOG_INTERNAL_H
 #define VERSION_CATALOG_INTERNAL_H
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "builds.h"
 #include "embed_dispatch_layout.h"
 

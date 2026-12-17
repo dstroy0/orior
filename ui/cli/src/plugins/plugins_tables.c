@@ -4,10 +4,10 @@
 // table of the tree fills reads from that table. `{name}` in the paths of the tables is the name of the plugin's
 // folder. A rule whose pattern is a word list takes the words of the list as its pattern. Also the folders of a plugin
 #include "../../../../includes/regexp/regexp.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/defs.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "plugins.h"
 
 // the patterns that read a list of a table: the rows that a cell in one column keeps. Also each cell that a pattern

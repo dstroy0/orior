@@ -14,7 +14,7 @@
 // the first of its names on the PATH, before the folder order. On Windows, no tool links a POSIX library
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

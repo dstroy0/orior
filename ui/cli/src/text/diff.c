@@ -11,7 +11,7 @@
 // The edit's capacity, the hashes, the frontier's band and the steps, is one cell. Its size fits the two texts' lines
 // for the one edit. The call traces each round's band in a cell of its own for the walk back, and both go as the edit
 // ends. Past CLI_DIFF_MAX_EDITS rounds, the texts read as too far apart.
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -4,8 +4,8 @@
 // or to a printer at an ipp:// address
 #include "../command_line/cli_internal.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "ipp.h"
 #include "print.h"
 

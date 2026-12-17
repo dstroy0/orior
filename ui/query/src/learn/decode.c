@@ -3,7 +3,7 @@
 // decode.c: a run's tables and blobs, read from the command line through the decoder (kdecode.c). `decode` passes its
 // words to the decoder as they are: `--table <table> <run.qry>`, `--blob <name> <run.qry>` and the rest. The decoder is
 // a member of a run of its own. The call reports what the decoder passed that run as `orior_kdecode`
-#include "../../../cli/src/messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../query_loops.h"
 
 // the record the decoder passes its text in (KDECODE_DISPLAYED, kdecode_internal.h)

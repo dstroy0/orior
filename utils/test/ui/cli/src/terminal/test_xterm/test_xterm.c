@@ -30,7 +30,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // the source compiled here, with the test's guard
 #define g_platform_guard s_test_guard
 #include "embed_types.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"

@@ -13,8 +13,8 @@
 // once by walkers on threads of their own read as one walked alone; and a paged text is colored the same way through
 // the pages
 #include "ui/cli/src/code/symbols.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/callback_cfg/callback_cfg.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
@@ -25,7 +25,7 @@
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/text/edits.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the lines of the branch, a comment opened on the first and closed on the one before the last

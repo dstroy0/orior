@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_query.c: the query's calls on POSIX. They remove, copy, rename and write files and folders. They read a file's
 // time, make a path full, and use the terminal. They also give the engine's library of a link
-#include "../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../ui/query/src/query_internal.h"
-#include "../../../ui/query/src/query_loops.h"
-#include "../../../ui/query/src/tools/tools_internal.h"
+#include "../../callback_cfg/callback_cfg.h"
+#include "../../system_calls/query_calls.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if !defined(_WIN32)
-#include "../../../ui/cli/src/text/text.h"
+#include "../../text/text.h"
 #include "posix_kernel.h"
 
 // One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also

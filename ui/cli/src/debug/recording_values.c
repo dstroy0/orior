@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_values.c: what the replay requests of the read record of a run. That is a frame's names' values at a step,
 // the frames at a step, and a name's history through the run. Each comes from the line records that the steps name
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "recording_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

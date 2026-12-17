@@ -24,16 +24,16 @@
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
 #include "terminal_tabs.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "embed_types.h"
 
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../command_line/rings.h"
 #include "../editor/pages.h"
 #include "../editor/view.h"
 #include "../machine/state.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "keys.h"
 

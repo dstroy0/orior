@@ -4,8 +4,8 @@
 // it read and may leave. Every process that a loop starts reaches the run by QRY. A run's .qry contains everything the
 // run did and every file it ran against. It holds each file as the run read it, and as the run left each one that it
 // changed. As a run ends, its folder keeps only the newest QRY_RETAINED runs, 64 where QRY_RETAINED names none.
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_internal.h"
 
 // A run carried from: its path and when it last changed

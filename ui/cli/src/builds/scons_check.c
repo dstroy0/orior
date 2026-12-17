@@ -8,13 +8,13 @@
 // The call does not store more imports than CLI_SCONS_IMPORTS. It does not match the names exported past
 // CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../editor/files.h"
 #include "../text/json_tree.h"
 #include "scons_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // The max names a file imports, and the max names exported matched to them with the bytes they take. Then the max
 // files the check reads for what they export, and the max bytes of one read

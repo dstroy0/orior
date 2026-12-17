@@ -16,7 +16,7 @@
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/comms/container.h"
 #include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const CliProcess s_tree[6] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}};

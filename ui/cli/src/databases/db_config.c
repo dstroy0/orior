@@ -3,9 +3,9 @@
 // db_config.c: the connections that a tree names in databases.json at its top folder. The call reads them, and stores
 // one in place of one of the same name or renamed. It takes one out with the password that the keychain stored for it.
 // It writes each as the window reads it, with whether it is open
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
 #include "embed_types.h"

@@ -4,11 +4,11 @@
 // terminal's width. Also a text cut to it and broken into lines at it, and a word quoted for the runner's shell words.
 // Then the tree's jobs read, and a job found by the word that names it. Last, the values that a run's words give a job,
 // and a stage job's subject
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "command_line_internal.h"
 #include "embed_types.h"
 #include "job_ring.h"

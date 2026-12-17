@@ -3,10 +3,10 @@
 // debug_bytecode.c: the bytecode of the function of a Python file that contains a line, as the tree's Python compiles
 // it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
 // 1, as its words
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../tests/test_runs.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "debug_internal.h"
 
 // the shim that writes the bytecode of the function that contains a line of a Python file

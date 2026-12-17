@@ -3,8 +3,8 @@
 // debug_events.c: an adapter's events as a session receives them: its readiness, the process that it debugs, and a
 // stop, which ends a step across. Also a stop at a breakpoint that the reader did not place, reported as the stop of a
 // data breakpoint, which it is. Then each event passed on with the session's number
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
 
 // The start of the clear of a step across: the session, and whether a clear starts

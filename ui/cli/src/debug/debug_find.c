@@ -3,13 +3,13 @@
 // debug_find.c: the adapter that debugs a language, from the first toolchain found of those that have one for it. Also
 // a program built for debugging, into build/debug/. The CMake or Meson build that makes it builds it, or the `builds`
 // of the toolchain of its language
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "debug_internal.h"
 
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the max toolchains one search names, and the max lines of a failed build reported
 #define CLI_DEBUG_NAMED 64u

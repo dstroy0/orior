@@ -4,9 +4,9 @@
 // the libraries that those load in turn, and what a report tells. Last, the libraries found through a PATH copied
 // beside the program
 #include "binary.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 
 // the Visual C++ runtime's libraries, which its Redistributable installs, and their debug forms, which only Visual

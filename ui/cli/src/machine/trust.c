@@ -3,9 +3,9 @@
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "trust_internal.h"
 
 // the nodes and the bytes of their texts that the stored answers take past those read. That is the list, its two lists,

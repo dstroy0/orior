@@ -3,9 +3,9 @@
 // code_page.c: a code page read from the system's own file, once for the run, and bytes decoded through it. A Windows
 // page file gives a table for the first byte and a table for each lead byte. A charmap gives one line for each code,
 // and the call sorts the codes once and makes the blocks from them
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "archive_internal.h"
 #include "code_page.h"

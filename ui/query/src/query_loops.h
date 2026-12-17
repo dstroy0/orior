@@ -5,32 +5,9 @@
 // run written into `err_msg`
 #ifndef QUERY_LOOPS_H
 #define QUERY_LOOPS_H
+#include "../../../includes/system_calls/query_calls.h"
 #include "embed_dispatch_layout.h"
 #include "query_internal.h"
-
-typedef struct QueryLoopsWordsWordsTransportCfg QueryLoopsWordsWordsTransportCfg;
-typedef struct QueryLoopsFolderCfg QueryLoopsFolderCfg;
-typedef struct QueryLoopsContextFolderCfg QueryLoopsContextFolderCfg;
-typedef struct QueryLoopsContextErrMsgPartCfg QueryLoopsContextErrMsgPartCfg;
-typedef struct QueryLoopsErrMsgContextWordsCfg QueryLoopsErrMsgContextWordsCfg;
-typedef struct QueryLoopsContextErrMsgNameRunCfg QueryLoopsContextErrMsgNameRunCfg;
-typedef struct QueryLoopsErrMsgWordsCountInputCfg QueryLoopsErrMsgWordsCountInputCfg;
-typedef struct QueryLoopsContextErrMsgNameCfg QueryLoopsContextErrMsgNameCfg;
-typedef struct QueryLoopsRootTypesCfg QueryLoopsRootTypesCfg;
-typedef struct QueryLoopsContextErrMsgCfg QueryLoopsContextErrMsgCfg;
-typedef struct QueryLoopsErrMsgWordsCfg QueryLoopsErrMsgWordsCfg;
-typedef struct QueryLoopsContextErrMsgRulesetsCfg QueryLoopsContextErrMsgRulesetsCfg;
-typedef struct QueryLoopsContextRunCfg QueryLoopsContextRunCfg;
-typedef struct QueryLoopsErrMsgContextCfg QueryLoopsErrMsgContextCfg;
-typedef struct QueryLoopsErrMsgWordsCountCfg QueryLoopsErrMsgWordsCountCfg;
-typedef struct QueryLoopsErrMsgWordsCountModeCfg QueryLoopsErrMsgWordsCountModeCfg;
-typedef struct QueryLoopsRootCfg QueryLoopsRootCfg;
-typedef struct QueryLoopsErrMsgCfg QueryLoopsErrMsgCfg;
-typedef struct QueryLoopsCuCfg QueryLoopsCuCfg;
-typedef struct QueryLoopsContextCfg QueryLoopsContextCfg;
-typedef struct QueryLoopsWordsWordsCfg QueryLoopsWordsWordsCfg;
-typedef struct QueryLoopsWordsWordsTextCfg QueryLoopsWordsWordsTextCfg;
-typedef struct QueryLoopsCfg QueryLoopsCfg;
 
 #define QUERY_USAGE                                                                                                    \
     "imp protocol takes one of course, tables, decode, query, learn, cross, write, pairs, stick, retention, "          \
@@ -63,38 +40,6 @@ int query_context_end(const QueryLoopsContextRunCfg *args);
 // the texts composed for lists of words located at once, beyond the words they point at, a ring in one cell for the
 // run
 #define QUERY_WORD_TEXTS 256u
-
-// A list of words for a program: the words, NULL after the last
-typedef struct
-{
-    const char *word_text[QUERY_WORDS_MAX + 1u];
-    unsigned int count;
-} QueryWords;
-
-// `word` added to `words`; a copy of `text` added to `words`, stored in the ring of composed texts
-void query_words_add(const QueryLoopsWordsWordsCfg *args);
-void query_words_text(const QueryLoopsWordsWordsTextCfg *args);
-
-// What each system adds to a build of nvcc's (platform/windows.c, platform/posix.c). First the host compiler that
-// nvcc takes, as `-ccbin` and the folder cl is in, where `programs` finds cl on Windows. `msvc` adds the flags that
-// cl compiles C11 with.
-//
-// Then the engine's objects that a link of the engine takes, from the list in the folder `engine`. They go into
-// `objects`, at max QUERY_WORDS_MAX, and their text into a cell that `text` holds. The result is their count. Then the
-// link of the engine in `engine` added to `words`, its `count` objects first where it has them
-typedef struct
-{
-    QueryWords *words;
-    const QueryPrograms *programs;
-    int msvc;
-    const char *engine;
-    const char **objects;
-    char **text;
-    unsigned int count;
-} QueryNvccCtx;
-void query_nvcc_host(const QueryNvccCtx *args);
-unsigned int query_engine_objects(const QueryNvccCtx *args);
-void query_engine_link(const QueryNvccCtx *args);
 
 // The part's files in the tree and the vendor's tables
 typedef struct
@@ -388,18 +333,6 @@ struct QueryLoopsContextCfg
     QueryStickPaths *paths;
 };
 
-struct QueryLoopsWordsWordsCfg
-{
-    QueryWords *words_words_pointer;
-    const char *word_text;
-};
-
-struct QueryLoopsWordsWordsTextCfg
-{
-    QueryWords *words_words_pointer;
-    const char *text;
-};
-
 struct QueryLoopsCfg
 {
     VerbaLinea *line;
@@ -436,24 +369,6 @@ EMBED_TABLE_STORAGE QueryLoopsContextErrMsgNameRunNs query_loops_context_err_msg
     .context_teed = query_context_teed,
     .context_run = query_context_run,
     .context_dispatch = query_context_dispatch,
-};
-
-typedef struct
-{
-    void (*words_add)(const QueryLoopsWordsWordsCfg *args);
-} QueryLoopsWordsWordsNs;
-EMBED_TABLE_LAYOUT(QueryLoopsWordsWordsNs, words_add);
-EMBED_TABLE_STORAGE QueryLoopsWordsWordsNs query_loops_words_words EMBED_UNUSED = {
-    .words_add = query_words_add,
-};
-
-typedef struct
-{
-    void (*words_text)(const QueryLoopsWordsWordsTextCfg *args);
-} QueryLoopsWordsWordsTextNs;
-EMBED_TABLE_LAYOUT(QueryLoopsWordsWordsTextNs, words_text);
-EMBED_TABLE_STORAGE QueryLoopsWordsWordsTextNs query_loops_words_words_text EMBED_UNUSED = {
-    .words_text = query_words_text,
 };
 
 typedef struct

@@ -4,11 +4,11 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/deploy/deploy_send.c
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/sort.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The lines that the test's machines ran, each ended. Then the run that fails, counted from 1, 0 for none, and the runs

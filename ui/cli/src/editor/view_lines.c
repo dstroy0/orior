@@ -4,7 +4,7 @@
 //
 // A column is in UTF-16 units, as the text's lines are in the store. The call reads the pointer's cell into a
 // column, with tabs set to their stops.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
 // the text's lines: how many, as far as the pages' index read for a paged text

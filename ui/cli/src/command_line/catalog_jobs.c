@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // catalog_jobs.c: the driver's jobs, the runners, the page builders, the stage scripts and their pipelines, and the
 // test suites. Also the whole catalog, read in the order that the engine's own steps run
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // A reading's lists, in a cell that the read takes and gives back. That is the runs, parts and paths listed,
 // the subjects, and the folders within them and their files. Also the folders of each depth collected. Each list is in

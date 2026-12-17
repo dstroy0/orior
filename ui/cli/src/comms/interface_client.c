@@ -5,8 +5,8 @@
 // it requests a frame at a time, and passes the region of a long body over with its frame
 #include "../command_line/cli_internal.h"
 #include "../command_line/rings.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "interface_internal.h"
 
 // the bytes of an answer stored

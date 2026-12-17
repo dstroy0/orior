@@ -3,7 +3,7 @@
 // servers_edits.c: a server's workspace edit written as each file's edits. They go in a cell counted to the edit's
 // files and edits before the call reads them. An edit of a file that its server gets as a slice is an edit of the file
 // that its lines came from. One on a bracket that the slice closes is none
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
 #include "servers_internal.h"
 

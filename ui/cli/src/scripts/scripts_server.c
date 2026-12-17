@@ -6,7 +6,7 @@
 // `server`. Where the message is a request, the worker answers the server with the host's answer, or null where the
 // host has none
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../servers/lsp.h"
 #include "../servers/servers.h"
 #include "scripts_internal.h"

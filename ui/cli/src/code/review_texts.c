@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_texts.c: the files' texts put in the review's capacity, each read whole into a line first
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "review_internal.h"
 
 unsigned int cli_review_text_append(const CliReviewTextLengthCtx *args)

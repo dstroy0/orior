@@ -4,7 +4,7 @@
 // are (cli_commands.c). This file works out where each title and menu is, and which pixel is on what.
 #include "menubar.h"
 #include "../../../includes/arith/arith.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../../includes/pool/pool.h"
 
 #include "../../../includes/glass/glass.h"
 #include "../../../includes/window/top_menu.h"

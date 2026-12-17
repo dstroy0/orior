@@ -9,10 +9,10 @@
 // that a case names. The pool's temporary cells refuse the one that a case names. Each other part is the tree's own
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/cli_internal_calls.h"
-#include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/envs.h"
 #include "ui/cli/src/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

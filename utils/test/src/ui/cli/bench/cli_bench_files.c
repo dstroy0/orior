@@ -5,7 +5,7 @@
 // and the tree searched as the window's search does it
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../ui/cli/src/code/symbols.h"
-#include "../../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/files_internal.h"
 #include "bench.h"

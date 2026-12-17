@@ -13,7 +13,7 @@
 #include "preview_markdown.h"
 #include "embed_types.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the sizes in unscaled pixels: the body's text and its line, the code's text and its line, and the code block's
@@ -1870,7 +1870,9 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
                .role = CLI_PREVIEW_ROLE_TEXT);
     // the write pass positions into this call's cells, the items carried before copied out of their cells first
     const unsigned long long item_bytes = CLI_PREVIEW_ITEM_AT(counted.items);
-    const unsigned long long cell_bytes = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));
+    // after the blocks, their numbers in the order of their lines, which is their own order in Markdown
+    const unsigned long long order_at = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));
+    const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * sizeof(unsigned int));
     unsigned char *const positioning =
         (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
     char *const positioning_text = (counted.text_bytes != 0u)
@@ -1912,6 +1914,11 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
                .lines = lines, .count = count, .x = CLI_PREVIEW_PAD, .y = &y, .width = width, .depth = 0u,
                .role = CLI_PREVIEW_ROLE_TEXT);
     positioned.height = ((y + CLI_PREVIEW_PAD_FOOT) > positioned.height) ? y + CLI_PREVIEW_PAD_FOOT : positioned.height;
+    unsigned int *const order = (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL;
+    for (unsigned int block = 0u; (order != NULL) && (block < positioned.blocks); block += 1u)
+    {
+        order[block] = block;
+    }
     // the cells the items are in, written once, the cells they was in before released
     const CarcerMovableEntry *const cell =
         (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
@@ -1933,8 +1940,14 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
         }
         EMBED_CALL(cell_released, MarkdownCtx, .cell = items->cell);
         EMBED_CALL(cell_released, MarkdownCtx, .cell = items->text_cell);
-        *items = (CliPreviewItems){cell,      positioned.items,      item_bytes,       positioned.blocks,
-                                   text_cell, positioned.text_bytes, positioned.height};
+        *items = (CliPreviewItems){.cell = cell,
+                                   .items = positioned.items,
+                                   .block_at = item_bytes,
+                                   .blocks = positioned.blocks,
+                                   .text_cell = text_cell,
+                                   .text_bytes = positioned.text_bytes,
+                                   .height = positioned.height,
+                                   .order_at = order_at};
     }
     else
     {

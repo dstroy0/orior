@@ -3,10 +3,10 @@
 // prints.c: the lines that a change added that print as a print for a task does. The call reads them from git's diff of
 // each repository of the tree, and from the files new to git
 #include "prints.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "git.h"
 
 // A print found: its path and text in the texts, its line from 0, and its text's bytes

@@ -3,12 +3,12 @@
 // settings_sync.c: the files of orior's own folder that travel, packed and sent to a file or a folder, and read back
 // from one
 #include "../code/git.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/commands.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../deploy/devcontainer.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"
 
 // the max a file of the reader's that travels syncs

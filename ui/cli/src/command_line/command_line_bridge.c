@@ -5,12 +5,12 @@
 // Also one key displayed whole: its pairs with their verdicts and notes, the name that each .klm gives it, and each
 // ruleset's entries of it. Every line has the file and line that the call reads it from
 #include "../editor/bridge.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "command_line_internal.h"
 #include "embed_types.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // The command's work state, a cell taken as it starts and given back as it ends. It holds the bridge's tree, in a cell
 // of its own, and a printed line

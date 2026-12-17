@@ -3,13 +3,13 @@
 // test_coverage.c: a run's coverage. That is the shim that pytest runs under, which marks each line of the tree's files
 // that runs. It writes them with the lines that each file could run. Also what the run's processes wrote, put together
 // by file and reported
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
 #include "embed_types.h"
 #include "test_runs_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // The counts that a coverage file's bytes give before the call reads it: its quotes, two to each key. Also its runs of

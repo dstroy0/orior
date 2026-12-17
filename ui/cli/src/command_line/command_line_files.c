@@ -6,16 +6,16 @@
 // `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
 // change
 #include "../code/git.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
 #include "../toolchains/toolchains.h"
 #include "command_line_internal.h"
-#include "pool.h"
+#include "../../../../includes/pool/pool.h"
 
 // A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
 // reads a text into, a printed line, a read file, and what the call makes of it

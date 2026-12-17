@@ -6,10 +6,10 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/shape.h"
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../machine/cores.h"
 #include "../plugins/plugins.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
 

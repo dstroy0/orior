@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

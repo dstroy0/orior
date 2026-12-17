@@ -12,7 +12,7 @@
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "../../cli/src/notebooks/notebook_kernel.h"
-#include "../../cli/src/text/text.h"
+#include "../../../includes/text/text.h"
 
 // the key of the notebook that the view shows, empty for none
 static char s_key[CLI_NAME_MAX_LEN];

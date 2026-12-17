@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_find.c: the tree searched: each declaration stored scored against a query, the best retained in rank
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
 #include "symbols_tree.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // One declaration found: its points, its file and its place among its file's declarations
 typedef struct

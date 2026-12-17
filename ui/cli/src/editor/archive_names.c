@@ -3,8 +3,8 @@
 // archive_names.c: the code page of a zip's names, as orior's state holds it for the zip's file. Each open of the zip
 // reads the state, so that every program of orior reads the names the same way
 #include "../machine/state.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "code_page.h"
 

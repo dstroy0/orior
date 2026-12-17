@@ -4,7 +4,7 @@
 // with a number of spaces to each level. Every object's keys go in order where the caller requests it
 #include "../../../includes/utf8/utf8.h"
 #include "json_tree.h"
-#include "text.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

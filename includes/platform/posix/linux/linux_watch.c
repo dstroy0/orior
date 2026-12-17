@@ -8,12 +8,14 @@
 // itself and reports each file in it. Where the system refuses, the watch reads the tree every two seconds instead
 // (watch.c)
 #include "../../../../ui/cli/src/code/symbols.h"
-#include "../../../../ui/cli/src/command_line/callback_cfg.h"
-#include "../../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../callback_cfg/callback_cfg.h"
+#include "../../../system_calls/system_calls.h"
 #include "../../../../ui/cli/src/command_line/job_ring.h"
-#include "../../../../ui/cli/src/command_line/pool.h"
+#include "../../../pool/pool.h"
 #include "../../../../ui/cli/src/editor/files.h"
-#include "../../../../ui/cli/src/text/text.h"
+#include "../../../text/text.h"
+#include "memoria_operor/memoria_operor.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"

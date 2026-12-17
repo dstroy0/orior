@@ -7,7 +7,7 @@
 #ifndef GUI_THEMES_H
 #define GUI_THEMES_H
 #include "../../../includes/raster/raster.h"
-#include "../../cli/src/command_line/pool.h"
+#include "../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiThemesOwnerCfg GuiThemesOwnerCfg;

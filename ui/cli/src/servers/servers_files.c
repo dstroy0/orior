@@ -8,7 +8,7 @@
 // A file that the check has open is the editor's once it opens. A file that its server has open already gets the
 // diagnostics that it last gave. A server whose spec slices gets the tree's slice for the view in place of each text
 // (servers_slice.c)
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 
 // the max files the editor has open

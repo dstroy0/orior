@@ -14,10 +14,10 @@
 // of a program's file.
 // The reads of files pass through, but give the blob and node from memory, and fail at the one that a case names. The
 // write of the configuration can fail, and the pool's temporary cells refuse the one that a case names
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/cli_internal_calls.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/programs/sea.h"
 #include "ui/query/src/query_internal.h"

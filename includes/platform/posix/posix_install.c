@@ -4,8 +4,9 @@
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
 #include "../../../ui/cli/src/machine/install_internal.h"
-#include "../../../ui/cli/src/messages/messages.h"
+#include "../../messages/messages.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
+#include "../../system_calls/query_calls.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

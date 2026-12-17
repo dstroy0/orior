@@ -7,7 +7,7 @@
 // A manifest of the case names the toolchains. Stand-ins take the PATH and the program found on it, and the run of a
 // program. They also take the lines of a job's run, a job's values, and the artifacts of CMake and Meson. The names
 // of the build scripts, the files of a folder of the case and the JSON stay the tree's own
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/programs/executables_internal.h"
 #include "ui/cli/src/text/json_tree.h"

@@ -10,7 +10,7 @@
 // set names its files and removes some, git picks the files the patterns leave, and the pathspecs name what the
 // patterns name, ignoring case on Windows
 #include "ui/cli/src/text/patterns.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the pathspec magic of the platform: Windows' file names ignore case

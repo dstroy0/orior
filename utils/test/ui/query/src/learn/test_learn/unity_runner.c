@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/learn/learn_internal.h"
 #include "ui/query/src/query_internal.h"
 

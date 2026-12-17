@@ -9,7 +9,7 @@
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names. A
 // case can fill the movable tier, and give it back
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/editor/view.h"

@@ -9,8 +9,8 @@
 // test_query_pairs.c: the pairs' modes. The cases hold the part's name for the vendor's reader, and the modes and their
 // targets. The dry carrier's flags come first, as the carrier reads them. The kernel goes before the frame and the
 // pairs. The pairs read their words
-#include "ui/cli/src/messages/messages.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/messages/messages.h"
+#include "includes/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
 #include "ui/query/src/query_internal.h"
 #include "ui/query/src/query_loops.h"

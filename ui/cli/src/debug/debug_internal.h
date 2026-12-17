@@ -5,7 +5,7 @@
 #ifndef DEBUG_INTERNAL_H
 #define DEBUG_INTERNAL_H
 #include "../builds/compile_db.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "debug.h"
 #include "embed_dispatch_layout.h"
 

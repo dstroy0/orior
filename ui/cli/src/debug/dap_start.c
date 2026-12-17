@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dap_start.c: a debug adapter begun. It is a program started for the session, or one that listens at an address,
 // connected to. The file dap_within.c begins one that runs in impero
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../machine/net.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "dap_internal.h"
 
 // how long an adapter that listens at an address has to take the connection, in milliseconds

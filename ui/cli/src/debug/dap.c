@@ -3,9 +3,9 @@
 // dap.c: a debug adapter connected to. The call reads what it writes on a thread of its own, and passes each response
 // to the request that waits on it. It receives each event, and refuses each request of the adapter's own. Also requests
 // sent and waited on, and the adapter ended
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
 #include "embed_types.h"

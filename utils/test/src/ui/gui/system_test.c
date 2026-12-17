@@ -11,7 +11,7 @@
 // as its press and as presses with their repeat, and its release comes by its bare name. With no display, and on
 // macOS, the check has no window to open, and checks nothing
 #include "../../../../../includes/window/system.h"
-#include "../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../../includes/callback_cfg/callback_cfg.h"
 #include "../cli/cli_check.h"
 
 #if defined(_WIN32) || defined(__linux__)

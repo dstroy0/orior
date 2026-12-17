@@ -16,7 +16,7 @@
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/tools/tools_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

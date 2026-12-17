@@ -3,8 +3,8 @@
 // sea.c: the modules that a script requires from outside Node, and the fuse that tells Node that a blob is in the
 // program. Also a Windows program's signature, and the note that a Linux program's blob goes in
 #include "sea.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the fuse that tells Node that a blob is in the program, as Node's documentation gives it. Also the name that the blob
 // goes under

@@ -9,7 +9,7 @@
 // pointer leaves on them
 #include "../../../includes/window/lights.h"
 #include "../../cli/src/editor/definitions.h"
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/servers/sheets.h"
 #include "definitions.h"
 #include "window_internal.h"

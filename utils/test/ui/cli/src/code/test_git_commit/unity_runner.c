@@ -5,7 +5,7 @@
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/git_internal.h"
 #include "ui/cli/src/editor/document.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

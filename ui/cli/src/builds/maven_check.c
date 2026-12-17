@@ -5,8 +5,8 @@
 // `configuration` and a `properties`. Then each property that it names outside its comments that neither it, its
 // parents nor Maven set, where the call read every parent. Last, its dependencies, a parent that is a snapshot, and
 // each execution's phase that no lifecycle has
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "maven_internal.h"
 
 typedef struct

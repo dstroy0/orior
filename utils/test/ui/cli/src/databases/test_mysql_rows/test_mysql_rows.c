@@ -4,9 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/databases/mysql_rows.c
 #include "ui/cli/src/databases/mysql_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The packets that the test's server sends, each a span of s_wire, and the next to send

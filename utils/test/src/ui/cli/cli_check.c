@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_check.c: the checks of orior's C side, each printed on the output as it is made, and their count last
 #include "cli_check.h"
-#include "../../../../../ui/cli/src/command_line/pool.h"
+#include "../../../../../includes/pool/pool.h"
 #include "embed_types.h"
 
-#include "../../../../../ui/cli/src/text/text.h"
+#include "../../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 static unsigned long long s_checks;

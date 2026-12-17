@@ -3,8 +3,8 @@
 // learn_files.c: what the part passes share with the cross, the pairs and the writers. That is a program's list of
 // words, the part's files in the tree, and the vendor's tables. Also the carrier's words for a live pass, the base
 // source through the vendor's compiler, and nvdisasm beside nvcc
-#include "../../../cli/src/messages/messages.h"
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../query_loops.h"
 
 void query_words_add(const QueryLoopsWordsWordsCfg *args)

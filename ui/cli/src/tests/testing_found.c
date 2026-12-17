@@ -9,12 +9,12 @@
 // call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
 // Rust tests follow them
 #include "../code/symbols_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "../text/json_tree.h"
 #include "cargo_tests.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the folders a search for tests does not go into: environments, what a build writes, and caches
 static const char *const s_not_searched[10] = {"venv",        ".venv", "env",  "node_modules", "site-packages",

@@ -10,7 +10,7 @@
 // whole command runs, and the call keeps its keys for `.` where it changes the text.
 #include "vim_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 CliVimState g_cli_vim_state;
 

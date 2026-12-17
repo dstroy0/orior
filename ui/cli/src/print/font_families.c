@@ -3,7 +3,7 @@
 // font_families.c: the font files of a family found in the system's font folders, and the monospace fonts impero draws
 // with
 #include "font_families.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 
 typedef struct
@@ -65,8 +65,8 @@ static void cli_walk_each(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// The font file `name` found in the folders: in one of them, or under one to a depth of four where the system nests its
-// fonts. A Linux distribution puts each font in a folder of its own under the fonts folder
+// The font file `name` found in the folders: in one of them. Where the system nests its fonts, the search goes under
+// one to a depth of four. A Linux distribution puts each font in a folder of its own under the fonts folder
 EMBED_INLINE int cli_find(const FamiliesCtx *args)
 {
     args->found[0] = '\0';

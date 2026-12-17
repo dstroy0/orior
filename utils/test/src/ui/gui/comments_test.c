@@ -12,7 +12,7 @@
 // where it sits, and the file's row draws its count in a pill
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/review_comments.h"
-#include "../../../../../ui/cli/src/messages/messages.h"
+#include "../../../../../includes/messages/messages.h"
 #include "../../../../../ui/gui/src/comments.h"
 #include "../cli/cli_check.h"
 

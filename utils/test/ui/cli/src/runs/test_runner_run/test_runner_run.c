@@ -9,7 +9,7 @@
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names
 #include "ui/cli/src/command_line/catalog.h"
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/runs/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -12,7 +12,7 @@
 // opens a window. A branch with commits of its own goes away only where the delete forces it. The update of the
 // snapshots runs at the terminal, and a tree with no build tells why
 #include "ui/cli/src/command_line/at_terminal.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/command_line/command_line_internal.h"
 #include "ui/cli/src/command_line/commands.h"
@@ -21,7 +21,7 @@
 #include "ui/cli/src/machine/settings_sync.h"
 #include "ui/cli/src/runs/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

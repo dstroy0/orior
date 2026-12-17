@@ -12,7 +12,7 @@
 // after the last line as one step, and leaves a text with nothing to change as it is; a replace writes another text
 // over the lines that differ alone, to the text's end where the last lines differ, and nothing where the texts read
 // the same
-#include "ui/cli/src/command_line/pool.h"
+#include "includes/pool/pool.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
 #include "ui/cli/src/text/edits.h"

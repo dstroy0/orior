@@ -15,8 +15,8 @@
 #include "../../../../includes/reddo2d/game.h"
 #include "../builds/builds.h"
 #include "../code/schema.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "servers_internal.h"
 #include "sheets.h"
 

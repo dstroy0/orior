@@ -3,12 +3,12 @@
 // cli_profile.c: a profile run. The code starts the program under the shim, here or by `ssh` on another machine, and
 // gives the shim on its input. It reports each line that the program writes as output or as the counts so far, and it
 // reports the program's end
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../servers/lsp.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

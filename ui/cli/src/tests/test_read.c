@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_read.c: what a process of a run writes. The call reads its output line by line as it comes, and stores each line
 // in its output file. It reads its errors whole into its errors file, on a thread of their own
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
 
 typedef struct

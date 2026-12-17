@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_targets.c: a Cargo.toml read as the search for tests reads it. That is its lines and values, its package's
 // name, and its package's targets, each with its first file, as Cargo finds them
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../text/sort.h"
 #include "cargo_tests_internal.h"
 
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the max targets of a package and entries of a folder that Cargo finds targets in, and those that the call takes each
 // list with

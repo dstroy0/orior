@@ -3,10 +3,10 @@
 // defs.c: the oracle tables, the k-file head and the language tables read from the tree and written as the window
 // reads them
 #include "defs.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // A file read: its text, mapped, and its size. The text is NULL where the call could not read it
 typedef struct

@@ -7,7 +7,7 @@
 #ifndef VIM_INTERNAL_H
 #define VIM_INTERNAL_H
 
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "view.h"
 #include "vim.h"
 

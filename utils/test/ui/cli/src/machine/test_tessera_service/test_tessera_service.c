@@ -7,9 +7,9 @@
 // The programs that a job runs, bash's search, orior's own program and the rights of the system are stand-ins. The
 // job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
 // of the case
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/machine/tessera_service.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/executables.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

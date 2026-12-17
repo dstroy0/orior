@@ -9,7 +9,10 @@
 // A stop is launchctl's bootout. The daemon hears SIGTERM, admits no new job and ends once the jobs that it holds end.
 // The plist sets no limit on that wait, and the call waits until launchd holds the daemon no more
 #include "../../../../ui/cli/src/machine/tessera_service.h"
-#include "../../../../ui/cli/src/messages/messages.h"
+#include "../../../messages/messages.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
 
 #if defined(__APPLE__)
 

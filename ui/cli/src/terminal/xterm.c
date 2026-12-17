@@ -8,7 +8,7 @@
 #include "xterm.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../command_line/cli_internal.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/document.h"
 #include "../editor/pages.h"
 

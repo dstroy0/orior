@@ -11,9 +11,9 @@
 // and each id is one tool; the reader adds and removes toolchains and groups; a star matches any run and versions sort
 // as numbers; a folder on the PATH is not added twice; a tool in a chosen folder is found there first; and the PATH a
 // step runs with begins with the folders put ahead of it
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

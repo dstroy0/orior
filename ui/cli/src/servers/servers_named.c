@@ -3,8 +3,8 @@
 // servers_named.c: the checkers that the reader names, by name or id, stored by their ids. A checker no longer named
 // takes its findings with it. The call checks each file that the editor has open again with them, and the tree where
 // its check is on. It gives back the names that no checker answers to
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
 #include "../toolchains/checkers.h"
 #include "servers_internal.h"
 

@@ -3,10 +3,10 @@
 // lsp.c: a running language server. The call reads what it writes on a thread of its own, and passes each answer to the
 // request that waits on it. What it sends unprompted goes to its receiver, and the call keeps what it writes to its
 // errors. Also requests and notifications sent, and the server ended
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "lsp_internal.h"

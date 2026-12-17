@@ -3,10 +3,10 @@
 // executables_compare.c: the program that a build made, compared with the last build of the same commit. Also the
 // command that runs it, in the folder that the job names, with the variables of the tree's .env
 #include "../code/git.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

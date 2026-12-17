@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_frame.c: the bracket pairs that the view reads, and the frame that the view builds of its rows. Also the
 // view's map of changes, and its input.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
 // A bracket pair read for a view: the text's key, the file's path, and the text's serial and state count. Then the

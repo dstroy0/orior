@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lsp_files.c: the files that a language server has open, each by its URI, with its version and its last text. That
 // text lies in a file of orior's own in the system's temporary folder, on the disk and not in memory
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "lsp_internal.h"
 
 // the max files that all servers have open at once, the places of the table of them, and the longest URI of one

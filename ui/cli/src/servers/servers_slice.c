@@ -18,10 +18,10 @@
 // thread moves the diagnostics published of a version to the file's lines by the map of that version, or leaves
 // them out.
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "servers_internal.h"
 
 // A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,

@@ -6,12 +6,12 @@
 // that it meets in an active region. The roles that their grammar's tokens name tell the directives, a define's
 // parameters and the file that an include names. Nothing here reads a language's text
 #include "../builds/compile_db.h"
-#include "../command_line/callback_cfg.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sift.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 

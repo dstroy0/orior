@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // purpose.c: what a file declares it is for, and the files of the tree that use it, read on the cores the work may take
 #include "purpose.h"
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files_internal.h"
 #include "../machine/cores.h"
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 
 // the bytes that a file's text takes once read as UTF-8
 #define CLI_PURPOSE_TEXT ((CLI_PURPOSE_READ * 3u) + 1u)

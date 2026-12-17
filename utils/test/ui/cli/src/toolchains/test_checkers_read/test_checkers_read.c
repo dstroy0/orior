@@ -6,7 +6,7 @@
 //
 // Findings written a line each read as flake8, mypy and pylint write them. Ruff's read with their fixes, and the
 // findings of eslint and shellcheck read too
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -23,8 +23,9 @@ typedef struct GuiGlyphsPenCfg GuiGlyphsPenCfg;
 
 // the faces. They are the code face regular, bold, italic and bold italic, and the interface face. Then come the
 // reading face, the bold interface face and the face of the large name. Then the symbol face, which draws a
-// character that its own face does not hold. Then the math face of the tree, which the LaTeX preview draws in. The
-// last are the italic and the bold italic interface faces
+// character that its own face does not hold. Then the math face of the tree, which the LaTeX preview draws in. Then
+// the italic and the bold italic interface faces. The last are the faces of the preview's pages: its serif, its sans
+// and its monospace, each regular, bold, italic and bold italic
 #define GUI_FACE_CODE 0u
 #define GUI_FACE_CODE_BOLD 1u
 #define GUI_FACE_CODE_ITALIC 2u
@@ -36,7 +37,13 @@ typedef struct GuiGlyphsPenCfg GuiGlyphsPenCfg;
 #define GUI_FACE_MATH 8u
 #define GUI_FACE_HEAD_ITALIC 9u
 #define GUI_FACE_HEAD_BOLD_ITALIC 10u
-#define GUI_FACES 11u
+#define GUI_FACE_SERIF 11u
+#define GUI_FACE_SERIF_BOLD 12u
+#define GUI_FACE_SERIF_ITALIC 13u
+#define GUI_FACE_SERIF_BOLD_ITALIC 14u
+#define GUI_FACE_PAGE_SANS 15u
+#define GUI_FACE_PAGE_CODE 19u
+#define GUI_FACES 23u
 // The faces of font programs come after the faces of the system's files. They are a chain of at most GUI_PEN_FACES
 // programs. The face of each is GUI_FACE_PEN on from its place in the chain. The pen face asked for draws a character
 // from the first program that holds it. The code face draws it where no program holds it, or the chain is empty. The
@@ -137,8 +144,8 @@ typedef struct
     GuiGlyphPlace *room;
 } GuiGlyphOrder;
 
-// The faces as the caller's system holds them: face `face`'s file measured, 1 with its bytes into `size`, or 0 where
-// the system has no such face. And that file's `size` bytes read whole into `at`, 1 or 0
+// The faces as the caller's system holds them: face `face`'s file measured. The call gives 1 with its bytes into
+// `size`, or 0 where the system has no such face. And that file's `size` bytes read whole into `at`, 1 or 0
 typedef struct
 {
     int (*size)(unsigned int face, unsigned long long *size);
@@ -203,12 +210,15 @@ void gui_glyphs_head_bold_free(const GuiGlyphsCfg *args);
 // the math face, read the first time a caller asks for it and kept. The call looks for it once. The result is 1 where
 // the code holds the face
 int gui_glyphs_math_read(const GuiGlyphsCfg *args);
-// the bold, the italic or the bold italic interface face `face`, read the first time a caller asks for it and kept. The
-// call looks for each once. The result is 1 where the code holds the face
+// The bold, the italic or the bold italic interface face `face`, or a face of the pages. The call reads it the first
+// time a caller asks for it, and keeps it. It looks for each once. The result is 1 where the code holds the face
 int gui_glyphs_styled_read(const GuiGlyphsCfg *args);
-// The `count` font programs of `programs` put as the chain of pen faces, in their order, for the locale `tag` with the
-// pen at `pen` percent of its width. A count of 0 takes the chain away. The masks and the cells go, and the code draws
-// each again when a caller asks for it. The result is 1, or 0 with no change where the count passes GUI_PEN_FACES,
+// The face `face` let go, with the masks and the cells of every face. The next read of the face looks for its file
+// again, and the code draws each glyph again when a caller asks for it
+void gui_glyphs_face_free(const GuiGlyphsCfg *args);
+// The `count` font programs of `programs` put as the chain of pen faces, in their order, for the locale `tag`. The pen
+// is at `pen` percent of its width. A count of 0 takes the chain away. The masks and the cells go, and the code draws
+// each again when a caller asks for it. The result is 1. It is 0 with no change where the count passes GUI_PEN_FACES,
 // the pen is past its range or the tag passes its bound.
 //
 // The second call gives the kern in pixels at `size` in `face` between the characters `left` and `right`. That is the
@@ -232,17 +242,18 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args);
 // of its box takes one blend, straight along
 const GuiGlyphCell *gui_glyph_cell(const GuiGlyphsFaceLetterCfg *args);
 void gui_glyph_cell_layout(const GuiGlyphsRasterCfg *args);
-// a face's ascent above the baseline and its descent below it, in pixels at `size`; and the code face's cell, the
+// a face's ascent above the baseline and its descent below it, in pixels at `size`. Then the code face's cell, the
 // advance of its glyphs at `size`
 float gui_glyphs_ascent(const GuiGlyphsFaceCfg *args);
 float gui_glyphs_descent(const GuiGlyphsFaceCfg *args);
-// the baseline of text in `face` at `size` centered in a box `pixel_height` pixels high from `top`: the box's height
-// less the face's, halved, then the ascent down, rounded
+// the baseline of text in `face` at `size` centered in a box `pixel_height` pixels high from `top`. It is the box's
+// height less the face's, halved, then the ascent down, rounded
 int gui_glyphs_baseline(const GuiGlyphsFaceCfg *args);
 float gui_glyphs_cell(const GuiGlyphsFaceLetterCfg *args);
-// `length` bytes of the UTF-8 `text` drawn in `face` at `size` from `x` on the baseline `y` in `color`, no further than
-// `clip`: the x after it; and the width the text takes. Where `pitch` is more than 0, each glyph draws at `pitch`
-// pixels an em, at its place to a quarter of a pixel, and the pen moves by its exact advance
+// `length` bytes of the UTF-8 `text` drawn in `face` at `size` from `x` on the baseline `y`. The ink is `color`, no
+// further than `clip`, and the call gives the x after it. Then the width the text takes. Where `pitch` is more than
+// 0, each glyph draws at `pitch` pixels an em, at its place to a quarter of a pixel. The pen then moves by its exact
+// advance
 float gui_text_draw(const GuiGlyphsFaceSizeCfg *args);
 // The glyph of `character` in `face` at `size` pixels an em, put into the atlas of the compositor at the place `phase`
 // across a pixel. The code moves its outline right by a quarter of a pixel for each place, and draws it as `gui_glyph`
@@ -267,8 +278,8 @@ struct GuiGlyphsFaceSizeCfg
     float pitch;
 };
 
-// A glyph at an exact size: where `pitch` is more than 0, the glyph draws at `pitch` pixels an em in place of `size`,
-// moved right by `phase` quarters of a pixel. The caches key it by its size in 64ths of a pixel and its phase, apart
+// A glyph at an exact size. Where `pitch` is more than 0, the glyph draws at `pitch` pixels an em in place of `size`.
+// It moves right by `phase` quarters of a pixel. The caches key it by its size in 64ths of a pixel and its phase, apart
 // from the whole sizes
 struct GuiGlyphsFaceLetterCfg
 {
@@ -339,8 +350,9 @@ typedef struct
     void (*head_bold_free)(const GuiGlyphsCfg *args);
     int (*math_read)(const GuiGlyphsCfg *args);
     int (*styled_read)(const GuiGlyphsCfg *args);
+    void (*face_free)(const GuiGlyphsCfg *args);
 } GuiGlyphsNs;
-EMBED_TABLE_LAYOUT(GuiGlyphsNs, init, free, head_bold_read, head_bold_free, math_read, styled_read);
+EMBED_TABLE_LAYOUT(GuiGlyphsNs, init, free, head_bold_read, head_bold_free, math_read, styled_read, face_free);
 EMBED_TABLE_STORAGE GuiGlyphsNs gui_glyphs EMBED_UNUSED = {
     .init = gui_glyphs_init,
     .free = gui_glyphs_free,
@@ -348,6 +360,7 @@ EMBED_TABLE_STORAGE GuiGlyphsNs gui_glyphs EMBED_UNUSED = {
     .head_bold_free = gui_glyphs_head_bold_free,
     .math_read = gui_glyphs_math_read,
     .styled_read = gui_glyphs_styled_read,
+    .face_free = gui_glyphs_face_free,
 };
 
 typedef struct

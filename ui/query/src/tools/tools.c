@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tools.c: a tool built where its binary is absent, or a source or a header of a folder that it reads is newer. The
 // call compiles every object at once. It links the file definitions into every program that names them
-#include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "tools_internal.h"
 
-#include "../../../cli/src/text/text.h"
+#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

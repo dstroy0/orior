@@ -4,12 +4,12 @@
 // folder, and runs from it. Also a request written a line at a time, and its answer read back a line. The call reads
 // its rows a few lines at a time, and sends an interrupt from another thread. Each process's place is a cell taken as
 // it opens and given back as it closes. Its place here is empty while none is open in it
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "../servers/lsp.h"
 #include "../tests/test_runs.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "db_internal.h"
 
 // The records of the databases, one for each database open at once, and the stamp of each place's grant. A record

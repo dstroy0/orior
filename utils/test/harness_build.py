@@ -262,14 +262,16 @@ def cmd_source_analyze(a):
 
 def cmd_source_syntax(a):
     status = 0
+    warns = ["-W" + named for named in a.warn]
     for source in a.sources:
-        said = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-fsyntax-only", *MMGR_FLAGS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
+        said = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", *warns, "-fsyntax-only", *MMGR_FLAGS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
         text = said.stdout + said.stderr
         if said.returncode == 0 and not text.strip():
             print("%s: clean" % source)
             continue
         print("%s:" % source)
-        print("\n".join(line for line in text.splitlines() if re.search("error|warning", line))[:20 * 200])
+        found = "\n".join(line for line in text.splitlines() if re.search("error|warning", line))
+        print(found if warns else found[:20 * 200])
         status = 1
     return status
 
@@ -963,6 +965,7 @@ def register(sub):
     source = group.add_subparsers(dest="command", required=True)
     p = source.add_parser("syntax", help="each C source checked by the compiler alone, nothing built")
     p.add_argument("sources", nargs="+", help="repository-relative")
+    p.add_argument("--warn", action="append", default=[], help="a warning more, as conversion for -Wconversion, each finding written in full")
     p.set_defaults(fn=cmd_source_syntax)
     p = source.add_parser("tests-syntax", help="every ui test's C file checked, the errors to build/harness/out/tests_syntax.txt")
     p.set_defaults(fn=cmd_source_tests_syntax)

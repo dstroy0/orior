@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_own.c: orior's own folder, and whether it is on the PATH. Also a folder added to the reader's own PATH and
 // taken off it again. Last, a line of the reader's shell profiles, put in and taken out
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "toolchains_internal.h"
 
 int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args)

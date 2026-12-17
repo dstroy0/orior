@@ -3,8 +3,8 @@
 // jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
 // first ask, debugpy listens in the kernel's process.
 #include "../command_line/job_ring.h"
-#include "../messages/messages.h"
-#include "../text/text.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "jupyter_internal.h"

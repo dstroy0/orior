@@ -3,6 +3,7 @@
 // macos_keychain.c: the keychain on macOS, the login keychain through `security`, which takes the secret as a word
 // (../posix_systems.h)
 #include "../posix_systems.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__APPLE__)
 

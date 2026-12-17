@@ -5,7 +5,7 @@
 // headers. Then its body or the file that the call reads it from. Last, the variables that the file sets. The call
 // splits its lines as Rust's str::lines splits them, and trims white characters as Rust's str::trim trims them
 #include "../text/json_tree.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "requests_internal.h"
 
 // the max lines of a file read, and the bytes that its pool reserves past twice the file's. Every stored text is of the

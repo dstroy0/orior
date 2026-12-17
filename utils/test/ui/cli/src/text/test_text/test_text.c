@@ -11,7 +11,7 @@
 // bounds
 #include "embed_types.h"
 #include "ui/cli/src/text/measured.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WALK_BYTES 300u

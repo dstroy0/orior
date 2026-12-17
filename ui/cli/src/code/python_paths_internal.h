@@ -4,7 +4,7 @@
 // script, their texts, and the values that they may be
 #ifndef PYTHON_PATHS_INTERNAL_H
 #define PYTHON_PATHS_INTERNAL_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "python_paths.h"
 

@@ -5,7 +5,7 @@
 // its name, and outside one its name written with what its type opens. At a value, it is each value that their `enum`,
 // `const`, `default` and `examples` allow. Also the booleans and null that their types take, and inside a string only
 // the strings
-#include "../command_line/callback_cfg.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "schema_internal.h"
 
 // the max keys and values offered, and the bytes they take

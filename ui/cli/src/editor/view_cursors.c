@@ -7,7 +7,7 @@
 // A key that moves or edits at a cursor runs at each cursor, from the first in the text to the last. The edits of one
 // input undo as one step, and undo puts the cursors back. Cursors that come to one place, or whose selections overlap,
 // become one. The view's own cursor is the one that stays.
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
 // the cursors that the edits carry while the view runs an input at each of its cursors

@@ -8,8 +8,8 @@
 // then gives back what the old table led to. Thus as many colorings run at once as threads ask for them. The cells are
 // the one cellblock's, counted to the grammars' own mark, which their report gives.
 #include "../code/symbols.h"
-#include "../command_line/callback_cfg.h"
-#include "../messages/messages.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
 #include "highlight_internal.h"
 
 // The lines passed over: their state, the lines and their count, and whether the last ends the text. Also where they

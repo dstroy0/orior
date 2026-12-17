@@ -4,8 +4,8 @@
 // of a name, joined, records appended to it, and the run that the window joins
 #include "qry.h"
 #include "../command_line/job_ring.h"
-#include "../command_line/pool.h"
-#include "../messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 
 // the code reads what a record contains for at max so many of its bytes, and in whole where it is at max so many. The

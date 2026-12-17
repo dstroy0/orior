@@ -4,7 +4,7 @@
 // Also the report of a value that is not the wanted type (plugin_catalog.c, plugin_catalog_install.c)
 #ifndef PLUGIN_CATALOG_INTERNAL_H
 #define PLUGIN_CATALOG_INTERNAL_H
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "plugin_catalog.h"
 

@@ -4,9 +4,9 @@
 // orior's own folder under databases/, by the account's hash, the newest 1000 of them. Also the history read back,
 // newest first. Last, the statements of an editor's text found by their spans, counted in characters as the editor
 // counts them
-#include "../command_line/pool.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/digest.h"
-#include "../text/text.h"
+#include "../../../../includes/text/text.h"
 #include "db_internal.h"
 #include "sql.h"
 

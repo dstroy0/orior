@@ -7,10 +7,10 @@
 // The run's process, its pipes, its threads, the Python that it takes and the messages to the client are stand-ins. A
 // thread never starts, and so each reader runs on the case's own thread. The recordings are files of the case, read
 // as the recorder writes them
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/debug/dap.h"
 #include "ui/cli/src/debug/recording_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

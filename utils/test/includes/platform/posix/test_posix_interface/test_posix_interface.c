@@ -12,7 +12,7 @@
 //
 // A body past the max of a frame goes through the transfer layer each way. The interface does not read a frame past
 // the max. When a process ends, the cellblock gets back every place that the process joined
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"

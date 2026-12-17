@@ -3,7 +3,7 @@
 // settings_sync_export.c: what travels, written to one file or set out in a folder. Where the folder is a repository,
 // the call commits and pushes it
 #include "../code/git.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "settings_sync_internal.h"
 
 // The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives

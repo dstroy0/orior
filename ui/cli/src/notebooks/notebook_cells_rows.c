@@ -5,7 +5,7 @@
 // frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows
 // show, each written into a cell with its size
 #include "../command_line/cli_internal.h"
-#include "../messages/messages.h"
+#include "../../../../includes/messages/messages.h"
 #include "notebook_cells_internal.h"
 
 // the max bytes of the sentence of a row, a count or a cut line

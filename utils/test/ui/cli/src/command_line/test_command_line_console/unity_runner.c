@@ -10,17 +10,17 @@
 #include "ui/cli/src/machine/report.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/machine/tessera_service.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/runs/protocol.h"
 #include "ui/cli/src/runs/runner.h"
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/text/text.h"
+#include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
