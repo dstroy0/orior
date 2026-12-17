@@ -19,7 +19,7 @@ int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     KrepFileRead crystal;
     (void)krep_file_taken(&crystal, path);
-    int ok = krep_crystal_head_from(path, &crystal, stream, head, error);
+    int ok = krep_crystal_head_from(path, &crystal, NULL, stream, head, error);
     if (ok && (root != NULL))
     {
         ok = KREP_IO(krep_bytes_read(&crystal, root, sizeof(EngineSignum)) != 0, root, error);
@@ -42,20 +42,19 @@ int krep_crystal_read(const KrepCrystalRequest *request)
     }
     KrepFileRead read;
     (void)krep_file_taken(&read, request->path);
-    const int ok = krep_crystal_parse(&read, request->stream, request->seal, ENGINE_SEAL_ROOTS, error);
+    const int ok = krep_crystal_parse(&read, request->stream, request->seal, NULL, error);
     krep_file_given(&read);
     return ok;
 }
 
-int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *seal, unsigned int roots,
+int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *seal, const unsigned long long *base,
                        EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
-    int ok =
-        krep_crystal_head_from(crystal, crystal, stream, head, error) &&
-        krep_seal_read(crystal, head, roots, seal, error);
+    int ok = krep_crystal_head_from(crystal, crystal, base, stream, head, error) &&
+             krep_seal_read(crystal, head, krep_crystal_roots(base), seal, error);
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
     // The head bounds the bits by 64 lanes, below 2^47. The stream fits the bytes left before the reader asks the pool
     // for cells. The chunks are the ones that the bits make, and each starts at KREP_CRYSTAL_CHUNK_BITS times its index
@@ -91,6 +90,33 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
         krep_seal_release(seal);
     }
     return ok;
+}
+
+int krep_shard_base(const char *path, const KrepShardPart *parts, unsigned long long count,
+                    unsigned long long base[KREP_CRYSTAL_HEAD_WORDS], EngineError *error)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = base, .bytes = KREP_CRYSTAL_HEAD_WORDS * sizeof(unsigned long long),
+               .val = 0);
+    unsigned long long first = 0ULL;
+    while ((first < count) && (parts[first].kind != KSH_PART_CRYSTAL))
+    {
+        first += 1ULL;
+    }
+    if (first == count)
+    {
+        return 1;
+    }
+    // The first crystal's head is all its base needs, and it takes at most KREP_CRYSTAL_HEAD_BYTES_MAX bytes. The read
+    // thus holds a few bytes of a crystal of any size
+    KrepShardPart head_part = parts[first];
+    head_part.count = (head_part.count < KREP_CRYSTAL_HEAD_BYTES_MAX) ? head_part.count : KREP_CRYSTAL_HEAD_BYTES_MAX;
+    unsigned char bytes[KREP_CRYSTAL_HEAD_BYTES_MAX];
+    KrepFileRead read = {bytes, head_part.count, 0ULL, 0};
+    const unsigned long long none[KREP_CRYSTAL_HEAD_WORDS] = {0ULL};
+    EngineStream stream;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
+    return (krep_shard_part_read(path, &head_part, bytes, error) != 0) &&
+           krep_crystal_head_from(path, &read, none, &stream, base, error);
 }
 
 void krep_seal_release(EngineSeal *seal)

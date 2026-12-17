@@ -6,7 +6,7 @@
 
 #define KREP_TYPE_CRYSTAL "KCR\0"
 
-#define KREP_CRYSTAL_HEAD_WORDS 14u
+#define KREP_CRYSTAL_HEAD_WORDS 13u
 
 // The roots of the seal of a crystal in a shard: the sample root and the stream root. These are the first two roots of
 // the seal (EngineSealRoot). A crystal file of its own holds all four (ENGINE_SEAL_ROOTS)
@@ -19,21 +19,38 @@
 // The crystal holds the samples alone. What rebuilds the parent's file around them is its construction set (kcs.h), a
 // file of its own beside it. The leaves word counts the parent's members that the construction set rebuilds, 0 where
 // the crystal has none. The seal's side and members roots are the construction set's, and the sample root seals them.
-// A construction set thus verifies against its crystal, and the crystal's samples verify without it
+// A construction set thus verifies against its crystal, and the crystal's samples verify without it.
+//
+// The head holds no word that the others give. The bits give the count of chunks, and the extent gives the count of
+// the seal's lane nodes. Each word is a length of 7 bits a byte. A mask goes first: it sets bit k where word k differs
+// from the base's word k. The words that differ follow in their order.
+//
+// A crystal file's base is all 0. A shard's first crystal also takes a base of all 0, and each later crystal takes
+// the first one's head. The words that each crystal of a shard repeats thus take no byte
 typedef enum
 {
     KREP_HEAD_EXTENT = 0,
-    KREP_HEAD_CHUNKS = 4,
-    KREP_HEAD_BITS = 5,
-    KREP_HEAD_LANE_OFFSET = 6,
-    KREP_HEAD_LEAVES = 7,
-    KREP_HEAD_LANE_NODES = 8,
-    KREP_HEAD_PARENT = 9,
-    KREP_HEAD_PARENT_ELEMENT = 10,
-    KREP_HEAD_PARENT_AXES = 11,
-    KREP_HEAD_PARENT_CHANNELS = 12,
-    KREP_HEAD_PARENT_CHANNEL = 13
+    KREP_HEAD_BITS = 4,
+    KREP_HEAD_LANE_OFFSET = 5,
+    KREP_HEAD_LEAVES = 6,
+    KREP_HEAD_PARENT = 7,
+    KREP_HEAD_PARENT_ELEMENT = 8,
+    KREP_HEAD_PARENT_AXES = 9,
+    KREP_HEAD_PARENT_CHANNELS = 10,
+    KREP_HEAD_PARENT_CHANNEL = 11,
+    KREP_HEAD_BASIS = 12
 } KrepCrystalHead;
+
+// The bytes of a head at most: the mask and each word in 10 bytes. A reader of one crystal in a shard reads this
+// much of the first crystal for its base
+#define KREP_CRYSTAL_HEAD_BYTES_MAX (10u * (KREP_CRYSTAL_HEAD_WORDS + 1u))
+
+// The basis word: 0 where the stream codes the lanes, lifted. Otherwise its low byte names a rule of pyramid.h, and
+// its high 32 bits the crystal of the same shard that the rule reads. The stream then codes the lanes less the rule's
+// level of that crystal's lanes, as one band with no floor. The seal holds the lanes in each case
+#define KREP_BASIS_RULE(word) ((unsigned int)((word) & 0xFFULL))
+#define KREP_BASIS_CRYSTAL(word) ((unsigned long long)((word) >> 32u))
+#define KREP_BASIS(rule, crystal) ((unsigned long long)(rule) | ((unsigned long long)(crystal) << 32u))
 
 // The format of the file that the crystal came from. A bridge writes that file again from the crystal, byte for byte.
 // The crystal thus names it. Every crystal comes from a file, and 0 names no format

@@ -85,20 +85,26 @@ extern "C"
         EngineError *error;
     } KrepCrystalRequest;
 
-    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal, unsigned int roots);
+    // The head's words of `stream`, in kcr.h's order. The first crystal of a shard gives the base of the others
+    void krep_crystal_words(const EngineStream *stream, unsigned long long head[KREP_CRYSTAL_HEAD_WORDS]);
+
+    // The bytes of the crystal of `stream`. `base` is NULL for a crystal file. For a crystal of a shard it is the
+    // shard's base: all 0 for the first crystal, then the first crystal's words (kcr.h)
+    unsigned long long krep_crystal_bytes(const EngineStream *stream, const unsigned long long *base);
 
     int krep_crystal_write(const KrepCrystalRequest *request);
 
     int krep_crystal_read(const KrepCrystalRequest *request);
 
-    // The crystal of `stream` and `seal` written through `line`, as krep_crystal_write puts it in its file. A shard
-    // holds such bytes as one of its parts. 1, or 0 with the error set
-    int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal, unsigned int roots,
-                         EngineError *error);
+    // The crystal of `stream` and `seal` written through `line`. With `base` NULL these are the bytes of a crystal
+    // file. Otherwise they are a part of a shard against that base, with no k-file head and two roots. 1, or 0 with
+    // the error set
+    int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal,
+                         const unsigned long long *base, EngineError *error);
 
-    // The crystal in the bytes of `read` from its next read, which must end at the end of them. A part of a shard is
-    // such bytes. 1, or 0 with the error set and the stream and seal released
-    int krep_crystal_parse(KrepFileRead *read, EngineStream *stream, EngineSeal *seal, unsigned int roots,
+    // The crystal in the bytes of `read` from its next read, which must end at the end of them. `base` is as
+    // krep_crystal_put takes it. 1, or 0 with the error set and the stream and seal released
+    int krep_crystal_parse(KrepFileRead *read, EngineStream *stream, EngineSeal *seal, const unsigned long long *base,
                            EngineError *error);
 
     int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root, EngineError *error);
@@ -164,6 +170,11 @@ extern "C"
     // the bytes of `part`, from krep_shard_indexed, read into `out`, which has room for its count. 1, or 0 with the
     // error set
     int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned char *out, EngineError *error);
+
+    // The base of the crystals of the shard at `path`, from the first crystal of its `count` parts. All 0 where the
+    // shard has no crystal. Every reader of one crystal of a shard reads this first. 1, or 0 with the error set
+    int krep_shard_base(const char *path, const KrepShardPart *parts, unsigned long long count,
+                        unsigned long long base[KREP_CRYSTAL_HEAD_WORDS], EngineError *error);
 
     void krep_side_release(EngineSideBytes *side);
 

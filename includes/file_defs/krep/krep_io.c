@@ -263,29 +263,90 @@ static unsigned long long krep_numbers_bytes(const unsigned long long *numbers, 
     return bytes;
 }
 
-static void krep_crystal_head_words(const EngineStream *stream, const EngineSeal *seal,
-                                    unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
+void krep_crystal_words(const EngineStream *stream, unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head[KREP_HEAD_EXTENT], .src = stream->extent,
                .bytes = 4u * sizeof(unsigned long long));
-    head[KREP_HEAD_CHUNKS] = stream->chunks;
     head[KREP_HEAD_BITS] = stream->bits;
     head[KREP_HEAD_LANE_OFFSET] = stream->lane_offset;
     head[KREP_HEAD_LEAVES] = stream->leaves;
-    head[KREP_HEAD_LANE_NODES] = seal->lane_count;
     head[KREP_HEAD_PARENT] = stream->parent.format;
     head[KREP_HEAD_PARENT_ELEMENT] = stream->parent.element;
     head[KREP_HEAD_PARENT_AXES] = stream->parent.axes;
     head[KREP_HEAD_PARENT_CHANNELS] = stream->parent.channels;
     head[KREP_HEAD_PARENT_CHANNEL] = stream->parent.channel;
+    head[KREP_HEAD_BASIS] = stream->basis;
 }
 
-unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal, unsigned int roots)
+// the base of a crystal file, and of a shard's first crystal
+static const unsigned long long krep_no_base[KREP_CRYSTAL_HEAD_WORDS] = {0ULL};
+
+// The mask of `head` against `base` (kcr.h). The bits word goes in every head, as it is the code's own length. A
+// shard's crystals can then code at once, each against a base that no code has to finish first
+static unsigned long long krep_head_mask(const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
+                                         const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS])
+{
+    unsigned long long mask = 1ULL << KREP_HEAD_BITS;
+    for (unsigned int word = 0u; word < KREP_CRYSTAL_HEAD_WORDS; word += 1u)
+    {
+        mask |= (head[word] != base[word]) ? (1ULL << word) : 0ULL;
+    }
+    return mask;
+}
+
+static unsigned long long krep_head_bytes(const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
+                                          const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS])
+{
+    const unsigned long long mask = krep_head_mask(head, base);
+    unsigned long long bytes = krep_length_bytes(mask);
+    for (unsigned int word = 0u; word < KREP_CRYSTAL_HEAD_WORDS; word += 1u)
+    {
+        bytes += ((mask >> word) & 1ULL) ? krep_length_bytes(head[word]) : 0ULL;
+    }
+    return bytes;
+}
+
+static int krep_head_put(VerbaLinea *line, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
+                         const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS])
+{
+    const unsigned long long mask = krep_head_mask(head, base);
+    int ok = krep_length_put(line, mask);
+    for (unsigned int word = 0u; ok && (word < KREP_CRYSTAL_HEAD_WORDS); word += 1u)
+    {
+        ok = ((mask >> word) & 1ULL) ? krep_length_put(line, head[word]) : 1;
+    }
+    return ok;
+}
+
+// The head from the read's place against `base`. 1, or 0 where it does not read, or its mask names a word past the
+// head or leaves out the bits
+static int krep_head_parsed(KrepFileRead *read, const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS],
+                            unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
+{
+    unsigned long long mask = 0ULL;
+    int ok = krep_number_read(read, &mask) && ((mask >> KREP_CRYSTAL_HEAD_WORDS) == 0ULL) &&
+             (((mask >> KREP_HEAD_BITS) & 1ULL) != 0ULL);
+    for (unsigned int word = 0u; ok && (word < KREP_CRYSTAL_HEAD_WORDS); word += 1u)
+    {
+        head[word] = base[word];
+        ok = ((mask >> word) & 1ULL) ? krep_number_read(read, &head[word]) : 1;
+    }
+    return ok;
+}
+
+// A crystal file opens with the k-file's head and holds all four roots. A shard's crystal has neither, as the shard
+// holds its head and the construction set gives the other two roots
+unsigned int krep_crystal_roots(const unsigned long long *base)
+{
+    return (base == NULL) ? ENGINE_SEAL_ROOTS : KREP_CRYSTAL_SHARD_ROOTS;
+}
+
+unsigned long long krep_crystal_bytes(const EngineStream *stream, const unsigned long long *base)
 {
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
-    krep_crystal_head_words(stream, seal, head);
-    return KREP_HEAD_BYTES + krep_numbers_bytes(head, KREP_CRYSTAL_HEAD_WORDS) +
-           (ENGINE_SIGNUM_BYTES * roots) + (4ULL * ((stream->bits + 31ULL) / 32ULL));
+    krep_crystal_words(stream, head);
+    return ((base == NULL) ? KREP_HEAD_BYTES : 0ULL) + krep_head_bytes(head, (base == NULL) ? krep_no_base : base) +
+           (ENGINE_SIGNUM_BYTES * krep_crystal_roots(base)) + (4ULL * ((stream->bits + 31ULL) / 32ULL));
 }
 
 // The crystal holds the first `roots` roots of the seal and no node below them. A node is a signum, which looks random
@@ -298,9 +359,8 @@ static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, unsigned
 
 // the lane nodes of `extent`: its rows, its planes, its volumes and one for the lanes, as the seal counts them. 0 for
 // an empty extent, or for one past 2^42 lanes
-static unsigned long long krep_lane_nodes(const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
+static unsigned long long krep_lane_nodes(const unsigned long long extent[4])
 {
-    const unsigned long long *const extent = &head[KREP_HEAD_EXTENT];
     unsigned long long lanes = 1ULL;
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
@@ -323,34 +383,33 @@ int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRY
     // head's extent is below 2^42 lanes. Thus a check that makes the nodes again asks the pool for cells of a count
     // that the file bounds
     const unsigned long long bits = head[KREP_HEAD_BITS];
-    const int counted =
-        (head[KREP_HEAD_LANE_NODES] == krep_lane_nodes(head)) && (head[KREP_HEAD_LANE_NODES] != 0ULL) &&
-        ((bits / 8ULL) <= krep_remaining(crystal)) &&
-        (head[KREP_HEAD_CHUNKS] == ((bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS));
-    if (!KREP_CHECK(counted, head, error, ENGINE_ERROR_LOGIC))
+    const unsigned long long nodes = krep_lane_nodes(&head[KREP_HEAD_EXTENT]);
+    if (!KREP_CHECK((nodes != 0ULL) && ((bits / 8ULL) <= krep_remaining(crystal)), head, error, ENGINE_ERROR_LOGIC))
     {
         return 0;
     }
-    seal->lane_count = head[KREP_HEAD_LANE_NODES];
-    seal->chunk_count = head[KREP_HEAD_CHUNKS];
+    seal->lane_count = nodes;
+    seal->chunk_count = (bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS;
     return KREP_CHECK(roots <= ENGINE_SEAL_ROOTS, seal, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_bytes_read(crystal, seal->roots, sizeof(EngineSignum) * roots) != 0, seal->roots, error);
 }
 
-int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const EngineSeal *seal, unsigned int roots,
-                     EngineError *error)
+int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const EngineSeal *seal,
+                     const unsigned long long *base, EngineError *error)
 {
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
-    krep_crystal_head_words(stream, seal, head);
+    krep_crystal_words(stream, head);
     const size_t limbs = (size_t)((stream->bits + 31ULL) / 32ULL);
-    // the chunks of the stream start at the bits that KREP_CRYSTAL_CHUNK_BITS sets, and the file holds no offset
-    return KREP_CHECK((seal->chunk_count == stream->chunks) &&
-                          (stream->chunks ==
-                           ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS)),
-                      seal, error, ENGINE_ERROR_REQUEST) &&
-           KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
-           KREP_IO(krep_numbers_put(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
-           krep_seal_write(crystal, seal, roots, error) &&
+    // The chunks of the stream start at the bits that KREP_CRYSTAL_CHUNK_BITS sets, and the file holds no offset. The
+    // reader counts the chunks and the lane nodes again, and so the seal must hold those counts
+    return KREP_CHECK(
+               (seal->chunk_count == stream->chunks) &&
+                   (stream->chunks == ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS)) &&
+                   (seal->lane_count == krep_lane_nodes(stream->extent)),
+               seal, error, ENGINE_ERROR_REQUEST) &&
+           ((base != NULL) || KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error)) &&
+           KREP_IO(krep_head_put(crystal, head, (base == NULL) ? krep_no_base : base) != 0, head, error) &&
+           krep_seal_write(crystal, seal, krep_crystal_roots(base), error) &&
            KREP_IO(krep_limbs_write(crystal, stream->stream, limbs) != 0, stream->stream, error);
 }
 
@@ -367,24 +426,23 @@ int krep_crystal_write(const KrepCrystalRequest *request)
         return 0;
     }
     KrepFileWrite write;
-    const int begun =
-        KREP_CHECK(krep_file_begun(&write, krep_crystal_bytes(request->stream, request->seal, ENGINE_SEAL_ROOTS)) != 0,
-                   &write, error, ENGINE_ERROR_RESOURCE);
-    const int ok = begun && krep_crystal_put(&write.line, request->stream, request->seal, ENGINE_SEAL_ROOTS, error);
+    const int begun = KREP_CHECK(krep_file_begun(&write, krep_crystal_bytes(request->stream, NULL)) != 0, &write, error,
+                                 ENGINE_ERROR_RESOURCE);
+    const int ok = begun && krep_crystal_put(&write.line, request->stream, request->seal, NULL, error);
     return begun && KREP_IO(krep_file_ended(&write, request->path, ok) != 0, request->path, error) && ok;
 }
 
-int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, EngineStream *stream,
-                           unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error)
+int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, const unsigned long long *base,
+                           EngineStream *stream, unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = KREP_CRYSTAL_HEAD_WORDS * sizeof(unsigned long long),
                .val = 0);
     const int ok = KREP_IO(crystal->bytes != NULL, subject, error) &&
-                   KREP_IO(krep_head_read(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
-                   KREP_IO(krep_numbers_read(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error);
+                   ((base != NULL) || KREP_IO(krep_head_read(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error)) &&
+                   KREP_IO(krep_head_parsed(crystal, (base == NULL) ? krep_no_base : base, head) != 0, head, error);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = &head[KREP_HEAD_EXTENT],
                .bytes = 4u * sizeof(unsigned long long));
-    stream->chunks = head[KREP_HEAD_CHUNKS];
+    stream->chunks = (head[KREP_HEAD_BITS] + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS;
     stream->bits = head[KREP_HEAD_BITS];
     stream->lane_offset = head[KREP_HEAD_LANE_OFFSET];
     stream->leaves = head[KREP_HEAD_LEAVES];
@@ -393,7 +451,12 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, EngineStr
     stream->parent.axes = head[KREP_HEAD_PARENT_AXES];
     stream->parent.channels = head[KREP_HEAD_PARENT_CHANNELS];
     stream->parent.channel = head[KREP_HEAD_PARENT_CHANNEL];
+    stream->basis = head[KREP_HEAD_BASIS];
     const unsigned long long lanes = ok ? krep_lanes(stream->extent) : 0ULL;
+    // a rule outside pyramid.h's set gives no level, and bits 8 to 31 name nothing
+    const int based = (KREP_BASIS_RULE(stream->basis) <= PYRAMID_RULE_LAST) &&
+                      (((stream->basis >> 8u) & 0xFFFFFFULL) == 0ULL) &&
+                      ((KREP_BASIS_RULE(stream->basis) != PYRAMID_RULE_NONE) || (stream->basis == 0ULL));
     // a bridge reads the parent's words to write its file. A head whose parent no bridge knows is thus broken
     const unsigned int element_bytes = KREP_PARENT_ELEMENT_BYTES(stream->parent.element);
     const int parented = (stream->parent.format != 0ULL) && (stream->parent.format <= KREP_PARENT_LAST) &&
@@ -402,7 +465,7 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, EngineStr
                          (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) <= 2u) &&
                          (stream->parent.channels != 0ULL) && (stream->parent.channel < stream->parent.channels);
     return ok && KREP_CHECK((lanes != 0ULL) && (stream->chunks <= lanes) && (stream->bits <= (64ULL * lanes)) &&
-                                (head[KREP_HEAD_LANE_NODES] <= ((3ULL * lanes) + 1ULL)) && parented,
+                                parented && based,
                             head, error, ENGINE_ERROR_LOGIC);
 }
 

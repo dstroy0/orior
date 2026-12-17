@@ -1,17 +1,17 @@
 Where	who	type	form	gloss
-head 0	krep_head_write	magic	8 bytes	KREP and four zero bytes
+head 0	krep_head_write	magic	8 bytes	KREP and four zero bytes; a crystal in a shard has no k-file head, as the shard holds one
 head 1	krep_head_write	type	4 bytes	the file's type
 head 2	krep_head_write	version	1 limb	KREP_VERSION; a file of another version errors on read
-head 3	krep_crystal_write	extent	4 numbers, 7 bits a byte, the low bits first	the stream's extent
-head 4	krep_crystal_write	chunks	1 number, 7 bits a byte, the low bits first	the stream's chunks, each COMPRESSION_CONTEXT_CHUNK_BITS of the stream, the last shorter
-head 5	krep_crystal_write	bits	1 number, 7 bits a byte, the low bits first	the stream's bits
-head 6	krep_crystal_write	lane_offset	1 number, 7 bits a byte, the low bits first	the stream's lane offset
-head 7	krep_crystal_write	leaves	1 number, 7 bits a byte, the low bits first	the parent's members that the construction set beside the crystal rebuilds (kcs.h), 0 where the crystal has none
-head 8	krep_crystal_write	lane_nodes	1 number, 7 bits a byte, the low bits first	the count of the seal's lane nodes, which the file does not hold: the decoded lanes give them again, and the sample root seals them
-head 9	krep_crystal_write	parent	1 number, 7 bits a byte, the low bits first	the format of the file that the crystal was made from (KrepParent), 1 to KREP_PARENT_LAST
-head 10	krep_crystal_write	parent_element	1 number, 7 bits a byte, the low bits first	the parent's element: its bytes, 1 or 2, in the low byte and its type above, 0 unsigned and 1 signed
-head 11	krep_crystal_write	parent_axes	1 number, 7 bits a byte, the low bits first	the letter of each of the parent's axes in its own order, the first in the low byte
-head 12	krep_crystal_write	parent_channels	1 number, 7 bits a byte, the low bits first	the size of the parent's c axis, 1 where it has none
-head 13	krep_crystal_write	parent_channel	1 number, 7 bits a byte, the low bits first	the channel that the lanes hold, below parent_channels
-seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums	the seal's roots: the sample, the stream, the construction set's side bytes and its members; the crystal holds no node below them, and the file's seal beside it (ksg.h) names a place that differs
-stream 0	krep_crystal_write	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first. Chunk k starts at bit k times KREP_CRYSTAL_CHUNK_BITS
+head 3	krep_crystal_put	mask	1 number, 7 bits a byte, the low bits first	bit k set where head word k differs from the base's word k, and the bits word's bit always; a crystal file's base is all 0, a shard's first crystal's too, and each later crystal of a shard takes the first one's words
+head 4	krep_crystal_put	extent	4 numbers where the mask sets them, 7 bits a byte, the low bits first	the stream's extent; its lanes give the count of the seal's lane nodes
+head 5	krep_crystal_put	bits	1 number, 7 bits a byte, the low bits first	the stream's bits; they give the count of chunks, each KREP_CRYSTAL_CHUNK_BITS of the stream, the last shorter
+head 6	krep_crystal_put	lane_offset	1 number where the mask sets it, 7 bits a byte, the low bits first	the stream's lane offset
+head 7	krep_crystal_put	leaves	1 number where the mask sets it, 7 bits a byte, the low bits first	the parent's members that the construction set rebuilds (kcs.h), 0 where the crystal has none
+head 8	krep_crystal_put	parent	1 number where the mask sets it, 7 bits a byte, the low bits first	the format of the file that the crystal was made from (KrepParent), 1 to KREP_PARENT_LAST
+head 9	krep_crystal_put	parent_element	1 number where the mask sets it, 7 bits a byte, the low bits first	the parent's element: its bytes, 1 or 2, in the low byte and its type above, 0 unsigned and 1 signed
+head 10	krep_crystal_put	parent_axes	1 number where the mask sets it, 7 bits a byte, the low bits first	the letter of each of the parent's axes in its own order, the first in the low byte
+head 11	krep_crystal_put	parent_channels	1 number where the mask sets it, 7 bits a byte, the low bits first	the size of the parent's c axis, 1 where it has none
+head 12	krep_crystal_put	parent_channel	1 number where the mask sets it, 7 bits a byte, the low bits first	the channel that the lanes hold, below parent_channels
+head 13	krep_crystal_put	basis	1 number where the mask sets it, 7 bits a byte, the low bits first	0, or a rule of pyramid.h in the low byte and the crystal of the shard that the rule reads in the high 32 bits; the stream then codes the lanes less the rule's level of that crystal, as one band
+seal 0	krep_seal_write	roots	ENGINE_SEAL_ROOTS signums, KREP_CRYSTAL_SHARD_ROOTS in a shard	the seal's roots: the sample, the stream, the construction set's side bytes and its members; a shard's construction set gives the last two; the crystal holds no node below them, and the file's seal beside it (ksg.h) names a place that differs
+stream 0	krep_crystal_put	stream	(bits + 31) / 32 limbs	the stream: the context code of the tower's coefficients (compression_context.c), each limb its bytes least first. Chunk k starts at bit k times KREP_CRYSTAL_CHUNK_BITS

@@ -1446,3 +1446,16 @@ Channel 1, in bytes:
 Levels 1 to 4 of both channels take 17,686,542 bytes as crystals and 49,155 bytes as linear residuals with no lift. A lift spreads a residual of a few -1s over every floor. With no lift, the coder reads each -1 in its neighbors' context. The run of `resid_code` on level 1's residual, both codes and its read, takes 3,280 ms and 132,096 KB at most on the Raspberry Pi 5.
 
 A crystal of a residual names its rule and its reference crystal, and so the shard decodes the level above first. The next step builds that into the shard. Status: measured.
+
+## A crystal head holds only the words that differ from its base (R8)
+
+The head of a crystal had 14 words. Two of them, the chunks and the lane nodes, follow from the bits and the extent. The reader now derives them. A 13th word, the basis, names a rule of `codecs/pyramid` and the crystal of the shard that it reads. It is 0 until a residual level uses it.
+
+The head now starts with a mask. The mask sets bit k where word k differs from the base, and always sets the bit of the bits word. A crystal file takes a base of all 0. In a shard, the first crystal takes the same base, and each later crystal takes the first one's words. A shard part thus writes little more than its extent where it differs, and its bits.
+
+| file | head before | masked head |
+|---|---|---|
+| organoid store, a shard of 10 crystals | 82,155,626 bytes | 82,155,311 bytes |
+| 26 tile-compressed FITS files and the Sentinel-2 COGs B05.tif and B8A.tif | 48,276,708 bytes | 48,276,652 bytes |
+
+All 28 files pass `arto -t` and come back byte for byte, and so do the store's 56 files. On the shard, xz takes 82,159,448 bytes, zstd 82,157,205, bzip2 82,516,283 and brotli 82,155,452. Each is larger than the shard. The check scripts pass: ksg 2, ljpeg 67, pyramid 16, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464, tiff_subfile 11 and zarr_shard 15. Status: built and measured.

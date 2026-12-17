@@ -37,8 +37,9 @@ int entry_side_same(const EngineSideBytes *one, const EngineSideBytes *other)
                        .bytes = (size_t)one->name_start[leaves]) == 0);
 }
 
-// the head's words, which the sample's root seals, in the head's order (kcr.h)
-#define ENTRY_SAMPLE_WORDS KREP_CRYSTAL_HEAD_WORDS
+// The words that the sample's root seals: the head's, and the counts of the chunks and the lane nodes. The reader
+// works out these counts from the head, and the head does not hold them. The seal still holds the counts
+#define ENTRY_SAMPLE_WORDS (KREP_CRYSTAL_HEAD_WORDS + 2u)
 
 #define ENTRY_SAMPLE_ROOTS 4u
 
@@ -172,10 +173,10 @@ static int entry_seal_members(const EngineSideBytes *side, EngineSignum *root, E
 static int entry_seal_sample(const EngineStream *stream, EngineSeal *seal, EngineError *error)
 {
     const unsigned long long words[ENTRY_SAMPLE_WORDS] = {
-        stream->extent[0],       stream->extent[1],     stream->extent[2],      stream->extent[3],
-        stream->chunks,          stream->bits,          stream->lane_offset,    stream->leaves,
-        seal->lane_count,        stream->parent.format, stream->parent.element, stream->parent.axes,
-        stream->parent.channels, stream->parent.channel};
+        stream->extent[0],       stream->extent[1],      stream->extent[2],      stream->extent[3],
+        stream->chunks,          stream->bits,           stream->lane_offset,    stream->leaves,
+        seal->lane_count,        stream->parent.format,  stream->parent.element, stream->parent.axes,
+        stream->parent.channels, stream->parent.channel, stream->basis};
     unsigned char byte[(8u * ENTRY_SAMPLE_WORDS) + (ENTRY_SAMPLE_ROOTS * ENGINE_SIGNUM_BYTES)];
     entry_words_place(byte, words, ENTRY_SAMPLE_WORDS);
     unsigned char *const roots = &byte[8u * ENTRY_SAMPLE_WORDS];

@@ -457,8 +457,9 @@ static int arto_shard_list(const char *shard)
                                                                              platform_place_g_program_owner, 0)
                                     : NULL;
     unsigned long long indexed = 0ULL;
+    unsigned long long base[KREP_CRYSTAL_HEAD_WORDS];
     ok = ok && (parts != NULL) && (krep_shard_indexed(shard, NULL, parts, count, &indexed, &error) != 0) &&
-         (indexed == count);
+         (indexed == count) && (krep_shard_base(shard, parts, count, base, &error) != 0);
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
     {
         char text[ARTO_LINE_BYTES];
@@ -478,7 +479,7 @@ static int arto_shard_list(const char *shard)
                 (unsigned char *)platform_cell_taken((size_t)parts[part].count + 1u, platform_place_g_program_owner, 0);
             KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
             ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
-                 (krep_crystal_parse(&crystal, &head, &seal, KREP_CRYSTAL_SHARD_ROOTS, &error) != 0);
+                 (krep_crystal_parse(&crystal, &head, &seal, base, &error) != 0);
             platform_cell_released(bytes, platform_place_g_program_owner);
             for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
             {

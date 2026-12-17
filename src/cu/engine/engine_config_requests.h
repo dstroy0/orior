@@ -126,6 +126,8 @@ extern "C"
         // the parent's members that the crystal's construction set rebuilds, 0 where it has none (kcr.h)
         unsigned long long leaves;
         EngineParent parent;
+        // 0, or the rule and the crystal whose level the stream's lanes take away (kcr.h)
+        unsigned long long basis;
         const unsigned long long *offsets;
         const unsigned int *stream;
     } EngineStream;

@@ -84,7 +84,7 @@ Files with the same first part belong together, whatever that first part is. `pa
 
 **`.kcr`, the crystal**, holds these sections from front to back:
 
-1. the head (14 words);
+1. the head: a mask, then each of its 13 words that the mask names;
 2. the seal's 4 roots (2 in a shard), and no node below them;
 3. the offsets and the stream;
 4. EOF.
