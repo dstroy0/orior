@@ -239,6 +239,16 @@ A start tag, the part's kind and its bytes, opens each part, and an end tag stop
 crystal on the disk once it checks. The bridge (`fits_shard_begun`, `fits_shard_leaf`, `fits_shard_ended`) writes
 the file one span at a time and checks its CRC-32 over the spans. Both hold one image at a time.
 
+A zarr store goes into a shard too, a lattice for each image. An image is one array of the store at one channel. The
+arrays come in the order of their paths' bytes, which is one order on every system. The construction set's members
+are the store's files. A chunk's member holds a record of its image, its place and its codec's settings, and each
+other file stays whole.
+
+The bridge (`zarr_shard_image`) cuts each chunk from its image and codes it again with
+`zstd_libzstd_encode`. It then checks the chunk's CRC-32 and size. A store whose array has another codec, or inner
+shards, goes as one array with no bridge. On the organoid store of 112,529,199 bytes, the shard has 82,687,382 bytes,
+and all 56 files come back byte for byte.
+
 `entry_shard_filed` reads the shard back, checks each crystal against its seal, and streams the file to the disk. It
 finds the parts from their tags alone (`krep_shard_indexed`) and reads each part from the disk as it reaches it. A
 run keeps each of its files whole, and so holds no shard yet.

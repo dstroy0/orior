@@ -6,6 +6,40 @@
 #include "engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
+// The level and checksum flag of a zstd codec's `configuration` into `chain`. A level may be below 0, and the JSON
+// number then starts with a minus sign. An absent setting takes libzstd's default. The answer is 1, or 0 for a
+// setting of another kind
+static int entry_zarr_zstd_recipe(const EntryJson *json, unsigned int configuration, ZarrChain *chain)
+{
+    chain->zstd_level = 0;
+    chain->zstd_checksum = 0u;
+    const unsigned int level = (configuration != 0u) ? entry_json_at(json, configuration, "level") : 0u;
+    const unsigned int checksum = (configuration != 0u) ? entry_json_at(json, configuration, "checksum") : 0u;
+    if (level != 0u)
+    {
+        CfgJsonToken magnitude = json->tokens[level];
+        const int negative = (magnitude.type == CFG_JSON_NUMBER) && (json->text[magnitude.start] == '-');
+        magnitude.start += negative ? 1u : 0u;
+        unsigned long long value = 0ULL;
+        // libzstd's levels run from -131072 to 22. A level past 2^17 thus names none
+        if (!cfg_json_unsigned(json->text, &magnitude, &value) || (value > (1ULL << 17u)))
+        {
+            return 0;
+        }
+        chain->zstd_level = negative ? -(int)value : (int)value;
+    }
+    if (checksum != 0u)
+    {
+        const CfgJsonType type = json->tokens[checksum].type;
+        if ((type != CFG_JSON_TRUE) && (type != CFG_JSON_FALSE))
+        {
+            return 0;
+        }
+        chain->zstd_checksum = (type == CFG_JSON_TRUE) ? 1u : 0u;
+    }
+    return 1;
+}
+
 static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrLayout *layout, int inner)
 {
     ZarrChain *const chain = (inner != 0) ? &layout->inner_chain : &layout->chain;
@@ -163,6 +197,10 @@ static int entry_zarr_v3_chain(const EntryJson *json, unsigned int codecs, ZarrL
             }
             chain->codec[chain->count] = byte_codec;
             chain->count += 1u;
+            if ((byte_codec == ENGINE_CODEC_ZSTD) && !entry_zarr_zstd_recipe(json, configuration, chain))
+            {
+                return 0;
+            }
         }
     }
     return bytes_seen;
@@ -489,4 +527,255 @@ int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout
         layout->extent.axes[axis] = ome.axes[axis];
     }
     return 1;
+}
+
+// A walk of a store's nodes, each a folder with a zarr.json. `relative` holds the node's path under the root,
+// `length` bytes of it. The first pass counts the arrays, and the second fills the store's cells
+typedef struct
+{
+    const char *root;
+    const char *axes;
+    char relative[ENTRY_PATH_CAPACITY];
+    size_t length;
+    EntryZarrStore *store;
+    unsigned int count;
+    int coded;
+    int ok;
+} EntryZarrWalk;
+
+// The c axis of an array whose axes are `axes`, or -1. The lanes take each of t z y x at most once and at most one
+// c, as the source read does (engine_source_read). The answer is 1, or 0 for an axis they do not take
+static int entry_zarr_axes(const char *axes, unsigned int rank, int *channel_axis)
+{
+    unsigned int seen = 0u;
+    int ok = (rank != 0u) && (rank <= ENGINE_ARRAY_RANK);
+    *channel_axis = -1;
+    for (unsigned int axis = 0u; ok && (axis < rank); axis += 1u)
+    {
+        const char *const letters = "tzyxc";
+        unsigned int letter = 0u;
+        while ((letter < 5u) && (letters[letter] != axes[axis]))
+        {
+            letter += 1u;
+        }
+        ok = (letter < 5u) && ((seen & (1u << letter)) == 0u);
+        seen |= (letter < 5u) ? (1u << letter) : 0u;
+        *channel_axis = (letter == 4u) ? (int)axis : *channel_axis;
+    }
+    return ok;
+}
+
+// The answer is 1 where the shard's writer codes each chunk of the array again from its image (zarr_shard.c). The
+// array is then zarr v3, in C order, with no checksum and no inner shards. Its codecs are bytes and at most zstd
+// after it. Its c axis, where it has one, gives a chunk one channel. A store with another array goes as one array
+// with no bridge
+static int entry_zarr_coded(const ZarrLayout *layout, const char *axes, int *channel_axis)
+{
+    const ZarrChain *const chain = &layout->chain;
+    int ok = (layout->format == ZARR_FORMAT_V3) && (layout->sharded == 0u) && (chain->crc32c == 0u) &&
+             ((chain->count == 0u) || ((chain->count == 1u) && (chain->codec[0] == ENGINE_CODEC_ZSTD))) &&
+             entry_zarr_axes(axes, layout->extent.rank, channel_axis);
+    for (unsigned int axis = 0u; ok && (axis < layout->extent.rank); axis += 1u)
+    {
+        ok = (layout->order[axis] == axis) && (layout->chunk[axis] != 0ULL) &&
+             (((int)axis != *channel_axis) || (layout->chunk[axis] == 1ULL));
+    }
+    const unsigned int bytes = layout->extent.element_bytes;
+    return ok && ((bytes == 1u) || (bytes == 2u) || (bytes == 4u) || (bytes == 8u));
+}
+
+// The array at the walk's node described, checked, and put in the store's cells where the second pass has them
+static void entry_zarr_array(EntryZarrWalk *walk)
+{
+    ZarrLayout layout;
+    char array_root[ENTRY_PATH_CAPACITY];
+    int channel_axis = -1;
+    const char *const member = (walk->length != 0u) ? walk->relative : NULL;
+    const int described = entry_zarr_describe(walk->root, member, &layout, array_root, sizeof(array_root));
+    const size_t stated = (walk->axes != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->axes,
+                                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                               : 0u;
+    const char *const axes = (walk->axes != NULL) ? walk->axes : layout.extent.axes;
+    const int coded = described && ((walk->axes == NULL) || (stated == layout.extent.rank)) &&
+                      entry_zarr_coded(&layout, axes, &channel_axis);
+    if (described && !coded)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  zarr: the array ");
+        mmgr_line_put(&engine_note.line, (walk->length != 0u) ? walk->relative : ".");
+        mmgr_line_put(&engine_note.line, " has chunks that no shard codes again, and so the store goes as one array");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
+    // an array the read cannot describe goes into no shard, and the store then goes as one array, as before
+    walk->coded = walk->coded && coded;
+    EntryZarrStore *const store = walk->store;
+    if (walk->ok && coded && (store->arrays != NULL))
+    {
+        const unsigned int at = walk->count;
+        char *const path = &store->paths[(size_t)at * ENTRY_PATH_CAPACITY];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = walk->relative, .bytes = walk->length + 1u);
+        for (unsigned int axis = 0u; axis < layout.extent.rank; axis += 1u)
+        {
+            layout.extent.axes[axis] = axes[axis];
+        }
+        store->layouts[at] = layout;
+        ZarrShardArray *const array = &store->arrays[at];
+        array->path = path;
+        array->layout = &store->layouts[at];
+        array->image = store->images;
+        array->channel_axis = channel_axis;
+        store->images += (channel_axis >= 0) ? layout.extent.sizes[channel_axis] : 1ULL;
+    }
+    walk->count += 1u;
+}
+
+static void entry_zarr_node(EntryZarrWalk *walk);
+
+static void entry_zarr_child(void *context, const char *name, int folder)
+{
+    EntryZarrWalk *const walk = (EntryZarrWalk *)context;
+    if ((folder == 0) || !walk->ok)
+    {
+        return;
+    }
+    const size_t length = walk->length;
+    VerbaLinea line = mmgr_line_over(&walk->relative[length], sizeof(walk->relative) - length);
+    if (length != 0u)
+    {
+        mmgr_line_ch(&line, '/');
+    }
+    mmgr_line_put(&line, name);
+    const int formed = mmgr_line_ok(&line);
+    const size_t added = mmgr_line_finish(&line);
+    walk->ok = formed;
+    if (formed)
+    {
+        walk->length = length + added;
+        entry_zarr_node(walk);
+    }
+    walk->length = length;
+    walk->relative[length] = '\0';
+}
+
+// The node at the walk's path: an array goes into the store, and a group's folders are each a node in turn. A folder
+// with no zarr.json is no node, and so the walk passes it. A group's folders are few, and an array's folders hold
+// its chunks alone, which the walk never lists
+static void entry_zarr_node(EntryZarrWalk *walk)
+{
+    char folder[ENTRY_PATH_CAPACITY];
+    char path[ENTRY_PATH_CAPACITY];
+    EntryJson json;
+    const int placed = (walk->length != 0u) ? entry_joined(folder, sizeof(folder), walk->root, walk->relative)
+                                            : entry_joined(folder, sizeof(folder), walk->root, ".");
+    if (!placed || !entry_joined(path, sizeof(path), folder, "zarr.json") || !entry_json_load(path, &json))
+    {
+        walk->ok = walk->ok && placed;
+        return;
+    }
+    char node[16] = "";
+    (void)entry_json_text(&json, entry_json_at(&json, 0u, "node_type"), node, sizeof(node));
+    entry_json_release(&json);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = node, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "array",
+                   .ci = EMBED_FALSE))
+    {
+        entry_zarr_array(walk);
+    }
+    else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = node, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "group",
+                        .ci = EMBED_FALSE))
+    {
+        walk->ok = walk->ok && platform_folder_listed(folder, entry_zarr_child, walk);
+    }
+}
+
+// the order of two arrays by the bytes of their paths, each as an unsigned value
+static int entry_zarr_array_order(const void *left, const void *right)
+{
+    const unsigned char *one = (const unsigned char *)((const ZarrShardArray *)left)->path;
+    const unsigned char *other = (const unsigned char *)((const ZarrShardArray *)right)->path;
+    while ((*one != 0u) && (*one == *other))
+    {
+        one += 1;
+        other += 1;
+    }
+    return (int)*one - (int)*other;
+}
+
+// The arrays put in the order of their paths' bytes, and each array's first image counted again in that order. The
+// system lists a folder in an order of its own, and the order of the paths is one on every system. 1, or 0 where the
+// sort found no room
+static int entry_zarr_store_ordered(EntryZarrStore *store)
+{
+    ZarrShardArray *const merged = (ZarrShardArray *)platform_cell_cleared(
+        store->count, sizeof(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int sorted = (merged != NULL) && EMBED_CALL(memor.sort, MemoriaCfg, .dst = store->arrays, .scratch = merged,
+                                                      .count = store->count, .bytes = sizeof(ZarrShardArray),
+                                                      .order = entry_zarr_array_order);
+    platform_cell_released(merged, platform_place_g_program_owner);
+    unsigned long long image = 0ULL;
+    for (unsigned int at = 0u; sorted && (at < store->count); at += 1u)
+    {
+        ZarrShardArray *const array = &store->arrays[at];
+        array->image = image;
+        image += (array->channel_axis >= 0) ? array->layout->extent.sizes[array->channel_axis] : 1ULL;
+    }
+    return sorted && (image == store->images);
+}
+
+void entry_zarr_store_release(EntryZarrStore *store)
+{
+    platform_cell_released(store->arrays, platform_place_g_program_owner);
+    platform_cell_released(store->layouts, platform_place_g_program_owner);
+    platform_cell_released(store->paths, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = sizeof(*store), .val = 0);
+}
+
+int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, EngineError *error)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = store, .bytes = sizeof(*store), .val = 0);
+    EntryZarrWalk *const walk = (EntryZarrWalk *)platform_cell_cleared(
+        1u, sizeof(EntryZarrWalk), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(walk != NULL, &walk, error, ENGINE_ERROR_RESOURCE);
+    if (ok)
+    {
+        walk->root = root;
+        walk->axes = axes;
+        walk->store = store;
+        walk->coded = 1;
+        walk->ok = 1;
+        entry_zarr_node(walk);
+        ok = ENGINE_CHECK(walk->ok, root, error, ENGINE_ERROR_REQUEST);
+    }
+    // A store with an array that no shard codes again has no shard. The first pass then leaves the count at 0
+    const unsigned int count = (ok && walk->coded) ? walk->count : 0u;
+    if (count != 0u)
+    {
+        store->arrays =
+            (ZarrShardArray *)platform_cell_cleared(count, sizeof(ZarrShardArray), platform_place_g_program_owner, 0);
+        store->layouts =
+            (ZarrLayout *)platform_cell_cleared(count, sizeof(ZarrLayout), platform_place_g_program_owner, 0);
+        store->paths = (char *)platform_cell_cleared((size_t)count * ENTRY_PATH_CAPACITY, sizeof(char),
+                                                     platform_place_g_program_owner, 0);
+        ok = ENGINE_CHECK((store->arrays != NULL) && (store->layouts != NULL) && (store->paths != NULL), store, error,
+                          ENGINE_ERROR_RESOURCE);
+        walk->count = 0u;
+        walk->length = 0u;
+        walk->relative[0] = '\0';
+        walk->ok = ok;
+        if (ok)
+        {
+            entry_zarr_node(walk);
+            // a store that changed between the passes holds other arrays than the first pass counted
+            ok = ENGINE_CHECK(walk->ok && walk->coded && (walk->count == count), root, error, ENGINE_ERROR_LOGIC);
+        }
+        store->count = count;
+        ok = ok && ENGINE_CHECK(entry_zarr_store_ordered(store), store, error, ENGINE_ERROR_RESOURCE);
+    }
+    platform_cell_released(walk, platform_place_g_program_owner);
+    if (!ok)
+    {
+        entry_zarr_store_release(store);
+    }
+    return ok;
 }

@@ -116,6 +116,24 @@ extern "C"
     int entry_zarr_describe(const char *root, const char *member, ZarrLayout *layout, char *array_root,
                             size_t capacity);
 
+    // The arrays of a zarr store that its shard holds, with the cells of their layouts and paths. `images` counts the
+    // images of every array, a crystal each. `count` is 0 where the store has no shard
+    typedef struct
+    {
+        unsigned int count;
+        unsigned long long images;
+        ZarrShardArray *arrays;
+        ZarrLayout *layouts;
+        char *paths;
+    } EntryZarrStore;
+
+    // The arrays of the zarr store at `root`, found by the zarr.json of each node. `axes`, where not NULL, names the
+    // axes of every array, as the source read takes them. The count is 0 where an array has chunks that no shard codes
+    // again (zarr_shard.c). 1, or 0 with the error set. The caller gives the cells back by entry_zarr_store_release
+    int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, EngineError *error);
+
+    void entry_zarr_store_release(EntryZarrStore *store);
+
     typedef enum EntrySourceType
     {
         ENTRY_SOURCE_NONE = 0,

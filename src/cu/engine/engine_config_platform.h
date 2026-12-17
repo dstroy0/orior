@@ -175,7 +175,8 @@ extern "C"
         ENGINE_MODULE_INTERFACE = 23,
         ENGINE_MODULE_PARQUET = 24,
         ENGINE_MODULE_FITS = 25,
-        ENGINE_MODULE_TIFF = 26
+        ENGINE_MODULE_TIFF = 26,
+        ENGINE_MODULE_ZARR = 27
     } EngineModule;
 
 #if defined(_MSC_VER)

@@ -297,8 +297,8 @@ int entry_parent_filed(const EngineView *view, const char *folder, const EntryFi
                                 error);
 }
 
-// The files of a construction set: each leaf's member by its name and bytes. A shard writes its parent as one file,
-// the first member, and so `files` is 1 there
+// The files of a construction set: each leaf's member by its name and bytes. A shard of a FITS or TIFF parent writes
+// it as one file, the first member, and so `files` is 1 there. A zarr store's shard writes each member
 static int entry_side_listed(const EngineSideBytes *side, unsigned long long files, EntryParentFile each, void *context,
                              EngineError *error)
 {
@@ -318,7 +318,8 @@ static int entry_side_listed(const EngineSideBytes *side, unsigned long long fil
 static int entry_shard_listed(const char *shard, EntryParentFile each, void *context, EngineError *error)
 {
     unsigned long long count = 0ULL;
-    int ok = (krep_shard_indexed(shard, NULL, NULL, 0ULL, &count, error) != 0) &&
+    unsigned int parent = 0u;
+    int ok = (krep_shard_indexed(shard, &parent, NULL, 0ULL, &count, error) != 0) &&
              ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
     KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count, sizeof(KrepShardPart),
                                                                              platform_place_g_program_owner, 0)
@@ -339,7 +340,7 @@ static int entry_shard_listed(const char *shard, EntryParentFile each, void *con
          (krep_shard_part_read(shard, &parts[count - 1ULL], set_bytes, error) != 0) &&
          (krep_construction_counted(&set, &leaves, error) != 0) &&
          (krep_construction_parse(&set, leaves, &side, error) != 0) &&
-         entry_side_listed(&side, 1ULL, each, context, error);
+         entry_side_listed(&side, (parent == KREP_PARENT_ZARR) ? side.leaves : 1ULL, each, context, error);
     platform_cell_released(set_bytes, platform_place_g_program_owner);
     platform_cell_released(parts, platform_place_g_program_owner);
     krep_side_release(&side);
@@ -497,6 +498,27 @@ int entry_shard_images(const char *source, unsigned long long lanes_most, unsign
 {
     *count = 0ULL;
     *tiled = 0;
+    // A zarr store's shard holds each image whole. An image past the budget has no tile yet, and so the store then
+    // has no shard
+    if (entry_parent_format(source) == KREP_PARENT_ZARR)
+    {
+        EntryZarrStore store;
+        const int ok = entry_zarr_store(source, NULL, &store, error);
+        int fits = 1;
+        for (unsigned int array = 0u; ok && (lanes_most != 0ULL) && (array < store.count); array += 1u)
+        {
+            const EngineArrayExtent *const extent = &store.layouts[array].extent;
+            unsigned long long lanes = entry_parent_planes(KREP_PARENT_ELEMENT(extent->element_bytes, 0u));
+            for (unsigned int axis = 0u; axis < extent->rank; axis += 1u)
+            {
+                lanes *= ((int)axis == store.arrays[array].channel_axis) ? 1ULL : extent->sizes[axis];
+            }
+            fits = fits && (lanes <= lanes_most);
+        }
+        *count = (ok && fits) ? store.images : 0ULL;
+        entry_zarr_store_release(&store);
+        return ok;
+    }
     // a TIFF holds one array, which a shard takes only as a grid
     if (entry_parent_format(source) == KREP_PARENT_TIFF)
     {
@@ -542,12 +564,14 @@ int entry_is_shard(const char *path)
 
 // The writer of a shard's parent, by the parent's format. Each writes the file again a tile at a time from the
 // construction set, and checks its CRC-32 over the pieces in the file's order. A FITS parent also takes whole images
-// as leaves, and a TIFF parent is one grid
+// as leaves, and a TIFF parent is one grid. A zarr parent is a store of files. Its writer takes whole images alone,
+// each an array at one channel, and writes each file whole
 typedef struct
 {
     unsigned int parent;
     FitsShardWriter fits;
     TiffShardWriter tiff;
+    ZarrShardWriter zarr;
 } EntryShardWriter;
 
 static int entry_writer_begun(EntryShardWriter *writer, unsigned int parent, const EngineSideBytes *side,
@@ -628,6 +652,11 @@ static int entry_writer_put(EntryShardWriter *writer, int tile, unsigned char *e
         return ENGINE_CHECK(tile != 0, writer, error, ENGINE_ERROR_LOGIC) &&
                (tiff_shard_tile(&writer->tiff, elements, count, error) == 0L);
     }
+    if (writer->parent == KREP_PARENT_ZARR)
+    {
+        return ENGINE_CHECK(tile == 0, writer, error, ENGINE_ERROR_LOGIC) &&
+               (zarr_shard_image(&writer->zarr, elements, count, error) == 0L);
+    }
     return (tile != 0) ? (fits_shard_tile(&writer->fits, elements, count, error) == 0L)
                        : (fits_shard_leaf(&writer->fits, elements, count, error) == 0L);
 }
@@ -641,6 +670,10 @@ static long long entry_writer_ended(EntryShardWriter *writer, int ok, EngineErro
         const long long whole = ok ? tiff_shard_ended(&writer->tiff, error) : -1LL;
         tiff_shard_released(&writer->tiff);
         return whole;
+    }
+    if (writer->parent == KREP_PARENT_ZARR)
+    {
+        return ok ? zarr_shard_ended(&writer->zarr, error) : -1LL;
     }
     fits_shard_released(&writer->fits);
     return ok ? fits_shard_ended(&writer->fits, error) : -1LL;
@@ -744,8 +777,12 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
     const unsigned long long element_bytes = count * KREP_PARENT_ELEMENT_BYTES(written->parent.element);
     unsigned char *const elements =
         (unsigned char *)platform_cell_taken((size_t)element_bytes + 1u, platform_place_g_program_owner, 0);
+    // A zarr image is one channel of its array, and the writer places each chunk by its record. Its elements are thus
+    // those of the array with a c axis 1 long, as the parent's shape gives them for one channel
+    EngineStream image = *written;
+    image.parent.channels = (written->parent.format == KREP_PARENT_ZARR) ? 1ULL : written->parent.channels;
     int ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
-             entry_parent_elements(rebuilt, written, elements, element_bytes, error);
+             entry_parent_elements(rebuilt, &image, elements, element_bytes, error);
     platform_cell_released(rebuilt, platform_place_g_program_owner);
     const unsigned long long back_begun = platform_clock_ns();
     ok = ok && entry_writer_put(writer, tile, elements, element_bytes, error);
@@ -754,18 +791,13 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
     return ok;
 }
 
-// The crystal of the image unit at `place` of the shard's parent, read whole as its member. Its elements go to the
-// parent's writer as the leaf
-static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long long place, const EngineSideBytes *side,
-                               EntryShardWriter *writer, unsigned long long *part_bytes, unsigned long long *part_crc,
-                               EngineSignum *root, unsigned long long *raw_bytes)
+// The crystal of the image `member` names in the shard's parent at `channel`, read whole. Its elements go to the
+// parent's writer as the next leaf or image
+static int entry_shard_crystal(const EntryCrystalIngest *ingest, const char *member, unsigned int channel,
+                               const EngineSideBytes *side, EntryShardWriter *writer, unsigned long long *part_bytes,
+                               unsigned long long *part_crc, EngineSignum *root, unsigned long long *raw_bytes)
 {
     EngineError *const error = ingest->error;
-    char member[32];
-    VerbaLinea named = mmgr_line_over(member, sizeof(member));
-    mmgr_line_decimal(&named, place, 1u);
-    const int formed = mmgr_line_ok(&named);
-    (void)mmgr_line_finish(&named);
     unsigned long long lane_offset = 0ULL;
     EngineParent parent;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parent, .bytes = sizeof(parent), .val = 0);
@@ -773,7 +805,7 @@ static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long l
     source.path = ingest->source;
     source.member = member;
     source.axes = ingest->axes;
-    source.channel = ingest->channel;
+    source.channel = channel;
     source.side = NULL;
     source.lane_offset = &lane_offset;
     source.parent = &parent;
@@ -782,10 +814,9 @@ static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long l
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     unsigned short *host_lanes = NULL;
     const unsigned long long read_begun = platform_clock_ns();
-    int ok = ENGINE_CHECK(formed, member, error, ENGINE_ERROR_LOGIC) &&
-             ENGINE_CHECK(engine_source_read(&source, written.extent, &host_lanes) == 0L, ingest->source, error,
+    int ok = ENGINE_CHECK(engine_source_read(&source, written.extent, &host_lanes) == 0L, ingest->source, error,
                           ENGINE_ERROR_REQUEST) &&
-             ENGINE_CHECK(parent.format == KREP_PARENT_FITS, &parent, error, ENGINE_ERROR_REQUEST);
+             ENGINE_CHECK(parent.format == writer->parent, &parent, error, ENGINE_ERROR_REQUEST);
     entry_phase_timed(ENTRY_PHASE_READ, read_begun);
     if (!ok)
     {
@@ -906,8 +937,167 @@ static int entry_fits_shard_side(const EntryCrystalIngest *ingest, unsigned long
     return ok;
 }
 
+// The crystals an ingest put on a shard: their count, and the bytes and CRC-32 of each part. One cell past the
+// crystals is for the construction set. `roots` holds each crystal's sample root, and `raw_bytes` the lanes' bytes
+typedef struct
+{
+    unsigned long long count;
+    unsigned long long *part_bytes;
+    unsigned long long *part_crc;
+    const EngineSignum *roots;
+    unsigned long long raw_bytes;
+} EntryShardParts;
+
+// The construction set `side` put on the shard after its crystals, and the shard ended, where `ok`. The record takes
+// the shard's root and its bytes. 1, or 0 with the error set
+static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSideBytes *side,
+                              const EntryShardParts *parts, int ok)
+{
+    EngineError *const error = ingest->error;
+    EngineSampleRecord *const record = ingest->record;
+    const unsigned long long count = parts->count;
+    unsigned long long *const part_bytes = parts->part_bytes;
+    unsigned long long *const part_crc = parts->part_crc;
+    const size_t cells = (size_t)count + 1u;
+    // the construction set follows the crystals, a part of its own as the .kcs file beside a crystal is
+    const unsigned long long construction = ok ? krep_construction_bytes(side) : 0ULL;
+    unsigned char *const set =
+        ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u, platform_place_g_program_owner, 0) : NULL;
+    ok = ok && ENGINE_CHECK(set != NULL, &set, error, ENGINE_ERROR_RESOURCE);
+    VerbaLinea line = mmgr_line_over((char *)set, (size_t)construction + 1u);
+    ok = ok && krep_construction_put(&line, side, error) &&
+         ENGINE_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == construction), &line, error,
+                      ENGINE_ERROR_LOGIC);
+    const KrepShardPart construction_part = {KSH_PART_CONSTRUCTION, set, construction, 0ULL};
+    ok = ok && (krep_shard_appended(ingest->crystal, &construction_part, error) != 0) &&
+         (krep_shard_ended(ingest->crystal, error) != 0);
+    if (ok)
+    {
+        part_bytes[count] = construction;
+        part_crc[count] = zip_crc32(set, construction);
+    }
+    platform_cell_released(set, platform_place_g_program_owner);
+    // The shard read back from its file must hold each part's kind, bytes and CRC-32 as the ingest checked them. Each
+    // part comes from the disk alone, and the check holds one part at a time
+    unsigned long long back = 0ULL;
+    KrepShardPart *const got =
+        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner, 0)
+           : NULL;
+    ok = ok && ENGINE_CHECK(got != NULL, &got, error, ENGINE_ERROR_RESOURCE) &&
+         (krep_shard_indexed(ingest->crystal, NULL, got, cells, &back, error) != 0) &&
+         ENGINE_CHECK(back == (count + 1ULL), &back, error, ENGINE_ERROR_LOGIC);
+    for (unsigned long long part = 0ULL; ok && (part <= count); part += 1ULL)
+    {
+        const unsigned long long kind = (part < count) ? KSH_PART_CRYSTAL : KSH_PART_CONSTRUCTION;
+        ok = ENGINE_CHECK((got[part].kind == kind) && (got[part].count == part_bytes[part]), &got[part], error,
+                          ENGINE_ERROR_LOGIC);
+        unsigned char *const bytes =
+            ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u, platform_place_g_program_owner, 0)
+               : NULL;
+        ok = ok && ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
+             (krep_shard_part_read(ingest->crystal, &got[part], bytes, error) != 0) &&
+             ENGINE_CHECK(zip_crc32(bytes, got[part].count) == part_crc[part], &got[part], error, ENGINE_ERROR_LOGIC);
+        platform_cell_released(bytes, platform_place_g_program_owner);
+    }
+    platform_cell_released(got, platform_place_g_program_owner);
+    ok = ok && entry_set_root(parts->roots, count, &record->root, error);
+    unsigned long long crystal_bytes = 0ULL;
+    for (unsigned long long image = 0ULL; (part_bytes != NULL) && (image < count); image += 1ULL)
+    {
+        crystal_bytes += part_bytes[image];
+    }
+    record->crystal_bytes = crystal_bytes;
+    record->construction_bytes = construction;
+    record->raw_bytes = parts->raw_bytes;
+    return ok;
+}
+
+// A zarr store's shard: a crystal for each image, an array at one channel, in the order of the arrays' paths. The
+// writer codes each chunk again from its image as the crystal checks. The store's files then come back whole
+static int entry_zarr_shard_ingest(const EntryCrystalIngest *ingest)
+{
+    EngineError *const error = ingest->error;
+    EngineSampleRecord *const record = ingest->record;
+    record->placed = 1ULL;
+    EntryZarrStore store;
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    const unsigned long long side_begun = platform_clock_ns();
+    int ok = entry_zarr_store(ingest->source, ingest->axes, &store, error) &&
+             ENGINE_CHECK(store.images != 0ULL, ingest->source, error, ENGINE_ERROR_REQUEST);
+    const ZarrShardRequest request = {ingest->source, store.arrays, store.count, &side, error};
+    ok = ok && (zarr_shard_side(&request) == 0L);
+    entry_phase_timed(ENTRY_PHASE_SIDE, side_begun);
+    record->source_read = ok ? 1ULL : 0ULL;
+    const unsigned long long count = store.images;
+    const size_t cells = (size_t)count + 1u;
+    unsigned long long *const part_bytes =
+        ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, 0)
+           : NULL;
+    unsigned long long *const part_crc = ok ? (unsigned long long *)platform_cell_cleared(
+                                                  cells, sizeof(unsigned long long), platform_place_g_program_owner, 0)
+                                            : NULL;
+    EngineSignum *const roots =
+        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner, 0)
+           : NULL;
+    ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
+                            ENGINE_ERROR_RESOURCE);
+    EntryShardWriter writer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
+    writer.parent = KREP_PARENT_ZARR;
+    ok = ok && (zarr_shard_begun(&writer.zarr, &side, NULL, NULL, error) == 0L) &&
+         (krep_shard_begun(ingest->crystal, KREP_PARENT_ZARR, error) != 0);
+    unsigned long long raw_bytes = 0ULL;
+    unsigned long long image = 0ULL;
+    for (unsigned int array = 0u; ok && (array < store.count); array += 1u)
+    {
+        const ZarrShardArray *const at = &store.arrays[array];
+        const unsigned long long channels = (at->channel_axis >= 0) ? at->layout->extent.sizes[at->channel_axis] : 1ULL;
+        // the root's own array is the store's one array, which the source read finds with no member
+        const char *const member = (at->path[0] != '\0') ? at->path : NULL;
+        for (unsigned long long channel = 0ULL; ok && (channel < channels); channel += 1ULL)
+        {
+            ok = ENGINE_CHECK(image < count, &image, error, ENGINE_ERROR_LOGIC) &&
+                 entry_shard_crystal(ingest, member, (unsigned int)channel, &side, &writer, &part_bytes[image],
+                                     &part_crc[image], &roots[image], &raw_bytes);
+            image += 1ULL;
+        }
+    }
+    ok = ok && ENGINE_CHECK(image == count, &image, error, ENGINE_ERROR_LOGIC);
+    const unsigned long long ended_begun = platform_clock_ns();
+    const long long whole = entry_writer_ended(&writer, ok, error);
+    entry_phase_timed(ENTRY_PHASE_WRITE_BACK, ended_begun);
+    unsigned long long members = 0ULL;
+    for (unsigned long long member = 0ULL; ok && (member < side.leaves); member += 1ULL)
+    {
+        members += side.member_bytes[member];
+    }
+    ok = ok &&
+         ENGINE_CHECK((whole >= 0LL) && ((unsigned long long)whole == members), &writer, error, ENGINE_ERROR_LOGIC);
+    record->parent_members = ok ? side.leaves : 0ULL;
+    const EntryShardParts closed = {count, part_bytes, part_crc, roots, raw_bytes};
+    ok = entry_shard_closed(ingest, &side, &closed, ok);
+    platform_cell_released(roots, platform_place_g_program_owner);
+    platform_cell_released(part_crc, platform_place_g_program_owner);
+    platform_cell_released(part_bytes, platform_place_g_program_owner);
+    krep_side_release(&side);
+    entry_zarr_store_release(&store);
+    if (ok == 0)
+    {
+        (void)platform_file_removed(ingest->crystal);
+        return 0;
+    }
+    record->sealed = 1ULL;
+    return 1;
+}
+
 int entry_shard_ingest(const EntryCrystalIngest *ingest)
 {
+    if (entry_parent_format(ingest->source) == KREP_PARENT_ZARR)
+    {
+        return entry_zarr_shard_ingest(ingest);
+    }
     EngineError *const error = ingest->error;
     EngineSampleRecord *const record = ingest->record;
     record->placed = 1ULL;
@@ -958,6 +1148,12 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         const int grid = entry_writer_gridded(&writer, &side, image);
         ok = !grid || entry_writer_grid(&writer, error);
         const unsigned long long tiles = grid ? entry_writer_tiles(&writer) : 1ULL;
+        // a FITS image unit is the member of its place's decimal
+        char member[32];
+        VerbaLinea named = mmgr_line_over(member, sizeof(member));
+        mmgr_line_decimal(&named, (places != NULL) ? places[image] : 0ULL, 1u);
+        ok = ok && ENGINE_CHECK(mmgr_line_ok(&named), member, error, ENGINE_ERROR_LOGIC);
+        (void)mmgr_line_finish(&named);
         for (unsigned long long tile = 0ULL; ok && (tile < tiles); tile += 1ULL)
         {
             const int constant = grid && entry_writer_constant(&writer, tile);
@@ -965,7 +1161,7 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
             ok = constant ? entry_writer_put(&writer, 1, NULL, 0ULL, error)
                  : grid   ? entry_shard_tile(ingest, &side, &writer, &part_bytes[crystal], &part_crc[crystal],
                                              &roots[crystal], &raw_bytes)
-                          : entry_shard_crystal(ingest, places[image], &side, &writer, &part_bytes[crystal],
+                          : entry_shard_crystal(ingest, member, ingest->channel, &side, &writer, &part_bytes[crystal],
                                                 &part_crc[crystal], &roots[crystal], &raw_bytes);
             crystal += constant ? 0ULL : 1ULL;
         }
@@ -977,56 +1173,8 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     ok = ok && ENGINE_CHECK((whole >= 0LL) && ((unsigned long long)whole == side.member_bytes[0]), &writer, error,
                             ENGINE_ERROR_LOGIC);
     record->parent_members = ok ? 1ULL : 0ULL;
-    // the construction set follows the crystals, a part of its own as the .kcs file beside a crystal is
-    const unsigned long long construction = ok ? krep_construction_bytes(&side) : 0ULL;
-    unsigned char *const set =
-        ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u, platform_place_g_program_owner, 0) : NULL;
-    ok = ok && ENGINE_CHECK(set != NULL, &set, error, ENGINE_ERROR_RESOURCE);
-    VerbaLinea line = mmgr_line_over((char *)set, (size_t)construction + 1u);
-    ok = ok && krep_construction_put(&line, &side, error) &&
-         ENGINE_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == construction), &line, error,
-                      ENGINE_ERROR_LOGIC);
-    const KrepShardPart construction_part = {KSH_PART_CONSTRUCTION, set, construction, 0ULL};
-    ok = ok && (krep_shard_appended(ingest->crystal, &construction_part, error) != 0) &&
-         (krep_shard_ended(ingest->crystal, error) != 0);
-    if (ok)
-    {
-        part_bytes[count] = construction;
-        part_crc[count] = zip_crc32(set, construction);
-    }
-    platform_cell_released(set, platform_place_g_program_owner);
-    // The shard read back from its file must hold each part's kind, bytes and CRC-32 as the ingest checked them. Each
-    // part comes from the disk alone, and the check holds one part at a time
-    unsigned long long back = 0ULL;
-    KrepShardPart *const got =
-        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner, 0)
-           : NULL;
-    ok = ok && ENGINE_CHECK(got != NULL, &got, error, ENGINE_ERROR_RESOURCE) &&
-         (krep_shard_indexed(ingest->crystal, NULL, got, cells, &back, error) != 0) &&
-         ENGINE_CHECK(back == (count + 1ULL), &back, error, ENGINE_ERROR_LOGIC);
-    for (unsigned long long part = 0ULL; ok && (part <= count); part += 1ULL)
-    {
-        const unsigned long long kind = (part < count) ? KSH_PART_CRYSTAL : KSH_PART_CONSTRUCTION;
-        ok = ENGINE_CHECK((got[part].kind == kind) && (got[part].count == part_bytes[part]), &got[part], error,
-                          ENGINE_ERROR_LOGIC);
-        unsigned char *const bytes =
-            ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u, platform_place_g_program_owner, 0)
-               : NULL;
-        ok = ok && ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
-             (krep_shard_part_read(ingest->crystal, &got[part], bytes, error) != 0) &&
-             ENGINE_CHECK(zip_crc32(bytes, got[part].count) == part_crc[part], &got[part], error, ENGINE_ERROR_LOGIC);
-        platform_cell_released(bytes, platform_place_g_program_owner);
-    }
-    platform_cell_released(got, platform_place_g_program_owner);
-    ok = ok && entry_set_root(roots, count, &record->root, error);
-    unsigned long long crystal_bytes = 0ULL;
-    for (unsigned long long image = 0ULL; (part_bytes != NULL) && (image < count); image += 1ULL)
-    {
-        crystal_bytes += part_bytes[image];
-    }
-    record->crystal_bytes = crystal_bytes;
-    record->construction_bytes = construction;
-    record->raw_bytes = raw_bytes;
+    const EntryShardParts closed = {count, part_bytes, part_crc, roots, raw_bytes};
+    ok = entry_shard_closed(ingest, &side, &closed, ok);
     platform_cell_released(roots, platform_place_g_program_owner);
     platform_cell_released(part_crc, platform_place_g_program_owner);
     platform_cell_released(part_bytes, platform_place_g_program_owner);
@@ -1127,6 +1275,76 @@ static int entry_shard_leaves(const char *shard, const KrepShardPart *parts, uns
     return ok && ENGINE_CHECK(part == crystals, &part, error, ENGINE_ERROR_LOGIC);
 }
 
+// The files of a zarr store that a shard writes under a folder: each member whole, at its name. `written` marks each
+// member on the disk, and a load that fails takes those files away
+typedef struct
+{
+    EntryParentFolder folder;
+    const EngineSideBytes *side;
+    unsigned char *written;
+} EntryZarrFolder;
+
+static int entry_zarr_member_filed(void *context, unsigned long long member, const unsigned char *bytes,
+                                   unsigned long long count)
+{
+    EntryZarrFolder *const store = (EntryZarrFolder *)context;
+    const EngineSideBytes *const side = store->side;
+    char path[ENTRY_PATH_CAPACITY];
+    const int placed =
+        entry_member_placed(&store->folder, side->names + side->name_start[member],
+                            side->name_start[member + 1ULL] - side->name_start[member], path, sizeof(path)) &&
+        ENGINE_IO(platform_file_written(path, bytes, count) != 0, path, store->folder.error);
+    store->written[member] = placed ? 1u : 0u;
+    const EntryFileHeard *const heard = store->folder.heard;
+    return placed && ((heard == NULL) || heard->placed(heard->context, member, 0ULL, count));
+}
+
+// A zarr store written from its shard's crystals at `parts`, one an image in order, under `folder`, or checked alone
+// where `folder` is NULL. Each crystal's image gives its chunks, and the files outside the chunks come last. The
+// answer is 1, or 0 with the error set. No file of a failed load stays
+static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts, unsigned long long images,
+                                  const EngineSideBytes *side, const char *folder, const EntryFileHeard *heard,
+                                  EngineSignum *roots, EngineSampleRecord *record, EngineError *error)
+{
+    EntryZarrFolder store = {{folder, error, heard, 0ULL}, side, NULL};
+    const int to_file = folder != NULL;
+    store.written = to_file ? (unsigned char *)platform_cell_cleared((size_t)side->leaves + 1u, sizeof(unsigned char),
+                                                                     platform_place_g_program_owner, 0)
+                            : NULL;
+    EntryShardWriter writer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
+    writer.parent = KREP_PARENT_ZARR;
+    int ok = ENGINE_CHECK(!to_file || (store.written != NULL), &store, error, ENGINE_ERROR_RESOURCE) &&
+             (zarr_shard_begun(&writer.zarr, side, to_file ? entry_zarr_member_filed : NULL, &store, error) == 0L);
+    for (unsigned long long part = 0ULL; ok && (part < images); part += 1ULL)
+    {
+        ok = entry_shard_loaded(shard, &parts[part], side, &writer, 0, &roots[part], record, error);
+    }
+    const long long written = entry_writer_ended(&writer, ok, error);
+    unsigned long long members = 0ULL;
+    for (unsigned long long member = 0ULL; member < side->leaves; member += 1ULL)
+    {
+        members += side->member_bytes[member];
+    }
+    ok = ok &&
+         ENGINE_CHECK((written >= 0LL) && ((unsigned long long)written == members), &writer, error, ENGINE_ERROR_LOGIC);
+    // only a file the load wrote goes on a failure, since a path that failed its checks may name another
+    for (unsigned long long member = 0ULL; !ok && (store.written != NULL) && (member < side->leaves); member += 1ULL)
+    {
+        char path[ENTRY_PATH_CAPACITY];
+        if ((store.written[member] != 0u) &&
+            entry_member_placed(&store.folder, side->names + side->name_start[member],
+                                side->name_start[member + 1ULL] - side->name_start[member], path, sizeof(path)))
+        {
+            (void)platform_file_removed(path);
+        }
+    }
+    platform_cell_released(store.written, platform_place_g_program_owner);
+    ok = ok && entry_set_root(roots, images, &record->root, error);
+    record->parent_members = ok ? side->leaves : 0ULL;
+    return ok;
+}
+
 int entry_shard_filed(const char *shard, const char *folder, const EntryFileHeard *heard, EngineSampleRecord *record,
                       EngineError *error)
 {
@@ -1165,6 +1383,14 @@ int entry_shard_filed(const char *shard, const char *folder, const EntryFileHear
          (krep_construction_counted(&set, &leaves, error) != 0) &&
          (krep_construction_parse(&set, leaves, &side, error) != 0);
     platform_cell_released(set_bytes, platform_place_g_program_owner);
+    if (ok && (parent == KREP_PARENT_ZARR))
+    {
+        ok = entry_zarr_shard_filed(shard, parts, images, &side, folder, heard, roots, record, error);
+        platform_cell_released(roots, platform_place_g_program_owner);
+        platform_cell_released(parts, platform_place_g_program_owner);
+        krep_side_release(&side);
+        return ok;
+    }
     // The parent goes to its file a piece at a time as each crystal gives its image or tile, each piece at its place.
     // The load thus holds one image or tile and never the whole file. The writer checks the CRC-32 over the pieces in
     // the file's order, and a file that fails it goes

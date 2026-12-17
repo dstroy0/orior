@@ -14,6 +14,13 @@
 
 #define ZARR_EMPTY_ENTRY 0xFFFFFFFFFFFFFFFFULL
 
+#define ZARR_CHECK(condition_, evacaddr_, error_, type_)                                                               \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ZARR, (unsigned int)__LINE__, (const void *)(evacaddr_),   \
+                       (error_))
+
+#define ZARR_IO(condition_, evacaddr_, error_)                                                                         \
+    engine_io_check((condition_), ENGINE_MODULE_ZARR, (unsigned int)__LINE__, (const void *)(evacaddr_), (error_))
+
 typedef struct
 {
     const ZarrReadRequest *request;

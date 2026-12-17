@@ -18,5 +18,5 @@ tail 1	flatten_write_iapx	magnitudes	words limbs	the magnitudes
 parts 0	krep_shard_begun	format	1 limb	KSH_FORMAT_PARTS, where a flattened file has FLATTEN_FORMAT; each reader refuses the other's format
 parts 1	krep_shard_appended	kind	1 number, 7 bits a byte, the low bits first	the part's start tag: KSH_PART_CRYSTAL for a crystal, KSH_PART_CONSTRUCTION for the construction set
 parts 2	krep_shard_appended	bytes	1 number, 7 bits a byte, the low bits first	the part's bytes, at least 1
-parts 3	krep_shard_appended	part	bytes bytes	a whole crystal or construction set, as its own file holds it; a crystal for each image in the parent's order, then the construction set
+parts 3	krep_shard_appended	part	bytes bytes	a whole crystal or construction set, as its own file holds it; a crystal for each image in the parent's order, then the construction set; a zarr store's images are its arrays in the order of their paths, each channel in turn
 parts 4	krep_shard_ended	end	2 numbers, 7 bits a byte, the low bits first	the end tag: KSH_PART_END and 0, which stops the shard at the end of the file

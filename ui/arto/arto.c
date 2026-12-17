@@ -97,6 +97,7 @@ static void arto_usage(void)
                  "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
                  "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
                  "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
+                 "     a zarr store whose chunks are raw or zstd gives a shard too, and -d writes each file back\n"
                  "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
                  "     tiles\n"
                  "     -p with any run gives the milliseconds of each phase of the work after it\n");
@@ -284,7 +285,9 @@ static int arto_compress(const ArtoArgs *args)
         arto_failed(source, "-a takes no image tiled under -M", &error);
         return 0;
     }
-    const int sharded = (images >= 2ULL) || (tiled != 0);
+    // A zarr store's files come back from its shard alone. A store of one image thus goes into a shard too
+    const int sharded =
+        (images >= 2ULL) || (tiled != 0) || ((images != 0ULL) && (entry_parent_format(source) == KREP_PARENT_ZARR));
     const int named = (args->out != NULL) ? arto_suffixed(crystal, sizeof(crystal), args->out, "")
                                           : arto_suffixed(crystal, sizeof(crystal), stem,
                                                           sharded ? ENTRY_SHARD_SUFFIX : ENTRY_CRYSTAL_SUFFIX);

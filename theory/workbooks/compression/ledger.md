@@ -1371,3 +1371,44 @@ The level 0 crystal of channel 0, three runs of each build, alternated:
 | now | 21,195, 21,276, 21,352 | 927,296 | 4,177,224 |
 
 A `.ksg` leaf ends at a line feed or at 1,024 bytes. A binary crystal holds a line feed about once in 256 bytes, and so its `.ksg` holds four times the leaves of fixed 1,024-byte leaves. Status: built and measured.
+
+## A zarr store goes into one shard and comes back byte for byte (R8)
+
+arto took a zarr store as one array, and no bridge wrote the store back. A zarr store now goes into a shard (`.ksh`) with a crystal for each image. An image is one of the store's arrays at one channel. The arrays come in the order of their paths' bytes, and so the shard is one file on every system. The construction set's members are the store's files.
+
+A chunk's member holds a record: its zstd level and checksum flag, its image, its place on each axis, and the fill value. Each other file stays whole. The zarr reader now records the level and the checksum flag of each zstd codec. The bridge (`zarr_shard.c`) cuts each chunk from its image and codes it again through `zstd_libzstd_encode`. It then checks the chunk's CRC-32 and size. The ingest runs the bridge as each crystal checks, and a chunk that does not come back stops the ingest.
+
+A store goes as one array with no bridge, as before, where one of its arrays has another codec, a checksum or inner shards. The organoid store on the Raspberry Pi 5, with the host build:
+
+| what | bytes |
+|---|---|
+| the store's 56 files | 112,529,199 |
+| its 50 zstd chunks | 112,500,084 |
+| its 6 `zarr.json` files | 29,115 |
+| the shard | 82,687,382 |
+| its 10 crystals | 82,681,112 |
+| its construction set | 6,197 |
+| its head and tags | 73 |
+
+Each of the 10 crystals has the bytes of its crystal in the entry before. Each one codes its image alone. Each codec at its strongest makes the shard larger:
+
+| codec | bytes of the shard after it |
+|---|---|
+| brotli `-q 11 -w 24` | 82,687,526 |
+| zstd `-19 --long=27` | 82,689,288 |
+| xz `-9e` | 82,691,540 |
+| bzip2 `-9` | 83,056,491 |
+
+`arto -d` writes all 56 files back byte for byte, and so does the mount. Two ingests give the same shard. A flip of one bit fails both `arto -t` and `arto -d` at each of 5 places. The places are a crystal's head, two streams, the construction set and the end tag. The failed `-d` leaves no file behind.
+
+`zarr_shard_check` passes 15 checks: edge chunks with the fill value, big-endian raw chunks, channels as images, names that are not chunks, and each refusal. The recheck passes, and each of its 28 FITS and TIFF files gives HEAD's output byte for byte.
+
+Three runs of each:
+
+| run | ms | max resident KB |
+|---|---|---|
+| ingest | 63,090, 63,340, 63,500 | 1,069,184 to 1,069,696 |
+| `arto -d` | 31,290, 31,310, 31,360 | 804,352 to 804,864 |
+| `arto -t` | 31,270, 31,310, 31,380 | 803,840 to 804,352 |
+
+In the ingest, the chunks' zstd takes 4,829 to 4,874 ms of the write back. Next, levels 1 to 4 go as residuals against a downsample of the level above, with no lift. Status: built and measured.
