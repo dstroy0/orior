@@ -1459,3 +1459,71 @@ The head now starts with a mask. The mask sets bit k where word k differs from t
 | 26 tile-compressed FITS files and the Sentinel-2 COGs B05.tif and B8A.tif | 48,276,708 bytes | 48,276,652 bytes |
 
 All 28 files pass `arto -t` and come back byte for byte, and so do the store's 56 files. On the shard, xz takes 82,159,448 bytes, zstd 82,157,205, bzip2 82,516,283 and brotli 82,155,452. Each is larger than the shard. The check scripts pass: ksg 2, ljpeg 67, pyramid 16, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464, tiff_subfile 11 and zarr_shard 15. Status: built and measured.
+
+## The floors of one tower can be the levels of the pyramid (R8)
+
+A lift can split a lattice into any two sets of samples. Each step changes one set by a sum over the other. The step then inverts exactly, whatever the sets are. Here the low set is each level pixel's low tap of the linear rule. Every other sample is a high.
+
+The floor of one level runs these steps:
+
+1. Each high takes away the low sample of the pixel that owns it.
+2. Each low adds `(sum + whole / 2) / whole`, rounded down. The sum adds each partner's difference times its weight in the linear rule. The low then holds the rule's value exactly, with one rounding, as the store's writer made it. Its coefficient is 1, and thus the step inverts.
+3. The ties `r` are the store's level less the low band. They are 0 or -1, and step 2b measured them. The floor then holds the store's level exactly.
+4. The highs then take refinements, each a lift among the highs alone. The low band stays the store's level.
+
+The pyramid does not halve its levels: y runs 389, 194, 96, 47 and 23, and x runs 610, 305, 152, 76 and 38. Each low tap is still a distinct sample, and each partner is a high that no other pixel claims. A check of all 8 steps (`lift_partition.py`) shows this.
+
+`pyr_tower.c`, on the bench, lifts 4 floors this way. Floor f splits the store's level f - 1. Each floor's three high bands, its ties and level 4 go to kcr's coder apart, each with a fresh model. A band takes the smaller of two codes: flat, or lifted by `tower_host_lift`. Two other codes give the baseline:
+
+- tower: level 0 lifted over every floor and coded in one walk, as a crystal codes it on the host. The ties of step 2b follow.
+- f53: 4 floors of the 5/3 on y and x alone, each band coded apart as above, then the ties of step 2b. It holds no level. It thus tests the split alone.
+
+On every floor and mode, the low band equals `pyramid_level_made` at every pixel. The way back from the store's level, the ties and the bands gives the level above at every sample. The ties code to 15,796, 747, 6,192 and 2,737 bytes on channel 0, the bytes of step 2b.
+
+The refinements, each a mode:
+
+- second: a sample off on both axes takes away its two single-off neighbors. It then holds Haar's HH.
+- mean: a single-off sample adds half its group's HH. It then holds the mean of two differences.
+- slope: a single-off sample takes away the centered slope of the level below times its offset.
+- interp: a partner takes away the level below, interpolated one-sided from its low to the next. Where the fraction is near 0, the low is near the low sample. The step is then the 5/3's predict. "interp, low" does so only where the fraction is under 1/4.
+- diag: in a group whose two fractions are under 1/4, the double takes away both interpolations.
+- hh5: in a group that drifts on one axis, HH takes back half the difference of the two row differences that flank it.
+
+Levels 0 to 4 of channel 0, all 5 t and 76 z, in bytes:
+
+| code | bytes | against step 2b |
+|---|---|---|
+| tower and ties (step 2b) | 32,933,004 | 0 |
+| f53 and ties | 32,116,198 | 816,806 under |
+| pyr, no refinement (mode 0) | 34,056,067 | 1,123,063 over |
+| pyr, second and slope (1) | 35,207,578 | 2,274,574 over |
+| pyr, second, mean and slope (2) | 32,510,211 | 422,793 under |
+| pyr, second and mean (3) | 32,331,696 | 601,308 under |
+| pyr, slope (4) | 34,234,082 | 1,301,078 over |
+| pyr, second, mean and interp (5) | 32,374,355 | 558,649 under |
+| pyr, interp (6) | 34,128,662 | 1,195,658 over |
+| pyr, second, mean and interp, low (7) | 32,221,675 | 711,329 under |
+| pyr, mode 7 with diag (8) | 32,238,062 | 694,942 under |
+| pyr, second, hh5, mean and interp, low (9) | 32,559,873 | 373,131 under |
+
+Channel 1, the same way:
+
+| code | bytes | against step 2b |
+|---|---|---|
+| tower and ties (step 2b) | 32,110,653 | 0 |
+| f53 and ties | 31,256,122 | 854,531 under |
+| pyr, mode 3 | 31,431,962 | 678,691 under |
+| pyr, mode 7 | 31,330,642 | 780,011 under |
+
+On both channels, mode 7 takes 63,552,317 bytes, 1,491,340 under step 2b. Each level then decodes from the floors above it alone. Level 4 needs no floor of level 0. No crystal reads another crystal.
+
+What the modes show:
+
+- The centered slope makes every band larger. This refutes modes 1, 2 and 4.
+- Floor 1 holds the cost. On x, 610 to 305 halves exactly, and thus every fraction there is 1/2. On y, the fraction drifts from 1/2 to 0 across the image. No group of floor 1 drifts on both axes. Mode 8 thus leaves floor 1 as mode 7 leaves it. This refutes mode 8.
+- The diagonal band of floor 1 takes 9,820,847 bytes in mode 7, and the 5/3's takes 8,498,619. White noise of variance v gives 4v in a Haar HH, and about 2.25v in the 5/3's. The rule fixes the low band, and the rule's weights cover two samples. HH5 shapes HH as the 5/3's on y. Mean then carries the new HH into the x band, which grows by 231,831 bytes against 172,699 saved. This refutes mode 9.
+- Mode 7 is 105,477 bytes over f53 on channel 0, and 74,520 over on channel 1.
+
+f53 is also under the tower by 816,806 bytes on channel 0 and 854,531 on channel 1. The tower lifts z and t too, and it codes all floors in one walk with one model. Which of these costs the bytes is open. No other set tests it yet, and two channels of one store set no constant.
+
+Status: measured. The shard does not hold pyramid floors yet. The coder that codes them is the host's, and not the device's strip coder of the crystals above.
