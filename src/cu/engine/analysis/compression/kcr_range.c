@@ -4,62 +4,6 @@
 #include "kcr_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#define KCR_PROB_ONE 65536u
-#define KCR_PROB_HALF 32768u
-// The clamp keeps both parts of a split nonzero at the smallest range the coder normalizes to
-#define KCR_PROB_MIN 32u
-#define KCR_PROB_MAX (KCR_PROB_ONE - 32u)
-#define KCR_RATE_FAST 4u
-#define KCR_RATE_SLOW 7u
-#define KCR_TOP (1u << 24)
-// past this count both estimates step at their own fixed rates. Thus the count stops there
-#define KCR_SEEN_CAP (1u << KCR_RATE_SLOW)
-
-static void kcr_range_put(KcrRange *range, unsigned char byte)
-{
-    if (range->lead != 0)
-    {
-        range->lead = 0;
-        return;
-    }
-    if (range->at < range->capacity)
-    {
-        range->bytes[range->at] = byte;
-    }
-    else
-    {
-        range->overflow = 1;
-    }
-    range->at += 1ULL;
-}
-
-static unsigned char kcr_range_take(KcrRange *range)
-{
-    const unsigned char byte = (range->at < range->capacity) ? range->bytes[range->at] : 0u;
-    range->at += 1ULL;
-    return byte;
-}
-
-// The carry of the low end reaches bytes that the coder already decided. The cache holds the last byte and the run of
-// 0xFF bytes after it, until a carry or its absence settles them
-static void kcr_range_shift(KcrRange *range)
-{
-    if (((unsigned int)range->low < 0xFF000000u) || ((range->low >> 32) != 0ULL))
-    {
-        unsigned char held = range->cache;
-        const unsigned char carry = (unsigned char)(range->low >> 32);
-        do
-        {
-            kcr_range_put(range, (unsigned char)(held + carry));
-            held = 0xFFu;
-            range->cache_size -= 1ULL;
-        } while (range->cache_size != 0ULL);
-        range->cache = (unsigned char)((unsigned int)range->low >> 24);
-    }
-    range->cache_size += 1ULL;
-    range->low = (unsigned long long)((unsigned int)range->low << 8);
-}
-
 void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity)
 {
     range->role = role;
@@ -87,22 +31,7 @@ unsigned long long kcr_range_finish(KcrRange *range)
 {
     if (range->role == KCR_ROLE_ENCODE)
     {
-        // the value from low up to low + range - 1 with the most low zero bits
-        const unsigned long long last = range->low + (unsigned long long)range->range - 1ULL;
-        for (unsigned int zeros = 32u; zeros > 0u; zeros -= 1u)
-        {
-            const unsigned long long mask = (1ULL << zeros) - 1ULL;
-            const unsigned long long value = (range->low + mask) & ~mask;
-            if (value <= last)
-            {
-                range->low = value;
-                break;
-            }
-        }
-        for (unsigned int count = 0u; count < 5u; count += 1u)
-        {
-            kcr_range_shift(range);
-        }
+        kcr_range_close(range);
         if ((range->overflow == 0) && (range->at != 0ULL))
         {
             range->at -= EMBED_CALL(memor.run_last, MemoriaCfg, .src = range->bytes, .bytes = (size_t)range->at,
@@ -110,125 +39,6 @@ unsigned long long kcr_range_finish(KcrRange *range)
         }
     }
     return range->at;
-}
-
-// The helpers of one decision, from here to the mixer, go inline. Each value takes several decisions. A call kept the
-// range's state in memory between them, and the first model alone then ran about 7% slower
-EMBED_INLINE unsigned int kcr_prob_zero(const KcrProb *prob)
-{
-    const unsigned int mean = (prob->fast + prob->slow) >> 1;
-    return (mean < KCR_PROB_MIN) ? KCR_PROB_MIN : ((mean > KCR_PROB_MAX) ? KCR_PROB_MAX : mean);
-}
-
-// One step of an estimate toward `target`: by 1/(seen + 2) while that is faster than 2^-rate, then by 2^-rate. The
-// division takes exact integers. Thus the decoder steps as the encoder did
-EMBED_INLINE unsigned int kcr_prob_step(unsigned int estimate, unsigned int target, unsigned int seen, unsigned int rate)
-{
-    const long long gap = (long long)target - (long long)estimate;
-    if ((seen + 2u) < (1u << rate))
-    {
-        return (unsigned int)((long long)estimate + (gap / (long long)(seen + 2u)));
-    }
-    return (unsigned int)((long long)estimate + ((gap >= 0LL) ? (gap >> rate) : -((-gap) >> rate)));
-}
-
-// A count at its cap is past both rates. Both estimates then step by their shifts, and the count stays. One test of
-// the cap takes that path, where the general path tests the count three times
-EMBED_INLINE void kcr_prob_update(KcrProb *prob, unsigned int coded)
-{
-    const unsigned int target = (coded == 0u) ? KCR_PROB_ONE : 0u;
-    if (prob->seen == KCR_SEEN_CAP)
-    {
-        const int fast_gap = (int)target - (int)prob->fast;
-        const int slow_gap = (int)target - (int)prob->slow;
-        prob->fast = (unsigned short)((int)prob->fast +
-                                      ((fast_gap >= 0) ? (fast_gap >> KCR_RATE_FAST) : -((-fast_gap) >> KCR_RATE_FAST)));
-        prob->slow = (unsigned short)((int)prob->slow +
-                                      ((slow_gap >= 0) ? (slow_gap >> KCR_RATE_SLOW) : -((-slow_gap) >> KCR_RATE_SLOW)));
-        return;
-    }
-    prob->fast = (unsigned short)kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
-    prob->slow = (unsigned short)kcr_prob_step(prob->slow, target, prob->seen, KCR_RATE_SLOW);
-    prob->seen = (unsigned char)(prob->seen + ((prob->seen < KCR_SEEN_CAP) ? 1u : 0u));
-}
-
-// One binary decision at the chance `zero` of a 0, in 1/65536: encoded from `bit`, or decoded and returned
-EMBED_INLINE unsigned int kcr_code(KcrRange *range, unsigned int zero, unsigned int bit, unsigned int role)
-{
-    const unsigned int bound = (range->range >> 16) * zero;
-    unsigned int coded = bit;
-    if (role == KCR_ROLE_ENCODE)
-    {
-        if (bit == 0u)
-        {
-            range->range = bound;
-        }
-        else
-        {
-            range->low += bound;
-            range->range -= bound;
-        }
-        while (range->range < KCR_TOP)
-        {
-            range->range <<= 8;
-            kcr_range_shift(range);
-        }
-    }
-    else
-    {
-        if (range->code < bound)
-        {
-            range->range = bound;
-            coded = 0u;
-        }
-        else
-        {
-            range->code -= bound;
-            range->range -= bound;
-            coded = 1u;
-        }
-        while (range->range < KCR_TOP)
-        {
-            range->range <<= 8;
-            range->code = (range->code << 8) | kcr_range_take(range);
-        }
-    }
-    return coded;
-}
-
-// One binary decision by one probability. Both roles adapt it alike. Thus the decoder's model follows the encoder's
-EMBED_INLINE unsigned int kcr_bit(KcrRange *range, KcrProb *prob, unsigned int bit, unsigned int role)
-{
-    const unsigned int coded = kcr_code(range, kcr_prob_zero(prob), bit, role);
-    kcr_prob_update(prob, coded);
-    return coded;
-}
-
-// A bit at even odds: no model learns a low mantissa bit, which carries the noise's own draw
-EMBED_INLINE unsigned int kcr_bit_even(KcrRange *range, unsigned int bit, unsigned int role)
-{
-    return kcr_code(range, KCR_PROB_HALF, bit, role);
-}
-
-// The logistic squash, 1 / (1 + e^-x), with x in 1/256 and the answer in 1/4096: 33 points 128 apart, read between
-// by straight lines. Every step is an integer. Thus encoder and decoder mix alike on any machine
-static const int KCR_SQUASH_POINTS[33] = {1,    2,    3,    6,    10,   16,   27,   45,   73,   120,  194,
-                                          310,  488,  747,  1101, 1546, 2047, 2549, 2994, 3348, 3607, 3785,
-                                          3901, 3975, 4022, 4050, 4068, 4079, 4085, 4089, 4092, 4093, 4094};
-
-EMBED_INLINE int kcr_squash(int x)
-{
-    if (x > 2047)
-    {
-        return 4095;
-    }
-    if (x < -2047)
-    {
-        return 1;
-    }
-    const int within = x & 127;
-    const int at = (x >> 7) + 16;
-    return ((KCR_SQUASH_POINTS[at] * (128 - within)) + (KCR_SQUASH_POINTS[at + 1] * within) + 64) >> 7;
 }
 
 // The stretch, the squash's inverse, as a table over the 4,096 probabilities
@@ -249,13 +59,6 @@ static void kcr_stretch_fill(short *stretch)
         stretch[filled] = 2047;
         filled += 1u;
     }
-}
-
-// A probability's chance of a 1 in 1/4096, kept off both ends
-EMBED_INLINE int kcr_one_4096(const KcrProb *prob)
-{
-    const int one = (int)((KCR_PROB_ONE - kcr_prob_zero(prob)) >> 4);
-    return (one < 1) ? 1 : ((one > 4095) ? 4095 : one);
 }
 
 // The mixer's weights are in 1/65536. A weight of 65536 passes its input as it is
@@ -376,50 +179,6 @@ void kcr_model_shared_taken(KcrModel *into, const KcrModel *from)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->second, .src = from->second, .bytes = sizeof(into->second));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into->third, .src = from->third, .bytes = sizeof(into->third));
-}
-
-unsigned int kcr_bit_length(unsigned long long value)
-{
-    unsigned int length = 0u;
-    while (value != 0ULL)
-    {
-        length += 1u;
-        value >>= 1;
-    }
-    return length;
-}
-
-unsigned long long kcr_magnitude(int value)
-{
-    return (value >= 0) ? (unsigned long long)value : (unsigned long long)(-(long long)value);
-}
-
-// The magnitude sum on a half-octave scale: two buckets an octave. Each context spans a ratio of about 1.4
-unsigned int kcr_bucket(unsigned long long sum)
-{
-    if (sum == 0ULL)
-    {
-        return 0u;
-    }
-    const unsigned int length = kcr_bit_length(sum);
-    const unsigned int half = (length >= 2u) ? (unsigned int)((sum >> (length - 2u)) & 1ULL) : 0u;
-    const unsigned int bucket = (2u * length) - 1u + half;
-    return (bucket < KCR_BUCKETS) ? bucket : (KCR_BUCKETS - 1u);
-}
-
-unsigned int kcr_sign_of(int value)
-{
-    return (value == 0) ? 0u : ((value > 0) ? 1u : 2u);
-}
-
-// The bit lengths of two neighbors, each capped, as one context: the exact scale of the nearest two, where the
-// bucket sums a wider neighborhood
-unsigned int kcr_lengths_context(int west, int north)
-{
-    const unsigned int west_length = kcr_bit_length(kcr_magnitude(west));
-    const unsigned int north_length = kcr_bit_length(kcr_magnitude(north));
-    const unsigned int cap = KCR_LENGTH_CAP - 1u;
-    return (((west_length < cap) ? west_length : cap) * KCR_LENGTH_CAP) + ((north_length < cap) ? north_length : cap);
 }
 
 // One value in one role. Its bit length goes in unary, each step a decision of its own. The two mantissa bits under

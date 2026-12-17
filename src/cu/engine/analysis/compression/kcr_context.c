@@ -25,15 +25,7 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                 const unsigned long long row = ((band->origin[0] + t) * stride[0]) +
                                                ((band->origin[1] + z) * stride[1]) +
                                                ((band->origin[2] + y) * stride[2]) + (band->origin[3] * stride[3]);
-                unsigned long long parent_row = 0ULL;
-                if (band->parent_ok != 0)
-                {
-                    const unsigned long long pt = ((t >> 1) < band->parent_size[0]) ? (t >> 1) : (band->parent_size[0] - 1ULL);
-                    const unsigned long long pz = ((z >> 1) < band->parent_size[1]) ? (z >> 1) : (band->parent_size[1] - 1ULL);
-                    const unsigned long long py = ((y >> 1) < band->parent_size[2]) ? (y >> 1) : (band->parent_size[2] - 1ULL);
-                    parent_row = ((band->parent_origin[0] + pt) * stride[0]) + ((band->parent_origin[1] + pz) * stride[1]) +
-                                 ((band->parent_origin[2] + py) * stride[2]) + (band->parent_origin[3] * stride[3]);
-                }
+                const unsigned long long parent_row = (band->parent_ok != 0) ? kcr_parent_row(stride, band, t, z, y) : 0ULL;
                 // The window of neighbors moves along the row. Each value is the west, north-west, north and
                 // north-east of the values after it. The visit writes values[at], and the compiler cannot carry
                 // them across it. A load of each at each value took a part of the walk
@@ -46,35 +38,20 @@ static void kcr_band_walk(const unsigned long long stride[4], const KcrBand *ban
                 for (unsigned long long x = 0ULL; x < width; x += 1ULL)
                 {
                     const unsigned long long at = row + x;
-                    const int north2 = (y > 1ULL) ? values[at - (2ULL * stride[2])] : 0;
-                    const int before = (t > 0ULL) ? values[at - stride[0]] : 0;
-                    unsigned long long sum = (4ULL * (kcr_magnitude(west) + kcr_magnitude(north))) +
-                                             (2ULL * (kcr_magnitude(north_west) + kcr_magnitude(north_east))) +
-                                             kcr_magnitude(west2) + kcr_magnitude(north2) +
-                                             (3ULL * kcr_magnitude(before));
-                    unsigned int parent_length = 0u;
-                    if (band->parent_ok != 0)
-                    {
-                        const unsigned long long px =
-                            ((x >> 1) < band->parent_size[3]) ? (x >> 1) : (band->parent_size[3] - 1ULL);
-                        const unsigned long long parent = kcr_magnitude(values[parent_row + px]);
-                        sum += 2ULL * parent;
-                        parent_length = kcr_bit_length(parent);
-                        parent_length = (parent_length < KCR_PARENT_LENGTHS) ? parent_length : (KCR_PARENT_LENGTHS - 1u);
-                    }
-                    if (source->previous != 0)
-                    {
-                        sum += 3ULL * kcr_magnitude(source->previous[at]);
-                    }
-                    const unsigned long long local = (4ULL * (kcr_magnitude(west) + kcr_magnitude(north))) +
-                                                     (2ULL * (kcr_magnitude(north_west) + kcr_magnitude(north_east)));
+                    KcrNeighbors near;
+                    near.west = west;
+                    near.west2 = west2;
+                    near.north = north;
+                    near.north_west = north_west;
+                    near.north_east = north_east;
+                    near.north2 = (y > 1ULL) ? values[at - (2ULL * stride[2])] : 0;
+                    near.before = (t > 0ULL) ? values[at - stride[0]] : 0;
+                    near.parent_ok = band->parent_ok;
+                    near.parent =
+                        (band->parent_ok != 0) ? kcr_magnitude(values[parent_row + kcr_parent_column(band, x)]) : 0ULL;
+                    near.previous = (source->previous != 0) ? kcr_magnitude(source->previous[at]) : 0ULL;
                     KcrContexts contexts;
-                    contexts.class_at = band->class_at;
-                    contexts.bucket = kcr_bucket(sum);
-                    contexts.second = (3u * kcr_bucket(local)) + kcr_sign_of(west);
-                    contexts.third = kcr_lengths_context(west, north);
-                    contexts.sign = (3u * kcr_sign_of(west)) + kcr_sign_of(north);
-                    contexts.parent = parent_length;
+                    kcr_contexts_formed(&near, band->class_at, &contexts);
                     visit(user, values, at, &contexts);
                     west2 = west;
                     west = values[at];
@@ -194,6 +171,13 @@ unsigned int kcr_context_bands(const unsigned long long extent[4], unsigned int 
 unsigned long long kcr_band_lanes(const KcrBand *band)
 {
     return band->size[0] * band->size[1] * band->size[2] * band->size[3];
+}
+
+void kcr_context_band_walk(const unsigned long long extent[4], const KcrBand *band, int *values,
+                           const KcrContextSource *source, KcrContextVisit visit, void *user)
+{
+    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
+    kcr_band_walk(stride, band, values, source, visit, user);
 }
 
 void kcr_context_band_code(const unsigned long long extent[4], const KcrBand *band, int *values,

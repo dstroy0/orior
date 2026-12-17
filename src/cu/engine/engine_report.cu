@@ -258,7 +258,7 @@ extern "C" long engine_iapx_prove_set(const EngineSetRequest *request)
                        entry_crystal_verify(&file, &side, &seal, NULL, NULL, record, error);
         const unsigned long long lanes = entry_lanes(file.extent);
         record->placed = 1ULL;
-        record->crystal_bytes = krep_crystal_bytes(&file, &seal);
+        record->crystal_bytes = krep_crystal_bytes(&file, &seal, ENGINE_SEAL_ROOTS);
         record->construction_bytes = krep_construction_bytes(&side);
         record->raw_bytes = lanes * 2ULL;
         krep_crystal_release(&file);

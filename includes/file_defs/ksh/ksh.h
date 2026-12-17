@@ -23,8 +23,12 @@
 //
 // An end tag stops the shard. The writer thus puts each part on the disk as it comes, and holds one part at a time.
 // The head names the parent's format after the format word. A grid whose tiles are all constant has no crystal,
-// and the head alone then tells the bridge which format to write
-#define KSH_FORMAT_PARTS 5u
+// and the head alone then tells the bridge which format to write.
+//
+// The seal of a crystal in a shard holds its sample root and its stream root alone (KREP_CRYSTAL_SHARD_ROOTS). The
+// side root and the members root are the roots of the shard's one construction set. A reader computes them from the
+// last part before it checks the sample root, which seals them. Thus the shard holds no copy of them
+#define KSH_FORMAT_PARTS 6u
 
 // the limbs of the head after the k-file's: the format word and the parent's format (KrepParent)
 #define KSH_HEAD_LIMBS 2u

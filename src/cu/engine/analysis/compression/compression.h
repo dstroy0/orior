@@ -47,6 +47,11 @@ extern "C"
         EngineError *error;
         unsigned int planes;
         CompressionCells *cells;
+        // 1 codes the lattice as one root band, with no floor lifted. The caller then lifts nothing and lowers nothing
+        unsigned int flat;
+        // Where not 0, a lattice of `extent` that the decode already has. Its value at each index joins the contexts of
+        // the value at that index
+        const int *previous;
     } CompressionContextEncodeRequest;
 
     long compression_context_encode(const CompressionContextEncodeRequest *request);
@@ -61,6 +66,11 @@ extern "C"
         int *coefficients;
         EngineError *error;
         unsigned int planes;
+        // 1 codes the lattice as one root band, with no floor lifted. The caller then lifts nothing and lowers nothing
+        unsigned int flat;
+        // Where not 0, a lattice of `extent` that the decode already has. Its value at each index joins the contexts of
+        // the value at that index
+        const int *previous;
     } CompressionContextDecodeRequest;
 
     long compression_context_decode(const CompressionContextDecodeRequest *request);

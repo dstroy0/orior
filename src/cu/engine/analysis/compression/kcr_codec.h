@@ -201,6 +201,9 @@ extern "C"
     void kcr_context_band_code(const unsigned long long extent[4], const KcrBand *band, int *values,
                                const KcrContextSource *source, KcrModel *model, KcrRange *range);
 
+    // Visits each value of one band as kcr_context_band_code codes it: in its order and in its contexts
+    void kcr_context_band_walk(const unsigned long long extent[4], const KcrBand *band, int *values,
+                               const KcrContextSource *source, KcrContextVisit visit, void *user);
     // The cells of the class `class_at` from `from` into `into`: its tokens, weights, mantissas and signs. No other
     // class reads these cells
     void kcr_model_class_taken(KcrModel *into, const KcrModel *from, unsigned int class_at);

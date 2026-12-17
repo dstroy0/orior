@@ -246,6 +246,10 @@ extern "C"
     // The seal of a crystal. It holds the nodes of the samples `lanes` on the host and the leaves of the chunks of the
     // stream. It also holds the roots of the stream, of the construction set's side bytes and members in `side`, and
     // of the sample. `side` holds as many members as the stream's leaves word
+    // The side root and the members root of `seal`, computed from the construction set `side`. A crystal in a shard
+    // holds neither, and its reader takes them here before it checks the sample root
+    int entry_seal_shared(const EngineSideBytes *side, EngineSeal *seal, EngineError *error);
+
     int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideBytes *side,
                         EngineSeal *seal, EngineError *error);
 

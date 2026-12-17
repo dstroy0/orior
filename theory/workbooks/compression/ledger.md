@@ -1196,3 +1196,74 @@ Each JWST tile spans all 12 frames. The file runs frame by frame, and so its fir
 `B05.tif` in tiles at `-M 67108864` takes 25,321,197 bytes. Its single crystal takes 24,642,252 bytes and its construction set 3,387, together 24,645,639. The tiles thus cost 675,558 bytes on this file.
 
 One gap remains, the same as libfuse's. The program fusermount3 mounts the folder before it hands the descriptor over, and a kill between the two leaves a folder that does not answer. Killed at the first sight of the mount in `/proc/self/mountinfo`, 13 of 20 servers left one. Killed once the mount answered, 0 of 20 did. Status: built and measured.
+
+## The large floors in strips of 64 columns, and one copy of the shard's roots (R3)
+
+Each floor of 2^16 values or more now codes in strips. A strip is 64 columns of one band, and it codes the band's rows from top to bottom, one row in each round. Strip k of a band starts one round after strip k − 1. The west and north-west neighbors of a value are thus in an earlier round. The north-east neighbor is in the same round, in the strip to its right, and the strips of a round go from right to left.
+
+Thus every strip reads the same neighbors that the serial walk reads. A device can code the strips of a round at the same time.
+
+The strips of a floor share one model. Each strip reads the slow estimates of the shared model, and it keeps a model of its own:
+
+- **Its own probabilities.** A strip takes the shared cells of its class when it starts.
+- **A mixer of seven inputs.** The inputs are the strip's three estimates, the shared model's three slow estimates, and a bias.
+- **An APM.** It refines the mixer's chance of a 1, by step and bucket.
+- **Small mixers.** One mixes the mantissa bits and the sign bit from the strip's estimate and the shared slow estimate.
+
+A strip that starts after the first takes the mixers and the APM of the strip to its left. After each round, each shared cell learns the round's decisions as counts of 0s and 1s. Each step while its count is young goes in turn, and the rest go at once. Thus the order of the round's decisions changes nothing.
+
+The smaller floors code in one segment, the head, with a mixer of four inputs and an APM. `kcr_core.h` and `kcr_strip.h` hold the range coder, the contexts and the strip's value. Both builds compile the same text of them, and a GPU thread codes the same bytes as a host thread.
+
+A crystal in a shard now holds two roots of its seal: the sample root and the stream root. The side root and the members root belong to the shard's one construction set. The reader computes them from the shard's last part before it checks the sample root, and the sample root seals all four. With a copy of those two roots in each crystal, zstd takes 135 bytes off the HST shard of 30 crystals. The shard's format word is now 6. A crystal file of its own still holds all four roots.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The Pi does not yet have them. The bytes of each crystal, before and now:
+
+| file | crystal before | crystal now | change |
+|---|---|---|---|
+| SDSS cube | 4,432,120 | 4,423,453 | −0.20% |
+| Keck LRIS | 5,026,455 | 4,999,756 | −0.53% |
+| HST ACS | 16,821,888 | 16,796,951 | −0.15% |
+| JWST NIRCam | 50,722,131 | 50,695,955 | −0.05% |
+| `B05.tif` | 25,321,197 | 25,222,581 | −0.39% |
+| `B8A.tif` | 25,238,646 | 25,138,640 | −0.40% |
+
+The host build and the device build write the same crystals byte for byte. Each crystal is the same byte for byte at 1, 4 and 16 processors (`$TESSERA_RUN_PROCESSORS`). `arto -t` passes on all six, and `arto -d` gives back the HST file byte for byte. A DICOM zip of 12 slices gives the same crystal on both builds, and each of its members comes back byte for byte. All 107 members of the full series come back byte for byte at `-M 1073741824`. The coder alone codes two zarr residual files of the host's organoid store: `l1c0` in 11,596 bytes against 15,796 in one segment, and `l2c0` in 605 against 747.
+
+The seconds of each run, encode and test:
+
+| file | host before | host now | device now |
+|---|---|---|---|
+| SDSS cube | 1.54 / 0.87 | 3.54 / 1.65 | 3.12 / 1.57 |
+| Keck LRIS | 1.72 / 0.82 | 3.90 / 1.99 | 3.75 / 1.90 |
+| HST ACS | 6.19 / 2.68 | 13.73 / 6.55 | 12.87 / 6.00 |
+| JWST NIRCam | 18.34 / 6.91 | 42.82 / 19.32 | 40.05 / 17.40 |
+| `B05.tif` | 13.74 / 6.67 | 24.63 / 12.11 | 23.00 / 11.19 |
+| `B8A.tif` | 14.52 / 6.79 | 24.69 / 12.29 | 23.51 / 11.21 |
+
+The host's encode on 1, 4 and 16 processors:
+
+| file | 1 | 4 | 16 |
+|---|---|---|---|
+| SDSS cube | 7.06 | 3.63 | 3.46 |
+| HST ACS | 25.82 | 13.49 | 14.13 |
+| JWST NIRCam | 80.08 | 42.87 | 42.02 |
+| `B05.tif` | 52.77 | 26.98 | 24.61 |
+
+On HST the code takes 5,690 ms of the encode's 13,655 and the decode of the read back 5,620. A floor codes about 1.5 million values a second, and more than 4 processors gain nothing. One thread merges each round's counts into the shared model while the others wait.
+
+A GPU thread codes 0.04 million values a second, about 1/50 of a host thread. 1,024 strips at once give 42 million, and 4,096 give 85 million. A tile of 1024 × 1024 has 24 strips on its finest floor. A device coder must thus code many tiles in one launch.
+
+What each archiver adds to each crystal now, in bytes:
+
+| file | xz | zstd | 7z | bzip2 | brotli |
+|---|---|---|---|---|---|
+| SDSS cube | +283 | +115 | +487 | +19,561 | +9 |
+| Keck LRIS | +312 | +130 | +475 | +22,821 | +12 |
+| HST ACS | +897 | +400 | +1,196 | +73,225 | +32 |
+| JWST NIRCam | +2,573 | +1,174 | +3,341 | +224,787 | +89 |
+| `B05.tif` | +1,315 | +592 | +1,694 | +112,282 | +45 |
+| `B8A.tif` | +1,308 | +589 | +1,688 | +112,475 | +45 |
+
+Every number is above 0, and so each archiver makes every crystal larger. brotli runs at `-q 11 -w 24`. It comes nearest, because each crystal of a shard still opens with its own k-file head and the parent's words.
+
+Status: measured. The coder on the GPU is next.

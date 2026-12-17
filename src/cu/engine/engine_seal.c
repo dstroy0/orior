@@ -203,6 +203,12 @@ static int entry_seal_open(const EngineStream *stream, EngineSeal *seal, EngineE
                         error, ENGINE_ERROR_RESOURCE);
 }
 
+int entry_seal_shared(const EngineSideBytes *side, EngineSeal *seal, EngineError *error)
+{
+    return entry_seal_side(side, &seal->roots[ENGINE_SEAL_SIDE], error) &&
+           entry_seal_members(side, &seal->roots[ENGINE_SEAL_MEMBERS], error);
+}
+
 int entry_seal_make(const unsigned short *lanes, const EngineStream *stream, const EngineSideBytes *side,
                     EngineSeal *seal, EngineError *error)
 {

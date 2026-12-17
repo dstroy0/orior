@@ -103,13 +103,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/cu/engine/analysis/compression/test_kcr_range/test_kcr_range.c");
-  run_test(test_kcr_value_code_reads_back_each_value_mixed_and_unmixed, "test_kcr_value_code_reads_back_each_value_mixed_and_unmixed", 92);
-  run_test(test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it, "test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it", 99);
-  run_test(test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it, "test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it", 124);
-  run_test(test_kcr_bucket_takes_two_buckets_an_octave, "test_kcr_bucket_takes_two_buckets_an_octave", 135);
-  run_test(test_kcr_sign_and_lengths_name_their_contexts, "test_kcr_sign_and_lengths_name_their_contexts", 147);
-  run_test(test_kcr_magnitude_and_bit_length_hold_int_min, "test_kcr_magnitude_and_bit_length_hold_int_min", 157);
-  run_test(test_kcr_model_reset_starts_every_probability_at_even_odds, "test_kcr_model_reset_starts_every_probability_at_even_odds", 169);
+  run_test(test_kcr_value_code_reads_back_each_value_mixed_and_unmixed, "test_kcr_value_code_reads_back_each_value_mixed_and_unmixed", 93);
+  run_test(test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it, "test_kcr_range_coder_flags_an_encode_past_its_room_and_writes_nothing_past_it", 100);
+  run_test(test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it, "test_kcr_range_coder_decodes_an_empty_stream_without_reading_past_it", 125);
+  run_test(test_kcr_bucket_takes_two_buckets_an_octave, "test_kcr_bucket_takes_two_buckets_an_octave", 136);
+  run_test(test_kcr_sign_and_lengths_name_their_contexts, "test_kcr_sign_and_lengths_name_their_contexts", 148);
+  run_test(test_kcr_magnitude_and_bit_length_hold_int_min, "test_kcr_magnitude_and_bit_length_hold_int_min", 158);
+  run_test(test_kcr_model_reset_starts_every_probability_at_even_odds, "test_kcr_model_reset_starts_every_probability_at_even_odds", 170);
 
   return UNITY_END();
 }

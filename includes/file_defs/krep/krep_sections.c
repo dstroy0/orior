@@ -42,18 +42,20 @@ int krep_crystal_read(const KrepCrystalRequest *request)
     }
     KrepFileRead read;
     (void)krep_file_taken(&read, request->path);
-    const int ok = krep_crystal_parse(&read, request->stream, request->seal, error);
+    const int ok = krep_crystal_parse(&read, request->stream, request->seal, ENGINE_SEAL_ROOTS, error);
     krep_file_given(&read);
     return ok;
 }
 
-int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *seal, EngineError *error)
+int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *seal, unsigned int roots,
+                       EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     int ok =
-        krep_crystal_head_from(crystal, crystal, stream, head, error) && krep_seal_read(crystal, head, seal, error);
+        krep_crystal_head_from(crystal, crystal, stream, head, error) &&
+        krep_seal_read(crystal, head, roots, seal, error);
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
     // The head bounds the bits by 64 lanes, below 2^47. The stream fits the bytes left before the reader asks the pool
     // for cells. The chunks are the ones that the bits make, and each starts at KREP_CRYSTAL_CHUNK_BITS times its index

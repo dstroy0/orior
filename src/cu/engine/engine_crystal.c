@@ -128,7 +128,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     platform_cell_released(rebuilt, platform_place_g_program_owner);
     platform_cell_released(host_lanes, platform_place_g_program_owner);
     record->floors = floors;
-    record->crystal_bytes = krep_crystal_bytes(&written, &seal);
+    record->crystal_bytes = krep_crystal_bytes(&written, &seal, ENGINE_SEAL_ROOTS);
     record->construction_bytes = krep_construction_bytes(&side);
     record->raw_bytes = lanes * 2ULL;
     record->root = seal.roots[ENGINE_SEAL_SAMPLE];
@@ -678,12 +678,12 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     written->leaves = side->leaves;
     written->parent = parent;
     ok = ok && entry_seal_make(host_lanes, written, side, &seal, error);
-    const unsigned long long bytes = ok ? krep_crystal_bytes(written, &seal) : 0ULL;
+    const unsigned long long bytes = ok ? krep_crystal_bytes(written, &seal, KREP_CRYSTAL_SHARD_ROOTS) : 0ULL;
     unsigned char *const cell =
         ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;
     ok = ok && ENGINE_CHECK(cell != NULL, &cell, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)cell, (size_t)bytes + 1u);
-    ok = ok && krep_crystal_put(&line, written, &seal, error) &&
+    ok = ok && krep_crystal_put(&line, written, &seal, KREP_CRYSTAL_SHARD_ROOTS, error) &&
          ENGINE_CHECK(mmgr_line_ok(&line) && ((unsigned long long)line.at == bytes), &line, error, ENGINE_ERROR_LOGIC);
     record->crystal_written = ok ? 1ULL : 0ULL;
     compression_cells_release(&cells);
@@ -698,7 +698,8 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
                                                      PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && ENGINE_CHECK(again != NULL, &again, error, ENGINE_ERROR_RESOURCE) &&
-         krep_crystal_parse(&read, &file, &back_seal, error) &&
+         krep_crystal_parse(&read, &file, &back_seal, KREP_CRYSTAL_SHARD_ROOTS, error) &&
+         entry_seal_shared(side, &back_seal, error) &&
          ENGINE_CHECK(
              (EMBED_CALL(memor.cmp, MemoriaCfg, .src = file.extent, .other = extent, .bytes = sizeof(extent)) == 0) &&
                  (file.chunks == written->chunks) && (file.bits == written->bits) &&
@@ -1057,16 +1058,17 @@ static int entry_shard_loaded(const char *shard, const KrepShardPart *part, cons
     // the parse copies what it keeps, and so the part's bytes go back at once
     int ok = ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
              (krep_shard_part_read(shard, part, bytes, error) != 0) &&
-             (krep_crystal_parse(&crystal, &file, &seal, error) != 0);
+             (krep_crystal_parse(&crystal, &file, &seal, KREP_CRYSTAL_SHARD_ROOTS, error) != 0);
     platform_cell_released(bytes, platform_place_g_program_owner);
+    // the shard's construction set gives the two roots that the crystal does not hold, and the sample root seals them
     ok = ok && ENGINE_CHECK((file.leaves == side->leaves) && (file.parent.format == writer->parent), &file, error,
-                            ENGINE_ERROR_LOGIC);
+                            ENGINE_ERROR_LOGIC) &&
+         entry_seal_shared(side, &seal, error);
     const unsigned long long lanes = ok ? entry_lanes(file.extent) : 0ULL;
     unsigned short *const rebuilt =
         ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    // every crystal's seal holds the roots of the one construction set, and so each checks it
     ok = ok && ENGINE_CHECK(rebuilt != NULL, &rebuilt, error, ENGINE_ERROR_RESOURCE) &&
          entry_crystal_verify(&file, side, &seal, NULL, rebuilt, record, error);
     *root = record->root;

@@ -85,7 +85,7 @@ extern "C"
         EngineError *error;
     } KrepCrystalRequest;
 
-    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal);
+    unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal, unsigned int roots);
 
     int krep_crystal_write(const KrepCrystalRequest *request);
 
@@ -93,11 +93,13 @@ extern "C"
 
     // The crystal of `stream` and `seal` written through `line`, as krep_crystal_write puts it in its file. A shard
     // holds such bytes as one of its parts. 1, or 0 with the error set
-    int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal, EngineError *error);
+    int krep_crystal_put(VerbaLinea *line, const EngineStream *stream, const EngineSeal *seal, unsigned int roots,
+                         EngineError *error);
 
     // The crystal in the bytes of `read` from its next read, which must end at the end of them. A part of a shard is
     // such bytes. 1, or 0 with the error set and the stream and seal released
-    int krep_crystal_parse(KrepFileRead *read, EngineStream *stream, EngineSeal *seal, EngineError *error);
+    int krep_crystal_parse(KrepFileRead *read, EngineStream *stream, EngineSeal *seal, unsigned int roots,
+                           EngineError *error);
 
     int krep_crystal_head(const char *path, EngineStream *stream, EngineSignum *root, EngineError *error);
 

@@ -475,7 +475,7 @@ static int arto_shard_list(const char *shard)
                 (unsigned char *)platform_cell_taken((size_t)parts[part].count + 1u, platform_place_g_program_owner, 0);
             KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
             ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
-                 (krep_crystal_parse(&crystal, &head, &seal, &error) != 0);
+                 (krep_crystal_parse(&crystal, &head, &seal, KREP_CRYSTAL_SHARD_ROOTS, &error) != 0);
             platform_cell_released(bytes, platform_place_g_program_owner);
             for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
             {

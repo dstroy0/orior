@@ -5,10 +5,16 @@
 // src/cu/engine/analysis/compression/compression_context.c
 #include "src/cu/engine/analysis/compression/compression.h"
 #include "src/cu/engine/analysis/compression/kcr_codec.h"
+#include "src/cu/engine/analysis/compression/kcr_strip.h"
 #include "src/cu/engine/analysis/tower/tower.h"
 #include "unity.h"
 
 #define CONTEXT_CODE_LANES 4096u
+
+// A lattice whose finest floor holds 65,536 values or more, and so codes in strips: 300 x 300 leaves 67,500 values
+// on the finest floor
+#define CONTEXT_STRIP_SIDE 300u
+#define CONTEXT_STRIP_LANES (CONTEXT_STRIP_SIDE * CONTEXT_STRIP_SIDE)
 
 static int s_original[CONTEXT_CODE_LANES];
 static int s_coefficients[CONTEXT_CODE_LANES];
@@ -17,6 +23,11 @@ static int s_decoded[CONTEXT_CODE_LANES];
 static int s_scratch[2u * CONTEXT_CODE_LANES];
 static unsigned char s_bytes[CONTEXT_CODE_LANES * 8u];
 static KcrModel s_model;
+static KcrApm s_apm;
+static int s_strip_original[CONTEXT_STRIP_LANES];
+static int s_strip_coefficients[CONTEXT_STRIP_LANES];
+static int s_strip_decoded[CONTEXT_STRIP_LANES];
+static int s_strip_scratch[2u * CONTEXT_STRIP_LANES];
 static unsigned long long s_state;
 static EngineError s_error;
 // the cells of each encode's answer, which tearDown gives back
@@ -91,8 +102,22 @@ void test_compression_context_encode_reads_back_a_lattice_of_four_axes(void)
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, bits);
 }
 
-// The stream's bytes are the coder's, limb by limb, least byte first: the same lattice through kcr_context_code alone
-// gives the same bytes
+// the head's visit of the walk: one value through the model and the APM in their order
+typedef struct
+{
+    KcrModel *model;
+    KcrApm *apm;
+    KcrRange *range;
+} ContextHeadVisit;
+
+static void context_head_visited(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    const ContextHeadVisit *const head = (const ContextHeadVisit *)user;
+    kcr_head_value(head->range, head->model, head->apm, contexts, &values[at], KCR_ROLE_ENCODE);
+}
+
+// The stream's bytes are the coder's, limb by limb, least byte first. A lattice under 65,536 values a floor is all
+// head: the same lattice through the walk and kcr_head_value alone gives the same bytes
 void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
 {
     const unsigned long long extent[4] = {1ULL, 1ULL, 37ULL, 53ULL};
@@ -114,8 +139,10 @@ void test_compression_context_encode_writes_the_coder_bytes_least_first(void)
     const KcrContextSource source = {0};
     KcrRange range;
     kcr_model_reset(&s_model, 1u);
+    kcr_apm_reset(&s_apm[0][0][0], (unsigned long long)KCR_TOKENS * KCR_BUCKETS * KCR_APM_POINTS);
     kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, sizeof(s_bytes));
-    kcr_context_code(extent, floors, s_coefficients, &source, &s_model, &range);
+    ContextHeadVisit head = {&s_model, &s_apm, &range};
+    kcr_context_walk(extent, floors, s_coefficients, &source, context_head_visited, &head);
     const unsigned long long length = kcr_range_finish(&range);
     TEST_ASSERT_EQUAL_UINT64(8ULL * length, bits);
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
@@ -205,4 +232,66 @@ void test_compression_context_encode_into_cells_of_its_own_leaves_the_other_cell
     {
         TEST_ASSERT_EQUAL_UINT64(chunk * COMPRESSION_CONTEXT_CHUNK_BITS, offsets[chunk]);
     }
+}
+
+// The lattice of `extent` drawn in [-span, span] into the strip test's cells, lifted unless `flat`, coded with `flat`,
+// decoded, and lowered unless `flat`. Each value reads back. The stream's bits into `bits`
+static void context_strip_round_trip(const unsigned long long extent[4], long long span, unsigned int flat,
+                                     unsigned long long *bits)
+{
+    const unsigned int count = (unsigned int)(extent[0] * extent[1] * extent[2] * extent[3]);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // a smooth ramp plus noise: the lift leaves small coefficients, as an image's do
+        s_strip_original[at] = (int)((at % CONTEXT_STRIP_SIDE) + (at / CONTEXT_STRIP_SIDE)) + context_code_draw(span);
+        s_strip_coefficients[at] = s_strip_original[at];
+    }
+    unsigned int floors = 0u;
+    if (flat == 0u)
+    {
+        TEST_ASSERT_TRUE(tower_host_scratch_ints(extent) <= (sizeof(s_strip_scratch) / sizeof(s_strip_scratch[0])));
+        TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift(extent, s_strip_coefficients, s_strip_scratch, &floors));
+    }
+    unsigned long long chunks = 0ULL;
+    const unsigned long long *offsets = 0;
+    const unsigned int *stream = 0;
+    CompressionContextEncodeRequest code = {s_strip_coefficients,
+                                            {extent[0], extent[1], extent[2], extent[3]},
+                                            &chunks,
+                                            bits,
+                                            &offsets,
+                                            &stream,
+                                            &s_error,
+                                            1u,
+                                            &s_cells};
+    code.flat = flat;
+    TEST_ASSERT_EQUAL_INT64(0L, compression_context_encode(&code));
+    CompressionContextDecodeRequest back = {stream,          *bits,    {extent[0], extent[1], extent[2], extent[3]},
+                                            s_strip_decoded, &s_error, 1u};
+    back.flat = flat;
+    TEST_ASSERT_EQUAL_INT64(0L, compression_context_decode(&back));
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_strip_coefficients, s_strip_decoded, count);
+    if (flat == 0u)
+    {
+        TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower(extent, s_strip_decoded, s_strip_scratch));
+    }
+    TEST_ASSERT_EQUAL_INT_ARRAY(s_strip_original, s_strip_decoded, count);
+}
+
+// A floor of 65,536 values or more codes in strips, and its values read back
+void test_compression_context_encode_codes_a_large_floor_in_strips(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, CONTEXT_STRIP_SIDE, CONTEXT_STRIP_SIDE};
+    unsigned long long bits = 0ULL;
+    context_strip_round_trip(extent, 40LL, 0u, &bits);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, bits);
+}
+
+// A flat lattice is one root band. At 65,536 values or more it codes in strips, and its values read back
+void test_compression_context_encode_codes_a_flat_lattice_as_one_band(void)
+{
+    const unsigned long long extent[4] = {1ULL, 1ULL, CONTEXT_STRIP_SIDE, CONTEXT_STRIP_SIDE};
+    unsigned long long bits = 0ULL;
+    context_strip_round_trip(extent, 3LL, 1u, &bits);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, bits);
 }

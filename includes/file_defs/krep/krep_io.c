@@ -332,7 +332,7 @@ static void krep_crystal_head_words(const EngineStream *stream, const EngineSeal
     head[KREP_HEAD_PARENT_CHANNEL] = stream->parent.channel;
 }
 
-unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal)
+unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSeal *seal, unsigned int roots)
 {
     const unsigned long long lanes = krep_signa_bytes(seal->lane_nodes, seal->lane_count);
     const unsigned long long chunks = krep_signa_bytes(seal->chunk_leaves, seal->chunk_count);
@@ -343,14 +343,13 @@ unsigned long long krep_crystal_bytes(const EngineStream *stream, const EngineSe
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     krep_crystal_head_words(stream, seal, head);
     return KREP_HEAD_BYTES + krep_numbers_bytes(head, KREP_CRYSTAL_HEAD_WORDS) +
-           (ENGINE_SIGNUM_BYTES * ENGINE_SEAL_ROOTS) + lanes + chunks + (4ULL * ((stream->bits + 31ULL) / 32ULL));
+           (ENGINE_SIGNUM_BYTES * roots) + lanes + chunks + (4ULL * ((stream->bits + 31ULL) / 32ULL));
 }
 
-
-static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, EngineError *error)
+// the first `roots` roots of the seal, then its lane nodes and its chunk leaves
+static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, unsigned int roots, EngineError *error)
 {
-    return KREP_IO(krep_bytes_write(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
-                   error) &&
+    return KREP_IO(krep_bytes_write(crystal, seal->roots, sizeof(EngineSignum) * roots) != 0, seal->roots, error) &&
            KREP_IO(krep_signa_put(crystal, seal->lane_nodes, seal->lane_count) != 0, seal->lane_nodes, error) &&
            KREP_IO(krep_signa_put(crystal, seal->chunk_leaves, seal->chunk_count) != 0, seal->chunk_leaves, error);
 }
@@ -375,8 +374,8 @@ static unsigned long long krep_lane_nodes(const unsigned long long head[KREP_CRY
     return rows + planes + volumes + 1ULL;
 }
 
-int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
-                   EngineError *error)
+int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], unsigned int roots,
+                   EngineSeal *seal, EngineError *error)
 {
     // The extent gives the count of the lane nodes, and the bits give the chunks. The bits fit the bytes left, and the
     // head's extent is below 2^42 lanes. Thus the reader asks the pool for cells of a count that the file bounds
@@ -395,16 +394,17 @@ int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRY
                                                              platform_place_g_program_owner, 0);
     seal->chunk_leaves = (EngineSignum *)platform_cell_cleared((size_t)seal->chunk_count + 1u, sizeof(EngineSignum),
                                                                platform_place_g_program_owner, 0);
-    return KREP_CHECK((seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL), seal, error, ENGINE_ERROR_RESOURCE) &&
-           KREP_IO(krep_bytes_read(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
-                   error) &&
+    return KREP_CHECK((seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL) && (roots <= ENGINE_SEAL_ROOTS),
+                      seal, error, ENGINE_ERROR_RESOURCE) &&
+           KREP_IO(krep_bytes_read(crystal, seal->roots, sizeof(EngineSignum) * roots) != 0, seal->roots, error) &&
            KREP_CHECK(krep_signa_read(crystal, seal->lane_nodes, seal->lane_count) != 0, seal->lane_nodes, error,
                       ENGINE_ERROR_LOGIC) &&
            KREP_CHECK(krep_signa_read(crystal, seal->chunk_leaves, seal->chunk_count) != 0, seal->chunk_leaves, error,
                       ENGINE_ERROR_LOGIC);
 }
 
-int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const EngineSeal *seal, EngineError *error)
+int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const EngineSeal *seal, unsigned int roots,
+                     EngineError *error)
 {
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     krep_crystal_head_words(stream, seal, head);
@@ -416,7 +416,7 @@ int krep_crystal_put(VerbaLinea *crystal, const EngineStream *stream, const Engi
                       seal, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
            KREP_IO(krep_numbers_put(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
-           krep_seal_write(crystal, seal, error) &&
+           krep_seal_write(crystal, seal, roots, error) &&
            KREP_IO(krep_limbs_write(crystal, stream->stream, limbs) != 0, stream->stream, error);
 }
 
@@ -433,9 +433,10 @@ int krep_crystal_write(const KrepCrystalRequest *request)
         return 0;
     }
     KrepFileWrite write;
-    const int begun = KREP_CHECK(krep_file_begun(&write, krep_crystal_bytes(request->stream, request->seal)) != 0,
-                                 &write, error, ENGINE_ERROR_RESOURCE);
-    const int ok = begun && krep_crystal_put(&write.line, request->stream, request->seal, error);
+    const int begun =
+        KREP_CHECK(krep_file_begun(&write, krep_crystal_bytes(request->stream, request->seal, ENGINE_SEAL_ROOTS)) != 0,
+                   &write, error, ENGINE_ERROR_RESOURCE);
+    const int ok = begun && krep_crystal_put(&write.line, request->stream, request->seal, ENGINE_SEAL_ROOTS, error);
     return begun && KREP_IO(krep_file_ended(&write, request->path, ok) != 0, request->path, error) && ok;
 }
 

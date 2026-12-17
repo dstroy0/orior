@@ -8,6 +8,10 @@
 
 #define KREP_CRYSTAL_HEAD_WORDS 14u
 
+// The roots of the seal of a crystal in a shard: the sample root and the stream root. These are the first two roots of
+// the seal (EngineSealRoot). A crystal file of its own holds all four (ENGINE_SEAL_ROOTS)
+#define KREP_CRYSTAL_SHARD_ROOTS 2u
+
 // The bits of one chunk of the stream, the span that the seal hashes as one leaf. The last chunk is shorter. Chunk k
 // starts at bit k times this. The crystal thus holds no offset of a chunk, and its reader gives each one again
 #define KREP_CRYSTAL_CHUNK_BITS 32768ULL

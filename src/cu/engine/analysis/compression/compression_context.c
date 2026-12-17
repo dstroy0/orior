@@ -1,17 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compression_context.c: the crystal's code. The context coder of kcr_context.c codes the coefficients of the
-// engine's tower, lifted over every floor, on the host with its model mixed. The stream is segments, and the
-// segments of one floor code at once on the threads of the host. The bytes go out as the limbs of the stream, least
-// byte first, into the caller's host cells. The file keeps no state, and two threads code two lattices at once, each
-// into cells of its own. A chunk is a span of the stream that the seal hashes.
+// engine's tower, lifted over every floor, on the host with its model mixed. The stream is segments: each plane's
+// head, then the strips of each large floor (kcr_strip.h), which the threads of the host code at once. The bytes go
+// out as the limbs of the stream, least byte first, into the caller's host cells.
+//
+// The file keeps one count, the calls that run at once, and it shares the processors by it. Two threads code two
+// lattices at once, each into cells of its own. A chunk is a span of the stream that the seal hashes.
 //
 // The file is C and reads no device. A program codes and decodes a crystal's stream with this file, the coder and the
 // host's tower, and with no other part of the engine
 #include "../../../../../includes/platform/platform.h"
 #include "compression_internal.h"
 #include "kcr_codec.h"
+#include "kcr_strip.h"
 #include "../tower/tower_lifting.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -84,36 +88,33 @@ int compression_plane_extent(const unsigned long long extent[4], unsigned int pl
     return 1;
 }
 
-// The stream is segments, each a range of its own, and the threads code the segments of one floor at once. Each plane
-// of the word has a head segment. The head holds the root and each floor under COMPRESSION_SEGMENT_LANES values. Each
-// larger floor has a segment for each of its classes. The large floors go after the head, coarse floor first.
+// The stream is segments, each a range of its own. Each plane of the word has a head segment. The head holds each
+// floor under COMPRESSION_SEGMENT_LANES values, the root among them, and it codes them in walk order. Each larger
+// floor goes in strips (kcr_strip.h), and each strip is a segment. The large floors go after the heads, coarse floor
+// first, a plane at a time, and each plane's strips in their order.
 //
-// A segment starts from the model of its plane that the floors above it left, and it adapts a copy of that model. No
-// other class of the floor reads the cells of the segment's class. Thus they go back into the plane's model after the
-// floor, and the next floor reads each class as one thread leaves it. The second and the third models go
-// back from the largest segment of the floor.
+// Each plane has one model. The head starts it, and each large floor's strips share it. The threads take the planes
+// of a floor, and one thread codes one plane's floor, its strips step by step.
 //
 // The stream opens with the length of each segment but the last, 7 bits a byte, the low bits first. The segments
-// follow in their order: each plane's head, then each large floor, a plane at a time, and its classes in walk order
+// follow in their order
 #define COMPRESSION_SEGMENT_LANES (1ULL << 16)
 
 // the bytes of one length at max, 7 bits a byte
 #define COMPRESSION_LENGTH_BYTES 10u
 
-// the batches of one code at max: the heads, then one batch for each large floor
+// the batches of one code at max: the heads, then one batch for each large floor, the root among them
 #define COMPRESSION_BATCHES_MAX (TOWER_FLOORS_MAX + 2u)
 
 // the threads of one batch at max, the one that calls among them
 #define COMPRESSION_WORKERS_MAX 64u
 
-// One segment: the plane, the floor and the class that it codes, the model that it adapts, and its bytes. A head has
-// floor 0 and codes each band above the large floors
+// One segment: the plane, the floor and the strip that it codes, and its bytes. A head has floor 0
 typedef struct
 {
     unsigned int plane;
     unsigned int level;
-    unsigned int class_at;
-    unsigned int slot;
+    unsigned int strip;
     unsigned long long lanes;
     unsigned long long at;
     unsigned long long capacity;
@@ -121,8 +122,9 @@ typedef struct
     int overflow;
 } CompressionSegment;
 
-// The segments of one code. `cut` is the count of large floors, 1 to cut. `slots` is the models of each plane: its
-// own, then one for each class of its widest floor. Batch b is the segments from batch_first[b] to batch_first[b + 1]
+// The segments of one code. The large floors are 1 to `cut`. `strips` holds each large floor's strips, those of floor
+// l from level_first[l], level_count[l] of them, in level_steps[l] steps. Batch b is the segments from
+// batch_first[b] to batch_first[b + 1], and batch_level[b] is its floor
 typedef struct
 {
     unsigned long long plane[4];
@@ -131,176 +133,199 @@ typedef struct
     KcrBand *bands;
     unsigned int band_count;
     unsigned int cut;
-    unsigned int slots;
+    KcrStrip *strips;
+    unsigned int strip_count;
+    unsigned int strips_most;
+    unsigned int level_first[COMPRESSION_BATCHES_MAX];
+    unsigned int level_count[COMPRESSION_BATCHES_MAX];
+    unsigned long long level_steps[COMPRESSION_BATCHES_MAX];
     CompressionSegment *segments;
     unsigned int segment_count;
     unsigned int batch_count;
     unsigned int batch_first[COMPRESSION_BATCHES_MAX + 1u];
+    unsigned int batch_level[COMPRESSION_BATCHES_MAX];
 } CompressionPlan;
 
-// the classes of the floor `level` in walk order into `classes`, and their count
-static unsigned int compression_floor_classes(const CompressionPlan *plan, unsigned int level,
-                                              unsigned int classes[KCR_ORIENTS])
-{
-    unsigned int count = 0u;
-    for (unsigned int at = 1u; at < plan->band_count; at += 1u)
-    {
-        const KcrBand *const band = &plan->bands[at];
-        unsigned int seen = 0u;
-        while ((seen < count) && (classes[seen] != band->class_at))
-        {
-            seen += 1u;
-        }
-        if ((band->level == level) && (seen == count) && (count < KCR_ORIENTS))
-        {
-            classes[count] = band->class_at;
-            count += 1u;
-        }
-    }
-    return count;
-}
-
-// 1 where the segment codes the band
-static int compression_segment_band(const CompressionPlan *plan, const CompressionSegment *segment,
-                                    const KcrBand *band)
-{
-    return (segment->level == 0u) ? (band->level > plan->cut)
-                                   : ((band->level == segment->level) && (band->class_at == segment->class_at));
-}
-
-// The plan of a code of `planes` planes of `plane` each: its bands and its segments, each in one cell. 1, or 0 with
-// the error set
+// The plan of a code of `planes` planes of `plane` each, lifted over `floors` floors: its bands, its strips and its
+// segments, each in one cell. 1, or 0 with the error set
 static int compression_plan_made(CompressionPlan *plan, const unsigned long long plane[4], unsigned int planes,
-                                 EngineError *error)
+                                 unsigned int floors, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = plan, .bytes = sizeof(*plan), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plan->plane, .src = plane, .bytes = sizeof(plan->plane));
     plan->plane_lanes = compression_context_lanes(plane);
     plan->planes = planes;
-    plan->band_count = kcr_context_bands(plane, TOWER_FLOORS_MAX, 0, 0u);
+    plan->band_count = kcr_context_bands(plane, floors, 0, 0u);
     plan->bands = (KcrBand *)platform_cell_taken((size_t)plan->band_count * sizeof(KcrBand),
                                                  COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
     if (!COMPRESSION_CHECK(plan->bands != 0, &plan->bands, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
-    (void)kcr_context_bands(plane, TOWER_FLOORS_MAX, plan->bands, plan->band_count);
-    // the values of each floor, the root aside, and the large floors: each floor from 1 up to the first small one
+    (void)kcr_context_bands(plane, floors, plan->bands, plan->band_count);
+    // the values of each floor, the root's among them, and the large floors: each floor from 1 up to the first small
+    // one
     unsigned long long floor_lanes[COMPRESSION_BATCHES_MAX] = {0ULL};
-    for (unsigned int at = 1u; at < plan->band_count; at += 1u)
+    for (unsigned int at = 0u; at < plan->band_count; at += 1u)
     {
         floor_lanes[plan->bands[at].level] += kcr_band_lanes(&plan->bands[at]);
     }
-    while (((plan->cut + 1u) <= TOWER_FLOORS_MAX) && (floor_lanes[plan->cut + 1u] >= COMPRESSION_SEGMENT_LANES))
+    while (((plan->cut + 1u) < COMPRESSION_BATCHES_MAX) && (floor_lanes[plan->cut + 1u] >= COMPRESSION_SEGMENT_LANES))
     {
         plan->cut += 1u;
     }
-    unsigned int per_plane = 1u;
-    unsigned int widest = 0u;
     for (unsigned int level = 1u; level <= plan->cut; level += 1u)
     {
-        unsigned int classes[KCR_ORIENTS];
-        const unsigned int count = compression_floor_classes(plan, level, classes);
-        per_plane += count;
-        widest = (count > widest) ? count : widest;
+        plan->level_first[level] = plan->strip_count;
+        plan->level_count[level] =
+            kcr_strips_of_level(plan->bands, plan->band_count, level, 0, 0u, &plan->level_steps[level]);
+        plan->strip_count += plan->level_count[level];
+        plan->strips_most = (plan->level_count[level] > plan->strips_most) ? plan->level_count[level] : plan->strips_most;
     }
-    plan->slots = 1u + widest;
-    plan->segment_count = per_plane * planes;
+    plan->strips = (KcrStrip *)platform_cell_taken((size_t)(plan->strip_count + 1u) * sizeof(KcrStrip),
+                                                   COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
+    plan->segment_count = planes * (1u + plan->strip_count);
     plan->segments = (CompressionSegment *)platform_cell_taken(
         (size_t)plan->segment_count * sizeof(CompressionSegment), COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
-    if (!COMPRESSION_CHECK(plan->segments != 0, &plan->segments, error, ENGINE_ERROR_RESOURCE))
+    if (!COMPRESSION_CHECK((plan->strips != 0) && (plan->segments != 0), &plan->segments, error,
+                           ENGINE_ERROR_RESOURCE))
     {
         return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = plan->segments,
+               .bytes = (size_t)plan->segment_count * sizeof(CompressionSegment), .val = 0);
+    for (unsigned int level = 1u; level <= plan->cut; level += 1u)
+    {
+        unsigned long long steps = 0ULL;
+        (void)kcr_strips_of_level(plan->bands, plan->band_count, level, plan->strips + plan->level_first[level],
+                                  plan->level_count[level], &steps);
     }
     unsigned int next = 0u;
     plan->batch_first[0] = 0u;
     for (unsigned int at = 0u; at < planes; at += 1u)
     {
         CompressionSegment *const head = &plan->segments[next];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = sizeof(*head), .val = 0);
         head->plane = at;
+        for (unsigned int band = 0u; band < plan->band_count; band += 1u)
+        {
+            head->lanes += (plan->bands[band].level > plan->cut) ? kcr_band_lanes(&plan->bands[band]) : 0ULL;
+        }
         next += 1u;
     }
     plan->batch_count = 1u;
     for (unsigned int level = plan->cut; level >= 1u; level -= 1u)
     {
         plan->batch_first[plan->batch_count] = next;
+        plan->batch_level[plan->batch_count] = level;
         plan->batch_count += 1u;
-        unsigned int classes[KCR_ORIENTS];
-        const unsigned int count = compression_floor_classes(plan, level, classes);
         for (unsigned int at = 0u; at < planes; at += 1u)
         {
-            for (unsigned int slot = 0u; slot < count; slot += 1u)
+            for (unsigned int strip = 0u; strip < plan->level_count[level]; strip += 1u)
             {
+                const KcrStrip *const one = &plan->strips[plan->level_first[level] + strip];
                 CompressionSegment *const segment = &plan->segments[next];
-                EMBED_CALL(memor.set, MemoriaCfg, .dst = segment, .bytes = sizeof(*segment), .val = 0);
                 segment->plane = at;
                 segment->level = level;
-                segment->class_at = classes[slot];
-                segment->slot = 1u + slot;
+                segment->strip = plan->level_first[level] + strip;
+                segment->lanes = one->rows * one->columns;
                 next += 1u;
             }
         }
     }
     plan->batch_first[plan->batch_count] = next;
-    for (unsigned int at = 0u; at < plan->segment_count; at += 1u)
-    {
-        CompressionSegment *const segment = &plan->segments[at];
-        for (unsigned int band = 0u; band < plan->band_count; band += 1u)
-        {
-            segment->lanes += compression_segment_band(plan, segment, &plan->bands[band])
-                                  ? kcr_band_lanes(&plan->bands[band])
-                                  : 0ULL;
-        }
-    }
     return 1;
 }
 
 static void compression_plan_released(CompressionPlan *plan)
 {
     platform_cell_released(plan->segments, COMPRESSION_CONTEXT_PLACE);
+    platform_cell_released(plan->strips, COMPRESSION_CONTEXT_PLACE);
     platform_cell_released(plan->bands, COMPRESSION_CONTEXT_PLACE);
     plan->segments = 0;
+    plan->strips = 0;
     plan->bands = 0;
 }
 
-// What the threads of one batch share: the counter of the next segment, and the work
+// The data that the threads of a floor share for one plane's strips. Each strip has its model, its range and its mark.
+// Each value that a strip coded in the round has its index and its contexts. A strip's mark becomes its round + 1 when
+// the strip codes the first column of that round. `arrived` counts the threads at each barrier of the batch. The
+// merge takes the 0s and 1s of each shared cell in the round, and the list of the cells that the round touched
+typedef struct
+{
+    KcrStripModel *own;
+    KcrRange *ranges;
+    KcrContexts *contexts;
+    unsigned long long *at;
+    embed_atomic_u64 *marks;
+    embed_atomic_u64 arrived;
+    unsigned int *zeros;
+    unsigned int *ones;
+    unsigned int *touched;
+} CompressionFloor;
+
+// The data that the threads of one batch share: the two counters of the next plane and seat, the gate, and the work.
+// The gate holds the threads until the system gives the count of threads. Each plane has its model and its head's APM
 typedef struct
 {
     embed_atomic_u64 next;
-    unsigned int first;
-    unsigned int count;
+    embed_atomic_u64 seated;
+    embed_atomic_u64 gate;
+    unsigned int index;
+    unsigned int threads;
     CompressionPlan *plan;
     int *coefficients;
+    const int *previous;
     unsigned char *bytes;
     KcrModel *models;
+    KcrApm *apms;
+    CompressionFloor *floor;
     unsigned int role;
 } CompressionBatch;
 
-// One segment coded. A head starts its plane's model. Another segment adapts a copy of it in a model of its own
-static void compression_segment_coded(const CompressionBatch *batch, CompressionSegment *segment)
+// The head's visit: one value of the walk through the plane's model and its APM, in one role
+typedef struct
+{
+    KcrModel *model;
+    KcrApm *apm;
+    KcrRange *range;
+} CompressionHeadVisit;
+
+static void compression_head_encoded(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    const CompressionHeadVisit *const head = (const CompressionHeadVisit *)user;
+    kcr_head_value(head->range, head->model, head->apm, contexts, &values[at], KCR_ROLE_ENCODE);
+}
+
+static void compression_head_decoded(void *user, int *values, unsigned long long at, const KcrContexts *contexts)
+{
+    const CompressionHeadVisit *const head = (const CompressionHeadVisit *)user;
+    kcr_head_value(head->range, head->model, head->apm, contexts, &values[at], KCR_ROLE_DECODE);
+}
+
+// One plane's head: its model and its APM start, and the head codes each band above the large floors
+static void compression_head_coded(const CompressionBatch *batch, unsigned int plane)
 {
     const CompressionPlan *const plan = batch->plan;
-    KcrModel *const base = &batch->models[(unsigned long long)segment->plane * plan->slots];
-    KcrModel *const model = base + segment->slot;
-    if (segment->level == 0u)
-    {
-        kcr_model_reset(base, 1u);
-    }
-    else
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = model, .src = base, .bytes = sizeof(*model));
-    }
-    int *const values = batch->coefficients + ((unsigned long long)segment->plane * plan->plane_lanes);
-    const KcrContextSource source = {0};
+    CompressionSegment *const segment = &plan->segments[plane];
+    KcrModel *const model = &batch->models[plane];
+    KcrApm *const apm = &batch->apms[plane];
+    kcr_model_reset(model, 1u);
+    kcr_apm_reset(&(*apm)[0][0][0], (unsigned long long)KCR_TOKENS * KCR_BUCKETS * KCR_APM_POINTS);
+    int *const values = batch->coefficients + ((unsigned long long)plane * plan->plane_lanes);
+    const KcrContextSource source = {
+        (batch->previous != 0) ? (batch->previous + ((unsigned long long)plane * plan->plane_lanes)) : 0};
     KcrRange range;
     kcr_range_start(&range, batch->role, batch->bytes + segment->at,
                     (batch->role == KCR_ROLE_ENCODE) ? segment->capacity : segment->length);
+    CompressionHeadVisit head = {model, apm, &range};
     for (unsigned int at = 0u; at < plan->band_count; at += 1u)
     {
-        if (compression_segment_band(plan, segment, &plan->bands[at]) != 0)
+        if (plan->bands[at].level > plan->cut)
         {
-            kcr_context_band_code(plan->plane, &plan->bands[at], values, &source, model, &range);
+            kcr_context_band_walk(plan->plane, &plan->bands[at], values, &source,
+                                  (batch->role == KCR_ROLE_ENCODE) ? compression_head_encoded
+                                                                   : compression_head_decoded,
+                                  &head);
         }
     }
     if (batch->role == KCR_ROLE_ENCODE)
@@ -310,80 +335,353 @@ static void compression_segment_coded(const CompressionBatch *batch, Compression
     }
 }
 
-// one thread: the next segment of the batch from the counter, until none remains
+// the spins of a wait before the thread gives its processor to the system
+#define COMPRESSION_SPINS 256u
+
+// the thread waits until `word` reaches `target`
+static void compression_waited(const embed_atomic_u64 *word, unsigned long long target)
+{
+    const EmbedAtomicU64LoadCfg seen = {word};
+    unsigned int spins = 0u;
+    while (embed_atomic_u64_load(&seen) < target)
+    {
+        spins += 1u;
+        if (spins >= COMPRESSION_SPINS)
+        {
+            platform_paused(0ULL);
+            spins = 0u;
+        }
+    }
+}
+
+// One barrier of the threads of a batch: each waits until every thread arrives. `*meetings` counts the thread's own
+static void compression_met(CompressionFloor *floor, unsigned int threads, unsigned long long *meetings)
+{
+    *meetings += 1ULL;
+    const EmbedAtomicU64FetchAddCfg arrive = {&floor->arrived, 1ULL};
+    (void)embed_atomic_u64_fetch_add(&arrive);
+    compression_waited(&floor->arrived, *meetings * threads);
+}
+
+// One plane's large floor in one role, on the thread at `seat` of the batch's threads. Each thread takes the strips
+// whose order is its seat over the count of threads. In each round each strip codes one row from its own model and the
+// shared slow estimates, right to left. A strip's last column reads the first column of the strip to its right, and it
+// waits for that strip's mark.
+//
+// After the round, the thread at seat 0 counts the 0s and 1s of each shared cell. Each cell that the round touched
+// learns its counts. That thread then starts each strip that starts in the next round. The bytes do not depend on the
+// count of threads
+EMBED_INLINE void compression_floor_coded_as(const CompressionBatch *batch, unsigned int seat, unsigned int plane,
+                                             unsigned long long *meetings, unsigned int role)
+{
+    const CompressionPlan *const plan = batch->plan;
+    CompressionFloor *const floor = batch->floor;
+    const unsigned int threads = batch->threads;
+    const unsigned int level = plan->batch_level[batch->index];
+    const unsigned int count = plan->level_count[level];
+    const KcrStrip *const strips = plan->strips + plan->level_first[level];
+    CompressionSegment *const segments = &plan->segments[plan->batch_first[batch->index] + (plane * count)];
+    KcrModel *const shared = &batch->models[plane];
+    int *const values = batch->coefficients + ((unsigned long long)plane * plan->plane_lanes);
+    const int *const previous =
+        (batch->previous != 0) ? (batch->previous + ((unsigned long long)plane * plan->plane_lanes)) : 0;
+    const unsigned long long *const extent = plan->plane;
+    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
+    for (unsigned int strip = seat; strip < count; strip += threads)
+    {
+        kcr_range_start(&floor->ranges[strip], role, batch->bytes + segments[strip].at,
+                        (role == KCR_ROLE_ENCODE) ? segments[strip].capacity : segments[strip].length);
+        if (strips[strip].start == 0ULL)
+        {
+            kcr_strip_model_begun(&floor->own[strip], shared, &batch->apms[plane], strips[strip].class_at);
+        }
+        const EmbedAtomicU64StoreCfg unmarked = {&floor->marks[strip], 0ULL};
+        embed_atomic_u64_store(&unmarked);
+    }
+    compression_met(floor, threads, meetings);
+    // the thread's last strip, the first that it codes in each round
+    const unsigned int last = (seat < count) ? (seat + (((count - 1u - seat) / threads) * threads)) : 0u;
+    const unsigned long long rounds = plan->level_steps[level] / KCR_STRIP_COLUMNS;
+    for (unsigned long long round = 0ULL; round < rounds; round += 1ULL)
+    {
+        for (unsigned int strip = last; (seat < count) && (strip >= seat); strip -= threads)
+        {
+            const KcrStrip *const one = &strips[strip];
+            const unsigned long long first = one->start / KCR_STRIP_COLUMNS;
+            unsigned long long *const at = floor->at + ((unsigned long long)strip * KCR_STRIP_COLUMNS);
+            KcrContexts *const contexts = floor->contexts + ((unsigned long long)strip * KCR_STRIP_COLUMNS);
+            const EmbedAtomicU64StoreCfg mark = {&floor->marks[strip], round + 1ULL};
+            at[0] = ~0ULL;
+            if ((round >= first) && ((round - first) < one->rows))
+            {
+                const KcrBand *const band = &plan->bands[one->band];
+                KcrStripRow found;
+                kcr_strip_row_found(stride, band, round - first, &found);
+                for (unsigned long long column = 0ULL; column < one->columns; column += 1ULL)
+                {
+                    if (((column + 1ULL) == one->columns) && ((strip + 1u) < count))
+                    {
+                        compression_waited(&floor->marks[strip + 1u], round + 1ULL);
+                    }
+                    at[column] =
+                        kcr_strip_contexts(stride, band, values, previous, &found, one->column + column,
+                                           &contexts[column]);
+                    kcr_strip_value(&floor->ranges[strip], &floor->own[strip], shared, &contexts[column],
+                                    &values[at[column]], role);
+                    if (column == 0ULL)
+                    {
+                        embed_atomic_u64_store(&mark);
+                    }
+                }
+            }
+            else
+            {
+                embed_atomic_u64_store(&mark);
+            }
+            if (strip < threads)
+            {
+                break;
+            }
+        }
+        compression_met(floor, threads, meetings);
+        if (seat == 0u)
+        {
+            // each cell's 0s and 1s of the round, then each touched cell learns them
+            unsigned int touched = 0u;
+            for (unsigned int strip = 0u; strip < count; strip += 1u)
+            {
+                const unsigned long long *const at = floor->at + ((unsigned long long)strip * KCR_STRIP_COLUMNS);
+                const KcrContexts *const contexts = floor->contexts + ((unsigned long long)strip * KCR_STRIP_COLUMNS);
+                for (unsigned long long column = 0ULL; (at[0] != ~0ULL) && (column < strips[strip].columns);
+                     column += 1ULL)
+                {
+                    unsigned int cells[KCR_VALUE_DECISIONS];
+                    unsigned char bits[KCR_VALUE_DECISIONS];
+                    const unsigned int decisions = kcr_strip_decisions(&contexts[column], values[at[column]], cells, bits);
+                    for (unsigned int decision = 0u; decision < decisions; decision += 1u)
+                    {
+                        const unsigned int cell = cells[decision];
+                        if ((floor->zeros[cell] == 0u) && (floor->ones[cell] == 0u))
+                        {
+                            floor->touched[touched] = cell;
+                            touched += 1u;
+                        }
+                        floor->zeros[cell] += (bits[decision] == 0u) ? 1u : 0u;
+                        floor->ones[cell] += bits[decision];
+                    }
+                }
+            }
+            for (unsigned int at = 0u; at < touched; at += 1u)
+            {
+                const unsigned int cell = floor->touched[at];
+                kcr_prob_merged(kcr_cell_prob(shared, cell), floor->zeros[cell], floor->ones[cell]);
+                floor->zeros[cell] = 0u;
+                floor->ones[cell] = 0u;
+            }
+            // each strip that starts in the next round takes the shared model after the whole round
+            for (unsigned int strip = 1u; strip < count; strip += 1u)
+            {
+                if (strips[strip].start == ((round + 1ULL) * KCR_STRIP_COLUMNS))
+                {
+                    kcr_strip_model_taken(&floor->own[strip], shared, &floor->own[strip - 1u], strips[strip].class_at);
+                }
+            }
+        }
+        compression_met(floor, threads, meetings);
+    }
+    if (role == KCR_ROLE_ENCODE)
+    {
+        for (unsigned int strip = seat; strip < count; strip += threads)
+        {
+            segments[strip].length = kcr_range_finish(&floor->ranges[strip]);
+            segments[strip].overflow = floor->ranges[strip].overflow;
+        }
+    }
+}
+
+// The role is a constant in each copy of the floor's code, as in kcr_value_code
+static void compression_floor_coded(const CompressionBatch *batch, unsigned int seat, unsigned int plane,
+                                    unsigned long long *meetings)
+{
+    if (batch->role == KCR_ROLE_ENCODE)
+    {
+        compression_floor_coded_as(batch, seat, plane, meetings, KCR_ROLE_ENCODE);
+    }
+    else
+    {
+        compression_floor_coded_as(batch, seat, plane, meetings, KCR_ROLE_DECODE);
+    }
+}
+
+// One thread: a seat once the gate opens. In the heads' batch, the next plane from the counter until none remains. In
+// a floor's batch, every plane in turn with every thread of the batch
 static void compression_batch_run(void *supplied)
 {
     // Explicit cast takes the pointer that the batch gave as the state that its threads share
     CompressionBatch *const batch = (CompressionBatch *)supplied;
+    compression_waited(&batch->gate, 1ULL);
+    const EmbedAtomicU64FetchAddCfg sit = {&batch->seated, 1ULL};
+    const unsigned int seat = (unsigned int)embed_atomic_u64_fetch_add(&sit);
+    if (batch->index != 0u)
+    {
+        unsigned long long meetings = 0ULL;
+        for (unsigned int plane = 0u; plane < batch->plan->planes; plane += 1u)
+        {
+            compression_floor_coded(batch, seat, plane, &meetings);
+        }
+        return;
+    }
     for (;;)
     {
         const EmbedAtomicU64FetchAddCfg take = {&batch->next, 1ULL};
-        const unsigned long long item = embed_atomic_u64_fetch_add(&take);
-        if (item >= batch->count)
+        const unsigned long long plane = embed_atomic_u64_fetch_add(&take);
+        if (plane >= batch->plan->planes)
         {
             return;
         }
-        compression_segment_coded(batch, &batch->plan->segments[batch->first + item]);
+        compression_head_coded(batch, (unsigned int)plane);
     }
 }
 
-// The segments of one batch on the threads, as entry_each runs its items. A thread that the system refuses leaves its
-// share to the ones that run. Then each plane's model takes back the cells of each class of the batch
-static void compression_batch_coded(CompressionBatch *batch, unsigned int index)
+// The coder's calls that run at once in this process. Each call takes the processors over that count as its threads.
+// The count changes no byte of a code
+static embed_atomic_u64 s_compression_running = EMBED_ATOMIC_INIT(0ULL);
+
+// the processors of the run: $TESSERA_RUN_PROCESSORS where tessera_run passed it on, else the machine's, as the
+// engine's runs of items take them
+static unsigned long long compression_processors(void)
+{
+    char named[PLATFORM_ENVIRONMENT_BYTES];
+    const char *end = 0;
+    const unsigned long long asked =
+        ((platform_environment("TESSERA_RUN_PROCESSORS", named, sizeof(named)) != 0ULL) && (named[0] >= '1') &&
+         (named[0] <= '9'))
+            ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = named, .end = &end, .base = 10)
+            : 0ULL;
+    return ((asked != 0ULL) && (end != 0) && (*end == '\0')) ? asked : (unsigned long long)platform_processors();
+}
+
+// the threads of one call, at least 1, and its place among the calls that run
+static unsigned int compression_threads_begun(void)
+{
+    const EmbedAtomicU64FetchAddCfg enter = {&s_compression_running, 1ULL};
+    const unsigned long long running = embed_atomic_u64_fetch_add(&enter) + 1ULL;
+    const unsigned long long share = compression_processors() / running;
+    return (share < 1ULL) ? 1u : ((share < COMPRESSION_WORKERS_MAX) ? (unsigned int)share : COMPRESSION_WORKERS_MAX);
+}
+
+static void compression_threads_ended(void)
+{
+    const EmbedAtomicU64FetchSubCfg leave = {&s_compression_running, 1ULL};
+    (void)embed_atomic_u64_fetch_sub(&leave);
+}
+
+// The planes or the strips of one batch on `threads` threads at most: the heads' planes, or a floor's strips. The
+// threads wait at the gate until the system gives the count that it started
+static void compression_batch_coded(CompressionBatch *batch, unsigned int index, unsigned int threads)
 {
     CompressionPlan *const plan = batch->plan;
-    const EmbedAtomicU64StoreCfg zero = {&batch->next, 0ULL};
-    embed_atomic_u64_store(&zero);
-    batch->first = plan->batch_first[index];
-    batch->count = plan->batch_first[index + 1u] - batch->first;
-    const unsigned int processors = platform_processors();
-    unsigned int workers = (processors < batch->count) ? processors : batch->count;
-    workers = (workers < COMPRESSION_WORKERS_MAX) ? workers : COMPRESSION_WORKERS_MAX;
+    const unsigned int items = (index == 0u) ? plan->planes : plan->level_count[plan->batch_level[index]];
+    unsigned int asked = (threads < items) ? threads : items;
+    asked = (asked == 0u) ? 1u : asked;
+    const EmbedAtomicU64StoreCfg stores[4] = {
+        {&batch->next, 0ULL}, {&batch->seated, 0ULL}, {&batch->gate, 0ULL}, {&batch->floor->arrived, 0ULL}};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        embed_atomic_u64_store(&stores[at]);
+    }
+    batch->index = index;
     PlatformWorker started[COMPRESSION_WORKERS_MAX];
     int running[COMPRESSION_WORKERS_MAX] = {0};
-    for (unsigned int worker = 1u; worker < workers; worker += 1u)
+    unsigned int count = 1u;
+    for (unsigned int worker = 1u; worker < asked; worker += 1u)
     {
         running[worker] = platform_worker_started(&started[worker], compression_batch_run, batch);
+        count += (running[worker] != 0) ? 1u : 0u;
     }
+    batch->threads = count;
+    const EmbedAtomicU64StoreCfg open = {&batch->gate, 1ULL};
+    embed_atomic_u64_store(&open);
     compression_batch_run(batch);
-    for (unsigned int worker = 1u; worker < workers; worker += 1u)
+    for (unsigned int worker = 1u; worker < asked; worker += 1u)
     {
         if (running[worker] != 0)
         {
             platform_worker_joined(&started[worker]);
         }
     }
-    if (index == 0u)
-    {
-        return;
-    }
-    for (unsigned int plane = 0u; plane < plan->planes; plane += 1u)
-    {
-        KcrModel *const base = &batch->models[(unsigned long long)plane * plan->slots];
-        const CompressionSegment *largest = 0;
-        for (unsigned int at = batch->first; at < (batch->first + batch->count); at += 1u)
-        {
-            const CompressionSegment *const segment = &plan->segments[at];
-            if (segment->plane == plane)
-            {
-                kcr_model_class_taken(base, base + segment->slot, segment->class_at);
-                largest = ((largest == 0) || (segment->lanes > largest->lanes)) ? segment : largest;
-            }
-        }
-        if (largest != 0)
-        {
-            kcr_model_shared_taken(base, base + largest->slot);
-        }
-    }
 }
 
 // each batch of the plan in turn, the heads first
-static void compression_plan_coded(CompressionBatch *batch)
+static void compression_plan_coded(CompressionBatch *batch, unsigned int threads)
 {
     for (unsigned int index = 0u; index < batch->plan->batch_count; index += 1u)
     {
-        compression_batch_coded(batch, index);
+        compression_batch_coded(batch, index, threads);
     }
+}
+
+// The cells of a code: each plane's model and its head's APM, and the floor's strips' models, ranges, contexts,
+// indices and marks in one cell. 1, or 0 with the error set
+typedef struct
+{
+    KcrModel *models;
+    KcrApm *apms;
+    CompressionFloor floor;
+    unsigned char *room;
+} CompressionWork;
+
+static int compression_work_taken(CompressionWork *work, const CompressionPlan *plan, EngineError *error)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .bytes = sizeof(*work), .val = 0);
+    const unsigned long long most = (unsigned long long)plan->strips_most + 1ULL;
+    const unsigned long long values = most * KCR_STRIP_COLUMNS;
+    // the 8-byte parts first
+    const unsigned long long room_bytes = (most * (sizeof(KcrRange) + sizeof(embed_atomic_u64) +
+                                                   sizeof(KcrStripModel))) +
+                                          (values * (sizeof(unsigned long long) + sizeof(KcrContexts))) +
+                                          (3ULL * KCR_CELLS * sizeof(unsigned int));
+    work->models = (KcrModel *)platform_cell_taken((size_t)plan->planes * sizeof(KcrModel), COMPRESSION_CONTEXT_PLACE,
+                                                   PLATFORM_TIER_TEMPORARY);
+    work->apms = (work->models != 0) ? (KcrApm *)platform_cell_taken((size_t)plan->planes * sizeof(KcrApm),
+                                                                     COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY)
+                                     : 0;
+    work->room = (work->apms != 0) ? (unsigned char *)platform_cell_taken((size_t)room_bytes, COMPRESSION_CONTEXT_PLACE,
+                                                                          PLATFORM_TIER_TEMPORARY)
+                                   : 0;
+    if (!COMPRESSION_CHECK(work->room != 0, &work->room, error, ENGINE_ERROR_RESOURCE))
+    {
+        return 0;
+    }
+    CompressionFloor *const floor = &work->floor;
+    unsigned char *at = work->room;
+    // Explicit casts take the parts of the room, each at a multiple of its own alignment
+    floor->ranges = (KcrRange *)at;
+    at += most * sizeof(KcrRange);
+    floor->marks = (embed_atomic_u64 *)at;
+    at += most * sizeof(embed_atomic_u64);
+    floor->at = (unsigned long long *)at;
+    at += values * sizeof(unsigned long long);
+    floor->own = (KcrStripModel *)at;
+    at += most * sizeof(KcrStripModel);
+    floor->contexts = (KcrContexts *)at;
+    at += values * sizeof(KcrContexts);
+    floor->zeros = (unsigned int *)at;
+    floor->ones = floor->zeros + KCR_CELLS;
+    floor->touched = floor->ones + KCR_CELLS;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = floor->zeros, .bytes = 2ULL * KCR_CELLS * sizeof(unsigned int), .val = 0);
+    return 1;
+}
+
+// the cells of a code back to the pool, the last taken first
+static void compression_work_released(CompressionWork *work)
+{
+    platform_cell_released(work->room, COMPRESSION_CONTEXT_PLACE);
+    platform_cell_released(work->apms, COMPRESSION_CONTEXT_PLACE);
+    platform_cell_released(work->models, COMPRESSION_CONTEXT_PLACE);
+    work->room = 0;
+    work->apms = 0;
+    work->models = 0;
 }
 
 // `value` into `bytes` from `at`, 7 bits a byte, the low bits first. The answer is the byte after it
@@ -436,12 +734,11 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
         return COMPRESSION_ERROR;
     }
     CompressionPlan plan;
-    int ok = compression_plan_made(&plan, plane, request->planes, error);
-    KcrModel *const models =
-        ok ? (KcrModel *)platform_cell_taken((size_t)request->planes * plan.slots * sizeof(KcrModel),
-                                             COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY)
-           : 0;
-    ok = ok && COMPRESSION_CHECK(models != 0, &models, error, ENGINE_ERROR_RESOURCE);
+    CompressionWork work = {0};
+    int ok = compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
+                                   error);
+    ok = ok && compression_work_taken(&work, &plan, error);
+    const unsigned int threads = compression_threads_begun();
     const unsigned long long head_room =
         ok ? ((unsigned long long)(plan.segment_count - 1u) * COMPRESSION_LENGTH_BYTES) : 0ULL;
     unsigned char *bytes = 0;
@@ -463,9 +760,10 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
         ok = COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), 0u, 0u, &plan, request->coefficients, bytes, models,
-                                      KCR_ROLE_ENCODE};
-            compression_plan_coded(&batch);
+            CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL),
+                                      0u, 1u, &plan, request->coefficients, request->previous, bytes, work.models, work.apms,
+                                      &work.floor, KCR_ROLE_ENCODE};
+            compression_plan_coded(&batch, threads);
             coded = 1;
             for (unsigned int at = 0u; at < plan.segment_count; at += 1u)
             {
@@ -509,7 +807,8 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
         stream[limb] = word;
     }
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
-    platform_cell_released(models, COMPRESSION_CONTEXT_PLACE);
+    compression_work_released(&work);
+    compression_threads_ended();
     compression_plan_released(&plan);
     if (ok == 0)
     {
@@ -540,16 +839,16 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
         return COMPRESSION_ERROR;
     }
     CompressionPlan plan;
-    int ok = compression_plan_made(&plan, plane, request->planes, error);
-    KcrModel *const models =
-        ok ? (KcrModel *)platform_cell_taken((size_t)request->planes * plan.slots * sizeof(KcrModel),
-                                             COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY)
-           : 0;
+    CompressionWork work = {0};
+    int ok = compression_plan_made(&plan, plane, request->planes, (request->flat != 0u) ? 0u : TOWER_FLOORS_MAX,
+                                   error);
+    ok = ok && compression_work_taken(&work, &plan, error);
+    const unsigned int threads = compression_threads_begun();
     unsigned char *const bytes =
         ok ? (unsigned char *)platform_cell_taken((size_t)length + 1u, COMPRESSION_CONTEXT_PLACE,
                                                   PLATFORM_TIER_TEMPORARY)
            : 0;
-    ok = ok && COMPRESSION_CHECK((models != 0) && (bytes != 0), &models, error, ENGINE_ERROR_RESOURCE);
+    ok = ok && COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         // the limbs, least byte first, back to the bytes that the coder wrote
@@ -576,13 +875,15 @@ long compression_context_decode(const CompressionContextDecodeRequest *request)
                 plan.segments[segment].at = at;
                 at += plan.segments[segment].length;
             }
-            CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), 0u, 0u, &plan, request->coefficients, bytes, models,
-                                      KCR_ROLE_DECODE};
-            compression_plan_coded(&batch);
+            CompressionBatch batch = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0ULL),
+                                      0u, 1u, &plan, request->coefficients, request->previous, bytes, work.models, work.apms,
+                                      &work.floor, KCR_ROLE_DECODE};
+            compression_plan_coded(&batch, threads);
         }
     }
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
-    platform_cell_released(models, COMPRESSION_CONTEXT_PLACE);
+    compression_work_released(&work);
+    compression_threads_ended();
     compression_plan_released(&plan);
     return (ok != 0) ? 0L : COMPRESSION_ERROR;
 }
