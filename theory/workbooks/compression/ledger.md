@@ -1816,3 +1816,59 @@ On 16 other sets m is over 0 and g is 1. Their crystals of q change by 0 to 8 by
 The MR heart set now takes 201,203 bytes, under the 322,525 of the construction set's byte coder on its frames. Its 4 is the step of its samples, which the tower did not see.
 
 Status: measured. Neither choice is in arto's main build. The count of floors and a stored crystal are still to run.
+
+## The zarr v2 bridge: blosc and LZ4 come back byte for byte, and arto loses on size (R8)
+
+The entry on the three IDR pyramids found three gaps. The sources for the fix are the zarr v2 spec, the Blosc1 chunk format, the LZ4 block format and OME-NGFF 0.1 and 0.4. The reference code is c-blosc 1.17 and 1.21.5, and LZ4 1.9.3, 1.9.4 and 1.10.0. Four changes close the gaps:
+
+- `entry_zarr_node` takes a folder with `.zarray` as an array and one with `.zgroup` as a group.
+- `entry_ome` gives an image of OME-NGFF 0.1 or 0.2 the axes (t, c, z, y, x), because those versions name none.
+- `blosc_parse` records a Blosc1 chunk of LZ4 streams, and `blosc_replay` writes the chunk again from its data and that record.
+- `lz4_block_fast` is LZ4's fast compressor, as c-blosc calls it for each stream. It starts from an empty table and uses the acceleration of 10 less the chunk's level.
+
+A stream that `lz4_block_fast` writes again costs 8 bytes in the record, its size and its acceleration. A stream that it does not write again keeps its sequences (`lz4_block_parse`), and an lz4hc stream always does. A chunk that Blosc copied whole costs its 16-byte header.
+
+Three checks hold the work. Each takes its expected bytes from outside the tree:
+
+| check | source of the expected bytes | checks | failed |
+|---|---|---|---|
+| `lz4_fast_check` | liblz4 1.10.0, 20 inputs at 11 accelerations | 1,489 | 0 |
+| `blosc_replay_check` | libblosc 1.21.5, 720 chunks | 5,041 | 0 |
+| `engine_zarr_check` | zarr-python 2.18.7 and c-blosc 1.21.6, 15 stores | 58 | 0 |
+
+The Blosc check holds each lz4 chunk's record to the size that c-blosc's own walk gives, with no stream's sequences. All 360 lz4 chunks meet it. `lz4_block_fast` thus writes again every LZ4 stream that c-blosc wrote in them.
+
+Each check met mutants of the code it tests:
+
+- LZ4: a skip trigger of 5 fails 49 checks, a catch-up that stops a byte early fails 7, and a hash of 12 bits fails 20.
+- LZ4's two distance tests, `>=` made `>`, at first passed every check. No vector put a match at the greatest distance, 65,535 bytes. Four vectors now do, and each mutant fails 10 checks.
+- Blosc: a parse that holds a copied chunk to the rule of its blocks fails 168 checks. A forward byte shuffle that drops its lane fails 144. A bit shuffle with no transpose fails 144, and a record with acceleration 1 for every level fails 134.
+- Blosc: a parse that never tries `lz4_block_fast` at first passed every check. Its records grew from 3,227,554 bytes to 6,756,340. The size test above came from it, and the mutant now fails 264 checks.
+- The store check: an `entry_ome` with no implied axes fails 4 checks on the OME-NGFF 0.1 store.
+
+Two faults of the first build came out on the way:
+
+- arto refused idr0054A at site 415 of `zarr_shard.c`. Blosc keeps a chunk that it cannot shrink as a copy, with no blocks. The parse put such a chunk under the rule that its blocks cover the chunk. A copied chunk now skips that rule, and its header still holds it to 16 bytes more than its data.
+- A check that one bit of the data, changed, gives another chunk failed 84 times on lz4hc chunks of zeros. A replay copies each match from the bytes it wrote, and so it never reads a byte under a match. The check now inverts every byte, because every LZ4 block opens with a literal.
+
+The three IDR stores now come back byte for byte. The tar of each store is the files in name order:
+
+| store | on the disk | shard | construction set | files back | ingest | xz -9e | zstd -19 --long | brotli 11 |
+|---|---|---|---|---|---|---|---|---|
+| idr0101A/13457539 | 30,376,121 | 16,654,282 | 43,162 | 2,380 | 33,734 ms | 12,638,404 | 12,734,343 | 12,183,890 |
+| v0.2/6001240 | 45,283,230 | 34,361,033 | 32,504 | 1,421 | 44,464 ms | 35,111,228 | 36,424,757 | 34,139,724 |
+| idr0054A/5025553 | 142,113,120 | 183,182,012 | 26,694 | 439 | 209,687 ms | 107,827,176 | 109,880,384 | 105,328,246 |
+
+On v0.2/6001240 the shard is under xz and zstd, and brotli takes 221,309 bytes less. On idr0101A all three general coders beat the shard, brotli by 4,470,392 bytes. On idr0054A the shard is 41,068,892 bytes larger than the store. Its 27 channels are u1, and on level 0 they take:
+
+| | bytes |
+|---|---|
+| arto's crystals | 136,218,101 |
+| the store's blosc chunks | 106,073,692 |
+| xz -9 on each channel's samples | 67,300,588 |
+
+The crystal is under xz on 2 channels of 27, the two with the fewest zeros. On channel 14, 948 of each 1,000 samples are 0, and its crystal takes 3,704,343 bytes against 419,616 of xz. Its zeros lie in runs of 19 on average, and its other values are mostly 178 and 255. Each channel thus holds a few levels with steps between them. The lift spreads each step over its floors, where a byte coder sees a few symbols. This is the gap of palette and labels in the entry on uniform noise, now on a real store.
+
+The noise store of `engine_zarr_check` also loses: its crystal takes 8,603 bytes for 8,192 bytes of samples.
+
+Status: built and measured. Every file of the three stores comes back. On idr0054A, arto loses to the store itself and to every general coder. The coder change for steps and runs is open.

@@ -22,7 +22,8 @@ extern "C"
     } ZarrFormat;
 
     // A chain of codecs. A zstd codec keeps the level and checksum flag of its configuration. A bridge codes each chunk
-    // again under them. libzstd's frame comes back byte for byte only under the settings that wrote it
+    // again under them. libzstd's frame comes back byte for byte only under the settings that wrote it. A blosc codec
+    // keeps the codec its configuration names for the streams inside it
     typedef struct
     {
         unsigned int count;
@@ -30,6 +31,8 @@ extern "C"
         unsigned int crc32c;
         int zstd_level;
         unsigned int zstd_checksum;
+        EngineCodec blosc_inner;
+        unsigned int blosc_acceleration;
     } ZarrChain;
 
     typedef struct
@@ -72,9 +75,11 @@ extern "C"
     // A record is little-endian 64-bit words. The first is the kind, then the zstd level as a two's complement word.
     // The checksum flag, the big-endian flag, the image and the bytes of an element follow. Then come the fill value's
     // bits, the rank and the c axis, or the rank where the array has none. Each axis then gives three words: its size,
-    // its chunk's size and the chunk's first place on it
+    // its chunk's size and the chunk's first place on it. A blosc chunk's record then holds the chunk's parse
+    // (blosc.h), from which the writer writes the chunk again out of its elements
 #define ZARR_SHARD_RAW 1ULL
 #define ZARR_SHARD_ZSTD 2ULL
+#define ZARR_SHARD_BLOSC 3ULL
 #define ZARR_SHARD_HEAD_WORDS 9u
 #define ZARR_SHARD_AXIS_WORDS 3u
 

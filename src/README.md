@@ -249,8 +249,17 @@ are the store's files. A chunk's member holds a record of its image, its place a
 other file stays whole.
 
 The bridge (`zarr_shard_image`) cuts each chunk from its image and codes it again with
-`zstd_libzstd_encode`. It then checks the chunk's CRC-32 and size. A store whose array has another codec, or inner
-shards, goes as one array with no bridge. On the organoid store of 112,529,199 bytes, the shard has 82,687,382 bytes,
+`zstd_libzstd_encode`, or with `blosc_replay` for a chunk of blosc and LZ4. It then checks the chunk's CRC-32 and
+size. A store whose array has another codec, or inner shards, goes as one array with no bridge.
+
+A blosc chunk's member also holds its parse (`blosc_parse`): the chunk's header and block starts, and each stream's
+size. Blosc codes each LZ4 stream with LZ4's fast compressor, at an acceleration of 10 less the chunk's level.
+`lz4_block_fast` writes each such stream again from its bytes, and the parse then holds the acceleration alone. A
+stream that it does not write again keeps its sequences in the parse (`lz4_block_parse`), and `lz4_block_replay`
+writes the stream from them.
+
+A zarr v2 store names its arrays by `.zarray` and its groups by `.zgroup`. An OME-NGFF image of version 0.1 or 0.2
+names no axes, and its arrays are then (t, c, z, y, x). On the organoid store of 112,529,199 bytes, the shard has 82,687,382 bytes,
 and all 56 files come back byte for byte.
 
 `entry_shard_filed` reads the shard back, checks each crystal against its seal, and streams the file to the disk. It

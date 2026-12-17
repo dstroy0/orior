@@ -97,7 +97,8 @@ static void arto_usage(void)
                  "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
                  "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
                  "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
-                 "     a zarr store whose chunks are raw or zstd gives a shard too, and -d writes each file back\n"
+                 "     a zarr store whose chunks are raw, zstd, or blosc of lz4 gives a shard too, and -d writes each\n"
+                 "     file back\n"
                  "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
                  "     tiles\n"
                  "     -p with any run gives the milliseconds of each phase of the work after it\n");

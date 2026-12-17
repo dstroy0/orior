@@ -16,6 +16,7 @@ source "$TOP/includes/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/zarr_shard_check" "$HERE/zarr_shard_check.c" \
     "$TOP/includes/formats/zarr/zarr_shard.c" "$TOP/includes/formats/zarr/zarr_chunks.c" \
-    "$TOP"/includes/codecs/zstd/zstd_*.c "$TOP/includes/codecs/zip/zip_crc.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+    "$TOP"/includes/codecs/zstd/zstd_*.c "$TOP/includes/codecs/zip/zip_crc.c" "$TOP/includes/codecs/blosc/blosc.c" \
+    "$TOP/includes/codecs/lz4/lz4.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: zarr_shard_check did not compile"; exit 2; }
 "$OUT/zarr_shard_check" "$OUT/files"

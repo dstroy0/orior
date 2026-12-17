@@ -338,6 +338,25 @@ static int entry_zarr_v2(const EntryJson *json, ZarrLayout *layout)
         }
         layout->chain.codec[0] = codec;
         layout->chain.count = 1u;
+        char inner[16] = "";
+        (void)entry_json_text(json, entry_json_at(json, compressor, "cname"), inner, sizeof(inner));
+        // lz4hc writes the LZ4 block format, as lz4 does, and blosc names both one codec in a chunk's flags
+        const int lz4 = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = inner, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = "lz4", .ci = EMBED_FALSE) ||
+                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = inner, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                   .other = "lz4hc", .ci = EMBED_FALSE);
+        layout->chain.blosc_inner = ((codec == ENGINE_CODEC_BLOSC) && lz4) ? ENGINE_CODEC_LZ4 : ENGINE_CODEC_RAW;
+        // Blosc codes lz4 by LZ4's fast compressor (blosc.c, get_accel). Its acceleration is 10 less the level.
+        // lz4hc has a compressor of its own, and its streams keep their sequences
+        unsigned long long level = 0ULL;
+        const unsigned int level_token = entry_json_at(json, compressor, "clevel");
+        const int leveled = (level_token != 0u) && cfg_json_unsigned(json->text, &json->tokens[level_token], &level);
+        const int fast = (inner[3] == '\0') && lz4 && leveled && (level <= 9ULL);
+        layout->chain.blosc_acceleration = fast ? (unsigned int)(10ULL - level) : 0u;
+        if ((codec == ENGINE_CODEC_ZSTD) && !entry_zarr_zstd_recipe(json, compressor, &layout->chain))
+        {
+            return 0;
+        }
     }
     char order[4] = "C";
     entry_json_text(json, entry_json_at(json, 0u, "order"), order, sizeof(order));
@@ -566,14 +585,16 @@ static int entry_zarr_axes(const char *axes, unsigned int rank, int *channel_axi
 }
 
 // The answer is 1 where the shard's writer codes each chunk of the array again from its image (zarr_shard.c). The
-// array is then zarr v3, in C order, with no checksum and no inner shards. Its codecs are bytes and at most zstd
-// after it. Its c axis, where it has one, gives a chunk one channel. A store with another array goes as one array
-// with no bridge
+// array is then zarr v2 or v3, in C order, with no checksum and no inner shards. Its one codec, where it has one, is
+// zstd, or blosc of LZ4 streams. Its c axis, where it has one, gives a chunk one channel. A store with another array
+// goes as one array with no bridge
 static int entry_zarr_coded(const ZarrLayout *layout, const char *axes, int *channel_axis)
 {
     const ZarrChain *const chain = &layout->chain;
-    int ok = (layout->format == ZARR_FORMAT_V3) && (layout->sharded == 0u) && (chain->crc32c == 0u) &&
-             ((chain->count == 0u) || ((chain->count == 1u) && (chain->codec[0] == ENGINE_CODEC_ZSTD))) &&
+    const int blosc = (chain->codec[0] == ENGINE_CODEC_BLOSC) && (chain->blosc_inner == ENGINE_CODEC_LZ4);
+    int ok = ((layout->format == ZARR_FORMAT_V3) || (layout->format == ZARR_FORMAT_V2)) && (layout->sharded == 0u) &&
+             (chain->crc32c == 0u) &&
+             ((chain->count == 0u) || ((chain->count == 1u) && ((chain->codec[0] == ENGINE_CODEC_ZSTD) || blosc))) &&
              entry_zarr_axes(axes, layout->extent.rank, channel_axis);
     for (unsigned int axis = 0u; ok && (axis < layout->extent.rank); axis += 1u)
     {
@@ -659,9 +680,10 @@ static void entry_zarr_child(void *context, const char *name, int folder)
     walk->relative[length] = '\0';
 }
 
-// The node at the walk's path: an array goes into the store, and a group's folders are each a node in turn. A folder
-// with no zarr.json is no node, and so the walk passes it. A group's folders are few, and an array's folders hold
-// its chunks alone, which the walk never lists
+// The node at the walk's path: an array goes into the store, and a group's folders are each a node in turn. A v3
+// node is a folder with a zarr.json, and a v2 node one with a .zarray or a .zgroup (zarr v2, Hierarchies). A folder
+// that is neither is no node, and so the walk passes it. A group's folders are few, and an array's folders hold its
+// chunks alone, which the walk never lists
 static void entry_zarr_node(EntryZarrWalk *walk)
 {
     char folder[ENTRY_PATH_CAPACITY];
@@ -669,6 +691,16 @@ static void entry_zarr_node(EntryZarrWalk *walk)
     EntryJson json;
     const int placed = (walk->length != 0u) ? entry_joined(folder, sizeof(folder), walk->root, walk->relative)
                                             : entry_joined(folder, sizeof(folder), walk->root, ".");
+    if (placed && entry_joined(path, sizeof(path), folder, ".zarray") && entry_exists(path))
+    {
+        entry_zarr_array(walk);
+        return;
+    }
+    if (placed && entry_joined(path, sizeof(path), folder, ".zgroup") && entry_exists(path))
+    {
+        walk->ok = walk->ok && platform_folder_listed(folder, entry_zarr_child, walk);
+        return;
+    }
     if (!placed || !entry_joined(path, sizeof(path), folder, "zarr.json") || !entry_json_load(path, &json))
     {
         walk->ok = walk->ok && placed;

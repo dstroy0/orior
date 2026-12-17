@@ -696,6 +696,20 @@ int entry_ome(const EntryJson *json, unsigned int attributes, EntryOme *ome)
     const unsigned int named =
         ((axes != 0u) && (json->tokens[axes].type == CFG_JSON_ARRAY)) ? json->tokens[axes].count : 0u;
     ome->rank = (named <= ENGINE_ARRAY_RANK) ? named : 0u;
+    // OME-NGFF 0.1 and 0.2 name no axes: every image array is 5-dimensional, (t, c, z, y, x)
+    char version[8] = "";
+    (void)entry_json_text(json, entry_json_at(json, first, "version"), version, sizeof(version));
+    const int implied =
+        (named == 0u) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = version, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = "0.1", .ci = EMBED_FALSE) ||
+                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = version, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                     .other = "0.2", .ci = EMBED_FALSE));
+    if (implied)
+    {
+        ome->rank = 5u;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ome->axes, .src = "tczyx", .bytes = 5u);
+        return 1;
+    }
     for (unsigned int at = 0u; at < ome->rank; at += 1u)
     {
         const unsigned int axis = entry_json_element(json, axes, at);
