@@ -41,9 +41,11 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_GRAVITY 9u
 #define REDDO2D_OBJECT_GRAVITY_DIRECTION 10u
 #define REDDO2D_OBJECT_FRICTION 11u
-// the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values
-#define REDDO2D_OBJECT_IMAGE_BLEND 12u
-#define REDDO2D_OBJECT_VALUES 13u
+// the width of the box that pushes other instances away, centered on the place of the instance, 0 for none
+#define REDDO2D_OBJECT_PUSHBOX 12u
+// the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
+#define REDDO2D_OBJECT_IMAGE_BLEND 13u
+#define REDDO2D_OBJECT_VALUES 14u
 
 // The variables that the world keeps, then the count of the instances of an object. The alarms go from
 // REDDO2D_VARIABLE_ALARM, and the variables of an object from REDDO2D_VARIABLE_OWN, each by its place

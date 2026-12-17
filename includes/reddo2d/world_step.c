@@ -50,6 +50,51 @@ static void step_alarms(Reddo2dWorld *world, unsigned int count)
     }
 }
 
+// the overlap of two pushboxes in 16.16 that stays, so that two rows at rest against each other do not push each step
+#define STEP_PUSH_REST 2
+
+// The pushbox of the row: its width across, centered on its place, and the top and the bottom of its mask down. A row
+// with no pushbox or no mask has a box of no size
+static PhysicsBox step_pushbox(const Reddo2dWorld *world, unsigned int row)
+{
+    const embed_i32 width = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_PUSHBOX];
+    const PhysicsBox mask = step_box(world, row, world->x[row], world->y[row]);
+    const embed_i32 left = world->x[row] - (width / 2);
+    return (PhysicsBox){.left = left, .top = mask.top, .right = left + width, .bottom = mask.bottom, .body = row};
+}
+
+// Each two rows whose pushboxes overlap move apart across, each by half of the overlap past STEP_PUSH_REST. The row at
+// the left goes left, and of two at one place the first row goes left. Thus a row that walks into another pushes it
+// at half its speed. The walls come after, and they stop a row that a push moves into a wall
+static void step_pushes(Reddo2dWorld *world, unsigned int count)
+{
+    unsigned int boxes = 0u;
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        world->boxes[boxes] = step_pushbox(world, row);
+        const PhysicsBox box = world->boxes[boxes];
+        boxes += (step_alive(world, row) && (box.right > box.left) && (box.bottom > box.top)) ? 1u : 0u;
+    }
+    unsigned int pairs = 0u;
+    (void)EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = world->boxes, .scratch = world->boxes_spare,
+                     .count = boxes, .pairs_out = world->pairs, .room = REDDO2D_PAIRS, .pairs_count_out = &pairs);
+    pairs = (pairs < REDDO2D_PAIRS) ? pairs : REDDO2D_PAIRS;
+    for (unsigned int at = 0u; at < pairs; at += 1u)
+    {
+        const unsigned int one = world->pairs[at].one;
+        const unsigned int other = world->pairs[at].other;
+        const int first = (world->x[one] < world->x[other]) || ((world->x[one] == world->x[other]) && (one < other));
+        const unsigned int left = first ? one : other;
+        const unsigned int right = first ? other : one;
+        const PhysicsBox left_box = step_pushbox(world, left);
+        const PhysicsBox right_box = step_pushbox(world, right);
+        const embed_i32 overlap = left_box.right - right_box.left;
+        const embed_i32 push = (overlap > STEP_PUSH_REST) ? ((overlap - STEP_PUSH_REST) / 2) : 0;
+        world->x[left] -= push;
+        world->x[right] += push;
+    }
+}
+
 // Each solid row moved again from its place before the motion, against the solid tiles of the room. A side that stops
 // takes the speed of its axis to 0
 static void step_walls(Reddo2dWorld *world, unsigned int count)
@@ -260,6 +305,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
                             .count = count};
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
     step_layers(world);
+    step_pushes(world, count);
     step_walls(world, count);
     step_frames(world, count);
     step_collisions(world, world->count);

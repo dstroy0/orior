@@ -9,7 +9,8 @@
 // instance of an object, and a multiply takes the product. A button of one pad runs on that pad alone.
 //
 // Two worlds with the same keys give the same digest at each step, and a world with other keys does not. Last, the
-// solid tiles of a room stop a solid instance and its speed
+// solid tiles of a room stop a solid instance and its speed. A walker pushes a stander through their pushboxes, at half
+// its speed, and an instance with no pushbox walks through them
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo2d/world.h"
 #include "../../ui/cli/cli_check.h"
@@ -19,17 +20,20 @@
 static double s_cell[CHECK_CELL_DOUBLES];
 static double s_cell_walls[CHECK_CELL_DOUBLES];
 static double s_cell_grown[CHECK_CELL_DOUBLES];
+static double s_cell_pushes[CHECK_CELL_DOUBLES];
 static Reddo2dGame s_game;
 static Reddo2dGame s_game_walls;
 static Reddo2dGame s_game_grown;
+static Reddo2dGame s_game_pushes;
 
 // The worlds of the check: the world of the hero, its twin, and another with other keys. Then the world of the walls,
-// and the world of the grown grammar
+// the world of the grown grammar, and the world of the pushes
 static Reddo2dWorld s_world;
 static Reddo2dWorld s_twin;
 static Reddo2dWorld s_other;
 static Reddo2dWorld s_walls;
 static Reddo2dWorld s_grown;
+static Reddo2dWorld s_pushes;
 
 // the game of the hero
 static const char s_text[] = "game check\n"
@@ -75,6 +79,17 @@ static const char s_walls_text[] = "game walls\n"
                                    "atlas a a.atlas\n"
                                    "object box sprite_index a.rock solid true hspeed 3\n"
                                    "instance box 20 20\n";
+
+// The game of the pushes: a walker walks right into a stander, and their pushboxes push. A ghost with no pushbox walks
+// left through both
+static const char s_pushes_text[] = "game pushes\n"
+                                    "atlas a a.atlas\n"
+                                    "object walker sprite_index a.rock pushbox 8 hspeed 2\n"
+                                    "object stander sprite_index a.rock pushbox 8\n"
+                                    "object ghost sprite_index a.rock hspeed -2\n"
+                                    "instance walker 20 20\n"
+                                    "instance stander 40 20\n"
+                                    "instance ghost 60 20\n";
 
 // the sprites of the games, in the order of their names: a hero of 4 frames and a rock of 1, each 8 pixels across
 static const Reddo2dSprite s_sprites[2] = {
@@ -262,6 +277,35 @@ static void walls_checked(void)
               "a solid instance stops at the edge of a solid tile, and its speed across stops");
 }
 
+static void pushes_checked(void)
+{
+    cli_check(read_of(s_pushes_text, &s_game_pushes, s_cell_pushes, sizeof(s_cell_pushes)) == REDDO2D_READ,
+              "the game of the pushes reads");
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_pushes, .game = &s_game_pushes,
+                         .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u,
+                         .room_height = 80u) == REDDO2D_READ,
+              "the world of the pushes begins");
+    const unsigned int walker = row_of(&s_pushes, "walker");
+    const unsigned int stander = row_of(&s_pushes, "stander");
+    const unsigned int ghost = row_of(&s_pushes, "ghost");
+    for (unsigned int step = 0u; step < 19u; step += 1u)
+    {
+        (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_pushes);
+    }
+    const embed_i32 walked = s_pushes.x[walker];
+    const embed_i32 stood = s_pushes.x[stander];
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_pushes);
+    const embed_i32 gap = s_pushes.x[stander] - s_pushes.x[walker];
+    cli_check((s_pushes.x[stander] > REDDO2D_FIXED(40)) && (gap <= REDDO2D_FIXED(8)) && (gap >= (REDDO2D_FIXED(8) - 3)),
+              "a walker pushes a stander, and their pushboxes rest with less than 4/65536 of a pixel over");
+    const embed_i32 walker_moved = s_pushes.x[walker] - walked;
+    const embed_i32 stander_moved = s_pushes.x[stander] - stood;
+    cli_check((walker_moved - stander_moved <= 1) && (stander_moved - walker_moved <= 1) &&
+                  (walker_moved >= (REDDO2D_FIXED(1) - 1)) && (walker_moved <= REDDO2D_FIXED(1)),
+              "in each step of a push, the walker and the stander each move by half the speed of the walker");
+    cli_check(s_pushes.x[ghost] == REDDO2D_FIXED(20), "an instance with no pushbox walks through the pushboxes");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -272,5 +316,6 @@ int program_main(int word_count, char **words)
     digests_checked();
     grown_checked();
     walls_checked();
+    pushes_checked();
     return cli_on_check();
 }

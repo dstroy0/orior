@@ -169,6 +169,13 @@ value of its parent, and of the default where it has no parent.
 | `gravity` | the speed that each step adds | 0 |
 | `gravity_direction` | the turn of the gravity | 270 |
 | `friction` | the speed that each step takes off | 0 |
+| `pushbox` | the width of the box that pushes, in pixels, centered on the place of the instance | 0, no push |
+
+A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
+and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
+overlap, less 2/65536 of a pixel that stays. Thus two instances at rest against each other stay still. The instance at
+the left goes left. Thus an instance that walks into another pushes it at half its speed, as the pushboxes of a
+fighting game push. The pushbox is apart from the mask, and only the masks give collisions.
 
 An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
 or `draw_text`.

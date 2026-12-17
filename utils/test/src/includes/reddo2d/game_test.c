@@ -315,6 +315,7 @@ static void refusals_checked(void)
     cli_check(refused("game g\nspeed 0\n", REDDO2D_RANGE, 2u), "a speed of 0 is a refusal");
     cli_check(refused("game g\nobject a\nobject a\n", REDDO2D_TWICE, 3u), "a name that comes twice is a refusal");
     cli_check(refused("game g\nobject a size 2\n", REDDO2D_UNKNOWN, 2u), "an unknown key is a refusal");
+    cli_check(refused("game g\nobject a pushbox -1\n", REDDO2D_RANGE, 2u), "a pushbox below 0 is a refusal");
     cli_check(refused("game g\nobject a image_xscale 2\n", REDDO2D_RANGE, 2u),
               "a scale other than 1 or -1 is a refusal");
     cli_check(refused("game g\nobject self.a\n", REDDO2D_UNKNOWN, 2u), "a word of the game for an object is a refusal");

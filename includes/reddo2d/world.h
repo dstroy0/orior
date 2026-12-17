@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world.h: the world of a game, the instances of its objects as GameMaker runs them. The world keeps a table for each
-// variable of an instance, at REDDO2D_INSTANCES rows, each number in 16.16. A step runs the systems in one order. The
-// alarms come first, then the keys and the pads, and the step events. Then come the motion, the walls, the frames of
-// the sprites, the collisions, the tiles and the events of the room and the view. Last, the step removes the instances
-// that went, goes to the next room where a rule names one, and moves the view.
+// variable of an instance, at REDDO2D_INSTANCES rows, each number in 16.16.
+//
+// A step runs the systems in one order. The alarms come first, then the keys and the pads, and the step events. Then
+// come the motion, the pushes of the pushboxes and the walls. Then come the frames of the sprites, the collisions, the
+// tiles, and the events of the room and the view. Last, the step removes the instances that went, goes to the next
+// room where a rule names one, and moves the view.
 //
 // A room is a map of the game, in the order of its `map` lines. Its size and its solid tiles are those of the map.
 // Each object of its object layers whose type names an object comes as an instance. A move to another room ends
