@@ -247,9 +247,11 @@ and back. The live limbs draw from the points of the ragdoll, each bone turned f
 ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
 
 Each instance is a body, as a fixture of GameMaker is. Its mass comes from its `density`. Each bone of a ragdoll is a
-rod with the mass of its length at that density, and each end of the bone takes half of the mass. A spring and a link
-share the pull between their two points by their masses. Thus a light hand moves more than the heavy body that it
-hangs from. An instance with no ragdoll has the mass of the area of its mask.
+rod with the mass of its length at that density. Each end of the bone takes half of the mass. An instance with no
+ragdoll has the mass of the area of its mask.
+
+A spring and a link share the pull between their two points by their masses. Thus a light hand moves more than the heavy
+body that it hangs from.
 
 The body also has a moment of inertia about the center of its mass. Each rod adds its own inertia, and the parallel
 axis adds its mass times the square of the way to the center. In each step the inertia comes from the pose. The spin
