@@ -29,8 +29,10 @@
 static GameCompositor s_game;
 
 // the pool at GAME_POOL_BYTES, or at the budget of the setting of the window where that budget is larger
-unsigned long long program_pool_bytes(void)
+unsigned long long program_pool_bytes(int count, char **words)
 {
+    (void)count;
+    (void)words;
     const unsigned long long least = GAME_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
     const unsigned long long budget = cli_pool_budget_bytes();
     return (budget > least) ? budget : least;
