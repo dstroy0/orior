@@ -1125,7 +1125,6 @@ utils/test/ui/cli/src/toolchains/test_toolchains_chosen/test_toolchains_chosen.c
 utils/test/ui/cli/src/toolchains/test_toolchains_find/test_toolchains_find.c	5
 utils/test/ui/cli/src/toolchains/test_toolchains_own/test_toolchains_own.c	5
 utils/test/ui/cli/src/toolchains/test_toolchains_path/test_toolchains_path.c	5
-utils/test/ui/query/src/runs/test_leaves/test_leaves.c	6
 utils/test/ui/query/src/runs/test_retention/test_retention.c	6
 utils/test/ui/query/src/runs/test_retention_part/test_retention_part.c	6
 utils/test/ui/query/src/runs/test_run_folder/test_run_folder.c	8

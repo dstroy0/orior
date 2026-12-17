@@ -2256,6 +2256,8 @@
     "sessions.session-open": "a session is open on {address}",
     "sessions.type-address-host": "type the address of a host",
     "sessions.window-serves-already": "this window serves {served} already",
+    "settle.filed-names-do-not-fit": "the names of the files that the run filed do not fit",
+    "settle.filed-path-does-not-fit": "{name}: the path of a file that the run filed does not fit",
     "settings-layers.theme-per-language": "{file}: {part} sets {key}, but a file type sets only its own theme: theme.dark and theme.light",
     "settings-layers.variable-undefined": "{file}: {key} uses ${{variable}}, which is not defined",
     "settings-parts.file-key-in-part": "{file}: {part} sets {key}, which a file sets only outside a system part",

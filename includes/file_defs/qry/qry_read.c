@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qry_read.c: a .qry's records read where they lie, each checked against its CRC
 #include "qry_read.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../codecs/crc/crc_key.h"
@@ -43,4 +44,22 @@ int qry_record_read(const unsigned char *bytes, unsigned long long size, unsigne
     *record = (const QryRecord *)(bytes + *at);
     *at += whole;
     return 1;
+}
+
+int qry_name_file(const char *name, unsigned int length)
+{
+    return (length != 0u) && (name[0] != '/') && (name[0] != QRY_ADDED) && (name[0] != QRY_HANDED) &&
+           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = '/') != NULL) &&
+           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = ':') == NULL) &&
+           (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = length, .other = "..",
+                       .other_cap = sizeof(".."), .ci = EMBED_FALSE) == NULL);
+}
+
+int qry_record_file(const QryRecord *record, const char **file, unsigned int *length)
+{
+    const char *const name = QRY_RECORD_NAME(record);
+    const int marked = (record->name_length >= 2u) && ((name[0] == QRY_HANDED) || (name[0] == QRY_ADDED));
+    *file = marked ? (name + 1) : name;
+    *length = marked ? (record->name_length - 1u) : record->name_length;
+    return qry_name_file(*file, *length);
 }

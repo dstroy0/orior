@@ -16,10 +16,6 @@ extern void test_a_line_added_to_an_empty_file(void);
 extern void test_a_line_removed_to_an_empty_file(void);
 extern void test_a_record_file_that_grew_is_displayed_by_its_growth(void);
 extern void test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes(void);
-extern void test_a_refused_file_is_restored_as_the_tree_stores_it(void);
-extern void test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it(void);
-extern void test_each_changed_file_is_displayed(void);
-extern void test_an_unchanged_file_is_skipped(void);
 
 
 /*=======Mock Management=====*/
@@ -105,32 +101,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_refused_file_is_restored_as_the_tree_stores_it");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_each_changed_file_is_displayed");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_an_unchanged_file_is_skipped");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_leaves/test_leaves.c");
-  run_test(test_a_diff_names_one_removed_and_one_added_line, "test_a_diff_names_one_removed_and_one_added_line", 186);
-  run_test(test_a_diff_shows_the_removed_and_added_text, "test_a_diff_shows_the_removed_and_added_text", 194);
-  run_test(test_an_unchanged_run_folds_to_three_lines_a_count_and_three_lines, "test_an_unchanged_run_folds_to_three_lines_a_count_and_three_lines", 201);
-  run_test(test_a_diff_of_the_same_lines_marks_nothing, "test_a_diff_of_the_same_lines_marks_nothing", 210);
-  run_test(test_a_line_added_to_an_empty_file, "test_a_line_added_to_an_empty_file", 218);
-  run_test(test_a_line_removed_to_an_empty_file, "test_a_line_removed_to_an_empty_file", 223);
-  run_test(test_a_record_file_that_grew_is_displayed_by_its_growth, "test_a_record_file_that_grew_is_displayed_by_its_growth", 228);
-  run_test(test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes, "test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes", 233);
-  run_test(test_a_refused_file_is_restored_as_the_tree_stores_it, "test_a_refused_file_is_restored_as_the_tree_stores_it", 239);
-  run_test(test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it, "test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it", 245);
-  run_test(test_each_changed_file_is_displayed, "test_each_changed_file_is_displayed", 251);
-  run_test(test_an_unchanged_file_is_skipped, "test_an_unchanged_file_is_skipped", 258);
+  run_test(test_a_diff_names_one_removed_and_one_added_line, "test_a_diff_names_one_removed_and_one_added_line", 69);
+  run_test(test_a_diff_shows_the_removed_and_added_text, "test_a_diff_shows_the_removed_and_added_text", 77);
+  run_test(test_an_unchanged_run_folds_to_three_lines_a_count_and_three_lines, "test_an_unchanged_run_folds_to_three_lines_a_count_and_three_lines", 84);
+  run_test(test_a_diff_of_the_same_lines_marks_nothing, "test_a_diff_of_the_same_lines_marks_nothing", 93);
+  run_test(test_a_line_added_to_an_empty_file, "test_a_line_added_to_an_empty_file", 101);
+  run_test(test_a_line_removed_to_an_empty_file, "test_a_line_removed_to_an_empty_file", 106);
+  run_test(test_a_record_file_that_grew_is_displayed_by_its_growth, "test_a_record_file_that_grew_is_displayed_by_its_growth", 111);
+  run_test(test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes, "test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes", 116);
 
   return UNITY_END();
 }

@@ -274,17 +274,6 @@ static unsigned long long qry_writer_name_hash(const char *name, unsigned int le
     return (hash == 0ULL) ? 1ULL : hash;
 }
 
-// 1 where the `length` bytes at `name` are the path of a file under the top of the tree. That is a path with a `/`
-// that starts with no `/` and no mark of a record (QRY_ADDED, QRY_HANDED), with no `:` and no `..`
-static int qry_writer_file_named(const char *name, unsigned int length)
-{
-    return (length != 0u) && (name[0] != '/') && (name[0] != QRY_ADDED) && (name[0] != QRY_HANDED) &&
-           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = '/') != NULL) &&
-           (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = ':') == NULL) &&
-           (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = length, .other = "..",
-                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL);
-}
-
 // An addition to a file (QRY_ADDED): the hash of the name of the file, and the place of the addition in the schedule.
 // The additions of a run are a sorted order, `s_addition_count` of them, which a binary search reads. Then the room
 // that the sort writes
@@ -407,8 +396,7 @@ static int qry_writer_files_placed(QryShared *shared)
     {
         const QryRecord *const record = qry_writer_scheduled(shared, at);
         const char *const name = QRY_RECORD_NAME(record);
-        if ((record->name_length < 2u) || (name[0] != QRY_ADDED) ||
-            !qry_writer_file_named(name + 1, record->name_length - 1u))
+        if ((record->name_length < 2u) || (name[0] != QRY_ADDED) || !qry_name_file(name + 1, record->name_length - 1u))
         {
             continue;
         }
@@ -431,7 +419,7 @@ static int qry_writer_files_placed(QryShared *shared)
         const int handed = (record->name_length >= 2u) && (name[0] == QRY_HANDED);
         const char *const file = handed ? (name + 1) : name;
         const unsigned int length = handed ? (record->name_length - 1u) : record->name_length;
-        if (!qry_writer_file_named(file, length))
+        if (!qry_name_file(file, length))
         {
             continue;
         }

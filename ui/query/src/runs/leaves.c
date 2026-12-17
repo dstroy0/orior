@@ -1,11 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// leaves.c: what a run leaves, compared with what the tree has, shown and confirmed before the writer writes it in
-// place. A text file shows as a line diff, and a record file as its byte counts. The reader answers `y`, `n`, `all` or
-// `none` at the terminal, or `--leave` gives the answer where no one is there.
-//
-// The call passes a refused file back as the tree has it, with the writer's `file` word. Thus the one writer still
-// writes every current file, and the tree's copy comes out the same. Nothing here touches the disk.
+// leaves.c: what a run leaves, compared with what the tree has and shown before the writer writes it in place. A text
+// file shows as a line diff, and a record file as its byte counts. The reader answers `y`, `n`, `all` or `none` at the
+// terminal. Where no one is there, `--leave` gives the answer. settle.c takes each answer and passes a refused file
+// back to the writer. Nothing here touches the disk.
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
@@ -29,10 +27,6 @@ typedef struct
     const char **change_line;
     unsigned int *change_length;
 } QueryDiff;
-// the max bytes of a file that the call shows, and the max that a byte of a file shows as. An empty line is 1 byte, and
-// its lead and its break 2. A fold of the lines beside it is its own line
-#define QUERY_DISPLAYED_MAX (8ULL << 20u)
-#define QUERY_DISPLAYED_WIDER 16ULL
 
 static QueryAnswer query_terminal_prompt(const CliEachPathCfg *args)
 {
@@ -114,13 +108,6 @@ typedef struct
     unsigned int count_u32;
     VerbaLinea *displayed;
     unsigned int changes;
-    const QueryRun *run_read;
-    unsigned int at;
-    QueryContext *context;
-    QueryLeave leave;
-    QueryAnswer answer;
-    const QueryPrompter *prompter;
-    VerbaLinea *err_msg;
 } LeavesCtx;
 // the lines of `size` bytes at `bytes` cut at their ends into `line` and `length`, or counted where `line` is NULL:
 // their count
@@ -432,139 +419,4 @@ void query_leaf_show(const QueryPathTreeCtx *args)
     mmgr_line_put(args->displayed, " bytes in the tree, ");
     mmgr_line_decimal(args->displayed, args->stored_size, 0u);
     mmgr_line_put(args->displayed, " as the run leaves it");
-}
-
-// the path at `at` among those `run_read` read and then those it may leave
-EMBED_INLINE const char *query_run_path(const LeavesCtx *args)
-{
-    const unsigned int reads = args->run_read->read.count;
-    return (args->at < reads) ? args->run_read->read.path[args->at] : args->run_read->left.path[args->at - reads];
-}
-
-// whether the path at `at` among `run_read`'s comes up before it too
-EMBED_INLINE int query_named_before(const LeavesCtx *args)
-{
-    const char *const path = query_run_path(args);
-    for (unsigned int before = 0u; before < args->at; before += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(query_run_path, LeavesCtx, .run_read = args->run_read, .at = before),
-                .other = path,
-                .cap = CLI_POOL_BYTES}))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// the file `what` as the run leaves it, the `after_size` bytes at `after`. The call shows it against the `before_size`
-// bytes at `before` that the tree has, NULL where it has none, and prints it to `context`. The text on show is in a
-// cell of the max that it writes to, up to the max shown. A line that fills it holds what fit, and its 0
-EMBED_INLINE void query_leaf_printed(const LeavesCtx *args)
-{
-    const unsigned long long required =
-        ((args->before_size + args->after_size) * QUERY_DISPLAYED_WIDER) + QUERY_PATH_MAX_LEN + 256ULL;
-    const unsigned long long capacity = (required < QUERY_DISPLAYED_MAX) ? required : QUERY_DISPLAYED_MAX;
-    char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_query_owner);
-    VerbaLinea displayed = mmgr_line_over(text, capacity);
-    EMBED_CALL(query_path_tree_internal.leaf_show, QueryPathTreeCtx, .path = args->what,
-               .tree = (args->before != NULL) ? args->before : (const unsigned char *)"",
-               .tree_size = args->before_size, .stored = args->after, .stored_size = args->after_size,
-               .displayed = &displayed);
-    if (text != NULL)
-    {
-        EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = text);
-    }
-    g_platform_guard->buf_release(text, g_query_owner);
-}
-
-// the answer for the file `what`: yes where the run leaves every file, no where it leaves none, else the `prompter`'s
-EMBED_INLINE QueryAnswer query_leave_answer(const LeavesCtx *args)
-{
-    if (args->leave == QUERY_LEAVE_ALL)
-    {
-        return QUERY_ANSWER_YES;
-    }
-    if (args->leave == QUERY_LEAVE_NONE)
-    {
-        return QUERY_ANSWER_NO;
-    }
-    return EMBED_CALL(args->prompter->prompt, CliEachPathCfg, .context = args->prompter->context, .path = args->what);
-}
-
-// the answer that every later file gets after `answer`, with `leave` before it: all after all, none after none
-EMBED_INLINE QueryLeave query_leave_after(const LeavesCtx *args)
-{
-    if (args->answer == QUERY_ANSWER_ALL)
-    {
-        return QUERY_LEAVE_ALL;
-    }
-    return (args->answer == QUERY_ANSWER_NONE) ? QUERY_LEAVE_NONE : args->leave;
-}
-
-// the file `what` passed back to the writer of `run_read` as the tree has it: the `before_size` bytes at `before`, NULL
-// where it has none. The call tells `context`. 1, or 0 with why
-EMBED_INLINE int query_leaf_refused(const LeavesCtx *args)
-{
-    if (!EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx,
-                    .writer = &args->run_read->writer, .path = args->what,
-                    .bytes = (args->before != NULL) ? args->before : (const unsigned char *)"",
-                    .size = args->before_size, .err_msg = args->err_msg))
-    {
-        return 0;
-    }
-    char left_text[QUERY_PATH_MAX_LEN + 64u];
-    VerbaLinea left_line = {left_text, sizeof(left_text), 0ULL};
-    mmgr_line_put(&left_line, "  ");
-    mmgr_line_put(&left_line, args->what);
-    mmgr_line_put(&left_line, " is left as the tree has it");
-    if (mmgr_line_finish(&left_line) != 0ULL)
-    {
-        EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = left_text);
-    }
-    return 1;
-}
-
-int query_leaves_settle(const QueryContextErrMsgCtx *args)
-{
-    QueryLeave existing = args->leave;
-    const unsigned int count = args->run_read->read.count + args->run_read->left.count;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const char *const path = EMBED_CALL(query_run_path, LeavesCtx, .run_read = args->run_read, .at = at);
-        const unsigned char *stored = NULL;
-        unsigned long long stored_size = 0ULL;
-        // each path once, in the order first named
-        if (EMBED_CALL(query_named_before, LeavesCtx, .run_read = args->run_read, .at = at) ||
-            !EMBED_CALL(query_count_name_internal.writer_current, QueryCountNameCtx, .writer = &args->run_read->writer,
-                        .path = path, .bytes_u8s = &stored, .size_pointer = &stored_size))
-        {
-            continue;
-        }
-        unsigned long long tree_size = 0ULL;
-        const unsigned char *tree = qry_member_file_mapped(path, &tree_size);
-        const int same = (tree_size == stored_size) &&
-                         ((tree_size == 0ULL) ||
-                          (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (size_t)stored_size}) == 0));
-        int refused = 0;
-        if (!same)
-        {
-            EMBED_CALL(query_leaf_printed, LeavesCtx, .what = path, .before = tree, .before_size = tree_size,
-                       .after = stored, .after_size = stored_size, .context = args->context);
-            const QueryAnswer answer =
-                EMBED_CALL(query_leave_answer, LeavesCtx, .leave = existing, .prompter = &args->prompter, .what = path);
-            existing = EMBED_CALL(query_leave_after, LeavesCtx, .leave = existing, .answer = answer);
-            refused = (answer == QUERY_ANSWER_NO) || (answer == QUERY_ANSWER_NONE);
-        }
-        if (refused &&
-            !EMBED_CALL(query_leaf_refused, LeavesCtx, .run_read = args->run_read, .what = path, .before = tree,
-                        .before_size = tree_size, .context = args->context, .err_msg = args->err_msg))
-        {
-            qry_member_file_unmapped(tree, tree_size);
-            return 0;
-        }
-        qry_member_file_unmapped(tree, tree_size);
-    }
-    return 1;
 }
