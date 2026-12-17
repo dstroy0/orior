@@ -6,8 +6,9 @@
 // `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source, a
 // file or a folder that is one store, such as a zarr.
 // `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
-// `arto -l <in.kcr>...` reads each crystal's head. A FITS source of two or more images goes into a shard, <out.ksh>, a
-// crystal for each image and the construction set they share.
+// `arto -l <in.kcr>...` reads each crystal's head. The flag -p with any run gives the time of each phase after it.
+// A FITS source of two or more images goes into a shard, <out.ksh>, a crystal for each image and the construction set
+// they share.
 //
 // The flag -M is the memory arto works in. The platform places a pool of that many bytes, and the pool refuses a take
 // past it. A FITS image whose crystal does not fit it goes into a shard as a grid of square tiles. A tile that is not
@@ -38,6 +39,8 @@ typedef struct
 {
     unsigned int mode;
     int force;
+    // 1 where -p asks for the time of each phase after the run
+    int phases;
     const char *out;
     const char *member;
     const char *axes;
@@ -50,22 +53,13 @@ typedef struct
 
 static unsigned long long arto_length(const char *text)
 {
-    unsigned long long length = 0ULL;
-    while (text[length] != '\0')
-    {
-        length += 1ULL;
-    }
-    return length;
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
 }
 
 static int arto_same(const char *left, const char *right)
 {
-    unsigned long long at = 0ULL;
-    while ((left[at] != '\0') && (left[at] == right[at]))
-    {
-        at += 1ULL;
-    }
-    return left[at] == right[at];
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = right,
+                      .ci = EMBED_FALSE) != 0;
 }
 
 static void arto_say(int errors, VerbaLinea *line)
@@ -91,7 +85,8 @@ static void arto_usage(void)
                  "     arto -l <in.kcr>...\n"
                  "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
                  "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
-                 "     tiles\n");
+                 "     tiles\n"
+                 "     -p with any run gives the milliseconds of each phase of the work after it\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -154,6 +149,10 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         else if (arto_same(word, "-f"))
         {
             args->force = 1;
+        }
+        else if (arto_same(word, "-p"))
+        {
+            args->phases = 1;
         }
         else if (arto_same(word, "-o"))
         {
@@ -526,6 +525,31 @@ static int arto_list(const char *crystal)
     return 1;
 }
 
+// The milliseconds of each phase of the run on the error stream, one line each. Then the time that no phase holds,
+// and the whole run, `total` nanoseconds
+static void arto_phases_said(unsigned long long total)
+{
+    char text[ARTO_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    unsigned long long phased = 0ULL;
+    for (unsigned int phase = 0u; phase < (unsigned int)ENTRY_PHASE_COUNT; phase += 1u)
+    {
+        const unsigned long long nanoseconds = entry_phase_nanoseconds((EntryPhase)phase);
+        phased += nanoseconds;
+        mmgr_line_put(&line, "arto: phase ");
+        mmgr_line_put(&line, entry_phase_name((EntryPhase)phase));
+        mmgr_line_put(&line, " ");
+        mmgr_line_decimal(&line, nanoseconds / 1000000ULL, 1u);
+        mmgr_line_put(&line, " ms\n");
+    }
+    mmgr_line_put(&line, "arto: phase other ");
+    mmgr_line_decimal(&line, ((total > phased) ? (total - phased) : 0ULL) / 1000000ULL, 1u);
+    mmgr_line_put(&line, " ms\narto: phase total ");
+    mmgr_line_decimal(&line, total / 1000000ULL, 1u);
+    mmgr_line_put(&line, " ms\n");
+    arto_say(1, &line);
+}
+
 int program_main(int argc, char **argv)
 {
     ArtoArgs args;
@@ -534,21 +558,29 @@ int program_main(int argc, char **argv)
         arto_usage();
         return 2;
     }
+    const unsigned long long begun = platform_clock_ns();
     // the budget of the run, and the pool of the device at it where the program reaches one
     args.memory = entry_memory_budget(args.memory);
+    int failed = 0;
     if (args.mode == ARTO_COMPRESS)
     {
-        return arto_compress(&args) ? 0 : 1;
+        failed = arto_compress(&args) ? 0 : 1;
     }
-    if (args.mode == ARTO_DECOMPRESS)
+    else if (args.mode == ARTO_DECOMPRESS)
     {
-        return arto_decompress(&args) ? 0 : 1;
+        failed = arto_decompress(&args) ? 0 : 1;
     }
-    int failed = 0;
-    for (int at = args.first_path; at < argc; at += 1)
+    else
     {
-        const int ok = (args.mode == ARTO_TEST) ? arto_test(argv[at]) : arto_list(argv[at]);
-        failed |= (ok == 0) ? 1 : 0;
+        for (int at = args.first_path; at < argc; at += 1)
+        {
+            const int ok = (args.mode == ARTO_TEST) ? arto_test(argv[at]) : arto_list(argv[at]);
+            failed |= (ok == 0) ? 1 : 0;
+        }
+    }
+    if (args.phases != 0)
+    {
+        arto_phases_said(platform_clock_ns() - begun);
     }
     return failed;
 }

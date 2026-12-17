@@ -198,6 +198,30 @@ extern "C"
     // holds. A program with no part of the device gives `memory` back
     unsigned long long entry_memory_budget(unsigned long long memory);
 
+    // The phases of the work on a crystal, each timed apart. No phase holds another. The phases are the side pass of a
+    // grid, the read of the source, the lift, the code and the seal. Then the decode, the lower and the write back
+    typedef enum
+    {
+        ENTRY_PHASE_SIDE = 0,
+        ENTRY_PHASE_READ,
+        ENTRY_PHASE_LIFT,
+        ENTRY_PHASE_CODE,
+        ENTRY_PHASE_SEAL,
+        ENTRY_PHASE_DECODE,
+        ENTRY_PHASE_LOWER,
+        ENTRY_PHASE_WRITE_BACK,
+        ENTRY_PHASE_COUNT
+    } EntryPhase;
+
+    // The nanoseconds from `begun` (platform_clock_ns) to now added to the phase. Workers can add at the same time
+    void entry_phase_timed(EntryPhase phase, unsigned long long begun);
+
+    // the nanoseconds of the phase since the program started
+    unsigned long long entry_phase_nanoseconds(EntryPhase phase);
+
+    // the name of the phase, a text of the program
+    const char *entry_phase_name(EntryPhase phase);
+
     // Joins the reader of each span that an archive reads ahead, and gives back the spans' bytes
     void entry_spans_released(void);
 

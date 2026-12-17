@@ -30,10 +30,12 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned short *host_lanes = NULL;
     char construction[ENTRY_PATH_CAPACITY];
+    const unsigned long long read_begun = platform_clock_ns();
     int ok = ENGINE_CHECK(engine_source_read(&source, extent, &host_lanes) == 0L, ingest->source, error,
                           ENGINE_ERROR_REQUEST) &&
              ENGINE_CHECK(krep_construction_path(construction, sizeof(construction), ingest->crystal) != 0,
                           ingest->crystal, error, ENGINE_ERROR_REQUEST);
+    entry_phase_timed(ENTRY_PHASE_READ, read_begun);
     side.lane_offset = lane_offset;
     source.side = NULL;
     record->source_read = ok ? 1ULL : 0ULL;
@@ -107,6 +109,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     ok = ok && ENGINE_CHECK(pixels_differ == 0ULL, &pixels_differ, error, ENGINE_ERROR_LOGIC);
     // Where the parent's format has a bridge, the ingest writes the parent again from the crystal read back. Each
     // member's bytes and CRC-32 must be the source's. A crystal stays only where its parent comes back byte for byte
+    const unsigned long long back_begun = platform_clock_ns();
     if (ok && entry_parent_bridged(&written.parent, &side))
     {
         const unsigned long long element_bytes = KREP_PARENT_ELEMENT_BYTES(written.parent.element);
@@ -119,6 +122,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
         record->parent_members = ok ? side.leaves : 0ULL;
         platform_cell_released(elements, platform_place_g_program_owner);
     }
+    entry_phase_timed(ENTRY_PHASE_WRITE_BACK, back_begun);
     // the rebuilt lanes go back first: they lie above the source lanes on the temporary tier, and a release at
     // the top trims the tier
     platform_cell_released(rebuilt, platform_place_g_program_owner);
@@ -661,7 +665,9 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
     int ok = ENGINE_CHECK(elements != NULL, &elements, error, ENGINE_ERROR_RESOURCE) &&
              entry_parent_elements(rebuilt, written, elements, element_bytes, error);
     platform_cell_released(rebuilt, platform_place_g_program_owner);
+    const unsigned long long back_begun = platform_clock_ns();
     ok = ok && entry_writer_put(writer, tile, elements, element_bytes, error);
+    entry_phase_timed(ENTRY_PHASE_WRITE_BACK, back_begun);
     platform_cell_released(elements, platform_place_g_program_owner);
     return ok;
 }
@@ -693,10 +699,12 @@ static int entry_shard_crystal(const EntryCrystalIngest *ingest, unsigned long l
     EngineStream written;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &written, .bytes = sizeof(written), .val = 0);
     unsigned short *host_lanes = NULL;
+    const unsigned long long read_begun = platform_clock_ns();
     int ok = ENGINE_CHECK(formed, member, error, ENGINE_ERROR_LOGIC) &&
              ENGINE_CHECK(engine_source_read(&source, written.extent, &host_lanes) == 0L, ingest->source, error,
                           ENGINE_ERROR_REQUEST) &&
              ENGINE_CHECK(parent.format == KREP_PARENT_FITS, &parent, error, ENGINE_ERROR_REQUEST);
+    entry_phase_timed(ENTRY_PHASE_READ, read_begun);
     if (!ok)
     {
         platform_cell_released(host_lanes, platform_place_g_program_owner);
@@ -760,9 +768,11 @@ static int entry_shard_tile(const EntryCrystalIngest *ingest, const EngineSideBy
         (host_lanes != NULL) ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
                                                                     PLATFORM_TIER_TEMPORARY)
                              : NULL;
+    const unsigned long long read_begun = platform_clock_ns();
     ok = ok && ENGINE_CHECK((host_lanes != NULL) && (elements != NULL), &elements, error, ENGINE_ERROR_RESOURCE) &&
          entry_writer_tile_read(writer, ingest->source, elements, error) &&
          entry_parent_lanes(elements, bytes, &written, host_lanes, error);
+    entry_phase_timed(ENTRY_PHASE_READ, read_begun);
     platform_cell_released(elements, platform_place_g_program_owner);
     if (!ok)
     {
@@ -826,10 +836,12 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
     int tiled = 0;
+    const unsigned long long side_begun = platform_clock_ns();
     int ok = (parent == KREP_PARENT_TIFF)
                  ? (entry_tiff_grid(ingest->source, ingest->lanes_most, &side, &tiled, error) &&
                     ENGINE_CHECK(tiled != 0, ingest->source, error, ENGINE_ERROR_REQUEST))
                  : entry_fits_shard_side(ingest, &places, &images_count, &side);
+    entry_phase_timed(ENTRY_PHASE_SIDE, side_begun);
     images_count = (parent == KREP_PARENT_TIFF) ? 1ULL : images_count;
     record->source_read = ok ? 1ULL : 0ULL;
     // the side's pass found the constant tiles, and so the crystals are each image's one and each other tile's
@@ -877,7 +889,9 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         }
     }
     ok = ok && ENGINE_CHECK(crystal == count, &crystal, error, ENGINE_ERROR_LOGIC);
+    const unsigned long long ended_begun = platform_clock_ns();
     const long long whole = entry_writer_ended(&writer, ok, error);
+    entry_phase_timed(ENTRY_PHASE_WRITE_BACK, ended_begun);
     ok = ok && ENGINE_CHECK((whole >= 0LL) && ((unsigned long long)whole == side.member_bytes[0]), &writer, error,
                             ENGINE_ERROR_LOGIC);
     record->parent_members = ok ? 1ULL : 0ULL;

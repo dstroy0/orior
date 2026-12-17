@@ -137,6 +137,37 @@ static long long entry_raw_decode(const EngineBytesRequest *request)
 
 static EngineIngestTools s_ingest_tools;
 
+// the nanoseconds of each phase since the program started, one word a phase
+static embed_atomic_u64 s_phase_nanoseconds[ENTRY_PHASE_COUNT];
+
+// the name of each phase, in the order of EntryPhase
+static const char *const s_phase_names[ENTRY_PHASE_COUNT] = {"side",   "read",  "lift",  "code",
+                                                             "seal",   "decode", "lower", "write back"};
+
+void entry_phase_timed(EntryPhase phase, unsigned long long begun)
+{
+    if ((unsigned int)phase < (unsigned int)ENTRY_PHASE_COUNT)
+    {
+        const EmbedAtomicU64FetchAddCfg add = {&s_phase_nanoseconds[phase], platform_clock_ns() - begun};
+        (void)embed_atomic_u64_fetch_add(&add);
+    }
+}
+
+unsigned long long entry_phase_nanoseconds(EntryPhase phase)
+{
+    if ((unsigned int)phase >= (unsigned int)ENTRY_PHASE_COUNT)
+    {
+        return 0ULL;
+    }
+    const EmbedAtomicU64LoadCfg load = {&s_phase_nanoseconds[phase]};
+    return embed_atomic_u64_load(&load);
+}
+
+const char *entry_phase_name(EntryPhase phase)
+{
+    return ((unsigned int)phase < (unsigned int)ENTRY_PHASE_COUNT) ? s_phase_names[phase] : "";
+}
+
 // the workers a run of items takes: the whole processors tessera_run passed on ($TESSERA_RUN_PROCESSORS), 1 where it
 // names none, and never more than the items
 static unsigned long long entry_each_workers(unsigned long long items)
