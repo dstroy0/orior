@@ -434,6 +434,60 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     return 1;
 }
 
+int platform_file_read_uncached(const char *path, unsigned long long from, void *out, unsigned long long count,
+                                unsigned long long *got)
+{
+    *got = 0ULL;
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, NULL)
+                            : INVALID_HANDLE_VALUE;
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return 0;
+    }
+    // The steps start on the sector at or before `from`, and each step reads a whole count of sectors into the pages
+    const unsigned long long last = from + count;
+    const unsigned long long start = from & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long span = ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long block =
+        (span < PLATFORM_UNCACHED_BLOCK) ? ((span != 0ULL) ? span : PLATFORM_UNCACHED_ALIGN) : PLATFORM_UNCACHED_BLOCK;
+    // Explicit cast reads the pages and the destination as their bytes
+    unsigned char *const pages = (unsigned char *)platform_pages_mapped(block);
+    unsigned char *const into = (unsigned char *)out;
+    int read_state = (pages != NULL);
+    int ended = 0;
+    for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
+    {
+        OVERLAPPED place;
+        memor.set(&(MemoriaCfg){.dst = &place, .val = 0, .bytes = sizeof(place)});
+        // the offset's low and high words, each what a DWORD stores
+        place.Offset = (DWORD)(at & 0xffffffffULL);
+        place.OffsetHigh = (DWORD)(at >> 32u);
+        DWORD read = 0u;
+        // Explicit cast narrows the block, PLATFORM_UNCACHED_BLOCK at max, to the DWORD that the call takes
+        const BOOL done = ReadFile(file, pages, (DWORD)block, &read, &place);
+        // a read past the file's end is the file's end
+        read_state = done || (GetLastError() == ERROR_HANDLE_EOF);
+        ended = (read < block);
+        const unsigned long long first = (at > from) ? at : from;
+        const unsigned long long end = ((at + read) < last) ? (at + read) : last;
+        if (read_state && (end > first))
+        {
+            // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
+            memor.cpy(&(MemoriaCfg){.dst = into + (first - from), .src = pages + (first - at), .bytes = (size_t)(end - first)});
+            *got += end - first;
+        }
+    }
+    if (pages != NULL)
+    {
+        platform_pages_released(pages, block);
+    }
+    (void)CloseHandle(file);
+    return read_state;
+}
+
 // `count` bytes of `data` written to the file at the UTF-8 `path`. Where `fresh` is 1, the call makes the file new in
 // place of any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every
 // byte went

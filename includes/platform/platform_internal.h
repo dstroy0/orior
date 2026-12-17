@@ -22,6 +22,11 @@ void platform_pages_released(void *at, unsigned long long bytes);
 // and 16384 bytes on a Raspberry Pi 5
 unsigned long long platform_page_bytes(void);
 
+// The most bytes that one step of platform_file_read_uncached reads, and the bound of the pages that it maps. A read
+// past the system's cache starts and ends on a sector. A count of 4096 bytes is a whole count of sectors on each disk
+#define PLATFORM_UNCACHED_BLOCK (64ULL << 20u)
+#define PLATFORM_UNCACHED_ALIGN 4096ULL
+
 // `bytes` of addresses reserved, with no page of them readable or writable until a commit, or NULL where the system
 // gives none
 void *platform_pages_reserved(unsigned long long bytes);

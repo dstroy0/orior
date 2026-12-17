@@ -311,6 +311,12 @@ int platform_file_read(const char *path, void *out, unsigned long long capacity,
 int platform_file_read_at(const char *path, unsigned long long from, void *out, unsigned long long count,
                           unsigned long long *got);
 
+// `count` bytes of the file at `path` from its byte `from` read into `out`, their count into `got`. The read goes past
+// the system's cache of files. Thus a large read does not push other files out of the cache. A read past the file's
+// end gives fewer. 1, or 0 where the system cannot open the file or a read fails
+int platform_file_read_uncached(const char *path, unsigned long long from, void *out, unsigned long long count,
+                                unsigned long long *got);
+
 // `count` bytes of `data` written to the file at `path`, which the call makes or replaces: 1 where every byte went
 int platform_file_written(const char *path, const void *data, unsigned long long count);
 

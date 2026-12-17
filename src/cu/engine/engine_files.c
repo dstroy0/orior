@@ -88,20 +88,24 @@ int engine_program_directory(char *out, size_t capacity)
         return 0;
     }
 #ifdef _WIN32
-    // the capacity is a buffer size the caller allocates, which a DWORD counts on every Windows target
-    const DWORD written = GetModuleFileNameA(NULL, out, (DWORD)capacity);
-    const size_t length = (size_t)written;
+    // the platform reads the program's path as UTF-16 and gives it as UTF-8, or gives 0 where it does not fit
+    const size_t length = platform_module_path(out, capacity);
 #else
     const kernel_ssize written = kernel_readlink("/proc/self/exe", out, capacity - 1u);
     // a failed read is -1, which the record takes as no length at all
     const size_t length = (written > 0) ? (size_t)written : 0u;
 #endif
-    size_t directory_length = (length < capacity) ? length : 0u;
-    out[directory_length] = '\0';
-    while ((directory_length != 0u) && (out[directory_length - 1u] != '/') && (out[directory_length - 1u] != '\\'))
-    {
-        directory_length -= 1u;
-    }
+    const size_t whole = (length < capacity) ? length : 0u;
+    out[whole] = '\0';
+    // the folder ends before the last separator of either kind
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = whole, .byte = (uint8_t)'/');
+    const char *const backslash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = out, .cap = whole, .byte = (uint8_t)'\\');
+    // Explicit cast widens each place, which is in `out` and not before it, to a count
+    const size_t slash_end = (slash != NULL) ? ((size_t)(slash - out) + 1u) : 0u;
+    const size_t backslash_end = (backslash != NULL) ? ((size_t)(backslash - out) + 1u) : 0u;
+    const size_t directory_length = (slash_end > backslash_end) ? slash_end : backslash_end;
     if (directory_length == 0u)
     {
         out[0] = '\0';
@@ -463,10 +467,13 @@ const EngineIngestTools *entry_ingest_tools(void)
     return tools;
 }
 
+// On Windows the platform turns the UTF-8 path into UTF-16 before the system reads it. Thus a name past ASCII reaches
+// the file
 int entry_exists(const char *path)
 {
 #ifdef _WIN32
-    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+    unsigned long long bytes = 0ULL;
+    return platform_folder_is(path) || platform_file_size(path, &bytes);
 #else
     KernelFacts status;
     return kernel_stat(path, &status) == 0;
@@ -476,8 +483,8 @@ int entry_exists(const char *path)
 int entry_is_file(const char *path)
 {
 #ifdef _WIN32
-    const DWORD attributes = GetFileAttributesA(path);
-    return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0u);
+    unsigned long long bytes = 0ULL;
+    return !platform_folder_is(path) && platform_file_size(path, &bytes);
 #else
     KernelFacts status;
     return (kernel_stat(path, &status) == 0) && KERNEL_S_ISREG(status.st_mode);

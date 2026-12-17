@@ -333,6 +333,62 @@ int platform_file_read_at(const char *path, unsigned long long from, void *out, 
     return 1;
 }
 
+int platform_file_read_uncached(const char *path, unsigned long long from, void *out, unsigned long long count,
+                                unsigned long long *got)
+{
+    *got = 0ULL;
+    // A file system with no direct read refuses the flag. The read then goes through the cache, and the advice gives
+    // the file's pages back to the system
+    int file = kernel_open(path, KERNEL_O_RDONLY | KERNEL_O_DIRECT, 0u);
+    if (file < 0)
+    {
+        file = kernel_open(path, KERNEL_O_RDONLY, 0u);
+        if (file >= 0)
+        {
+            (void)kernel_fadvise(file, 0, 0, KERNEL_FADV_DONTNEED);
+        }
+    }
+    if (file < 0)
+    {
+        return 0;
+    }
+    // The steps start on the sector at or before `from`, and each step reads a whole count of sectors into the pages
+    const unsigned long long last = from + count;
+    const unsigned long long start = from & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long span = ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long block =
+        (span < PLATFORM_UNCACHED_BLOCK) ? ((span != 0ULL) ? span : PLATFORM_UNCACHED_ALIGN) : PLATFORM_UNCACHED_BLOCK;
+    // Explicit cast reads the pages and the destination as their bytes
+    unsigned char *const pages = (unsigned char *)platform_pages_mapped(block);
+    unsigned char *const into = (unsigned char *)out;
+    int read_state = (pages != NULL);
+    int ended = 0;
+    for (unsigned long long at = start; read_state && (ended == 0) && (at < last); at += block)
+    {
+        // a read's count and its place are what the system's types represent
+        const kernel_ssize read_now = kernel_pread(file, pages, (size_t)block, (kernel_offset)at);
+        read_state = (read_now >= 0);
+        // a count read is not negative where reading goes on
+        const unsigned long long read = read_state ? (unsigned long long)read_now : 0ULL;
+        ended = (read < block);
+        const unsigned long long first = (at > from) ? at : from;
+        const unsigned long long end = ((at + read) < last) ? (at + read) : last;
+        if (read_state && (end > first))
+        {
+            // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + (first - from), .src = pages + (first - at),
+                       .bytes = (size_t)(end - first));
+            *got += end - first;
+        }
+    }
+    if (pages != NULL)
+    {
+        platform_pages_released(pages, block);
+    }
+    (void)kernel_close(file);
+    return read_state;
+}
+
 // `count` bytes of `data` written to the file at `path`. Where `fresh` is 1, the call makes the file new in place of
 // any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every byte
 // went
