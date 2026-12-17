@@ -1616,15 +1616,40 @@ extern "C" int platform_device_host_pinned(void *host, unsigned long long bytes)
     return platform_device_storage_taken() && (s_driver.host_registered(host, (size_t)bytes, 0u) == 0);
 }
 
+// The copy engines and the kernels can still write the pinned pages. Thus the call waits for every stream of the
+// context before it unpins them. A page that the driver unpins goes back to the system, which can give it to its own
+// heap
 extern "C" int platform_device_host_unpinned(void *host)
 {
-    return platform_device_storage_taken() && (s_driver.host_unregistered(host) == 0);
+    if (!platform_device_storage_taken())
+    {
+        return 0;
+    }
+    // a context with an error holds no work that runs. Thus the call unpins also where the wait gives the error
+    (void)s_driver.context_synchronize();
+    return s_driver.host_unregistered(host) == 0;
+}
+
+// 1 where no stream of the context holds work that still runs. The streams are the stream of the launches, and the
+// stream of the copy engines where the process made it
+static int platform_device_streams_idle(void)
+{
+    const int launches_idle = s_driver.stream_query(NULL) != PLATFORM_DEVICE_STATUS_NOT_READY;
+    const int carries_idle =
+        (s_carry_stream == NULL) || (s_driver.stream_query(s_carry_stream) != PLATFORM_DEVICE_STATUS_NOT_READY);
+    return launches_idle && carries_idle;
 }
 
 // The hook of the close. platform_close runs it before the pool of the host gives its pages back. The staging region
-// lies in that pool, and the device maps it. The call unregisters the region, then releases the primary context. The
-// driver destroys the context with its last reference, and every registration and mapping of the host with it. That
-// holds also where a launch left an error in the context and the unregister fails.
+// lies in that pool, and the device maps it. The stamps and the done words of each launch go into it.
+//
+// The call unregisters the region only where no stream holds work that still runs. A launch past its bound can still
+// run, and the fence after it then writes the region. Where work runs, the region stays registered. The driver then
+// keeps its pages locked, and the system does not give them to another owner.
+//
+// The call then releases the primary context. The driver destroys the context with its last reference. It stops the
+// work, then removes every registration and mapping of the host. That holds also where a launch left an error in the
+// context.
 //
 // Every handle of the driver that the device kept then goes back to 0. A take after the close opens the driver again
 static void platform_device_closed(void)
@@ -1632,7 +1657,7 @@ static void platform_device_closed(void)
     if (s_driver_open != 0)
     {
         (void)s_driver.context_set(s_driver_context);
-        if (s_stage != NULL)
+        if ((s_stage != NULL) && platform_device_streams_idle())
         {
             (void)s_driver.host_unregistered(s_stage);
         }
