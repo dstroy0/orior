@@ -23,6 +23,10 @@
 // the questions at each count of links: each of the two loads with one read and with two reads
 #define KHW_STALE_ASKS 4u
 
+// The last count of links that the pass reaches by steps of 1. The part answers stale at 2 links and fresh at 4. Thus
+// the pass asks each count up to 4, and doubles the count after it
+#define KHW_STALE_STEPS 4u
+
 // the two loads, by the names of their forms in the ruleset
 static const char *const s_stale_load[2] = {"global_load_word", "global_load_constant_word"};
 
@@ -172,11 +176,12 @@ static void khw_stale_written(const char *path, const char *const *rows, unsigne
     ksc_free(&s_file);
 }
 
-// The stale questions put. The counts of links are 0, then 1, and each count after doubles the count before it. The
-// last count is the most that fits in the code of a question of two reads. The pass stops after a count where no
-// question reads a stale word. Each answered question is a row of the .ksc at `path`, its numbers in hex as in every
-// run row: `run answers <stale> stale <load> <links> <reads> <first> <stale 0> <stale 1>`. The result is the count of
-// rows
+// The stale questions put. The counts of links go up by 1 from 0 to KHW_STALE_STEPS. Each count after that doubles the
+// count before it. The last count is the most that fits in the code of a question of two reads. The pass stops after a
+// count where no question reads a stale word.
+//
+// Each answered question is a row of the .ksc at `path`: `run answers <stale> stale <load> <links> <reads> <first>
+// <stale 0> <stale 1>`. Its numbers are in hex, as in every run row. The result is the count of rows
 static unsigned int khw_stale_queried(const char *path, const char *krs_path, const char *schema_path)
 {
     static char s_texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES];
@@ -219,9 +224,10 @@ static unsigned int khw_stale_queried(const char *path, const char *krs_path, co
     const unsigned int after = s_kernel_places - s_probe_place - 1u;
     unsigned int links[KHW_STALE_COUNTS];
     unsigned int counts = 0u;
-    for (unsigned int count = 0u; (counts < KHW_STALE_COUNTS) && ((s_probe_place + khw_stale_composed(count, 1u) + after) <=
-                                                                  (KHW_PLACES + KHW_COST_COPIES));
-         count = (count == 0u) ? 1u : (count * 2u))
+    for (unsigned int count = 0u;
+         (counts < KHW_STALE_COUNTS) &&
+         ((s_probe_place + khw_stale_composed(count, 1u) + after) <= (KHW_PLACES + KHW_COST_COPIES));
+         count = (count < KHW_STALE_STEPS) ? (count + 1u) : (count * 2u))
     {
         links[counts] = count;
         counts += 1u;

@@ -160,3 +160,13 @@ removed ksc query326-20261217T044643 replaced run answers 00000020 stale global_
 removed ksc query326-20261217T044643 replaced run answers 00000020 stale global_load_constant_word 00000400 00000040
 removed ksc query326-20261217T044643 replaced run answers 00000020 stale global_load_word 00000800 00000040
 removed ksc query326-20261217T044643 replaced run answers 00000020 stale global_load_constant_word 00000800 00000040
+who 0964009100000000000017ac72e47c40
+removed ksc query327-20261217T051611 replaced run answers 00000000 stale global_load_word 00000000 00000040 00000000 00000000 00000000
+removed ksc query327-20261217T051611 replaced run answers 00000020 stale global_load_word 00000001 00000040 00000000 00000000 00000020
+removed ksc query327-20261217T051611 replaced run answers 00000020 stale global_load_word 00000020 00000040 00000001 00000020 00000000
+removed ksc query327-20261217T051611 replaced run answers 00000020 stale global_load_constant_word 00000400 00000040 00000001 00000020 00000000
+removed ksc query327-20261217T051611 replaced run answers 00000020 stale global_load_constant_word 00000800 00000040 00000001 00000020 00000000
+removed ksc query328-20261217T052326 replaced run answers 00000000 stale global_load_word 00000000 00000040 00000000 00000000 00000000
+removed ksc query328-20261217T052326 replaced run answers 00000020 stale global_load_constant_word 00000000 00000040 00000000 00000020 00000000
+removed ksc query328-20261217T052326 replaced run answers 00000020 stale global_load_word 00000001 00000040 00000000 00000000 00000020
+removed ksc query328-20261217T052326 replaced run answers 00000020 stale global_load_word 00000400 00000040 00000001 00000020 00000000

@@ -2622,5 +2622,9 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
   - One read, at 0 to 2 links: `LD.E.CONSTANT` reads 32 of 64 stale in both runs. `LD.E` reads 32 of 64 stale, but 0 of 64 at 0 links in the second run. The stale block is block 0 or block 1 from one question to the next.
   - Two reads, both loads: 32 of 64 stale at each count in both runs, but one. `LD.E` at 1024 links reads 0 of 64 in the first run. The stale block is block 0, but `LD.E` at 512 links reads block 1 in the first run.
   - `--leave all` writes 52 rows to `sm_86.ksc`.
-- **Read.** The delay that the other block's store takes to reach a load is more than 2 links and not more than 4. `LD.E` and `LD.E.CONSTANT` show the same bound at these counts. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
-- **Open.** The counts of links double, and the pass asks no count between 2 and 4. The bound of each load inside that span stays open.
+- **Built.** The pass asks each count of links from 0 to 4, then doubles the count (`KHW_STALE_STEPS`). `chain_check.sh` passes.
+- **Measured** live, `learn stale --leave none`, then `--leave all`, with the counts 0 to 4. The part answers 56 questions of 56 in each run, with no fault.
+  - One read, both loads: 32 of 64 stale at 0, 1 and 2 links, and 0 of 64 from 3 links to 2048, in both runs.
+  - Two reads, both loads: 32 of 64 stale at each count in both runs.
+  - `--leave all` writes 56 rows to `sm_86.ksc`.
+- **Read.** The other block's store reaches a load after more than 2 links and not more than 3. `LD.E` and `LD.E.CONSTANT` have the same bound. After a first read, the second read gets the old word at each delay to 2048 links, through either load. Thus a load that reads a line again in the same block gets the copy of the first read.
