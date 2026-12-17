@@ -109,14 +109,12 @@ EMBED_INLINE QueryLeave query_leave_after(const SettleCtx *args)
     return (args->answer == QUERY_ANSWER_NONE) ? QUERY_LEAVE_NONE : args->leave;
 }
 
-// the file `what` passed back to the writer of `run_read` as the tree has it: the `before_size` bytes at `before`, NULL
-// where it has none. The call tells `context`. 1, or 0 with why
+// The file `what` let go by the writer of `run_read`, so that the file is the tree's again. A file that the tree does
+// not have then gets no place. The call tells `context`. 1, or 0 with why
 EMBED_INLINE int query_leaf_refused(const SettleCtx *args)
 {
-    if (!EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx,
-                    .writer = &args->run_read->writer, .path = args->what,
-                    .bytes = (args->before != NULL) ? args->before : (const unsigned char *)"",
-                    .size = args->before_size, .err_msg = args->err_msg))
+    if (!EMBED_CALL(query_path_bytes_size_internal.writer_let_go, QueryPathBytesSizeCtx,
+                    .writer = &args->run_read->writer, .path = args->what, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -134,8 +132,10 @@ EMBED_INLINE int query_leaf_refused(const SettleCtx *args)
 
 // The file `what` of `run_read` settled with the tree. A file that the run holds as the tree has it stays as it is.
 // Else the call shows the file and takes the answer for it. `in_force` holds the answer in force before the file, and
-// the call puts there the answer in force after it. A refused file goes back to the writer as the tree has it. 1, or 0
-// with why in `err_msg`
+// the call puts there the answer in force after it. 1, or 0 with why in `err_msg`.
+//
+// A refused file goes back to the tree's file. A file that the tree does not have is never the same as one that the run
+// leaves
 EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
 {
     const unsigned char *stored = NULL;
@@ -147,7 +147,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
     }
     unsigned long long tree_size = 0ULL;
     const unsigned char *const tree = qry_member_file_mapped(args->what, &tree_size);
-    const int same = (tree_size == stored_size) &&
+    const int same = (tree != NULL) && (tree_size == stored_size) &&
                      ((tree_size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (size_t)stored_size}) == 0));
     int refused = 0;
@@ -161,8 +161,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
         refused = (answer == QUERY_ANSWER_NO) || (answer == QUERY_ANSWER_NONE);
     }
     const int settled = !refused || EMBED_CALL(query_leaf_refused, SettleCtx, .run_read = args->run_read,
-                                               .what = args->what, .before = tree, .before_size = tree_size,
-                                               .context = args->context, .err_msg = args->err_msg);
+                                               .what = args->what, .context = args->context, .err_msg = args->err_msg);
     qry_member_file_unmapped(tree, tree_size);
     return settled;
 }

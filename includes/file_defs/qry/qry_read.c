@@ -49,6 +49,7 @@ int qry_record_read(const unsigned char *bytes, unsigned long long size, unsigne
 int qry_name_file(const char *name, unsigned int length)
 {
     return (length != 0u) && (name[0] != '/') && (name[0] != QRY_ADDED) && (name[0] != QRY_HANDED) &&
+           (name[0] != QRY_LET_GO) &&
            (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = '/') != NULL) &&
            (EMBED_CALL(memor.chr, MemoriaCfg, .src = name, .bytes = length, .val = ':') == NULL) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = name, .cap = length, .other = "..",

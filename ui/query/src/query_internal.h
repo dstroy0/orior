@@ -230,6 +230,9 @@ int query_writer_append(const QueryNameBytesCtx *args);
 int query_writer_latest(const QueryCountNameCtx *args);
 int query_writer_file(const QueryPathBytesSizeCtx *args);
 int query_writer_leave(const QueryPathBytesSizeCtx *args);
+// The file at `path` let go by the run (qry_member_let_go), so that it is the disk's file again. `bytes` and `size` go
+// unread. 1, or 0 with why in `err_msg` (writer.c)
+int query_writer_let_go(const QueryPathBytesSizeCtx *args);
 int query_writer_records_import(const QueryCountNameCtx *args);
 int query_writer_records_import_list(const QueryFromWriterCtx *args);
 int query_writer_read(const QueryCountNameCtx *args);
@@ -690,12 +693,14 @@ typedef struct
     int (*file_write)(const QueryPathBytesSizeCtx *args);
     int (*writer_file)(const QueryPathBytesSizeCtx *args);
     int (*writer_leave)(const QueryPathBytesSizeCtx *args);
+    int (*writer_let_go)(const QueryPathBytesSizeCtx *args);
 } QueryPathBytesSizeNs;
-EMBED_TABLE_LAYOUT(QueryPathBytesSizeNs, file_write, writer_file, writer_leave);
+EMBED_TABLE_LAYOUT(QueryPathBytesSizeNs, file_write, writer_file, writer_leave, writer_let_go);
 EMBED_TABLE_STORAGE QueryPathBytesSizeNs query_path_bytes_size_internal EMBED_UNUSED = {
     .file_write = query_file_write,
     .writer_file = query_writer_file,
     .writer_leave = query_writer_leave,
+    .writer_let_go = query_writer_let_go,
 };
 
 typedef struct

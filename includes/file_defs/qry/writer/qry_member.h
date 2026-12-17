@@ -196,7 +196,8 @@ extern "C"
     int qry_member_file_name(const char *path, char *name, size_t room);
 
     // The blob of the file at `path` as the run stores it, and its bytes. That is the latest whole write of the file,
-    // or the disk's file where the run holds none, then the additions after it (qry_member_added). Where the run holds
+    // or the disk's file where the run holds none, then the additions after it (qry_member_added). A let-go
+    // (qry_member_let_go) ends each record of the file before it. Where the run holds
     // the plain record alone, the blob is where the run holds it. Else the call joins the bytes into a cell that lives
     // as long as the process. Where the run holds nothing of the file, the call first takes the disk's file into the
     // run.
@@ -250,6 +251,12 @@ extern "C"
     // or 0 where the bytes did not go in
     unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size,
                                         unsigned int priority);
+
+    // The end of what the run holds of the file at `path`: a record `-<name>` with an empty blob (QRY_LET_GO). After
+    // it, the file is the disk's file again, and an addition goes after the disk's file. As the run ends, the writer
+    // places no file of that name where no addition follows the let-go. With no run, the file is the disk's already.
+    // The result is the time of the record, or 0 where the path is outside the top or the record did not go in
+    unsigned long long qry_member_let_go(const char *path);
 
     // The `size` bytes at `bytes`, written as the file at `path`. In a run, the call appends them as qry_member_filed
     // does. With no run, the call writes the file whole on the disk where it lies. The result is the time of the write,

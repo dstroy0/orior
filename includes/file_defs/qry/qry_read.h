@@ -22,13 +22,14 @@ extern "C"
     unsigned long long qry_record_crc(const unsigned char *bytes, unsigned long long size);
 
     // 1 where the `length` bytes at `name` are the path of a file under the top of the tree. That is a path with a `/`
-    // that starts with no `/` and no mark of a record (QRY_ADDED, QRY_HANDED), with no `:` and no `..`. The writer
-    // puts each file of such a name in its place as the run ends
+    // that starts with no `/` and no mark of a record (QRY_ADDED, QRY_HANDED, QRY_LET_GO), with no `:` and no `..`. The
+    // writer puts each file of such a name in its place as the run ends
     int qry_name_file(const char *name, unsigned int length);
 
     // The file that `record` writes as the run ends, its name at `*file` and the bytes of that name in `*length`. A
     // record of the file's name writes it whole. A record that marks the name with QRY_HANDED writes it whole from a
-    // stream, and one that marks it with QRY_ADDED adds to it. The result is 1, or 0 where the record writes no file
+    // stream, and one that marks it with QRY_ADDED adds to it. A record that marks it with QRY_LET_GO writes no file.
+    // The result is 1, or 0 where the record writes no file
     int qry_record_file(const QryRecord *record, const char **file, unsigned int *length);
 
 #ifdef __cplusplus

@@ -153,6 +153,10 @@ int program_main(int count, char **words)
     folder_path(words[1], "qry_files_large.bin", large, sizeof(large));
     folder_path(words[1], "qry_files_added.txt", added, sizeof(added));
     folder_path(words[1], "qry_files_replaced.txt", replaced, sizeof(replaced));
+    char gone[1024];
+    char revived[1024];
+    folder_path(words[1], "qry_files_gone.txt", gone, sizeof(gone));
+    folder_path(words[1], "qry_files_revived.txt", revived, sizeof(revived));
     unsigned char *const bytes = large_bytes();
     check_that(bytes != NULL, "the pool holds the bytes of the large file");
     if (placed)
@@ -163,6 +167,10 @@ int program_main(int count, char **words)
         check_that(file_reads(added, "base\none\ntwo\n"), "placed: the file with additions is the disk's, then each");
         check_that(file_reads(replaced, "whole\nafter\n"), "placed: the replaced file is the whole write and after");
         check_that(file_reads(paged, "first\nmiddle\n"), "placed: the file of the named stream is that stream");
+        unsigned long long gone_size = 0ULL;
+        check_that(!platform_file_size(gone, &gone_size), "placed: the writer places no file that the run let go");
+        check_that(file_reads(revived, "disk\nafter\n"),
+                   "placed: a file let go, then added to, is the disk's and after");
         char whole[1400];
         check_that(qry_member_file_stream(added, whole, sizeof(whole)) &&
                        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = whole, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -259,6 +267,20 @@ int program_main(int count, char **words)
                    "whole: a file of whole writes in the records goes whole into a new stream");
         check_that(!qry_member_file_stream(missing, whole, sizeof(whole)),
                    "whole: a file that neither the run nor the disk holds is refused");
+        // A file that the run lets go is the disk's file again. The disk holds no file `gone`, and the run then holds
+        // none. The disk holds the file `revived`, and an addition after the let-go goes after the disk's file
+        (void)platform_file_removed(gone);
+        check_that((qry_member_written(gone, "run\n", 4ULL) != 0ULL) && (qry_member_let_go(gone) != 0ULL),
+                   "gone: a whole write, then the file let go, go into the run");
+        const unsigned char *gone_blob = NULL;
+        unsigned long long gone_size = 0ULL;
+        check_that(!qry_member_file_blob(gone, &gone_blob, &gone_size), "gone: the run holds no file after it lets go");
+        check_that(!qry_member_file_stream(gone, whole, sizeof(whole)), "gone: no stream holds a file let go");
+        check_that(platform_file_written(revived, "disk\n", 5ULL) &&
+                       (qry_member_written(revived, "run\n", 4ULL) != 0ULL) && (qry_member_let_go(revived) != 0ULL) &&
+                       (qry_member_added(revived, "after\n", 6ULL, QRY_ORDINARY) != 0ULL),
+                   "revived: a whole write, the file let go, then an addition, go into the run");
+        check_that(file_reads(revived, "disk\nafter\n"), "revived: the file is the disk's, then the addition");
     }
     platform_cell_released(bytes, platform_place_g_program_owner);
     {

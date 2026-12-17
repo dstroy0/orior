@@ -15,6 +15,10 @@ extern void test_an_unchanged_file_is_skipped(void);
 extern void test_a_filed_file_that_no_step_names_is_displayed(void);
 extern void test_a_filed_file_that_no_step_names_takes_the_answer_in_force(void);
 extern void test_a_filed_file_that_no_step_names_is_restored_where_none_is_left(void);
+extern void test_a_refused_file_goes_to_the_tree_as_the_tree_has_it(void);
+extern void test_a_refused_file_that_the_tree_lacks_is_no_file_of_the_run(void);
+extern void test_a_refused_file_that_the_tree_lacks_does_not_go_to_the_tree(void);
+extern void test_an_empty_file_that_the_tree_lacks_is_refused_and_does_not_go_to_the_tree(void);
 
 
 /*=======Mock Management=====*/
@@ -98,19 +102,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_filed_file_that_no_step_names_is_restored_where_none_is_left");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_file_goes_to_the_tree_as_the_tree_has_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_file_that_the_tree_lacks_is_no_file_of_the_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_file_that_the_tree_lacks_does_not_go_to_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_that_the_tree_lacks_is_refused_and_does_not_go_to_the_tree");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_settle/test_settle.c");
-  run_test(test_a_refused_file_is_restored_as_the_tree_stores_it, "test_a_refused_file_is_restored_as_the_tree_stores_it", 152);
-  run_test(test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it, "test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it", 158);
-  run_test(test_each_changed_file_is_displayed, "test_each_changed_file_is_displayed", 164);
-  run_test(test_an_unchanged_file_is_skipped, "test_an_unchanged_file_is_skipped", 171);
-  run_test(test_a_filed_file_that_no_step_names_is_displayed, "test_a_filed_file_that_no_step_names_is_displayed", 177);
-  run_test(test_a_filed_file_that_no_step_names_takes_the_answer_in_force, "test_a_filed_file_that_no_step_names_takes_the_answer_in_force", 183);
-  run_test(test_a_filed_file_that_no_step_names_is_restored_where_none_is_left, "test_a_filed_file_that_no_step_names_is_restored_where_none_is_left", 189);
+  run_test(test_a_refused_file_is_restored_as_the_tree_stores_it, "test_a_refused_file_is_restored_as_the_tree_stores_it", 187);
+  run_test(test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it, "test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it", 193);
+  run_test(test_each_changed_file_is_displayed, "test_each_changed_file_is_displayed", 199);
+  run_test(test_an_unchanged_file_is_skipped, "test_an_unchanged_file_is_skipped", 206);
+  run_test(test_a_filed_file_that_no_step_names_is_displayed, "test_a_filed_file_that_no_step_names_is_displayed", 212);
+  run_test(test_a_filed_file_that_no_step_names_takes_the_answer_in_force, "test_a_filed_file_that_no_step_names_takes_the_answer_in_force", 218);
+  run_test(test_a_filed_file_that_no_step_names_is_restored_where_none_is_left, "test_a_filed_file_that_no_step_names_is_restored_where_none_is_left", 224);
+  run_test(test_a_refused_file_goes_to_the_tree_as_the_tree_has_it, "test_a_refused_file_goes_to_the_tree_as_the_tree_has_it", 230);
+  run_test(test_a_refused_file_that_the_tree_lacks_is_no_file_of_the_run, "test_a_refused_file_that_the_tree_lacks_is_no_file_of_the_run", 236);
+  run_test(test_a_refused_file_that_the_tree_lacks_does_not_go_to_the_tree, "test_a_refused_file_that_the_tree_lacks_does_not_go_to_the_tree", 242);
+  run_test(test_an_empty_file_that_the_tree_lacks_is_refused_and_does_not_go_to_the_tree, "test_an_empty_file_that_the_tree_lacks_is_refused_and_does_not_go_to_the_tree", 248);
 
   return UNITY_END();
 }

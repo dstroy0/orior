@@ -613,11 +613,13 @@ int qry_member_file_name(const char *path, char *name, size_t room)
     return 1;
 }
 
-// what a record is to a file: of another name, the file whole, the file whole in a stream, or bytes added to it
+// What a record is to a file: of another name, the file whole, the file whole in a stream, or bytes added to it. Else
+// it is the end of what the run holds of the file (QRY_LET_GO)
 #define QRY_MEMBER_OTHER 0u
 #define QRY_MEMBER_WHOLE 1u
 #define QRY_MEMBER_IN_STREAM 2u
 #define QRY_MEMBER_ADDITION 3u
+#define QRY_MEMBER_LET_GO 4u
 
 // the streams that this process handed to the run, a count that names each
 static embed_atomic_u64 s_handed;
@@ -636,8 +638,17 @@ static unsigned int qry_member_file_kind(const QryRecord *record, const char *na
     {
         return QRY_MEMBER_OTHER;
     }
-    return (named[0] == QRY_HANDED) ? QRY_MEMBER_IN_STREAM
-                                    : ((named[0] == QRY_ADDED) ? QRY_MEMBER_ADDITION : QRY_MEMBER_OTHER);
+    switch (named[0])
+    {
+    case QRY_HANDED:
+        return QRY_MEMBER_IN_STREAM;
+    case QRY_ADDED:
+        return QRY_MEMBER_ADDITION;
+    case QRY_LET_GO:
+        return QRY_MEMBER_LET_GO;
+    default:
+        return QRY_MEMBER_OTHER;
+    }
 }
 
 // `mark` and then the `length` bytes at `name`, into `marked`. The result is 1, or 0 where the marked name is longer
@@ -727,9 +738,11 @@ unsigned long long qry_member_handed(const char *name, const void *bytes, unsign
 }
 
 // The latest whole write of a file and the additions after it, joined into a cell of the persistent tier. The `length`
-// bytes at `name` name the file. `whole` is that write, or NULL where the run holds none, and then the disk's file
-// comes first. `whole_at` is the place past it. The blob lives as long as the process runs, and no other owner holds
-// that life. The result is 1, or 0 where the pool or a stream does not give the bytes
+// bytes at `name` name the file. `whole` is that write, or NULL where the run holds none or lets the file go. The
+// disk's file then comes first. `whole_at` is the place past that write or let-go.
+//
+// The blob lives as long as the process runs, and no other owner holds that life. The result is 1, or 0 where the pool
+// or a stream does not give the bytes
 static int qry_member_file_joined(const char *path, const char *name, size_t length, const QryRecord *whole,
                                   unsigned long long whole_at, unsigned long long end, unsigned long long added,
                                   const unsigned char **blob, unsigned long long *size)
@@ -811,25 +824,28 @@ unsigned long long qry_member_added(const char *path, const void *bytes, unsigne
 }
 
 // What the run holds of a file: its latest whole write, the place past it and the bytes added after it. Also whether an
-// addition follows it, and the end of the records that the search read
+// addition follows it, whether a let-go comes in place of that write, and the end of the records that the search read.
+// After a let-go, `whole` is NULL and `whole_at` is the place past the let-go
 typedef struct
 {
     const QryRecord *whole;
     unsigned long long whole_at;
     unsigned long long added;
     int additions;
+    int let_go;
     unsigned long long settled_end;
 } QryMemberLatest;
 
-// The latest whole write of the file that the `length` bytes at `name` name, into `latest`. The call reads the schedule
-// from its end back, and counts the bytes added after that write
+// The latest whole write or let-go of the file that the `length` bytes at `name` name, into `latest`. The call reads
+// the schedule from its end back, and counts the bytes added after that record
 static void qry_member_file_latest(const char *name, size_t length, QryMemberLatest *latest)
 {
     QryShared *const run = qry_member_run();
     (void)qry_member_settled();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = latest, .bytes = sizeof(*latest), .val = 0);
     latest->settled_end = qry_member_scheduled(run);
-    for (unsigned long long at = latest->settled_end; (latest->whole == NULL) && (at != 0ULL); at -= 1ULL)
+    for (unsigned long long at = latest->settled_end; (latest->whole == NULL) && !latest->let_go && (at != 0ULL);
+         at -= 1ULL)
     {
         const QryRecord *const record =
             (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at - 1ULL]);
@@ -837,8 +853,26 @@ static void qry_member_file_latest(const char *name, size_t length, QryMemberLat
         latest->additions = latest->additions || (kind == QRY_MEMBER_ADDITION);
         latest->added += (kind == QRY_MEMBER_ADDITION) ? record->blob_length : 0ULL;
         latest->whole = ((kind == QRY_MEMBER_WHOLE) || (kind == QRY_MEMBER_IN_STREAM)) ? record : NULL;
-        latest->whole_at = (latest->whole != NULL) ? at : 0ULL;
+        latest->let_go = (kind == QRY_MEMBER_LET_GO);
+        latest->whole_at = ((latest->whole != NULL) || latest->let_go) ? at : 0ULL;
     }
+}
+
+unsigned long long qry_member_let_go(const char *path)
+{
+    if (qry_member_run() == NULL)
+    {
+        // with no run, the file is the disk's already
+        return qry_member_clock();
+    }
+    char name[QRY_NAME_MAX_LEN + 1u];
+    char marked[QRY_NAME_MAX_LEN + 1u];
+    return (qry_member_file_name(path, name, sizeof(name)) &&
+            qry_member_marked(QRY_LET_GO, name,
+                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                              marked))
+               ? qry_member_append(marked, "", 0ULL, QRY_ORDINARY)
+               : 0ULL;
 }
 
 int qry_member_file_stream(const char *path, char *whole, size_t room)

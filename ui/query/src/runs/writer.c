@@ -185,6 +185,26 @@ int query_writer_file(const QueryPathBytesSizeCtx *args)
     return 1;
 }
 
+int query_writer_let_go(const QueryPathBytesSizeCtx *args)
+{
+    if (!EMBED_CALL(query_writer_member, WriterCtx, .writer = args->writer, .what = args->path,
+                    .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    if (qry_member_let_go(args->path) == 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "writer.not-written-through-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
+        return 0;
+    }
+    qry_member_settled();
+    return 1;
+}
+
 // The file at `path` filed to the run as the run leaves it. A program of the run that filed the file keeps its record,
 // and the call files nothing. Else the call files the file as the tree holds it
 int query_writer_leave(const QueryPathBytesSizeCtx *args)

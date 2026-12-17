@@ -15,9 +15,11 @@
 
 // The first byte of a name that tells what the record is to the file that the rest of the name names. QRY_ADDED marks
 // bytes added at the end of the file. QRY_HANDED marks the file whole, its bytes in the stream of the .qry that the
-// blob names. A record larger than half a ring goes in that way
+// blob names. A record larger than half a ring goes in that way. QRY_LET_GO marks the end of what the run holds of the
+// file. The file is then the disk's file again, and the blob is empty
 #define QRY_ADDED '+'
 #define QRY_HANDED '@'
+#define QRY_LET_GO '-'
 
 // a record head: the time on the one clock when the writer added it, and the bytes of the blob and the name. Then the
 // priority

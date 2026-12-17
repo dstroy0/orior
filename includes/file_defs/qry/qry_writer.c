@@ -381,10 +381,34 @@ static const unsigned char *qry_writer_stream_mapped(const QryRecord *record, un
     return qry_member_file_mapped(s_stream, size);
 }
 
+// The file whose name is the `length` bytes at `name`, as the disk holds it, then the additions at `hash` from the
+// place `from` on. A file that the disk does not hold is empty. Where no addition follows, the call places nothing, and
+// the disk's file stays as it is. The result is 1, or 0 where the file did not go
+static int qry_writer_disk_placed(QryShared *shared, size_t top, const char *name, unsigned int length,
+                                  unsigned long long hash, unsigned long long from)
+{
+    static char s_disk[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
+    const unsigned int first = qry_writer_additions_from(hash, from);
+    if ((first == s_addition_count) || (s_additions[first].hash != hash))
+    {
+        return 1;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_disk, .src = shared->top, .bytes = top);
+    s_disk[top] = '/';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_disk + top + 1u, .src = name, .bytes = length);
+    s_disk[top + 1u + length] = '\0';
+    unsigned long long size = 0ULL;
+    const unsigned char *const base = qry_member_file_mapped(s_disk, &size);
+    return qry_writer_file_in_place(shared, name, length, base, (base != NULL) ? size : 0ULL, base != NULL, hash, from);
+}
+
 // Each file that the run holds, in its place under the top of the tree. A file is its latest whole write, and the call
 // reads the schedule from its end back to find it. That write is a record of the name, or one that names a stream
 // (QRY_HANDED). The additions after that write follow it (QRY_ADDED). A file with additions alone is the disk's file,
-// and then its additions. The result is 1, or 0 where one did not go
+// and then its additions. The result is 1, or 0 where one did not go.
+//
+// A let-go in place of the latest whole write (QRY_LET_GO) ends what the run holds before it. The file is then the
+// disk's file and the additions after the let-go
 static int qry_writer_files_placed(QryShared *shared)
 {
     const size_t top = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shared->top, .cap = PLATFORM_TEXT_TO_TERMINATOR);
@@ -417,8 +441,9 @@ static int qry_writer_files_placed(QryShared *shared)
         const QryRecord *const record = qry_writer_scheduled(shared, at - 1ULL);
         const char *const name = QRY_RECORD_NAME(record);
         const int handed = (record->name_length >= 2u) && (name[0] == QRY_HANDED);
-        const char *const file = handed ? (name + 1) : name;
-        const unsigned int length = handed ? (record->name_length - 1u) : record->name_length;
+        const int let_go = (record->name_length >= 2u) && (name[0] == QRY_LET_GO);
+        const char *const file = (handed || let_go) ? (name + 1) : name;
+        const unsigned int length = (handed || let_go) ? (record->name_length - 1u) : record->name_length;
         if (!qry_name_file(file, length))
         {
             continue;
@@ -435,6 +460,11 @@ static int qry_writer_files_placed(QryShared *shared)
             continue;
         }
         qry_writer_noted(hash);
+        if (let_go)
+        {
+            whole &= qry_writer_disk_placed(shared, top, file, length, hash, at);
+            continue;
+        }
         unsigned long long size = record->blob_length;
         const unsigned char *const base = handed ? qry_writer_stream_mapped(record, &size) : QRY_RECORD_BLOB(record);
         whole &= (base != NULL) && qry_writer_file_in_place(shared, file, length, base, size, handed, hash, at);
@@ -454,18 +484,7 @@ static int qry_writer_files_placed(QryShared *shared)
         }
         qry_writer_noted(hash);
         const QryRecord *const record = qry_writer_scheduled(shared, s_additions[each].at);
-        const char *const file = QRY_RECORD_NAME(record) + 1;
-        const unsigned int length = record->name_length - 1u;
-        static char s_disk[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_disk, .src = shared->top, .bytes = top);
-        s_disk[top] = '/';
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_disk + top + 1u, .src = file, .bytes = length);
-        s_disk[top + 1u + length] = '\0';
-        // a file that the disk does not hold is empty
-        unsigned long long size = 0ULL;
-        const unsigned char *const base = qry_member_file_mapped(s_disk, &size);
-        whole &= qry_writer_file_in_place(shared, file, length, base, (base != NULL) ? size : 0ULL, base != NULL, hash,
-                                          0ULL);
+        whole &= qry_writer_disk_placed(shared, top, QRY_RECORD_NAME(record) + 1, record->name_length - 1u, hash, 0ULL);
     }
     return whole;
 }
