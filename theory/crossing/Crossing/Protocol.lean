@@ -4,7 +4,8 @@ import Crossing.Span
 /-!
 # The protocol of one crossing
 
-One crossing as the steps of its parties. The host writes the staging region and launches the grid. Then each block
+One grid of the device as the steps of its parties. The grid copies spans of a source on the device, such as the
+temporary cell of a crossing of a movable cell, or fills them. The host launches the grid. Then each block
 of the grid writes its span, fences, and adds 1 to the arrival word with `atomicAdd` of the device arm of
 embedded_types. The block whose add answers `base + blocks - 1` stores the epoch into the done word. The host reads
 the done word until it holds the epoch.
@@ -13,8 +14,8 @@ The steps carry the three hypotheses on the part and its driver. Each one is a g
 futex contract is one step in `EmbeddedTypes.Manifold.Wake`. A hypothesis that no state can meet would make a
 theorem hold for no reason. `Crossing.Witness` thus gives a run that meets all of them and reaches the done word.
 
-- H1, the launch. The grid reads the staging region as the host left it at the launch. The `launch` step takes that
-  snapshot. The host writes the staging region only before the launch.
+- H1, the launch. The grid reads its source as it is at the launch. The `launch` step takes that snapshot. The
+  source changes only before the launch.
 - H2, the system fence. The host sees the span of a block only after the fence of that block. The `fence` step adds
   the block to the spans that the host sees. Each other step leaves those spans as they are.
 - H3, the stream. A block of the crossing starts only after every launch before it ended. The `write` step needs
@@ -71,9 +72,9 @@ structure Job where
 
 /-- One state of the crossing. -/
 structure State where
-  /-- The staging region as the host writes it. -/
-  staging : Memory
-  /-- The staging region as the grid reads it, from the launch on (H1). -/
+  /-- The source of the grid as it is now. -/
+  source : Memory
+  /-- The source as the grid reads it, from the launch on (H1). -/
   snapshot : Option Memory
   /-- 1 once every launch before the crossing ended (H3). -/
   prior : Bool
@@ -89,8 +90,8 @@ structure State where
 def update (phase : Nat → Phase) (b : Nat) (v : Phase) : Nat → Phase := fun c => if c = b then v else phase c
 
 /-- The state before the launch: no block began, and the done word holds the epoch before. -/
-def start (j : Job) (staging : Memory) : State :=
-  ⟨staging, none, false, fun _ => .waiting, [], j.base, none, j.epoch - 1⟩
+def start (j : Job) (source : Memory) : State :=
+  ⟨source, none, false, fun _ => .waiting, [], j.base, none, j.epoch - 1⟩
 
 /-- What the host sees of the destination: the spans of the fenced blocks over the snapshot (H2). -/
 def view (j : Job) (s : State) : Memory :=
@@ -102,10 +103,10 @@ def view (j : Job) (s : State) : Memory :=
 def added (word : BitVec 64) : BitVec 64 × BitVec 64 := atomicAdd word 1
 
 inductive Step (j : Job) : State → State → Prop where
-  /-- The host writes the staging region, before the launch alone (H1). -/
-  | stage (s : State) (m : Memory) (h : s.snapshot = none) : Step j s { s with staging := m }
-  /-- The launch: the grid reads the staging region as it stands now (H1). -/
-  | launch (s : State) (h : s.snapshot = none) : Step j s { s with snapshot := some s.staging }
+  /-- The source changes, before the launch alone (H1). -/
+  | sourced (s : State) (m : Memory) (h : s.snapshot = none) : Step j s { s with source := m }
+  /-- The launch: the grid reads the source as it stands now (H1). -/
+  | launch (s : State) (h : s.snapshot = none) : Step j s { s with snapshot := some s.source }
   /-- Every launch before the crossing ended (H3). -/
   | prior_ends (s : State) : Step j s { s with prior := true }
   /-- A block writes its span. It starts after the launch and after every launch before it (H1, H3). -/
@@ -124,7 +125,7 @@ inductive Step (j : Job) : State → State → Prop where
       Step j s { s with phase := update s.phase b .stored, done := j.epoch }
 
 inductive Reach (j : Job) : State → Prop where
-  | start (staging : Memory) : Reach j (start j staging)
+  | start (source : Memory) : Reach j (start j source)
   | step {s t : State} : Reach j s → Step j s t → Reach j t
 
 /-! ## The count of the blocks that added -/
@@ -201,7 +202,7 @@ structure Inv (j : Job) (s : State) : Prop where
   /-- The done word holds the epoch only after a store. -/
   done_stored : s.done = j.epoch → ∃ b, s.phase b = .stored
 
-theorem start_inv (j : Job) (staging : Memory) (hepoch : 0 < j.epoch) : Inv j (start j staging) := by
+theorem start_inv (j : Job) (source : Memory) (hepoch : 0 < j.epoch) : Inv j (start j source) := by
   refine ⟨fun _ _ => rfl, fun b h => absurd rfl h, fun b => ?_, ?_, fun b h => by simp [start] at h,
     fun b h => by simp [start] at h, fun h => by simp [start] at h; omega⟩
   · simp [start, isFenced]
@@ -221,7 +222,7 @@ theorem began_below {j : Job} {s : State} (i : Inv j s) {b : Nat} (h : s.phase b
 theorem step_inv {j : Job} {s t : State} (hbound : j.base.toNat + j.blocks < 2 ^ 64) (i : Inv j s)
     (st : Step j s t) : Inv j t := by
   cases st with
-  | stage m h =>
+  | sourced m h =>
     refine ⟨i.waiting_past, fun b hb => ?_, i.fenced_list, i.counted, i.lasting, i.stored_last, i.done_stored⟩
     have := (i.begun b hb).1
     simp [h] at this
@@ -395,7 +396,7 @@ theorem step_inv {j : Job} {s t : State} (hbound : j.base.toNat + j.blocks < 2 ^
 theorem reach_inv {j : Job} {s : State} (hbound : j.base.toNat + j.blocks < 2 ^ 64) (hepoch : 0 < j.epoch)
     (r : Reach j s) : Inv j s := by
   induction r with
-  | start staging => exact start_inv j staging hepoch
+  | start source => exact start_inv j source hepoch
   | step _ st ih => exact step_inv hbound ih st
 
 /-! ## What the host reads -/

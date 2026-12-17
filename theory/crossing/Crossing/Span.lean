@@ -15,8 +15,9 @@ The theorems:
 - `cover_whole`. Where `threads * chunk` reaches `n`, the spans of the threads below `threads` cover each byte of the
   copy, and no byte past it.
 - `grid_exact`. The copies of the spans of every thread, in any order, equal the copy of the `n` bytes.
-- `two_hop`. A copy into the staging region and then out of it equals the copy from the first source to the last
-  destination. A crossing in and a crossing out each go through the staging region this way.
+- `two_hop`. A copy into a middle memory and then out of it equals the copy from the first source to the last
+  destination. A crossing of a movable cell and the growth of a movable cell each go through a temporary cell this
+  way (`Crossing.Carry`).
 -/
 
 namespace Crossing.Span
@@ -106,8 +107,8 @@ theorem grid_exact (dst src : Memory) (into from_ n chunk threads : Nat) (hchunk
   · have hnot : ¬∃ k ∈ l, covers into n chunk k a := fun hc => h (hiff.mp hc)
     simp only [h, hnot, ↓reduceIte]
 
-theorem two_hop (dst staging src : Memory) (into from_ count : Nat) :
-    cpy dst (cpy staging src 0 from_ count) into 0 count = cpy dst src into from_ count := by
+theorem two_hop (dst middle src : Memory) (into from_ count : Nat) :
+    cpy dst (cpy middle src 0 from_ count) into 0 count = cpy dst src into from_ count := by
   funext a
   simp only [cpy]
   by_cases h : into ≤ a ∧ a < into + count
