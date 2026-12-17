@@ -1995,3 +1995,20 @@ Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The
 Five general archivers at their strongest take each crystal: xz -9e, zstd --ultra -22 --long=27, brotli -q 11, bzip2 -9 and 7-Zip PPMd -mx=9. No archiver makes a crystal smaller. Brotli comes closest, and it adds 11 to 77 bytes.
 
 Status: measured. `arto -t` reads a shard one crystal at a time, and its decode does not take batches yet.
+
+## MMgr alone gives the cells of the device (device)
+
+The engine no longer has a device pool of its own (21416a31b). The gate of the cell sort takes its cells from MMgr on the device, on the persistent tier. Each call that sizes a job's device room gives the sum of the bytes of its cells. That sum has no 2 MiB page in it, as MMgr puts each cell in the one pool of the device.
+
+Arto does not use the device pool. Its crystals must not move. The device build gives the six roots of the entries above. Each crystal is the host's size to the byte:
+
+| file | bytes | root |
+|---|---|---|
+| SDSS cube | 3,879,266 | 8ef4bc173294b223 |
+| Keck LRIS | 4,764,993 | cc0f431b35d8b987 |
+| HST ACS | 16,005,738 | 0e87a9668a138fe1 |
+| JWST NIRCam | 44,026,069 | b26a05644d762d71 |
+| Sentinel-2 B05 | 24,051,961 | e1cb07c0cd456f81 |
+| Sentinel-2 B8A | 23,968,787 | af7ab73dc12c40f5 |
+
+The sims kept the RTX 3070 near full load during the run. This entry gives no seconds. Status: measured for size; the seconds are open until the device is free.
