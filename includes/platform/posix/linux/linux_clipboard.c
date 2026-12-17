@@ -16,6 +16,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"

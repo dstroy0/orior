@@ -4,31 +4,8 @@
 // calls (cli_internal.h)
 #ifndef CLI_INTERNAL_CALLS_H
 #define CLI_INTERNAL_CALLS_H
+#include "../../../../includes/system_calls/system_calls.h"
 #include "cli_internal.h"
-
-struct CliOwnerCtx
-{
-    const CellOwner *owner;
-    const unsigned char *bytes_bytes_other;
-};
-
-struct CliFileStageCtx
-{
-    CliFileWriting *file;
-    char *stage;
-};
-
-struct CliLineCtx
-{
-    VerbaLinea *line;
-    CliFileWriting *file;
-};
-
-struct CliWordsWordsCtx
-{
-    CliWords *words_words_pointer;
-    const char *word_text;
-};
 
 typedef struct
 {

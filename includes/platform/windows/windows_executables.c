@@ -3,9 +3,9 @@
 // windows_executables.c: what Windows answers about a build. It tells whether Meson sets up Visual Studio's
 // environment, and where .NET installs for every user. It also tells why a program from a build did not start
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/programs/executables_internal.h"
-#include "../../../ui/cli/src/toolchains/toolchains.h"
 #include "../../system_calls/query_calls.h"
+#include "../../executables/executables_calls.h"
+#include "../../toolchains/toolchains_calls.h"
 
 #if defined(_WIN32)
 

@@ -36,7 +36,7 @@ typedef struct
 } RunnerCommandCtx;
 
 // the first value of `key` that is not empty, NULL where it has none
-EMBED_INLINE const char *cli_first(const RunnerCommandCtx *args)
+EMBED_INLINE const char *cli_runner_first(const RunnerCommandCtx *args)
 {
     const CliValues *values = args->values;
     const char *key = args->key;
@@ -99,7 +99,7 @@ EMBED_INLINE int cli_arg_words_with(const RunnerCommandCtx *args, CliArgWordsCel
     cell->split.count = 0u;
     cell->split.used = 0u;
     cell->split.full = 0;
-    const char *const text = EMBED_CALL(cli_first, RunnerCommandCtx, .values = args->values, .key = args->key);
+    const char *const text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = args->values, .key = args->key);
     if (!EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = (text != NULL) ? text : "",
                     .words = &cell->split, .err_msg = args->err_msg))
     {
@@ -137,7 +137,7 @@ EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
 // the words `arg` lists put into `words` where the first value given of `key` is `value`
 EMBED_INLINE void cli_arg_when(const RunnerCommandCtx *args)
 {
-    const char *const given = EMBED_CALL(cli_first, RunnerCommandCtx, .values = args->values, .key = args->key);
+    const char *const given = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = args->values, .key = args->key);
     if ((given == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = given, .other = args->value, .cap = CLI_POOL_BYTES}))
     {
         return;
@@ -239,19 +239,19 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
                        .word_text = a);
             break;
         case CLI_ARG_VALUE:
-            if (EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = a) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a) != NULL)
             {
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
-                           .word_text = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = a));
+                           .word_text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a));
             }
             break;
         case CLI_ARG_FLAG:
-            if (EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
             {
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
                            .word_text = a);
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
-                           .word_text = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b));
+                           .word_text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b));
             }
             break;
         case CLI_ARG_EACH:
@@ -265,12 +265,12 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             }
             break;
         case CLI_ARG_AROUND:
-            if (EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
+            if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL)
             {
                 char word_text[CLI_PATH_MAX_LEN * 4u];
                 VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
                 mmgr_line_put(&line, a);
-                mmgr_line_put(&line, EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b));
+                mmgr_line_put(&line, EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b));
                 mmgr_line_put(&line, c);
                 mmgr_line_finish(&line);
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
@@ -285,16 +285,16 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             EMBED_CALL(cli_arg_format, RunnerCommandCtx, .values = values, .words = words, .value = a);
             break;
         case CLI_ARG_FLAG_BUT:
-            if ((EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b) != NULL) &&
+            if ((EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL) &&
                 (!cellul.eq(
-                    &(CatenaFinitaCfg){.src = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b),
+                    &(CatenaFinitaCfg){.src = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b),
                                        .other = c,
                                        .cap = CLI_POOL_BYTES})))
             {
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
                            .word_text = a);
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
-                           .word_text = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b));
+                           .word_text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b));
             }
             break;
         default:
@@ -419,8 +419,8 @@ EMBED_INLINE void cli_settings(const RunnerCommandCtx *args)
             EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog, .text_u32 = arg->text[2]);
         const char *const d =
             EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog, .text_u32 = arg->text[3]);
-        const char *const input_a = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = a);
-        const char *const input_b = EMBED_CALL(cli_first, RunnerCommandCtx, .values = values, .key = b);
+        const char *const input_a = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a);
+        const char *const input_b = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b);
         const char *const raw_a =
             EMBED_CALL(cli_catalog_key.values_first, CliCatalogKeyCfg, .values = values, .key = a);
         if ((arg->type == CLI_ARG_ENV) && (input_a != NULL))

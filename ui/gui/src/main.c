@@ -14,6 +14,7 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/window/system.h"
+#include "thread.h"
 
 // the window's size where the store has none, in the system's pixels
 #define GUI_FIRST_WIDTH 1440u

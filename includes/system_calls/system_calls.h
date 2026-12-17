@@ -10,9 +10,9 @@
 #include "../file_defs/ksg/ksg_writing.h"
 #include "../platform/platform_internal.h"
 #include "../ticket_order/ticket_order.h"
-#include "query_calls.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
+#include "query_calls.h"
 
 typedef struct CliWordsCtx CliWordsCtx;
 typedef struct CliWordsErrMsgCtx CliWordsErrMsgCtx;
@@ -1511,6 +1511,47 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliPathFromNs, file_read_at);
 EMBED_TABLE_STORAGE CliPathFromNs cli_path_from_internal EMBED_UNUSED = {
     .file_read_at = cli_file_read_at,
+};
+
+// the max words of one command that a program runs with
+#define CLI_WORDS_MAX 512u
+
+// the max bytes that the words of one command take
+#define CLI_WORDS_TEXT (1u << 16u)
+
+// The words of one command that a program runs with, NULL after the last, and the bytes that they take. `full` is 1
+// where a word did not fit
+typedef struct
+{
+    const char *word_text[CLI_WORDS_MAX + 1u];
+    unsigned int count;
+    char text[CLI_WORDS_TEXT];
+    unsigned int used;
+    int full;
+} CliWords;
+
+struct CliOwnerCtx
+{
+    const CellOwner *owner;
+    const unsigned char *bytes_bytes_other;
+};
+
+struct CliFileStageCtx
+{
+    CliFileWriting *file;
+    char *stage;
+};
+
+struct CliLineCtx
+{
+    VerbaLinea *line;
+    CliFileWriting *file;
+};
+
+struct CliWordsWordsCtx
+{
+    CliWords *words_words_pointer;
+    const char *word_text;
 };
 
 #endif

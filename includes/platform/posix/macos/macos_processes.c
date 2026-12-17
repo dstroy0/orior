@@ -7,12 +7,12 @@
 #define _DARWIN_C_SOURCE
 #endif
 #include "../../../callback_cfg/callback_cfg.h"
-#include "../../../../ui/cli/src/text/json_tree.h"
 #include "../../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
 #include "../../../system_calls/system_calls.h"
+#include "../../../json_tree/json_tree_calls.h"
 
 #if defined(__APPLE__)
 #include <libproc.h>

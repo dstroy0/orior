@@ -802,4 +802,260 @@ extern const QueryTool g_query_tools[];
 
 EMBED_END_DECLS
 
+struct QueryNameCapacityCtx
+{
+    const char *name;
+    size_t capacity;
+    VerbaLinea *err_msg;
+    const char *root;
+    const QueryPrograms *programs;
+    char *binary;
+    const char *out_text;
+};
+
+struct QueryPathTreeCtx
+{
+    const char *path;
+    const unsigned char *tree;
+    unsigned long long tree_size;
+    const unsigned char *stored;
+    unsigned long long stored_size;
+    VerbaLinea *displayed;
+};
+
+struct QueryContextErrMsgCtx
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    QueryLeave leave;
+    QueryPrompter prompter;
+    const QueryRun *run_read;
+};
+
+struct QueryContextUnderCtx
+{
+    const QueryContext *context_read;
+    const char *under;
+    char *path_out;
+};
+
+struct QueryPathsCtx
+{
+    QueryPaths *paths;
+    unsigned int count;
+};
+
+struct QueryTextCtx
+{
+    const char *text;
+    QueryContext *context;
+};
+
+// The part's files in the tree and the vendor's tables
+typedef struct
+{
+    char machine[QUERY_PATH_MAX_LEN];
+    char costs[QUERY_PATH_MAX_LEN];
+    char record[QUERY_PATH_MAX_LEN];
+    char faulted[QUERY_PATH_MAX_LEN];
+    char layout[QUERY_PATH_MAX_LEN];
+    char mnemonics[QUERY_PATH_MAX_LEN];
+    char fields[QUERY_PATH_MAX_LEN];
+} QueryFiles;
+
+// the max bytes of a name the table contains whole
+#define QUERY_NAME_MAX_LEN 64u
+
+// The vendor's reading of the stick, each file where the stick's folder stores it
+typedef struct
+{
+    char out[QUERY_PATH_MAX_LEN];
+    char cu[QUERY_PATH_MAX_LEN];
+    char cu_new[QUERY_PATH_MAX_LEN];
+    char tsv[QUERY_PATH_MAX_LEN];
+    char cubin[QUERY_PATH_MAX_LEN];
+    char sass[QUERY_PATH_MAX_LEN];
+} QueryStickPaths;
+
+struct QueryLoopsWordsWordsTransportCfg
+{
+    QueryWords *words_words_pointer;
+    const char *transport;
+    const char *cross;
+    const char *nvdisasm;
+    const char *machine;
+    const char *layout;
+    const char *faulted;
+    int lessons;
+};
+
+struct QueryLoopsFolderCfg
+{
+    const char *folder;
+    const char *name;
+    const char *own;
+    const QueryWriter *writer;
+    const char *crystal;
+    char *found;
+    size_t capacity;
+};
+
+struct QueryLoopsContextFolderCfg
+{
+    QueryContext *context;
+    const char *folder;
+    VerbaLinea *err_msg;
+    const QueryRun *run;
+    const char *pattern;
+    const char *prefix;
+    const char *architecture;
+};
+
+struct QueryLoopsContextErrMsgPartCfg
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    const char *part;
+    const char *to;
+    int dry;
+    const char *seed;
+    const char *trace;
+};
+
+struct QueryLoopsErrMsgContextWordsCfg
+{
+    VerbaLinea *err_msg;
+    const QueryContext *context_read;
+    const char *const *words;
+    unsigned int count;
+    const char **names_characters;
+    unsigned int *named_u32s;
+    int *dry_pointer;
+};
+
+struct QueryLoopsContextErrMsgNameRunCfg
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    const char *name;
+    const QueryRun *run;
+    const char *const *words;
+    long long *code;
+};
+
+struct QueryLoopsErrMsgWordsCountInputCfg
+{
+    VerbaLinea *err_msg;
+    const char **words_read;
+    unsigned int *count_pointer;
+    int *supplied;
+    QueryLeave *leave;
+};
+
+struct QueryLoopsContextErrMsgNameCfg
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    const char *name;
+    const char *const *words;
+    unsigned int count;
+};
+
+struct QueryLoopsRootTypesCfg
+{
+    const char *root;
+    const char *const *types;
+    unsigned int type_count;
+    char (*names)[QUERY_NAME_MAX_LEN];
+    const char **named;
+};
+
+struct QueryLoopsContextErrMsgCfg
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    const QueryRun *run;
+    const char *base;
+};
+
+struct QueryLoopsErrMsgWordsCfg
+{
+    VerbaLinea *err_msg;
+    const char *const *words;
+    unsigned int count;
+    const char **base_pointer;
+};
+
+struct QueryLoopsContextErrMsgRulesetsCfg
+{
+    QueryContext *context;
+    VerbaLinea *err_msg;
+    const char *const *rulesets;
+    unsigned int count;
+};
+
+struct QueryLoopsContextRunCfg
+{
+    QueryContext *context;
+    QueryRun *run_out;
+    const char *folder;
+    VerbaLinea *err_msg;
+};
+
+struct QueryLoopsErrMsgContextCfg
+{
+    VerbaLinea *err_msg;
+    const QueryContext *context_read;
+    const char *name;
+    char *binary;
+};
+
+struct QueryLoopsErrMsgWordsCountCfg
+{
+    VerbaLinea *err_msg;
+    const char *const *words;
+    unsigned int count;
+    unsigned int *first;
+};
+
+struct QueryLoopsErrMsgWordsCountModeCfg
+{
+    VerbaLinea *err_msg;
+    const char *const *words;
+    unsigned int count;
+    const char **mode;
+};
+
+struct QueryLoopsRootCfg
+{
+    const char *root;
+    const char *part;
+    QueryFiles *files;
+};
+
+struct QueryLoopsErrMsgCfg
+{
+    VerbaLinea *err_msg;
+    const QueryContext *context_read;
+    char *path;
+};
+
+struct QueryLoopsCuCfg
+{
+    const char *cu;
+    const char *fresh;
+    const char *cubin;
+};
+
+struct QueryLoopsContextCfg
+{
+    const QueryContext *context_read;
+    QueryStickPaths *paths;
+};
+
+struct QueryLoopsCfg
+{
+    VerbaLinea *line;
+};
+
 #endif

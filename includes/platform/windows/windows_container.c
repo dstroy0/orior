@@ -8,6 +8,8 @@
 #include "../../text/text.h"
 #include "memoria_operor/memoria_operor.h"
 #include "../../system_calls/system_calls.h"
+#include "../../system_calls/query_calls.h"
+#include "../../command_line/command_line_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

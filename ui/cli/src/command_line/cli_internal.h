@@ -25,23 +25,6 @@ typedef struct
     char path[CLI_PATH_MAX_LEN];
 } CliMount;
 
-// the max words of one command that a program runs with
-#define CLI_WORDS_MAX 512u
-
-// the max bytes that the words of one command take
-#define CLI_WORDS_TEXT (1u << 16u)
-
-// The words of one command that a program runs with, NULL after the last, and the bytes that they take. `full` is 1
-// where a word did not fit
-typedef struct
-{
-    const char *word_text[CLI_WORDS_MAX + 1u];
-    unsigned int count;
-    char text[CLI_WORDS_TEXT];
-    unsigned int used;
-    int full;
-} CliWords;
-
 // `word` put after the words so far (cli_words.c)
 void cli_words_append(const CliWordsWordsCtx *args);
 

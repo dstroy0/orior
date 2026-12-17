@@ -9,6 +9,7 @@
 #include "posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/query_calls.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"

@@ -4,12 +4,12 @@
 // as "orior database", and its account. The program that keeps the secrets is the system's (linux/linux_keychain.c,
 // macos/macos_keychain.c)
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/text/json_tree.h"
 #include "../../text/text.h"
 #include "posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"
+#include "../../json_tree/json_tree_calls.h"
 
 typedef struct
 {

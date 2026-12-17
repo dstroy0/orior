@@ -15,6 +15,7 @@
 #include "macos_pad.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "../../../gui_thread/gui_thread_calls.h"
 
 #include "../../../system_calls/system_calls.h"
 

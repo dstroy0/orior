@@ -15,6 +15,7 @@
 #include "../system_calls/system_calls.h"
 #include "../pool/pool.h"
 #include "embed_dispatch_layout.h"
+#include "../system_calls/query_calls.h"
 
 typedef struct CliSeaNodeCfg CliSeaNodeCfg;
 typedef struct CliSeaErrMsgCfg CliSeaErrMsgCfg;

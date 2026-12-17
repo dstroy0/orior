@@ -3,8 +3,9 @@
 // windows_jupyter.c: a Jupyter kernel on Windows. Its data is under APPDATA and PROGRAMDATA, and an environment's
 // python is at the environment's top. An event the kernel inherits interrupts it, and its own children end before it
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/notebooks/jupyter_internal.h"
 #include "../../system_calls/system_calls.h"
+#include "../../system_calls/query_calls.h"
+#include "../../jupyter/jupyter_calls.h"
 
 #if defined(_WIN32)
 

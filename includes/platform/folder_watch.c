@@ -5,6 +5,7 @@
 // CLI_FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)
 #include "folder_watch.h"
 #include "../system_calls/system_calls.h"
+#include "../system_calls/query_calls.h"
 
 // the max folders the program keeps open
 #define CLI_FOLDER_WATCHES 4u

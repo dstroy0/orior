@@ -15,6 +15,7 @@
 // (compile_db.c, compile_db_look.c, compile_db_gather.c, compile_db_cmake.c, compile_db_flags.c, compile_db_program.c)
 #ifndef COMPILE_DB_H
 #define COMPILE_DB_H
+#include "../../../../includes/compile_db/compile_db_calls.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
@@ -55,15 +56,6 @@ typedef struct
     char compiler[CLI_NAME_MAX_LEN];
 } CliProgram;
 
-// Visual Studio's environment, as its vcvars64.bat sets it: each name and its value
-typedef struct
-{
-    const char *name[1024];
-    const char *value[1024];
-    unsigned int count;
-    char text[1u << 18u];
-} CliVsEnvironment;
-
 // the database of the tree at `root` into `database`, gathered and written where the tree's builds changed since the
 // last look, at max every two seconds. Returns 1 where it changed since the last look at this tree, else 0
 // (compile_db_look.c)
@@ -78,11 +70,6 @@ void cli_compile_db_words(const CliCompileDbDatabaseCfg *args);
 // That is from a configuration with debug information, Debug or RelWithDebInfo, or Meson's debug or debugoptimized,
 // where impero configured one. Else it is from the one configured last. 1, or 0 where none does (compile_db_program.c)
 int cli_compile_db_program_get(const CliCompileDbRootFileCfg *args);
-
-// Visual Studio's environment for a program that runs as cl does, read once, from the newest Visual Studio with its C++
-// tools that vswhere finds. Returns NULL off Windows or where vswhere finds none (windows_compile_db.c,
-// posix_compile_db.c)
-const CliVsEnvironment *cli_compile_db_vs_environment(void);
 
 // the max parameters of a define read
 #define CLI_DEFINE_PARAMS 32u

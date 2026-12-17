@@ -18,6 +18,7 @@
 #include "../../window/system.h"
 #include "windows_pad.h"
 #include "memoria_operor/memoria_operor.h"
+#include "../../gui_thread/gui_thread_calls.h"
 
 #include "../../system_calls/system_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

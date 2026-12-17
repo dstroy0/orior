@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_executables.c: what Linux and macOS answer of a build. Meson needs no Visual Studio here. The .NET runtime
 // installs where /etc/dotnet/install_location names and in the usual folders, and an exit code says nothing of a start
-#include "../../../ui/cli/src/programs/executables_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../executables/executables_calls.h"
 
 #if !defined(_WIN32)
 

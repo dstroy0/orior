@@ -61,55 +61,6 @@ int query_tool_build(const QueryNameCapacityCtx *args);
 int query_tool_built_into(const QueryNameCapacityCtx *args);
 void query_binary_name(const QueryNameCapacityCtx *args);
 
-struct QueryNameCapacityCtx
-{
-    const char *name;
-    size_t capacity;
-    VerbaLinea *err_msg;
-    const char *root;
-    const QueryPrograms *programs;
-    char *binary;
-    const char *out_text;
-};
-
-struct QueryPathTreeCtx
-{
-    const char *path;
-    const unsigned char *tree;
-    unsigned long long tree_size;
-    const unsigned char *stored;
-    unsigned long long stored_size;
-    VerbaLinea *displayed;
-};
-
-struct QueryContextErrMsgCtx
-{
-    QueryContext *context;
-    VerbaLinea *err_msg;
-    QueryLeave leave;
-    QueryPrompter prompter;
-    const QueryRun *run_read;
-};
-
-struct QueryContextUnderCtx
-{
-    const QueryContext *context_read;
-    const char *under;
-    char *path_out;
-};
-
-struct QueryPathsCtx
-{
-    QueryPaths *paths;
-    unsigned int count;
-};
-
-struct QueryTextCtx
-{
-    const char *text;
-    QueryContext *context;
-};
-
 typedef struct
 {
     int (*paths_alloc)(const QueryPathsCtx *args);

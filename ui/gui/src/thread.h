@@ -9,6 +9,7 @@
 // neither side waits for the other (thread.c).
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
+#include "../../../includes/gui_thread/gui_thread_calls.h"
 #include "../../../includes/raster/raster.h"
 #include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../includes/pool/pool.h"
@@ -76,74 +77,12 @@
 // the reference peek over the editor, `level` the part of it and `index` the row of its list
 #define CLI_HIT_REFERENCE_PEEK 43u
 
-// A place on the screen in the system's own pixels, and whether the window filled its monitor there
-typedef struct
-{
-    int x;
-    int y;
-    unsigned int width;
-    unsigned int height;
-    int maximized;
-} CliWindowPosition;
-
-// A monitor's area, in the system's own pixels
-typedef struct
-{
-    int x;
-    int y;
-    unsigned int width;
-    unsigned int height;
-} CliWindowArea;
-
-// the least size that a drag gives the window, and that a saved place reads back at, in pixels at a scale of one
-#define CLI_POSITION_MIN_WIDTH 960u
-#define CLI_POSITION_MIN_HEIGHT 600u
-
 // the window's surfaces: the main window, Preferences' window, the dialog's window and the floated tool's window
 #define CLI_VIEW_MAIN 0u
 #define CLI_VIEW_PREFERENCES 1u
 #define CLI_VIEW_DIALOG 2u
 #define CLI_VIEW_FLOATED 3u
 #define CLI_VIEW_SURFACES 4u
-
-// where the pointer is: the client, and the caption that the system drags the window by. Also the borders and corners
-// that the system resizes it by, and the three controls
-#define GUI_HIT_CLIENT 0u
-#define GUI_HIT_CAPTION 1u
-#define GUI_HIT_LEFT 2u
-#define GUI_HIT_RIGHT 3u
-#define GUI_HIT_TOP 4u
-#define GUI_HIT_BOTTOM 5u
-#define GUI_HIT_TOP_LEFT 6u
-#define GUI_HIT_TOP_RIGHT 7u
-#define GUI_HIT_BOTTOM_LEFT 8u
-#define GUI_HIT_BOTTOM_RIGHT 9u
-#define GUI_HIT_MINIMIZE 10u
-#define GUI_HIT_MAXIMIZE 11u
-#define GUI_HIT_CLOSE 12u
-
-// What the window does to itself through the system: minimized, maximized or restored, and closed. Then the mouse's raw
-// input read and not read: each motion of the mouse comes as a relative input as well as a move. Then the pointer
-// locked and freed: a locked pointer stays in the window's middle, and the system's moves of it come to nothing. Then
-// the window moved to the next monitor in the system's order. It keeps its size and its place in the monitor's area, as
-// far as the area holds it. A window that fills its monitor fills the next one.
-//
-// Last, the system's decorations on the window and off it. The system then draws the title bar, its controls and the
-// border
-#define GUI_ACT_MINIMIZE 0u
-#define GUI_ACT_MAXIMIZE 1u
-#define GUI_ACT_CLOSE 2u
-#define GUI_ACT_RAW_ON 3u
-#define GUI_ACT_RAW_OFF 4u
-#define GUI_ACT_LOCK_ON 5u
-#define GUI_ACT_LOCK_OFF 6u
-#define GUI_ACT_DISPLAY_NEXT 7u
-#define GUI_ACT_DECORATED 8u
-#define GUI_ACT_UNDECORATED 9u
-
-// the icon's sides in pixels, the small one the title's and the large one the taskbar's and the switcher's
-#define GUI_ICON_SMALL 32u
-#define GUI_ICON_LARGE 128u
 
 // what the system's thread passes the view in the event ring. A resize goes in a record of its own, apart from them:
 //

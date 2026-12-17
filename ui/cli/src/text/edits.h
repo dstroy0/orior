@@ -8,6 +8,7 @@
 // line ends at its "\n", and a "\r" before that stays the line's end (edits.c, completions.c).
 #ifndef EDITS_H
 #define EDITS_H
+#include "../../../../includes/edits/edits_calls.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
 
@@ -47,45 +48,6 @@ unsigned long long cli_text_byte_get(const CliEditsLineCfg *args);
 // `size` bytes of `text` with `edits`, `count` of them, written over it into `out`. 1, or 0 where there are more than
 // CLI_TEXT_EDITS of them, or the cellblock cannot meet the places where the call finds them
 int cli_text_apply(const CliEditsOutCfg *args);
-
-// One parameter of a signature's label: its first byte and the byte after it
-typedef struct
-{
-    unsigned int from;
-    unsigned int to;
-} CliSignatureParameter;
-
-// A signature: the label and how long, and its parameters. Also the parameter that the cursor's argument answers, -1
-// for none, and the parameters that the arguments differ from, each a place among the parameters. Last, the
-// documentation as Markdown, empty for none. Each pointer points into the store that holds the signature
-typedef struct
-{
-    const char *label;
-    unsigned long long length;
-    unsigned int parameters;
-    CliSignatureParameter *parameter;
-    int active;
-    unsigned int differing;
-    unsigned int *differs;
-    const char *doc;
-    unsigned long long doc_length;
-} CliSignaturePanel;
-
-// the max parameters a signature's store holds, the max bytes of its label with its end, and of its documentation
-#define CLI_SIGNATURE_PARAMETERS 64u
-#define CLI_SIGNATURE_LABEL 4096u
-#define CLI_SIGNATURE_DOC (1u << 16u)
-
-// A signature's store, which alone holds a signature: the panel, whose pointers point into the arrays after it. They
-// are the parameters, the places that differ, the label and the documentation
-typedef struct
-{
-    CliSignaturePanel panel;
-    CliSignatureParameter parameter[CLI_SIGNATURE_PARAMETERS];
-    unsigned int differs[CLI_SIGNATURE_PARAMETERS];
-    char label[CLI_SIGNATURE_LABEL];
-    char doc[CLI_SIGNATURE_DOC];
-} CliSignatureStore;
 
 // the max completion items one request gives, and the bytes their texts take
 #define CLI_COMPLETIONS_MAX 4096u

@@ -6,6 +6,7 @@
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../text/text.h"
 #include "../../system_calls/system_calls.h"
+#include "../../system_calls/query_calls.h"
 
 #if !defined(_WIN32)
 int cli_process_running(const CliPidCtx *args)

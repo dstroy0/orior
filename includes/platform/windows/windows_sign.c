@@ -3,12 +3,14 @@
 // windows_sign.c: SignTool signs the programs a build makes on Windows, as settings.json specifies under
 // signing.windows and signing.timestamp. The file also reads what Windows reports about a signed program's signature
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/programs/executables_internal.h"
 #include "../../text/text.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"
+#include "../../system_calls/query_calls.h"
+#include "../../executables/executables_calls.h"
+#include "../../runner/runner_calls.h"
 
 #if defined(_WIN32)
 

@@ -15,6 +15,7 @@
 // jupyter_folders.c, jupyter_specs.c, jupyter_readers.c, jupyter_requests.c, jupyter_wire.c, jupyter_debug.c)
 #ifndef JUPYTER_H
 #define JUPYTER_H
+#include "../../../../includes/jupyter/jupyter_calls.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "embed_dispatch_layout.h"
@@ -27,44 +28,6 @@ typedef struct CliJupyterErrMsgKernelFileCfg CliJupyterErrMsgKernelFileCfg;
 typedef struct CliJupyterNameCfg CliJupyterNameCfg;
 typedef struct CliJupyterCfg CliJupyterCfg;
 typedef struct CliJupyterOutCfg CliJupyterOutCfg;
-
-// the max kernels that run at once, and the max words and settings of a spec. Also the bytes of its texts, the place
-// of a text that a spec does not give, and the longest id of a message
-#define CLI_KERNELS_MAX 4u
-#define CLI_KERNEL_WORDS 64u
-#define CLI_KERNEL_SETTINGS 64u
-#define CLI_KERNEL_TEXT (1u << 16u)
-#define CLI_KERNEL_NONE 0xffffffffu
-#define CLI_KERNEL_ID 96u
-
-// A kernel that a notebook can run on: the places in `text` of its name, the name that the page shows, its language and
-// its words. Also the way to interrupt it, the names and values of its environment, and the folder of its spec, which
-// `{resource_dir}` in its words names. Also the line that installs what it lacks, CLI_KERNEL_NONE where it lacks
-// nothing
-typedef struct
-{
-    unsigned int name;
-    unsigned int display_name;
-    unsigned int language;
-    unsigned int argv[CLI_KERNEL_WORDS];
-    unsigned int argv_count;
-    unsigned int interrupt_mode;
-    unsigned int env_name[CLI_KERNEL_SETTINGS];
-    unsigned int env_value[CLI_KERNEL_SETTINGS];
-    unsigned int env_count;
-    unsigned int folder;
-    unsigned int install;
-    char text[CLI_KERNEL_TEXT];
-    unsigned int used;
-    int full;
-} CliKernelSpec;
-
-// A running kernel and the sockets impero communicates with it on
-typedef struct CliKernel CliKernel;
-
-// what a kernel sent, as the page reads a message, `{"channel", "msg_type", "msg_id", "parent", "content"}`, passed to
-// whoever started it, on a thread of the kernel's own
-typedef void (*CliKernelRecvFn)(const CliKernelRecvCfg *args);
 
 // every kernel of the machine, each name once, in Jupyter's order, as a JSON array of specs. Also the first of them
 // with the name `name`, into `spec`: 1, or 0 where there is none (jupyter_specs.c)

@@ -8,11 +8,11 @@
 #ifndef GUI_SYSTEM_H
 #define GUI_SYSTEM_H
 #include "../callback_cfg/callback_cfg.h"
-#include "../../ui/gui/src/thread.h"
 #include "embed_dispatch_layout.h"
 #include "gamepad.h"
 #include "input_event.h"
 #include "pointer.h"
+#include "../gui_thread/gui_thread_calls.h"
 
 typedef struct GuiSystemPositionTitleCfg GuiSystemPositionTitleCfg;
 typedef struct GuiSystemTitleIconCfg GuiSystemTitleIconCfg;

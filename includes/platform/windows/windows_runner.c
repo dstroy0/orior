@@ -3,11 +3,11 @@
 // windows_runner.c: the bash that runs the tree's scripts on Windows. It is Git's bash, beside git itself. The bash in
 // System32 is WSL's, and it reads none of these paths
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/runs/runner.h"
 #include "../../text/text.h"
-#include "../../../ui/cli/src/toolchains/toolchains.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../system_calls/query_calls.h"
+#include "../../runner/runner_calls.h"
+#include "../../toolchains/toolchains_calls.h"
 
 #if defined(_WIN32)
 

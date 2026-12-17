@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_sign.c: the programs a build makes on Linux, which nothing signs: no signing step, and nothing that a signature
 // needs
-#include "../../../../ui/cli/src/programs/executables_internal.h"
+#include "../../../executables/executables_calls.h"
 
 #if defined(__linux__)
 

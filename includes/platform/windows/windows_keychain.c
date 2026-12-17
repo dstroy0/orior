@@ -3,11 +3,11 @@
 // windows_keychain.c: a secret in Windows' Credential Manager. It is a generic credential with the name "orior", its
 // service and its account, as "orior database" and a connection's account. It stays on this machine alone
 #include "../../messages/messages.h"
-#include "../../../ui/cli/src/text/json_tree.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"
+#include "../../json_tree/json_tree_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
