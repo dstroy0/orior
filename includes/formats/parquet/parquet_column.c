@@ -125,7 +125,9 @@ static int parquet_hybrid_decode(const ParquetHybridRead *read)
             {
                 return 0;
             }
-            const unsigned long long value = parquet_little(cursor.bytes + cursor.position, value_bytes);
+            const unsigned long long value =
+                EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = cursor.bytes + cursor.position,
+                           .width = (mmgr_endian_width)value_bytes);
             cursor.position += value_bytes;
             if (value > mask)
             {
@@ -163,7 +165,9 @@ static int parquet_hybrid_decode(const ParquetHybridRead *read)
                 const unsigned long long bytes_left = packed_end - first_byte;
                 // bytes_left is below 8 on the narrowing arm and fits an unsigned int
                 const unsigned int window_bytes = (bytes_left < 8ULL) ? (unsigned int)bytes_left : 8u;
-                const unsigned long long window = parquet_little(cursor.bytes + first_byte, window_bytes);
+                const unsigned long long window =
+                    EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = cursor.bytes + first_byte,
+                               .width = (mmgr_endian_width)window_bytes);
                 // the masked value contains bit_width bits, at max 32, and fits an unsigned int
                 read->out[written] = (unsigned int)((window >> (first_bit & 7ULL)) & mask);
                 written += 1ULL;
@@ -335,7 +339,8 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
         {
             return 0;
         }
-        const unsigned long long length = parquet_little(walk->dictionary_bytes + at, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = walk->dictionary_bytes + at, .width = MMGR_ENDIAN_32);
         at += 4ULL;
         if (length > (header->uncompressed_bytes - at))
         {
@@ -387,7 +392,8 @@ static int parquet_levels_v1_store(ParquetColumnWalk *walk, ParquetCursor *page,
         {
             return 0;
         }
-        const unsigned long long length = parquet_little(page->bytes + page->position, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = page->bytes + page->position, .width = MMGR_ENDIAN_32);
         page->position += 4ULL;
         if (length > (page->byte_count - page->position))
         {
@@ -471,7 +477,8 @@ static int parquet_values_decode(ParquetColumnWalk *walk, unsigned int encoding,
         {
             return 0;
         }
-        const unsigned long long length = parquet_little(plain.bytes + plain.position, 4u);
+        const unsigned long long length =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = plain.bytes + plain.position, .width = MMGR_ENDIAN_32);
         plain.position += 4ULL;
         if ((length > (plain.byte_count - plain.position)) ||
             !parquet_value_store(walk, plain.bytes + plain.position, length))

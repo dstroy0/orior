@@ -199,11 +199,8 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
     const ParquetResident *const resident = &s_parquet_resident;
     const ParquetColumn *const column = &resident->column;
     unsigned char count[8];
-    for (unsigned int place = 0u; place < 8u; place += 1u)
-    {
-        // the code takes one byte of the byte count of the member whole
-        count[place] = (unsigned char)((column->values.count >> (8u * place)) & 0xFFULL);
-    }
+    (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = count, .val = column->values.count,
+                     .width = MMGR_ENDIAN_64);
     const unsigned char *const parts[PARQUET_SIDE_LEAVES_MAX] = {count, column->definition, column->repetition,
                                                                  column->lengths.bytes};
     const unsigned long long sizes[PARQUET_SIDE_LEAVES_MAX] = {8ULL, column->levels, column->levels,

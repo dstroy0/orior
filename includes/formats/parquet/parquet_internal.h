@@ -7,6 +7,7 @@
 #include "parquet.h"
 
 #include "../../codecs/zip/zip.h"
+#include "endian/endian.h"
 
 #define PARQUET_CHECK(condition_, evacaddr_, error_, type_)                                                            \
     engine_error_check((condition_), (type_), ENGINE_MODULE_PARQUET, (unsigned int)__LINE__,                           \
@@ -139,8 +140,6 @@ typedef struct
     unsigned long long position;
     unsigned int broken;
 } ParquetCursor;
-
-unsigned long long parquet_little(const unsigned char *bytes, unsigned int count);
 
 unsigned int parquet_byte_read(ParquetCursor *cursor);
 

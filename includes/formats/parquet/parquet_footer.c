@@ -391,7 +391,8 @@ int parquet_footer_read(const EngineIngestTools *tools, const char *path, Parque
     {
         return 0;
     }
-    const unsigned long long footer_bytes = parquet_little(trailer, 4u);
+    const unsigned long long footer_bytes =
+        EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = trailer, .width = MMGR_ENDIAN_32);
     if (!PARQUET_CHECK((footer_bytes <= PARQUET_FOOTER_BYTES_MAX) &&
                            (footer_bytes <= (file_size - PARQUET_MAGIC_BYTES - PARQUET_TRAILER_BYTES)),
                        trailer, error, ENGINE_ERROR_REQUEST))
